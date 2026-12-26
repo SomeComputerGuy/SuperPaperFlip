@@ -68,8 +68,9 @@ jobs:
         run: |
           cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DGLSLC="$GLSLC" -DSUPERPAPERFLIP_OPS_CLANG="$OPS_CLANG" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}"
-          ninja -C build/macos -k 0 superpaperflip recomp_test
+          ninja -C build/macos -k 0 superpaperflip recomp_test gx_test
           build/macos/recomp_test build/recomp-test
+          build/macos/gx_test
 
       - name: Package and legal check
         run: tools/macos/package.sh build/macos out "$VERSION"

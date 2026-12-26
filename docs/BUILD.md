@@ -39,7 +39,7 @@ ninja -C build/linux superpaperflip
 tools/linux/package.sh build/linux out VERSION
 ```
 
-The program is `build/linux/superpaperflip`; `ninja -C build/linux recomp_test` builds a test of the recompiler with a small program of its own. `package.sh` makes the AppImage and the `.tar.gz` in `out`.
+The program is `build/linux/superpaperflip`; `ninja -C build/linux recomp_test` builds a test of the recompiler with a small program of its own, `gx_test` one of the reader of the graphics commands. `package.sh` makes the AppImage and the `.tar.gz` in `out`.
 
 ## Windows
 

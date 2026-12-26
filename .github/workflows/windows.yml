@@ -116,8 +116,9 @@ jobs:
 
       - name: Self-test without a game
         run: |
-          ninja -C build/windows recomp_test
+          ninja -C build/windows recomp_test gx_test
           build/windows/recomp_test.exe build/recomp-test
+          build/windows/gx_test.exe
 
       - name: The program starts
         shell: pwsh
