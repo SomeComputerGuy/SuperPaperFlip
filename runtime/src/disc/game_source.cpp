@@ -31,9 +31,7 @@ bool open_source(const std::string& given, const std::string& work, recomp::Sour
     out.load = [path](recomp::Program& program, std::string& why) {
         const auto again = Image::open(path, why);
         wii::Bytes a, b;
-        if (!again || !read_program(*again, a, b, why) || !wii::load_program(a, b, program, why)) return false;
-        program.discover();
-        return true;
+        return again && read_program(*again, a, b, why) && wii::load_program(a, b, program, why) && program.discover(why);
     };
     return true;
 }

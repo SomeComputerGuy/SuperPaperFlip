@@ -301,13 +301,11 @@ private:
             if (op == 19 && ((w >> 1) & 0x3FF) == 528 && !(w & 1)) {  // bcctr: jump table?
                 auto jt = P.jumpTables.find(a);
                 if (jt != P.jumpTables.end())
-                    for (uint32_t i = 0; i < jt->second.count; i++) {
-                        uint32_t slot = jt->second.table + jt->second.size * i;
+                    for (uint32_t slot : jt->second.targets)
                         if (slot >= cur && slot < end) {
                             label(slot);
                             if (slot <= a) loopHeads.insert(slot);
                         }
-                    }
             }
         }
     }
@@ -372,10 +370,8 @@ private:
         auto jt = P.jumpTables.find(addr);
         std::vector<uint32_t> slots;
         if (jt != P.jumpTables.end())
-            for (uint32_t i = 0; i < jt->second.count; i++) {
-                uint32_t slot = jt->second.table + jt->second.size * i;
+            for (uint32_t slot : jt->second.targets)
                 if (slot >= cur && slot < end) slots.push_back(slot);
-            }
         if (!slots.empty()) {
             llvm::SwitchInst* sw = B.CreateSwitch(ctr, fallback, (unsigned)slots.size());
             std::set<uint32_t> seen;

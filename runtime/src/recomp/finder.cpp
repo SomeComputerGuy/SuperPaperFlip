@@ -1,0 +1,461 @@
+// Finds the functions and jump tables of a program (Program::discover). Each function is followed from its
+// start with what is known about its registers, so a table's address and the bounds check in front of a
+// switch are found wherever they are. The entries of functions, strongest first: the entry point and those
+// the loader names, the program's own function index, targets of calls, branches out of a function, code
+// addresses in data and constants, and code nothing leads to. An entry of the last two kinds is weak: it
+// goes again when another function turns out to run through it.
+#include <algorithm>
+#include <cstdio>
+#include <map>
+#include <optional>
+#include <set>
+#include <unordered_map>
+
+#include "program.h"
+
+namespace recomp {
+namespace {
+
+int32_t sext(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
+
+// where a b or bc goes, linking or not
+std::optional<uint32_t> target_of(uint32_t a, uint32_t w) {
+    if (w >> 26 == 18) return (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);
+    if (w >> 26 == 16) return (uint32_t)sext(w & 0xFFFC, 16) + (w & 2 ? 0 : a);
+    return std::nullopt;
+}
+
+// the next instruction is not reached from this one
+bool ends(uint32_t w) {
+    const uint32_t op = w >> 26, x = w >> 1 & 0x3FF;
+    const bool always = !(w & 1) && (w & 0x02800000) == 0x02800000;
+    if (op == 18) return !(w & 1);
+    if (op == 16) return always;
+    if (op == 19) return x == 50 || ((x == 16 || x == 528) && always);  // rfi; bclr, bcctr
+    return false;
+}
+
+struct Value {
+    enum Kind : uint8_t {
+        Unknown,
+        Constant,  // at
+        Indexed,   // at plus an unknown number
+        Entry,     // loaded from an address of the kind above: perhaps an entry of the table at `at`
+    } kind = Unknown;
+    uint32_t at = 0;
+    bool operator==(const Value&) const = default;
+};
+Value constant(uint32_t v) { return {Value::Constant, v}; }
+
+struct Registers {
+    Value r[32], ctr;
+    uint32_t bound = 0;  // entries of the switch the last unsigned compare guards; 0: none
+    // what is known on both ways into an instruction; true when that is less than before
+    bool merge(const Registers& o) {
+        bool less = false;
+        const auto one = [&](Value& a, const Value& b) {
+            if (a.kind == Value::Unknown || a == b) return;
+            a = Value();
+            less = true;
+        };
+        for (int i = 0; i < 32; i++) one(r[i], o.r[i]);
+        one(ctr, o.ctr);
+        if (bound && !o.bound) bound = 0, less = true;
+        bound = std::max(bound, bound ? o.bound : 0);
+        return less;
+    }
+};
+
+enum class Seed : uint8_t { Given, Index, Call, Tail, Pointer, Kept, Gap };
+bool weak(Seed s) { return s == Seed::Pointer || s == Seed::Gap; }
+
+struct Table {
+    uint32_t base, bound;
+    std::vector<uint32_t> targets;
+};
+struct Function {
+    uint32_t hi = 0;  // walked up to here
+    std::vector<uint32_t> seen;
+    std::set<uint32_t> tails;
+    std::map<uint32_t, Table> tables;  // by the bcctr
+    std::set<uint32_t> indirect;
+};
+
+// a set of code addresses
+class Marks {
+public:
+    explicit Marks(const Program& p) {
+        lo_ = p.caveLo < p.caveHi ? p.caveLo : 0xFFFFFFFF;
+        uint32_t hi = p.caveHi;
+        for (const Program::Area& x : p.areas) lo_ = std::min(lo_, x.lo), hi = std::max(hi, x.hi);
+        bits_.resize(hi > lo_ ? (hi - lo_) / 4 : 0);
+    }
+    void clear() { bits_.assign(bits_.size(), false); }
+    void insert(uint32_t a) { bits_[(a - lo_) / 4] = true; }
+    bool count(uint32_t a) const { return bits_[(a - lo_) / 4]; }
+
+private:
+    uint32_t lo_;
+    std::vector<bool> bits_;
+};
+
+class Finder {
+public:
+    explicit Finder(Program& p) : P(p) {}
+    bool run(std::string& err);
+
+private:
+    Program& P;
+    std::map<uint32_t, Seed> seeds;
+    std::map<uint32_t, Function> functions;
+    std::set<uint32_t> formed;  // code addresses made from constants
+    uint32_t sda2 = 0, sda = 0;  // r2 and r13
+
+    bool is_code(uint32_t a) const { return !(a & 3) && P.inText(a) && (!P.inCave(a) || P.caveIsCode[(a - P.caveLo) >> 2]); }
+    uint32_t word(uint32_t a) const { return is_code(a) ? P.word(a) : 0; }
+    uint32_t area_end(uint32_t a) const {
+        if (const Program::Area* x = P.area(a)) return x->hi;
+        return P.caveHi;
+    }
+    bool inside_indexed(uint32_t a) const {
+        auto it = P.functionIndex.lower_bound(a);
+        return it != P.functionIndex.begin() && a < (--it)->second;
+    }
+    std::optional<uint32_t> data(uint32_t a) const {
+        for (const Section& s : P.sections)
+            if (a >= s.addr && a < s.end() && s.end() - a >= 4) {
+                const uint8_t* b = &s.bytes[a - s.addr];
+                return (uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3];
+            }
+        return std::nullopt;
+    }
+    void step(Registers& s, uint32_t w);
+    Function walk(uint32_t start, uint32_t hi);
+    void small_data();
+};
+
+void Finder::small_data() {
+    // the start-up code: lis and ori of r2 and r13
+    if (P.areas.empty()) return;
+    const auto& w = P.areas[0].words;
+    for (size_t i = 0; i + 1 < w.size(); i++)
+        for (auto [r, to] : {std::pair{2u, &sda2}, std::pair{13u, &sda}})
+            if (!*to && w[i] >> 16 == (0x3C00 | r << 5) && w[i + 1] >> 16 == (0x6000 | r << 5 | r)) *to = w[i] << 16 | (w[i + 1] & 0xFFFF);
+}
+
+// one instruction that is no branch
+void Finder::step(Registers& s, uint32_t w) {
+    const uint32_t op = w >> 26, d = w >> 21 & 31, ra = w >> 16 & 31, rb = w >> 11 & 31, im = w & 0xFFFF;
+    const uint32_t simm = (uint32_t)sext(im, 16);
+    const Value zero = constant(0), a0 = ra ? s.r[ra] : zero;
+    const auto forms = [&](const Value& v) {
+        if (v.kind == Value::Constant && is_code(v.at)) formed.insert(v.at);
+    };
+    const auto update = [&](uint32_t disp) { s.r[ra] = s.r[ra].kind == Value::Constant ? constant(s.r[ra].at + disp) : Value(); };
+    switch (op) {
+    case 15:  // addis
+        s.r[d] = a0.kind == Value::Constant ? constant(a0.at + (im << 16)) : Value();
+        return;
+    case 14:  // addi
+        s.r[d] = a0.kind == Value::Constant || a0.kind == Value::Indexed ? Value{a0.kind, a0.at + simm} : Value();
+        if (ra) forms(s.r[d]);
+        return;
+    case 24: {  // ori
+        const Value v = s.r[d];
+        s.r[ra] = v.kind == Value::Constant ? constant(v.at | im) : im ? Value() : v;
+        if (im) forms(s.r[ra]);
+        return;
+    }
+    case 25:  // oris
+        s.r[ra] = s.r[d].kind == Value::Constant ? constant(s.r[d].at | im << 16) : Value();
+        return;
+    case 21:  // rlwinm
+        if (s.r[d].kind == Value::Constant) {
+            const uint32_t sh = rb, mb = w >> 6 & 31, me = w >> 1 & 31, v = s.r[d].at;
+            const uint32_t from = 0xFFFFFFFFu >> mb, to = 0xFFFFFFFFu << (31 - me);
+            s.r[ra] = constant((sh ? v << sh | v >> (32 - sh) : v) & (mb <= me ? from & to : from | to));
+        } else {
+            s.r[ra] = Value();
+        }
+        return;
+    case 20: case 23: case 26: case 27: case 28: case 29:  // rlwimi, rlwnm, xori, xoris, andi., andis.
+        s.r[ra] = Value();
+        return;
+    case 7: case 8: case 12: case 13:  // mulli, subfic, addic
+        s.r[d] = Value();
+        return;
+    case 10:  // cmpli
+        s.bound = im + 1;
+        return;
+    case 32:  // lwz
+        s.r[d] = a0.kind == Value::Indexed ? Value{Value::Entry, a0.at + simm} : Value();
+        return;
+    case 34: case 40: case 42:  // lbz, lhz, lha
+        s.r[d] = Value();
+        return;
+    case 33: case 35: case 41: case 43:  // with update
+        s.r[d] = Value();
+        update(simm);
+        return;
+    case 46:  // lmw
+        for (uint32_t r = d; r < 32; r++) s.r[r] = Value();
+        return;
+    case 37: case 39: case 45: case 49: case 51: case 53: case 55:  // stores and float loads with update
+        update(simm);
+        return;
+    case 57: case 61:  // psq_lu, psq_stu
+        update((uint32_t)sext(w & 0xFFF, 12));
+        return;
+    case 31: break;
+    default: return;
+    }
+    const uint32_t x = w >> 1 & 0x3FF;
+    switch (x) {
+    case 23: {  // lwzx
+        const Value a = ra && s.r[ra].kind == Value::Constant ? s.r[ra] : s.r[rb];
+        s.r[d] = a.kind == Value::Constant ? Value{Value::Entry, a.at} : Value();
+        return;
+    }
+    case 55: case 119: case 311: case 375:  // integer loads with update
+        s.r[d] = Value();
+        s.r[ra] = Value();
+        return;
+    case 183: case 247: case 439: case 567: case 631: case 695: case 759:  // stores and float loads with update
+        s.r[ra] = Value();
+        return;
+    case 151: case 215: case 407: case 662: case 918: case 150: case 535: case 599: case 663: case 727: case 983:  // stores, float loads
+    case 0: case 4: case 54: case 86: case 246: case 278: case 470: case 598: case 854: case 982: case 1014:  // cmp, tw, cache
+    case 144: case 146: case 210: case 725: case 661:  // mtcrf, mtmsr, mtsr, stswi, stswx
+        return;
+    case 32:  // cmpl
+        s.bound = 0;
+        return;
+    case 444:  // or
+        s.r[ra] = d == rb ? s.r[d] : Value();
+        return;
+    case 24: case 26: case 28: case 60: case 124: case 284: case 316: case 412: case 476: case 536: case 792: case 824: case 922: case 954:
+        s.r[ra] = Value();
+        return;
+    case 266: {  // add
+        const Value a = s.r[ra], b = s.r[rb];
+        const bool ka = a.kind == Value::Constant, kb = b.kind == Value::Constant;
+        s.r[d] = ka && kb ? constant(a.at + b.at) : ka || kb ? Value{Value::Indexed, ka ? a.at : b.at} : Value();
+        return;
+    }
+    case 467:  // mtspr
+        if (ra == 9 && !rb) s.ctr = s.r[d];
+        return;
+    default:
+        s.r[d] = Value();
+        return;
+    }
+}
+
+Function Finder::walk(uint32_t start, uint32_t hi) {
+    Function f;
+    f.hi = hi;
+    struct Place {
+        Registers in;
+        unsigned rounds = 0;
+    };
+    constexpr unsigned kRounds = 12;
+    std::unordered_map<uint32_t, Place> places;
+    std::set<uint32_t> seen;
+    Registers first;
+    if (sda2) first.r[2] = constant(sda2);
+    if (sda) first.r[13] = constant(sda);
+    places[start].in = first;
+    std::vector<uint32_t> work{start};
+    const auto enter = [&](uint32_t a, const Registers& s) {
+        const auto [it, made] = places.try_emplace(a, Place{s});
+        if (made || (it->second.in.merge(s) && it->second.rounds < kRounds)) work.push_back(a);
+    };
+    while (!work.empty()) {
+        uint32_t a = work.back();
+        work.pop_back();
+        Place& from = places[a];
+        from.rounds++;
+        Registers s = from.in;
+        for (;;) {
+            if (a < start || a >= hi) {
+                f.tails.insert(a);
+                break;
+            }
+            seen.insert(a);
+            const uint32_t w = word(a), op = w >> 26, x = w >> 1 & 0x3FF;
+            const auto to = target_of(a, w);
+            bool splits = op == 16;
+            const bool leaves = P.importCalls.count(a) || P.undefCalls.count(a);
+            if (to && !(w & 1)) {
+                if (leaves) {
+                } else if (*to >= start && *to < hi) {
+                    splits = true;
+                    enter(*to, s);
+                } else {
+                    f.tails.insert(*to);
+                }
+            } else if (op == 19 && x == 528 && !(w & 1)) {
+                f.tables.erase(a);
+                f.indirect.erase(a);
+                std::vector<uint32_t> targets;
+                if (s.ctr.kind == Value::Entry)
+                    while (!s.bound || targets.size() < s.bound) {
+                        const auto v = data(s.ctr.at + 4 * (uint32_t)targets.size());
+                        if (!v || (*v & 3) || *v < start || *v >= hi) break;
+                        targets.push_back(*v);
+                    }
+                if (s.ctr.kind == Value::Entry && (s.bound || !targets.empty())) {
+                    for (uint32_t t : targets) enter(t, s);
+                    splits = !targets.empty();
+                    f.tables[a] = {s.ctr.at, s.bound, std::move(targets)};
+                } else {
+                    f.indirect.insert(a);
+                }
+            } else if (op == 17 || (w & 1 && (to || (op == 19 && (x == 16 || x == 528))))) {  // a call
+                s.r[0] = s.ctr = Value();
+                for (int r = 3; r < 13; r++) s.r[r] = Value();
+                s.bound = 0;
+            } else {
+                step(s, w);
+            }
+            if (ends(w) || !w) break;
+            a += 4;
+            if (places.count(a)) {
+                enter(a, s);
+                break;
+            }
+            if (splits) places[a].in = s;
+        }
+    }
+    f.seen.assign(seen.begin(), seen.end());
+    return f;
+}
+
+bool Finder::run(std::string& err) {
+    small_data();
+    const auto seed = [&](uint32_t a, Seed kind) {
+        if (is_code(a)) seeds.emplace(a, kind);
+    };
+    seed(P.entry, Seed::Given);
+    for (uint32_t a : P.entries) seed(a, Seed::Given);
+    if (P.patch)
+        for (uint32_t a : P.patch->entries) seed(a, Seed::Given);
+    for (auto& [a, end] : P.functionIndex) seed(a, Seed::Index);
+    P.found = Program::Found();
+    P.for_each_word([&](uint32_t a, uint32_t w) {
+        const auto to = target_of(a, w);
+        if (!to || !(w & 1) || P.importCalls.count(a) || P.undefCalls.count(a)) return;
+        if (is_code(*to)) seed(*to, Seed::Call);
+        else P.found.callsToNothing++;
+    });
+    std::set<uint32_t> pointers;
+    for (const Section& s : P.sections)
+        if (!s.code && !s.relocated)
+            for (uint32_t at = 0; at + 4 <= s.bytes.size(); at += 4)
+                if (const uint32_t v = *data(s.addr + at); is_code(v)) pointers.insert(v);
+    for (uint32_t a : P.codePointers)
+        if (is_code(a)) pointers.insert(a);
+
+    std::set<uint32_t> changed, tableTargets, dead;
+    Marks covered(P);
+    for (auto& [a, kind] : seeds) changed.insert(a);
+    constexpr int kMaxRounds = 200;
+    for (int round = 1;; round++) {
+        if (round > kMaxRounds) return err = "the search for functions does not end", false;
+        P.found.rounds = round;
+        for (auto it = seeds.begin(); it != seeds.end(); ++it) {
+            const uint32_t start = it->first;
+            // up to the next entry that is not weak
+            auto next = std::next(it);
+            while (next != seeds.end() && weak(next->second)) ++next;
+            uint32_t hi = area_end(start);
+            if (next != seeds.end()) hi = std::min(hi, next->first);
+            if (auto x = P.functionIndex.find(start); x != P.functionIndex.end()) hi = std::min(hi, x->second);
+            auto known = functions.find(start);
+            if (known != functions.end() && known->second.hi == hi && !changed.count(start)) continue;
+            functions[start] = walk(start, hi);
+        }
+        changed.clear();
+        tableTargets.clear();
+        for (auto& [a, f] : functions)
+            for (auto& [at, t] : f.tables) tableTargets.insert(t.targets.begin(), t.targets.end());
+        // weak entries another function runs through
+        std::map<uint32_t, uint32_t> owner;
+        {
+            std::set<uint32_t> weakOnes;
+            for (auto& [a, kind] : seeds)
+                if (weak(kind)) weakOnes.insert(a);
+            for (auto& [start, f] : functions)
+                for (auto w = weakOnes.upper_bound(start); w != weakOnes.end() && *w < f.hi; ++w)
+                    if (std::binary_search(f.seen.begin(), f.seen.end(), *w)) owner.emplace(*w, start);
+        }
+        for (auto& [a, start] : owner) {
+            if (tableTargets.count(a) || seeds[a] == Seed::Gap) seeds.erase(a), functions.erase(a);
+            else seeds[a] = Seed::Kept;  // reached by a branch and by a pointer: a function of its own
+        }
+        covered.clear();
+        for (auto& [start, f] : functions)
+            for (uint32_t a : f.seen) covered.insert(a);
+        std::map<uint32_t, Seed> more;
+        for (auto it = functions.begin(); it != functions.end();) {
+            std::vector<uint32_t> out;
+            for (uint32_t t : it->second.tails)
+                if (!seeds.count(t) && is_code(t)) out.push_back(t);
+            if (seeds[it->first] == Seed::Gap && std::any_of(out.begin(), out.end(), [&](uint32_t t) { return covered.count(t); })) {
+                dead.insert(it->first);  // code nothing leads to inside another function
+                seeds.erase(it->first);
+                it = functions.erase(it);
+                continue;
+            }
+            for (uint32_t t : out) more.emplace(t, Seed::Tail);
+            ++it;
+        }
+        if (more.empty()) {
+            const auto starts = [&](uint32_t t) {  // it may start a function: what is before doesn't run into it
+                const uint32_t before = is_code(t - 4) ? word(t - 4) : 0;
+                return word(t) && (!before || ends(before));
+            };
+            for (const auto* from : {&pointers, &formed})
+                for (uint32_t t : *from)
+                    if (!seeds.count(t) && !tableTargets.count(t) && !covered.count(t) && starts(t) && !inside_indexed(t)) more.emplace(t, Seed::Pointer);
+        }
+        if (more.empty()) {
+            bool open = false;  // one new entry for each gap: its walk shows how far it goes
+            P.for_each_word([&](uint32_t a, uint32_t w) {
+                if (covered.count(a) || !is_code(a - 4)) open = false;
+                if (covered.count(a) || open || !w || dead.count(a) || inside_indexed(a)) return;
+                more.emplace(a, Seed::Gap);
+                open = true;
+            });
+        }
+        for (auto& [a, kind] : more)
+            if (seeds.emplace(a, kind).second) changed.insert(a);
+        if (changed.empty()) break;
+    }
+
+    P.entries.clear();
+    for (auto& [a, kind] : seeds) P.entries.push_back(a);
+    P.jumpTables.clear();
+    for (auto& [start, f] : functions) {
+        P.found.indirectJumps += f.indirect.size();
+        for (auto& [at, t] : f.tables) {
+            char text[128];
+            if (t.targets.size() != t.bound) {
+                snprintf(text, sizeof text, "the jump table at %08X (jump at %08X) has %zu entries instead of %u", t.base, at, t.targets.size(), t.bound);
+                return err = text, false;
+            }
+            P.jumpTables[at] = {t.base, t.targets};
+        }
+    }
+    P.dataWords.clear();
+    P.for_each_word([&](uint32_t a, uint32_t) {
+        if (!covered.count(a)) P.dataWords.insert(P.dataWords.end(), a);
+    });
+    return true;
+}
+
+}  // namespace
+
+bool Program::discover(std::string& err) { return Finder(*this).run(err); }
+
+}  // namespace recomp

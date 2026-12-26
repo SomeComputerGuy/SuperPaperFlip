@@ -65,7 +65,7 @@ public:
     void import(uint32_t n) { calls_.push_back({here(), n}), put(18u << 26 | 1); }
     void enter() { d(37, 1, 1, -32), put(0x7C0802A6), d(36, 0, 1, 36), d(36, 31, 1, 28), d(36, 30, 1, 24); }
     void leave() { d(32, 31, 1, 28), d(32, 30, 1, 24), d(32, 0, 1, 36), put(0x7C0803A6), d(14, 1, 1, 32), put(0x4E800020); }
-    void fill(recomp::Program& p);
+    bool fill(recomp::Program& p, std::string& err);
 
 private:
     uint32_t here() const { return kText + 4 * (uint32_t)words_.size(); }
@@ -76,7 +76,7 @@ private:
     std::vector<std::pair<uint32_t, uint32_t>> calls_;
 };
 
-void Code::fill(recomp::Program& p) {
+bool Code::fill(recomp::Program& p, std::string& err) {
     for (auto& [at, name] : jumps_) words_[at] |= (labels_.at(name) - (kText + 4 * (uint32_t)at)) & (words_[at] >> 26 == 18 ? 0x03FFFFFC : 0xFFFC);
     for (size_t i = 0; i < std::size(kImports); i++) p.imports[kSlots + 8 * (uint32_t)i] = {"test", kImports[i], true};
     for (auto& [at, n] : calls_) p.importCalls[at] = kSlots + 8 * n;
@@ -90,10 +90,10 @@ void Code::fill(recomp::Program& p) {
     for (uint32_t w : words_)
         for (int shift : {24, 16, 8, 0}) text.bytes.push_back((uint8_t)(w >> shift));
     p.add(std::move(text));
-    p.discover();
+    return p.discover(err);
 }
 
-bool test_program(recomp::Program& p, std::string&) {
+bool test_program(recomp::Program& p, std::string& err) {
     Code c;
     c.enter();
     c.d(11, 0, 3, 1);
@@ -163,8 +163,7 @@ bool test_program(recomp::Program& p, std::string&) {
     c.d(36, 3, 0, 0x100);
     c.branch("fib", true);
     c.leave();
-    c.fill(p);
-    return true;
+    return c.fill(p, err);
 }
 
 const recomp::Source kSource{"test", "test program 1", test_program};

@@ -4,6 +4,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -157,6 +158,44 @@ void module_tests() {
     check("a main program that ends too early is refused", !wii::load_program(Bytes(kMain.begin(), kMain.begin() + 0x104), packed, broken, err));
 }
 
+// a program with a switch whose table is loaded far above the jump, a function only a pointer leads to, one
+// nothing leads to, and one only in the program's own index
+Bytes make_switch(uint32_t entries, uint32_t bound) {
+    constexpr uint32_t kSwitch = 2, kCases = 21, kPointed = 26, kIndexed = 30;
+    const auto at = [](uint32_t word) { return kText + 4 * word; };
+    const auto addi = [](uint32_t d, uint32_t a, uint32_t v) { return 14u << 26 | d << 21 | a << 16 | (v & 0xFFFF); };
+    std::vector<uint32_t> w(33, kNop);
+    w[0] = 18u << 26 | 4 * kSwitch | 1, w[1] = kBlr;
+    w[2] = 15u << 26 | 5 << 21 | kData >> 16, w[3] = addi(5, 5, kData);
+    w[15] = 10u << 26 | 3 << 16 | (bound - 1);              // cmplwi r3, bound - 1
+    w[16] = 16u << 26 | 12 << 21 | 1 << 16 | 4 * (25 - 16);  // bgt
+    w[17] = 21u << 26 | 3 << 21 | 2 << 11 | 29 << 1;         // slwi r0, r3, 2
+    w[18] = 31u << 26 | 12 << 21 | 5 << 16 | 23 << 1;        // lwzx r12, r5, r0
+    w[19] = 0x7D8903A6, w[20] = 0x4E800420;                  // mtctr r12, bctr
+    w[22] = w[23] = w[24] = w[25] = w[26] = w[29] = w[32] = kBlr;
+    w[27] = 0;
+    std::vector<uint32_t> numbers;
+    for (uint32_t i = 0; i < entries; i++) numbers.push_back(at(kCases + i + (i > 0)));
+    numbers.insert(numbers.end(), {0, at(kPointed), at(kIndexed + 1)});
+    return make_dol({{0, kText, code(w)}, {7, kData, code(numbers)}, {8, kData + 0x100, code({at(kIndexed), 12, 0})}});
+}
+
+void finder_tests() {
+    const auto at = [](uint32_t word) { return kText + 4 * word; };
+    std::string err;
+    recomp::Program p;
+    const bool ok = wii::load_program(make_switch(3, 3), {}, p, err) && p.discover(err);
+    check("the functions of a program are found " + err, ok && p.entries == std::vector<uint32_t>{at(0), at(2), at(26), at(28), at(30)});
+    const auto table = p.jumpTables.find(at(20));
+    check("a jump table loaded far above the jump is found", p.jumpTables.size() == 1 && table != p.jumpTables.end() && table->second.table == kData &&
+                                                                 table->second.targets == std::vector<uint32_t>{at(21), at(23), at(24)});
+    check("what nothing reaches is no code", p.dataWords == std::set<uint32_t>{at(27)} && !p.found.indirectJumps && !p.found.callsToNothing);
+    recomp::Program shorter;
+    check("a jump table with fewer entries than its bounds check allows is refused", wii::load_program(make_switch(3, 4), {}, shorter, err) && !shorter.discover(err) && !err.empty());
+    recomp::Program wrong;
+    check("a jump table without entries is refused", wii::load_program(make_switch(0, 3), {}, wrong, err) && !wrong.discover(err) && !err.empty());
+}
+
 // a Wii disc without encryption and hashes that holds only the game's partition
 Bytes make_disc(const Bytes& main, const Bytes& module) {
     constexpr size_t kPartition = 0x50000, kStart = kPartition + 0x20000;
@@ -296,6 +335,7 @@ int main(int argc, char** argv) {
     }
     fs::create_directories(argv[1]);
     module_tests();
+    finder_tests();
     disc_tests(argv[1]);
     return g_failed ? 1 : 0;
 }
