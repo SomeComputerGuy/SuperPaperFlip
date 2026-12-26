@@ -39,6 +39,7 @@ W(85)  // gfx::GxPipelines::Key::textures
 W(86)  // gfx::GxPipelines::Key::options
 uint texture_kind(uint n) { return bits(k85, int(n) * 2, 2); }
 bool six_bits() { return (k86 & 1u) != 0u; }
+uint layer_count() { return bits(k86, 4, 4); }
 #else
 #define WORD_AT(n) draw.pipeline[(n) >> 2][(n) & 3]
 #define WORD(n) WORD_AT(n)

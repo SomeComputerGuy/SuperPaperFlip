@@ -68,7 +68,7 @@ public:
         gx::Pipeline state;
         uint32_t textures;  // two bits each: 0 anything, 1 linear and 2 nearest, both without smaller levels
         uint32_t options;
-        static constexpr uint32_t kSixBits = 1, kStub = 2;
+        static constexpr uint32_t kSixBits = 1, kStub = 2, kLayers = 16;  // times their number, see gx/same_layers.h
     };
     static constexpr uint32_t kWords = sizeof(Key) / 4;
 
@@ -87,7 +87,8 @@ public:
     void next_frame();
     // `number`: that of the state in FrameBuilder::pipelines()
     // `is_general`: with R.dynamicState the draw has to set cull_and_depth() too.
-    VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general);
+    // `layers`: that many draws in one. There is no general one for them: VK_NULL_HANDLE until the fast one is ready.
+    VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers = 0);
     static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
     // Builds what is known from the start, with more threads than later; `progress` gets the share that is done. Without

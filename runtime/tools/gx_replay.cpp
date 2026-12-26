@@ -44,7 +44,7 @@ namespace {
                "                     are built; stub: these with only one texture, for times; game (default): as in the game, the general ones until the fast ones are ready\n"
                "  --build-each <n>   draws nothing: builds the fast pipelines of the recording one after the other, from the nth on,\n"
                "                     and prints each before it is built, so that the last line tells where a driver fails\n"
-               "  --all-pixels       looks at the empty parts of large layers, too\n"
+               "  --all-pixels       looks at the empty parts of large layers, too, and at each of several layers\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
                stderr);
     std::exit(2);
@@ -278,7 +278,7 @@ int main(int argc, char** argv) {
             options.scale_y = float(std::atof(next()) / 480);
         } else if (a == "--filter") options.copy_filter = true;
         else if (a == "--six-bits") options.six_bits = true;
-        else if (a == "--all-pixels") options.skip_empty = false;
+        else if (a == "--all-pixels") options.skip_empty = options.join_layers = false;
         else if (a == "--place") options.sample_place = float(std::atof(next()));
         else if (a == "--loops") loops = std::atoi(next());
         else if (a == "--time") times = std::atoi(next());

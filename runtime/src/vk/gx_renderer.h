@@ -17,6 +17,7 @@ class GxRenderer {
 public:
     struct Options {
         float scale_x = 1, scale_y = 1;  // our pixels for one of the game's; may change from frame to frame
+        bool join_layers = true;         // draws layers with the same place as one, see gx/same_layers.h; for tests
         bool skip_empty = true;          // draws large layers only where they show something; for tests
         bool copy_filter = false;        // a copy mixes each row with its neighbours, as on the console
         bool six_bits = false;           // for tests: colours of 6 bits with dithering, where nothing is blended
@@ -83,6 +84,7 @@ private:
     void drop_textures(const gx::Frame& frame);
     void resize(const Options& options);
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);
+    VkDescriptorSet texture_set(const gx::TextureSet& textures);
     // `next`: what is cleared after it
     bool parts_of_layer(const gx::Frame& frame, const gx::DrawCall& draw, const gx::Pipeline& pipeline);  // into parts_
     void draw_calls(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const Tables& tables, uint32_t from, uint32_t to, const Clear& next);

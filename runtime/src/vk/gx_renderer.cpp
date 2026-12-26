@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstring>
 
+#include "gx/same_layers.h"
 #include "runtime.h"
 #include "vk_window.h"
 
@@ -211,6 +212,12 @@ struct GxRenderer::Tables {
     uint32_t first_call = 0, call_size = 0;
     VkDescriptorSet state[2]{};  // with the cached vertices, with those of the frame
     std::vector<VkDescriptorSet> textures;  // as in the frame
+    struct Layers {
+        uint32_t first, count;  // draw calls that are one
+        VkPipeline pipeline;
+        VkDescriptorSet textures;
+    };
+    std::vector<Layers> layers;
 };
 
 GxRenderer::GxRenderer() {
@@ -432,6 +439,22 @@ void GxRenderer::drop_textures(const gx::Frame& f) {
         if (n < textures_.size()) retire(textures_[n]);
 }
 
+VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
+    VkDescriptorImageInfo images[8];
+    for (int i = 0; i < 8; ++i) {
+        const bool used = s.used >> i & 1;
+        images[i] = {sampler(s.slot[i].mode0), used ? textures_[s.slot[i].texture].view : white_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    }
+    const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
+    VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    x.dstSet = set;
+    x.descriptorCount = 8;
+    x.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    x.pImageInfo = images;
+    vkUpdateDescriptorSets(R.device, 1, &x, 0, nullptr);
+    return set;
+}
+
 GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached) {
     Tables t;
     if (f.draws.empty()) return t;
@@ -455,11 +478,29 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     t.buffer = u.buf;
     t.indices = u.offset;
 
+    // the clear or the copy between two draws keeps them apart
+    for (uint32_t n = 0, copy = 0; options_.join_layers && n < f.draws.size();) {
+        while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
+        uint32_t count = gx::same_layers(f, pipelines, cached, n, copy < f.copies.size() ? f.copies[copy].draws : uint32_t(f.draws.size()));
+        const gx::Pipeline& p = pipelines[f.draws[n].pipeline];
+        // a layer with large holes costs less on its own
+        for (uint32_t i = 0; count > 1 && i < count; ++i)
+            if (parts_of_layer(f, f.draws[n + i], p)) count = std::max(i, 1u);
+        if (count > 1) {
+            const gx::TextureSet textures = gx::textures_of_layers(f, n, count);
+            bool general;
+            if (const VkPipeline ready = pipelines_->find(f.draws[n].pipeline, p, textures, options_.six_bits && bits(p.pixel_format, 0, 3) == 1, options_.shaders, general, count))
+                t.layers.push_back({n, count, ready, texture_set(textures)});
+        }
+        n += count;
+    }
+
     const uint32_t step = uint32_t(R.props.limits.minUniformBufferOffsetAlignment);
     t.call_size = (uint32_t(sizeof(Call)) + step - 1) / step * step;
     const Upload calls = upload_alloc(VkDeviceSize(t.call_size) * f.draws.size());
     t.calls = calls.buf;
     t.first_call = uint32_t(calls.offset);
+    auto layers = t.layers.begin();
     for (uint32_t n = 0; n < f.draws.size(); ++n) {
         const gx::DrawCall& d = f.draws[n];
         const gx::Pipeline& p = pipelines[d.pipeline];
@@ -495,6 +536,16 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             const float constant[4] = {signed_part(k[0], 0), signed_part(k[1], 12), signed_part(k[1], 0), signed_part(k[0], 12)};
             std::memcpy(c.tev_colors[i], color, sizeof color);
             std::memcpy(c.tev_constants[i], constant, sizeof constant);
+        }
+        if (layers != t.layers.end() && layers->first == n) {
+            // all have textures of one size; the shader finds them and the colours by the number of the layer
+            const int slot = std::countr_zero(f.textures[d.textures].used);
+            const std::array<uint32_t, 4> use = {c.textures[slot][0], c.textures[slot][1], c.textures[slot][2], c.textures[slot][3]};
+            for (uint32_t i = 0; i < layers->count; ++i) {
+                std::memcpy(c.textures[i], use.data(), sizeof use);
+                c.state[offsetof(gx::State, second_rows) / 4 + i] = f.states[f.draws[n + i].state].material[0];
+            }
+            ++layers;
         }
         if (p.fog) {
             const gx::Fog& fog = f.fogs[state.fog];
@@ -533,21 +584,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         vkUpdateDescriptorSets(R.device, 4, w, 0, nullptr);
     }
 
-    for (const gx::TextureSet& s : f.textures) {
-        VkDescriptorImageInfo images[8];
-        for (int i = 0; i < 8; ++i) {
-            const bool used = s.used >> i & 1;
-            images[i] = {sampler(s.slot[i].mode0), used ? textures_[s.slot[i].texture].view : white_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        }
-        const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
-        VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
-        x.dstSet = set;
-        x.descriptorCount = 8;
-        x.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        x.pImageInfo = images;
-        vkUpdateDescriptorSets(R.device, 1, &x, 0, nullptr);
-        t.textures.push_back(set);
-    }
+    for (const gx::TextureSet& s : f.textures) t.textures.push_back(texture_set(s));
     return t;
 }
 
@@ -670,8 +707,10 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
     VkPipeline bound = VK_NULL_HANDLE;
     uint32_t view = ~0u;
     bool visible = false;
+    auto layers = std::find_if(t.layers.begin(), t.layers.end(), [from](const Tables::Layers& x) { return x.first >= from; });
     for (uint32_t n = from; n < to; ++n) {
         const gx::DrawCall& d = f.draws[n];
+        while (layers != t.layers.end() && layers->first < n) ++layers;
         if (d.view != view) {
             view = d.view;
             const gx::View& v = f.views[view];
@@ -689,6 +728,16 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         const gx::Pipeline& p = pipelines[d.pipeline];
         const bool triangles = p.topology == gx::Topology::Triangles;
         if (!visible || (triangles && p.cull == 3)) continue;
+        if (layers != t.layers.end() && layers->first == n) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = layers->pipeline);
+            const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], layers->textures};
+            const uint32_t offset = t.first_call + n * t.call_size;
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);
+            vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
+            ++R.drawCount;
+            n += layers->count - 1;
+            continue;
+        }
         bool general;
         if (const VkPipeline now = pipelines_->find(d.pipeline, p, f.textures[d.textures], options_.six_bits && bits(p.pixel_format, 0, 3) == 1, options_.shaders, general); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
         if (general && R.dynamicState) rec::CmdSetCullAndDepth(cmd, GxPipelines::cull_and_depth(p));
