@@ -50,6 +50,9 @@ const uint32_t kSmall[] = {
 const uint32_t kSmallEarly[] = {
 #include "gx_fast_small_early.frag.inc"
 };
+const uint32_t kLayers[] = {
+#include "gx_fast_layers.frag.inc"
+};
 const uint32_t kStub[] = {
 #include "gx_stub.frag.inc"
 };
@@ -108,8 +111,9 @@ bool lists_on() {
     return !(e && !strcmp(e, "0"));
 }
 bool sane(const GxPipelines::Key& k) {
+    using Key = GxPipelines::Key;
     const Pipeline& p = k.state;
-    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && k.options <= 1;
+    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && !(k.options & ~(Key::kSixBits | 15 * Key::kLayers));
 }
 
 // what the driver says about the program that it made: instructions, registers, memory for what does not fit in them
@@ -280,7 +284,7 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         // start on. Other shaders or another driver: everything is tried again.
         std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
         using Code = std::span<const uint32_t>;
-        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallEarly), Code(kLarge), Code(kLargeEarly), Code(kLargeDepth), Code(kStub)})
+        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallEarly), Code(kLarge), Code(kLargeEarly), Code(kLargeDepth), Code(kLayers), Code(kStub)})
             build += "/" + std::to_string(gx::hash64(code.data(), code.size_bytes()));
         no_fast_ = compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, build) >= 3;
         shaders_.open(cache_file("gx-shaders.bin"), gx::hash64(build.data(), build.size()));
@@ -394,6 +398,7 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
         vertex = kVertexLarge;
         fragment = kind == kPlain ? Code(kLarge) : kind == kEarly ? Code(kLargeEarly) : Code(kLargeDepth);
     }
+    if (key.options / Key::kLayers) fragment = kLayers;
     if (key.options & Key::kStub) {
         vertex = kVertexSmall;
         fragment = kStub;
@@ -528,11 +533,11 @@ bool GxPipelines::try_fast(const Key& key, double& made_ms) const {
     return p != VK_NULL_HANDLE;
 }
 
-VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general) {
+VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers) {
     is_general = shaders == Shaders::General;
-    if (is_general) return general(state);
+    if (is_general) return layers ? VK_NULL_HANDLE : general(state);
     const uint32_t kinds = texture_kinds(textures);
-    const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0);
+    const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0) | layers * Key::kLayers;
     if (number >= by_number_.size()) by_number_.resize(number + 1);
     std::vector<Used>& used = by_number_[number];
     auto u = std::find_if(used.begin(), used.end(), [&](const Used& x) { return x.textures == kinds && x.options == options; });
@@ -549,7 +554,7 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
         f.pipeline = f.built;
         if (!f.pipeline) fatal("the driver does not take a fast shader");
     }
-    if (f.pipeline) return f.pipeline;
+    if (f.pipeline || layers) return f.pipeline;
     ++counts_.general_draws;
     is_general = true;
     return general(state);

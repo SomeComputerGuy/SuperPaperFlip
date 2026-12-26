@@ -7,6 +7,8 @@
 // EARLY: the depth test comes before the texture, also where the alpha test then drops the pixel.
 // WRITES_DEPTH: for depth textures and frozen depth.
 // KEEPS_ALL: the alpha test lets everything pass. ONE_ALPHA: what is blended with is what is written.
+// LAYERS (with SMALL): several draws in one, see gx/same_layers.h. Layer n has the texture n and its colour in the place
+// of the second matrix n, which such a draw does not have.
 // STUB: only the first texture, to measure what the rest costs.
 #include "gx_state.glsl"
 #ifdef EARLY
@@ -56,7 +58,11 @@ vec2 coordinate(uint n) {
 
 // `at` in 1/128 texels, whole numbers; `from` in texels: how far it moves to the next pixel says how small the texture is
 vec4 texel(uint n, vec2 at, vec2 from) {
+#ifdef LAYERS
+    uvec4 use = draw.texture_use[0];  // all have one size
+#else
     uvec4 use = draw.texture_use[n];
+#endif
     uint kind = texture_kind(n);
     float level = 0.0;
     bool linear = kind == 1u;
@@ -123,6 +129,11 @@ uint short_colors = 0u;  // registers whose colour (bits 0 to 3) or alpha (4 to 
 bool is_short(uint bit) { return (short_colors >> bit & 1u) != 0u; }
 #else
 bool is_short(uint bit) { return false; }  // to ask would take longer than what it saves
+#endif
+
+#ifdef LAYERS
+uint layer;
+vec4 layer_texel;
 #endif
 
 vec4 low_eight_bits(vec4 v) { return v - 256.0 * floor(v / 256.0); }
@@ -246,7 +257,11 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
         last_at = here;
 #endif
         if (reads) {
+#ifdef LAYERS
+            raw = layer_texel;
+#else
             raw = coord_count() != 0u ? texel(bits(from, 0, 3), here, at) : vec4(0.0);
+#endif
             tex = swapped(raw, bits(ac, 2, 2));
         }
 #ifndef SMALL
@@ -256,7 +271,12 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
     }
     uint channel = bits(from, 7, 3);
     if (channel < 2u) {  // a colour of 255 at all corners can arrive a little below it
+#ifdef LAYERS
+        uint c = state_word(kSecondRows + int(layer));
+        raster = swapped(vec4(c >> 24, c >> 16 & 255u, c >> 8 & 255u, c & 255u), bits(ac, 0, 2));
+#else
         raster = swapped(floor(clamp(channel == 0u ? colors[0] : colors[1], 0.0, 255.0) + 1.0 / 32.0), bits(ac, 0, 2));
+#endif
     } else {
         raster = vec4(channel == 5u ? bump : channel == 6u ? bump | bump >> 5 : 0);
     }
@@ -310,10 +330,9 @@ float fog_amount(int depth) {
     }
 }
 
-void main() {
-#ifdef STUB
-    color_out = texture(textures[0], coords[0].xy * 128.0 / uintBitsToFloat(draw.texture_use[0].zw));
-#else
+#ifndef STUB
+// The colour of the pixel. False if the alpha test drops it.
+bool colored(out vec4 result) {
     reg0 = draw.tev_colors[0];
     reg1 = draw.tev_colors[1];
     reg2 = draw.tev_colors[2];
@@ -364,15 +383,37 @@ void main() {
     uvec2 last = uvec2(WORD_AT(7 + int(stage_count())), WORD_AT(23 + int(stage_count())));
 #endif
     uint color = bits(last.x, 22, 2), alpha = bits(last.y, 22, 2);
-    vec4 result = vec4(get(color).rgb, get(alpha).a), low = low_eight_bits(result);
+    result = vec4(get(color).rgb, get(alpha).a);
+    vec4 low = low_eight_bits(result);
     if (!is_short(color)) result.rgb = low.rgb;
     if (!is_short(alpha + 4u)) result.a = low.a;
 
+#ifdef KEEPS_ALL
+    return true;
+#else
     uint reference = state_word(kAlpha);
-#ifndef KEEPS_ALL
     uint test = alpha_test(), both = test >> 6;
     bool first = passes(int(result.a), int(reference & 255u), test & 7u), second = passes(int(result.a), int(reference >> 8 & 255u), test >> 3 & 7u);
-    if (!(both == 0u ? first && second : both == 1u ? first || second : both == 2u ? first != second : first == second)) discard;
+    return both == 0u ? first && second : both == 1u ? first || second : both == 2u ? first != second : first == second;
+#endif
+}
+#endif
+
+void main() {
+#ifdef STUB
+    color_out = texture(textures[0], coords[0].xy * 128.0 / uintBitsToFloat(draw.texture_use[0].zw));
+#else
+    vec4 result;
+#ifdef LAYERS
+    // the colour is worked out only for the one that is seen
+    bool found = false;
+    vec2 at = coordinate(0u), here = trunc(at * 128.0);
+#define LAYER(n) if (!found && layer_count() > n) { layer = n; layer_texel = texel(n, here, at); found = colored(result); }
+    LAYER(7u) LAYER(6u) LAYER(5u) LAYER(4u) LAYER(3u) LAYER(2u) LAYER(1u) LAYER(0u)
+    if (!found) discard;
+    colored(result);
+#else
+    if (!colored(result)) discard;
 #endif
 
     int depth = clamp(16777216 - int(ceil(gl_FragCoord.z * 16777216.0)), 0, 16777215);  // turned round, see gx.vert
@@ -395,7 +436,7 @@ void main() {
 
 #ifndef ONE_ALPHA
     blend_out = vec4(result.a / 255.0);
-    if (destination_alpha()) result.a = float(reference >> 16 & 255u);
+    if (destination_alpha()) result.a = float(state_word(kAlpha) >> 16 & 255u);
 #endif
     if (six_bits() && (blend_mode() & 1u) == 0u) {
         ivec4 c = ivec4(result);

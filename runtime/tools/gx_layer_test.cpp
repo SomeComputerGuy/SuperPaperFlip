@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "gx/empty_cells.h"
+#include "gx/same_layers.h"
 #include "gx/vertices.h"
 #include "gx_test.h"
 
@@ -148,9 +149,79 @@ void only_what_is_safe() {
     CHECK(empty_is_invisible(p, state, 0));
 }
 
+// Five draws at one place, each with its texture and its colour.
+struct Pile {
+    Frame f;
+    std::vector<Pipeline> pipelines{simple(), simple()};
+
+    Pile() {
+        Layer l(0, 0, 608, 480, 0, 0, 13, 7.5, 64, 64, 1);
+        l.f.textures[0].slot[0].mode0 |= 1 << 7;  // the same filter for smaller pictures
+        f = l.f;
+        pipelines[1].alpha_test = 0x3F;
+        for (Pipeline& p : pipelines) p.colors = 1, p.order[0] = 1 << 6;
+        for (uint32_t i = 1; i < 5; ++i) {
+            f.vertices.insert(f.vertices.end(), l.f.vertices.begin(), l.f.vertices.end());
+            f.objects.push_back({uint32_t(l.f.vertices.size()) * i, 5 * i, Object::kNone, 0});
+            f.rows.insert(f.rows.end(), l.f.rows.begin(), l.f.rows.end());
+            f.states.push_back(l.f.states[0]);
+            f.states[i].coord_rows[0] += 5 * i;
+            f.states[i].material[0] = i;
+            f.textures.push_back(l.f.textures[0]);
+            f.textures[i].slot[0].texture = i;
+            f.draws.push_back({0, 6, i, 1, 0, i, 0, i, true});
+        }
+    }
+    uint32_t count(uint32_t first = 0, uint32_t end = 5) const { return same_layers(f, pipelines, {}, first, end); }
+};
+
+void joined() {
+    const Pile good;
+    CHECK(good.count() == 5);
+    CHECK(good.count(2) == 3);
+    CHECK(good.count(0, 3) == 3);  // a copy comes after it
+    const TextureSet t = textures_of_layers(good.f, 1, 3);
+    CHECK(t.used == 7 && t.slot[0].texture == 1 && t.slot[2].texture == 3);
+
+    // what makes the third one different
+    auto third = [](auto change) {
+        Pile p;
+        change(p);
+        return p.count();
+    };
+    CHECK(third([](Pile& p) { p.f.rows[13][3] = word(1e-12f); }) == 5);
+    CHECK(third([](Pile& p) { p.f.rows[13][3] = word(0.001f); }) == 2);
+    CHECK(third([](Pile& p) { p.f.rows[10][3] = word(1); }) == 2);
+    CHECK(third([](Pile& p) { p.f.vertices[p.f.objects[2].vertices] = word(1); }) == 2);
+    CHECK(third([](Pile& p) { p.f.states[2].alpha = 2; }) == 2);
+    CHECK(third([](Pile& p) { p.f.states[2].tev_colors[1] = 1; }) == 2);
+    CHECK(third([](Pile& p) { p.f.states[2].coord_scale[0] = 31; }) == 2);
+    CHECK(third([](Pile& p) { p.f.textures[2].slot[0].mode0 |= 1 << 5; }) == 2);  // smaller levels
+    CHECK(third([](Pile& p) { p.f.textures[2].used = 2; }) == 2);
+    CHECK(third([](Pile& p) { p.f.draws[2].view = 1; }) == 2);
+    CHECK(third([](Pile& p) { p.f.draws[2].pipeline = 1; }) == 2);
+    CHECK(third([](Pile& p) { p.f.draws[2].index_count = 3; }) == 2);
+
+    // no draw of this kind can be joined
+    auto all = [](auto change) {
+        Pile p;
+        change(p.pipelines[0]);
+        return p.count();
+    };
+    CHECK(all([](Pipeline& p) { p.blend = 1; }) == 1);
+    CHECK(all([](Pipeline& p) { p.depth = 0x17; }) == 1);
+    CHECK(all([](Pipeline& p) { p.alpha_test = 0x3F; }) == 1);
+    CHECK(all([](Pipeline& p) { p.flags = Pipeline::kDestinationAlpha; }) == 1);
+    CHECK(all([](Pipeline& p) { p.color_control[0] = 1; }) == 1);  // the colours of the corners
+    CHECK(all([](Pipeline& p) { p.color_control[0] = 2; }) == 1);  // light
+    CHECK(all([](Pipeline& p) { p.vertex_flags = Pipeline::kSecondMatrices; }) == 1);
+    CHECK(all([](Pipeline& p) { p.indirect[0] = 1; }) == 1);
+}
+
 }  // namespace
 
 void test_layers() {
+    joined();
     every_pixel();
     only_what_is_safe();
 }
