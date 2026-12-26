@@ -60,6 +60,10 @@ jobs:
       - name: Compiler
         run: sh tools/windows/get-tools.sh build/llvm-mingw
 
+      - uses: ./.github/actions/rust
+        with:
+          host: ${{ matrix.arch }}-pc-windows-gnullvm
+
       - id: llvm
         uses: actions/cache@v6
         with:
@@ -116,8 +120,9 @@ jobs:
 
       - name: Self-test without a game
         run: |
-          ninja -C build/windows recomp_test gx_test
+          ninja -C build/windows recomp_test gx_test loader_test
           build/windows/recomp_test.exe build/recomp-test
+          build/windows/loader_test.exe build/loader-test
           build/windows/gx_test.exe
 
       - name: The program starts

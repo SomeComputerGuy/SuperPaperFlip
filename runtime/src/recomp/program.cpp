@@ -33,14 +33,25 @@ const CodePatch* g_patch = nullptr;
 void set_code_patch(const CodePatch* p) { g_patch = p; }
 const CodePatch* code_patch() { return g_patch; }
 
+void Program::add(Section s) {
+    if (s.code) {
+        Area x{s.addr, s.end(), std::vector<uint32_t>(s.bytes.size() / 4)};
+        for (size_t i = 0; i < x.words.size(); i++)
+            x.words[i] = (uint32_t)s.bytes[4 * i] << 24 | (uint32_t)s.bytes[4 * i + 1] << 16 | (uint32_t)s.bytes[4 * i + 2] << 8 | s.bytes[4 * i + 3];
+        areas.insert(std::upper_bound(areas.begin(), areas.end(), s.addr, [](uint32_t a, const Area& b) { return a < b.lo; }), std::move(x));
+    }
+    sections.insert(std::upper_bound(sections.begin(), sections.end(), s.addr, [](uint32_t a, const Section& b) { return a < b.addr; }), std::move(s));
+}
+
 uint32_t Program::funcOf(uint32_t a) const {
     auto it = std::upper_bound(entries.begin(), entries.end(), a);
     return it == entries.begin() ? 0 : *(it - 1);
 }
 
 uint32_t Program::funcEnd(uint32_t start) const {
-    uint32_t regionEnd = textHi;
-    if (start >= caveLo && start < caveHi) {  // a cave function ends where its instructions do
+    const Area* x = area(start);
+    uint32_t regionEnd = x ? x->hi : 0;
+    if (inCave(start)) {  // a cave function ends where its instructions do
         regionEnd = start + 4;
         while (regionEnd < caveHi && caveIsCode[(regionEnd - caveLo) >> 2]) regionEnd += 4;
     }
@@ -69,7 +80,7 @@ void Program::discover() {
         for_each_word([&](uint32_t a, uint32_t w) {
             uint32_t t = branch_target(a, w);
             if (t == 0xFFFFFFFFu || !inText(t) || std::binary_search(entries.begin(), entries.end(), t)) return;
-            if (funcOf(t) != funcOf(a) || (t >= caveLo && t < caveHi) != (a >= caveLo && a < caveHi)) add.insert(t);
+            if (funcOf(t) != funcOf(a) || inCave(t) != inCave(a) || area(t) != area(a)) add.insert(t);
         });
         fixpointRounds++;
         if (add.empty()) break;
@@ -102,14 +113,16 @@ void Program::discover() {
         }
     }
     dataWords.clear();
-    for (size_t i = 0; i < words.size(); i++) {
-        uint32_t a = textLo + 4 * (uint32_t)i;
-        if (!live.count(a) && decode(words[i]).kind == Kind::Unhandled) dataWords.insert(a);
-    }
+    for (const Area& x : areas)
+        for (size_t i = 0; i < x.words.size(); i++) {
+            uint32_t a = x.lo + 4 * (uint32_t)i;
+            if (!live.count(a) && decode(x.words[i]).kind == Kind::Unhandled) dataWords.insert(a);
+        }
 }
 
 void Program::forget_code() {
-    words = std::vector<uint32_t>();
+    sections = std::vector<Section>();
+    areas = std::vector<Area>();
     caveWords = std::vector<uint32_t>();
     caveIsCode = std::vector<bool>();
     importCalls.clear();

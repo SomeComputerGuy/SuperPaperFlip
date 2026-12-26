@@ -1,0 +1,137 @@
+#include "image.h"
+
+#include <nod.h>
+
+#include <algorithm>
+#include <filesystem>
+
+#include <fcntl.h>
+#include <unistd.h>
+
+#include "../android/unpack.h"
+
+extern "C" bool nod_guard(void (*run)(void*), void* data);  // cmake/patch_nod.cmake
+
+namespace fs = std::filesystem;
+
+namespace disc {
+namespace {
+
+constexpr int64_t kMaxFile = 64 << 20;  // the largest file read whole (the game's largest is far smaller)
+
+std::string nod_error() {
+    const char* e = nod_error_message();
+    return e && *e ? e : "unknown error";
+}
+
+// runs f, which calls nod; false when a damaged image made nod give up
+template <typename F>
+bool guarded(F f, std::string& err) {
+    if (nod_guard([](void* data) { (*(F*)data)(); }, &f)) return true;
+    err = "the disc image is damaged";
+    return false;
+}
+
+std::string nfs_in(const std::string& folder) {
+    for (const char* name : {"/content/hif_000000.nfs", "/hif_000000.nfs"}) {
+        std::error_code e;
+        if (fs::is_regular_file(folder + name, e)) return folder + name;
+    }
+    return "";
+}
+
+}  // namespace
+
+void Image::Close::operator()(NodHandle* h) const { nod_free(h); }
+
+std::unique_ptr<Image> Image::open(const std::string& path, std::string& err) {
+    std::string file = path;
+    std::error_code e;
+    if (fs::is_directory(path, e)) {
+        file = nfs_in(path);
+        if (file.empty()) return err = "no disc image in this folder", nullptr;
+    }
+    const NodDiscOptions options{NOD_PARTITION_ENCRYPTION_ORIGINAL, 0};
+    NodHandle *disc = nullptr, *game = nullptr;
+    NodDiscHeader header;
+    NodResult result = NOD_RESULT_ERR_OTHER;
+    const bool whole = guarded([&] {
+        result = nod_disc_open(file.c_str(), &options, &disc);
+        if (result == NOD_RESULT_OK) result = nod_disc_header(disc, &header);
+        if (result == NOD_RESULT_OK) result = nod_disc_open_partition_kind(disc, NOD_PARTITION_KIND_DATA, nullptr, &game);
+    }, err);
+    auto image = std::unique_ptr<Image>(new Image);
+    image->game_.reset(game);
+    if (whole && result != NOD_RESULT_OK) err = nod_error();
+    const Handle closed(disc);
+    if (!whole || result != NOD_RESULT_OK) return nullptr;
+    if (!nod_partition_is_wii(game)) return err = "not a Wii disc", nullptr;
+    image->gameId_.assign(header.game_id, sizeof header.game_id);
+    return image;
+}
+
+bool Image::main_program(std::vector<uint8_t>& out, std::string& err) const {
+    NodPartitionMeta meta;
+    if (nod_partition_meta(game_.get(), &meta) != NOD_RESULT_OK) return err = nod_error(), false;
+    out.assign(meta.raw_dol.data, meta.raw_dol.data + meta.raw_dol.size);
+    return true;
+}
+
+bool Image::file(const std::string& name, std::vector<uint8_t>& out, std::string& err) const {
+    NodNodeKind kind = NOD_NODE_KIND_DIRECTORY;
+    uint32_t size = 0, index = NOD_FST_STOP;
+    if (!guarded([&] { index = nod_partition_find_file(game_.get(), name.c_str(), &kind, &size); }, err)) return false;
+    if (index == NOD_FST_STOP || kind != NOD_NODE_KIND_FILE || size > kMaxFile) return err = "the disc has no file " + name, false;
+    out.resize(size);
+    NodHandle* f = nullptr;
+    size_t at = 0;
+    int64_t n = -1;
+    if (!guarded([&] {
+        if (nod_partition_open_file(game_.get(), index, &f) != NOD_RESULT_OK) return;
+        n = 1;
+        while (at < size && n > 0) {
+            n = nod_read(f, out.data() + at, size - at);
+            if (n > 0) at += (size_t)n;
+        }
+    }, err)) return false;
+    if (at < size) err = name + ": " + (n < 0 ? nod_error() : "the disc image ends too early");
+    nod_free(f);
+    return at == size;
+}
+
+namespace {
+
+std::unique_ptr<Image> open_packed(std::string& path, const std::string& work, int depth, std::string& err) {
+    if (auto image = Image::open(path, err)) return image;
+    std::error_code e;
+    if (!fs::is_regular_file(path, e)) return nullptr;
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return err = "cannot read " + path, nullptr;
+    const std::string folder = work + "/" + std::to_string(depth);
+    fs::remove_all(folder, e);
+    fs::create_directories(folder, e);
+    const std::string why = unpack(fd, folder);
+    ::close(fd);
+    if (why == kNotAnArchive) return nullptr;  // and `err` says what is wrong with it as an image
+    if (!why.empty()) return err = why, nullptr;
+    // the largest first: the image, before notes and pictures beside it
+    std::vector<std::pair<uint64_t, std::string>> files;
+    for (fs::recursive_directory_iterator it(folder, e), end; !e && it != end; it.increment(e))
+        if (it->is_regular_file(e)) files.push_back({it->file_size(e), it->path().string()});
+    std::sort(files.rbegin(), files.rend());
+    err = "no disc image in this archive";
+    for (auto& [size, name] : files) {
+        std::string at = name, reason;
+        auto image = depth < 2 ? open_packed(at, work, depth + 1, reason) : Image::open(at, reason);
+        if (!image) continue;
+        path = at;
+        return image;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err) { return open_packed(path, work, 0, err); }
+
+}  // namespace disc

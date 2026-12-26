@@ -1,7 +1,7 @@
 set(RECOMP_VERSION_FILES runtime/src/guest_map.h runtime/src/recomp/codegen.cpp
     runtime/src/recomp/codegen.h runtime/src/recomp/decode.cpp runtime/src/recomp/decode.h runtime/src/recomp/emit.cpp
     runtime/src/recomp/emit.h runtime/src/recomp/locals.cpp runtime/src/recomp/locals.h runtime/src/recomp/ops.c
-    runtime/src/recomp/program.cpp runtime/src/recomp/program.h
+    runtime/src/recomp/program.cpp runtime/src/recomp/program.h runtime/src/recomp/wii_program.cpp runtime/src/recomp/wii_program.h
     runtime/include/ppc.h runtime/include/ppc_nan.h runtime/include/recomp_table.h
     runtime/src/recomp/target.h)
 set(RECOMP_CODEGEN_FILES runtime/src/recomp/codegen.cpp runtime/src/recomp/codegen.h runtime/src/recomp/locals.cpp

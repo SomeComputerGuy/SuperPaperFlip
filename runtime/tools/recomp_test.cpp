@@ -85,9 +85,11 @@ void Code::fill(recomp::Program& p) {
         words_[i] |= to >> 16, words_[i + 1] |= to & 0xFFFF;
         p.entries.push_back(to);
     }
-    p.entry = p.textLo = kText;
-    p.textHi = here();
-    p.words = words_;
+    p.entry = kText;
+    recomp::Section text{kText, true, {}};
+    for (uint32_t w : words_)
+        for (int shift : {24, 16, 8, 0}) text.bytes.push_back((uint8_t)(w >> shift));
+    p.add(std::move(text));
     p.discover();
 }
 

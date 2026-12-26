@@ -32,18 +32,43 @@ struct CodePatch {
 void set_code_patch(const CodePatch* p);
 const CodePatch* code_patch();
 
+// A part of the program with contents (no BSS).
+struct Section {
+    uint32_t addr;
+    bool code;
+    std::vector<uint8_t> bytes;  // as in the console's memory
+    bool relocated = false;      // the loader knows which words are pointers (Program::codePointers)
+    uint32_t end() const { return addr + (uint32_t)bytes.size(); }
+};
+
 struct Program {
     const CodePatch* patch = code_patch();  // for the loader to apply (nullptr: the program as it is)
 
     std::string sha256;
     uint32_t entry = 0;  // entry point
-    uint32_t textLo = 0, textHi = 0;
-    std::vector<uint32_t> words;  // the code, host order
+    std::vector<Section> sections;  // code and data as loaded and linked, sorted by address
+    struct Area {
+        uint32_t lo, hi;
+        std::vector<uint32_t> words;  // host order
+    };
+    std::vector<Area> areas;  // the sections with code
+    void add(Section section);  // may not overlap another one
+    std::vector<uint32_t> codePointers;       // code addresses that relocations put into the program
+    std::map<uint32_t, uint32_t> functionIndex;  // the program's own list of functions: start -> end
     uint32_t caveLo = 0, caveHi = 0;  // code cave (CodePatch), empty without one
     std::vector<uint32_t> caveWords;
     std::vector<bool> caveIsCode;  // per cave word: reached by control flow (functions end where data starts)
-    uint32_t word(uint32_t addr) const { return addr >= textLo ? words[(addr - textLo) >> 2] : caveWords[(addr - caveLo) >> 2]; }
-    bool inText(uint32_t a) const { return (a >= textLo && a < textHi) || (a >= caveLo && a < caveHi); }
+    const Area* area(uint32_t a) const {
+        for (const Area& x : areas)
+            if (a >= x.lo && a < x.hi) return &x;
+        return nullptr;
+    }
+    bool inCave(uint32_t a) const { return a >= caveLo && a < caveHi; }
+    uint32_t word(uint32_t a) const {
+        const Area* x = area(a);
+        return x ? x->words[(a - x->lo) >> 2] : caveWords[(a - caveLo) >> 2];
+    }
+    bool inText(uint32_t a) const { return inCave(a) || area(a); }
 
     std::map<uint32_t, Import> imports;                   // slot address -> import
     std::map<uint32_t, uint32_t> importCalls;             // call site -> slot (REL24 into an import)
@@ -64,8 +89,9 @@ struct Program {
 
 private:
     template <typename F>
-    void for_each_word(F f) const {  // .text, then the code cave
-        for (size_t i = 0; i < words.size(); i++) f(textLo + 4 * (uint32_t)i, words[i]);
+    void for_each_word(F f) const {  // the code, then the code cave
+        for (const Area& x : areas)
+            for (size_t i = 0; i < x.words.size(); i++) f(x.lo + 4 * (uint32_t)i, x.words[i]);
         for (size_t i = 0; i < caveWords.size(); i++)
             if (caveIsCode[i]) f(caveLo + 4 * (uint32_t)i, caveWords[i]);
     }

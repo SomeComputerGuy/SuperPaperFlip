@@ -1,0 +1,301 @@
+// Tests of the disc reader and the program loader with a small program and disc made here.
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "disc/crypto.h"
+#include "disc/game_source.h"
+#include "disc/image.h"
+#include "guest_map.h"
+#include "recomp/program.h"
+#include "recomp/wii_program.h"
+#include "recomp_table.h"
+
+namespace fs = std::filesystem;
+using wii::Bytes;
+
+#ifdef _WIN32  // for the crash reports of platform_windows.cpp
+const RecompEntry* g_recomp_funcs = nullptr;
+unsigned g_recomp_func_count = 0;
+#endif
+
+void log_msg(const char* format, ...) {
+    va_list a;
+    va_start(a, format);
+    vfprintf(stderr, format, a);
+    fputc('\n', stderr);
+    va_end(a);
+}
+
+namespace {
+
+int g_failed = 0;
+
+void check(const std::string& what, bool ok) {
+    printf("%s %s\n", ok ? "ok    " : "FAILED", what.c_str());
+    fflush(stdout);
+    g_failed += !ok;
+}
+
+void put16(Bytes& b, size_t at, uint32_t v) {
+    if (b.size() < at + 2) b.resize(at + 2);
+    b[at] = (uint8_t)(v >> 8), b[at + 1] = (uint8_t)v;
+}
+void put32(Bytes& b, size_t at, uint32_t v) { put16(b, at, v >> 16), put16(b, at + 2, v); }
+void put(Bytes& b, size_t at, const Bytes& x) {
+    if (b.size() < at + x.size()) b.resize(at + x.size());
+    std::copy(x.begin(), x.end(), b.begin() + (ptrdiff_t)at);
+}
+uint32_t get32(const Bytes& b, size_t at) { return (uint32_t)b[at] << 24 | (uint32_t)b[at + 1] << 16 | (uint32_t)b[at + 2] << 8 | b[at + 3]; }
+Bytes code(const std::vector<uint32_t>& words) {
+    Bytes b;
+    for (uint32_t w : words) put32(b, b.size(), w);
+    return b;
+}
+
+constexpr uint32_t kText = 0x80004000, kData = 0x80500000, kNop = 0x60000000, kBlr = 0x4E800020;
+
+struct Part {
+    uint32_t slot, addr;
+    Bytes bytes;
+};
+Bytes make_dol(const std::vector<Part>& parts) {
+    Bytes b(0x100);
+    for (const Part& p : parts) {
+        const size_t at = b.size();
+        put32(b, 4 * p.slot, (uint32_t)at), put32(b, 0x48 + 4 * p.slot, p.addr), put32(b, 0x90 + 4 * p.slot, (uint32_t)p.bytes.size());
+        put(b, at, p.bytes);
+        b.resize((b.size() + 31) & ~(size_t)31);
+    }
+    put32(b, 0xE0, kText);
+    return b;
+}
+const Bytes kMain = make_dol({{0, kText, code({kNop, kBlr})}, {7, kData, code({1, 2})}});
+
+// a module with a code, a data and a BSS section and one relocation of each kind
+struct Relocation {
+    uint32_t skip, type, section, add;
+};
+Bytes make_module(std::vector<Relocation> own, uint32_t bssSize = 0x40) {
+    Bytes b(0x4C);
+    constexpr uint32_t kTable = 0x4C, kCode = 0x80, kNumbers = 0xA0, kImports = 0xC0, kList = 0xD0;
+    put32(b, 0, 1), put32(b, 0x0C, 4), put32(b, 0x10, kTable), put32(b, 0x20, bssSize), put32(b, 0x28, kImports), put32(b, 0x2C, 16);
+    const uint32_t table[] = {0, 0, kCode | 1, 0x20, kNumbers, 0x10, 0, bssSize};
+    for (uint32_t i = 0; i < 8; i++) put32(b, kTable + 4 * i, table[i]);
+    put(b, kCode, code({0x3C600000, 0x38630000, 0x48000001, kBlr, 0, 0, 0, 0}));
+    size_t at = kList;
+    const auto list = [&](const std::vector<Relocation>& all) {
+        for (const Relocation& r : all) put16(b, at, r.skip), put16(b, at + 2, r.type << 8 | r.section), put32(b, at + 4, r.add), at += 8;
+        put16(b, at, 0), put16(b, at + 2, 203 << 8), put32(b, at + 4, 0), at += 8;
+    };
+    put32(b, kImports, 0), put32(b, kImports + 4, (uint32_t)at);
+    list({{0, 202, 1, 0}, {8, 10, 0, kText + 4}});
+    put32(b, kImports + 8, 1), put32(b, kImports + 12, (uint32_t)at);
+    list(own);
+    return b;
+}
+const std::vector<Relocation> kOwn = {{0, 202, 1, 0}, {2, 6, 3, 0x8010}, {4, 4, 3, 0x8010}, {0, 202, 2, 0}, {4, 1, 1, 0xC}};
+
+// LZ10: the last byte again and again where it repeats
+Bytes pack(const Bytes& in) {
+    Bytes out = {0x10, (uint8_t)in.size(), (uint8_t)(in.size() >> 8), (uint8_t)(in.size() >> 16)};
+    for (size_t at = 0; at < in.size();) {
+        const size_t flags = out.size();
+        out.push_back(0);
+        for (int bit = 7; bit >= 0 && at < in.size(); bit--) {
+            size_t n = 0;
+            while (at && n < 18 && at + n < in.size() && in[at + n] == in[at - 1]) n++;
+            if (n >= 3) out[flags] |= (uint8_t)(1 << bit), out.push_back((uint8_t)((n - 3) << 4)), out.push_back(0), at += n;
+            else out.push_back(in[at++]);
+        }
+    }
+    return out;
+}
+
+void module_tests() {
+    const Bytes file = make_module(kOwn);
+    Bytes packed = pack(file), again;
+    std::string err;
+    check("packed data is unpacked", packed.size() < file.size() && wii::unpack_lz(packed, again, err) && again == file);
+    bool refused = true;
+    for (size_t n = 0; n < packed.size(); n++) refused &= !wii::unpack_lz(Bytes(packed.begin(), packed.begin() + (ptrdiff_t)n), again, err) && !err.empty();
+    check("packed data that ends too early is refused", refused);
+
+    constexpr uint32_t kBase = guestmap::kModuleBase, kEnd = kBase + guestmap::kModuleSize;
+    wii::Module m;
+    const bool linked = wii::link_module(file, kBase, kEnd, m, err);
+    check("a module is linked " + err, linked && m.relocations == 4);
+    if (!linked) return;
+    check("its BSS lies right behind it", m.bss >= kBase + file.size() && m.bss < kBase + file.size() + 32 && !(m.bss & 31) && m.sections[3].addr == m.bss);
+    const uint32_t to = m.bss + 0x8010, value = (get32(m.image, 0x80) << 16) + (uint32_t)(int16_t)get32(m.image, 0x84);
+    check("halves of an address", value == to);
+    check("a call of the main program", (int32_t)((get32(m.image, 0x88) & 0x3FFFFFC) << 6) >> 6 == (int32_t)(kText + 4 - (kBase + 0x88)));
+    check("a pointer to its own code", get32(m.image, 0xA4) == kBase + 0x8C && m.codePointers.size() == 2);
+    check("header and tables stay", std::equal(file.begin(), file.begin() + 0x80, m.image.begin()) && std::equal(file.begin() + 0xB0, file.end(), m.image.begin() + 0xB0));
+
+    const std::pair<const char*, std::vector<Relocation>> bad[] = {
+        {"a relocation of unknown type", {{0, 202, 1, 0}, {0, 77, 1, 0}}},
+        {"a relocation outside its section", {{0, 202, 1, 0}, {0x20, 1, 1, 0}}},
+        {"a relocation without a section", {{0, 1, 1, 0}}},
+        {"a relocation to a missing section", {{0, 202, 1, 0}, {0, 1, 9, 0}}},
+        {"a call out of reach", {{0, 202, 1, 0}, {8, 10, 1, 0x4000000}}},
+    };
+    for (auto& [what, list] : bad) check(std::string(what) + " is refused", !wii::link_module(make_module(list), kBase, kEnd, m, err) && !err.empty());
+    check("a module that is too large is refused", !wii::link_module(make_module(kOwn, guestmap::kModuleSize), kBase, kEnd, m, err));
+    refused = true;
+    for (size_t n = 0; n < file.size(); n++) refused &= !wii::link_module(Bytes(file.begin(), file.begin() + (ptrdiff_t)n), kBase, kEnd, m, err);
+    check("a module that ends too early is refused", refused);
+
+    recomp::Program p;
+    check("main program and module become one program", wii::load_program(kMain, packed, p, err) && p.areas.size() == 2 && p.sections.size() == 4);
+    check("code is found by address", p.entry == kText && p.word(kText + 4) == kBlr && p.word(kBase + 0x8C) == kBlr && p.inText(kBase + 0x9C) && !p.inText(kBase + 0xA0) && !p.inText(kData));
+    recomp::Program broken;
+    check("a main program that ends too early is refused", !wii::load_program(Bytes(kMain.begin(), kMain.begin() + 0x104), packed, broken, err));
+}
+
+// a Wii disc without encryption and hashes that holds only the game's partition
+Bytes make_disc(const Bytes& main, const Bytes& module) {
+    constexpr size_t kPartition = 0x50000, kStart = kPartition + 0x20000;
+    Bytes files(0x440);
+    const auto header = [&](Bytes& b) {
+        const char id[] = "R8PE01";
+        for (int i = 0; i < 6; i++) b[(size_t)i] = (uint8_t)id[i];
+        put32(b, 0x18, 0x5D1C9EA3);
+        b[0x20] = 'x';
+    };
+    header(files);
+    files.resize(0x2440 + 0x20 + 0x20);  // boot, bi2, apploader (empty)
+    const size_t mainAt = 0x2800;
+    put(files, mainAt, main);
+    const size_t fst = (files.size() + 0xFF) & ~(size_t)0xFF, moduleAt = fst + 0x100;
+    const std::string names = std::string("rel\0relF.bin\0", 13);
+    put32(files, fst, 0x01000000), put32(files, fst + 4, 0), put32(files, fst + 8, 3);
+    put32(files, fst + 12, 0x01000000), put32(files, fst + 16, 0), put32(files, fst + 20, 3);
+    put32(files, fst + 24, 4), put32(files, fst + 28, (uint32_t)(moduleAt >> 2)), put32(files, fst + 32, (uint32_t)module.size());
+    put(files, fst + 36, Bytes(names.begin(), names.end()));
+    put(files, moduleAt, module);
+    put32(files, 0x420, (uint32_t)(mainAt >> 2)), put32(files, 0x424, (uint32_t)(fst >> 2));
+    put32(files, 0x428, (uint32_t)(36 + names.size() + 3) >> 2), put32(files, 0x42C, (uint32_t)(36 + names.size() + 3) >> 2);
+    files.resize((files.size() + 0x7FFF) & ~(size_t)0x7FFF);
+
+    Bytes d(kStart);
+    header(d);
+    d[0x60] = d[0x61] = 1;  // no hashes, no encryption
+    // two partitions: the update, whose contents were taken out, and the game
+    put32(d, 0x40000, 2), put32(d, 0x40004, 0x40020 >> 2);
+    put32(d, 0x40020, 0x48000 >> 2), put32(d, 0x40024, 1);
+    put32(d, 0x40028, kPartition >> 2), put32(d, 0x4002C, 0);
+    const auto partition_header = [&](size_t at) {
+        const std::string issuer = "Root-CA00000001-XS00000003";
+        put32(d, at, 0x00010001);  // the ticket: signature type and issuer
+        put(d, at + 0x140, Bytes(issuer.begin(), issuer.end()));
+    };
+    partition_header(kPartition);
+    put32(d, kPartition + 0x2A4, 0x208), put32(d, kPartition + 0x2A8, 0x2C0 >> 2);
+    put32(d, kPartition + 0x2AC, 0x10), put32(d, kPartition + 0x2B0, 0x4E0 >> 2), put32(d, kPartition + 0x2B4, 0x8000 >> 2);
+    put32(d, kPartition + 0x2B8, 0x20000 >> 2), put32(d, kPartition + 0x2BC, (uint32_t)(files.size() >> 2));
+    put32(d, kPartition + 0x2C0, 0x00010001);
+    put16(d, kPartition + 0x2C0 + 0x1DE, 1);  // one content
+    put32(d, kPartition + 0x2C0 + 0x1E4 + 12, (uint32_t)files.size());
+    put(d, kStart, files);
+    return d;
+}
+
+Bytes make_ciso(const Bytes& disc) {
+    constexpr uint32_t kBlock = 0x8000;
+    Bytes b(0x8000);
+    b[0] = 'C', b[1] = 'I', b[2] = 'S', b[3] = 'O', b[5] = kBlock >> 8;
+    for (size_t at = 0, i = 0; at < disc.size(); at += kBlock, i++) {
+        Bytes block(disc.begin() + (ptrdiff_t)at, disc.begin() + (ptrdiff_t)std::min(disc.size(), at + kBlock));
+        block.resize(kBlock);
+        if (std::all_of(block.begin(), block.end(), [](uint8_t x) { return !x; })) continue;
+        b[8 + i] = 1;
+        put(b, b.size(), block);
+    }
+    return b;
+}
+
+// a zip file with stored contents
+Bytes make_zip(const std::string& name, const Bytes& data) {
+    const auto le = [](Bytes& b, uint32_t v, int n) {
+        for (int i = 0; i < n; i++) b.push_back((uint8_t)(v >> 8 * i));
+    };
+    uint32_t crc = ~0u;
+    for (uint8_t x : data) {
+        crc ^= x;
+        for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+    }
+    crc = ~crc;
+    const uint32_t size = (uint32_t)data.size(), length = (uint32_t)name.size();
+    Bytes b, common;
+    le(common, 10, 2), le(common, 0, 4), le(common, 0, 4), le(common, crc, 4), le(common, size, 4), le(common, size, 4), le(common, length, 2), le(common, 0, 2);
+    le(b, 0x04034B50, 4), put(b, b.size(), common), b.insert(b.end(), name.begin(), name.end()), put(b, b.size(), data);
+    const uint32_t directory = (uint32_t)b.size();
+    le(b, 0x02014B50, 4), le(b, 10, 2), put(b, b.size(), common), le(b, 0, 2), le(b, 0, 4), le(b, 0, 4), le(b, 0, 4), b.insert(b.end(), name.begin(), name.end());
+    const uint32_t end = (uint32_t)b.size();
+    le(b, 0x06054B50, 4), le(b, 0, 4), le(b, 1, 2), le(b, 1, 2), le(b, end - directory, 4), le(b, directory, 4), le(b, 0, 2);
+    return b;
+}
+
+void disc_tests(const std::string& folder) {
+    const Bytes module = pack(make_module(kOwn)), disc = make_disc(kMain, module);
+    const auto save = [&](const std::string& name, const Bytes& b) {
+        std::ofstream(folder + "/" + name, std::ios::binary).write((const char*)b.data(), (std::streamsize)b.size());
+        return folder + "/" + name;
+    };
+    const std::pair<const char*, Bytes> kinds[] = {{"game.iso", disc}, {"game.ciso", make_ciso(disc)}, {"iso.zip", make_zip("a folder/game.iso", disc)},
+                                                   {"zip.zip", make_zip("game.zip", make_zip("game.ciso", make_ciso(disc)))}};
+    std::string id;
+    for (auto& [name, bytes] : kinds) {
+        const std::string path = save(name, bytes);
+        std::string err;
+        recomp::Source source;
+        recomp::Program p;
+        const bool ok = disc::open_source(path, folder + "/work", source, err) && source.load(p, err);
+        check(std::string("the program is read from ") + name + " " + err, ok && p.areas.size() == 2 && p.word(kText + 4) == kBlr);
+        if (id.empty()) id = source.id;
+        check("and is the same one", source.id == id && id.size() == 80);
+    }
+    std::string err, note = save("note.txt", Bytes(5000, 'x'));
+    check("another file is refused", !disc::open_any(note, folder + "/work", err) && !err.empty());
+    std::string none = save("none.zip", make_zip("note.txt", Bytes(5000, 'x')));
+    check("an archive without a disc image is refused", !disc::open_any(none, folder + "/work", err) && !err.empty());
+    std::string lost = folder + "/missing.iso";
+    check("a missing file is refused", !disc::open_any(lost, folder + "/work", err) && !err.empty());
+    recomp::Source source;
+    bool refused = true;
+    for (size_t n = 0; n < disc.size() - 0x4000; n += 0x3000)
+        refused &= !disc::open_source(save("cut.iso", Bytes(disc.begin(), disc.begin() + (ptrdiff_t)n)), folder + "/work", source, err) && !err.empty();
+    check("disc images that end too early are refused", refused);
+    // whatever is damaged: an error or a program, but no crash
+    unsigned random = 1, opened = 0;
+    for (int i = 0; i < 300; i++) {
+        Bytes damaged = i & 1 ? kinds[1].second : disc;
+        for (int k = 0; k < 40; k++) {
+            random = random * 1103515245 + 12345;
+            const size_t at = (random >> 8) % 0x3000;  // both containers hold the game's data at their end
+            damaged[damaged.size() - 0x8000 + at] = (uint8_t)(random >> 3);
+            if (k < 2) damaged[(random >> 9) % 0x64] = (uint8_t)(random >> 3);
+        }
+        recomp::Program p;
+        opened += disc::open_source(save("damaged.iso", damaged), folder + "/work", source, err) && source.load(p, err);
+    }
+    check("damaged disc images do no harm (" + std::to_string(opened) + " of 300 still opened)", opened < 300);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        fprintf(stderr, "usage: loader_test NEW_FOLDER\n");
+        return 2;
+    }
+    fs::create_directories(argv[1]);
+    module_tests();
+    disc_tests(argv[1]);
+    return g_failed ? 1 : 0;
+}

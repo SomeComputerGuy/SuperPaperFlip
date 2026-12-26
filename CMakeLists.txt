@@ -74,6 +74,7 @@ if(ANDROID)
     set(ADRENOTOOLS adrenotools)
   endif()
   include(cmake/archives.cmake NO_POLICY_SCOPE)
+  include(cmake/disc.cmake NO_POLICY_SCOPE)
 
   file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
   file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS runtime/src/android/*.cpp)
@@ -86,7 +87,7 @@ if(ANDROID)
 
   add_library(superpaperflip SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${VK_SOURCES} ${ANDROID_SOURCES}
                           ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
-                          runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
+                          runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp runtime/src/recomp/wii_program.cpp)
   add_dependencies(superpaperflip superpaperflip_build_info)
   target_include_directories(superpaperflip PRIVATE runtime/include runtime/src ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
                                           ${volk_SOURCE_DIR} ${CMAKE_BINARY_DIR}/shaders)
@@ -99,8 +100,8 @@ if(ANDROID)
   # directly instead of through the PLT (their names stay exported for backtraces)
   target_link_options(superpaperflip PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
   target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV
-                                     ${ADRENOTOOLS} archive_static android jnigraphics nativewindow log aaudio z dl)
-  target_include_directories(superpaperflip PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
+                                     ${ADRENOTOOLS} android jnigraphics nativewindow log aaudio z dl)
+  reads_discs(superpaperflip)
   if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     add_dependencies(superpaperflip main_hook hook_impl)
     foreach(t main_hook hook_impl)
@@ -121,13 +122,14 @@ if(ANDROID)
   set(LIC_PARTS
     "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
     "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
-    "Zstandard (zstd: .wua archives)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
+    "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
     "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
     "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
     ${ADRENOTOOLS_LICENSE}
-    "libarchive (archives: zip, RAR, 7z)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
-    "liblzma from XZ Utils (7z archives)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD"
+    "libarchive (archives)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
+    "liblzma from XZ Utils (archives, disc images)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD"
+    ${DISC_LICENSES}
     ${LINKERNSBYPASS_LICENSE})
   if(SUPERPAPERFLIP_BUNDLED_TURNIP)
     list(APPEND LIC_PARTS "Mesa Turnip (the bundled GPU driver)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/mesa-turnip/LICENSE")

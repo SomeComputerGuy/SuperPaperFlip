@@ -31,6 +31,7 @@ else()
   find_package(ZLIB REQUIRED)
 endif()
 include(cmake/archives.cmake NO_POLICY_SCOPE)
+include(cmake/disc.cmake NO_POLICY_SCOPE)
 find_program(GLSLC glslc REQUIRED NO_CMAKE_FIND_ROOT_PATH)
 include(cmake/own_shaders.cmake)
 
@@ -40,11 +41,11 @@ file(GLOB DESKTOP_SOURCES CONFIGURE_DEPENDS runtime/src/desktop/*.cpp)
 list(APPEND DESKTOP_SOURCES runtime/src/android/unpack.cpp)
 add_executable(superpaperflip ${RUNTIME_SOURCES} runtime/src/audio_out_sdl.cpp runtime/src/audio_queue.cpp ${VK_SOURCES}
                            ${DESKTOP_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
-                           runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
+                           runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp runtime/src/recomp/wii_program.cpp)
 add_dependencies(superpaperflip superpaperflip_build_info)
 target_include_directories(superpaperflip PRIVATE runtime/include runtime/src ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
                            ${volk_SOURCE_DIR} ${vulkan_headers_SOURCE_DIR}/include ${CMAKE_BINARY_DIR}/shaders)
-target_include_directories(superpaperflip PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
+reads_discs(superpaperflip)
 target_compile_definitions(superpaperflip PRIVATE VK_NO_PROTOTYPES VMA_STATIC_VULKAN_FUNCTIONS=0 VMA_DYNAMIC_VULKAN_FUNCTIONS=1 VMA_VULKAN_VERSION=1001000)
 target_compile_options(superpaperflip PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-private-field -Wno-nullability-completeness
                        -Wno-mismatched-tags -ffp-contract=off)
@@ -57,7 +58,7 @@ else()
   target_link_options(superpaperflip PRIVATE "-Wl,--dynamic-list=${CMAKE_SOURCE_DIR}/cmake/desktop_exports.txt" "-Wl,--exclude-libs,ALL" "-Wl,-z,noexecstack")
   set_target_properties(superpaperflip PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/desktop_exports.txt)
 endif()
-target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV SDL3::SDL3 archive_static ZLIB::ZLIB ${CMAKE_DL_LIBS})
+target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV SDL3::SDL3 ZLIB::ZLIB ${CMAKE_DL_LIBS})
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
   set(SUPERPAPERFLIP_RECOMP_TARGET x86_64)
 else()
@@ -70,15 +71,16 @@ set(LIC_PARTS
   "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
   "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
   ${SDL_LICENSE}
-  "Zstandard (zstd: .wua archives)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
+  "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
   "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
   "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
   "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
   ${MOLTENVK_LICENSE}
   "stb_truetype|MIT or Public domain (notice in stb_truetype.h)|"
-  "libarchive (archives: zip, RAR, 7z)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
+  ${DISC_LICENSES}
+  "libarchive (archives)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
   ${ZLIB_LICENSE}
-  "liblzma from XZ Utils (7z archives)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD")
+  "liblzma from XZ Utils (archives, disc images)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD")
 if(WIN32)
   set(SUPERPAPERFLIP_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm-windows/install CACHE PATH "LLVM (tools/windows/build-llvm.sh)")
 elseif(APPLE)
@@ -89,5 +91,6 @@ endif()
 include(cmake/device_recomp.cmake)
 include(cmake/recomp_test.cmake)
 include(cmake/gx_test.cmake)
+include(cmake/loader_test.cmake)
 include(cmake/ui_assets.cmake)
 include(cmake/licenses.cmake)

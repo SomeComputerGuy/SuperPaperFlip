@@ -1,5 +1,5 @@
-name: Android-hosted LLVM
-description: Restore or build the LLVM static libraries for one Android ABI (build/llvm/install, build/llvm-x86_64/install)
+name: Android compilers
+description: Install Rust, and restore or build the LLVM static libraries for one Android ABI (build/llvm/install, build/llvm-x86_64/install)
 inputs:
   abi:
     description: "arm64-v8a or x86_64"
@@ -10,6 +10,11 @@ inputs:
 runs:
   using: composite
   steps:
+    - if: inputs.lookup-only != 'true'
+      uses: ./.github/actions/rust
+      with:
+        target: ${{ inputs.abi == 'x86_64' && 'x86_64' || 'aarch64' }}-linux-android
+
     - id: pins
       shell: bash
       env:

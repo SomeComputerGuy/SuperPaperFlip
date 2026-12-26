@@ -1,4 +1,4 @@
-// Unpacking a zip, RAR or 7z archive with libarchive into a folder.
+// Unpacking an archive (zip, RAR, 7z, tar) or one packed file with libarchive into a folder.
 #include <archive.h>
 #include <archive_entry.h>
 #include <sys/stat.h>
@@ -41,11 +41,13 @@ std::string unpack(int fd, const std::string& dest) {
     archive_read_support_format_rar(a);
     archive_read_support_format_rar5(a);
     archive_read_support_format_7zip(a);  // (stored, deflate, LZMA/LZMA2 through liblzma)
+    archive_read_support_format_tar(a);
+    archive_read_support_format_raw(a);
     archive_read_support_filter_all(a);
     auto aerr = [&] { const char* s = archive_error_string(a); return std::string(s ? s : "unknown error"); };
     std::string err;
     if (archive_read_open_fd(a, fd, 1 << 16) != ARCHIVE_OK) {
-        err = std::string("not an archive this app can read (zip, RAR): ") + aerr();
+        err = kNotAnArchive;
         archive_read_free(a);
         return err;
     }
@@ -53,6 +55,10 @@ std::string unpack(int fd, const std::string& dest) {
     char buf[1 << 16];
     int r;
     while ((r = archive_read_next_header(a, &e)) == ARCHIVE_OK || r == ARCHIVE_WARN) {
+        if (archive_format(a) == ARCHIVE_FORMAT_RAW && archive_filter_code(a, 0) == ARCHIVE_FILTER_NONE) {
+            err = kNotAnArchive;
+            break;
+        }
         if (archive_entry_is_encrypted(e)) {
             err = "the archive is password protected";
             break;

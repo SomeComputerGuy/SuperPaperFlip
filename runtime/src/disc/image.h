@@ -1,0 +1,38 @@
+// The player's copy of the disc, in any container nod reads (ISO, WBFS, WIA, RVZ, CISO, GCZ, NFS), whole or
+// split, encrypted or not, with or without the update partition.
+#pragma once
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+struct NodHandle;
+
+namespace disc {
+
+class Image {
+public:
+    // an image, or the folder of a decrypted Wii U title with a Wii disc in it (its "content" or that
+    // folder's .nfs file will do as well)
+    static std::unique_ptr<Image> open(const std::string& path, std::string& err);
+
+    std::string game_id() const { return gameId_; }
+    bool main_program(std::vector<uint8_t>& out, std::string& err) const;
+    // a file of the game's partition, e.g. "rel/relF.bin"
+    bool file(const std::string& name, std::vector<uint8_t>& out, std::string& err) const;
+
+private:
+    struct Close {
+        void operator()(NodHandle* h) const;
+    };
+    using Handle = std::unique_ptr<NodHandle, Close>;
+    Handle game_;  // the data partition
+    std::string gameId_;
+};
+
+// opens `path` as above; when it is an archive (zip, RAR, 7z, tar, or one file packed with gzip, bzip2, xz or
+// zstd), its contents go to the folder `work`, which must stay as long as the image is used, and `path`
+// becomes the image found there
+std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err);
+
+}  // namespace disc

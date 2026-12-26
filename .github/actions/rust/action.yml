@@ -1,0 +1,35 @@
+name: Rust
+description: The Rust compiler for nod, the disc image library (cmake/disc.cmake)
+inputs:
+  target:
+    description: "the target to build for; empty: the machine itself"
+    default: ""
+  host:
+    description: "the host part of the toolchain's name; empty: rustup's default"
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: 1.99.1
+        TARGET: ${{ inputs.target }}
+        HOST: ${{ inputs.host }}
+      run: |
+        if ! command -v rustup > /dev/null; then
+          case "$(uname -m)" in
+            x86_64) SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 ;;
+            aarch64) SHA256=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125 ;;
+          esac
+          curl -sSfL --retry 3 -o rustup-init "https://static.rust-lang.org/rustup/archive/1.29.4/$(uname -m)-unknown-linux-gnu/rustup-init"
+          echo "$SHA256  rustup-init" | sha256sum -c -
+          chmod +x rustup-init
+          ./rustup-init -y --profile minimal --default-toolchain none
+          rm rustup-init
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        fi
+        toolchain=$VERSION${HOST:+-$HOST}
+        rustup toolchain install "$toolchain" --profile minimal --no-self-update ${HOST:+--force-non-host} ${TARGET:+--target "$TARGET"}
+        rustup default "$toolchain"
+        cargo --version
