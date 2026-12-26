@@ -7,6 +7,7 @@
 #include "devices.h"
 #include "interrupts.h"
 #include "machine.h"
+#include "trace.h"
 
 namespace console {
 namespace {
@@ -55,6 +56,7 @@ void look_for_signals(Cpu* c) {
     GraphicsState& s = state();
     for (uint32_t signal : g_seen) {
         if (s.signal_count == kMostSignals) fatal("the game waits for too many reports of the graphics chip");
+        trace(c, "signal", signal);
         s.signals[s.signal_count++] = {now(c) + kSignalTicks, signal};
         schedule(c, Event::Drawn, s.signals[0].at);
     }

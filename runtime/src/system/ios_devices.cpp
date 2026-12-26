@@ -75,7 +75,9 @@ void note(const char* device, uint32_t command, uint32_t number) {
 }
 
 int32_t drive(const Request& r, IosState::Reply& reply) {
-    constexpr int32_t kSuccess = 1;
+    constexpr int32_t kSuccess = 1, kDriveError = 2;
+    constexpr uint32_t kUnknownCommand = 0x052000, kOutside = 0x052100;
+    constexpr uint32_t kDiscEnd = 0x460A0000;  // of a disc with one layer, in units of 4 bytes
     if (r.command == 7) {
         if (r.a[0] != 0x8B) note("/dev/di", 7, r.a[0]);  // 8B: opens the partition
         return kSuccess;
@@ -87,6 +89,18 @@ int32_t drive(const Request& r, IosState::Reply& reply) {
         return kSuccess;
     case 0x71:
         reply.length = std::min(ld32(in + 4), out_size), reply.offset = (uint64_t)ld32(in + 8) << 2, reply.target = cached(out);
+        return kSuccess;
+    // Two requests that the drive answers with an error. The library of the Korean discs sends them at the start and stops
+    // when they succeed.
+    case 0x8D:
+        if (ld32(in + 8) < kDiscEnd) fatal("the game reads the encrypted disc, at %X", ld32(in + 8));
+        state().drive_error = kOutside;
+        return kDriveError;
+    case 0xA4: state().drive_error = kUnknownCommand; return kDriveError;
+    case 0xE0:
+        clear(out, out_size);
+        if (out_size >= 4) st32(cached(out), state().drive_error);
+        state().drive_error = 0;
         return kSuccess;
     case 0x86: break;  // takes back a report of the lid, before every read
     default: note("/dev/di", 6, r.a[0]);

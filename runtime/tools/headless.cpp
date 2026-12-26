@@ -24,6 +24,7 @@
 #include "recomp/build_code.h"
 #include "recomp/interpreter.h"
 #include "recomp/loader.h"
+#include "recomp/missed.h"
 #include "recomp/wii_program.h"
 #include "runtime.h"
 #include "system/devices.h"
@@ -35,6 +36,7 @@ namespace {
 [[noreturn]] void usage() {
     fputs("headless <disc folder> <map> [options]\n"
           "  --code <folder>            compiled code, made there if it is missing (default: interpreted)\n"
+          "  --interpret                interprets all the same; with the functions that runs with that code found missing\n"
           "  --fields <n>               stops after n television fields (default 2000)\n"
           "  --rate <n>                 60 or 120 of them in a second\n"
           "  --log <file>               everything that happens, with its time\n"
@@ -159,17 +161,20 @@ gx::Pipe g_pipe(commands, ppc_ptr(guestmap::kTextBase));
 // for the interpreter: where functions start, which is where threads may change (interpreter.h)
 void mark_functions(const recomp::Program& program) {
     for (uint32_t at : program.entries) g_ppc_text_table[(at - guestmap::kTextBase) / 4] = ppc_dispatch;
+    for (uint32_t at : recomp::missed().functions) g_ppc_text_table[(at - guestmap::kTextBase) / 4] = ppc_dispatch;
 }
 
 int run(int argc, char** argv) {
     if (argc < 3) usage();
     std::string code, error, folder = argv[1];
+    bool interpret = false;
     std::vector<std::string> watched;
     console::Start start{};
     for (int i = 3; i < argc; i++) {
         const std::string option = argv[i];
         const auto next = [&] { return ++i < argc ? argv[i] : (usage(), nullptr); };
         if (option == "--code") code = next();
+        else if (option == "--interpret") interpret = true;
         else if (option == "--fields") g_last_field = (uint32_t)atoi(next());
         else if (option == "--rate") start.pictures = (uint32_t)atoi(next());
         else if (option == "--log") { if (!(g_log = fopen(next(), "w"))) usage(); }
@@ -193,7 +198,8 @@ int run(int argc, char** argv) {
     const std::string id = program.sha256;
     recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names)};
     if (!mem::init()) fatal("the console's memory cannot be set up");
-    if (code.empty()) {
+    if (interpret && !code.empty()) recomp::read_missed(code, id);
+    if (code.empty() || interpret) {
         recomp::g_interpret_all = true;
         recomp::set_natives(source.natives);
         recomp::Program complete;

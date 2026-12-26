@@ -21,6 +21,7 @@ struct IosState {
     struct Reply { uint64_t at; uint32_t request; int32_t result; uint32_t length; uint64_t offset; uint32_t target; } replies[32];
     uint32_t reply_count;
     uint32_t waiting;             // of them, the first ones: due, but the game has not taken the one before
+    uint32_t drive_error;         // why the last request to the drive failed; 0: it did not
     uint64_t drive_free;          // when the last read that was asked for is over
     struct File { char path[64]; uint32_t position; uint32_t mode; } files[16];  // open files and devices; path "": free
 };
