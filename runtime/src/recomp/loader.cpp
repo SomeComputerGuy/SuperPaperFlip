@@ -101,11 +101,13 @@ constexpr std::array<PpcFunc, kStubs> g_stubs = make_stubs(std::make_index_seque
 struct Resolver {
     void* self = nullptr;
     std::unordered_map<std::string, std::pair<std::string, std::string>> imports;  // imp_* -> (lib, name)
+    std::unordered_map<std::string, PpcFunc> natives;  // hook_* -> the function that takes its place
     std::unordered_map<std::string, void*> stubbed;
     size_t stubs = 0;
     std::mutex m;
 
     void* resolve(const std::string& sym) {
+        if (const auto native = natives.find(sym); native != natives.end()) return (void*)native->second;
         if (void* p = dlsym(self, sym.c_str())) return p;
         auto it = imports.find(sym);
         if (it == imports.end()) return nullptr;
@@ -191,7 +193,15 @@ std::string code_cache_key(const Source& source, const std::string& dir) {
     read_missed(dir, source.id);
     key += missed_key();
     if (const CodePatch* p = code_patch(); p && !p->key.empty()) key += p->key + "\n";
+    if (!source.natives.empty()) key += "natives\n" + hooks_text(source);
     return key;
+}
+
+std::string hooks_text(const Source& source) {
+    std::string text;
+    char line[16];
+    for (const Native& n : source.natives) snprintf(line, sizeof line, "%08X\n", n.address), text += line;
+    return text;
 }
 
 namespace {
@@ -401,6 +411,11 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     }
     for (auto& [slot, im] : prog.imports)
         if (im.function) res.imports[import_symbol(im)] = {im.lib, im.name};
+    for (const Native& n : source.natives) {
+        char name[16];
+        snprintf(name, sizeof name, "hook_%08X", n.address);
+        res.natives[name] = n.run;
+    }
 
 #ifdef _WIN32
     static code_slab::Slab slab;

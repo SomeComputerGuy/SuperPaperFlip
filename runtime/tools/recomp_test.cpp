@@ -62,7 +62,8 @@ namespace {
 constexpr uint32_t kText = 0x80004000, kData = 0x80500000, kStack = 0x817F0000, kList = 0x80510000, kSlots = 0xC0000000;
 constexpr const char* kImports[] = {"TestTick", "TestThrow"};
 int g_failed = 0;
-unsigned g_ticks = 0, g_entries = 0;
+unsigned g_ticks = 0, g_entries = 0, g_interrupts = 0;
+std::vector<uint32_t> g_clock;  // ppc_clock: the stack pointer and how far the budget was exceeded
 uint32_t g_special[1024], g_msr;
 std::vector<uint8_t> g_commands;  // what came out of the pipe
 bool g_note = false;              // a fault is noted for the next start
@@ -184,7 +185,13 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(36, 3, 9, 196);
     c.branch("flush", true);
     c.branch("draw", true);
+    c.branch("replaced", true);
+    c.load(9, kData), c.d(36, 3, 9, 220);
     c.leave();
+
+    c.label("replaced");  // by our function "native"
+    c.d(14, 3, 0, 1);
+    c.put(0x4E800020);
 
     c.label("fib");
     c.enter();
@@ -352,7 +359,16 @@ bool test_program(recomp::Program& p, std::string& err) {
     return c.fill(p, err);
 }
 
-const recomp::Source kSource{"test", "test program 1", test_program};
+void native(Cpu* c) { c->r[3] = 42; }
+
+recomp::Source g_source{"test", "test program 1", test_program, {}};
+
+// finds out where the function "replaced" is
+void add_native() {
+    recomp::Program p;
+    std::string error;
+    if (test_program(p, error)) g_source.natives = {{g_labels.at("replaced"), native}};
+}
 
 uint32_t read32(uint32_t at) {
     return __builtin_bswap32(*(const volatile uint32_t*)(PPC_MEM_BASE + at));  // volatile: memory has two addresses
@@ -404,8 +420,9 @@ bool list_recorded() {
 bool start(const std::string& folder) {
     if (!mem::init()) return false;
     hardware::connect(&g_pipe);
+    recomp::set_natives(g_source.natives);
     std::string error;
-    if (!recomp::load_game_code(kSource, folder + "/code", error)) {
+    if (!recomp::load_game_code(g_source, folder + "/code", error)) {
         printf("%s\n", error.c_str());
         return false;
     }
@@ -415,6 +432,28 @@ bool start(const std::string& folder) {
     if (!test_program(p, error)) return false;
     for (const recomp::Section& s : p.sections) memcpy(PPC_MEM_BASE + s.addr, s.bytes.data(), s.bytes.size());
     return true;
+}
+
+// What the code takes off the budget, and where it stops for the clock, is the same whether it is compiled or interpreted.
+void clock_tests() {
+    std::vector<uint32_t> seen[2];
+    unsigned entries[2], interrupts[2];
+    int32_t left[2];
+    for (const bool interpret : {false, true}) {
+        Cpu& c = new_cpu();
+        c.r[1] = kStack, c.gqr[1] = 0x00040004, c.msr = 0x9032, c.preempt = 1, c.budget = 100;
+        g_clock.clear(), g_entries = g_interrupts = 0;
+        g_ppc_waiting = 1;
+        recomp::g_interpret_all = interpret;
+        if (interpret) recomp::interpret(&c, g_labels.at("work"));
+        else g_ppc_text_table[(g_labels.at("work") - guestmap::kTextBase) / 4](&c);
+        g_ppc_waiting = 0;
+        seen[interpret] = g_clock, entries[interpret] = g_entries, interrupts[interpret] = g_interrupts, left[interpret] = c.budget;
+    }
+    recomp::g_interpret_all = false;
+    check(("the clock stops the code at the same places, " + std::to_string(seen[0].size()) + " times").c_str(), seen[0].size() > 10 && seen[0] == seen[1] && left[0] == left[1]);
+    check("functions are entered equally often", entries[0] == entries[1] && entries[0] > 1000);
+    check("an interrupt that waits comes when they are allowed again", interrupts[0] == 1 && interrupts[1] == 1);
 }
 
 struct Counted {
@@ -536,8 +575,8 @@ std::string noted_line() {
 // another start of the program, with what the ones before noted
 bool next_start(const std::string& folder) {
     std::vector<std::string> objects;
-    const std::string code = folder + "/code", key = recomp::code_cache_key(kSource, code);
-    std::string error = recomp::compile_code(kSource, code, objects);
+    const std::string code = folder + "/code", key = recomp::code_cache_key(g_source, code);
+    std::string error = recomp::compile_code(g_source, code, objects);
     return error.empty() && recomp::finish_code_cache(code, key, objects, error) && start(folder);
 }
 // 0 if the function noted by the first start is compiled now
@@ -566,16 +605,16 @@ int tests(const char* self, const std::string& folder) {
 #ifdef _WIN32
     file_tests(folder);
 #endif
-    const std::string key = recomp::code_cache_key(kSource, folder + "/code");
+    const std::string key = recomp::code_cache_key(g_source, folder + "/code");
     std::vector<std::string> objects;
-    std::string error = recomp::compile_code(kSource, folder + "/code", objects);
+    std::string error = recomp::compile_code(g_source, folder + "/code", objects);
     if (error.empty()) recomp::finish_code_cache(folder + "/code", key, objects, error);
     check(("the code is made " + error).c_str(), error.empty());
     if (!error.empty()) return 1;
     fs::remove(folder + "/code/parts");
     const auto made = fs::last_write_time(folder + "/code/" + objects.at(0));
     std::vector<std::string> again;
-    error = recomp::compile_code(kSource, folder + "/code", again);
+    error = recomp::compile_code(g_source, folder + "/code", again);
     check(("code that stays the same is kept " + error).c_str(), error.empty() && again == objects && fs::last_write_time(folder + "/code/" + objects[0]) == made);
     const bool ready = start(folder);
     check("the code is linked in memory", ready);
@@ -609,6 +648,7 @@ int tests(const char* self, const std::string& folder) {
         check("commands through the pipe", g_commands == commands());
         check("a display list recorded into memory", list_recorded() && read32(kData + 200) == ((kList & 0x1FFFFFFF) | 0x20000040));
         check("registers at computed and passed addresses", read32(kData + 204) == (kList & 0x1FFFFFFF) && read32(kData + 208) == (kList & 0x1FFFFFFF) + 0x40);
+        check("a native function in place of one of the program", read32(kData + 220) == 42);
         check("special registers", g_special[1008] == 0x108);
         check("reservation", read32(kData + 128) == 0x9033 && read32(kData + 136) >> 28 == 2 && read32(kData + 140) >> 28 == 0);
     }
@@ -626,13 +666,14 @@ int tests(const char* self, const std::string& folder) {
         check((std::string(interpret ? "an interpreted" : "a") + " function continues at a " + (conditional ? "conditional call" : "call")).c_str(), c.r[3] == 108 && c.r[1] == kStack);
     }
     check("a function without compiled code is noted once", read_text(folder + "/code/missed.txt") == noted_line());
-    check("it is compiled at the next start", recomp::code_cache_key(kSource, folder + "/code") != key && run_again(self, folder));
+    check("it is compiled at the next start", recomp::code_cache_key(g_source, folder + "/code") != key && run_again(self, folder));
     for (const auto& [mode, where] : {std::pair{"--unseen3", ""}, {"--unseen4", " at the end of another function"}, {"--unseen5", " after the entry check"}}) {
         fs::remove(folder + "/code/missed.txt");
         int starts = 1;
         while (starts < 7 && !run_again(self, folder, mode)) starts++;
         check(("a register access nobody saw" + std::string(where) + " works after " + std::to_string(starts - 1) + " crashes").c_str(), starts < 7 && (starts > 1) == (mode != std::string("--unseen5")));
     }
+    clock_tests();
     memory_tests();
     int passed = 0;
     std::string caught;
@@ -668,7 +709,13 @@ void hle_unimplemented(Cpu*, const char* library, const char* name) { throw std:
 void ppc_unimplemented(Cpu*, uint32_t, uint32_t) { throw std::runtime_error("ppc_unimplemented"); }
 void ppc_undef_call(Cpu*, uint32_t) { throw std::runtime_error("ppc_undef_call"); }
 void ppc_trap(Cpu*, uint32_t) { throw std::runtime_error("ppc_trap"); }
-uint64_t ppc_timebase(void) { return 0; }
+uint64_t ppc_timebase(Cpu*) { return 0; }
+volatile uint32_t g_ppc_waiting = 0;
+PPC_PRESERVE(preserve_most) void ppc_clock(Cpu* c) {
+    if (g_clock.size() < 10000) g_clock.push_back(c->r[1]), g_clock.push_back((uint32_t)c->budget);
+    c->budget += 100;
+}
+PPC_PRESERVE(preserve_most) void ppc_interrupt(Cpu*) { g_interrupts++; }
 uint32_t ppc_mfspr(Cpu*, uint32_t spr, uint32_t) { return g_special[spr]; }
 void ppc_mtspr(Cpu*, uint32_t spr, uint32_t v, uint32_t) { g_special[spr] = v; }
 void ppc_resume_failed(Cpu*) { abort(); }
@@ -684,9 +731,17 @@ void imp_test_TestTick(Cpu* c) { c->r[3]++, g_ticks++; }
 void imp_test_TestThrow(Cpu*) { throw std::runtime_error("thrown"); }
 }
 
+namespace console {
+uint32_t register_read(Cpu*, uint32_t, uint32_t) { throw std::runtime_error("register_read"); }
+void register_write(Cpu*, uint32_t address, uint32_t, uint32_t) {
+    if (address != 0xCC000002) throw std::runtime_error("register_write");  // that one is the pipe's as well
+}
+}
+
 int main(int argc, char** argv) {
+    add_native();
 #ifdef _WIN32
-    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(kSource, argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
+    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(g_source, argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
 #endif
     const bool unseen = argc == 3 && !strncmp(argv[1], "--unseen", 8);
     if (unseen || (argc == 4 && !strcmp(argv[1], "--fault"))) {

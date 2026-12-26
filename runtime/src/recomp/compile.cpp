@@ -236,6 +236,12 @@ struct Plan {
 bool Plan::make(const CompileOptions& opt, std::string& err) {
     if (!opt.source.load(prog, err)) return false;
     if (!hooks.parse(opt.hooksText, err)) return false;
+    for (uint32_t f : hooks.functions)
+        if (!std::binary_search(prog.entries.begin(), prog.entries.end(), f)) {
+            char text[80];
+            snprintf(text, sizeof text, "no function starts at %08X, where a native one belongs", f);
+            return err = text, false;
+        }
 
     cpu = opt.cpu.empty() ? kTargetCpu : opt.cpu;
     features = opt.cpu.empty() ? host_features() : "";
@@ -291,7 +297,7 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
         for (uint32_t f : code) {
             uint32_t end = prog.funcEnd(f);
             put(f), put(end), put(prog.inText(end) && isEntry(end));
-            put(prog.checked.count(f) + 2 * prog.noted.hardware.count(f));
+            put(prog.checked.count(f) + 2 * prog.noted.hardware.count(f) + 4 * hooks.functions.count(f));
             for (uint32_t a = f; a < end; a += 4) {
                 uint32_t w = prog.word(a), op = w >> 26;
                 put(w);

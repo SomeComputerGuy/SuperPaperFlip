@@ -20,6 +20,8 @@ extern "C" {
 #undef OP
 uint32_t ppcop_enter(Cpu* __restrict c, uint32_t size, uint32_t addr);
 uint32_t ppcop_taken(Cpu* __restrict c, uint32_t w);
+void ppcop_back(Cpu* __restrict c, uint32_t work);
+void ppcop_call(Cpu* __restrict c);
 }
 
 namespace recomp {
@@ -27,6 +29,8 @@ namespace recomp {
 bool g_interpret_all = false;
 
 namespace {
+
+std::unordered_map<uint32_t, PpcFunc> g_natives;
 
 struct Instruction {
     Kind kind;
@@ -50,9 +54,17 @@ std::vector<Instruction> make_table() {
     return table;
 }
 
-PpcFunc compiled(uint32_t at) {
+// what is in the table of functions for `at`
+PpcFunc function(uint32_t at) {
     const uint32_t offset = at - guestmap::kTextBase;
-    return offset < guestmap::kTextSize && !g_interpret_all ? g_ppc_text_table[offset / 4] : nullptr;
+    return offset < guestmap::kTextSize ? g_ppc_text_table[offset / 4] : nullptr;
+}
+
+// the compiled code to go on with at `at`, or the native function that takes its place
+PpcFunc compiled(uint32_t at) {
+    if (!g_interpret_all) return function(at);
+    const auto native = g_natives.find(at);
+    return native == g_natives.end() ? nullptr : native->second;
 }
 
 void check(uint32_t to, uint32_t from) {
@@ -74,15 +86,26 @@ void call(Cpu* c, uint32_t to, uint32_t from) {
 
 }  // namespace
 
+void set_natives(const std::vector<Native>& natives) {
+    g_natives.clear();
+    for (const Native& n : natives) g_natives[n.address] = n.run;
+}
+
 void interpret(Cpu* c, uint32_t pc) {
     static const std::vector<Instruction> table = make_table();
     bool again = false;
+    uint32_t start = pc;
     if (const uint32_t where = ppcop_enter(c, 0, pc)) {
         if (where == 1) return;
         pc = where - 4;  // the call that returns there is made again: what it calls continues as well
         again = true;    // (its condition held the first time)
     }
     for (;;) {
+        // compiled code checks again when it jumps or runs on into another function
+        if (g_interpret_all && pc != start && function(pc)) {
+            start = pc;
+            if (ppcop_enter(c, 0, pc)) return;
+        }
         const uint32_t w = ld32(pc);
         const Instruction& i = table[index_of(w)];
         if (i.kind == Kind::Op || i.kind == Kind::Unhandled) {
@@ -105,9 +128,12 @@ void interpret(Cpu* c, uint32_t pc) {
         }
         if (w & 1) {
             c->lr = pc;
-            if (to != pc) call(c, to, from);
+            if (to == pc) continue;
+            ppcop_call(c);
+            call(c, to, from);
             continue;
         }
+        if (to <= from && i.kind != Kind::BranchCtr) ppcop_back(c, (from - to) / 4 + 1);
         if (const PpcFunc f = compiled(to)) return f(c);
         check(to, from);
         pc = to;

@@ -50,6 +50,13 @@ __attribute__((always_inline)) uint32_t ppcop_enter(Cpu* __restrict c, uint32_t 
     return 0;
 }
 
+/* a jump back over `work` instructions, itself included (ppc.h, ppc_clock) */
+__attribute__((always_inline)) void ppcop_back(Cpu* __restrict c, uint32_t work) {
+    c->budget -= (int32_t)work;
+    if (__builtin_expect(c->budget < 0, 0)) ppc_clock(c);
+}
+__attribute__((always_inline)) void ppcop_call(Cpu* __restrict c) { c->budget -= PPC_CALL_WORK; }
+
 /* a conditional branch: counts CTR down if it says so; 1: it is taken */
 __attribute__((always_inline)) uint32_t ppcop_taken(Cpu* __restrict c, uint32_t w) {
     uint32_t taken = 1;
@@ -406,7 +413,7 @@ OP(mfspr) {
     else if (spr == 9) v = c->ctr;
     else if (spr == 1) v = ppc_mfxer(c);
     else if (spr >= 912 && spr <= 919) v = c->gqr[spr - 912];
-    else if (spr == 268 || spr == 269) v = (uint32_t)(ppc_timebase() >> (spr == 268 ? 0 : 32));
+    else if (spr == 268 || spr == 269) v = (uint32_t)(ppc_timebase(c) >> (spr == 268 ? 0 : 32));
     else v = ppc_mfspr(c, spr, addr);
     c->r[D] = v;
 }
@@ -420,8 +427,12 @@ OP(mtspr) {
     else ppc_mtspr(c, spr, v, addr);
 }
 OP(mfmsr) { UNUSED; c->r[D] = c->msr; }
-OP(mtmsr) { UNUSED; c->msr = c->r[D]; }
-OP(mftb) { UNUSED; c->r[D] = (uint32_t)(ppc_timebase() >> (SPR == 268 ? 0 : 32)); }
+OP(mtmsr) {
+    UNUSED;
+    c->msr = c->r[D];
+    if (__builtin_expect(g_ppc_waiting != 0, 0) && c->msr & PPC_MSR_EE) ppc_interrupt(c);
+}
+OP(mftb) { UNUSED; c->r[D] = (uint32_t)(ppc_timebase(c) >> (SPR == 268 ? 0 : 32)); }
 OP(mfcr) { UNUSED; c->r[D] = ppc_mfcr(c); }
 OP(mtcrf) { UNUSED; ppc_mtcrf(c, (w >> 12) & 0xFF, c->r[D]); }
 OP(mcrxr) {

@@ -2,8 +2,10 @@
 // tests everything. Each instruction is the function of ops.c that the compiled code is made of.
 #pragma once
 #include <cstdint>
+#include <vector>
 
 #include "ppc.h"
+#include "source.h"
 
 namespace recomp {
 
@@ -11,7 +13,11 @@ namespace recomp {
 // at one of its calls (ppc_entry; the size it gives there is 0: unknown).
 void interpret(Cpu* c, uint32_t pc);
 
-// for tests: calls and jumps don't use the compiled code
+// The natives of the program, for g_interpret_all; compiled code has them built in.
+void set_natives(const std::vector<Native>& natives);
+
+// for tests: calls and jumps don't use the compiled code, but the natives. g_ppc_text_table still says where functions
+// start, so that both ways check for a thread change at the same places.
 extern bool g_interpret_all;
 
 }  // namespace recomp

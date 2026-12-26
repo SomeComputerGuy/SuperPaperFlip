@@ -2,28 +2,19 @@
 #pragma once
 #include <atomic>
 #include <cstddef>
-#include <functional>
 #include <string>
 #include <vector>
 
 #include "codegen.h"
 #include "jobs.h"
+#include "source.h"
 
 namespace recomp {
-
-struct Program;
-
-// Where the program comes from: the seam for the program loader.
-struct Source {
-    std::string path;  // of the player's copy: a compile process of its own (Windows) opens it again
-    std::string id;    // hash of the files the program is made from: a different program is compiled again
-    std::function<bool(Program& program, std::string& err)> load;  // fills it in, with program.patch applied
-};
 
 struct CompileOptions {
     Source source;
     std::string opsBitcode;   // ops.c as LLVM bitcode
-    std::string hooksText;    // the hooks*.txt files, concatenated
+    std::string hooksText;    // a line for each function or instruction that calls the runtime (Hooks, emit.h)
     std::string outDir;       // the object files are written here, named by what they were made from and what they hold
     std::string baseKey;      // what the code depends on besides its own instructions (code_base_key, loader.h)
     std::string partKey;      // what an object depends on besides its LLVM IR and target (code_part_key, loader.h); "": none is kept

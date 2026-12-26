@@ -22,6 +22,7 @@ std::atomic<bool> g_compile_cancel{false};
 static CompileOptions options_for(const Source& source, const std::string& outDir) {
     CompileOptions opt;
     opt.source = source;
+    opt.hooksText = hooks_text(source);
     opt.opsBitcode.assign(superpaperflip_ops_bc, superpaperflip_ops_bc_end);
     opt.outDir = outDir;
     opt.baseKey = code_base_key(source);

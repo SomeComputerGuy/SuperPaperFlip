@@ -284,6 +284,11 @@ private:
             B.CreateRetVoid();
         }
     }
+    // the work of a jump or call, as the interpreter counts it (interpreter.cpp)
+    void jump_work(uint32_t addr, uint32_t tgt) {
+        if (tgt <= addr) B.CreateCall(M.getFunction("ppcop_back"), {regs, B.getInt32((addr - tgt) / 4 + 1)});
+    }
+    void call_work() { B.CreateCall(M.getFunction("ppcop_call"), {regs}); }
     void loop_barrier() {
         // a loop may wait for what an interrupt handler or a host thread stores: memory is read again every time
         auto* asmTy = llvm::FunctionType::get(llvm::Type::getVoidTy(C), false);
@@ -467,10 +472,12 @@ private:
         case Kind::Branch: {
             uint32_t tgt = (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);
             if (w & 1) {
+                if (tgt != a + 4) call_work();
                 resume_point(a);
                 store32(offsetof(Cpu, lr), a + 4);
                 call(a, tgt);
             } else {
+                jump_work(a, tgt);
                 branch(a, tgt);
             }
             return;
@@ -479,10 +486,12 @@ private:
             uint32_t tgt = (uint32_t)sext(w & 0xFFFC, 16) + (w & 2 ? 0 : a);
             guarded(condition(w), [&] {
                 if (w & 1) {
+                    if (tgt != a + 4) call_work();
                     resume_point(a);
                     store32(offsetof(Cpu, lr), a + 4);
                     call(a, tgt);
                 } else {
+                    jump_work(a, tgt);
                     branch(a, tgt);
                 }
             });
@@ -493,6 +502,7 @@ private:
             bool lr = d.kind == Kind::BranchLr;
             guarded(condition(w), [&] {
                 if (w & 1) {  // blrl / bctrl: call through the register (resuming: set to the callee)
+                    call_work();
                     resume_point(a);
                     llvm::Value* t = load32(lr ? offsetof(Cpu, lr) : offsetof(Cpu, ctr));
                     store32(offsetof(Cpu, lr), a + 4);

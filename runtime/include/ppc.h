@@ -36,6 +36,7 @@ typedef struct Cpu {
     uint32_t msr;              /* machine state: PPC_MSR_EE set while interrupts may be taken */
     uint32_t preempt;          /* host-side: not 0: functions go through ppc_entry (below) */
     uint32_t pipe;             /* host-side: bytes in g_ppc_pipe that this thread has not sent on yet */
+    int32_t budget;            /* host-side: work left until the clock has to be looked after (below) */
     void* thread;              /* host-side: owning guest thread object */
 } Cpu;
 
@@ -49,7 +50,7 @@ void ppc_dispatch(Cpu* c);                       /* call/jump to c->pc */
 void ppc_unimplemented(Cpu* c, uint32_t addr, uint32_t insn);
 void ppc_undef_call(Cpu* c, uint32_t addr);
 void ppc_trap(Cpu* c, uint32_t addr);
-uint64_t ppc_timebase(void);
+uint64_t ppc_timebase(Cpu* c);
 /* the special registers that are not in the Cpu */
 uint32_t ppc_mfspr(Cpu* c, uint32_t spr, uint32_t addr);
 void ppc_mtspr(Cpu* c, uint32_t spr, uint32_t v, uint32_t addr);
@@ -75,6 +76,14 @@ PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t siz
 #define PPC_PIPE_SIZE 1024u
 extern uint8_t g_ppc_pipe[];
 PPC_PRESERVE(preserve_most) uint32_t ppc_pipe_flush(uint32_t used);
+/* The console's clock advances with the work done, not with the host's time: compiled and interpreted code take
+   the same amounts off c->budget at the same places. A jump back costs the instructions it goes over, a call a fixed
+   amount. When a jump back finds the budget used up, ppc_clock lets the clock's events happen and takes interrupts. */
+#define PPC_CALL_WORK 8
+PPC_PRESERVE(preserve_most) void ppc_clock(Cpu* c);
+/* not 0: an interrupt waits; mtmsr calls ppc_interrupt when it lets interrupts through again */
+extern volatile uint32_t g_ppc_waiting;
+PPC_PRESERVE(preserve_most) void ppc_interrupt(Cpu* c);
 /* the game code's functions by address, (addr - kTextBase) / 4 (runtime/src/guest_map.h):
    indirect calls in the device-recompiled code look up here before falling back to ppc_dispatch */
 extern PpcFunc* g_ppc_text_table;
