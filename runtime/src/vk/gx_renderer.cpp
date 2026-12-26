@@ -769,15 +769,6 @@ void GxRenderer::prepare_copies(const gx::Frame& f) {
                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         now.view = view_of(now.image);
         now.framebuffer = make_framebuffer(copy_pass_, {attachment_view(now.image, 0)}, size.width, size.height);
-        VkBufferCreateInfo i{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-        i.size = VkDeviceSize(s.row_bytes) * s.rows;
-        i.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-        VmaAllocationCreateInfo a{};
-        a.usage = VMA_MEMORY_USAGE_AUTO;
-        a.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-        VmaAllocationInfo info{};
-        VK_CHECK(vmaCreateBuffer(R.vma, &i, &a, &now.bytes, &now.bytes_memory, &info));
-        now.mapped = static_cast<const uint8_t*>(info.pMappedData);
         // The resolution has changed: draws before the copy still show what was copied last. A new one has nothing to show.
         prepare(now.image, Use::COPY_DST);
         if (t.image.image) {
@@ -793,6 +784,8 @@ void GxRenderer::prepare_copies(const gx::Frame& f) {
             vkCmdClearColorImage(command_buffer(), now.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &nothing, 1, &all);
         }
         prepare_read(now.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+        now.copy = t.made ? t.copy : c;
+        now.made = t.made;
         retire(t);
         t = now;
     }
@@ -805,20 +798,41 @@ void GxRenderer::copy_to_texture(const gx::Copy& c) {
     copy_picture(s, c, s.kind, t.image, t.framebuffer);
     prepare_read(t.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
 
-    // the bytes, in case somebody asks for them
-    prepare_read(s.depth ? depth_ : color_, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-    CopyConstants k = copy_constants(s, c, options_.six_bits);
-    k.origin[0] = s.x;
-    k.origin[1] = s.y;
-    k.first_row = c.control & 1 ? s.y : 0;
-    k.last[0] = kWidth - 1;
-    k.last[1] = c.control & 2 ? s.y + s.source_height - 1 : kHeight - 1;
+    t.copy = c;
+    t.made = ++copies_;
+}
+
+const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
+    Texture& t = textures_[number];
+    if (t.bytes && t.bytes_of == t.made) return t.mapped;
+    const gx::CopyShape s(t.copy);
+    if (!t.bytes) {
+        VkBufferCreateInfo i{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+        i.size = VkDeviceSize(s.row_bytes) * s.rows;
+        i.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+        VmaAllocationCreateInfo a{};
+        a.usage = VMA_MEMORY_USAGE_AUTO;
+        a.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+        VmaAllocationInfo info{};
+        VK_CHECK(vmaCreateBuffer(R.vma, &i, &a, &t.bytes, &t.bytes_memory, &info));
+        t.mapped = static_cast<const uint8_t*>(info.pMappedData);
+    }
+    end_pass();
+    prepare_read(t.image, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+    // its picture has everything but the filter, and that too if ours is on
+    CopyConstants k = copy_constants(s, t.copy, options_.six_bits);
+    const float sum = k.weights[0] + k.weights[1] + k.weights[2];
+    if (options_.copy_filter || s.half || sum != 64) k.weights[0] = k.weights[2] = 0, k.weights[1] = 64;
+    k.origin[0] = s.half ? 0 : s.x;
+    k.origin[1] = s.half ? 0 : s.y;
+    k.last[0] = int(t.image.width) - 1;
+    k.last[1] = int(t.image.height) - 1;
     k.scale[0] = options_.scale_x;
     k.scale[1] = options_.scale_y;
     k.size[0] = int(s.width);
     k.size[1] = int(s.height);
     const VkDescriptorSet set = alloc_descriptor_set(copy_set_layout_);
-    const VkDescriptorImageInfo image{sampler(0), s.depth ? depth_view_ : color_view_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    const VkDescriptorImageInfo image{sampler(0), t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     const VkDescriptorBufferInfo bytes{t.bytes, 0, VK_WHOLE_SIZE};
     VkWriteDescriptorSet w[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};
     w[0].dstSet = w[1].dstSet = set;
@@ -831,30 +845,23 @@ void GxRenderer::copy_to_texture(const gx::Copy& c) {
     vkUpdateDescriptorSets(R.device, 2, w, 0, nullptr);
 
     const VkCommandBuffer cmd = command_buffer();
-    VkBufferMemoryBarrier b{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
-    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    b.buffer = t.bytes;
-    b.size = VK_WHOLE_SIZE;
-    b.srcAccessMask = b.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 1, &b, 0, nullptr);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, bytes_pipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, copy_layout_, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, copy_layout_, VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof k, &k);
     // groups of 8x4 blocks, the smallest block has 4x4 texels
     vkCmdDispatch(cmd, (s.width + 31) / 32, (s.height + 15) / 16, 1);
+    VkBufferMemoryBarrier b{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.buffer = t.bytes;
+    b.size = VK_WHOLE_SIZE;
+    b.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     b.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1, &b, 0, nullptr);
-    t.made = ++copies_;
-    on_complete([this, n = copies_] { copies_done_ = n; });
-}
-
-const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
-    const Texture& t = textures_[number];
-    if (t.made > copies_done_) {
-        ++waits_;
-        wait_idle();
-    }
+    prepare_read(t.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    ++waits_;
+    wait_idle();
     vmaInvalidateAllocation(R.vma, t.bytes_memory, 0, VK_WHOLE_SIZE);
+    t.bytes_of = t.made;
     return t.mapped;
 }
 

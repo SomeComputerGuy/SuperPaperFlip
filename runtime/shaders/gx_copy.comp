@@ -1,40 +1,36 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// The bytes of a copy to a texture as the game's memory has them: at the game's resolution, each pixel the mean of
-// ours, always with the filter that the game has set. One invocation makes one block of the texture.
+// The bytes of a copy to a texture as the game's memory has them, made from the picture that gx_copy.frag has made of
+// it: at the game's resolution, each texel the mean of ours. One invocation makes one block of the texture.
 #include "gx_copy.glsl"
 layout(local_size_x = 8, local_size_y = 4) in;
 layout(std430, set = 0, binding = 1) writeonly buffer Bytes { uint words[]; } bytes;
 
 ivec2 ours(ivec2 v) { return ivec2(floor(vec2(v) * copy.scale + 0.5)); }
 
-// `at` in pixels of the game
+vec4 texel_of(ivec2 at) { return floor(texelFetch(picture, at, 0) * 255.0 + 0.5); }
+
+// `at` in texels of the game
 vec4 row(ivec2 at) {
-    at = ivec2(min(at.x, copy.last.x), clamp(at.y, copy.first_row, copy.last.y));
-    ivec2 from = ours(at), to = max(ours(at + 1), from + 1);
-    if (option(kDepth)) return pixel((from + to) / 2);
+    ivec2 from = min(ours(copy.origin + at) - ours(copy.origin), copy.last), to = min(max(ours(copy.origin + at + 1) - ours(copy.origin), from + 1), copy.last + 1);
     vec4 sum = vec4(0.0);
-    for (int y = from.y; y < to.y; ++y)
-        for (int x = from.x; x < to.x; ++x) sum += pixel(ivec2(x, y));
-    sum = floor(sum / float((to.x - from.x) * (to.y - from.y)) + 1.0 / 64.0);
+    if (option(kDepth)) sum = texel_of((from + to) / 2);  // the mean of the bytes of two depths is none
+    else {
+        for (int y = from.y; y < to.y; ++y)
+            for (int x = from.x; x < to.x; ++x) sum += texel_of(ivec2(x, y));
+        sum = floor(sum / float((to.x - from.x) * (to.y - from.y)) + 1.0 / 64.0);
+    }
+    // back to the places that the colours had in the picture memory
+    if (copy.kind == kRG8) sum.g = sum.a;
+    if (copy.kind == kGB8) sum = vec4(0.0, sum.r, sum.a, 255.0);
     // the picture memory with alpha has 6 bits for each colour
     return option(kAlpha) ? vec4(widened(sum.rgb, 6, 6, 6), widened(sum.a, 6)) : sum;
 }
 
-vec4 source(ivec2 at) {
-    vec4 c = row(at);
-    return vec4(filtered(row(at - ivec2(0, 1)).rgb * copy.weights.x + c.rgb * copy.weights.y + row(at + ivec2(0, 1)).rgb * copy.weights.z), c.a);
-}
-
 uvec4 texel(ivec2 at) {
-    vec4 c;
-    if (!option(kHalf)) c = source(copy.origin + at);
-    else if (option(kDepth)) c = source(copy.origin + at * 2 + 1);
-    else {
-        at = copy.origin + at * 2;
-        c = floor((source(at) + source(at + ivec2(1, 0)) + source(at + ivec2(0, 1)) + source(at + ivec2(1, 1))) / 4.0);
-    }
-    return uvec4(colored(c));
+    vec4 c = row(at);
+    if (copy.weights.y == 64.0) return uvec4(c);
+    return uvec4(filtered(row(max(at - ivec2(0, 1), 0)).rgb * copy.weights.x + c.rgb * copy.weights.y + row(min(at + ivec2(0, 1), copy.size - 1)).rgb * copy.weights.z), c.a);
 }
 
 // two bytes of a texel, the first one in memory above

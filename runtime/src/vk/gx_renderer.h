@@ -42,7 +42,8 @@ public:
     Picture picture() { return {shown_memory_ ? color_ : picture_, shown_}; }
 
     // The bytes that the last copy to the texture `number` (gx::Copy::texture) has in the game's memory: rows of
-    // gx::CopyShape::row_bytes without gaps. Waits for the graphics chip if it has not made them yet. Until the next draw().
+    // gx::CopyShape::row_bytes without gaps. They are made now, from the texture's picture: games ask for few copies,
+    // and it takes the graphics chip longer than the copy itself. Waits for the chip. Until the next draw().
     const uint8_t* copy_bytes(uint32_t number);
     GxPipelines& pipelines() { return *pipelines_; }
     uint64_t waits() const { return waits_; }  // of copy_bytes(), since the start
@@ -56,7 +57,8 @@ private:
         VkBuffer bytes = VK_NULL_HANDLE;
         VmaAllocation bytes_memory = nullptr;
         const uint8_t* mapped = nullptr;
-        uint64_t made = 0;  // number of the copy that made its bytes
+        gx::Copy copy{};               // the last one that made its picture
+        uint64_t made = 0, bytes_of = 0;  // number of that copy, and of the one whose bytes are in `bytes`
     };
     struct Rect {
         int x0, y0, x1, y1;  // pixels of the game, x1 and y1 behind the last one
@@ -114,7 +116,7 @@ private:
     std::unique_ptr<GxPipelines> pipelines_;
     VkPipeline copy_pipeline_ = VK_NULL_HANDLE, bytes_pipeline_ = VK_NULL_HANDLE;
     VkPipeline clear_color_ = VK_NULL_HANDLE, clear_alpha_ = VK_NULL_HANDLE;  // one of the two only
-    uint64_t copies_ = 0, copies_done_ = 0, waits_ = 0;
+    uint64_t copies_ = 0, waits_ = 0;
     VkSampler samplers_[128]{};
 };
 
