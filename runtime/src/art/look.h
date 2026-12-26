@@ -1,6 +1,7 @@
 // The pictures for the pages before the game (scene.h), made from the player's own disc: the title's sky, hills, clouds
 // and logo, and the game's figures as they walk and stand.
 #pragma once
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -31,6 +32,7 @@ struct Walker {
 
 struct Backdrop {
     Picture sky, hills, clouds, logo;
+    std::array<Picture, 8> hearts;  // the Pure Hearts; may be empty
     Picture cross;  // the game's red X, over the music button when it is off; may be empty
 };
 

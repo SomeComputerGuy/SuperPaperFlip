@@ -17,6 +17,8 @@ constexpr float kHillsTall = 290 / 480.0f, kHillsWide = 344 / 480.0f, kCloudsTal
 
 constexpr float kPass = 14, kFirstPass = 6, kAcross = 4.2f, kFlyLow = 0.3f, kFlyHigh = 0.65f, kSlope = 0.12f, kFlyBob = 10, kFlyLean = 8;
 
+constexpr float kHeart = 120, kHeartShare = 0.34f, kHeartSpeed = 65, kHeartsApart = 1.5f, kEdge = 6, kClear = 16, kLogoGap = 25, kStep = 4;
+
 float stop_at(int n) { return kFirstStop + (float)n * kStopEvery; }
 int last_stop(float t) { return (int)std::floor((t - kFirstStop) / kStopEvery); }
 
@@ -52,6 +54,13 @@ void Scene::place(float w, float h, Place left, Place right, float card_wide, fl
     std::vector<Place> taken[2];
     for (const Place& p : {left, right})
         if (p.w > 0) taken[0].push_back(p), taken[1].push_back({w - p.right(), p.y, p.w, p.h});
+    const bool upright = h > w;
+    const float top = logo_middle_ - logo / 2;
+    float middle = upright ? 0 : logo_wide_ / 2;
+    if (upright)
+        for (const Place& p : taken[0])
+            if (p.x < w / 2 && p.right() > w / 2 && p.y < top) middle = std::max({middle, w / 2 - p.x, p.right() - w / 2});
+    lay_hearts(upright && logo > 0 ? top : card_top_, middle, upright, taken);
     for (int s = 0; s < 2; s++) spot_[s] = spot({(w - card_wide) / 2, card_top_, card_wide, card_tall}, row_top, taken[s]);
 }
 
@@ -74,6 +83,65 @@ Scene::Spot Scene::spot(Place card, float row_top, const std::vector<Place>& tak
     const auto size = [&](const Spot& s) { return std::min({kFigure * k_, s.tall, s.wide / kPeekOut}); };
     const Spot beside = spare(card.x - gap, card.y, row_top - gap), below = spare(w_ / 3, card.bottom() + gap, row_top - gap);
     return size(below) > size(beside) ? below : beside;
+}
+
+// The hearts' ways, from the page's side up beside the logo and out at the top; around the buttons in the corners.
+void Scene::lay_hearts(float low, float middle, bool upright, const std::vector<Place> (&taken)[2]) {
+    const float reach = w_ / 2 - middle - kLogoGap * k_, size = std::min(kHeart * k_, kHeartShare * reach), gap = kClear * k_;
+    const auto way = [&](const std::vector<Place>& buttons) {
+        const float r = heart_ / 2, m = r + kEdge * k_, x = reach - m, y = low - r - gap;
+        if (heart_ <= 0 || x < heart_ || y < heart_) return Way{};
+        for (int bend = 9; bend <= (upright ? 40 : 20); bend++) {
+            const float cx = std::min(1.0f, (float)bend / 20) * x, cy = (float)bend / 40 * y, step = kStep * k_;
+            Way w;
+            bool clear = true;
+            float past = 0, px = -m, py = y;
+            w.points.emplace_back(px, py);
+            constexpr int kParts = 400;
+            for (int i = 1; i <= kParts && clear; i++) {
+                const float t = (float)i / kParts, u = 1 - t, qx = -m * u * u + 2 * cx * u * t + x * t * t, qy = y * u * u + 2 * cy * u * t - m * t * t;
+                past += std::hypot(qx - px, qy - py);
+                px = qx, py = qy;
+                for (; past >= step; past -= step) w.points.emplace_back(qx, qy);
+                if (qx < -r || qy < -r) continue;
+                for (const Place& b : buttons)
+                    clear = clear && std::hypot(std::max({0.0f, b.x - qx, qx - b.right()}), std::max({0.0f, b.y - qy, qy - b.bottom()})) > r + gap;
+            }
+            if (clear) return w;
+        }
+        return Way{};
+    };
+    std::vector<Place> both = taken[0];
+    both.insert(both.end(), taken[1].begin(), taken[1].end());
+    // the same way at both sides, if need be with smaller hearts
+    for (int part = 10; part >= 6; part--) {
+        heart_ = size * (float)part / 10;
+        way_[0] = way_[1] = way(both);
+        if (!way_[0].points.empty()) break;
+    }
+    if (way_[0].points.empty()) {
+        heart_ = size;
+        for (int s = 0; s < 2 && !upright; s++) way_[s] = way(taken[s]);
+    }
+    apart_ = kHeartsApart * heart_;
+}
+
+void Scene::hearts(std::vector<Sprite>& out) const {
+    if (apart_ <= 0) return;
+    const float moved = now_ * kHeartSpeed * k_, step = kStep * k_;
+    const auto count = (int)backdrop_->hearts.size();
+    for (int s = 0; s < 2; s++) {
+        const auto& points = way_[s].points;
+        const float all = (float)((int)points.size() - 1) * step;
+        for (int i = (int)std::ceil((moved - all) / apart_); (float)i * apart_ < moved; i++) {
+            const float at = (moved - (float)i * apart_) / step;
+            const auto from = (size_t)std::max(0.0f, at);
+            const Picture& p = backdrop_->hearts[(size_t)(((i % count) + count) % count)];
+            if (from + 1 >= points.size() || !p.w) continue;
+            const float part = at - (float)from, x = std::lerp(points[from].first, points[from + 1].first, part), y = std::lerp(points[from].second, points[from + 1].second, part);
+            out.push_back({&p, s ? w_ - x : x, y, heart_, heart_, (s ? -8.0f : 8.0f) * std::sin(now_ * 2 * kPi / 4 + (float)i * 0.7f)});
+        }
+    }
 }
 
 float Scene::peek_scale(const Spot& s, const Walker& f) const {
@@ -164,6 +232,7 @@ void Scene::draw(float seconds, std::vector<Sprite>& out) {
     strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (now_ * 0.008f + 0.5f) * h_, 0.5f);
     strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
     strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
+    hearts(out);
     peek(out);
     if (logo_wide_ > 0) {
         const float wide = logo_wide_ * (1 + 0.01f * std::sin(now_ * 2 * kPi / 11));

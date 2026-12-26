@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The pages before the game as a picture that moves: the game's title sky and hills, its logo, its whole cast walking by
-// below, others who look in from the sides, and Count Bleck who flies across. Only where everything is; computers and Android draw it each their way.
+// below, the Pure Hearts that rise beside the logo, others who look in from the sides, and Count Bleck who flies across. Only where everything is; computers and Android draw it each their way.
 #pragma once
 #include <deque>
 #include <memory>
@@ -47,6 +47,8 @@ private:
     };
     Spot spot(Place card, float row_top, const std::vector<Place>& taken) const;
     float peek_scale(const Spot& s, const Walker& f) const;
+    void lay_hearts(float low, float middle, bool upright, const std::vector<Place> (&taken)[2]);
+    void hearts(std::vector<Sprite>& out) const;
     void peek(std::vector<Sprite>& out);
     void flight(std::vector<Sprite>& out) const;
     void row(std::vector<Sprite>& out);
@@ -59,6 +61,10 @@ private:
     std::vector<int> gone_;
     float w_ = 0, h_ = 0, k_ = 1, card_top_ = 0, logo_middle_ = 0, logo_wide_ = 0, row_scale_ = 0;
     Spot spot_[2];
+    struct Way {
+        std::vector<std::pair<float, float>> points;  // evenly apart; the right one is mirrored
+    } way_[2];
+    float heart_ = 0, apart_ = 0;  // how large a heart is, from one to the next
     float seconds_ = -1, now_ = 0;  // the page's clock, and the scene's own one, which stands still while nobody looks
     int visit_ = 0;
     bool filled_ = false;  // the row has reached the left edge
