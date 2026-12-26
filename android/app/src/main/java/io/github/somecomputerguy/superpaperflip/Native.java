@@ -28,6 +28,7 @@ final class Native {
     static native float placeScene(float w, float h, float[] corners, float cardWide, float cardTall);
     static native int drawScene(float seconds, float[] sprites);
     static native int[] scenePicture(int sprite);
+    static native int sceneDash();
     static native int[] sceneGone();
     static native void closeScene();
 

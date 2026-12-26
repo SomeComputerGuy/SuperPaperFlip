@@ -56,9 +56,10 @@ void line(Canvas& c, const std::u32string& t, Face face, Rect in, float size, Co
     f.draw(c, t, in.x + (in.w - f.width(t, size)) * align, in.y + (in.h - f.height(size)) / 2, size, color, color, 0);
 }
 
-void bar(Canvas& c, Rect to, float done) {
+// `dash`: Dashell at this moment, in place of our own head once the game is open
+void bar(Canvas& c, Rect to, float done, const ImagePtr& dash) {
     constexpr float kTrackW = 3616, kTrackH = 452, kPadX = 200, kHead = 530, kL = 268, kR = 3348, kT = 158, kB = 294;
-    constexpr float kFillW = 1808, kFillH = 226, kBodyL = 55, kBodyR = 1753, kBodyT = 58, kBodyB = 168, kCap = 120, kInset = 1;
+    constexpr float kFillW = 1808, kFillH = 226, kBodyL = 55, kBodyR = 1753, kBodyT = 58, kBodyB = 168, kCap = 120, kInset = 1, kDash = 600;
     const float s = to.w / (kTrackW + 2 * kPadX), top = (kHead - kTrackH) / 2, middle = top + (kT + kB) / 2;
     const auto rect = [&](float x0, float y0, float x1, float y1) { return Rect{to.x + x0 * s, to.y + y0 * s, (x1 - x0) * s, (y1 - y0) * s}; };
     const float edge = kPadX + kL + (kR - kL) * std::clamp(done, 0.0f, 1.0f);
@@ -72,6 +73,10 @@ void bar(Canvas& c, Rect to, float done) {
         c.image(fill, {0, 0, kCap, kFillH}, rect(x0, y0, cx, y1));
         c.image(fill, {kCap, 0, kFillW - kCap, kFillH}, rect(cx, y0, cx + (kFillW - kCap) * m, y1));
         c.pop_clip();
+    }
+    if (dash) {
+        const float wide = kDash * s;
+        return c.turned(dash, to.x + edge * s, to.y + middle * s, wide, wide * (float)dash->h / (float)dash->w, 0, true);
     }
     c.image(picture("progress_head.png"), rect(edge - kHead / 2, middle - kHead / 2, edge + kHead / 2, middle + kHead / 2));
 }
@@ -214,7 +219,8 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, f
         if (level_ < 0 || p.done < level_) level_ = p.done;
         else level_ = p.done - (p.done - level_) * std::exp(-std::max(0.0f, seconds - level_at_) / kGlide);
         level_at_ = seconds;
-        bar(c, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, level_);
+        const bool flies = scene_since_ >= 0 && !scene_->dash().pictures.empty();
+        bar(c, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, level_, flies ? scene_image(scene_->dash().at(seconds * 60)) : nullptr);
         if (p.buttons.empty()) return;
         const float wide = std::min(in.w, std::max(kLeastCancel * d, texts[0] * 15 / 17 + pads[0]));
         const Rect stop{in.cx() - wide / 2, y + bar_tall + 4 * d, wide, kCancel * d};

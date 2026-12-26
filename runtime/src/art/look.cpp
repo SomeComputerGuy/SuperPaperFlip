@@ -21,6 +21,7 @@ constexpr uint32_t kMagic = 0x53504C4B, kVersion = 1, kMostPictures = 256, kRun 
 constexpr float kScale = 6;                                                  // pixels for one of the game's units
 constexpr float kLeastTall = 125;                                            // small ones are drawn larger
 constexpr float kWalkStep = 4, kPoseStep = 10, kWalkLong = 120, kPoseLong = 96;  // frames
+constexpr float kDashWide = 200, kDashStep = 2, kDashLong = 60;                // pixels; frames: 30 pictures a second, as the pages have
 constexpr size_t kRowAhead = 3, kGuestsAhead = 1;
 constexpr int kKept = 32;     // so many of the row are kept in files: a page may only be there for a few seconds
 constexpr int kAtOnce = 24;   // so many are drawn without a rest: enough that nobody is on the page twice
@@ -266,6 +267,15 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc) {
         for (uint32_t i = 0; i < b->hearts.size(); i++)
             if (picture(Bytes(icons), kHeart + i, b->hearts[i])) b->hearts[i] = enlarged(b->hearts[i], 3);
     }
+    if (std::vector<uint8_t> file, textures; disc.file("a/FRY_dash", file) && disc.file("a/" + Figure::texture_file(Bytes(file)) + "-", textures)) {
+        const auto f = Figure::read(Bytes(file), Bytes(textures));
+        const int m = f ? f->motion("W_1") : -1;
+        const std::atomic<bool> stop = false;
+        Box box;
+        if (m >= 0)
+            for (float t = f->motions()[(size_t)m].from; t <= std::min(f->motions()[(size_t)m].to, f->motions()[(size_t)m].from + kDashLong) && f->pose(m, t); t++) box.add(f->seen());
+        if (box.empty() || !draw_clip(*f, m, kDashStep, kDashLong, box, std::min(kDashWide / (box.right - box.left), kDashWide / (box.top - box.bottom)), stop, b->dash)) b->dash = {};
+    }
     return b;
 }
 
@@ -309,6 +319,7 @@ void Studio::work() {
     }
     for (Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross}) number(*p);
     for (Picture& p : b->hearts) number(p);
+    for (Picture& p : b->dash.pictures) number(p);
     std::unique_lock lock(mutex_);
     backdrop_ = b;
     using Clock = std::chrono::steady_clock;

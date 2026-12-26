@@ -17,6 +17,7 @@ final class PageScene {
     private static final Matrix matrix = new Matrix();
     private static final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private static Bitmap cross;
+    private static Bitmap[] dash;
     private static int number;
     private static float since;
 
@@ -28,6 +29,7 @@ final class PageScene {
         if (now != number) {
             pictures.clear();
             cross = null;
+            dash = null;
             number = now;
             since = t;
         }
@@ -51,6 +53,16 @@ final class PageScene {
         paint.setAlpha(255);
         canvas.drawBitmap(cross, null, to, paint);
         return true;
+    }
+
+    /** Dashell as it flies at this time, its nose to the left; null: it is not there yet. */
+    static Bitmap dash(float t) {
+        if (number == 0) return null;
+        if (dash == null) dash = new Bitmap[Native.sceneDash()];
+        if (dash.length == 0) return null;
+        int i = (int) (t * 30) % dash.length;
+        if (dash[i] == null) dash[i] = bitmap(Native.scenePicture(-2 - i));
+        return dash[i];
     }
 
     static void draw(Canvas canvas, float t, float shown) {
@@ -78,6 +90,7 @@ final class PageScene {
         Native.closeScene();
         pictures.clear();
         cross = null;
+        dash = null;
         number = 0;
     }
 }

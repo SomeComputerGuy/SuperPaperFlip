@@ -1,7 +1,7 @@
 package io.github.somecomputerguy.superpaperflip;
 
 final class BarArt {
-    static final float TRACK_W = 3616, TRACK_H = 452, PAD_X = 200, HEAD = 530;
+    static final float TRACK_W = 3616, TRACK_H = 452, PAD_X = 200, HEAD = 530, DASH = 600;
     static final float W = TRACK_W + 2 * PAD_X, H = HEAD;
     static final float GROOVE_L = 268, GROOVE_R = 3348, GROOVE_T = 158, GROOVE_B = 294;
     static final float FILL_PX_W = 1808, FILL_PX_H = 226, BODY_L = 55, BODY_R = 1753, BODY_T = 58, BODY_B = 168, CAP = 120;

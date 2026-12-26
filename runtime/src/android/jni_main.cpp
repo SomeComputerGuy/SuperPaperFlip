@@ -178,8 +178,12 @@ JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jfloat seconds, jfloatArray to) {
     }
     return n;
 }
-// the picture of a sprite of the last drawScene(), or -1: the red X (its width is 0 if there is none)
+// how many pictures Dashell has, 30 a second
+JNI_FN(jint, sceneDash)(JNIEnv*, jclass) { return (jint)g_page.scene->dash().pictures.size(); }
+
+// the picture of a sprite of the last drawScene(), or -1: the red X (its width is 0 if there is none), or -2, -3...: Dashell's
 JNI_FN(jintArray, scenePicture)(JNIEnv* env, jclass, jint sprite) {
+    if (sprite < -1) return points(env, g_page.scene->dash().pictures.at((size_t)(-2 - sprite)));
     return points(env, sprite < 0 ? g_page.scene->cross() : *g_page.sprites[(size_t)sprite].picture);
 }
 // the pictures that are not needed any more
