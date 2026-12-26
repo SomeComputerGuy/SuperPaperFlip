@@ -3,7 +3,6 @@
     <string name="pc_cannot_write">De spelbestanden konden niet naar %1$s worden geschreven. Controleer de vrije opslag.</string>
     <string name="pc_running">SuperPaperFlip is al gestart.</string>
     <string name="pc_no_vulkan">Er is geen grafisch stuurprogramma met Vulkan gevonden. Installeer of vernieuw het stuurprogramma van je grafische kaart en start SuperPaperFlip dan opnieuw.</string>
-    <string name="pc_starting">Het spel wordt gestart...</string>
     <string name="pc_slow_graphics">SuperPaperFlip kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start SuperPaperFlip opnieuw.</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van SuperPaperFlip opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s</string>

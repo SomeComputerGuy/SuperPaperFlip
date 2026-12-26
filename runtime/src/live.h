@@ -30,6 +30,7 @@ input::Controls& controls();  // for the window system
 void point(bool down, float x, float y);
 
 // ---- any thread
+float started();  // 0 to 1: how far the shaders are that have to be there before the first picture
 void pause(bool on);  // the game stands still from its next retrace on
 void stop();          // holds it for good; a save that is being written is finished first
 

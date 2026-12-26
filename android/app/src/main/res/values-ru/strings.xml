@@ -4,6 +4,7 @@
     <string name="opt_on">ВКЛ</string>
     <string name="opt_off">ВЫКЛ</string>
     <string name="opt_quit">Выход</string>
+    <string name="game_starting">Игра запускается...</string>
     <string name="compile_running">Подготовка кода игры...</string>
     <string name="compile_info">Игра готовится к запуску на вашем устройстве. Это может занять несколько минут, а после некоторых обновлений приложения потребуется снова.\n\nПока можно пользоваться другими приложениями. Если подготовка прервётся, она продолжится с того же места.</string>
     <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>

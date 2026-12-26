@@ -4,6 +4,7 @@
     <string name="opt_on">AN</string>
     <string name="opt_off">AUS</string>
     <string name="opt_quit">Beenden</string>
+    <string name="game_starting">Das Spiel startet ...</string>
     <string name="compile_running">Spielcode wird vorbereitet...</string>
     <string name="compile_info">Hier wird das Spiel für dein Gerät vorbereitet. Das kann einige Minuten dauern und ist nach manchen App-Updates noch einmal nötig.\n\nDu kannst solange andere Apps benutzen. Bei einer Unterbrechung geht es später an derselben Stelle weiter.</string>
     <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>

@@ -2,14 +2,16 @@
 // The pipelines for the draws of the graphics chip. For each there are two that draw the same picture: a general one,
 // whose shader looks up the state at every pixel and which fits all draws with the same fixed state, and a fast one,
 // made for one state only (runtime/shaders/gx_state.glsl). Threads in the background build the fast ones; until one
-// is ready the general one draws. The states are noted in a file, so that the next start builds them before the game
-// asks. The driver keeps its results itself (the pipeline cache in vk_device.cpp).
+// is ready the general one draws. The states are noted in a file, so that the next start builds them before the first
+// picture, together with those that are known to come (gx_states.inc). The driver keeps its results itself (the
+// pipeline cache in vk_device.cpp).
 #pragma once
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -88,7 +90,9 @@ public:
     VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general);
     static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
-    void wait_until_general_ready();  // those that are known from the start; a game takes longer to its first picture
+    // Builds what is known from the start, with more threads than later; `progress` gets the share that is done. Without
+    // this the general pipelines draw at first.
+    void build_known(const std::function<void(float)>& progress = {});
 
     static Key key_of(const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits);
     // For tests: the driver builds the fast one and it is thrown away. False if the driver refuses. `made_ms`: the part before the driver.
@@ -101,6 +105,7 @@ private:
         VkPipeline built = VK_NULL_HANDLE;     // under mutex_, as the next one
         bool done = false;                     // built, or refused by the driver
         bool asked = false;                    // by a draw
+        uint32_t place = 0;                    // in the list: the order in which they were first needed
     };
     struct Used {
         uint32_t textures, options;
@@ -118,10 +123,11 @@ private:
     VkPipeline build_fast(const Key& key, double* made_ms = nullptr) const;
     Fast& fast(const Key& key, bool now);
     VkPipeline general(const gx::Pipeline& p);
-    void work();
+    void work(bool until_empty);
     void queue_general(const gx::Pipeline& p);
     void queue_usual();
     void read_list();
+    void add_known(const Key& key);
     void write_list(std::vector<Key> keys);
 
     VkPipelineLayout layout_;

@@ -37,6 +37,7 @@ std::unique_ptr<gx::Pipe> g_pipe;
 std::unique_ptr<gfx::GxRenderer> g_renderer;
 input::Controls g_controls;
 std::atomic<bool> g_drawn{false};  // there was a picture
+std::atomic<float> g_started{0};
 
 std::mutex g_mutex;
 std::condition_variable g_changed;
@@ -185,10 +186,15 @@ void connect(const Options& options) {
 void run_graphics() {
     platform::set_thread_name("graphics");
     g_renderer = std::make_unique<gfx::GxRenderer>();
+    const auto began = Clock::now();
+    if (g_options.shaders == gfx::GxPipelines::Shaders::Game) g_renderer->pipelines().build_known([](float done) { g_started = done; });
+    LOG("[live] the known shaders took %.1f s", std::chrono::duration<double>(Clock::now() - began).count());
     if (!g_graphics->run()) fatal("graphics commands: %s", g_graphics->error().c_str());
 }
 
 input::Controls& controls() { return g_controls; }
+
+float started() { return g_started; }
 
 void point(bool down, float x, float y) {
     double w = 0, h = 0;

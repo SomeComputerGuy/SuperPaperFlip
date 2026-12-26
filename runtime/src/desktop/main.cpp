@@ -26,6 +26,7 @@
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
+#include "../live.h"
 #include "../platform.h"
 #include "../recomp/build_code.h"
 #include "../recomp/loader.h"
@@ -136,8 +137,8 @@ bool has_desktop_files() {
 
 ui::SetupPage starting() {
     ui::SetupPage page;
-    page.done = 0;
-    page.status = ui::text("pc_starting");
+    page.done = live::started();
+    page.status = ui::text("game_starting");
     return page;
 }
 

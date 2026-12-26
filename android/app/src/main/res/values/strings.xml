@@ -7,6 +7,7 @@
     <string name="opt_on">ON</string>
     <string name="opt_off">OFF</string>
     <string name="opt_quit">Quit</string>
+    <string name="game_starting">The game is starting...</string>
     <string name="compile_running">Preparing the game code...</string>
     <string name="compile_info">This gets the game ready for your device. It can take several minutes, and some app updates need it again.\n\nFeel free to use other apps while it runs. If it gets interrupted, it picks up where it left off.</string>
     <string name="work_detail">%1$d%% · %2$d:%3$02d</string>

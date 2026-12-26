@@ -122,7 +122,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
     std::printf("%s, %s\n", gfx::gpu_name(), gfx::driver_info());
     if (!gfx::R.features.dualSrcBlend) std::printf("this device lacks dualSrcBlend: draws that blend and write an alpha of their own blend with the wrong one\n");
     gfx::GxRenderer renderer;
-    if (options.shaders == gfx::GxPipelines::Shaders::Game || build_from >= 0) renderer.pipelines().wait_until_general_ready();
+    if (options.shaders == gfx::GxPipelines::Shaders::Game || build_from >= 0) renderer.pipelines().build_known();
     RecordedMemory memory(recording.mem1_size(), recording.mem2_size());
     gx::FrameBuilder* builder_place = nullptr;
     int number = 0;

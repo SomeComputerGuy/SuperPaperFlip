@@ -18,6 +18,7 @@ final class Native {
     static native void cancelPreparing();
 
     static native void start();
+    static native int started();  // of 10000: what has to be there before the first picture
     static native boolean gameShown();
     static native void setSurface(Surface surface);
     static native void setPaused(boolean on);

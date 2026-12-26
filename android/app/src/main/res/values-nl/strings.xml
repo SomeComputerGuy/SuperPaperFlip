@@ -4,6 +4,7 @@
     <string name="opt_on">AAN</string>
     <string name="opt_off">UIT</string>
     <string name="opt_quit">Stoppen</string>
+    <string name="game_starting">Het spel wordt gestart...</string>
     <string name="compile_running">Spelcode voorbereiden...</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je apparaat. Dat kan enkele minuten duren en is na sommige app-updates opnieuw nodig.\n\nJe kunt intussen andere apps gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
     <string name="work_detail">%1$d%% · %2$d:%3$02d</string>

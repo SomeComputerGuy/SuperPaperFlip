@@ -100,6 +100,7 @@ JNI_FN(void, start)(JNIEnv*, jclass) {
         game::boot(*g_game);
     }));
 }
+JNI_FN(jint, started)(JNIEnv*, jclass) { return (jint)(live::started() * 10000); }
 JNI_FN(jboolean, gameShown)(JNIEnv*, jclass) { return gfx::game_shown(); }
 JNI_FN(void, setSurface)(JNIEnv* env, jclass, jobject surface) {
     ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;

@@ -87,6 +87,11 @@ bool has_alpha(const Pipeline& p) { return bits(p.pixel_format, 0, 3) == 1; }
 
 double milliseconds_since(std::chrono::steady_clock::time_point t) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
 
+// The states of the game's pictures that are known: only settings of the graphics chip, each a Key in words.
+constexpr uint32_t kKnown[][GxPipelines::kWords] = {
+#include "gx_states.inc"
+};
+
 // ---- the list of states
 constexpr char kMagic[8] = {'S', 'P', 'F', 'G', 'X', 'P', '0', '1'};  // another number when the meaning of a word changes
 constexpr size_t kMostStates = 4096;
@@ -284,7 +289,7 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
     }
     queue_usual();
     const unsigned n = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
-    for (unsigned i = 0; i < n; ++i) threads_.emplace_back([this] { work(); });
+    for (unsigned i = 0; i < n; ++i) threads_.emplace_back([this] { work(false); });
 }
 
 GxPipelines::~GxPipelines() {
@@ -418,20 +423,24 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
     return pipeline;
 }
 
-void GxPipelines::work() {
+void GxPipelines::work(bool until_empty) {
     platform::LowPriority low;
     std::unique_lock lock(mutex_);
     for (;;) {
-        wake_.wait(lock, [&] { return stop_ || !queue_.empty() || !general_queue_.empty() || list_changed_ || (caches_changed_ && !building_); });
-        if (stop_) return;
+        wake_.wait(lock, [&] { return stop_ || until_empty || !queue_.empty() || !general_queue_.empty() || list_changed_ || (caches_changed_ && !building_); });
+        if (stop_ || (until_empty && queue_.empty() && general_queue_.empty())) return;
         const auto start = std::chrono::steady_clock::now();
         const bool idle = queue_.empty() && general_queue_.empty();
         if (list_changed_ && (idle || start - list_written_ > std::chrono::seconds(2))) {  // soon: an app may end at any time
             list_changed_ = false;
             list_written_ = start;
             std::vector<Key> keys;
+            std::vector<const Fast*> order;
             for (const auto& [hash, f] : fast_)
-                if (keys.size() < kMostStates && !(f->key.options & Key::kStub)) keys.push_back(f->key);
+                if (!(f->key.options & Key::kStub)) order.push_back(f.get());
+            std::sort(order.begin(), order.end(), [](const Fast* a, const Fast* b) { return a->place < b->place; });
+            for (const Fast* f : order)
+                if (keys.size() < kMostStates) keys.push_back(f->key);
             lock.unlock();
             write_list(std::move(keys));
             lock.lock();
@@ -474,9 +483,20 @@ void GxPipelines::work() {
     }
 }
 
-void GxPipelines::wait_until_general_ready() {
-    std::unique_lock lock(mutex_);
-    built_.wait(lock, [&] { return std::all_of(generals_.begin(), generals_.end(), [](const auto& g) { return g.second->done; }); });
+void GxPipelines::build_known(const std::function<void(float)>& progress) {
+    std::vector<std::thread> more;
+    for (unsigned n = std::thread::hardware_concurrency(); more.size() + threads_.size() + 1 < n;) more.emplace_back([this] { work(true); });
+    {
+        std::unique_lock lock(mutex_);
+        const size_t all = queue_.size() + general_queue_.size() + building_;
+        for (;;) {
+            const size_t left = queue_.size() + general_queue_.size() + building_;
+            if (progress && all) progress(1 - float(left) / float(all));
+            if (!left) break;
+            built_.wait(lock);
+        }
+    }
+    for (std::thread& t : more) t.join();
 }
 
 // ---------------------------------------------------------------- for the draws
@@ -544,6 +564,7 @@ GxPipelines::Fast& GxPipelines::fast(const Key& key, bool now) {
         if (!f) {
             f = std::make_unique<Fast>();
             f->key = key;
+            f->place = uint32_t(fast_.size());
             if (now) queue_.push_front(f.get());
             else queue_.push_back(f.get());
             if (now) list_changed_ = lists_on();
@@ -626,23 +647,29 @@ void GxPipelines::queue_usual() {
     add(0x6E9, kTest, 1, 1);        // a colour times the picture's alpha
 }
 
-// The general ones first: a frame that comes before the fast ones are ready needs them.
+void GxPipelines::add_known(const Key& key) {
+    if (!sane(key)) return;
+    queue_general(key.state);
+    fast(key, false);
+}
+
 void GxPipelines::read_list() {
-    std::FILE* file = std::fopen(list_path().c_str(), "rb");
-    if (!file) return;
     ListHead head{};
     std::vector<Key> keys;
-    if (std::fread(&head, sizeof head, 1, file) == 1 && !std::memcmp(head.magic, kMagic, sizeof kMagic) && head.words == kWords && head.count <= kMostStates) {
+    std::FILE* file = std::fopen(list_path().c_str(), "rb");
+    if (file && std::fread(&head, sizeof head, 1, file) == 1 && !std::memcmp(head.magic, kMagic, sizeof kMagic) && head.words == kWords && head.count <= kMostStates) {
         keys.resize(head.count);
         if (std::fread(static_cast<void*>(keys.data()), sizeof(Key), keys.size(), file) != keys.size() || gx::hash64(keys.data(), keys.size() * sizeof(Key)) != head.hash) keys.clear();
     }
-    std::fclose(file);
-    for (const Key& k : keys) {
-        if (!sane(k)) continue;
-        queue_general(k.state);
-        fast(k, false);
+    if (file) std::fclose(file);
+    for (const Key& k : keys) add_known(k);
+    const size_t own = queue_.size();
+    for (const auto& words : kKnown) {
+        Key k;
+        std::memcpy(static_cast<void*>(&k), words, sizeof k);
+        add_known(k);
     }
-    LOG("[gx] %zu fast shaders and %zu general ones to build from the last time", queue_.size(), general_queue_.size());
+    LOG("[gx] shaders to build before the first picture: %zu from the last time, %zu more that are known, %zu general ones", own, queue_.size() - own, general_queue_.size());
 }
 
 void GxPipelines::write_list(std::vector<Key> keys) {

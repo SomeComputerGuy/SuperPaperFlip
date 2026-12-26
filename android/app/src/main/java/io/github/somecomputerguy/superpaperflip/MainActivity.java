@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
@@ -126,7 +127,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void open(Uri file) {
         final LinearLayout page = page();
         final TextView words = text(getString(R.string.compile_running), 18);
-        final ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        final ProgressBar bar = bar();
         page.addView(new ProgressBar(this));
         setContentView(page);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -148,8 +149,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     preparing = true;
                     page.removeAllViews();
                     page.addView(words);
-                    bar.setMax(10000);
-                    page.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                    page.addView(bar, wide());
                     page.addView(text(getString(R.string.compile_info), 14));
                     button(page, R.string.work_stop, v -> Native.cancelPreparing()).requestFocus();
                     show.run();
@@ -200,6 +200,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         touch = new TouchView(this);
         all.addView(picture);
         all.addView(touch);
+        if (!Native.gameShown()) {
+            final LinearLayout wait = page();
+            wait.setBackgroundColor(Color.BLACK);
+            wait.addView(text(getString(R.string.game_starting), 18));
+            final ProgressBar bar = bar();
+            wait.addView(bar, wide());
+            all.addView(wait);
+            final Runnable look = new Runnable() {
+                @Override
+                public void run() {
+                    bar.setProgress(Native.started());
+                    if (Native.gameShown()) all.removeView(wait);
+                    else if (!isDestroyed()) all.postDelayed(this, 50);
+                }
+            };
+            all.post(look);
+        }
         setContentView(all);
         fullscreen();
         motion = new Motion(this);
@@ -291,6 +308,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         page.setGravity(Gravity.CENTER);
         page.setPadding(gap, gap, gap, gap);
         return page;
+    }
+
+    private ProgressBar bar() {
+        final ProgressBar b = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        b.setMax(10000);
+        return b;
+    }
+
+    private static LinearLayout.LayoutParams wide() {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
     }
 
     private int gap() { return Math.round(24 * getResources().getDisplayMetrics().density); }
