@@ -33,7 +33,7 @@ const uint32_t kCopyFragment[] = {
 };
 
 constexpr int kWidth = 640, kHeight = 528;  // of the picture memory
-constexpr VkFormat kColor = VK_FORMAT_R8G8B8A8_UNORM;
+constexpr VkFormat kColor = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT;
 constexpr float kDepthOne = 16777216.0f;
 
 constexpr uint32_t bits(uint32_t v, unsigned low, unsigned n) { return (v >> low) & ((1u << n) - 1); }
@@ -66,7 +66,7 @@ struct CopyConstants {
 VkImageView view_of(Image& image) { return make_view(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, image.aspect); }
 
 void make_image(Image& image, VkFormat format, uint32_t width, uint32_t height, uint32_t levels, VkImageUsageFlags usage) {
-    if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, false))
+    if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, format == kDepth, false))
         fatal("no memory for a picture of %ux%u", width, height);
 }
 
@@ -144,16 +144,6 @@ VkPipeline make_pipeline(const FixedState& s) {
     return p;
 }
 
-// 24 bits as in the chip. Games lay pictures on top of each other at the same depth, and what the graphics chip computes
-// for two triangles in one plane differs in the last bits of a float: rounded to 24 bits it is the same again.
-VkFormat depth_format() {
-    VkFormatProperties p;
-    vkGetPhysicalDeviceFormatProperties(R.pd, VK_FORMAT_X8_D24_UNORM_PACK32, &p);
-    if (p.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) return VK_FORMAT_X8_D24_UNORM_PACK32;
-    LOG("[gx] this graphics chip has no depth of 24 bits: pictures at the same depth may hide each other");
-    return VK_FORMAT_D32_SFLOAT;
-}
-
 // Where the last triangle before the draw call `draw` has its depth: a frozen depth goes on in the same plane.
 // In pixels of the picture memory: depth = x * [0] + y * [1] + [2].
 std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, uint32_t draw) {
@@ -207,7 +197,7 @@ struct GxRenderer::Tables {
     std::vector<VkDescriptorSet> textures;  // as in the frame
 };
 
-GxRenderer::GxRenderer() : depth_format_(depth_format()) {
+GxRenderer::GxRenderer() {
     if (!R.features.fullDrawIndexUint32) fatal("this graphics chip cannot draw with indices of 32 bits");
     vertex_ = create_module(kVertex, sizeof kVertex);
     fragment_[0] = create_module(kFragment, sizeof kFragment);
@@ -294,7 +284,7 @@ void GxRenderer::create_passes() {
     const VkSubpassDependency before{VK_SUBPASS_EXTERNAL, 0, stages, stages, writes, writes | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT, 0};
     VkAttachmentDescription a[2]{};
     a[0].format = kColor;
-    a[1].format = depth_format_;
+    a[1].format = kDepth;
     for (VkAttachmentDescription& d : a) {
         d.samples = VK_SAMPLE_COUNT_1_BIT;
         d.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -525,7 +515,9 @@ VkPipeline GxRenderer::pipeline(uint32_t number, const gx::Pipeline& p) {
     s.cull = cull == 1 ? VK_CULL_MODE_BACK_BIT : cull == 2 ? VK_CULL_MODE_FRONT_BIT : cull == 3 ? VK_CULL_MODE_FRONT_AND_BACK : VK_CULL_MODE_NONE;
     s.depth.depthTestEnable = p.depth & 1;
     s.depth.depthWriteEnable = p.depth >> 4 & 1;
-    s.depth.depthCompareOp = VkCompareOp(bits(p.depth, 1, 3));  // the same numbers
+    // the same numbers, but depth is turned round (gx.vert): less and greater change places
+    const uint32_t how = bits(p.depth, 1, 3);
+    s.depth.depthCompareOp = VkCompareOp((how & 2) | (how & 1) << 2 | how >> 2);
     VkPipelineColorBlendAttachmentState& b = s.blend;
     b.colorWriteMask = (p.blend & 8 ? 7 : 0) | (p.blend & 16 && has_alpha ? 8 : 0);
     if (p.blend & 1) {
@@ -595,14 +587,14 @@ void GxRenderer::resize(const Options& o) {
     }
     const VkRect2D size = scaled({0, 0, kWidth, kHeight});
     make_image(color_, kColor, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
-    make_image(depth_, depth_format_, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+    make_image(depth_, kDepth, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
     color_view_ = view_of(color_);
     framebuffer_ = make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.extent.width, size.extent.height);
     // what was there is lost; the game's display copies clear it anyway
     clear_.color = clear_.alpha = clear_.depth = true;
     clear_.rect = {0, 0, kWidth, kHeight};
     clear_.value = {{0, 0, 0, 1}};
-    clear_.depth_value = 1;
+    clear_.depth_value = 0;
 }
 
 void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
@@ -621,7 +613,7 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     i.pClearValues = values;
     vkCmdBeginRenderPass(command_buffer(), &i, VK_SUBPASS_CONTENTS_INLINE);
     R.pass = i.renderPass;
-    prof_pass_begin(color_.width, color_.height, &color_.format, 1, depth_format_, 0);
+    prof_pass_begin(color_.width, color_.height, &color_.format, 1, kDepth, 0);
     if (!free && !clear_.rect.empty()) {
         VkClearAttachment a[2];
         uint32_t n = 0;
@@ -664,8 +656,8 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
                 // the game's y points up: the height is negative
                 to_screen.y = (y - port[1]) * options_.scale_y - shift;
                 to_screen.height = 2 * port[1] * options_.scale_y;
-                to_screen.minDepth = std::clamp((port[5] - port[2]) / kDepthOne, 0.0f, 1.0f);
-                to_screen.maxDepth = std::clamp(port[5] / kDepthOne, 0.0f, 1.0f);
+                to_screen.minDepth = std::clamp((kDepthOne - port[5]) / kDepthOne, 0.0f, 1.0f);
+                to_screen.maxDepth = std::clamp((kDepthOne - port[5] + port[2]) / kDepthOne, 0.0f, 1.0f);
                 vkCmdSetViewport(cmd, 0, 1, &to_screen);
                 const VkRect2D s = scaled(r);
                 vkCmdSetScissor(cmd, 0, 1, &s);
@@ -764,7 +756,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
         if (k.color != k.alpha) LOG("[gx] a copy clears only colour or only alpha: not done yet");
         k.value = {{float(bits(c.clear_alpha_red, 0, 8)) / 255, float(bits(c.clear_green_blue, 8, 8)) / 255, float(bits(c.clear_green_blue, 0, 8)) / 255,
                     has_alpha ? float(bits(c.clear_alpha_red, 8, 8)) / 255 : 1.0f}};
-        k.depth_value = float(c.clear_depth) / kDepthOne;
+        k.depth_value = (kDepthOne - float(c.clear_depth)) / kDepthOne;
         return k;
     };
     if (!wanted && f.copies.size() == 1) {

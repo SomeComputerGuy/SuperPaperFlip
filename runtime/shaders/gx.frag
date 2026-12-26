@@ -255,7 +255,7 @@ void main() {
     uint both = test >> 6;
     if (!(both == 0u ? first && second : both == 1u ? first || second : both == 2u ? first != second : first == second)) discard;
 
-    int depth = int(min(gl_FragCoord.z * 16777216.0, 16777215.0));
+    int depth = clamp(16777216 - int(ceil(gl_FragCoord.z * 16777216.0)), 0, 16777215);  // turned round, see gx.vert
 #ifdef WRITES_DEPTH
     if (frozen()) depth = int(clamp(dot(vec3(gl_FragCoord.xy, 1.0), draw.frozen_depth.xyz), 0.0, 16777215.0));
     if (depth_texture() >> 2 != 0u) {
@@ -265,7 +265,7 @@ void main() {
         if (depth_texture() >> 2 == 1u) z += depth;
         depth = z & 0xFFFFFF;
     }
-    gl_FragDepth = float(depth) / 16777216.0;
+    gl_FragDepth = float(16777216 - depth) / 16777216.0;
 #endif
 
     if (fog_mode() != 0u) {

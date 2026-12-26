@@ -58,12 +58,13 @@ vec3 view_position(Vertex v) {
     precise vec3 r = vec3(dot(row(v.position), p), dot(row(v.position + 1u), p), dot(row(v.position + 2u), p));
     return r;
 }
-// The chip has depth from -w to 0, Vulkan from 0 to w.
+// The chip has depth from -w (near) to 0 (far). It is turned round, w near and 0 far, because floats are finest at 0:
+// most of a picture is near the far end, and pictures lie on each other in one plane.
 vec4 clip_position(vec3 p) {
     vec4 a = draw.projection[0], b = draw.projection[1];
     precise vec4 r;
-    if (b.z != 0.0) r = vec4(a.x * p.x + a.y, a.z * p.y + a.w, b.x * p.z + b.y + 1.0, 1.0);
-    else r = vec4(a.x * p.x + a.y * p.z, a.z * p.y + a.w * p.z, (b.x * p.z + b.y) - p.z, -p.z);
+    if (b.z != 0.0) r = vec4(a.x * p.x + a.y, a.z * p.y + a.w, -(b.x * p.z + b.y), 1.0);
+    else r = vec4(a.x * p.x + a.y * p.z, a.z * p.y + a.w * p.z, -(b.x * p.z + b.y), -p.z);
     return r;
 }
 

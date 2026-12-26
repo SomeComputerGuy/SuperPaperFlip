@@ -68,7 +68,6 @@ private:
     VkSampler sampler(uint32_t mode);
 
     Options options_;
-    const VkFormat depth_format_;
     Image color_, depth_, picture_;
     VkImageView color_view_ = VK_NULL_HANDLE;  // for the shader of the display copy
     VkFramebuffer framebuffer_ = VK_NULL_HANDLE, picture_framebuffer_ = VK_NULL_HANDLE;
