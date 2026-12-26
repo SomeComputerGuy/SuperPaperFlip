@@ -125,7 +125,11 @@ class SystemFont final : public Font {
 public:
     bool load(const std::string& file, int index) {
         std::ifstream in(file, std::ios::binary);
-        data_.assign(std::istreambuf_iterator<char>(in), {});
+        return use({std::istreambuf_iterator<char>(in), {}}, index);
+    }
+
+    bool use(std::string data, int index) {
+        data_ = std::move(data);
         const int offset = data_.size() > 64 ? stbtt_GetFontOffsetForIndex((const uint8_t*)data_.data(), index & 0xFFFF) : -1;
         if (offset < 0 || !stbtt_InitFont(&info_, (const uint8_t*)data_.data(), offset)) return false;
         stbtt_GetFontVMetrics(&info_, &up_, &down_, &gap_);
@@ -133,7 +137,7 @@ public:
     }
 
     bool has(const std::u32string& s) const {
-        return std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || stbtt_FindGlyphIndex(&info_, (int)c) != 0; });
+        return ready() && std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || stbtt_FindGlyphIndex(&info_, (int)c) != 0; });
     }
 
     bool covers(const std::u32string&) const override { return true; }
@@ -218,7 +222,7 @@ private:
     Lines lines_;
 };
 
-SystemFont g_system;
+SystemFont g_system, g_game;
 
 bool one_of(char32_t c, const char32_t* all) { return std::u32string_view(all).find(c) != std::u32string_view::npos; }
 
@@ -260,7 +264,12 @@ bool use_system_font(const std::string& file, int index, const std::u32string& n
     return false;
 }
 
-const Font& font(Face, const std::u32string&) { return g_system; }
+void use_game_font(std::string file) {
+    g_game = {};
+    if (!g_game.use(std::move(file), 0)) g_game = {};
+}
+
+const Font& font(Face face, const std::u32string& text) { return face == kGame && g_game.has(text) ? g_game : g_system; }
 
 std::vector<std::u32string> wrap(const Font& f, const std::u32string& text, float size, float room) {
     std::vector<std::u32string> out;

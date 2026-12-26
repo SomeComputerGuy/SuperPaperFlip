@@ -9,7 +9,7 @@ namespace ui {
 
 std::u32string wide(const std::string& utf8);
 
-enum Face { kPlain };
+enum Face { kPlain, kGame };  // kGame: the game's lettering (art/lettering.h) once it is there, for texts that it has all letters for
 enum FontStyle { kShadow = 1, kBold = 2 };
 
 class Font {
@@ -21,6 +21,7 @@ public:
     virtual void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge, int style) const = 0;
 };
 
+void use_game_font(std::string file);  // the file's contents
 bool use_system_font(const std::string& file, int index, const std::u32string& needed);
 
 const Font& font(Face face, const std::u32string& text);

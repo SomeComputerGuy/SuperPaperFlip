@@ -31,6 +31,7 @@ public:
     // `left`, `right`: the buttons in the corners (w = 0: none); the card is in the middle, below the logo
     void place(float w, float h, Place left, Place right, float card_wide, float card_tall);
     const Picture& cross() const { return backdrop_->cross; }  // once it is ready
+    const std::string& lettering() const { return backdrop_->lettering; }  // the same
     const Clip& dash() const { return backdrop_->dash; }      // the same
     float card_top() const { return card_top_; }
     void draw(float seconds, std::vector<Sprite>& out);

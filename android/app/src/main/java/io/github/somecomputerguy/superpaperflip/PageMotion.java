@@ -52,6 +52,7 @@ final class PageMotion {
         final View[] corners = new View[2];  // the buttons at the left and at the right, null: none
         View slot, card;  // the card's room below the banner's title
         private float[] place;
+        private boolean lettered;
         private boolean moved;  // since the page has its size
 
         Sheets(Context c, ImageView banner) {
@@ -72,6 +73,10 @@ final class PageMotion {
             banner.setImageMatrix(matrix);
             moved = true;
             float shown = PageScene.shown(t);
+            if (shown > 0 && !lettered) {
+                lettered = true;  // the first page of a disc begins without it
+                Lettering.on(getRootView());
+            }
             banner.setVisibility(shown < 1 ? VISIBLE : INVISIBLE);
             if (shown == 0) {
                 slot.setTranslationY(0);

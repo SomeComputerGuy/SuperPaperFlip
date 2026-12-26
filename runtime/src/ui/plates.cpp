@@ -187,7 +187,7 @@ void art_button(Canvas& c, const Button& b, Rect to, float size, float d, bool f
     if (!patch.image) return;
     c.nine(patch, to, to.h / patch.image->h, faded(tint, dim));
     const std::u32string t = wide(b.text);
-    centred(c, t, kPlain, to.inset(14 * d, 0), size * font(kPlain, t).height(1), faded(!down && (focused || (b.look == Button::Main && !red)) ? kOnMain : kWhite, dim), 0);
+    centred(c, t, kGame, to.inset(14 * d, 0), size * font(kGame, t).height(1), faded(!down && (focused || (b.look == Button::Main && !red)) ? kOnMain : kWhite, dim), 0);
 }
 
 void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge, int style) {

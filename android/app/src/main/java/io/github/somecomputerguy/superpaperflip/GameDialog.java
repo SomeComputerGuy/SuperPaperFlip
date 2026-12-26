@@ -231,6 +231,7 @@ final class GameDialog extends Dialog {
         w.setBackgroundDrawable(new ColorDrawable(0x99203448));
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         root = build();
+        Lettering.on(root);
         setContentView(root);
         preselect(body, rows);
         WindowInsetsController ic = w.getInsetsController();

@@ -433,6 +433,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (!buttons.isEmpty()) focusWhenLaidOut(buttons.get(mainButton(buttons)));
             else if (footer != null) focusWhenLaidOut(footer.getChildAt(footer.getChildCount() - 1));
         }
+        Lettering.on(root);
         return root;
     }
 

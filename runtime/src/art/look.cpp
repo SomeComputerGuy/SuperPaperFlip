@@ -13,6 +13,7 @@
 #include "../recomp/wii_program.h"
 #include "../runtime.h"
 #include "figure.h"
+#include "lettering.h"
 
 namespace art {
 namespace {
@@ -215,6 +216,18 @@ std::unique_ptr<Walker> unpack(const Bytes& file, uint64_t key) {
 
 int cast_size() { return kCount; }
 
+// written beside it first: a file that is there is whole
+static void keep(const std::string& folder, const std::string& file, const std::string& all) {
+    const std::filesystem::path to = path_of(file), beside = path_of(file + ".new");
+    std::error_code e;
+    std::filesystem::create_directories(path_of(folder), e);
+    std::ofstream out(beside, std::ios::binary);
+    out.write(all.data(), (std::streamsize)all.size());
+    out.close();
+    if (out) std::filesystem::rename(beside, to, e);
+    if (!out || e) std::filesystem::remove(beside, e);
+}
+
 std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std::string& folder, const std::atomic<bool>& stop) {
     const Role& role = number == kFlying ? kFlyer : kCast[number];
     // the game, and its file for this figure by place and size: another disc has its own pictures
@@ -228,23 +241,14 @@ std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std
     for (const char c : all) key = (key ^ (uint8_t)c) * 0x100000001B3;
     if (folder.empty()) return draw_walker(disc, role, stop);
 
-    const std::filesystem::path to = path_of(folder + "/" + role.file), beside = path_of(folder + "/" + role.file + ".new");
+    const std::string to = folder + "/" + role.file;
     {
-        std::ifstream in(to, std::ios::binary);
+        std::ifstream in(path_of(to), std::ios::binary);
         const std::vector<uint8_t> kept{std::istreambuf_iterator<char>(in), {}};
         if (auto w = unpack(Bytes(kept), key)) return w;
     }
     auto w = draw_walker(disc, role, stop);
-    if (!w) return nullptr;
-    // written beside it first: a file that is there is whole
-    std::error_code e;
-    std::filesystem::create_directories(path_of(folder), e);
-    all = pack(*w, key);
-    std::ofstream out(beside, std::ios::binary);
-    out.write(all.data(), (std::streamsize)all.size());
-    out.close();
-    if (out) std::filesystem::rename(beside, to, e);
-    if (!out || e) std::filesystem::remove(beside, e);
+    if (w) keep(folder, to, pack(*w, key));
     return w;
 }
 
@@ -267,6 +271,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc) {
         for (uint32_t i = 0; i < b->hearts.size(); i++)
             if (picture(Bytes(icons), kHeart + i, b->hearts[i])) b->hearts[i] = enlarged(b->hearts[i], 3);
     }
+    if (std::vector<uint8_t> font; disc.file("font/papermarioset_EU.bfn", font)) b->lettering = lettering(Bytes(font));
     if (std::vector<uint8_t> file, textures; disc.file("a/FRY_dash", file) && disc.file("a/" + Figure::texture_file(Bytes(file)) + "-", textures)) {
         const auto f = Figure::read(Bytes(file), Bytes(textures));
         const int m = f ? f->motion("W_1") : -1;
@@ -317,6 +322,7 @@ void Studio::work() {
         LOG("[setup] the title's pictures cannot be read");
         return;
     }
+    if (!folder_.empty() && !b->lettering.empty()) keep(folder_, folder_ + "/lettering.ttf", b->lettering);  // for the first page of the next start, and for Android
     for (Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross}) number(*p);
     for (Picture& p : b->hearts) number(p);
     for (Picture& p : b->dash.pictures) number(p);

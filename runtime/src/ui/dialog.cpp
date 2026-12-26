@@ -118,7 +118,7 @@ void DialogView::toggle(Canvas& c, const Dialog::Toggle& t, Rect to, bool focuse
     if (focused) ring(c, to, 14 * d_, 3 * d_, kEdge);
     const Rect button{to.right() - (kToggleRight + kSwitch) * d_, to.cy() - kSwitchTall / 2 * d_, kSwitch * d_, kSwitchTall * d_};
     const std::u32string label = wide(t.label);
-    const Font& f = font(kPlain, label);
+    const Font& f = font(kGame, label);
     const float x = to.x + kToggleLeft * d_, room = button.x - x - 6 * d_, size = std::min(17 * kSp * d_, 17 * kSp * d_ * room / std::max(1.0f, f.width(label, 17 * kSp * d_)));
     f.draw(c, label, x, to.cy() - f.height(size) / 2, size, kPlainInk, kPlainInk, 0);
     const Button b{ui::text(t.on ? "opt_on" : "opt_off")};
@@ -139,10 +139,10 @@ void DialogView::draw(Canvas& c, const Dialog& q, float d, Rect within) {
         bottom = (box.image->h - box.content.bottom()) * k + 4 * d;
     }
     const float most = boxed ? within.w : std::min(c.width() - kSide * d, kWidest * d), room = most - left - right, bar = 12 * d;
-    measure(q.text, kPlain, (q.small ? 13 : 17) * sp, kSpread);
+    measure(q.text, q.small ? kPlain : kGame, (q.small ? 13 : 17) * sp, kSpread);
 
     const std::u32string title = wide(q.title);
-    const Font& head = font(kPlain, title);
+    const Font& head = font(kGame, title);
     const float title_cell = head.height(22 * sp);
     const float title_text = title.empty() ? 0 : head.width(title, title_cell / head.height(1));
     const float title_wide = title.empty() ? 0 : std::min(title_text + 50 * d, room);
@@ -155,7 +155,7 @@ void DialogView::draw(Canvas& c, const Dialog& q, float d, Rect within) {
         const Button& b = q.buttons[i];
         const ImagePtr p = b.picture ? picture(b.picture) : nullptr;
         const std::u32string t = wide(b.text);
-        texts[i] = p ? 0 : font(kPlain, t).width(t, 17 * sp) + 2;
+        texts[i] = p ? 0 : font(kGame, t).width(t, 17 * sp) + 2;
         pads[i] = p ? tall * (float)p->w / (float)p->h : tall * 0.6f;
     }
     ButtonGrid grid;
@@ -184,7 +184,7 @@ void DialogView::draw(Canvas& c, const Dialog& q, float d, Rect within) {
     float toggles_wide = 0;
     for (const Dialog::Toggle& t : q.toggles) {
         const std::u32string label = wide(t.label);
-        toggles_wide = std::max(toggles_wide, font(kPlain, label).width(label, 17 * sp) + (kToggleLeft + 6 + kSwitch + kToggleRight) * d);
+        toggles_wide = std::max(toggles_wide, font(kGame, label).width(label, 17 * sp) + (kToggleLeft + 6 + kSwitch + kToggleRight) * d);
     }
     const float extra = q.art ? q.art_height * d + (q.text.empty() ? 0 : 8 * d) : 0;
     const float want = std::max({words_.widest + 1, title_wide, buttons_wide, toggles_wide});
@@ -229,7 +229,7 @@ void DialogView::draw(Canvas& c, const Dialog& q, float d, Rect within) {
     if (!title.empty()) {
         const Rect plate{bare ? in.cx() - title_wide / 2 : in.x, y + (beside ? (head_tall - title_tall) / 2 : 0), title_wide, title_tall};
         green_plate(c, {plate.x, plate.y, plate.w, plate.h - 4 * d}, d);
-        centred(c, title, kPlain, {plate.x + 24 * d, plate.y, plate.w - 50 * d, plate.h - 4 * d}, title_cell, kWhite, kGreenEdge);
+        centred(c, title, kGame, {plate.x + 24 * d, plate.y, plate.w - 50 * d, plate.h - 4 * d}, title_cell, kWhite, kGreenEdge);
         if (beside) words(c, {plate.right() + 20 * d, y, in.right() - plate.right() - 20 * d, head_tall}, y + (head_tall - words_.height()) / 2, false);
         y += head_tall;
     }

@@ -154,7 +154,10 @@ void SetupView::draw_scene(Canvas& c, float seconds, float shown) {
 void SetupView::banner(Canvas& c, const SetupPage& p, float d, float seconds) {
     const float w = c.width(), h = c.height();
     const Banner b = place(w, h);
-    if (scene_ && scene_since_ < 0 && scene_->ready()) scene_since_ = seconds;
+    if (scene_ && scene_since_ < 0 && scene_->ready()) {
+        scene_since_ = seconds;
+        if (!scene_->lettering().empty()) use_game_font(scene_->lettering());
+    }
     c.fill({0, 0, w, h}, 0xFF069E9A);
     const Rect still{b.x, b.y, kImageW * b.scale, kImageH * b.scale};
     const float spare_x = still.w * (kCloser - 1) / 2, spare_y = still.h * (kCloser - 1) / 2;
@@ -182,18 +185,18 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, f
     std::vector<float> texts, pads;
     float natural = 0;
     for (const Button& b : p.buttons) {
-        texts.push_back(width_of(b.text, kPlain, 17 * sp));
+        texts.push_back(width_of(b.text, kGame, 17 * sp));
         pads.push_back(28 * d);
         natural = std::max(natural, texts.back() + pads.back());
     }
     float inner = room, text = 15 * sp;
-    if (!works) inner = std::clamp(std::max((float)n * natural + kGap * d * (float)(n - 1), width_of(p.words, kPlain, text) + 1), std::min(room, kLeastCard * d - il - ir), room);
+    if (!works) inner = std::clamp(std::max((float)n * natural + kGap * d * (float)(n - 1), width_of(p.words, kGame, text) + 1), std::min(room, kLeastCard * d - il - ir), room);
     const ButtonGrid grid = works ? ButtonGrid{} : button_grid(texts, pads, std::max(1, n), inner, kButton * d, kGap * d);
     const float bar_wide = std::min(inner, kBar * d), bar_tall = bar_wide * 530 / 4016, status = p.status.empty() ? 0 : text * 1.6f;
     const float work = works ? bar_tall + (n || p.stopping ? (4 + kCancel) * d : 0) : 0;
     const float fixed = it + ib + status + work + grid.height + (n && !works && !p.words.empty() ? kRowGap * d : 0);
-    const std::vector<std::u32string> words = p.words.empty() ? std::vector<std::u32string>() : fit(p.words, kPlain, text, inner, area.h - fixed);
-    const float line_tall = p.words.empty() ? 0 : font(kPlain, words[0]).height(text), tall = std::min(area.h, fixed + line_tall * (float)words.size());
+    const std::vector<std::u32string> words = p.words.empty() ? std::vector<std::u32string>() : fit(p.words, kGame, text, inner, area.h - fixed);
+    const float line_tall = p.words.empty() ? 0 : font(kGame, words[0]).height(text), tall = std::min(area.h, fixed + line_tall * (float)words.size());
     Rect at{area.cx() - (inner + il + ir) / 2, area.bottom() - tall, inner + il + ir, tall};
     if (scene_since_ >= 0) {
         const float shown = std::min(1.0f, (seconds - scene_since_) / kSceneIn), eased = shown * shown * (3 - 2 * shown);
@@ -205,13 +208,13 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, f
     const Rect in{at.x + il, at.y + it, inner, tall - it - ib};
     float y = in.y;
     for (const std::u32string& l : words) {
-        line(c, l, kPlain, {in.x, y, in.w, line_tall}, text, p.problem ? kProblem : kInk, 0.5f);
+        line(c, l, kGame, {in.x, y, in.w, line_tall}, text, p.problem ? kProblem : kInk, 0.5f);
         y += line_tall;
     }
     if (status > 0) {
-        const float right = p.detail.empty() ? 0 : width_of(p.detail, kPlain, text) + 12 * d;
-        line(c, wide(p.status), kPlain, {in.x, y, in.w - right, text * 1.5f}, text, kInk, 0);
-        line(c, wide(p.detail), kPlain, {in.right() - right, y, right, text * 1.5f}, text, kInk, 1);
+        const float right = p.detail.empty() ? 0 : width_of(p.detail, kGame, text) + 12 * d;
+        line(c, wide(p.status), kGame, {in.x, y, in.w - right, text * 1.5f}, text, kInk, 0);
+        line(c, wide(p.detail), kGame, {in.right() - right, y, right, text * 1.5f}, text, kInk, 1);
         y += status;
     }
     if (works) {

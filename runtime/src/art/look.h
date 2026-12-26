@@ -33,6 +33,7 @@ struct Walker {
 struct Backdrop {
     Picture sky, hills, clouds, logo;
     std::array<Picture, 8> hearts;  // the Pure Hearts; may be empty
+    std::string lettering;  // a font file (lettering.h); empty: the Korean disc has another kind
     Clip dash;      // Dashell as it flies, the head of the progress bar; may be empty
     Picture cross;  // the game's red X, over the music button when it is off; may be empty
 };
