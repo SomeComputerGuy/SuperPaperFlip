@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gx/memory.h"
@@ -41,6 +42,15 @@ public:
     virtual void list_begin(const Registers&, const List&) {}
     virtual void list_end(const Registers&, const List&) {}
     virtual void vertex_cache_invalidated() {}
+
+    // Not empty: what was wrong with the last draw or action. The parser stops there and names the place.
+    const std::string& failure() const { return failure_; }
+
+protected:
+    void fail(std::string why) { failure_ = std::move(why); }
+
+private:
+    std::string failure_;
 };
 
 struct Counts {

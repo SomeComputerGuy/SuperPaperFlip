@@ -15,38 +15,9 @@
 #include "fifo_recording.h"
 #include "gx/parser.h"
 #include "gx/ring.h"
+#include "gx_test.h"
 
 namespace {
-
-#define CHECK(x) \
-    do { \
-        if (!(x)) { \
-            std::fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #x); \
-            std::exit(1); \
-        } \
-    } while (0)
-
-using Bytes = std::vector<uint8_t>;
-
-struct Stream : Bytes {
-    Stream& u8(uint32_t v) { push_back(uint8_t(v)); return *this; }
-    Stream& u16(uint32_t v) { return u8(v >> 8).u8(v); }
-    Stream& u32(uint32_t v) { return u16(v >> 16).u16(v); }
-    Stream& bp(uint8_t reg, uint32_t v) { return u8(0x61).u32(uint32_t(reg) << 24 | (v & 0xFFFFFF)); }
-    Stream& cp(uint8_t reg, uint32_t v) { return u8(0x08).u8(reg).u32(v); }
-    Stream& xf(uint32_t address, const std::vector<uint32_t>& v) {
-        u8(0x10).u16(uint32_t(v.size() - 1)).u16(address);
-        for (uint32_t w : v) u32(w);
-        return *this;
-    }
-    Stream& xf_indexed(int which, uint32_t index, uint32_t address, uint32_t count) { return u8(0x20 + 8 * which).u16(index).u16((count - 1) << 12 | address); }
-    Stream& call(uint32_t address, uint32_t size) { return u8(0x40).u32(address).u32(size); }
-    Stream& draw(uint8_t op, uint32_t count, uint32_t bytes) {
-        u8(op).u16(count);
-        for (uint32_t i = 0; i < bytes; ++i) u8(i * 7 + op);
-        return *this;
-    }
-};
 
 // writes down everything it is told, and reads every byte it is given
 struct Record : gx::Output {
@@ -469,7 +440,8 @@ void test_recording() {
 
 int main() {
     const struct { const char* name; void (*run)(); } tests[] = {
-        {"registers", test_registers}, {"parser", test_parser}, {"errors", test_errors}, {"damage", test_damage}, {"ring", test_ring}, {"recording", test_recording}};
+        {"registers", test_registers}, {"parser", test_parser}, {"errors", test_errors}, {"damage", test_damage}, {"ring", test_ring}, {"recording", test_recording},
+        {"memory", test_memory_watch}, {"vertices", test_vertices}, {"vertex cache", test_vertex_cache}, {"frames", test_frames}, {"damaged frames", test_damaged_frames}};
     for (const auto& t : tests) {
         t.run();
         std::printf("%s: ok\n", t.name);

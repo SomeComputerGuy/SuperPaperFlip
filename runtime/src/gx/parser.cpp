@@ -110,7 +110,9 @@ void Parser::carry_out(const uint8_t* p) {
     case kLoadBp: {
         ++counts_.bp;
         const uint32_t value = registers_.write_bp(p[1], be32(p + 1) & 0xFFFFFF);
-        if (bp::is_action(p[1])) output_.action(registers_, p[1], value, command_end_);
+        if (!bp::is_action(p[1])) return;
+        output_.action(registers_, p[1], value, command_end_);
+        if (!output_.failure().empty()) fail(p, "%s", output_.failure().c_str());
         return;
     }
     case kLoadCp:
@@ -151,6 +153,7 @@ void Parser::carry_out(const uint8_t* p) {
     ++counts_.draws;
     counts_.vertices += d.count;
     output_.draw(registers_, d);
+    if (!output_.failure().empty()) fail(p, "%s", output_.failure().c_str());
 }
 
 void Parser::call_list(const uint8_t* p) {
