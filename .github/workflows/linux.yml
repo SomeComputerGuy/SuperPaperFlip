@@ -12,9 +12,9 @@ jobs:
       matrix:
         include:
           - cpu: x86_64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - cpu: aarch64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
     container:
       image: ubuntu:22.04
@@ -33,10 +33,25 @@ jobs:
         run: |
           echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' > /etc/apt/apt.conf.d/80-ci-timeouts
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git python3 file xz-utils zstd cmake ninja-build make pkg-config \
+          apt-get install -y --no-install-recommends ca-certificates curl git python3 file xz-utils zstd unzip make pkg-config \
             g++-12 imagemagick squashfs-tools desktop-file-utils zlib1g-dev libasound2-dev libpulse-dev libpipewire-0.3-dev \
             libdecor-0-dev libdbus-1-dev libudev-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libx11-dev \
             libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxrender-dev libxss-dev libxtst-dev libxfixes-dev
+
+      - name: CMake and Ninja
+        run: |
+          case "${{ matrix.cpu }}" in
+            x86_64) NINJA=ninja-linux SUMS="0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a 5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6" ;;
+            aarch64) NINJA=ninja-linux-aarch64 SUMS="293b43e1be5c99147cdbe5eac3b217991df9da70657f45f04bf017d809faf553 fd2cacc8050a7f12a16a2e48f9e06fca5c14fc4c2bee2babb67b58be17a607fc" ;;
+          esac
+          curl -sSfL --retry 3 -o cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-${{ matrix.cpu }}.tar.gz"
+          curl -sSfL --retry 3 -o ninja.zip "https://github.com/ninja-build/ninja/releases/download/v1.13.2/$NINJA.zip"
+          printf '%s  cmake.tar.gz\n%s  ninja.zip\n' $SUMS | sha256sum -c -
+          tar xzf cmake.tar.gz -C /usr/local --strip-components=1
+          unzip -q ninja.zip -d /usr/local/bin
+          rm cmake.tar.gz ninja.zip
+          cmake --version
+          ninja --version
 
       - uses: actions/checkout@v7
         with:

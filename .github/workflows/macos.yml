@@ -105,7 +105,7 @@ jobs:
     name: result
     needs: macos
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       actions: read
@@ -131,7 +131,7 @@ jobs:
     name: add to the release
     needs: macos
     if: ${{ (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && startsWith(github.ref, 'refs/tags/v') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 240
     permissions:
       contents: write

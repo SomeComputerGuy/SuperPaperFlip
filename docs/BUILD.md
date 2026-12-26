@@ -6,11 +6,11 @@ You build the Android and Linux versions on Linux, the Windows version on Window
 
 The releases are built on GitHub by the [workflow files](../.github/workflows), which also list the packages each system needs. `release.yml` builds the two APKs and, through `linux.yml` and `windows.yml`, the Linux and Windows packages; `macos.yml` adds the two Mac packages. `android.yml` builds the two APKs for every push.
 
-Every build needs Rust 1.99.1 from [rustup](https://rustup.rs) for nod, the library that reads disc images: `rustup default 1.99.1`. The sections below name what to add to it.
+Every build needs Rust 1.101.0 from [rustup](https://rustup.rs) for nod, the library that reads disc images: `rustup default 1.101.0`. The sections below name what to add to it.
 
 ## Android, on Linux
 
-You need JDK 25 and the Android SDK with platform 37.2, build tools 37.0.0, CMake 4.4.5 and NDK 30.0.16248370, and Rust's library for Android: `rustup target add aarch64-linux-android` (for x86_64 devices `x86_64-linux-android`).
+You need JDK 27 and the Android SDK with platform 37.2, build tools 37.0.0, CMake 4.4.5 and NDK 30.0.16248370, and Rust's library for Android: `rustup target add aarch64-linux-android` (for x86_64 devices `x86_64-linux-android`).
 
 ```sh
 # LLVM 23.1.8 for the on-device recompiler, into build/llvm/install
@@ -45,7 +45,7 @@ The program is `build/linux/superpaperflip`; `ninja -C build/linux recomp_test` 
 
 ## Windows
 
-In an MSYS2 shell on Windows, with CMake, Ninja, Python, ImageMagick and `glslc`. The compiler is llvm-mingw; `get-tools.sh` downloads it. Rust has to use it too: `rustup default 1.99.1-x86_64-pc-windows-gnullvm` (on ARM `aarch64`).
+In an MSYS2 shell on Windows, with CMake, Ninja, Python, ImageMagick and `glslc`. The compiler is llvm-mingw; `get-tools.sh` downloads it. Rust has to use it too: `rustup default 1.101.0-x86_64-pc-windows-gnullvm` (on ARM `aarch64`).
 
 ```sh
 bash tools/windows/get-tools.sh build/llvm-mingw
