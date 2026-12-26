@@ -440,6 +440,14 @@ void test_frames() {
     calls(Stream().bp(bp::kScissorTopLeft, 1), 2);
     calls(Stream().bp(bp::kCopy, 0), 2);
     calls(Stream().bp(bp::kToken, 0), 1);
+    calls(Stream().bp(bp::kFog + 3, 0x300000), 2);                              // the other projection
+    // no kind of fog: its projection does not count
+    b = calls(Stream().bp(bp::kFog + 3, 0x100000), 2);
+    CHECK(b.pipelines[b.rest.draws[1].pipeline].fog == 0 && b.rest.states[b.rest.objects[1].state].fog == Object::kNone);
+    // without indirect textures a stage still wraps its coordinate and adds the one before; the rest does not count
+    b = calls(Stream().bp(bp::kIndirectStage, 0x1FFFFF), 2);
+    CHECK(b.pipelines[b.rest.draws[1].pipeline].indirect[0] == 0x1FE000);
+    calls(Stream().bp(bp::kIndirectStage, 0x1FFF), 1);
     calls(Stream().cp(cp::kFormatA + 1, 5), 1);
     {
         // another number format with the same parts joins: the shader does not see it

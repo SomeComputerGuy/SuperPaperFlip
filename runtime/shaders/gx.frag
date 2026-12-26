@@ -143,7 +143,8 @@ float fog_amount(int depth) {
         c = (first >> 19 & 1u) == 0u && (last >> 19 & 1u) == 0u ? -1e30 : 1e30;
     }
     float z;
-    if ((fog_mode() & 1u) == 0u) z = a * 16777215.0 / float(int(fog_word(fog, 7)) - (depth >> int(bits(fog_word(fog, 8), 0, 5))));
+    if (a == 0.0) z = 0.0;  // never 0 / 0
+    else if ((fog_mode() & 1u) == 0u) z = a * 16777215.0 / float(int(fog_word(fog, 7)) - (depth >> int(bits(fog_word(fog, 8), 0, 5))));
     else z = a * float(depth) / 16777215.0;
     if ((fog_mode() & 0x80u) != 0u) {  // farther away at the sides of the picture
         float x = (floor(gl_FragCoord.x * draw.screen.z) - float(int(bits(fog_word(fog, 0), 0, 10)) - 342)) / draw.screen.x;
@@ -203,7 +204,7 @@ void main() {
         uint from = order(stage), c = COORD(bits(from, 3, 3)), cc = color_in(stage), ac = alpha_in(stage), move = indirect_stage(stage);
         int bump = 0;
         ivec2 here = fixed_coords[c];
-        if (indirect_count() != 0u) {
+        if (move != 0u) {
             ivec3 o = offsets[bits(move, 0, 2)];
             uint kind = bits(move, 2, 2), which = bits(move, 7, 2);
             bump = which == 0u ? 0 : o[which - 1u];

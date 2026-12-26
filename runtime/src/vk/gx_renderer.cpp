@@ -201,8 +201,8 @@ Port port_of(const gx::View& v, const GxRenderer::Options& o) {
 }
 
 // Where the last triangle before the draw call `draw` has its depth: a frozen depth goes on in the same plane.
-// In pixels of the picture memory: depth = x * [0] + y * [1] + [2].
-std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, uint32_t draw) {
+// In pixels of the picture memory: depth = x * [0] + y * [1] + [2]. `before`: that of the frame before.
+std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, uint32_t draw, const std::array<float, 3>& before) {
     while (draw-- > 0) {
         const gx::DrawCall& d = f.draws[draw];
         const gx::Pipeline& p = pipelines[d.pipeline];
@@ -211,35 +211,37 @@ std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeli
         float projection[7], port[6], at[3][3];
         std::memcpy(projection, view.projection, sizeof projection);
         std::memcpy(port, view.viewport, sizeof port);
-        bool good = true;
-        for (uint32_t i = 0; i < 3; ++i) {
-            const uint32_t index = f.indices[d.first_index + d.index_count - 3 + i];
-            const gx::Object& o = f.objects[d.first_object + (index >> 16)];
-            const uint32_t first = o.vertices + (index & 0xFFFF) * gx::layout_words(p.layout);
-            const uint32_t* v = (d.vertices_in_frame ? f.vertices.data() : cached.data()) + first;
-            const uint32_t row = o.position + (p.layout & gx::part::kMatrices ? v[0] & 63 : 0);
-            float position[3], q[3];
-            std::memcpy(position, v + gx::layout_offset(p.layout, gx::part::kPosition), sizeof position);
-            for (uint32_t k = 0; k < 3; ++k) {
-                float m[4];
-                std::memcpy(m, f.rows[row + k].data(), sizeof m);
-                q[k] = m[0] * position[0] + m[1] * position[1] + m[2] * position[2] + m[3];
+        for (uint32_t end = d.index_count; end >= 3; end -= 3) {
+            bool good = true;
+            for (uint32_t i = 0; i < 3; ++i) {
+                const uint32_t index = f.indices[d.first_index + end - 3 + i];
+                const gx::Object& o = f.objects[d.first_object + (index >> 16)];
+                const uint32_t first = o.vertices + (index & 0xFFFF) * gx::layout_words(p.layout);
+                const uint32_t* v = (d.vertices_in_frame ? f.vertices.data() : cached.data()) + first;
+                const uint32_t row = o.position + (p.layout & gx::part::kMatrices ? v[0] & 63 : 0);
+                float position[3], q[3];
+                std::memcpy(position, v + gx::layout_offset(p.layout, gx::part::kPosition), sizeof position);
+                for (uint32_t k = 0; k < 3; ++k) {
+                    float m[4];
+                    std::memcpy(m, f.rows[row + k].data(), sizeof m);
+                    q[k] = m[0] * position[0] + m[1] * position[1] + m[2] * position[2] + m[3];
+                }
+                const bool flat = view.projection[6] != 0;
+                const float w = flat ? 1 : -q[2], other = flat ? 1 : q[2];
+                good = good && w > 0;
+                at[i][0] = (projection[0] * q[0] + projection[1] * other) / w * port[0] + port[3] - 2.0f * float(bits(view.scissor[2], 0, 10));
+                at[i][1] = (projection[2] * q[1] + projection[3] * other) / w * port[1] + port[4] - 2.0f * float(bits(view.scissor[2], 10, 10));
+                at[i][2] = (projection[4] * q[2] + projection[5]) / w * port[2] + port[5];
             }
-            const bool flat = view.projection[6] != 0;
-            const float w = flat ? 1 : -q[2], other = flat ? 1 : q[2];
-            good = good && w > 0;
-            at[i][0] = (projection[0] * q[0] + projection[1] * other) / w * port[0] + port[3] - 2.0f * float(bits(view.scissor[2], 0, 10));
-            at[i][1] = (projection[2] * q[1] + projection[3] * other) / w * port[1] + port[4] - 2.0f * float(bits(view.scissor[2], 10, 10));
-            at[i][2] = (projection[4] * q[2] + projection[5]) / w * port[2] + port[5];
+            const float x1 = at[1][0] - at[0][0], y1 = at[1][1] - at[0][1], z1 = at[1][2] - at[0][2];
+            const float x2 = at[2][0] - at[0][0], y2 = at[2][1] - at[0][1], z2 = at[2][2] - at[0][2];
+            const float area = x1 * y2 - x2 * y1;
+            if (!good || area == 0) continue;
+            const float dx = (z1 * y2 - z2 * y1) / area, dy = (x1 * z2 - x2 * z1) / area;
+            return {dx, dy, at[0][2] - dx * at[0][0] - dy * at[0][1]};
         }
-        const float x1 = at[1][0] - at[0][0], y1 = at[1][1] - at[0][1], z1 = at[1][2] - at[0][2];
-        const float x2 = at[2][0] - at[0][0], y2 = at[2][1] - at[0][1], z2 = at[2][2] - at[0][2];
-        const float area = x1 * y2 - x2 * y1;
-        if (!good || area == 0) continue;
-        const float dx = (z1 * y2 - z2 * y1) / area, dy = (x1 * z2 - x2 * z1) / area;
-        return {dx, dy, at[0][2] - dx * at[0][0] - dy * at[0][1]};
     }
-    return {0, 0, 0};
+    return before;
 }
 
 }  // namespace
@@ -523,7 +525,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         const Port port = port_of(view, options_);
         std::memcpy(c.fit, port.fit, sizeof c.fit);
         if (p.flags & gx::Pipeline::kFlatDepth) {
-            const std::array<float, 3> plane = last_plane(f, pipelines, cached, n);
+            const std::array<float, 3> plane = last_plane(f, pipelines, cached, n, last_plane_);
             c.frozen_depth[0] = plane[0] / options_.scale_x;
             c.frozen_depth[1] = plane[1] / options_.scale_y;
             c.frozen_depth[2] = plane[2];
@@ -534,6 +536,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         c.options = options_.six_bits && (p.pixel_format & 7) == 1 ? kSixBits : 0;
         std::memcpy(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
     }
+    last_plane_ = last_plane(f, pipelines, cached, uint32_t(f.draws.size()), last_plane_);
 
     const VkDescriptorBufferInfo calls_part{t.calls, 0, sizeof(Call)}, tables{u.buf, u.offset, VkDeviceSize(words) * 4};
     const VkDescriptorBufferInfo vertices[2] = {{vertices_, 0, VK_WHOLE_SIZE}, {u.buf, u.offset + VkDeviceSize(first[1]) * 4, std::max<VkDeviceSize>(f.vertices.size(), 1) * 4}};
@@ -595,7 +598,8 @@ VkPipeline GxRenderer::pipeline(uint32_t number, const gx::Pipeline& p) {
     if (by_number_[number]) return by_number_[number];
     const bool has_alpha = bits(p.pixel_format, 0, 3) == 1, own_alpha = p.flags & gx::Pipeline::kDestinationAlpha;
     const bool two_alphas = own_alpha && R.features.dualSrcBlend;  // one to blend with, one to write
-    const uint32_t shader = bits(p.pixel_format, 6, 1) ? 1 : (p.depth_texture >> 2 || p.flags & gx::Pipeline::kFlatDepth) ? 2 : 0;
+    // a frozen depth has to be written, so the test cannot come first
+    const uint32_t shader = p.flags & gx::Pipeline::kFlatDepth ? 2 : bits(p.pixel_format, 6, 1) ? 1 : p.depth_texture >> 2 ? 2 : 0;
     const uint32_t cull = p.topology == gx::Topology::Triangles ? p.cull : 0;
     const uint64_t key = p.blend | uint64_t(p.depth) << 16 | uint64_t(cull) << 24 | uint64_t(shader) << 28 | uint64_t(has_alpha) << 32 | uint64_t(own_alpha) << 33;
     for (const Made& m : made_)
@@ -967,7 +971,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
             const Rect r = scissor(v);
             if (!r.empty()) used = {std::min(used.x0, r.x0), std::min(used.y0, r.y0), std::max(used.x1, r.x1), std::max(used.y1, r.y1)};
         }
-        if (all && k.rect.contains(used)) {
+        if (all && k.rect.contains(used) && k.rect.contains(clear_.rect)) {
             clear_ = k;
             drop_textures(f);
             return;

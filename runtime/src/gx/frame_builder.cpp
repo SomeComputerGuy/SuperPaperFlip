@@ -178,7 +178,7 @@ void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topo
         p.pixel_format = r.bp(bp::kPixelFormat) & 0x47;
         p.alpha_test = uint8_t(bits(r.bp(bp::kAlphaTest), 16, 8));
         p.depth_texture = uint8_t(bits(r.bp(bp::kDepthTexture), 0, 4));
-        p.fog = uint8_t(bits(r.bp(bp::kFog + 3), 20, 4));
+        if (bits(r.bp(bp::kFog + 3), 21, 3)) p.fog = uint8_t(bits(r.bp(bp::kFog + 3), 20, 4));
         if (p.fog && bits(r.bp(bp::kFogRange), 10, 1)) p.fog |= 0x80;
         if (bits(gen, 19, 1)) p.flags |= Pipeline::kFlatDepth;
         if (bits(r.bp(bp::kDestinationAlpha), 8, 1)) p.flags |= Pipeline::kDestinationAlpha;
@@ -191,7 +191,7 @@ void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topo
             p.color_in[i] = r.bp(bp::kTevColorIn + 2 * i);
             p.alpha_in[i] = r.bp(bp::kTevColorIn + 2 * i + 1);
             p.constants[i] = uint16_t(bits(r.bp(bp::kTevSwapAndConstants + i / 2), i & 1 ? 14 : 4, 10));
-            if (p.indirect_stages) p.indirect[i] = r.bp(bp::kIndirectStage + i);
+            p.indirect[i] = r.bp(bp::kIndirectStage + i) & (p.indirect_stages ? 0x1FFFFF : 0x1FE000);  // wrapping needs no indirect texture
         }
         const bool second = r.xf(xf::kPostTransform) & 1;
         if (second) p.vertex_flags |= Pipeline::kSecondMatrices;

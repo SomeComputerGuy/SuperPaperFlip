@@ -2,6 +2,7 @@
 // Draws the frames of the graphics chip (gx/frame.h) with Vulkan: the picture memory at any size, one general shader
 // for all of the chip's states, and the copies to the display and to textures. For the render thread, after gfx::init().
 #pragma once
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -91,6 +92,7 @@ private:
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept
     VkRenderPass copy_pass_ = VK_NULL_HANDLE;
     Clear clear_;
+    std::array<float, 3> last_plane_{};  // where the last triangle had its depth
 
     VkBuffer vertices_ = VK_NULL_HANDLE;  // a copy of the cached vertices
     VmaAllocation vertices_memory_ = nullptr;
