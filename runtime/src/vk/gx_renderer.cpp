@@ -2,6 +2,7 @@
 #include "gx_renderer.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -410,6 +411,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         vkCmdCopyBufferToImage(command_buffer(), u.buf, to.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, t.levels, regions.data());
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
+        if (t.levels == 1) to.cells = gx::EmptyCells::of(&f.texels[t.first_texel], t.width, t.height);
     }
 }
 
@@ -645,6 +647,16 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     clear_ = {};
 }
 
+bool GxRenderer::parts_of_layer(const gx::Frame& f, const gx::DrawCall& d, const gx::Pipeline& p) {
+    const gx::TextureSet& s = f.textures[d.textures];
+    if (!options_.skip_empty || d.index_count != 6 || !std::has_single_bit(s.used)) return false;
+    const uint32_t slot = uint32_t(std::countr_zero(s.used));
+    const gx::EmptyCells& cells = textures_[s.slot[slot].texture].cells;
+    if (!cells.width) return false;
+    const Rect r = scissor(f.views[d.view]);
+    return gx::filled_parts(f, d, p, *cached_, cells, slot, {r.x0, r.y0, r.x1, r.y1}, parts_);
+}
+
 void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const Tables& t, uint32_t from, uint32_t to, const Clear& next) {
     Rect touched{kWidth, kHeight, 0, 0};
     for (uint32_t n = from; n < to; ++n) {
@@ -683,7 +695,15 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], t.textures[d.textures]};
         const uint32_t offset = t.first_call + n * t.call_size;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);
-        if (triangles) vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
+        if (triangles && parts_of_layer(f, d, p)) {
+            for (const gx::ScreenPart& a : parts_) {
+                const VkRect2D s = scaled({a.x0, a.y0, a.x1, a.y1});
+                vkCmdSetScissor(cmd, 0, 1, &s);
+                vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
+            }
+            const VkRect2D s = scaled(scissor(f.views[view]));
+            vkCmdSetScissor(cmd, 0, 1, &s);
+        } else if (triangles) vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
         else vkCmdDraw(cmd, p.topology == gx::Topology::Lines ? d.index_count * 3 : d.index_count * 6, 1, 0, 0);
         ++R.drawCount;
     }
@@ -867,6 +887,7 @@ const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
 
 void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options, bool wanted) {
     resize(options);
+    cached_ = &cached;
     take_vertices(f, cached);
     take_textures(f);
     prepare_copies(f);

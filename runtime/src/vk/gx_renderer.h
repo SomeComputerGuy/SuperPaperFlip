@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#include "gx/empty_cells.h"
 #include "gx/frame.h"
 #include "gx_pipelines.h"
 #include "vk.h"
@@ -16,6 +17,7 @@ class GxRenderer {
 public:
     struct Options {
         float scale_x = 1, scale_y = 1;  // our pixels for one of the game's; may change from frame to frame
+        bool skip_empty = true;          // draws large layers only where they show something; for tests
         bool copy_filter = false;        // a copy mixes each row with its neighbours, as on the console
         bool six_bits = false;           // for tests: colours of 6 bits with dithering, where nothing is blended
         // where in a pixel the chip looks at a triangle; Dolphin's software renderer does so elsewhere (0.495)
@@ -57,6 +59,7 @@ private:
         VkBuffer bytes = VK_NULL_HANDLE;
         VmaAllocation bytes_memory = nullptr;
         const uint8_t* mapped = nullptr;
+        gx::EmptyCells cells;  // not for a copy
         gx::Copy copy{};               // the last one that made its picture
         uint64_t made = 0, bytes_of = 0;  // number of that copy, and of the one whose bytes are in `bytes`
     };
@@ -81,6 +84,7 @@ private:
     void resize(const Options& options);
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);
     // `next`: what is cleared after it
+    bool parts_of_layer(const gx::Frame& frame, const gx::DrawCall& draw, const gx::Pipeline& pipeline);  // into parts_
     void draw_calls(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const Tables& tables, uint32_t from, uint32_t to, const Clear& next);
     void begin_pass(const Rect& touched, const Clear& next);
     void prepare_copies(const gx::Frame& frame);  // the textures that its copies make
@@ -117,6 +121,8 @@ private:
     VkPipeline copy_pipeline_ = VK_NULL_HANDLE, bytes_pipeline_ = VK_NULL_HANDLE;
     VkPipeline clear_color_ = VK_NULL_HANDLE, clear_alpha_ = VK_NULL_HANDLE;  // one of the two only
     uint64_t copies_ = 0, waits_ = 0;
+    std::vector<gx::ScreenPart> parts_;
+    const std::vector<uint32_t>* cached_ = nullptr;  // vertices, during draw()
     VkSampler samplers_[128]{};
 };
 
