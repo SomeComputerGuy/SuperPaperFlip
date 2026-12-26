@@ -17,18 +17,20 @@ struct SetupPage {
 
 class SetupView : public Targets {
 public:
-    void draw(Canvas& canvas, const SetupPage& page);
+    // `seconds`: since the pages began; everything that moves follows from it
+    void draw(Canvas& canvas, const SetupPage& page, float seconds);
     bool is_info(int target) const { return info_ && target + 1 == (int)at_.size(); }
     bool is_music(int target) const { return music_ && target + 1 + info_ == (int)at_.size(); }
     Rect dialog_box() const { return box_; }
 
 private:
-    void banner(Canvas& c, const SetupPage& page, float d);
-    void banner_card(Canvas& c, const SetupPage& page, Rect area, float d);
+    void banner(Canvas& c, const SetupPage& page, float d, float seconds);
+    void banner_card(Canvas& c, const SetupPage& page, Rect area, float d, float seconds);
     void corner(Canvas& c, Rect to);
 
     bool info_ = false, music_ = false;
     Rect box_;
+    float level_ = -1, level_at_ = 0;  // the bar as it is drawn, and when
 };
 
 }  // namespace ui

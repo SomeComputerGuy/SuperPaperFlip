@@ -46,6 +46,7 @@ private:
     void tell(ui::Dialog dialog);
     void draw();
     void turn_to(const ui::SetupPage& page);
+    float seconds() const { return (float)(SDL_GetTicks() - started_) / 1000; }
 
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
@@ -57,6 +58,7 @@ private:
     std::optional<ui::Dialog> dialog_;
     std::string shown_;
     std::shared_ptr<disc::Partition> disc_;
+    const Uint64 started_ = SDL_GetTicks();
     bool visible_ = false, axis_ = false, told_ = false;
 };
 

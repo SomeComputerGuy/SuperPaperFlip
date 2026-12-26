@@ -16,7 +16,7 @@ extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
 namespace desktop {
 namespace {
 
-constexpr int kCovers = 4, kFrame = 16, kIdle = 500, kStick = 20000, kRest = 8000, kWheel = 3;
+constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3;
 constexpr ui::Color kDim = 0x99203448;
 }  // namespace
 
@@ -69,7 +69,7 @@ void Stage::draw() {
         if (menu_audio::setup_music_on()) menu_audio::setup_music(disc_);
     }
     canvas_.begin((float)w, (float)h);
-    view_.draw(canvas_, page_);
+    view_.draw(canvas_, page_, seconds());
     if (dialog_) {
         canvas_.fill({0, 0, (float)w, (float)h}, kDim);
         over_.draw(canvas_, *dialog_, std::min((float)w / 832, (float)h / 468), view_.dialog_box());
@@ -227,7 +227,7 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
 
 int Stage::ask(const ui::SetupPage& page) {
     for (;;)
-        if (const int result = frame(page, kIdle); result != kNothing) return result;
+        if (const int result = frame(page, kFrame); result != kNothing) return result;
 }
 
 int Stage::ask(ui::Dialog dialog) {
@@ -236,7 +236,7 @@ int Stage::ask(ui::Dialog dialog) {
     dialog_ = std::move(dialog);
     told_ = false;
     int result = kNothing;
-    while (result == kNothing) result = frame(page_, kIdle);
+    while (result == kNothing) result = frame(page_, kFrame);
     dialog_.reset();
     return result;
 }

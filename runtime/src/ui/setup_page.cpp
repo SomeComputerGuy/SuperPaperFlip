@@ -19,6 +19,8 @@ struct Banner {
     float scale, x, y;
 };
 
+constexpr float kPi = 3.14159265f, kCloser = 1.02f;  // how much nearer the picture is, for its drift
+
 Banner at(float s, float fl, float ft, float fr, float fb, float w, float h) {
     return {s, w > kImageW * s ? (w - kImageW * s) / 2 : std::clamp((fl + fr) / 2 - (kTitleL + kTitleR) / 2 * s, w - kImageW * s, 0.0f),
             h > kImageH * s ? 0 : std::clamp((ft + fb) / 2 - (kTitleT + kTitleB) / 2 * s, h - kImageH * s, 0.0f)};
@@ -74,6 +76,29 @@ void bar(Canvas& c, Rect to, float done) {
     c.image(picture("progress_head.png"), rect(edge - kHead / 2, middle - kHead / 2, edge + kHead / 2, middle + kHead / 2));
 }
 
+// Sheets of paper that rise at both sides of the title and turn over on their way.
+void sheets(Canvas& c, const Banner& b, float d, float t) {
+    constexpr int kSheets = 7;
+    constexpr float kRise = 26, kTurn = 0.22f, kLean = 0.35f;
+    const float h = c.height(), left = kTitleL * b.scale + b.x, right = kTitleR * b.scale + b.x;
+    for (int side = 0; side < 2; side++) {
+        const float from = side ? right : 0, room = side ? c.width() - right : left;
+        for (int i = 0; i < kSheets; i++) {
+            const float own = (float)(i * 2 + side), size = (16 + 5 * std::fmod(own * 1.7f, 3.0f)) * d, all = h + 4 * size;
+            if (room < 4 * size) continue;
+            const float speed = kRise * d * (0.7f + 0.15f * std::fmod(own, 4.0f)), at = std::fmod(t * speed + all * (float)i / kSheets + all * 0.07f * (float)side, all);
+            const float x = from + 2 * size + (room - 4 * size) * std::fmod(own * 0.381966f, 1.0f) + size * 0.4f * std::sin(t * 0.5f + own), y = h + 2 * size - at;
+            const float flat = std::cos(2 * kPi * (t * kTurn + own * 0.13f)), lean = kLean * std::sin(t * 0.4f + own), sn = std::sin(lean), cs = std::cos(lean);
+            std::vector<std::pair<float, float>> corners;
+            for (const auto& [u, v] : {std::pair{-1.0f, -1.3f}, {1.0f, -1.3f}, {1.0f, 1.3f}, {-1.0f, 1.3f}}) {
+                const float px = u * size / 2 * flat, py = v * size / 2;
+                corners.push_back({x + px * cs - py * sn, y + px * sn + py * cs});
+            }
+            c.polygon(corners, flat > 0 ? 0x70FFFFFF : 0x70BFE6F5);
+        }
+    }
+}
+
 }  // namespace
 
 void SetupView::corner(Canvas& c, Rect to) {
@@ -84,11 +109,11 @@ void SetupView::corner(Canvas& c, Rect to) {
     at_.push_back(to);
 }
 
-void SetupView::draw(Canvas& c, const SetupPage& p) {
+void SetupView::draw(Canvas& c, const SetupPage& p, float seconds) {
     const float d = std::max(0.25f, std::min(c.width() / kReferenceW, c.height() / kReferenceH)), size = kIcon * d, m = kEdge * d;
     at_.assign(p.buttons.size(), {});
     info_ = !p.info.empty(), music_ = !p.music.empty();
-    banner(c, p, d);
+    banner(c, p, d, seconds);
     if (music_) {
         const float text = 17 * d * kSp;
         at_.push_back({m, m, width_of(p.music, kPlain, text) + 30 * d, size});
@@ -97,20 +122,25 @@ void SetupView::draw(Canvas& c, const SetupPage& p) {
         art_button(c, {p.music, Button::Normal}, at_.back(), text, d, on, false, 1, on && pressed == focus ? 0xFFB4B4B4 : kWhite);
     }
     if (info_) corner(c, {c.width() - m - size, m, size, size});
+    if (focus >= 0 && focus < (int)at_.size() && at_[focus].w > 0) selection_mark(c, at_[focus], d, seconds);
 }
 
-void SetupView::banner(Canvas& c, const SetupPage& p, float d) {
+void SetupView::banner(Canvas& c, const SetupPage& p, float d, float seconds) {
     const float w = c.width(), h = c.height();
     const Banner b = place(w, h);
     c.fill({0, 0, w, h}, 0xFF069E9A);
-    c.image(picture("setup_background.png"), {b.x, b.y, kImageW * b.scale, kImageH * b.scale});
+    const Rect still{b.x, b.y, kImageW * b.scale, kImageH * b.scale};
+    const float spare_x = still.w * (kCloser - 1) / 2, spare_y = still.h * (kCloser - 1) / 2;
+    const Rect moved = still.inset(-spare_x, -spare_y);
+    c.image(picture("setup_background.png"), {moved.x + spare_x * std::sin(seconds * 2 * kPi / 23), moved.y + spare_y * std::sin(seconds * 2 * kPi / 17), moved.w, moved.h});
+    sheets(c, b, d, seconds);
     const float m = kEdge * d, l = std::max(m, kFreeL * b.scale + b.x), r = std::min(w - m, kFreeR * b.scale + b.x), top = std::max(m, kTitleB * b.scale + b.y);
     const float slot = std::min(r - l, kCard * d);
     box_ = {(l + r - slot) / 2, m, slot, h - 2 * m};
-    if (!p.empty()) banner_card(c, p, {box_.x, top, slot, h - m - top}, d);
+    if (!p.empty()) banner_card(c, p, {box_.x, top, slot, h - m - top}, d, seconds);
 }
 
-void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d) {
+void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, float seconds) {
     const NinePatch box = nine_patch("setup_box.9.png");
     if (!box.image) return;
     const float art = kCardArt * d, sp = d * kSp;
@@ -148,7 +178,11 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d) {
         y += status;
     }
     if (works) {
-        bar(c, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, p.done);
+        // the bar glides to where the work is; a new work starts at once
+        if (level_ < 0 || p.done < level_) level_ = p.done;
+        else level_ = p.done - (p.done - level_) * std::exp(-std::max(0.0f, seconds - level_at_) / kGlide);
+        level_at_ = seconds;
+        bar(c, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, level_);
         if (p.buttons.empty()) return;
         const float wide = std::min(in.w, std::max(kLeastCancel * d, texts[0] * 15 / 17 + pads[0]));
         const Rect stop{in.cx() - wide / 2, y + bar_tall + 4 * d, wide, kCancel * d};

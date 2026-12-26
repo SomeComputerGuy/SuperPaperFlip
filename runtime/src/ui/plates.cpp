@@ -198,6 +198,23 @@ void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell,
     f.draw(c, t, in.cx() - f.width(t, size) / 2, in.cy() - f.height(size) / 2, size, fill, edge ? edge : fill, style);
 }
 
+// Four corners round what is selected. They breathe a little, so that they are found at once from the sofa.
+void selection_mark(Canvas& c, Rect to, float d, float seconds) {
+    constexpr float kOut = 5, kBreath = 1.5f, kThick = 3.5f, kRim = 1.5f, kTurns = 2 * 3.14159265f / 1.6f;
+    const Rect r = to.inset(-(kOut + kBreath * std::sin(seconds * kTurns)) * d, -(kOut + kBreath * std::sin(seconds * kTurns)) * d);
+    const float arm = std::min(16 * d, std::min(r.w, r.h) * 0.35f);
+    for (const bool rim : {true, false}) {
+        const float more = rim ? kRim * d : 0, thick = kThick * d + 2 * more, length = arm + 2 * more;
+        for (int i = 0; i < 4; i++) {
+            const bool right = i & 1, low = i & 2;
+            const float x = right ? r.right() + more : r.x - more, y = low ? r.bottom() + more : r.y - more;
+            const Color colour = rim ? 0xFF0B1A0B : 0xFFF0C850;
+            c.round({right ? x - length : x, low ? y - thick : y, length, thick}, thick / 2, colour);
+            c.round({right ? x - thick : x, low ? y - length : y, thick, length}, thick / 2, colour);
+        }
+    }
+}
+
 void scroll_bar(Canvas& c, Rect view, float content, float scroll, float unit) {
     if (content <= view.h) return;
     const float bar = 7 * unit, long_side = view.h - 4 * unit;
