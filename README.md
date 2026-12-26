@@ -44,7 +44,7 @@ SuperPaperFlip is only for playing a copy of the game that you own and dumped yo
 | Device | State |
 | --- | --- |
 | **NVIDIA Shield TV Pro** (2019) | Runs with picture and sound; only the opening has been played so far |
-| **Linux PC** | Runs with picture and sound; most of our tests run here |
+| **Linux PC** | Runs; most of our tests are done here, with the sound checked as a recording |
 | **AYN Thor** | The app has not been tried on it yet |
 | **Windows PC** | It builds, but nobody has played on it yet |
 | **Mac** | It builds, but nobody has played on it yet |
@@ -104,7 +104,8 @@ This is the current layout. It is new, has not been tried with a real controller
 | ZL or ZR | Shake | Shake |
 | L | | Pointer on or off |
 | Right stick | Point | Move the pointer |
-| + and − | + and − | + opens the game's menu |
+| + | + | The game's menu |
+| − | − | Show the controls |
 
 **Xbox and PlayStation:** the buttons follow their place on the controller, except that the right button is **1**.
 
@@ -133,7 +134,7 @@ This is the current layout. It is new, has not been tried with a real controller
 | U | B |
 | R | Shake |
 | Enter | + (the game's menu) |
-| Backspace | − |
+| Backspace | − (shows the controls) |
 | F11 or Alt+Enter | Full screen |
 
 - Hold the left mouse button to point.
