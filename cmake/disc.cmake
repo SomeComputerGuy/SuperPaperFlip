@@ -55,7 +55,7 @@ else()
   target_link_libraries(nod INTERFACE ZLIB::ZLIB ${CMAKE_DL_LIBS})
 endif()
 if(WIN32)
-  target_link_libraries(nod INTERFACE ntdll userenv ws2_32 dbghelp)
+  target_link_libraries(nod INTERFACE ntdll userenv ws2_32 dbghelp synchronization)
 endif()
 # the parts the disc reader adds to a program
 function(reads_discs target)
