@@ -1,0 +1,28 @@
+# game files, never in this repository
+*.rvz
+*.wbfs
+*.wia
+*.iso
+*.gcz
+*.ciso
+*.dol
+*.rel
+*.tpl
+*.brsar
+*.brstm
+*.bfn
+
+# keys, drivers and other files of the user's own
+*.jks
+*.keystore
+keystore.properties
+*.dll
+*.so
+
+# builds
+build/
+.gradle/
+.cxx/
+local.properties
+*.apk
+*.log
