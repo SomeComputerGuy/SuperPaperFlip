@@ -71,6 +71,8 @@ endif()
 set(LIC_PARTS
   "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
   "The Conduit Recomp (parts of the console below the game, in runtime/src/system)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-conduit.txt"
+  "aurora (how the Wii Remote's library calculates, in runtime/src/system/remote.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-aurora.txt"
+  "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
   "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
   ${SDL_LICENSE}
   "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"

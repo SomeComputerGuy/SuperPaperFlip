@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: MPL-2.0
+// From controllers, keyboard, touch and mouse to the Remote of the game (remote.h). The window system hands in what it
+// hears, on any thread; the game asks once in each of its steps.
+#pragma once
+#include <cstdint>
+#include <memory>
+#include <mutex>
+
+#include "remote.h"
+
+namespace input {
+
+// A controller's buttons by their place, not by what is printed on them.
+enum PadButton : uint32_t {
+    kSouth = 1 << 0, kEast = 1 << 1, kWest = 1 << 2, kNorth = 1 << 3,
+    kPadUp = 1 << 4, kPadDown = 1 << 5, kPadLeft = 1 << 6, kPadRight = 1 << 7,
+    kShoulderLeft = 1 << 8, kShoulderRight = 1 << 9, kTriggerLeft = 1 << 10, kTriggerRight = 1 << 11,
+    kStart = 1 << 12, kSelect = 1 << 13,
+    kPadButtons = 14
+};
+
+// What each button does.
+struct Action {
+    uint32_t buttons = 0;    // of the Remote
+    bool shake = false;
+    bool point = false;      // turns the pointer on and off
+};
+struct Mapping {
+    Action of[kPadButtons];
+    Mapping();               // the usual one
+};
+
+struct Pad {
+    uint32_t buttons = 0;           // PadButton
+    float lx = 0, ly = 0, rx = 0, ry = 0;  // sticks, -1 to 1, to the right and down
+};
+
+class Controls {
+public:
+    Controls();
+    ~Controls();
+    void set_mapping(const Mapping& mapping);
+
+    void pad(const Pad& state);                   // when something changes
+    void keys(uint32_t buttons, bool shake);      // the Remote's buttons that keys or buttons on the screen hold down
+    void touch(bool down, float x, float y);      // finger or mouse, as Remote::x and y
+    // The controller's sensors: turning in degrees a second and acceleration in g, to the right, up and towards the
+    // player; lying flat it feels 0, 1, 0. `seconds` since the report before
+    void motion(const float turning[3], const float acceleration[3], float seconds);
+    void no_motion();                             // the controller is gone or has no sensors
+
+    // How the Remote is held at `time` of the console's clock. What was pressed since the call before counts as pressed.
+    Remote read(uint64_t time);
+
+private:
+    struct Motion;
+    std::mutex mutex_;
+    Mapping mapping_;
+    Pad pad_;
+    uint32_t keys_ = 0;
+    bool key_shake_ = false;
+    uint32_t pressed_ = 0, keys_pressed_ = 0;  // since the last read
+    bool key_shaken_ = false;
+    bool touched_ = false, touch_seen_ = true;
+    bool pointer_on_ = false;
+    float x_ = 0, y_ = 0;                      // the pointer
+    std::unique_ptr<Motion> motion_;
+    uint64_t time_ = 0;
+};
+
+}  // namespace input

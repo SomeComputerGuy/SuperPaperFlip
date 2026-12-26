@@ -58,7 +58,7 @@ if(APPLE)
   set(SYMBOL_PREFIX _)
 endif()
 file(GLOB GX_SOURCES CONFIGURE_DEPENDS runtime/src/gx/*.cpp)
-file(GLOB SYSTEM_SOURCES CONFIGURE_DEPENDS runtime/src/system/*.cpp)
+file(GLOB SYSTEM_SOURCES CONFIGURE_DEPENDS runtime/src/system/*.cpp runtime/src/input/*.cpp)
 list(APPEND RUNTIME_SOURCES ${SUPERPAPERFLIP_BUILD_INFO} ${GX_SOURCES} ${SYSTEM_SOURCES})
 
 if(ANDROID)
@@ -124,6 +124,8 @@ if(ANDROID)
   set(LIC_PARTS
     "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
     "The Conduit Recomp (parts of the console below the game, in runtime/src/system)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-conduit.txt"
+    "aurora (how the Wii Remote's library calculates, in runtime/src/system/remote.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-aurora.txt"
+    "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
     "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
     "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
