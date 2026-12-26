@@ -13,7 +13,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
-import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.StateListDrawable;
@@ -368,6 +367,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         banner.setImageResource(R.drawable.setup_background);
         banner.setScaleType(ImageView.ScaleType.MATRIX);
         root.addView(banner, new FrameLayout.LayoutParams(-1, -1));
+        PageMotion.Sheets sheets = new PageMotion.Sheets(this, banner);
+        root.addView(sheets, new FrameLayout.LayoutParams(-1, -1));
         List<TextView> buttons = new ArrayList<>();
         for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, (TextView) content.getChildAt(i));
         for (View b : buttons) content.removeView(b);
@@ -401,17 +402,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         };
         root.addView(slot, new FrameLayout.LayoutParams(0, 0));
+        PageMotion.Mark mark = new PageMotion.Mark(this);
+        mark.setElevation(1);  // above the corner buttons, which come later
+        root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
         if (oneRow) card.setMinimumWidth((int) (360 * d));
         slot.addView(card, new FrameLayout.LayoutParams(oneRow ? -2 : -1, -2, oneRow ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int w = r - l, h = b - t;
             if (w == or - ol && h == ob - ot) return;
             float[] p = BannerFit.place(w, h, 0, 0, w, h);
-            Matrix m = new Matrix();
-            float art = BannerFit.IMAGE_W / banner.getDrawable().getIntrinsicWidth();
-            m.setScale(p[0] * art, p[0] * art);
-            m.postTranslate(p[1], p[2]);
-            banner.setImageMatrix(m);
+            sheets.place(p);
             float[] box = BannerFit.box(p, w, h, 12 * d);
             FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) slot.getLayoutParams();
             slp.width = (int) Math.min(box[2] - box[0], 560 * d);
@@ -642,7 +642,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 if (!compile || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
                 int done = Native.prepared();
                 long s = WorkService.Work.elapsedSeconds();
-                bar.setProgress(done);
+                bar.setProgress(done, true);
                 detail.setText(done > 0 ? getString(R.string.work_detail, WorkService.percent(done), s / 60, s % 60) : getString(R.string.compile_detail_split, s / 60, s % 60));
                 musicShown();
                 handler.postDelayed(this, 500);
