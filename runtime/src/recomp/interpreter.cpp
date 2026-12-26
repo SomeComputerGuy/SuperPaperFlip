@@ -3,6 +3,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "../crash_info.h"
@@ -75,9 +76,11 @@ void call(Cpu* c, uint32_t to, uint32_t from) {
 
 void interpret(Cpu* c, uint32_t pc) {
     static const std::vector<Instruction> table = make_table();
+    bool again = false;
     if (const uint32_t where = ppcop_enter(c, 0, pc)) {
         if (where == 1) return;
         pc = where - 4;  // the call that returns there is made again: what it calls continues as well
+        again = true;    // (its condition held the first time)
     }
     for (;;) {
         const uint32_t w = ld32(pc);
@@ -89,7 +92,7 @@ void interpret(Cpu* c, uint32_t pc) {
         }
         const uint32_t from = pc;
         pc += 4;
-        if (i.kind != Kind::Branch && !ppcop_taken(c, w)) continue;
+        if (!std::exchange(again, false) && i.kind != Kind::Branch && !ppcop_taken(c, w)) continue;
         uint32_t to = 0;
         switch (i.kind) {
         case Kind::Branch: to = (uint32_t)((int32_t)(w << 6) >> 6 & ~3) + (w & 2 ? 0 : from); break;

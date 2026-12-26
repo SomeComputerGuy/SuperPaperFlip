@@ -298,8 +298,8 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
                 if (auto h = prog.hardware.find(a); h != prog.hardware.end()) put(1 + h->second.pipe());
                 // targets outside the function: a call / tail call when they are entries, else a dispatch
                 uint32_t t = 0xFFFFFFFFu;
-                if (op == 18) t = (uint32_t)(((int32_t)((w & 0x03FFFFFC) << 6) >> 6) + (w & 2 ? 0 : (int32_t)a));
-                else if (op == 16) t = (uint32_t)((int32_t)(int16_t)(w & 0xFFFC) + (w & 2 ? 0 : (int32_t)a));
+                if (op == 18) t = (uint32_t)((int32_t)((w & 0x03FFFFFC) << 6) >> 6) + (w & 2 ? 0 : a);
+                else if (op == 16) t = (uint32_t)(int16_t)(w & 0xFFFC) + (w & 2 ? 0 : a);
                 if (t != 0xFFFFFFFFu && (t < f || t >= end)) put(t), put(isEntry(t));
             }
         }

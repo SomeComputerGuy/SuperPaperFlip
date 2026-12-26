@@ -74,8 +74,8 @@ OP(mcrf) { UNUSED; memmove(&c->cr[4 * (D >> 2)], &c->cr[4 * (A >> 2)], 4); }
  * it can tell the distance of two addresses, it takes them for different memory and changes the order of the
  * accesses. Such a distance can only come from a constant, so what these constants give is hidden from it:
  * uncached addresses themselves, and anything that moves an address by about 0x40000000. */
-#define UNCACHED(high) (((high) & 0xEC00) == 0xC000)
-#define MOVES(high) ((((high) + 0x400) & 0x7FFF) >= 0x4000 && (((high) + 0x400) & 0x7FFF) < 0x4800)
+#define UNCACHED(high) (((high) & 0xEC00) == 0xC000 || (high) == 0xD400)
+#define MOVES(high) ((((high) + 0x400) & 0x7FFF) >= 0x4000 && (((high) + 0x400) & 0x7FFF) <= 0x4800)
 #define HIDE(v) __asm__("" : "+r"(v))
 OP(addi) { UNUSED; c->r[D] = RA0 + SIMM; }
 OP(addis) {
@@ -99,7 +99,13 @@ OP(andi) { UNUSED; c->r[A] = c->r[D] & UIMM; cr0_rc(c, c->r[A]); }
 OP(andis) { UNUSED; c->r[A] = c->r[D] & (UIMM << 16); cr0_rc(c, c->r[A]); }
 
 /* ---- rotates ---- */
-OP(rlwinm) { UNUSED; c->r[A] = rotl32(c->r[D], B) & ppc_mask(CC, (w >> 1) & 31); rc0(c, w, c->r[A]); }
+OP(rlwinm) {
+    UNUSED;
+    uint32_t m = ppc_mask(CC, (w >> 1) & 31), v = rotl32(c->r[D], B) & m;
+    if (B == 0 && m >> 30 == 2 && (m & 0xFFFF)) HIDE(v);  /* the cached address of an uncached one */
+    c->r[A] = v;
+    rc0(c, w, v);
+}
 OP(rlwimi) { UNUSED; uint32_t m = ppc_mask(CC, (w >> 1) & 31); c->r[A] = (rotl32(c->r[D], B) & m) | (c->r[A] & ~m); rc0(c, w, c->r[A]); }
 OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >> 1) & 31); rc0(c, w, c->r[A]); }
 
@@ -388,6 +394,8 @@ OP(stswi) {
  * dcbz does something */
 OP(dcbz) { UNUSED; ppc_dcbz(EAX); }
 OP(nop) { UNUSED; (void)c; (void)w; }
+/* what the game wrote to the pipe is where it belongs afterwards: in memory, when it records a list there */
+OP(sync) { UNUSED; (void)w; if (__builtin_expect(c->pipe != 0, 0)) c->pipe = ppc_pipe_flush(c->pipe); }
 
 /* ---- op 31: special registers ---- */
 #define SPR (((w >> 16) & 0x1F) | (((w >> 11) & 0x1F) << 5))

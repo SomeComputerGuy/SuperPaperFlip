@@ -84,7 +84,7 @@ public:
     void load(uint32_t r, uint32_t v) { d(15, r, 0, (int32_t)(v >> 16)), d(24, r, r, (int32_t)(v & 0xFFFF)); }
     void pointer(uint32_t r, const char* name) { pointers_.push_back({here(), name}), load(r, 0); }
     void branch(const char* name, bool link) { jumps_.push_back({words_.size(), name}), put(18u << 26 | link); }
-    void branch_if(uint32_t bo, uint32_t bit, const char* name) { jumps_.push_back({words_.size(), name}), put(16u << 26 | bo << 21 | bit << 16); }
+    void branch_if(uint32_t bo, uint32_t bit, const char* name, bool link = false) { jumps_.push_back({words_.size(), name}), put(16u << 26 | bo << 21 | bit << 16 | link); }
     void import(uint32_t n) { calls_.push_back({here(), n}), put(18u << 26 | 1); }
     void enter() { d(37, 1, 1, -32), put(0x7C0802A6), d(36, 0, 1, 36), d(36, 31, 1, 28), d(36, 30, 1, 24); }
     void leave() { d(32, 31, 1, 28), d(32, 30, 1, 24), d(32, 0, 1, 36), put(0x7C0803A6), d(14, 1, 1, 32), put(0x4E800020); }
@@ -127,6 +127,10 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.branch_if(12, 2, "faults");
     c.d(11, 0, 3, 3);
     c.branch_if(12, 2, "unseen");
+    c.d(11, 0, 3, 4);
+    c.branch_if(12, 2, "unseen_last");
+    c.d(11, 0, 3, 5);
+    c.branch_if(12, 2, "unseen_leaf");
     c.branch("work", true);
     c.d(14, 3, 0, 41);
     c.import(0);
@@ -142,6 +146,13 @@ bool test_program(recomp::Program& p, std::string& err) {
 
     c.label("unseen");
     c.branch("unseen_register", true);
+    c.leave();
+    c.label("unseen_last");
+    c.branch("ends_in_tail", true);
+    c.branch("unseen_in_tail", true);
+    c.leave();
+    c.label("unseen_leaf");
+    c.branch("unseen_in_leaf", true);
     c.leave();
 
     c.label("work");
@@ -171,6 +182,7 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.label("calls_hidden");
     c.put(0x4E800421), c.put(0x4E800421);
     c.d(36, 3, 9, 196);
+    c.branch("flush", true);
     c.branch("draw", true);
     c.leave();
 
@@ -216,6 +228,11 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(15, 7, 0, 0x4000), c.x(8, 4, 7, 266), both(8, 40);  // lis, add
     c.load(8, kData + 64 + guestmap::kUncached), c.d(15, 9, 8, -0x4000);
     c.d(36, 5, 8, 0), c.d(36, 6, 9, 0), c.d(32, 7, 8, 0), c.d(36, 7, 4, 48);  // back to the cached one
+    c.d(32, 8, 4, 60);                                                        // an uncached one from memory
+    c.put(29u << 26 | 8 << 21 | 0x4000), c.branch_if(12, 2, "no_mirror");  // andis. r0, r8, 0x4000
+    c.put(21u << 26 | 8 << 21 | 9 << 16 | 2 << 6 | 0);                            // rlwinm r9, r8, 0, 2, 0
+    c.d(36, 5, 8, 0), c.d(36, 6, 9, 0), c.d(32, 7, 8, 0), c.d(36, 7, 4, 56);
+    c.label("no_mirror");
     c.put(0x4E800020);
 
     // interrupts off and on again as OSDisableInterrupts and OSRestoreInterrupts do it, special registers, a reservation
@@ -236,6 +253,17 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(50, 1, 9, 224), c.d(50, 2, 9, 232), c.d(50, 3, 9, 240);
     c.put(59u << 26 | 4 << 21 | 1 << 16 | 2 << 11 | 3 << 6 | 29 << 1);
     c.d(52, 4, 9, 248);
+    c.put(0x4E800020);
+
+    // eight words into memory through the pipe, and read there after a sync
+    c.label("flush");
+    c.load(4, kData), c.load(7, kList + 128);
+    c.d(15, 9, 0, 0xCC00), c.d(15, 8, 0, 0xCC01);
+    c.d(14, 5, 0, 0), c.d(44, 5, 9, 2);
+    c.load(5, (kList & 0x1FFFFFFF) + 128), c.d(36, 5, 9, 0x3014);
+    c.d(14, 6, 0, 77);
+    for (int i = 0; i < 8; i++) c.d(36, 6, 8, -0x8000);
+    c.put(0x7C0004AC), c.d(32, 6, 7, 28), c.d(36, 6, 4, 252);
     c.put(0x4E800020);
 
     // the graphics pipe: 100 rounds of every size, then a display list that is longer than its buffer
@@ -277,6 +305,15 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.load(4, kData), c.d(32, 5, 4, 212), c.d(32, 6, 5, 0), c.d(36, 6, 4, 216);
     c.put(0x4E800020);
 
+    for (const char* name : {"unseen_in_tail", "unseen_in_leaf"}) {
+        c.label(name);
+        c.load(4, kData), c.d(32, 5, 4, 212), c.d(32, 6, 5, 0), c.d(36, 6, 4, 216);
+        c.put(0x4E800020);
+    }
+    c.label("ends_in_tail");
+    c.d(14, 3, 3, 1);
+    c.branch("unseen_in_tail", false);
+
     c.d(14, 3, 3, 1000);  // nothing leads here, nor to the second instruction, except the address the test puts into memory
     c.label("hidden");
     c.d(14, 3, 3, 10);
@@ -287,6 +324,13 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(14, 3, 0, 5);
     c.branch("inner", true);
     c.label("after_inner");
+    c.d(14, 3, 3, 1);
+    c.leave();
+    c.label("outer_if");
+    c.enter();
+    c.d(14, 3, 0, 5), c.d(11, 0, 3, 5);
+    c.branch_if(12, 2, "inner", true);
+    c.label("after_inner_if");
     c.d(14, 3, 3, 1);
     c.leave();
     c.label("inner");
@@ -545,7 +589,8 @@ int tests(const char* self, const std::string& folder) {
         write32(kData + 192, g_labels.at("hidden"));
         const double numbers[] = {0x1p15 + 0x1p-37, -(0x1p30 + 0x1p6), 0x1p15 + 0x1p-9};
         for (uint32_t i = 0; i < 6; i++) write32(kData + 224 + 4 * i, (uint32_t)(std::bit_cast<uint64_t>(numbers[i / 2]) >> (i & 1 ? 0 : 32)));
-        memset(PPC_MEM_BASE + kList, 0, 128);
+        write32(kData + 124, kData + 64 + guestmap::kUncached);
+        memset(PPC_MEM_BASE + kList, 0, 256);
         g_commands.clear();
         call(0, preempt, interpret);
         check("calls and recursion", read32(kData) == 6765);
@@ -556,7 +601,9 @@ int tests(const char* self, const std::string& folder) {
         check("packed numbers", read32(kData + 40) >> 16 == 0x0507);
         bool kept = read32(kData + 64 + 48) == 2;
         for (uint32_t at = 8; at < 48; at += 8) kept &= read32(kData + 64 + at) == 2 && read32(kData + 64 + at + 4) == 1;
+        kept &= read32(kData + 64 + 56) == 2;
         check("accesses at both addresses of a word stay in order", kept);
+        check("what went through the pipe is in memory after a sync", read32(kData + 252) == 77);
         check("interrupts off and on", read32(kData + 132) == 0x1032 && g_msr == 0x9032);
         check("a function nothing leads to", read32(kData + 196) == 25);
         check("commands through the pipe", g_commands == commands());
@@ -567,21 +614,25 @@ int tests(const char* self, const std::string& folder) {
     }
     recomp::g_interpret_all = false;
     check("the way through the entry check", g_entries > 1000);
-    for (const bool interpret : {false, true}) {
+    for (const int way : {0, 1, 2, 3}) {
+        const bool interpret = way & 1, conditional = way & 2;
         Cpu& c = new_cpu();
         c.r[1] = kStack - 32, c.r[3] = 7;
         c.preempt = 1;
-        g_chain = {g_labels.at("after_inner")};
-        const uint32_t at = g_labels.at("outer");
+        g_chain = {g_labels.at(conditional ? "after_inner_if" : "after_inner")};
+        const uint32_t at = g_labels.at(conditional ? "outer_if" : "outer");
         if (interpret) recomp::interpret(&c, at);
         else g_ppc_text_table[(at - guestmap::kTextBase) / 4](&c);
-        check(interpret ? "an interpreted function continues at a call" : "a function continues at a call", c.r[3] == 108 && c.r[1] == kStack);
+        check((std::string(interpret ? "an interpreted" : "a") + " function continues at a " + (conditional ? "conditional call" : "call")).c_str(), c.r[3] == 108 && c.r[1] == kStack);
     }
     check("a function without compiled code is noted once", read_text(folder + "/code/missed.txt") == noted_line());
     check("it is compiled at the next start", recomp::code_cache_key(kSource, folder + "/code") != key && run_again(self, folder));
-    int starts = 1;
-    while (starts < 4 && !run_again(self, folder, "--unseen")) starts++;
-    check(("a register access nobody saw works after " + std::to_string(starts - 1) + " crashes").c_str(), starts > 1 && starts < 4);
+    for (const auto& [mode, where] : {std::pair{"--unseen3", ""}, {"--unseen4", " at the end of another function"}, {"--unseen5", " after the entry check"}}) {
+        fs::remove(folder + "/code/missed.txt");
+        int starts = 1;
+        while (starts < 7 && !run_again(self, folder, mode)) starts++;
+        check(("a register access nobody saw" + std::string(where) + " works after " + std::to_string(starts - 1) + " crashes").c_str(), starts < 7 && (starts > 1) == (mode != std::string("--unseen5")));
+    }
     memory_tests();
     int passed = 0;
     std::string caught;
@@ -637,7 +688,7 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     if (argc == 6 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(kSource, argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
 #endif
-    const bool unseen = argc == 3 && !strcmp(argv[1], "--unseen");
+    const bool unseen = argc == 3 && !strncmp(argv[1], "--unseen", 8);
     if (unseen || (argc == 4 && !strcmp(argv[1], "--fault"))) {
 #ifdef _WIN32
         platform::on_fault(fault);
@@ -655,7 +706,8 @@ int main(int argc, char** argv) {
             if (!next_start(argv[2])) return 1;
             g_pipe.set_end(0x123440);
             write32(kData + 212, 0xCC003010);
-            call(3, false);
+            const uint32_t mode = (uint32_t)atoi(argv[1] + 8);
+            call(mode, mode == 5);
             return read32(kData + 216) != 0x123440;
         }
         if (start(argv[2])) write32(kData + 60, (uint32_t)strtoul(argv[3], nullptr, 10)), call(2, false);

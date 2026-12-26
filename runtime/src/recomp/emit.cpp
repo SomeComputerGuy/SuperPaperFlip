@@ -95,11 +95,14 @@ public:
         // A function without calls gets its slow entry path (ppc_entry) in a copy of its own (f_X_s, the
         // whole function as below), reached by a tail call: the fast path then needs no stack frame for
         // the return address (the call in the rejoining slow path kept LLVM from shrink-wrapping it;
-        // saving and restoring it was ~3% of the game thread on a Helio G85)
+        // saving and restoring it was ~3% of the game thread on a Helio G85). A crash report cannot name
+        // the copy, so a missed register access must not fault there: all its accesses are checked.
         if (leaf()) {
             llvm::Function* slow = llvm::Function::Create(fnTy, llvm::Function::InternalLinkage, fn->getName() + "_s", M);
             slow->addParamAttr(0, llvm::Attribute::NoAlias);
+            isSlow = true;
             emit_function(slow, nullptr);
+            isSlow = false;
             emit_function(fn, slow);
         } else {
             emit_function(fn, nullptr);
@@ -215,6 +218,7 @@ private:
     llvm::Value* c = nullptr;     // the Cpu struct: passed to calls
     llvm::Value* regs = nullptr;  // the registers the ops and branches use: the function's copy
     uint32_t cur = 0, end = 0;
+    bool isSlow = false;  // the copy with the slow entry path (see emit)
     std::map<uint32_t, llvm::BasicBlock*> blocks;
     std::set<uint32_t> loopHeads;
     uint32_t pipeCounted = 0;  // there is room for what the instructions before this one write to the pipe
@@ -256,6 +260,7 @@ private:
     void tail(llvm::Function* f) {
         llvm::CallInst* ci = B.CreateCall(f, {c});
         ci->setTailCallKind(llvm::CallInst::TCK_MustTail);
+        if (isSlow || P.noted.hardware.count(cur)) ci->setIsNoInline();  // see call()
         B.CreateRetVoid();
     }
     // an indirect call or jump to the address in pc: game code is looked up in g_ppc_text_table
@@ -293,8 +298,8 @@ private:
         for (uint32_t a = cur; a < end; a += 4) {
             uint32_t w = P.word(a), op = w >> 26;
             uint32_t t = 0xFFFFFFFFu;
-            if (op == 18 && !(w & 1) && !P.importCalls.count(a)) t = (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)a));
-            if (op == 16 && !(w & 1)) t = (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)a));
+            if (op == 18 && !(w & 1) && !P.importCalls.count(a)) t = (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);
+            if (op == 16 && !(w & 1)) t = (uint32_t)sext(w & 0xFFFC, 16) + (w & 2 ? 0 : a);
             if (t >= cur && t < end && !P.dataWords.count(t)) {
                 label(t);
                 if (t <= a) loopHeads.insert(t);
@@ -450,7 +455,7 @@ private:
             auto ov = P.immOverride.find(a);  // relocated immediate of a data import
             if (ov != P.immOverride.end()) w = (w & 0xFFFF0000u) | ov->second;
             else if (to_pipe(a)) return pipe_room(a), call_op((std::string(d.op) + "_pipe").c_str(), w, a);
-            else if ((P.hardware.count(a) || P.checked.count(cur)) && has_op(d.op, "_checked")) return call_op((std::string(d.op) + "_checked").c_str(), w, a);
+            else if ((P.hardware.count(a) || P.checked.count(cur) || isSlow) && has_op(d.op, "_checked")) return call_op((std::string(d.op) + "_checked").c_str(), w, a);
             else if (split_multiple(w, a)) return;
             call_op(d.op, w, a);
             return;
@@ -460,7 +465,7 @@ private:
             call_unimplemented(a, w);
             return;
         case Kind::Branch: {
-            uint32_t tgt = (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)a));
+            uint32_t tgt = (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);
             if (w & 1) {
                 resume_point(a);
                 store32(offsetof(Cpu, lr), a + 4);
@@ -471,7 +476,7 @@ private:
             return;
         }
         case Kind::BranchCond: {
-            uint32_t tgt = (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)a));
+            uint32_t tgt = (uint32_t)sext(w & 0xFFFC, 16) + (w & 2 ? 0 : a);
             guarded(condition(w), [&] {
                 if (w & 1) {
                     resume_point(a);
@@ -524,7 +529,7 @@ std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, con
         for (uint32_t a = f; a < end; a += 4) {
             const uint32_t w = prog.word(a), op = w >> 26;
             if ((op != 18 && op != 16) || prog.importCalls.count(a) || prog.undefCalls.count(a) || prog.dataWords.count(a)) continue;
-            const uint32_t t = (uint32_t)((op == 18 ? sext(w & 0x03FFFFFC, 26) : sext(w & 0xFFFC, 16)) + (w & 2 ? 0 : (int32_t)a));
+            const uint32_t t = (uint32_t)(op == 18 ? sext(w & 0x03FFFFFC, 26) : sext(w & 0xFFFC, 16)) + (w & 2 ? 0 : a);
             if (t >= f && t < end) continue;
             if (!std::binary_search(prog.entries.begin(), prog.entries.end(), t) || (t >= prog.caveLo && t < prog.caveHi)) continue;
             if (t + kReach < functions.front() || t > functions.back() + kReach) continue;
