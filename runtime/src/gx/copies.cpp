@@ -53,27 +53,32 @@ CopyShape::CopyShape(const Copy& c) {
     row_bytes = texture_level_bytes(format, width, block_height);
 }
 
-uint64_t Copies::hash(const CopyShape& s) const { return hash64(watch_.memory().at(s.address, s.size()), s.size()); }
+// Only its rows: what the game writes between them does not touch the copy.
+uint64_t Copies::hash(const CopyShape& s) const {
+    const uint8_t* const bytes = watch_.memory().at(s.address, s.size());
+    if (s.stride <= s.row_bytes) return hash64(bytes, s.size());
+    uint64_t sum = 0;
+    for (uint32_t row = 0; row < s.rows; ++row) {
+        const uint64_t both[2] = {sum, hash64(bytes + row * size_t(s.stride), s.row_bytes)};
+        sum = hash64(both, sizeof both);
+    }
+    return sum;
+}
 
 uint32_t Copies::add(const Copy& copy, std::vector<uint32_t>& gone) {
     const CopyShape s(copy);
     if (!s.exists || !watch_.memory().at(s.address, s.size())) return kNone;
     ++version_;
     uint32_t number = kNone;
-    uint64_t memory = 0;
-    bool known = false;
     for (auto i = made_.begin(); i != made_.end();) {
         const CopyShape& o = i->shape;
         // nothing of it is left: the new one has no gaps and covers it
         const bool covered = s.stride <= s.row_bytes && o.address >= s.address && uint64_t(o.address) + o.size() <= uint64_t(s.address) + s.size();
         const bool again = o.address == s.address && o.format == s.format && o.width == s.width && o.height == s.height && o.stride == s.stride;
         if (!covered && !again) {
+            i->partial |= overlap(s.address, s.size(), o.address, o.size());
             ++i;
             continue;
-        }
-        if (again && !i->look) {  // nothing has changed there
-            memory = i->memory;
-            known = true;
         }
         if (again && textures_.owners(i->number) == 1) number = i->number;
         else textures_.release(i->number, gone);
@@ -81,7 +86,7 @@ uint32_t Copies::add(const Copy& copy, std::vector<uint32_t>& gone) {
     }
     if (number == kNone) number = textures_.take_number();
     else textures_.forget_twin(number);  // the picture will be another one
-    made_.push_back({s, number, frame_, frame_, known ? memory : hash(s)});
+    made_.push_back({s, number, frame_, frame_, hash(s)});
     publish();
     return number;
 }
@@ -114,7 +119,7 @@ uint32_t Copies::find(uint32_t address, uint32_t size, TextureFormat format, uin
         const CopyShape& s = m.shape;
         if (!overlap(address, size, s.address, s.size())) continue;
         m.used = frame_;
-        const bool same = s.address == address && s.format == format && s.width == width && s.height == height && levels == 1 && s.stride == s.row_bytes;
+        const bool same = s.address == address && s.format == format && s.width == width && s.height == height && levels == 1 && s.stride == s.row_bytes && !m.partial;
         return same ? m.number : kNone;
     }
     return kNone;
@@ -138,6 +143,9 @@ std::vector<Copies::Made> Copies::needed(uint32_t address, uint32_t size, std::v
             if (std::any_of(found.begin(), found.end(), [&](const Made& f) { return overlap(f.shape.address, f.shape.size(), m.shape.address, m.shape.size()); })) more.push_back(m);
         found = std::move(more);
     }
+    // the caller may end the frame before it writes them: none may be too old then
+    for (Made& m : made_)
+        if (std::any_of(found.begin(), found.end(), [&](const Made& f) { return f.number == m.number; })) m.used = frame_;
     return found;
 }
 

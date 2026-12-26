@@ -901,6 +901,44 @@ void test_copies() {
         for (int i = 0; i < 310; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
         CHECK(r.written.size() == 3 && r.written[2] == n && r.mem[0x3000] == 3 && r.f.copies().size() == 0);
     }
+    {  // the game writes between the rows of a copy: the copy stays
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 8, 0x100));
+        r.write(0x1080, 7);
+        r.f.cpu_will_read(0x1700, 1);
+        CHECK(r.written.size() == 1 && r.mem[0x1000] == 1 && r.mem[0x1080] == 7 && r.mem[0x1700] == 1);
+    }
+    {  // two copies to one place, and between them a write that nobody announces: the second one is newer
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 6, 0x200));
+        r.mem[0x1300] = 9;
+        r.run(copy(s = {}, 0x1000, 32, 32, 6, 0x200).bp(bp::kCopy, 0x4000));
+        const uint32_t n = r.f.frame().copies.empty() ? r.frames.back().copies[1].texture : r.last_copy();
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() == n && r.f.frame().new_textures.empty());
+    }
+    {  // the later one of two overlapping copies is gone: the picture of the older one is still not what was there
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 6, 0x200));
+        const uint32_t n = r.last_copy();
+        r.run(copy(s = {}, 0x1800, 32, 32, 6, 0x200));
+        r.write(0x2400, 7);
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.f.copies().size() == 1 && r.texture() != n && r.written == std::vector<uint32_t>{n});
+    }
+    {  // reading ends the frame in which an old copy would be put away: each one is written once
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 6, 0x200));
+        for (int i = 0; i < 300; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
+        CHECK(r.f.copies().size() == 1);
+        r.run(copy(s = {}, 0x1800, 32, 32, 6, 0x200));
+        r.f.cpu_will_read(0x1800, 4);
+        CHECK(r.written.size() == 2 && r.mem[0x17FF] == 1 && r.mem[0x1800] == 2 && r.f.copies().size() == 2);
+    }
     {  // without a place, without a format, outside memory
         CopyRun r;
         Stream s;

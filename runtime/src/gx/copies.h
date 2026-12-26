@@ -50,9 +50,10 @@ public:
         uint32_t number;
         uint32_t frame;       // that it was made in
         uint32_t used;        // frame of the last use
-        uint64_t memory;      // hash of the memory there: when it changes, the game has something newer
+        uint64_t memory;      // hash of its rows in memory: when it changes, the game has something newer
         bool written = false;  // its bytes are in memory
         bool look = false;     // the memory may have changed
+        bool partial = false;  // a later copy lies above a part of it: its picture alone is not what is there
     };
 
     // The number of the copy that is this texture, kNone if none is. Then the texture's bytes count, and copies
