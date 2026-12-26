@@ -19,6 +19,7 @@ void (*g_on_motor)(bool on) = nullptr;
 
 namespace {
 
+constexpr float kEdge = 0.5f;  // the game's pointer is at the edge of the picture at half of the library's range
 constexpr uint32_t kSamplesPerSecond = 200;
 constexpr uint32_t kRepeated = 0x80000000;  // among the held buttons: it counts as pressed again
 constexpr int32_t kNoRemote = -1;
@@ -98,7 +99,7 @@ void read(Cpu* c) {
     }
     const bool pointed = s.points;
     s.points = remote.pointing && s.sees;
-    if (s.points) s.x = remote.x, s.y = remote.y;
+    if (s.points) s.x = remote.x * kEdge, s.y = remote.y * kEdge;
 
     const uint32_t held = remote.buttons & input::kButtons, pressed = held & ~s.held, released = s.held & ~held;
     s.held = held;

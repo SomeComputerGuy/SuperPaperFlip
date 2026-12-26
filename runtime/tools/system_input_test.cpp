@@ -134,7 +134,7 @@ void reports() {
     check(call("KPADRead", 1, kReport, 16) == 0 && ld8(kReport + 0x5D) == 0xFF && call("WPADProbe", 2, 0, 0) == ~0u, "there is one Remote");
 
     g_held.pointing = true, g_held.x = 0.5f, g_held.y = -0.25f, step();
-    good = ld8(kReport + 0x5E) == 2 && ldf32(kReport + 0x20) == 0.5f && ldf32(kReport + 0x24) == -0.25f;
+    good = ld8(kReport + 0x5E) == 2 && ldf32(kReport + 0x20) == 0.25f && ldf32(kReport + 0x24) == -0.125f;
     g_held.pointing = false, step();
     check(good && ld8(kReport + 0x5E) == 0, "the pointer is seen while it is used");
 
