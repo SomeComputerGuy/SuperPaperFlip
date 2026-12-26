@@ -116,6 +116,7 @@ bool FrameBuilder::write_copies(uint32_t address, uint32_t size) {
     copies_.written(copies);
     for (const Copies::Made& c : copies) {
         const CopyShape& s = c.shape;
+        if (s.format == TextureFormat::RGB565 || s.format == TextureFormat::RGB5A3) continue;  // memory has fewer bits than the picture that the chip keeps
         if (copies_.find(s.address, s.size(), s.format, s.width, s.height, 1, frame_.old_textures) != c.number) continue;
         textures_.add_twin(c.number, s.format, s.width, s.height, hash64(watch_.memory().at(s.address, s.size()), s.size()));
     }
