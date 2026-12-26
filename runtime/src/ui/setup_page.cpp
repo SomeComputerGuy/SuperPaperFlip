@@ -9,7 +9,7 @@
 namespace ui {
 namespace {
 
-constexpr float kImageW = 1920, kImageH = 1080, kTitleL = 514, kTitleT = 56, kTitleR = 1610, kTitleB = 287, kFreeL = 460, kFreeR = 1440, kMargin = 0.04f;
+constexpr float kImageW = 1920, kImageH = 1080, kTitleL = 578, kTitleT = 86, kTitleR = 1342, kTitleB = 412, kFreeL = 470, kFreeR = 1450, kMargin = 0.04f;
 constexpr float kReferenceW = 832, kReferenceH = 468, kSp = 0.85f;
 constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCancel = 46, kLeastCancel = 130, kLeastCard = 360, kCardArt = kReferenceH / 1080, kSmallest = 0.6f, kBar = 380;
 constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f;
@@ -95,7 +95,7 @@ void SetupView::draw(Canvas& c, const SetupPage& p) {
 void SetupView::banner(Canvas& c, const SetupPage& p, float d) {
     const float w = c.width(), h = c.height();
     const Banner b = place(w, h);
-    c.fill({0, 0, w, h}, 0xFFC9A57C);
+    c.fill({0, 0, w, h}, 0xFF069E9A);
     c.image(picture("setup_background.png"), {b.x, b.y, kImageW * b.scale, kImageH * b.scale});
     const float m = kEdge * d, l = std::max(m, kFreeL * b.scale + b.x), r = std::min(w - m, kFreeR * b.scale + b.x), top = std::max(m, kTitleB * b.scale + b.y);
     const float slot = std::min(r - l, kCard * d);
