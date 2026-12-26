@@ -23,6 +23,14 @@ final class Native {
     static native int readSong(long stream, short[] pairs);
     static native void closeSong(long stream);
 
+    // the picture behind the pages (PageScene)
+    static native int scene();
+    static native float placeScene(float w, float h, float[] corners, float cardWide, float cardTall);
+    static native int drawScene(float seconds, float[] sprites);
+    static native int[] scenePicture(int sprite);
+    static native int[] sceneGone();
+    static native void closeScene();
+
     static native void start();
     static native int started();  // of 10000: what has to be there before the first picture
     static native boolean gameShown();

@@ -12,7 +12,7 @@ namespace {
 constexpr float kImageW = 1920, kImageH = 1080, kTitleL = 578, kTitleT = 86, kTitleR = 1342, kTitleB = 412, kFreeL = 470, kFreeR = 1450, kMargin = 0.04f;
 constexpr float kReferenceW = 832, kReferenceH = 468, kSp = 0.85f;
 constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCancel = 46, kLeastCancel = 130, kLeastCard = 360, kCardArt = kReferenceH / 1080, kSmallest = 0.6f, kBar = 380;
-constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f, kSceneIn = 0.6f;
+constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f, kSceneIn = 0.6f, kCross = 0.55f;
 constexpr Color kInk = 0xFF2E3D47, kPaperInk = 0xFF2B2E24, kProblem = 0xFFB3261E;
 
 struct Banner {
@@ -101,29 +101,27 @@ void sheets(Canvas& c, const Banner& b, float d, float t) {
 
 }  // namespace
 
-void SetupView::corner(Canvas& c, Rect to) {
-    constexpr Color kPlate = 0xFF5F6B76, kDown = 0xFF404A54, kChosen = 0xFFF0C850, kOnChosen = 0xFF0B1A0B;
+void SetupView::corner(Canvas& c, Rect to, ImagePtr image) {
     const int target = (int)at_.size();
-    c.round(to, to.h / 2, target != focus ? kPlate : target == pressed ? kDown : kChosen);
-    line(c, U"i", kPlain, to, to.h * 0.6f, target == focus && target != pressed ? kOnChosen : kWhite, 0.5f);
+    c.image(std::move(image), to, target == focus && target == pressed ? 0xFF9A9A9A : kWhite);
     at_.push_back(to);
 }
 
 void SetupView::draw(Canvas& c, const SetupPage& p, float seconds) {
     const float d = std::max(0.25f, std::min(c.width() / kReferenceW, c.height() / kReferenceH)), size = kIcon * d, m = kEdge * d;
     at_.assign(p.buttons.size(), {});
-    info_ = !p.info.empty(), music_ = !p.music.empty();
-    const float text = 17 * d * kSp;
-    left_ = music_ ? Rect{m, m, width_of(p.music, kPlain, text) + 30 * d, size} : Rect{};
+    info_ = !p.info.empty(), music_ = p.music != SetupPage::None;
+    left_ = music_ ? Rect{m, m, size, size} : Rect{};
     right_ = info_ ? Rect{c.width() - m - size, m, size, size} : Rect{};
     banner(c, p, d, seconds);
     if (music_) {
-        at_.push_back(left_);
-        const bool on = focus + 1 == (int)at_.size();
-        // it stays yellow while it is held down
-        art_button(c, {p.music, Button::Normal}, at_.back(), text, d, on, false, 1, on && pressed == focus ? 0xFFB4B4B4 : kWhite);
+        corner(c, left_, p.music == SetupPage::On ? picture("setup_music.png") : grey_picture("setup_music.png"));
+        if (p.music == SetupPage::Off && scene_since_ >= 0 && scene_->cross().w) {
+            const float wide = left_.w * kCross;
+            c.image(scene_image(scene_->cross()), {left_.right() - wide, left_.bottom() - wide, wide, wide});
+        }
     }
-    if (info_) corner(c, right_);
+    if (info_) corner(c, right_, picture("setup_info.png"));
     if (focus >= 0 && focus < (int)at_.size() && at_[focus].w > 0) selection_mark(c, at_[focus], d, seconds);
 }
 
@@ -133,16 +131,18 @@ void SetupView::set_scene(std::unique_ptr<art::Scene> scene) {
     scene_since_ = -1;
 }
 
+ImagePtr SetupView::scene_image(const art::Picture& p) {
+    ImagePtr& image = images_[p.id];
+    const auto* from = (const uint8_t*)p.pixels.data();
+    if (!image) image = Image::straight(p.w, p.h, {from, from + p.pixels.size() * 4});
+    return image;
+}
+
 void SetupView::draw_scene(Canvas& c, float seconds, float shown) {
     scene_->draw(seconds, sprites_);
     for (const int id : scene_->gone()) images_.erase(id);
     for (const art::Sprite& s : sprites_) {
-        ImagePtr& image = images_[s.picture->id];
-        if (!image) {
-            const auto* from = (const uint8_t*)s.picture->pixels.data();
-            image = Image::straight(s.picture->w, s.picture->h, {from, from + s.picture->pixels.size() * 4});
-        }
-        c.turned(image, s.x, s.y, s.w, s.h, s.degrees, s.mirrored, (Color)std::lround(255 * s.alpha * shown) << 24 | 0xFFFFFF);
+        c.turned(scene_image(*s.picture), s.x, s.y, s.w, s.h, s.degrees, s.mirrored, (Color)std::lround(255 * s.alpha * shown) << 24 | 0xFFFFFF);
     }
 }
 

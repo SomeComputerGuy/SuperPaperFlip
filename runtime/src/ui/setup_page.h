@@ -9,7 +9,9 @@
 namespace ui {
 
 struct SetupPage {
-    std::string words, status, detail, info, music;  // music: the text of its button; "": none
+    enum Music { None, Off, On };
+    std::string words, status, detail, info;
+    Music music = None;  // its button
     std::vector<Button> buttons;
     float done = -1;
     bool problem = false, stopping = false;
@@ -30,7 +32,8 @@ public:
 private:
     void banner(Canvas& c, const SetupPage& page, float d, float seconds);
     void banner_card(Canvas& c, const SetupPage& page, Rect area, float d, float seconds);
-    void corner(Canvas& c, Rect to);
+    void corner(Canvas& c, Rect to, ImagePtr image);
+    ImagePtr scene_image(const art::Picture& p);
     void draw_scene(Canvas& c, float seconds, float shown);
 
     bool info_ = false, music_ = false;

@@ -27,8 +27,8 @@
     <string name="crash_share">Share crash log</string>
     <string name="crash_github">Report on GitHub</string>
     <string name="crash_subject">SuperPaperFlip crash log</string>
-    <string name="setup_welcome">Choose your copy of Super Paper Mario for the Wii: a disc image (RVZ, WBFS, ISO and others). SuperPaperFlip does not contain the game.</string>
-    <string name="setup_choose">Choose the game</string>
+    <string name="setup_welcome">Welcome!\n\nThis app contains no game files. It plays your own copy of Super Paper Mario for Wii (USA, European, Japanese or Korean version).\n\nChoose a disc image of your game (RVZ, WBFS, ISO and others).\n\nThe app then prepares the game code for this device. That happens once and takes a while, depending on the device\'s processor.</string>
+    <string name="setup_choose">Choose your disc image</string>
     <string name="game_wrong">This is not Super Paper Mario for the Wii.</string>
     <string name="game_unreadable">The game can\'t be read from this file. It may be damaged or incomplete, or not a disc image.</string>
     <string name="game_unknown">SuperPaperFlip does not know this version of the game.</string>

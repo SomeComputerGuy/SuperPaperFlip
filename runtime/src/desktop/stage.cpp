@@ -69,9 +69,9 @@ void Stage::draw() {
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(renderer_, &w, &h);
     if (w <= 0 || h <= 0) return;
-    page_.music.clear();
+    page_.music = ui::SetupPage::None;
     if (disc_ && menu_audio::has_music(*disc_)) {
-        page_.music = ui::text("setup_music", {ui::text(menu_audio::setup_music_on() ? "opt_on" : "opt_off")});
+        page_.music = menu_audio::setup_music_on() ? ui::SetupPage::On : ui::SetupPage::Off;
         if (menu_audio::setup_music_on()) menu_audio::setup_music(disc_);
     }
     canvas_.begin((float)w, (float)h);

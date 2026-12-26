@@ -12,7 +12,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 
-/** What moves on the pages, as on computers (runtime/src/ui/setup_page.cpp): the banner drifts, sheets of paper rise beside its title. */
+/** What moves on the pages, as on computers (runtime/src/ui/setup_page.cpp): the banner drifts, sheets of paper rise beside
+ *  its title. Once a game is open its own picture (PageScene) takes their place. */
 final class PageMotion {
     static final float CLOSER = 1.02f;
     static final int SHEETS = 7, EVERY_MS = 33;  // 30 pictures a second: the processor belongs to the preparation
@@ -41,13 +42,17 @@ final class PageMotion {
                 x + a * cs - b * sn, y + a * sn + b * cs, x - a * cs - b * sn, y - a * sn + b * cs, flat > 0 ? 1 : 0};
     }
 
-    /** Between the banner and the card; it moves the banner too. */
+    /** Between the banner and the card; it moves both. */
     static final class Sheets extends View {
         private final ImageView banner;
         private final Matrix matrix = new Matrix();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
+        private final float[] at = new float[8];
+        final View[] corners = new View[2];  // the buttons at the left and at the right, null: none
+        View slot, card;  // the card's room below the banner's title
         private float[] place;
+        private boolean moved;  // since the page has its size
 
         Sheets(Context c, ImageView banner) {
             super(c);
@@ -56,7 +61,7 @@ final class PageMotion {
 
         void place(float[] p) {
             place = p;
-            move(seconds());
+            moved = false;
         }
 
         private void move(float t) {
@@ -65,14 +70,38 @@ final class PageMotion {
             matrix.setScale(art, art);
             matrix.postTranslate(p[1], p[2]);
             banner.setImageMatrix(matrix);
+            moved = true;
+            float shown = PageScene.shown(t);
+            banner.setVisibility(shown < 1 ? VISIBLE : INVISIBLE);
+            if (shown == 0) {
+                slot.setTranslationY(0);
+                return;
+            }
+            for (int i = 0; i < 2; i++) {
+                View c = corners[i];
+                for (int k = 0; k < 4; k++) at[i * 4 + k] = c == null ? 0 : k == 0 ? c.getLeft() : k == 1 ? c.getTop() : k == 2 ? c.getWidth() : c.getHeight();
+            }
+            float top = Native.placeScene(getWidth(), getHeight(), at, card.getWidth(), card.getHeight());
+            slot.setTranslationY((top - slot.getTop() - card.getTop()) * shown * shown * (3 - 2 * shown));
+        }
+
+        private final android.view.ViewTreeObserver.OnPreDrawListener first = () -> {
+            if (place != null && !moved && card.getHeight() > 0) move(seconds());
+            return true;
+        };
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            getViewTreeObserver().addOnPreDrawListener(first);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             if (place == null) return;
             float t = seconds(), left = BannerFit.TITLE_L * place[0] + place[1], right = BannerFit.TITLE_R * place[0] + place[1];
-            float d = Math.max(0.25f, Math.min(getWidth() / 832f, getHeight() / 468f));
-            for (int side = 0; side < 2; side++)
+            float d = Math.max(0.25f, Math.min(getWidth() / 832f, getHeight() / 468f)), shown = moved ? PageScene.shown(t) : 0;
+            for (int side = 0; side < 2 && shown < 1; side++)
                 for (int i = 0; i < SHEETS; i++) {
                     float[] s = sheet(side, i, getWidth(), getHeight(), left, right, d, t);
                     if (s == null) continue;
@@ -83,6 +112,7 @@ final class PageMotion {
                     paint.setColor(s[8] > 0 ? 0x70FFFFFF : 0x70BFE6F5);
                     canvas.drawPath(path, paint);
                 }
+            if (shown > 0) PageScene.draw(canvas, t, shown);
             postDelayed(next, EVERY_MS);
         }
 
@@ -95,6 +125,7 @@ final class PageMotion {
         @Override
         protected void onDetachedFromWindow() {
             removeCallbacks(next);
+            getViewTreeObserver().removeOnPreDrawListener(first);
             super.onDetachedFromWindow();
         }
     }
@@ -103,6 +134,7 @@ final class PageMotion {
     static final class Mark extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Rect at = new Rect();
+        private final int[] place = new int[2];
         private final RectF bar = new RectF();
         private final float d;
 
@@ -131,17 +163,19 @@ final class PageMotion {
             ViewGroup page = (ViewGroup) getParent();
             View v = page.findFocus();
             if (v == null || !v.isClickable() || !v.isShown() || v.getWidth() == 0) return;
-            at.set(0, 0, v.getWidth(), v.getHeight());
-            page.offsetDescendantRectToMyCoords(v, at);
+            v.getLocationInWindow(place);  // (offsetDescendantRectToMyCoords leaves out that the card is moved)
+            int x = place[0], y = place[1];
+            page.getLocationInWindow(place);
+            at.set(x - place[0], y - place[1], x - place[0] + v.getWidth(), y - place[1] + v.getHeight());
             float out = (5 + 1.5f * (float) Math.sin(seconds() * TURN / 1.6)) * d, l = at.left - out, t = at.top - out, r = at.right + out, b = at.bottom + out;
             float arm = Math.min(16 * d, Math.min(r - l, b - t) * 0.35f);
             for (int rim = 1; rim >= 0; rim--) {
                 float more = rim * 1.5f * d, thick = 3.5f * d + 2 * more, length = arm + 2 * more;
                 paint.setColor(rim == 1 ? 0xFF0B1A0B : 0xFFF0C850);
                 for (int i = 0; i < 4; i++) {
-                    float x = i % 2 == 1 ? r + more : l - more, y = i > 1 ? b + more : t - more, wx = i % 2 == 1 ? -1 : 1, wy = i > 1 ? -1 : 1;
-                    draw(canvas, x, y, x + wx * length, y + wy * thick, thick / 2);
-                    draw(canvas, x, y, x + wx * thick, y + wy * length, thick / 2);
+                    float cx = i % 2 == 1 ? r + more : l - more, cy = i > 1 ? b + more : t - more, wx = i % 2 == 1 ? -1 : 1, wy = i > 1 ? -1 : 1;
+                    draw(canvas, cx, cy, cx + wx * length, cy + wy * thick, thick / 2);
+                    draw(canvas, cx, cy, cx + wx * thick, cy + wy * length, thick / 2);
                 }
             }
             postInvalidateDelayed(EVERY_MS);

@@ -24,8 +24,8 @@
     <string name="crash_share">Отправить журнал</string>
     <string name="crash_github">Сообщить на GitHub</string>
     <string name="crash_subject">Журнал сбоя SuperPaperFlip</string>
-    <string name="setup_welcome">Выберите свою копию Super Paper Mario для Wii: образ диска (RVZ, WBFS, ISO и другие). SuperPaperFlip не содержит саму игру.</string>
-    <string name="setup_choose">Выбрать игру</string>
+    <string name="setup_welcome">Добро пожаловать!\n\nВ этом приложении нет файлов игры. Оно играет вашу собственную копию Super Paper Mario для Wii (версии США, Европы, Японии или Кореи).\n\nВыберите образ диска вашей игры (RVZ, WBFS, ISO и другие).\n\nЗатем приложение подготовит код игры для этого устройства. Это происходит один раз и занимает некоторое время, в зависимости от процессора устройства.</string>
+    <string name="setup_choose">Выбрать образ диска</string>
     <string name="game_wrong">Это не Super Paper Mario для Wii.</string>
     <string name="game_unreadable">Не удаётся прочитать игру из этого файла. Возможно, он повреждён, неполон или не является образом диска.</string>
     <string name="game_unknown">SuperPaperFlip не знает эту версию игры.</string>

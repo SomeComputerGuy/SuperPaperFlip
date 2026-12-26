@@ -356,6 +356,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- the pages: our banner, below its title a card with text, a progress bar and buttons
 
     private View screenRoot;
+    private PageMotion.Sheets screenSheets;
     private Rect bannerDialogBox;
 
     private View bannerScreen(LinearLayout content, LinearLayout footer) {
@@ -368,6 +369,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         banner.setScaleType(ImageView.ScaleType.MATRIX);
         root.addView(banner, new FrameLayout.LayoutParams(-1, -1));
         PageMotion.Sheets sheets = new PageMotion.Sheets(this, banner);
+        screenSheets = sheets;
         root.addView(sheets, new FrameLayout.LayoutParams(-1, -1));
         List<TextView> buttons = new ArrayList<>();
         for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, (TextView) content.getChildAt(i));
@@ -401,6 +403,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 sv.setFocusable(content.getHeight() > sv.getHeight());  // else the remote gets stuck on it
             }
         };
+        sheets.slot = slot;
+        sheets.card = card;
         root.addView(slot, new FrameLayout.LayoutParams(0, 0));
         PageMotion.Mark mark = new PageMotion.Mark(this);
         mark.setElevation(1);  // above the corner buttons, which come later
@@ -501,13 +505,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return BannerFit.cornerSize(AppDensity.side(this, m.widthPixels, m.heightPixels));
     }
 
-    private View corner(View screen, String letter, int label, Runnable tap, boolean left) {
+    private View corner(View screen, int art, int label, Runnable tap, boolean left) {
         int size = cornerSize();
         ImageView b = new ImageView(this);
-        b.setImageDrawable(new GameUi.Corner(letter));
-        b.setScaleType(ImageView.ScaleType.FIT_XY);
-        b.setFocusable(true);
-        b.setDefaultFocusHighlightEnabled(false);
+        GameUi.pictureButton(b, art);
         b.setContentDescription(getString(label));
         b.setOnClickListener(v -> tap.run());
         addCorner(screen, b, size, size, left);
@@ -521,24 +522,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return in;
         });
         ((FrameLayout) screen).addView(b, lp);
+        screenSheets.corners[left ? 0 : 1] = b;
     }
 
-    private TextView musicButton;
+    private GameUi.Speaker musicButton;
 
     /** The game's music on `page`, with its button; null: on none, it fades out. */
     private void setupMusic(View page) {
         musicButton = null;
         if (page != null && SetupMusic.there()) {
-            musicButton = new TextView(this);
-            GameUi.cornerButton(musicButton);
+            musicButton = new GameUi.Speaker(this);
             musicButton.setOnClickListener(v -> {
                 SetupMusic.tap(this);
                 musicShown();
             });
-            float wide = 0;
-            for (int state : new int[] {R.string.opt_on, R.string.opt_off})
-                wide = Math.max(wide, musicButton.getPaint().measureText(getString(R.string.setup_music, getString(state))));
-            addCorner(page, musicButton, (int) Math.ceil(wide) + GameUi.px(this, 30), cornerSize(), true);
+            addCorner(page, musicButton, cornerSize(), cornerSize(), true);
         }
         if (resumed || musicButton == null) setupMusicGoesOn();
         musicShown();
@@ -553,8 +551,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** ON: it can be heard */
     private void musicShown() {
         if (musicButton == null) return;
-        String now = getString(R.string.setup_music, getString(SetupMusic.playing() ? R.string.opt_on : R.string.opt_off));
-        if (!now.contentEquals(musicButton.getText())) musicButton.setText(now);
+        boolean on = SetupMusic.playing();
+        musicButton.show(on);
+        musicButton.setContentDescription(getString(R.string.setup_music, getString(on ? R.string.opt_on : R.string.opt_off)));
     }
 
     private void placeCorner(View v, FrameLayout.LayoutParams lp, WindowInsets in, boolean left) {
@@ -575,10 +574,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setupMusic(null);
         boolean picker = hasPicker();
         LinearLayout box = card();
-        TextView t = cardText(problem != null ? problem : getString(R.string.setup_welcome));
-        t.setTextSize(17);
-        box.addView(t);
         if (problem != null) {
+            TextView t = cardText(problem);
+            t.setTextSize(17);
+            box.addView(t);
             t.setTextColor(0xFFB3261E);
             t.setTypeface(t.getTypeface(), Typeface.BOLD);
         }
@@ -586,8 +585,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.addView(cardButton(R.string.setup_choose, v -> choose(), true));
         if (tv && picker) box.addView(cardButton(R.string.tv_import_button, v -> chooseFromImportDir(), false));
         View screen = bannerScreen(box, null);
-        if (tv || problem != null) corner(screen, "i", R.string.setup_details, () -> showSetupDetails(problem), true);
-        setContentView(corner(screen, "?", R.string.menu_about, this::showLicenses, false));
+        corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showSetupDetails(problem), true);
+        setContentView(corner(screen, R.drawable.setup_help, R.string.menu_about, this::showLicenses, false));
         keepScreenOn();
     }
 
@@ -630,7 +629,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         bar.setMax(10000);
         workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : null;
         View screen = bannerScreen(box, workFooter(bar, workCancel));
-        if (compile) corner(screen, "i", R.string.setup_details, () -> showInfo(getString(R.string.compile_info)), false);
+        if (compile) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.compile_info)), false);
         if (compile && WorkService.Work.stopping()) showStopping();
         setupMusic(screen);
         setContentView(screen);
@@ -675,7 +674,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.addView(cardButton(R.string.opt_quit, v -> finishAndRemoveTask(), false));
         box.addView(cardButton(R.string.setup_choose, v -> choose(), false));
         box.addView(cardButton(R.string.compile_continue, v -> checkAndStart(), true));
-        setContentView(corner(bannerScreen(box, null), "i", R.string.setup_details, () -> showInfo(getString(R.string.compile_info)), false));
+        setContentView(corner(bannerScreen(box, null), R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.compile_info)), false));
         keepScreenOn();
     }
 
@@ -713,8 +712,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         touch = new TouchView(this);
         all.addView(picture);
         all.addView(touch);
-        if (Native.gameShown()) getWindow().setBackgroundDrawableResource(android.R.color.black);
-        else showLoading(all);
+        if (Native.gameShown()) {
+            getWindow().setBackgroundDrawableResource(android.R.color.black);
+            PageScene.close();
+        } else showLoading(all);
         setContentView(all);
         hideSystemBars();
         motion = new Motion(this);
@@ -749,7 +750,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     return;
                 }
                 getWindow().setBackgroundDrawableResource(android.R.color.black);
-                page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> all.removeView(page.view));
+                page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {
+                    all.removeView(page.view);
+                    PageScene.close();
+                });
             }
         });
     }

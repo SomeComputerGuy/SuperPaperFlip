@@ -170,61 +170,42 @@ final class GameUi {
         b.setTextColor(new android.content.res.ColorStateList(STATES, new int[] {Color.WHITE, ON_ART, text}));
     }
 
-    /** A button with text in a corner of a page: it stays yellow while it is held down. */
-    static void cornerButton(TextView b) {
-        Context c = b.getContext();
-        artButton(b, false);
-        Plate held = new Plate(c, R.drawable.setup_btn_selected, 0);
-        held.setColorFilter(new android.graphics.LightingColorFilter(0xB4B4B4, 0));
-        StateListDrawable s = new StateListDrawable();
-        s.addState(STATES[0], held);
-        s.addState(STATES[1], new Plate(c, R.drawable.setup_btn_selected, 0));
-        s.addState(STATES[2], new Plate(c, R.drawable.setup_btn_normal, 0));
-        b.setBackground(s);
-        b.setTextColor(new android.content.res.ColorStateList(STATES, new int[] {ON_ART, ON_ART, Color.WHITE}));
+    /** The music's button: grey and with the game's red X while it is off. */
+    static final class Speaker extends android.widget.ImageView {
+        private static final float CROSS = 0.55f;
+        private final RectF at = new RectF();
+        private boolean on = true;
+
+        Speaker(Context c) {
+            super(c);
+            pictureButton(this, R.drawable.setup_music);
+        }
+
+        void show(boolean now) {
+            if (now == on) return;
+            on = now;
+            android.graphics.ColorMatrix grey = new android.graphics.ColorMatrix();
+            grey.setSaturation(0);
+            setColorFilter(on ? null : new android.graphics.ColorMatrixColorFilter(grey));
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (on) return;
+            at.set(getWidth() * (1 - CROSS), getHeight() * (1 - CROSS), getWidth(), getHeight());
+            if (!PageScene.cross(canvas, at)) postInvalidateDelayed(200);
+        }
     }
 
-    /** The round button in a corner of a page: a letter on a plate. */
-    static final class Corner extends Drawable {
-        private final String letter;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private boolean down, focused;
-
-        Corner(String letter) {
-            this.letter = letter;
-            paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            paint.setTextAlign(Paint.Align.CENTER);
-        }
-
-        @Override
-        public void draw(Canvas canvas) {
-            Rect b = getBounds();
-            paint.setColor(down ? 0xFF404A54 : focused ? 0xFFF0C850 : 0xFF5F6B76);
-            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), b.height() / 2f, paint);
-            paint.setColor(focused && !down ? ON_ART : Color.WHITE);
-            paint.setTextSize(b.height() * 0.6f);
-            canvas.drawText(letter, b.exactCenterX(), b.exactCenterY() - (paint.ascent() + paint.descent()) / 2, paint);
-        }
-
-        @Override public boolean isStateful() { return true; }
-
-        @Override
-        protected boolean onStateChange(int[] state) {
-            boolean d = false, f = false;
-            for (int s : state) {
-                d |= s == android.R.attr.state_pressed;
-                f |= s == android.R.attr.state_focused;
-            }
-            if (d == down && f == focused) return false;
-            down = d;
-            focused = f;
-            invalidateSelf();
-            return true;
-        }
-
-        @Override public void setAlpha(int alpha) {}
-        @Override public void setColorFilter(ColorFilter cf) {}
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    /** A button that is a picture; it is darker while it is held down. */
+    static void pictureButton(android.widget.ImageView b, int art) {
+        b.setImageResource(art);
+        b.setFocusable(true);
+        b.setDefaultFocusHighlightEnabled(false);
+        b.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+        b.setImageTintList(new android.content.res.ColorStateList(new int[][] {{android.R.attr.state_pressed}, {}}, new int[] {0xFF9A9A9A, 0xFFFFFFFF}));
     }
 
     static Drawable slot(Context c, int fill, int stroke) {

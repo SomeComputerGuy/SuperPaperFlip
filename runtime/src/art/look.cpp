@@ -259,6 +259,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc) {
     for (const auto& [to, name] : {std::pair<Picture&, std::string>{b->sky, "t_sora_02"}, {b->hills, "t_yama"}, {b->clouds, "t_kumo"}, {b->logo, logo}})
         if (!picture(packed_file(Bytes(title), "arc/timg/" + name + ".tpl"), 0, to)) return nullptr;
     b->logo = enlarged(b->logo, 3);  // it is small for a large screen
+    if (std::vector<uint8_t> icons; disc.file("wicon.tpl", icons) && picture(Bytes(icons), id[3] == 'P' ? 360 : id[3] == 'K' ? 363 : 347, b->cross)) b->cross = enlarged(b->cross, 4);
     return b;
 }
 
@@ -300,7 +301,7 @@ void Studio::work() {
         LOG("[setup] the title's pictures cannot be read");
         return;
     }
-    for (Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo}) number(*p);
+    for (Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross}) number(*p);
     std::unique_lock lock(mutex_);
     backdrop_ = b;
     using Clock = std::chrono::steady_clock;

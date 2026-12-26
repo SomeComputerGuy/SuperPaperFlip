@@ -37,7 +37,7 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
     std::string path = given.empty() ? options::word(kGame) : given;
     for (;;) {
         ui::SetupPage page;
-        page.words = text("setup_welcome");
+        page.info = text("setup_welcome");
         if (!path.empty()) {
             std::string why;
             if (auto opened = game::open(path, why)) {
@@ -47,7 +47,7 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
             page.words = path + "\n" + text(why);
             page.problem = true;
         }
-        if (places::from_hidden_copy()) page.info = text("portable_hidden");
+        if (places::from_hidden_copy()) page.info += "\n\n" + text("portable_hidden");
         page.buttons = {{text("menu_about"), Button::Normal}, {text("opt_quit"), Button::Normal}, {text("setup_choose"), Button::Main}};
         for (;;) {
             const int pressed = stage.ask(page);

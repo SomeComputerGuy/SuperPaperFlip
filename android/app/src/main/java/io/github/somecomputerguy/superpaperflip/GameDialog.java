@@ -330,10 +330,12 @@ final class GameDialog extends Dialog {
                 } else head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
                 if (info != null) {
                     android.widget.ImageView i = new android.widget.ImageView(c);
-                    i.setImageDrawable(new GameUi.Corner("i"));
-                    i.setFocusable(true);
+                    GameUi.pictureButton(i, R.drawable.setup_info);
+                    android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+                    ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    ring.setStroke(px(4), GameUi.YELLOW);
+                    i.setForeground(GameUi.states(new android.graphics.drawable.ColorDrawable(0), ring));
                     i.setContentDescription(c.getString(R.string.setup_details));
-                    i.setDefaultFocusHighlightEnabled(false);
                     i.setOnClickListener(v -> info.run());
                     LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(52), px(52));
                     ilp.leftMargin = px(16);

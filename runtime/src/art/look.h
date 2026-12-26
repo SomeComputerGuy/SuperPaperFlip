@@ -31,6 +31,7 @@ struct Walker {
 
 struct Backdrop {
     Picture sky, hills, clouds, logo;
+    Picture cross;  // the game's red X, over the music button when it is off; may be empty
 };
 
 std::string pack(const Walker& walker, uint64_t key);

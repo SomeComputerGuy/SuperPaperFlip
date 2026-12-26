@@ -24,8 +24,8 @@
     <string name="crash_share">Crashlog delen</string>
     <string name="crash_github">Melden op GitHub</string>
     <string name="crash_subject">SuperPaperFlip-crashlog</string>
-    <string name="setup_welcome">Kies je kopie van Super Paper Mario voor de Wii: een schijfkopie (RVZ, WBFS, ISO en andere). SuperPaperFlip bevat het spel niet.</string>
-    <string name="setup_choose">Kies het spel</string>
+    <string name="setup_welcome">Welkom!\n\nDeze app bevat geen spelbestanden. Hij speelt je eigen exemplaar van Super Paper Mario voor Wii (VS-, Europese, Japanse of Koreaanse versie).\n\nKies een schijfkopie van je spel (RVZ, WBFS, ISO en andere).\n\nDe app bereidt dan de spelcode voor dit apparaat voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor van het apparaat.</string>
+    <string name="setup_choose">Kies je schijfkopie</string>
     <string name="game_wrong">Dit is niet Super Paper Mario voor de Wii.</string>
     <string name="game_unreadable">Het spel kan niet uit dit bestand worden gelezen. Misschien is het beschadigd of onvolledig, of geen schijfkopie.</string>
     <string name="game_unknown">SuperPaperFlip kent deze versie van het spel niet.</string>

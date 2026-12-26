@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "../art/scene.h"
 #include "../audio_out.h"
 #include "../build_info.h"
 #include "../crash_info.h"
@@ -47,6 +48,23 @@ std::shared_ptr<disc::Partition> g_disc;  // the same copy, for the thread that 
 std::shared_ptr<disc::Partition> song_disc() {
     const std::scoped_lock lock(g_disc_mutex);
     return g_disc;
+}
+
+// the picture behind the pages; only the app's main thread uses it
+struct {
+    std::shared_ptr<disc::Partition> disc;
+    std::unique_ptr<art::Scene> scene;
+    std::vector<art::Sprite> sprites;  // of the last drawScene()
+    int number = 0;
+} g_page;
+
+// width, height, then the points as Android's colours
+jintArray points(JNIEnv* env, const art::Picture& p) {
+    std::vector<jint> all{p.w, p.h};
+    for (const uint32_t v : p.pixels) all.push_back((jint)((v & 0xFF00FF00) | (v & 0xFF) << 16 | (v >> 16 & 0xFF)));
+    jintArray r = env->NewIntArray((jsize)all.size());
+    if (r) env->SetIntArrayRegion(r, 0, (jsize)all.size(), all.data());
+    return r;
 }
 
 }  // namespace
@@ -129,6 +147,52 @@ JNI_FN(jint, readSong)(JNIEnv* env, jclass, jlong song, jshortArray pairs) {
     return n;
 }
 JNI_FN(void, closeSong)(JNIEnv*, jclass, jlong song) { delete (setup_songs::Song*)song; }
+
+// ---- the pages' picture (art/scene.h)
+
+// Its number, another one for every game that is opened; 0: there is none, or not yet.
+JNI_FN(jint, scene)(JNIEnv*, jclass) {
+    if (std::shared_ptr<disc::Partition> disc = song_disc(); disc != g_page.disc) {
+        g_page.sprites.clear();
+        g_page.scene = disc ? std::make_unique<art::Scene>(std::make_unique<art::Studio>(disc, config::cache_dir + "/pages")) : nullptr;
+        g_page.disc = std::move(disc);
+        g_page.number++;
+    }
+    return g_page.scene && g_page.scene->ready() ? g_page.number : 0;
+}
+// `corners`: x, y, width, height of the button at the left, then at the right. Returns where the card's top belongs.
+JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray corners, jfloat cardWide, jfloat cardTall) {
+    jfloat c[8];
+    env->GetFloatArrayRegion(corners, 0, 8, c);
+    g_page.scene->place(w, h, {c[0], c[1], c[2], c[3]}, {c[4], c[5], c[6], c[7]}, cardWide, cardTall);
+    return g_page.scene->card_top();
+}
+// Eight numbers for each sprite: its picture, the x and y of its middle, width, height, degrees, alpha, 1 if mirrored. Returns how many sprites.
+JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jfloat seconds, jfloatArray to) {
+    g_page.scene->draw(seconds, g_page.sprites);
+    const int n = std::min((int)g_page.sprites.size(), env->GetArrayLength(to) / 8);
+    for (int i = 0; i < n; i++) {
+        const art::Sprite& s = g_page.sprites[(size_t)i];
+        const jfloat of[] = {(float)s.picture->id, s.x, s.y, s.w, s.h, s.degrees, s.alpha, s.mirrored ? 1.0f : 0.0f};
+        env->SetFloatArrayRegion(to, i * 8, 8, of);
+    }
+    return n;
+}
+// the picture of a sprite of the last drawScene(), or -1: the red X (its width is 0 if there is none)
+JNI_FN(jintArray, scenePicture)(JNIEnv* env, jclass, jint sprite) {
+    return points(env, sprite < 0 ? g_page.scene->cross() : *g_page.sprites[(size_t)sprite].picture);
+}
+// the pictures that are not needed any more
+JNI_FN(jintArray, sceneGone)(JNIEnv* env, jclass) {
+    const std::vector<int> gone = g_page.scene->gone();
+    jintArray r = env->NewIntArray((jsize)gone.size());
+    if (r) env->SetIntArrayRegion(r, 0, (jsize)gone.size(), gone.data());
+    return r;
+}
+JNI_FN(void, closeScene)(JNIEnv*, jclass) {
+    g_page.sprites.clear();
+    g_page.scene = nullptr;
+}
 
 // ---- the running game
 

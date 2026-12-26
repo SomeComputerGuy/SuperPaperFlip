@@ -24,8 +24,8 @@
     <string name="crash_share">クラッシュログを送る</string>
     <string name="crash_github">GitHubで報告</string>
     <string name="crash_subject">SuperPaperFlip クラッシュログ</string>
-    <string name="setup_welcome">Wii用「スーパーペーパーマリオ」のディスクイメージ（RVZ、WBFS、ISOなど）を選んでください。SuperPaperFlipにゲームは含まれていません。</string>
-    <string name="setup_choose">ゲームを選ぶ</string>
+    <string name="setup_welcome">ようこそ！\n\nこのアプリにゲームファイルは入っていません。お持ちのWii用ソフト「スーパーペーパーマリオ」（日本・アメリカ・ヨーロッパ・韓国のいずれか）で遊べます。\n\nゲームのディスクイメージ（RVZ、WBFS、ISOなど）を選んでください。\n\nこの端末向けにゲームコードを準備します。最初の一度だけで、端末の性能により時間がかかります。</string>
+    <string name="setup_choose">ディスクイメージを選ぶ</string>
     <string name="game_wrong">これはWii用「スーパーペーパーマリオ」ではありません。</string>
     <string name="game_unreadable">このファイルからゲームを読み込めません。壊れているか、不完全か、ディスクイメージではない可能性があります。</string>
     <string name="game_unknown">SuperPaperFlipはこのバージョンのゲームに対応していません。</string>

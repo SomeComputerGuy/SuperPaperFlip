@@ -16,7 +16,7 @@ extern const UiAsset ui_assets[];
 namespace ui {
 namespace {
 
-ImagePtr png(std::string_view file, Rect* content, Rect* stretch) {
+ImagePtr png(std::string_view file, Rect* content, Rect* stretch, bool grey = false) {
     SDL_Surface* loaded = SDL_LoadPNG_IO(SDL_IOFromConstMem(file.data(), file.size()), true);
     SDL_Surface* s = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32) : nullptr;
     SDL_DestroySurface(loaded);
@@ -25,6 +25,7 @@ ImagePtr png(std::string_view file, Rect* content, Rect* stretch) {
     const auto* px = (const uint8_t*)s->pixels;
     std::vector<uint8_t> rgba((size_t)w * h * 4);
     for (int y = 0; y < h; y++) memcpy(&rgba[(size_t)y * w * 4], px + (size_t)(y + cut) * s->pitch + cut * 4, (size_t)w * 4);
+    for (size_t i = 0; grey && i < rgba.size(); i += 4) rgba[i] = rgba[i + 1] = rgba[i + 2] = (uint8_t)((rgba[i] * 54 + rgba[i + 1] * 183 + rgba[i + 2] * 19) >> 8);
     if (content) {
         const auto marked = [&](int x, int y) {
             const uint8_t* p = px + (size_t)y * s->pitch + x * 4;
@@ -61,6 +62,13 @@ ImagePtr picture(const std::string& name) {
     if (it != kept.end()) return it->second;
     const std::string_view file = asset(name);
     return kept[name] = file.empty() ? nullptr : png(file, nullptr, nullptr);
+}
+
+ImagePtr grey_picture(const std::string& name) {
+    static std::map<std::string, ImagePtr> kept;
+    const auto [it, first] = kept.try_emplace(name);
+    if (const std::string_view file = asset(name); first && !file.empty()) it->second = png(file, nullptr, nullptr, true);
+    return it->second;
 }
 
 NinePatch nine_patch(const std::string& name) {
