@@ -52,6 +52,7 @@ namespace {
     fputs("headless <disc folder or image> <map> [options]\n"
           "  --code <folder>            compiled code, made there if it is missing (default: interpreted)\n"
           "  --interpret                interprets all the same; with the functions that runs with that code found missing\n"
+          "  --changed                  the program with our changes, as the app runs it (natives.h)\n"
           "  --fields <n>               stops after n television fields (default 2000)\n"
           "  --rate <n>                 60 or 120 of them in a second\n"
           "  --log <file>               everything that happens, with its time\n"
@@ -298,7 +299,7 @@ void mark_functions(const recomp::Program& program) {
 int run(int argc, char** argv) {
     if (argc < 3) usage();
     std::string code, error, folder = argv[1];
-    bool interpret = false;
+    bool interpret = false, changed = false;
     std::vector<Watched> watched;
     wii::Bytes text;
     console::Start start{};
@@ -307,6 +308,7 @@ int run(int argc, char** argv) {
         const auto next = [&] { return ++i < argc ? argv[i] : (usage(), nullptr); };
         if (option == "--code") code = next();
         else if (option == "--interpret") interpret = true;
+        else if (option == "--changed") changed = true;
         else if (option == "--fields") g_last_field = (uint32_t)atoi(next());
         else if (option == "--rate") start.pictures = (uint32_t)atoi(next());
         else if (option == "--log") { if (!(g_log = fopen(next(), "w"))) usage(); }
@@ -350,6 +352,8 @@ int run(int argc, char** argv) {
         !wii::link_module(unpacked, guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module, error) || !console::read_map({map.begin(), map.end()}, names, error))
         fatal("%s", error.c_str());
     const std::string id = program.sha256;
+    const recomp::CodePatch changes = changed ? console::changes(names) : recomp::CodePatch();
+    if (changed) recomp::set_code_patch(&changes), program.change(changes);
     recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names)};
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);

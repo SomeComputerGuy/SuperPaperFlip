@@ -6,6 +6,7 @@ AlarmQueue data 8056DB30
 Reschedule data 8056DBA8
 RunQueueHint data 8056DBAC
 RunQueueBits data 8056DBB0
+seq_logoMain func 8017851C
 __assert2 func 8019B6C8
 OSPanic func 8019D5B0
 DecrementerExceptionCallback func 8026CD44

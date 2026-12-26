@@ -82,11 +82,17 @@ public:
 
 private:
     bool load(const std::string& path, std::string& error, std::string& why) {
+        recomp::set_code_patch(nullptr);  // that of a copy opened before
+        program_.patch = nullptr;
         wii::Bytes main, packed, module;
         if (!disc_->file("/main.dol", main) || !disc_->file("rel/relF.bin", packed)) return error = "it has no program", why = "game_wrong", false;
         if (!wii::load_program(main, packed, program_, error) || !wii::unpack_lz(packed, module, error) ||
             !wii::link_module(std::move(module), guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module_, error)) return false;
         if (!console::map_of(program_.sha256, map_)) return error = "unknown program " + program_.sha256, why = "game_unknown", false;
+        static recomp::CodePatch changes;
+        changes = console::changes(map_);
+        recomp::set_code_patch(&changes);
+        program_.change(changes);
         source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
         source_.load = [main = std::move(main), packed = std::move(packed)](recomp::Program& p, std::string& err) { return wii::load_program(main, packed, p, err) && p.discover(err); };
         return true;

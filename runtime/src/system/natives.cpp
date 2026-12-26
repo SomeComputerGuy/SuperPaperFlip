@@ -129,6 +129,23 @@ std::vector<recomp::Native> find_natives(const Map& map) {
     return found;
 }
 
+recomp::CodePatch changes(const Map& map) {
+    recomp::CodePatch patch;
+    const auto screens = map.find("seq_logoMain");
+    if (screens == map.end()) return patch;
+    // Step 0 fades the first screen in: now it makes the picture black at once. Step 2 lets the game load its common files
+    // and shows the screen until a button is pressed: now it goes on to step 9 without waiting. That one waits until the
+    // files are there, and then looks for the save file.
+    const auto write = [&](uint32_t at, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3) { patch.writes.push_back({screens->second + at, {b0, b1, b2, b3}}); };
+    write(0x108, 0x38, 0x60, 0, 18);  // li r3, 18: the fade of step 8, to black
+    write(0x110, 0x38, 0x80, 0, 1);   // li r4, 1: ms
+    write(0x1B8, 0x38, 0xC0, 0, 0);   // li r6, 0: ms until a button counts
+    write(0x1E8, 0x60, 0, 0, 0);      // nop: as if one was pressed
+    write(0x1F0, 0x38, 0x03, 0, 7);   // addi r0, r3, 7: the next step
+    patch.key = "start-up screens 1";
+    return patch;
+}
+
 void set_module(wii::Module module) { g_module = std::move(module); }
 
 }  // namespace console

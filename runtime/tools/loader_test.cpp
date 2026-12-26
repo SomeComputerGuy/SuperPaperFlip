@@ -160,6 +160,10 @@ void module_tests() {
     recomp::Program p;
     check("main program and module become one program", wii::load_program(kMain, packed, p, err) && p.areas.size() == 2 && p.sections.size() == 4);
     check("code is found by address", p.entry == kText && p.word(kText + 4) == kBlr && p.word(kBase + 0x8C) == kBlr && p.inText(kBase + 0x9C) && !p.inText(kBase + 0xA0) && !p.inText(kData));
+    recomp::CodePatch patch;
+    patch.writes = {{kText + 5, {0x11, 0x22}}, {kBase + 0x8C, {0x60, 0, 0, 0}}};
+    p.change(patch);
+    check("a change is in the code and in the bytes", p.word(kText + 4) == ((kBlr & 0xFF0000FF) | 0x112200) && p.word(kBase + 0x8C) == 0x60000000 && p.sections[0].bytes[kText + 5 - p.sections[0].addr] == 0x11);
     Bytes overlapping = file, odd = kMain;
     put32(overlapping, get32(file, 0x10) + 16, 0x9C);
     recomp::Program first, second;

@@ -18,6 +18,20 @@ void Program::add(Section s) {
     sections.insert(std::upper_bound(sections.begin(), sections.end(), s.addr, [](uint32_t a, const Section& b) { return a < b.addr; }), std::move(s));
 }
 
+void Program::change(const CodePatch& p) {
+    for (const CodePatch::Write& w : p.writes) {
+        for (Section& s : sections)
+            if (w.addr >= s.addr && w.addr + w.bytes.size() <= s.end()) std::copy(w.bytes.begin(), w.bytes.end(), s.bytes.begin() + (w.addr - s.addr));
+        for (Area& x : areas)
+            for (size_t i = 0; i < w.bytes.size(); i++)
+                if (const uint32_t a = w.addr + (uint32_t)i; a >= x.lo && a < x.hi) {
+                    const uint32_t shift = 24 - 8 * (a & 3);
+                    uint32_t& word = x.words[(a - x.lo) >> 2];
+                    word = (word & ~(0xFFu << shift)) | (uint32_t)w.bytes[i] << shift;
+                }
+    }
+}
+
 uint32_t Program::funcOf(uint32_t a) const {
     auto it = std::upper_bound(entries.begin(), entries.end(), a);
     return it == entries.begin() ? 0 : *(it - 1);

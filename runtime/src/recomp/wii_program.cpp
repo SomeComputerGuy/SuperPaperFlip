@@ -174,6 +174,7 @@ bool load_program(const Bytes& dol, const Bytes& packedModule, recomp::Program& 
     uint8_t sum[32];
     sha.final(sum);
     p.sha256 = hex(sum, 32);
+    if (p.patch) p.change(*p.patch);
     err.clear();
     return true;
 }

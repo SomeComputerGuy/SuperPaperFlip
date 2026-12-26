@@ -56,6 +56,7 @@ struct Program {
     };
     std::vector<Area> areas;  // the sections with code
     void add(Section section);  // may not overlap another one
+    void change(const CodePatch& patch);  // its writes, each inside one section
     std::vector<uint32_t> codePointers;       // code addresses that relocations put into the program
     std::map<uint32_t, uint32_t> functionIndex;  // the program's own list of functions: start -> end
     uint32_t caveLo = 0, caveHi = 0;  // code cave (CodePatch), empty without one
