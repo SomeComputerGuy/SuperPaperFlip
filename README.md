@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.jpg" alt="Super Paper Flip" width="760"></p>
+
 # SuperPaperFlip
 
 Super Paper Mario, from your own disc, as a native game for Android, Windows, Linux and Mac.
