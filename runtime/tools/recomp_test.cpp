@@ -3,6 +3,7 @@
 #endif
 
 #include <fcntl.h>
+#include <signal.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -86,6 +87,7 @@ bool Code::fill(recomp::Program& p, std::string& err) {
         p.entries.push_back(to);
     }
     p.entry = kText;
+    p.sha256 = "test";
     recomp::Section text{kText, true, {}};
     for (uint32_t w : words_)
         for (int shift : {24, 16, 8, 0}) text.bytes.push_back((uint8_t)(w >> shift));
@@ -160,7 +162,9 @@ bool test_program(recomp::Program& p, std::string& err) {
 
     c.label("faulter");
     c.enter();
-    c.d(36, 3, 0, 0x100);
+    c.load(4, kData);
+    c.d(32, 4, 4, 60);
+    c.d(36, 3, 4, 0);
     c.branch("fib", true);
     c.leave();
     return c.fill(p, err);
@@ -169,13 +173,10 @@ bool test_program(recomp::Program& p, std::string& err) {
 const recomp::Source kSource{"test", "test program 1", test_program};
 
 uint32_t read32(uint32_t at) {
-    uint32_t v;
-    memcpy(&v, PPC_MEM_BASE + at, 4);
-    return __builtin_bswap32(v);
+    return __builtin_bswap32(*(const volatile uint32_t*)(PPC_MEM_BASE + at));  // volatile: memory has two addresses
 }
 void write32(uint32_t at, uint32_t v) {
-    v = __builtin_bswap32(v);
-    memcpy(PPC_MEM_BASE + at, &v, 4);
+    *(volatile uint32_t*)(PPC_MEM_BASE + at) = __builtin_bswap32(v);
 }
 
 void call(uint32_t mode, bool preempt) {
@@ -191,15 +192,13 @@ void call(uint32_t mode, bool preempt) {
 }
 
 bool start(const std::string& folder) {
-    if (!platform::map_fixed(PPC_MEM_BASE, 0x100000000ull)) return false;
-    platform::no_access(PPC_MEM_BASE, 0x10000);
+    if (!mem::init()) return false;
     std::string error;
     if (!recomp::load_game_code(kSource, folder + "/code", error)) {
         printf("%s\n", error.c_str());
         return false;
     }
-    g_ppc_text_table = (PpcFunc*)calloc(guestmap::kTextSize / 4, sizeof(PpcFunc));
-    for (unsigned i = 0; i < g_recomp_func_count; i++) g_ppc_text_table[(g_recomp_funcs[i].addr - guestmap::kTextBase) / 4] = g_recomp_funcs[i].fn;
+    mem::index_functions();
     crash_info::index_functions();
     return true;
 }
@@ -209,14 +208,23 @@ struct Counted {
     ~Counted() { n++; }
 };
 
-#ifdef _WIN32
-void fault(int signal, void* address, uintptr_t) {
-    fprintf(stderr, "fault %d at %llx\n", signal, (unsigned long long)((uintptr_t)address - (uintptr_t)PPC_MEM_BASE));
+void fault(int, void* address, uintptr_t) {
+    uint32_t ea;
+    if (mem::guest_address(address, ea)) fprintf(stderr, "fault at %08X\n", ea);
     platform::print_backtrace(-1);
 }
 
-std::string output_of(const std::string& command) {
-    std::string out;
+#ifndef _WIN32
+FILE* _popen(const char* command, const char* mode) { return popen(command, mode); }
+void _pclose(FILE* p) { pclose(p); }
+#endif
+
+// what this program prints when the game code writes to `at`
+std::string output_of_fault(const std::string& self, const std::string& folder, uint32_t at) {
+    std::string out, command = "\"" + self + "\" --fault \"" + folder + "\" " + std::to_string(at) + " 2>&1";
+#ifdef _WIN32
+    command = "\"" + command + "\"";
+#endif
     if (FILE* p = _popen(command.c_str(), "r")) {
         char buf[512];
         while (fgets(buf, sizeof buf, p)) out += buf;
@@ -225,6 +233,7 @@ std::string output_of(const std::string& command) {
     return out;
 }
 
+#ifdef _WIN32
 std::string read_text(const std::string& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
@@ -271,29 +280,26 @@ void file_tests(const std::string& folder) {
     close(fd);
 }
 
-void memory_tests() {
-    constexpr size_t kChunk = 64 << 10, kSize = 640 << 20;
-    uint8_t* const memory = PPC_MEM_BASE + 0x40000000;
-    for (size_t at = 0; at < kSize; at += 1 << 20) memory[at] = 1;
-    const auto count = [&] {
-        size_t n = 0;
-        for (size_t at = 0; at < kSize + (16 << 20); at += kChunk) n += platform::ever_touched(memory + at, kChunk);
-        return n;
-    };
-    const ULONGLONG start = GetTickCount64();
-    const size_t n = count();
-    printf("       %zu parts of the memory looked at in %llu ms\n", n, GetTickCount64() - start);
-    check("used memory is found", n == kSize / kChunk);
-    platform::give_back(memory + 5 * kChunk, kChunk);
-    check("memory given back is not used", count() == n - 1 && !platform::ever_touched(memory + 5 * kChunk, kChunk) && platform::ever_touched(memory + 6 * kChunk, kChunk));
-    platform::touch(memory + 4 * kChunk, 4 * kChunk);
-    check("and is there again when needed", count() == n && memory[5 * kChunk] == 0 && memory[0] == 1);
-    platform::give_back(memory, kSize);
-}
-
 #endif
 
-int tests([[maybe_unused]] const char* self, const std::string& folder) {
+void memory_tests() {
+    using namespace guestmap;
+    bool same = true;
+    uint32_t n = 0;
+    const uint32_t places[] = {kTextBase, kModuleBase - 4, kModuleBase, kModBase, kModBase + kModSize - 4, kMem2Base, kMem2Base + kMem2Size - 4};
+    for (uint32_t at : places) write32(at, ++n), same &= read32(at + kUncached) == n;
+    n = 0;
+    for (uint32_t at : places) same &= read32(at) == ++n;
+    for (uint32_t at : places) write32(at + kUncached, ++n), same &= read32(at) == n;
+    check("memory is the same at its cached and uncached addresses", same);
+    write32(kLockedCache + kLockedCacheSize - 4, 5);
+    check("locked cache", read32(kLockedCache) == 0 && read32(kLockedCache + kLockedCacheSize - 4) == 5);
+    bool found = true;
+    for (unsigned i = 0; i < g_recomp_func_count; i++) found &= g_ppc_text_table[(g_recomp_funcs[i].addr - kTextBase) / 4] == g_recomp_funcs[i].fn;
+    check("functions are found by address", found && !g_ppc_text_table[0] && !g_ppc_text_table[kTextSize / 4 - 1]);
+}
+
+int tests(const char* self, const std::string& folder) {
     uint8_t sum[32];
     shasum::Sha256 sha;
     sha.update("abc", 3);
@@ -328,9 +334,7 @@ int tests([[maybe_unused]] const char* self, const std::string& folder) {
         check("packed numbers", read32(kData + 40) >> 16 == 0x0507);
     }
     check("the way through the entry check", g_entries > 1000);
-#ifdef _WIN32
     memory_tests();
-#endif
     int passed = 0;
     std::string caught;
     try {
@@ -340,22 +344,27 @@ int tests([[maybe_unused]] const char* self, const std::string& folder) {
         caught = e.what();
     }
     check("exception through the code", caught == "thrown" && passed == 1);
+    // beside the memory, the hardware registers and both ends of the address space
+    for (const uint32_t at : {0u, 0x7FFFFFFCu, 0x82000000u, 0x94000000u, 0xC2000000u, 0xCC000000u, 0xCD000000u, 0xCD800000u, 0xE0004000u, 0xFFFFFFFCu}) {
+        char text[64];
+        snprintf(text, sizeof text, "fault at %08X\n", at);
+        const std::string report = output_of_fault(self, folder, at);
+        check(("access to " + std::string(text + 9, 8) + " is reported").c_str(), report.find(text) != std::string::npos);
+        if (at != 0xCC000000) continue;
 #ifdef _WIN32
-    const std::string report = output_of("\"\"" + std::string(self) + "\" --fault \"" + folder + "\" 2>&1\"");
-    printf("%s", report.c_str());
-    char frame[64];
-    snprintf(frame, sizeof frame, "game function %08X", kText);
-    const size_t at = report.find(frame);
-    check("access to a guard page is reported", report.find("fault 11 at 100\n") != std::string::npos);
-    check("backtrace through the code", at != std::string::npos && report.find("recomp_test.exe+", at) != std::string::npos);
+        printf("%s", report.c_str());
+        char frame[64];
+        snprintf(frame, sizeof frame, "game function %08X", kText);
+        const size_t entry = report.find(frame);
+        check("backtrace through the code", entry != std::string::npos && report.find("recomp_test.exe+", entry) != std::string::npos);
 #endif
+    }
     return g_failed ? 1 : 0;
 }
 
 }
 
 extern "C" {
-PpcFunc* g_ppc_text_table = nullptr;
 void hle_unimplemented(Cpu*, const char* library, const char* name) { throw std::runtime_error(std::string(library) + " " + name); }
 void ppc_dispatch(Cpu*) { throw std::runtime_error("ppc_dispatch"); }
 void ppc_unimplemented(Cpu*, uint32_t, uint32_t) { throw std::runtime_error("ppc_unimplemented"); }
@@ -374,12 +383,22 @@ void imp_test_TestThrow(Cpu*) { throw std::runtime_error("thrown"); }
 int main(int argc, char** argv) {
 #ifdef _WIN32
     if (argc == 6 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(kSource, argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
-    if (argc == 3 && !strcmp(argv[1], "--fault")) {
+#endif
+    if (argc == 4 && !strcmp(argv[1], "--fault")) {
+#ifdef _WIN32
         platform::on_fault(fault);
-        if (start(argv[2])) call(2, false);
+#else
+        struct sigaction action {};
+        action.sa_flags = SA_SIGINFO;
+        action.sa_sigaction = [](int, siginfo_t* info, void*) {
+            fault(0, info->si_addr, 0);
+            _exit(1);
+        };
+        for (int s : {SIGSEGV, SIGBUS}) sigaction(s, &action, nullptr);
+#endif
+        if (start(argv[2])) write32(kData + 60, (uint32_t)strtoul(argv[3], nullptr, 10)), call(2, false);
         return 0;
     }
-#endif
     if (argc != 2) {
         fprintf(stderr, "usage: recomp_test NEW_FOLDER\n");
         return 2;

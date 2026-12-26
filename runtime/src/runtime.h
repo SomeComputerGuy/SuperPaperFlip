@@ -9,7 +9,9 @@
 
 // ---- guest memory: the 4 GiB address space of the console, at PPC_MEM_BASE (ppc.h) ----
 namespace mem {
-void init();
+bool init();             // false: the address range is taken
+void index_functions();  // the loaded game code into g_ppc_text_table
+bool guest_address(const void* host, uint32_t& ea);  // false: not in the guest's address space
 inline uint8_t* ptr(uint32_t ea) { return PPC_MEM_BASE + ea; }
 }  // namespace mem
 

@@ -12,4 +12,9 @@ constexpr uint32_t kMem1Size = 0x01800000;
 constexpr uint32_t kModuleBase = 0x81800000, kModuleSize = 0x00400000;
 constexpr uint32_t kModBase = 0x81C00000, kModSize = 0x00400000;
 
+// the rest of the memory. The range above and MEM2 can also be used at their uncached addresses.
+constexpr uint32_t kMem2Base = 0x90000000, kMem2Size = 0x04000000;
+constexpr uint32_t kUncached = 0x40000000;  // added to an address
+constexpr uint32_t kLockedCache = 0xE0000000, kLockedCacheSize = 0x4000;
+
 }  // namespace guestmap

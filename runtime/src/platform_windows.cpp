@@ -81,33 +81,6 @@ DWORD until_free(bool denied_too, Try attempt) {
 
 uint64_t ticks(FILETIME t) { return (uint64_t)t.dwHighDateTime << 32 | t.dwLowDateTime; }
 
-constexpr size_t kPage = 4096, kStep = 1 << 20;
-std::atomic<uintptr_t> g_window{0}, g_window_end{0};
-std::pair<uintptr_t, uintptr_t> g_guards[4];
-std::atomic<int> g_guard_count{0};
-
-bool commit(uintptr_t at) {
-    const uintptr_t from = g_window, to = g_window_end;
-    if (at < from || at >= to) return false;
-    uintptr_t lo = std::max(at & ~(kStep - 1), from), hi = std::min((at & ~(kStep - 1)) + kStep, to);
-    for (int i = 0; i < g_guard_count; i++) {
-        const auto [a, b] = g_guards[i];
-        if (at >= a && at < b) return false;
-        if (b <= at) lo = std::max(lo, b);
-        if (a > at) hi = std::min(hi, a);
-    }
-    return VirtualAlloc((void*)lo, hi - lo, MEM_COMMIT, PAGE_READWRITE) != nullptr;
-}
-
-LONG CALLBACK first_touch(EXCEPTION_POINTERS* e) {
-    const EXCEPTION_RECORD& r = *e->ExceptionRecord;
-    if (r.ExceptionCode != EXCEPTION_ACCESS_VIOLATION || r.NumberParameters < 2 || r.ExceptionInformation[0] > 1) return EXCEPTION_CONTINUE_SEARCH;
-    const DWORD last = GetLastError();
-    const bool done = commit(r.ExceptionInformation[1]);
-    SetLastError(last);
-    return done ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
-}
-
 }  // namespace
 
 int setenv(const char* name, const char* value, int overwrite) {
@@ -159,7 +132,6 @@ void sync() {
 }
 
 ssize_t pread(int fd, void* out, size_t n, off_t at) {
-    platform::touch(out, n);
     OVERLAPPED o{};
     o.Offset = (DWORD)at;
     o.OffsetHigh = (DWORD)((uint64_t)at >> 32);
@@ -169,7 +141,6 @@ ssize_t pread(int fd, void* out, size_t n, off_t at) {
 }
 
 ssize_t pwrite(int fd, const void* in, size_t n, off_t at) {
-    platform::touch(in, n);
     OVERLAPPED o{};
     o.Offset = (DWORD)at;
     o.OffsetHigh = (DWORD)((uint64_t)at >> 32);
@@ -468,67 +439,22 @@ uint64_t thread_cpu_us(pthread_t t) {
 
 void trim_heap() {}
 
-bool map_fixed(void* addr, size_t size) {
-    if (g_window || VirtualAlloc(addr, size, MEM_RESERVE, PAGE_READWRITE) != addr) return false;
-    g_window_end = (uintptr_t)addr + size;
-    g_window = (uintptr_t)addr;
-    return AddVectoredExceptionHandler(1, first_touch) != nullptr;
+// parts of a reserved range can be replaced by memory (Windows 10 1803 and later)
+bool reserve(void* addr, size_t size) {
+    static const auto allocate = (decltype(&VirtualAlloc2))GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "VirtualAlloc2");
+    return allocate && allocate(GetCurrentProcess(), addr, size, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0) == addr;
 }
 
-bool guard(void* addr, size_t size) {
-    const uintptr_t a = (uintptr_t)addr;
-    if (a < g_window || a >= g_window_end) return VirtualAlloc(addr, size, MEM_RESERVE, PAGE_NOACCESS) == addr;
-    const int n = g_guard_count;
-    if (n == 4) return false;
-    g_guards[n] = {a, a + size};
-    g_guard_count = n + 1;
-    return true;
-}
-
-namespace {
-std::mutex g_touched_m;
-uintptr_t g_touched = 0, g_touched_end = 0;
-
-bool touched(uintptr_t at, uintptr_t& end) {
-    std::lock_guard<std::mutex> lk(g_touched_m);
-    if (at < g_touched || at >= g_touched_end) {
-        MEMORY_BASIC_INFORMATION info;
-        if (!VirtualQuery((void*)at, &info, sizeof info)) return end = UINTPTR_MAX, true;
-        end = (uintptr_t)info.BaseAddress + info.RegionSize;
-        if (info.State != MEM_COMMIT) return false;
-        g_touched = at;
-        g_touched_end = end;
-    }
-    end = g_touched_end;
-    return true;
-}
-}  // namespace
-
-void touch(const void* addr, size_t size) {
-    const uintptr_t from = (uintptr_t)addr;
-    if (from < g_window || from >= g_window_end) return;
-    for (uintptr_t at = from, end; at < from + size;) {
-        if (touched(at, end)) {
-            at = end;
-            continue;
-        }
-        if (!commit(at)) return;
-        at = (at & ~(kStep - 1)) + kStep;
-    }
-}
-
-bool ever_touched(const void* addr, size_t size) {
-    uintptr_t end;
-    return touched((uintptr_t)addr, end) || end < (uintptr_t)addr + size;
-}
-
-void no_access(void* addr, size_t size) { guard(addr, size); }
-
-void give_back(void* addr, size_t size) {
-    std::lock_guard<std::mutex> lk(g_touched_m);
-    const uintptr_t from = (uintptr_t)addr;
-    if (from < g_touched_end && from + size > g_touched) g_touched = std::min(from + size, g_touched_end);
-    VirtualFree(addr, size, MEM_DECOMMIT);
+bool map_memory(void* addr, void* mirror, size_t size) {
+    static const auto map = (decltype(&MapViewOfFile3))GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "MapViewOfFile3");
+    const HANDLE pages = map ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD)size, nullptr) : nullptr;
+    if (!pages) return false;
+    const auto put = [&](void* at) {
+        return VirtualFree(at, size, MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER) && map(pages, GetCurrentProcess(), at, 0, size, MEM_REPLACE_PLACEHOLDER, PAGE_READWRITE, nullptr, 0) == at;
+    };
+    const bool done = put(addr) && (!mirror || put(mirror));
+    CloseHandle(pages);
+    return done;
 }
 
 void log_line(const char* line) {

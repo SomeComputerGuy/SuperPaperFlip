@@ -343,43 +343,38 @@ uint64_t thread_cpu_us(pthread_t t) {
 #endif
 }
 
-bool map_fixed(void* addr, size_t size) {
+bool reserve(void* addr, size_t size) {
 #ifdef __APPLE__
     mach_vm_address_t a = (mach_vm_address_t)addr;
-    return mach_vm_allocate(mach_task_self(), &a, size, VM_FLAGS_FIXED) == KERN_SUCCESS;
+    return mach_vm_allocate(mach_task_self(), &a, size, VM_FLAGS_FIXED) == KERN_SUCCESS && mprotect(addr, size, PROT_NONE) == 0;
 #else
     // MAP_FIXED_NOREPLACE fails instead of clobbering an existing mapping; kernels older than 4.17
-    // treat it as a hint, so the result is checked as well. NORESERVE: only touched pages count.
-    void* p = mmap(addr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p == MAP_FAILED) return false;
-    if (p != addr) {
-        munmap(p, size);
-        return false;
-    }
-    return true;
+    // treat it as a hint, so the result is checked as well
+    void* p = mmap(addr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p == addr) return true;
+    if (p != MAP_FAILED) munmap(p, size);
+    return false;
 #endif
 }
 
-void no_access(void* addr, size_t size) { mprotect(addr, size, PROT_NONE); }
+bool map_memory(void* addr, void* mirror, size_t size) {
+    if (mmap(addr, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED) return false;
+    if (!mirror) return true;
+#ifdef __APPLE__
+    mach_vm_address_t to = (mach_vm_address_t)mirror;
+    vm_prot_t now, most;
+    return mach_vm_remap(mach_task_self(), &to, size, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), (mach_vm_address_t)addr, FALSE, &now, &most,
+                         VM_INHERIT_NONE) == KERN_SUCCESS;
+#else
+    return mremap(addr, 0, size, MREMAP_MAYMOVE | MREMAP_FIXED, mirror) == mirror;  // an old size of 0: a second mapping of shared pages
+#endif
+}
 
 void trim_heap() {
 #if defined(__ANDROID__)
     mallopt(M_PURGE, 0);
 #elif defined(__GLIBC__)
     malloc_trim(0);
-#endif
-}
-
-void give_back(void* addr, size_t size) { madvise(addr, size, MADV_DONTNEED); }
-
-bool guard(void* addr, size_t size) {
-#ifdef __APPLE__
-    return map_fixed(addr, size) && mprotect(addr, size, PROT_NONE) == 0;
-#else
-    void* p = mmap(addr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p == addr) return true;
-    if (p != MAP_FAILED) munmap(p, size);
-    return false;
 #endif
 }
 

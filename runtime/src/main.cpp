@@ -176,14 +176,15 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
     if (superpaperflip_compile_journal_on_crash) superpaperflip_compile_journal_on_crash();
     uintptr_t a = (uintptr_t)address;
-    uintptr_t base = (uintptr_t)PPC_MEM_BASE;
+    uint32_t ea;
+    const bool guest = mem::guest_address(address, ea);
     crash_log_open();
     char buf[512];
     int n;
     if (sig == SIGABRT)  // si_addr means nothing here
         n = snprintf(buf, sizeof buf, "\nCRASH: signal %d (abort)\n", sig);
-    else if (a >= base && a < base + 0x100000000ull)
-        n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at guest address %08X\n", sig, (unsigned)(a - base));
+    else if (guest)
+        n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at guest address %08X\n", sig, ea);
     else
         n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at host address %p\n", sig, address);
     crash_write(buf, n);
@@ -202,7 +203,7 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
         n = snprintf(buf, sizeof buf, "  host pc %p%s\n", (void*)pc, where);
         crash_write(buf, std::min<int>(n, sizeof buf - 1));
     }
-    if (sig != SIGABRT && !(a >= base && a < base + 0x100000000ull) && describe_host(where, sizeof where, a)) {
+    if (sig != SIGABRT && !guest && describe_host(where, sizeof where, a)) {
         n = snprintf(buf, sizeof buf, "  fault address %p%s\n", address, where);
         crash_write(buf, std::min<int>(n, sizeof buf - 1));
     }

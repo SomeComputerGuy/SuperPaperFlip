@@ -1,4 +1,4 @@
-// Guest memory, logging and the end of the process.
+// Logging and the end of the process.
 #include <unistd.h>
 
 #include <algorithm>
@@ -140,20 +140,6 @@ void log_ring_write(int fd, void (*out)(int, const char*, size_t)) {
     log_flush();
     abort();
 }
-
-// ---------------------------------------------------------------- memory
-namespace mem {
-void init() {
-    if (!platform::map_fixed(PPC_MEM_BASE, 0x100000000ull)) fatal("cannot reserve guest address space at %p", PPC_MEM_BASE);
-    // null page guard: catches guest null-pointer accesses
-    platform::no_access(PPC_MEM_BASE, 0x10000);
-    // guard ranges around the window: an access that runs past either end faults
-    for (uint8_t* g : {PPC_MEM_BASE - 0x10000, PPC_MEM_BASE + 0x100000000ull}) {
-        if (!platform::guard(g, 0x10000))
-            LOG("[mem] no guard range at %p (taken): an access wrapping past the guest window isn't caught", g);
-    }
-}
-}  // namespace mem
 
 // a function the program imports that no layer provides (recomp/loader.cpp)
 extern "C" void hle_unimplemented(Cpu* c, const char* lib, const char* name) {
