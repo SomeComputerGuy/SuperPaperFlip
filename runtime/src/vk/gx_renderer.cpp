@@ -51,12 +51,13 @@ struct Call {
     uint32_t textures[8][4];
     float projection[8];
     float screen[4];
+    float fit[4];
     float frozen_depth[4];
     uint32_t tables[8];
     uint32_t first_index, first_object, options, unused;
 };
 constexpr uint32_t kSixBits = 1;
-static_assert(sizeof(Call) == 148 * 4);
+static_assert(sizeof(Call) == 152 * 4);
 // the places that gx_state.glsl uses
 using gx::Pipeline;
 static_assert(sizeof(Pipeline) == 85 * 4 && offsetof(Pipeline, topology) == 4 && offsetof(Pipeline, indirect_stages) == 8 && offsetof(Pipeline, alpha_test) == 12 &&
@@ -169,6 +170,34 @@ VkPipeline make_pipeline(const FixedState& s) {
     VkPipeline p;
     VK_CHECK(create_graphics_pipeline(&i, &p));
     return p;
+}
+
+// A viewport on whole pixels: Qualcomm's driver (676.53) also cuts at the viewport's edges and rounds them down, so
+// one that ends a twelfth of a pixel early loses its last column. `fit` moves clip space to where the game wants it.
+struct Port {
+    VkViewport port;
+    float fit[4];  // times x and y, then plus w times x and y
+};
+Port port_of(const gx::View& v, const GxRenderer::Options& o) {
+    float p[6];
+    std::memcpy(p, v.viewport, sizeof p);
+    Port r{};
+    const float shift = o.sample_place - 0.5f;  // Vulkan looks at the middle of a pixel
+    auto side = [&](float middle, float half, uint32_t offset, float scale, float& start, float& size, float& times, float& plus) {
+        middle -= 2.0f * float(offset);
+        const float from = (middle - half) * scale, length = 2 * half * scale;
+        const float low = std::floor(std::min(from, from + length) + 1.0f / 64), high = std::ceil(std::max(from, from + length) - 1.0f / 64);
+        start = low;
+        size = std::max(high - low, 1.0f);
+        times = length / size;
+        plus = (2 * (from - shift - low) + length) / size - 1;
+    };
+    // the game's y points up: its height is negative
+    side(p[3], p[0], bits(v.scissor[2], 0, 10), o.scale_x, r.port.x, r.port.width, r.fit[0], r.fit[2]);
+    side(p[4], p[1], bits(v.scissor[2], 10, 10), o.scale_y, r.port.y, r.port.height, r.fit[1], r.fit[3]);
+    r.port.minDepth = std::clamp((kDepthOne - p[5]) / kDepthOne, 0.0f, 1.0f);
+    r.port.maxDepth = std::clamp((kDepthOne - p[5] + p[2]) / kDepthOne, 0.0f, 1.0f);
+    return r;
 }
 
 // Where the last triangle before the draw call `draw` has its depth: a frozen depth goes on in the same plane.
@@ -491,6 +520,8 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         std::memcpy(c.screen, view.viewport, 2 * 4);
         c.screen[2] = 1 / options_.scale_x;
         c.screen[3] = 1 / options_.scale_y;
+        const Port port = port_of(view, options_);
+        std::memcpy(c.fit, port.fit, sizeof c.fit);
         if (p.flags & gx::Pipeline::kFlatDepth) {
             const std::array<float, 3> plane = last_plane(f, pipelines, cached, n);
             c.frozen_depth[0] = plane[0] / options_.scale_x;
@@ -719,18 +750,9 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
             float port[6];
             std::memcpy(port, v.viewport, sizeof port);
             const Rect r = scissor(v);
-            visible = !r.empty() && port[0] > 0 && port[1] != 0;
+            visible = !r.empty() && port[0] != 0 && port[1] != 0;
             if (visible) {
-                const float x = port[3] - 2.0f * float(bits(v.scissor[2], 0, 10)), y = port[4] - 2.0f * float(bits(v.scissor[2], 10, 10));
-                const float shift = options_.sample_place - 0.5f;  // Vulkan looks at the middle of a pixel
-                VkViewport to_screen;
-                to_screen.x = (x - port[0]) * options_.scale_x - shift;
-                to_screen.width = 2 * port[0] * options_.scale_x;
-                // the game's y points up: the height is negative
-                to_screen.y = (y - port[1]) * options_.scale_y - shift;
-                to_screen.height = 2 * port[1] * options_.scale_y;
-                to_screen.minDepth = std::clamp((kDepthOne - port[5]) / kDepthOne, 0.0f, 1.0f);
-                to_screen.maxDepth = std::clamp((kDepthOne - port[5] + port[2]) / kDepthOne, 0.0f, 1.0f);
+                const VkViewport to_screen = port_of(v, options_).port;
                 vkCmdSetViewport(cmd, 0, 1, &to_screen);
                 const VkRect2D s = scaled(r);
                 vkCmdSetScissor(cmd, 0, 1, &s);

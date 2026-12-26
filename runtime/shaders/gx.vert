@@ -212,6 +212,7 @@ void main() {
     vec3 position = view_position(v);
     precise vec4 clip = clip_position(position);
     if (topology() != 0u) clip.xy += side / draw.screen.xy * clip.w;
+    clip.xy = clip.xy * draw.fit.xy + clip.w * draw.fit.zw;
     gl_Position = clip;
     state_out = v.state;
 

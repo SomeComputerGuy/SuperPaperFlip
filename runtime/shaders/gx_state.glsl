@@ -8,6 +8,7 @@ layout(std140, set = 0, binding = 0) uniform DrawCall {
     vec4 projection[2];  // six numbers, then 1 for orthographic
     vec4 screen;         // pixels of the game: from clip space to the middle of the viewport, x and y; size of one of
                          // our pixels, x and y
+    vec4 fit;            // from the game's clip space to that of our viewport: times x and y, plus w times x and y
     vec4 frozen_depth;   // depth = x * column + y * row + z, in our pixels
     uvec4 tables[2];     // first words in Tables: indices, unused, objects, rows; states, fogs, lights, indirects
     uvec4 call;          // first index, first object, options, unused
