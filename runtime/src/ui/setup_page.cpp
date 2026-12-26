@@ -55,8 +55,8 @@ void line(Canvas& c, const std::u32string& t, Face face, Rect in, float size, Co
 }
 
 void bar(Canvas& c, Rect to, float done) {
-    constexpr float kTrackW = 3616, kTrackH = 452, kPadX = 200, kHead = 530, kL = 122, kR = 3456, kT = 118, kB = 333;
-    constexpr float kFillW = 1808, kFillH = 226, kBodyL = 27, kBodyR = 1781, kBodyT = 34, kBodyB = 172, kCap = 120, kInset = 0.92f;
+    constexpr float kTrackW = 3616, kTrackH = 452, kPadX = 200, kHead = 530, kL = 268, kR = 3348, kT = 158, kB = 294;
+    constexpr float kFillW = 1808, kFillH = 226, kBodyL = 55, kBodyR = 1753, kBodyT = 58, kBodyB = 168, kCap = 120, kInset = 1;
     const float s = to.w / (kTrackW + 2 * kPadX), top = (kHead - kTrackH) / 2, middle = top + (kT + kB) / 2;
     const auto rect = [&](float x0, float y0, float x1, float y1) { return Rect{to.x + x0 * s, to.y + y0 * s, (x1 - x0) * s, (y1 - y0) * s}; };
     const float edge = kPadX + kL + (kR - kL) * std::clamp(done, 0.0f, 1.0f);
