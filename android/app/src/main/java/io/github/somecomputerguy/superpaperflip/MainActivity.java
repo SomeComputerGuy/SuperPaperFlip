@@ -74,6 +74,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (loaded) return;
         loaded = true;
         setenv("SUPERPAPERFLIP_APP_VERSION", BuildConfig.VERSION_NAME);
+        if (BuildConfig.DEBUG) setenv("SUPERPAPERFLIP_PERF_LOG", "1");
         System.loadLibrary("superpaperflip");
         File work = CrashLogs.work(this);
         Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(getCacheDir(), "shaders").getAbsolutePath(),
