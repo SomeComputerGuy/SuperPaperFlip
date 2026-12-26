@@ -59,6 +59,9 @@ namespace {
                "  --six-bits         colours of 6 bits with dithering, as in the console's picture memory\n"
                "  --place <x>        where in a pixel a triangle is looked at, default 7/12; 0.495 is that of Dolphin's software renderer\n"
                "  --loops <n>        plays the recording n times and keeps the last (default 2: the first frame needs the one before)\n"
+               "  --bytes <folder>   the bytes that each copy to a texture has in the game's memory: <folder>/<number of the picture>_<address>.bin\n"
+               "  --capture <from> <to> <size>  the game's processor copies these bytes (addresses, hexadecimal) after a copy to <from>\n"
+               "                     instead of the bytes that the recording has at <to>\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
                stderr);
     std::exit(2);
@@ -111,7 +114,27 @@ double processor_seconds() {  // of all threads
     return double(std::clock()) / CLOCKS_PER_SEC;
 }
 
-void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, int loops, int times) {
+// The console's processor, as far as it takes part: it reads copies of the picture memory.
+struct Processor {
+    std::string bytes;  // folder
+    uint32_t from = 0, to = 0, size = 0;
+};
+
+class Builder : public gx::FrameBuilder {
+public:
+    using FrameBuilder::FrameBuilder;
+    std::function<void(const gx::Copy&)> copied;  // after a copy to a texture
+
+private:
+    void action(const gx::Registers& r, uint8_t reg, uint32_t value, uint64_t position) override {
+        FrameBuilder::action(r, reg, value, position);
+        if (reg != gx::bp::kCopy || frame().copies.empty() || frame().complete()) return;
+        const gx::Copy c = frame().copies.back();
+        if (copied && c.texture != gx::Copies::kNone) copied(c);
+    }
+};
+
+void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, const Processor& processor, int loops, int times) {
     FifoRecording recording = FifoRecording::open(file);
     if (std::ifstream lists(file + ".dl"); lists) recording.load_lists(std::string(std::istreambuf_iterator<char>(lists), {}));
     std::printf("%s, %s\n", gfx::gpu_name(), gfx::driver_info());
@@ -122,9 +145,14 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
     int number = 0;
     bool last_loop = false;
     std::vector<double> chip_frames, renderer_frames, threads_frames, whole_frames;
-    gx::FrameBuilder builder(memory.view(), [&](gx::Frame& f) {
+    uint64_t waits = 0;
+    Builder builder(memory.view(), [&](gx::Frame& f) {
         const gx::FrameBuilder& b = *builder_place;
         auto draw = [&] { renderer.draw(f, b.pipelines(), b.vertex_cache().words(), options); };
+        if (!f.complete()) {  // the first part of a frame, up to a copy that the processor reads
+            draw();
+            return;
+        }
         if (last_loop && times) {
             // the frame's own work only once: what it brings before, what it drops after the measured ones
             std::vector<uint32_t> old;
@@ -135,14 +163,14 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
             Clock clock{uint32_t(times)};
             gfx::wait_idle();
             // one after the other without a pause, or a phone's chip slows down between them
-            std::vector<double> processor;
+            std::vector<double> drawing;
             const double cpu = processor_seconds();
             const auto start = std::chrono::steady_clock::now();
             for (int i = 0; i < times; ++i) {
                 clock.begin(uint32_t(i));
                 const auto t0 = std::chrono::steady_clock::now();
                 draw();
-                processor.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+                drawing.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
                 clock.end(uint32_t(i));
                 gfx::flush();
             }
@@ -152,13 +180,13 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
             f.old_textures = std::move(old);
             draw();
             const std::vector<double> chip = clock.milliseconds();
-            std::sort(processor.begin(), processor.end());
+            std::sort(drawing.begin(), drawing.end());
             std::printf("frame %d: %zu draw calls, %llu triangles; chip %.2f ms (least %.2f, most %.2f), renderer %.2f ms (least %.2f), all threads %.2f ms, from frame to frame %.2f ms\n", number,
-                        f.draws.size(), static_cast<unsigned long long>(f.triangles), median(chip), chip.empty() ? 0 : chip.front(), chip.empty() ? 0 : chip.back(), median(processor),
-                        processor[0], threads, whole);
+                        f.draws.size(), static_cast<unsigned long long>(f.triangles), median(chip), chip.empty() ? 0 : chip.front(), chip.empty() ? 0 : chip.back(), median(drawing),
+                        drawing[0], threads, whole);
             if (chip.empty()) std::printf("  this chip has no clock: its time is not known\n");
             chip_frames.push_back(median(chip));
-            renderer_frames.push_back(median(processor));
+            renderer_frames.push_back(median(drawing));
             threads_frames.push_back(threads);
             whole_frames.push_back(whole);
         } else {
@@ -166,9 +194,34 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
         }
         if (last_loop && !out.empty()) gfx::dump_texture(renderer.picture(), (out + "/" + std::to_string(number) + ".png").c_str(), false, false);
         else gfx::flush();
+        if (last_loop && renderer.waits() != waits) std::printf("frame %d: waited %llu times for the bytes of copies\n", number, static_cast<unsigned long long>(renderer.waits() - waits));
+        waits = renderer.waits();
         ++number;
     });
     builder_place = &builder;
+    builder.set_copy_writer([&](const gx::Copies::Made& c) {
+        const uint8_t* bytes = renderer.copy_bytes(c.number);
+        for (uint32_t y = 0; y < c.shape.rows; ++y) memory.write(c.shape.address + y * c.shape.stride, {bytes + size_t(y) * c.shape.row_bytes, c.shape.row_bytes});
+    });
+    builder.copied = [&](const gx::Copy& c) {
+        const gx::CopyShape s(c);
+        if (last_loop && !processor.bytes.empty()) {
+            builder.cpu_will_read(s.address, s.size());
+            char name[40];
+            std::snprintf(name, sizeof name, "/%d_%08x.bin", number, s.address);
+            std::ofstream(processor.bytes + name, std::ios::binary).write(reinterpret_cast<const char*>(memory.view().at(s.address, s.size())), s.size());
+        }
+        if (processor.size && s.address == processor.from) {
+            builder.cpu_will_read(processor.from, processor.size);
+            const uint8_t* bytes = memory.view().at(processor.from, processor.size);
+            if (!bytes || !memory.view().at(processor.to, processor.size)) {
+                std::fputs("--capture: not in memory\n", stderr);
+                std::exit(1);
+            }
+            memory.write(processor.to, std::vector<uint8_t>(bytes, bytes + processor.size));
+            builder.memory_written(processor.to, processor.size);
+        }
+    };
     gx::Parser parser(memory.view(), builder);
     for (int loop = 0; loop < loops; ++loop) {
         last_loop = loop == loops - 1;
@@ -178,7 +231,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
             recording.play(
                 f,
                 [&](uint32_t address, std::span<const uint8_t> data) {
-                    if (memory.same(address, data)) return;
+                    if (memory.same(address, data) || (processor.size && address == processor.to)) return;
                     memory.write(address, data);
                     builder.memory_written(address, uint32_t(data.size()));
                 },
@@ -202,6 +255,7 @@ int main(int argc, char** argv) {
     std::string file, out;
     int loops = 2, times = 0;
     bool device = false;
+    Processor processor;
     gfx::GxRenderer::Options options;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -215,7 +269,12 @@ int main(int argc, char** argv) {
         else if (a == "--place") options.sample_place = float(std::atof(next()));
         else if (a == "--loops") loops = std::atoi(next());
         else if (a == "--time") times = std::atoi(next());
-        else if (a == "--device") device = true;
+        else if (a == "--bytes") processor.bytes = next();
+        else if (a == "--capture") {
+            processor.from = uint32_t(std::strtoul(next(), nullptr, 16));
+            processor.to = uint32_t(std::strtoul(next(), nullptr, 16));
+            processor.size = uint32_t(std::strtoul(next(), nullptr, 0));
+        } else if (a == "--device") device = true;
         else if (file.empty() && a[0] != '-') file = a;
         else usage();
     }
@@ -230,7 +289,7 @@ int main(int argc, char** argv) {
         std::printf("\nTHIS DEVICE CANNOT RUN THE RENDERER, it lacks\n%s", lacks.c_str());
         status = 3;
     } else if (!device) {
-        play(file, out, options, loops, times);
+        play(file, out, options, processor, loops, times);
     }
     gfx::wait_idle();
     std::fflush(nullptr);

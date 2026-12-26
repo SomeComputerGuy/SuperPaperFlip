@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "gx/copies.h"
 #include "gx/texture_cache.h"
 #include "gx/vertex_cache.h"
 #include "gx/vertices.h"
@@ -142,9 +143,12 @@ struct Copy {
     uint32_t pixel_format;
     uint32_t blend_mode, depth_mode;  // which parts are cleared: those that draws may change
     uint32_t control;
+    uint32_t texture;  // the number of the texture that it makes, Copies::kNone: none
     bool to_display() const { return control >> 14 & 1; }
 };
 
+// The game's frame, up to the copy to the display. If it needs the bytes of a copy before that, the frame comes in
+// parts: all but the last end without a copy to the display, and the picture memory goes on into the next one.
 struct Frame {
     std::vector<uint32_t> indices;
     std::vector<uint32_t> vertices;  // of draws that are not in a display list
@@ -165,6 +169,7 @@ struct Frame {
     std::vector<Copy> copies;
     uint64_t triangles = 0;
 
+    bool complete() const { return !copies.empty() && copies.back().to_display(); }
     void clear();  // keeps the memory
 };
 

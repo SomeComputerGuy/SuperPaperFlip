@@ -572,3 +572,158 @@ void test_damaged_frames() {
     }
     CHECK(errors > 1000 && draws > 10000);
 }
+
+namespace {
+
+// A copy of width x height pixels from the upper left corner; `kind` is a CopyShape::Kind.
+Stream& copy(Stream& s, uint32_t address, uint32_t width, uint32_t height, uint32_t kind, uint32_t stride, uint32_t more = 0) {
+    using namespace gx;
+    return s.bp(bp::kCopyTopLeft, 0).bp(bp::kCopySize, (width - 1) | (height - 1) << 10).bp(bp::kCopyAddress, address >> 5).bp(bp::kCopyStride, stride >> 5).bp(bp::kCopy, (kind & 7) << 4 | (kind >> 3) << 3 | more);
+}
+// a triangle with this texture
+Stream& textured(Stream& s, uint32_t address, uint32_t width, uint32_t height, gx::TextureFormat format) {
+    return s.bp(0x88, (width - 1) | (height - 1) << 10 | uint32_t(format) << 20).bp(0x94, address >> 5).draw(0x90, 3, 9);
+}
+
+// Commands in pieces, a processor that reads and writes in between, and a renderer that fills copies with a value.
+struct CopyRun {
+    Bytes mem = Bytes(0x10000);
+    std::vector<gx::Frame> frames;
+    std::vector<uint32_t> written;  // numbers
+    uint8_t value = 1;              // of the bytes of the next copy that is written
+    gx::FrameBuilder f{view(mem), [this](gx::Frame& x) {
+                           check_frame(x, f.pipelines(), f.vertex_cache().words());
+                           frames.push_back(x);
+                       }};
+    gx::Parser p{view(mem), f};
+    CopyRun() {
+        f.set_copy_writer([this](const gx::Copies::Made& c) {
+            for (uint32_t y = 0; y < c.shape.rows; ++y) std::fill_n(mem.begin() + c.shape.address + y * c.shape.stride, c.shape.row_bytes, value);
+            ++value;
+            written.push_back(c.number);
+        });
+        run(start().xf(gx::xf::kTexGenCount, {1}).bp(gx::bp::kTevOrder, 0x40));
+    }
+    void run(const Bytes& s) { CHECK(p.feed(s.data(), s.size())); }
+    uint32_t texture() const { return f.frame().textures.back().slot[0].texture; }
+    uint32_t last_copy() const { return f.frame().copies.back().texture; }
+    void write(uint32_t at, uint8_t v) {
+        mem[at] = v;
+        f.memory_written(at, 1);
+    }
+};
+
+}  // namespace
+
+void test_copies() {
+    using namespace gx;
+    {  // sizes and formats
+        struct { uint32_t kind; TextureFormat format; uint32_t row_bytes, rows; } const all[] = {
+            {0, TextureFormat::I4, 32 * 3, 3}, {1, TextureFormat::I8, 32 * 3, 5}, {2, TextureFormat::IA4, 32 * 3, 5}, {3, TextureFormat::IA8, 32 * 5, 5},
+            {4, TextureFormat::RGB565, 32 * 5, 5}, {5, TextureFormat::RGB5A3, 32 * 5, 5}, {6, TextureFormat::RGBA8, 64 * 5, 5}, {7, TextureFormat::I8, 32 * 3, 5},
+            {8, TextureFormat::I8, 32 * 3, 5}, {9, TextureFormat::I8, 32 * 3, 5}, {10, TextureFormat::I8, 32 * 3, 5}, {11, TextureFormat::IA8, 32 * 5, 5}, {12, TextureFormat::IA8, 32 * 5, 5}};
+        for (const auto& a : all) {
+            for (const uint32_t half : {0u, 1u}) {
+                Copy c{};
+                c.size = ((half ? 33 : 17) - 1) | ((half ? 34 : 17) - 1) << 10;
+                c.stride = 0x400 >> 5;
+                c.control = (a.kind & 7) << 4 | (a.kind >> 3) << 3 | half << 9;
+                const CopyShape s(c);
+                CHECK(s.exists && s.width == 17 && s.height == 17 && s.format == a.format && s.row_bytes == a.row_bytes && s.rows == a.rows && s.size() == (a.rows - 1) * 0x400 + a.row_bytes);
+            }
+        }
+        Copy c{};
+        c.source = 600 | 500 << 10;
+        c.size = 99 | 99 << 10;
+        c.stride = 1;
+        CHECK(CopyShape(c).width == 40 && CopyShape(c).height == 28);  // the rest lies outside
+        c.source = 640;
+        CHECK(!CopyShape(c).exists);
+    }
+    {  // the copy is the texture, and nothing is written
+        CopyRun r;
+        Stream s;
+        r.run(textured(copy(s, 0x1000, 32, 32, 6, 0x200), 0x1000, 32, 32, TextureFormat::RGBA8));
+        const uint32_t n = r.last_copy();
+        CHECK(n != Copies::kNone && r.texture() == n && r.written.empty() && r.f.frame().new_textures.empty() && r.f.copy_waits(0x1100, 4) && !r.f.copy_waits(0x5000, 4));
+        r.run(copy(s = {}, 0x1000, 32, 32, 6, 0x200).bp(bp::kCopy, 0x4000));
+        CHECK(r.frames.size() == 1 && r.frames[0].complete() && r.frames[0].copies[1].texture == n);  // one picture for one place
+        // the game writes the same bytes again, then others
+        r.write(0x1234, 0);
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() == n);
+        r.write(0x1234, 5);
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() != n && r.written.empty() && r.f.frame().new_textures.size() == 1 && !r.f.copy_waits(0x1000, 0x1000) && r.mem[0x1000] == 0);
+        CHECK(std::count(r.f.frame().old_textures.begin(), r.f.frame().old_textures.end(), n) == 1);
+        // a write that nobody announces is found in the next frame
+        r.run(copy(s = {}, 0x1000, 32, 32, 6, 0x200).bp(bp::kCopy, 0x4000));
+        r.mem[0x1300] = 9;
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.f.frame().new_textures.size() == 1 && r.written.empty());
+    }
+    {  // read as something else in the same frame: the frame ends, the bytes are written, the draw is in the next one
+        CopyRun r;
+        Stream s;
+        r.run(textured(copy(s.draw(0x90, 3, 9), 0x1000, 32, 32, 6, 0x200), 0x1000, 32, 32, TextureFormat::RGB565));
+        CHECK(r.frames.size() == 1 && !r.frames[0].complete() && r.frames[0].draws.size() == 1 && r.frames[0].copies.size() == 1);
+        CHECK(r.written.size() == 1 && r.mem[0x1000] == 1 && r.mem[0x1FFF] == 1 && r.mem[0x2000] == 0 && r.f.frame().objects.size() == 1 && r.f.frame().new_textures.size() == 1);
+        CHECK(!r.f.copy_waits(0x1000, 0x1000));
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));  // the picture is still there
+        CHECK(r.texture() == r.written[0] && r.written.size() == 1);
+        r.run(textured(s = {}, 0x1000, 32, 16, TextureFormat::RGBA8));
+        CHECK(r.frames.size() == 1 && r.written.size() == 1);
+    }
+    {  // the capture: the processor reads a copy and puts it somewhere else; a copy to the old place leaves that alone
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 6, 0x200));
+        const uint32_t n = r.last_copy();
+        r.f.cpu_will_read(0x80001000, 32);
+        CHECK(r.written == std::vector<uint32_t>{n} && r.frames.size() == 1);
+        r.f.cpu_will_read(0x1000, 0x1000);
+        CHECK(r.written.size() == 1);
+        std::copy_n(r.mem.begin() + 0x1000, 0x1000, r.mem.begin() + 0x4000);
+        r.f.memory_written(0x4000, 0x1000);
+        r.run(textured(s = {}, 0x4000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() == n && r.f.frame().new_textures.empty());
+        r.run(textured(copy(s = {}, 0x1000, 32, 32, 6, 0x200), 0x4000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.last_copy() != n && r.texture() == n);
+        r.write(0x4000, 77);
+        r.run(textured(s = {}, 0x4000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() != n && r.f.frame().new_textures.size() == 1);
+        CHECK(std::count(r.f.frame().old_textures.begin(), r.f.frame().old_textures.end(), n) == 1);
+    }
+    {  // two copies that share memory: the later one lies above; one inside a new one is gone
+        CopyRun r;
+        Stream s;
+        copy(copy(s, 0x1000, 32, 32, 6, 0x200), 0x1800, 32, 32, 6, 0x200);
+        r.run(s);
+        CHECK(r.f.copies().size() == 2);
+        r.f.cpu_will_read(0x1000, 4);
+        CHECK(r.written.size() == 2 && r.mem[0x17FF] == 1 && r.mem[0x1800] == 2 && r.mem[0x27FF] == 2);
+        r.run(copy(s = {}, 0x1000, 64, 64, 6, 0x400));
+        CHECK(r.f.copies().size() == 1);
+    }
+    {  // rows with gaps; a palette from a copy; a copy that nobody uses goes to memory after a while
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 8, 0x100));
+        r.f.cpu_will_read(0x1700, 1);
+        CHECK(r.mem[0x101F + 0x60] == 1 && r.mem[0x1080] == 0 && r.mem[0x1700] == 1 && r.mem[0x177F] == 1 && r.mem[0x1780] == 0);
+        r.run(copy(s = {}, 0x2000, 32, 32, 8, 0x80).bp(bp::kPaletteSource, 0x2000 >> 5).bp(bp::kPaletteLoad, 1 << 10));
+        CHECK(r.written.size() == 2 && r.mem[0x2000] == 2);
+        r.run(copy(s = {}, 0x3000, 32, 32, 8, 0x80));
+        const uint32_t n = r.last_copy();
+        for (int i = 0; i < 310; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
+        CHECK(r.written.size() == 3 && r.written[2] == n && r.mem[0x3000] == 3 && r.f.copies().size() == 0);
+    }
+    {  // without a place, without a format, outside memory
+        CopyRun r;
+        Stream s;
+        copy(copy(copy(s, 0x1000, 32, 32, 6, 0), 0x1000, 32, 32, 13, 0x200), 0xFF00, 32, 32, 6, 0x200);
+        r.run(s);
+        for (const Copy& c : r.f.frame().copies) CHECK(c.texture == Copies::kNone);
+        CHECK(r.f.copies().size() == 0);
+    }
+}

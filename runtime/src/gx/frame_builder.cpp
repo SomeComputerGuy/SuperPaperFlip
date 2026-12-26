@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "gx/frame_builder.h"
 
+#include <algorithm>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -75,7 +76,7 @@ void write_indices(Primitive p, uint32_t n, uint32_t o, uint32_t* out) {
 
 }  // namespace
 
-FrameBuilder::FrameBuilder(const Memory& memory, std::function<void(Frame&)> finished) : watch_(memory), vertices_(watch_), textures_(watch_), finished_(std::move(finished)) {
+FrameBuilder::FrameBuilder(const Memory& memory, std::function<void(Frame&)> finished) : watch_(memory), vertices_(watch_), textures_(watch_), copies_(watch_, textures_), finished_(std::move(finished)) {
     start_frame();
 }
 
@@ -95,9 +96,34 @@ void FrameBuilder::end_frame() {
     watch_.next_frame();
     start_frame();
     textures_.next_frame(frame_.old_textures);
+    if (const std::vector<Copies::Made> old = copies_.next_frame(); !old.empty()) {
+        for (const Copies::Made& c : old) write_copies(c.shape.address, c.shape.size());
+        copies_.drop(old, frame_.old_textures);
+    }
+}
+
+bool FrameBuilder::write_copies(uint32_t address, uint32_t size) {
+    if (!write_copy_) return false;
+    const std::vector<Copies::Made> copies = copies_.needed(address, size, frame_.old_textures);
+    if (copies.empty()) return false;
+    // one that belongs to the unfinished frame is not drawn yet
+    const bool ends = std::any_of(copies.begin(), copies.end(), [&](const Copies::Made& c) { return c.frame == copies_.frame(); });
+    if (ends) end_frame();
+    for (const Copies::Made& c : copies) {
+        write_copy_(c);
+        watch_.written(c.shape.address, c.shape.size());
+    }
+    copies_.written(copies);
+    for (const Copies::Made& c : copies) {
+        const CopyShape& s = c.shape;
+        if (copies_.find(s.address, s.size(), s.format, s.width, s.height, 1, frame_.old_textures) != c.number) continue;
+        textures_.add_twin(c.number, s.format, s.width, s.height, hash64(watch_.memory().at(s.address, s.size()), s.size()));
+    }
+    return ends;
 }
 
 void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint64_t) {
+    if (reg == bp::kPaletteLoad) write_copies(r.bp(bp::kPaletteSource) << 5, bits(value, 10, 11) * 32);
     if (reg == bp::kPaletteLoad && !textures_.load_palette(r.bp(bp::kPaletteSource) << 5, value)) return fail("a palette is loaded from outside the memory");
     if (reg != bp::kCopy) return;
     Copy c{};
@@ -116,6 +142,7 @@ void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint6
     c.blend_mode = r.bp(bp::kBlendMode);
     c.depth_mode = r.bp(bp::kDepthMode);
     c.control = value;
+    c.texture = c.to_display() ? Copies::kNone : copies_.add(c, frame_.old_textures);
     frame_.copies.push_back(c);
     joined_ = false;
     if (c.to_display()) end_frame();
@@ -198,9 +225,9 @@ void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topo
     pipeline_numbers_.emplace(h, pipeline_number_);
 }
 
-bool FrameBuilder::update_textures(const Registers& r) {
+FrameBuilder::Textures FrameBuilder::update_textures(const Registers& r) {
     using enum Group;
-    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + textures_.palette_version() + watch_.epoch())) return true;
+    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + textures_.palette_version() + watch_.epoch() + copies_.version())) return Textures::Ready;
     TextureSet s{};
     // the pipeline is up to date
     for (unsigned i = 0; i < pipeline_.stages; ++i) {
@@ -214,11 +241,22 @@ bool FrameBuilder::update_textures(const Registers& r) {
         t.mode1 = r.texture(i, 1);
         t.image = r.texture(i, 2);
         t.address = bits(r.texture(i, 5), 0, 24) << 5;
+        if (copies_.size()) {
+            const uint32_t format = bits(t.image, 20, 4), width = bits(t.image, 0, 10) + 1, height = bits(t.image, 10, 10) + 1;
+            const uint32_t levels = bits(t.mode0, 5, 2) ? 2 : 1;
+            if (texture_format_exists(format)) {
+                // with smaller levels, all of them together are less than twice the largest
+                const uint32_t size = texture_level_bytes(TextureFormat(format), width, height) * levels;
+                t.texture = copies_.find(t.address, size, TextureFormat(format), width, height, levels, frame_.old_textures);
+                if (t.texture != Copies::kNone) continue;
+                if (write_copies(t.address, size)) return Textures::NewFrame;
+            }
+        }
         t.texture = textures_.find(r, i, frame_.new_textures, frame_.texels, frame_.old_textures, why_);
-        if (t.texture == TextureCache::kNone) return false;
+        if (t.texture == TextureCache::kNone) return Textures::Failed;
     }
     if (frame_.textures.empty() || !(frame_.textures.back() == s)) frame_.textures.push_back(s);
-    return true;
+    return Textures::Ready;
 }
 
 void FrameBuilder::update_view(const Registers& r) {
@@ -368,7 +406,11 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
 
     const Topology topology = topology_of(d.primitive);
     update_pipeline(r, reader.layout, topology);
-    if (!update_textures(r)) return fail(why_);
+    switch (update_textures(r)) {
+    case Textures::Ready: break;
+    case Textures::NewFrame: return draw(r, d);  // everything again: the copies it needs are in memory now
+    case Textures::Failed: return fail(why_);
+    }
     update_view(r);
     update_matrices(r, reader.matrix_bits);
     update_state(r, reader.matrix_bits);

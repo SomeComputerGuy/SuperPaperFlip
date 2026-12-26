@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "gx/copies.h"
 #include "gx/frame.h"
 #include "gx/memory_watch.h"
 #include "gx/parser.h"
@@ -26,7 +27,21 @@ public:
     void action(const Registers& r, uint8_t reg, uint32_t value, uint64_t position) override;
 
     // The game has written there: it cleaned the processor's cache over these bytes.
-    void memory_written(uint32_t address, uint32_t size) { watch_.written(address, size); }
+    void memory_written(uint32_t address, uint32_t size) {
+        watch_.written(address, size);
+        copies_.look_again(address, size);
+    }
+
+    // Copies to textures stay on the graphics chip. `write` puts the bytes of one into the game's memory (rows of
+    // CopyShape::row_bytes, CopyShape::stride apart); the frame that made it was given to `finished` before, so it may
+    // have to wait for the chip. Copies come in the order they were made. Without `write` they never reach memory.
+    void set_copy_writer(std::function<void(const Copies::Made&)> write) { write_copy_ = std::move(write); }
+    // The game is about to read these bytes (it drops them from the processor's cache), or a saved state needs them:
+    // afterwards memory has them.
+    void cpu_will_read(uint32_t address, uint32_t size) { write_copies(address, size); }
+    // For any thread, so that the game waits for the graphics thread only when it must: false if cpu_will_read()
+    // would do nothing. The commands before it have to be read already; a game waits for them before it reads a copy.
+    bool copy_waits(uint32_t address, uint32_t size) const { return copies_.waiting(address, size); }
 
     // The frame so far; end_frame() finishes it without a copy to the display.
     const Frame& frame() const { return frame_; }
@@ -35,6 +50,7 @@ public:
     const std::vector<Pipeline>& pipelines() const { return pipelines_; }  // numbers stay the same
     const VertexCache& vertex_cache() const { return vertices_; }
     const TextureCache& texture_cache() const { return textures_; }
+    const Copies& copies() const { return copies_; }
     const MemoryWatch& watch() const { return watch_; }
 
 private:
@@ -57,7 +73,9 @@ private:
     void start_frame();
     const VertexReader& reader(const Registers& r, unsigned format);
     void update_pipeline(const Registers& r, VertexLayout layout, Topology topology);
-    bool update_textures(const Registers& r);  // false: see why_
+    enum class Textures { Ready, NewFrame, Failed };
+    Textures update_textures(const Registers& r);  // NewFrame: the frame had to end, the draw starts again; Failed: see why_
+    bool write_copies(uint32_t address, uint32_t size);  // true: the frame had to end for it
     void update_view(const Registers& r);
     void update_matrices(const Registers& r, uint16_t matrix_bits);
     void update_state(const Registers& r, uint16_t matrix_bits);
@@ -67,7 +85,9 @@ private:
     MemoryWatch watch_;
     VertexCache vertices_;
     TextureCache textures_;
+    Copies copies_;
     std::function<void(Frame&)> finished_;
+    std::function<void(const Copies::Made&)> write_copy_;
     Frame frame_;
     std::vector<Pipeline> pipelines_;
     std::unordered_multimap<uint64_t, uint32_t> pipeline_numbers_;
