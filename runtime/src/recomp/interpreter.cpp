@@ -14,7 +14,7 @@
 
 using Op = void (*)(Cpu* __restrict, uint32_t w, uint32_t addr);
 extern "C" {
-#define OP(name) void ppcop_##name(Cpu* __restrict, uint32_t, uint32_t);
+#define OP(name, function) void function(Cpu* __restrict, uint32_t, uint32_t);
 #include "op_list.inc"
 #undef OP
 uint32_t ppcop_enter(Cpu* __restrict c, uint32_t size, uint32_t addr);
@@ -37,7 +37,7 @@ uint32_t index_of(uint32_t w) { return w >> 26 << 10 | (w >> 1 & 0x3FF); }
 
 std::vector<Instruction> make_table() {
     const std::unordered_map<std::string_view, Op> ops = {
-#define OP(name) {#name, ppcop_##name},
+#define OP(name, function) {#name, function},
 #include "op_list.inc"
 #undef OP
     };

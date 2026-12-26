@@ -143,6 +143,7 @@ private:
         llvm::Value* where = nullptr;
         llvm::BasicBlock* resume = nullptr;
         auto* body = llvm::BasicBlock::Create(C, "body", F);
+        pipeCounted = 0;
         if (fastTo) {
             auto* slow = llvm::BasicBlock::Create(C, "slow", F);
             llvm::Value* flag = load32(offsetof(Cpu, preempt));  // as ppcop_enter
@@ -216,6 +217,7 @@ private:
     uint32_t cur = 0, end = 0;
     std::map<uint32_t, llvm::BasicBlock*> blocks;
     std::set<uint32_t> loopHeads;
+    uint32_t pipeCounted = 0;  // there is room for what the instructions before this one write to the pipe
     std::map<uint32_t, llvm::BasicBlock*> resumes;  // a call's return address -> the call (see emit)
 
     // ---- symbols
@@ -357,7 +359,9 @@ private:
             return;
         }
         if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) {
-            B.CreateCall(guest("f_" + sym(tgt)), {c});
+            llvm::CallInst* ci = B.CreateCall(guest("f_" + sym(tgt)), {c});
+            // a missed register was accessed here or in a function inlined here: the next report tells them apart
+            if (P.noted.hardware.count(cur)) ci->setIsNoInline();
             return;
         }
         store32(offsetof(Cpu, pc), tgt);
@@ -420,12 +424,33 @@ private:
         return true;
     }
 
+    // Before the first write to the pipe after a label or branch: room for all of them up to the next one.
+    void pipe_room(uint32_t a) {
+        if (a < pipeCounted) return;
+        uint32_t bytes = 0;
+        for (pipeCounted = a; pipeCounted < end; pipeCounted += 4) {
+            if (pipeCounted != a && (blocks.count(pipeCounted) || H.sites.count(pipeCounted))) break;
+            if (P.dataWords.count(pipeCounted) || decode(P.word(pipeCounted)).kind != Kind::Op) break;
+            if (!to_pipe(pipeCounted)) continue;
+            if (bytes + 8 > PPC_PIPE_SIZE / 4) break;
+            bytes += 8;
+        }
+        call_op("pipe_room", bytes, a);
+    }
+    bool to_pipe(uint32_t a) const {
+        const auto h = P.hardware.find(a);
+        return h != P.hardware.end() && h->second.pipe() && P.word(a) >> 26 != 47 && has_op(decode(P.word(a)).op, "_pipe");
+    }
+    bool has_op(const char* op, const char* way) const { return M.getFunction(std::string("ppcop_") + op + way) != nullptr; }
+
     void instruction(uint32_t a, uint32_t w) {
         Decoded d = decode(w);
         switch (d.kind) {
         case Kind::Op: {
             auto ov = P.immOverride.find(a);  // relocated immediate of a data import
             if (ov != P.immOverride.end()) w = (w & 0xFFFF0000u) | ov->second;
+            else if (to_pipe(a)) return pipe_room(a), call_op((std::string(d.op) + "_pipe").c_str(), w, a);
+            else if ((P.hardware.count(a) || P.checked.count(cur)) && has_op(d.op, "_checked")) return call_op((std::string(d.op) + "_checked").c_str(), w, a);
             else if (split_multiple(w, a)) return;
             call_op(d.op, w, a);
             return;

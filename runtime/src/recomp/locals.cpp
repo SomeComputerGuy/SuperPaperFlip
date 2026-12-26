@@ -78,6 +78,7 @@ std::vector<Slot> cpu_slots(llvm::LLVMContext& C) {
     s.push_back({(uint32_t)offsetof(Cpu, pc), 4, i32, false, Poison::None});
     s.push_back({(uint32_t)offsetof(Cpu, msr), 4, i32, true, Poison::None});
     s.push_back({(uint32_t)offsetof(Cpu, preempt), 4, i32, true, Poison::None});  // read at entry only
+    s.push_back({(uint32_t)offsetof(Cpu, pipe), 4, i32, true, Poison::None});
     s.push_back({(uint32_t)offsetof(Cpu, thread), 8, ptr, true, Poison::None});
     return s;
 }

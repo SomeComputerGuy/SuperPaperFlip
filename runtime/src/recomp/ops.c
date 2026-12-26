@@ -103,34 +103,7 @@ OP(rlwinm) { UNUSED; c->r[A] = rotl32(c->r[D], B) & ppc_mask(CC, (w >> 1) & 31);
 OP(rlwimi) { UNUSED; uint32_t m = ppc_mask(CC, (w >> 1) & 31); c->r[A] = (rotl32(c->r[D], B) & m) | (c->r[A] & ~m); rc0(c, w, c->r[A]); }
 OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >> 1) & 31); rc0(c, w, c->r[A]); }
 
-/* ---- integer loads / stores, D-form ----
- * The offset is added to the register in 32 bits and wraps, as the console computes the address. */
-#define DP(off) (PPC_MEM_BASE + (uint64_t)(uint32_t)(RA0 + (uint32_t)(int32_t)(off)))
-static inline uint32_t ld32p(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return __builtin_bswap32(v); }
-static inline uint16_t ld16p(const uint8_t* p) { uint16_t v; memcpy(&v, p, 2); return __builtin_bswap16(v); }
-static inline uint64_t ld64p(const uint8_t* p) { uint64_t v; memcpy(&v, p, 8); return __builtin_bswap64(v); }
-static inline void st32p(uint8_t* p, uint32_t v) { v = __builtin_bswap32(v); memcpy(p, &v, 4); }
-static inline void st16p(uint8_t* p, uint16_t v) { v = __builtin_bswap16(v); memcpy(p, &v, 2); }
-static inline void st64p(uint8_t* p, uint64_t v) { v = __builtin_bswap64(v); memcpy(p, &v, 8); }
-static inline double ldf32p(const uint8_t* p) { return ppc_lfs_value(ld32p(p)); }
-OP(lwz) { UNUSED; c->r[D] = ld32p(DP(SIMM)); }
-OP(lwzu) { UNUSED; uint32_t ea = c->r[A] + SIMM; c->r[D] = ld32(ea); c->r[A] = ea; }
-OP(lbz) { UNUSED; c->r[D] = *DP(SIMM); }
-OP(lbzu) { UNUSED; uint32_t ea = c->r[A] + SIMM; c->r[D] = ld8(ea); c->r[A] = ea; }
-OP(lhz) { UNUSED; c->r[D] = ld16p(DP(SIMM)); }
-OP(lhzu) { UNUSED; uint32_t ea = c->r[A] + SIMM; c->r[D] = ld16(ea); c->r[A] = ea; }
-OP(lha) { UNUSED; c->r[D] = (uint32_t)(int32_t)(int16_t)ld16p(DP(SIMM)); }
-OP(lhau) { UNUSED; uint32_t ea = c->r[A] + SIMM; c->r[D] = (uint32_t)(int32_t)(int16_t)ld16(ea); c->r[A] = ea; }
-OP(stw) { UNUSED; st32p(DP(SIMM), c->r[D]); }
-OP(stwu) { UNUSED; uint32_t ea = c->r[A] + SIMM; st32(ea, c->r[D]); c->r[A] = ea; }
-OP(stb) { UNUSED; *DP(SIMM) = (uint8_t)c->r[D]; }
-OP(stbu) { UNUSED; uint32_t ea = c->r[A] + SIMM; st8(ea, (uint8_t)c->r[D]); c->r[A] = ea; }
-OP(sth) { UNUSED; st16p(DP(SIMM), (uint16_t)c->r[D]); }
-OP(sthu) { UNUSED; uint32_t ea = c->r[A] + SIMM; st16(ea, (uint16_t)c->r[D]); c->r[A] = ea; }
-OP(lmw) { UNUSED; uint32_t ea = RA0 + SIMM; for (uint32_t r = D; r < 32; r++) c->r[r] = ld32(ea + 4 * (r - D)); }
-OP(stmw) { UNUSED; uint32_t ea = RA0 + SIMM; for (uint32_t r = D; r < 32; r++) st32(ea + 4 * (r - D), c->r[r]); }
-
-/* ---- floating point loads / stores, D-form ---- */
+/* ---- loads and stores ---- */
 /* What the compiler may know about a value (codegen.cpp, SingleBitsPass). The interpreter knows nothing. */
 #ifdef PPC_INTERPRETER
 #define KNOWN(name, type) static inline int name(type d) { (void)d; return 0; }
@@ -145,15 +118,8 @@ static inline uint32_t psq_bits(double d) {
     uint32_t w = f32_as_u32((float)d);
     return w & 0x7F800000u ? w : w & 0x80000000u;
 }
-OP(lfs) { UNUSED; double v = ldf32p(DP(SIMM)); F0(D) = v; F1(D) = v; }
-OP(lfsu) { UNUSED; uint32_t ea = c->r[A] + SIMM; double v = ldf32(ea); F0(D) = v; F1(D) = v; c->r[A] = ea; }
-OP(lfd) { UNUSED; F0(D) = u64_as_f64(ld64p(DP(SIMM))); }
-OP(lfdu) { UNUSED; uint32_t ea = c->r[A] + SIMM; F0(D) = ldf64(ea); c->r[A] = ea; }
-OP(stfs) { UNUSED; st32p(DP(SIMM), stfs_bits(F0(D))); }
-OP(stfsu) { UNUSED; uint32_t ea = c->r[A] + SIMM; st32(ea, stfs_bits(F0(D))); c->r[A] = ea; }
-OP(stfd) { UNUSED; st64p(DP(SIMM), f64_as_u64(F0(D))); }
-OP(stfdu) { UNUSED; uint32_t ea = c->r[A] + SIMM; stf64(ea, F0(D)); c->r[A] = ea; }
-#define PSQ_OFF ((uint32_t)((int32_t)(w << 20) >> 20))
+static inline uint32_t ld32p(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return __builtin_bswap32(v); }
+static inline void st32p(uint8_t* p, uint32_t v) { v = __builtin_bswap32(v); memcpy(p, &v, 4); }
 /* paired-single quantized loads and stores: the game's GQRs are almost always type 0 (plain
    floats), which is two 32-bit loads or stores. That path is inlined; the scaled integer types go
    through the shared helpers (ppc.h), which LLVM kept out of line anyway (psq_load was ~5% of the
@@ -225,13 +191,83 @@ INLINE void psq_st_at(Cpu* c, int fs, uint8_t* p, uint32_t ea, int w, int i) {
 }
 #define psq_ld(c, fd, ea, w, i) psq_ld_at(c, fd, ppc_ptr(ea), ea, w, i)
 #define psq_st(c, fs, ea, w, i) psq_st_at(c, fs, ppc_ptr(ea), ea, w, i)
-/* D-form (as DP above) */
-#define psq_ld_d(c, fd, ra, off, w, i) psq_ld_at(c, fd, PPC_MEM_BASE + (uint64_t)((ra) + (uint32_t)(off)), (ra) + (uint32_t)(off), w, i)
-#define psq_st_d(c, fs, ra, off, w, i) psq_st_at(c, fs, PPC_MEM_BASE + (uint64_t)((ra) + (uint32_t)(off)), (ra) + (uint32_t)(off), w, i)
-OP(psq_l) { UNUSED; psq_ld_d(c, D, RA0, (int32_t)PSQ_OFF, (w >> 15) & 1, (w >> 12) & 7); }
-OP(psq_lu) { UNUSED; uint32_t ea = c->r[A] + PSQ_OFF; psq_ld(c, D, ea, (w >> 15) & 1, (w >> 12) & 7); c->r[A] = ea; }
-OP(psq_st) { UNUSED; psq_st_d(c, D, RA0, (int32_t)PSQ_OFF, (w >> 15) & 1, (w >> 12) & 7); }
-OP(psq_stu) { UNUSED; uint32_t ea = c->r[A] + PSQ_OFF; psq_st(c, D, ea, (w >> 15) & 1, (w >> 12) & 7); c->r[A] = ea; }
+
+/* a hardware register, or the pipe that takes the graphics commands */
+#define HARDWARE(ea) ((ea) >> 25 == 0xCC >> 1)
+static inline uint32_t load(Cpu* c, uint32_t ea, uint32_t size) {
+    if (HARDWARE(ea)) return ppc_hw_read(c, ea, size);
+    return size == 1 ? ld8(ea) : size == 2 ? ld16(ea) : ld32(ea);
+}
+static inline uint64_t load64(Cpu* c, uint32_t ea) { uint64_t high = load(c, ea, 4); return high << 32 | load(c, ea + 4, 4); }
+static inline void store(Cpu* c, uint32_t ea, uint32_t v, uint32_t size) {
+    if (HARDWARE(ea)) ppc_hw_write(c, ea, v, size);
+    else if (size == 1) st8(ea, (uint8_t)v);
+    else if (size == 2) st16(ea, (uint16_t)v);
+    else st32(ea, v);
+}
+static inline void store64(Cpu* c, uint32_t ea, uint64_t v) { store(c, ea, (uint32_t)(v >> 32), 4); store(c, ea + 4, (uint32_t)v, 4); }
+static inline void pipe(Cpu* c, uint64_t v, uint32_t size) {
+    v = __builtin_bswap64(v << (64 - 8 * size));
+    memcpy(g_ppc_pipe + c->pipe, &v, size);
+    c->pipe += size;
+}
+/* one number of a pair as psq_st writes it with an integer type */
+__attribute__((noinline)) PPC_PRESERVE(preserve_all) static uint32_t quantized(uint32_t gqr, double v) { return psq_quant(v, gqr & 7, gqr >> 8 & 0x3F); }
+/* a pair where it is no memory: `put` takes each number and its size */
+#define PAIR_TO(fs, w, i, put) do { \
+    uint32_t gqr = c->gqr[i]; \
+    if (__builtin_expect((gqr & 7) < 4, 1)) { put(psq_bits(F0(fs)), 4); if (!(w)) put(psq_bits(F1(fs)), 4); } \
+    else if (gqr & 1) { put(quantized(gqr, F0(fs)), 2); if (!(w)) put(quantized(gqr, F1(fs)), 2); } \
+    else { put(quantized(gqr, F0(fs)), 1); if (!(w)) put(quantized(gqr, F1(fs)), 1); } \
+} while (0)
+INLINE void psq_st_checked(Cpu* c, int fs, uint32_t ea, int w, int i) {
+    if (!HARDWARE(ea)) { psq_st(c, fs, ea, w, i); return; }
+#define TO_REGISTER(v, size) (ppc_hw_write(c, ea, v, size), ea += size)
+    PAIR_TO(fs, w, i, TO_REGISTER);
+}
+INLINE void psq_st_pipe(Cpu* c, int fs, int w, int i) {
+#define TO_PIPE(v, size) pipe(c, v, size)
+    PAIR_TO(fs, w, i, TO_PIPE);
+}
+
+/* memory at an address that is no hardware register: anything else faults, and the crash report says so */
+#define MEMORY_OP(name) OP(name)
+#define LD8(ea) ld8(ea)
+#define LD16(ea) ld16(ea)
+#define LD32(ea) ld32(ea)
+#define LD64(ea) ld64(ea)
+#define PSQ_LD(fd, ea, w, i) psq_ld(c, fd, ea, w, i)
+#define ST8(ea, v) st8(ea, v)
+#define ST16(ea, v) st16(ea, v)
+#define ST32(ea, v) st32(ea, v)
+#define ST64(ea, v) st64(ea, v)
+#define PSQ_ST(fs, ea, w, i) psq_st(c, fs, ea, w, i)
+#include "ops_memory.h"
+
+/* any address: for known registers, functions that compute the addresses of registers, and the interpreter. A pair is
+ * never loaded from a register. */
+#define MEMORY_OP(name) OP(name##_checked)
+#define LD8(ea) load(c, ea, 1)
+#define LD16(ea) load(c, ea, 2)
+#define LD32(ea) load(c, ea, 4)
+#define LD64(ea) load64(c, ea)
+#define PSQ_LD(fd, ea, w, i) psq_ld(c, fd, ea, w, i)
+#define ST8(ea, v) store(c, ea, v, 1)
+#define ST16(ea, v) store(c, ea, v, 2)
+#define ST32(ea, v) store(c, ea, v, 4)
+#define ST64(ea, v) store64(c, ea, v)
+#define PSQ_ST(fs, ea, w, i) psq_st_checked(c, fs, ea, w, i)
+#include "ops_memory.h"
+
+/* stores that surely go to the pipe: collected in g_ppc_pipe. pipe_room comes first: it makes room for `w` bytes. */
+OP(pipe_room) { UNUSED; if (__builtin_expect(c->pipe > PPC_PIPE_SIZE - w, 0)) c->pipe = ppc_pipe_flush(c->pipe); }
+#define MEMORY_OP(name) OP(name##_pipe)
+#define ST8(ea, v) ((void)(ea), pipe(c, v, 1))
+#define ST16(ea, v) ((void)(ea), pipe(c, v, 2))
+#define ST32(ea, v) ((void)(ea), pipe(c, v, 4))
+#define ST64(ea, v) ((void)(ea), pipe(c, v, 8))
+#define PSQ_ST(fs, ea, w, i) ((void)(ea), psq_st_pipe(c, fs, w, i))
+#include "ops_memory.h"
 
 /* ---- traps, system call ---- */
 OP(twi) { trap_if(c, D, c->r[A], SIMM, addr); }
@@ -327,26 +363,8 @@ OP(extsh) { UNUSED; c->r[A] = (uint32_t)(int32_t)(int16_t)c->r[D]; rc0(c, w, c->
 OP(cmp) { UNUSED; cr_set_s(c, D >> 2, (int32_t)c->r[A], (int32_t)c->r[B]); }
 OP(cmpl) { UNUSED; cr_set_u(c, D >> 2, c->r[A], c->r[B]); }
 
-/* ---- op 31: indexed loads / stores ---- */
+/* ---- op 31: other memory accesses ---- */
 #define EAX (RA0 + c->r[B])
-OP(lwzx) { UNUSED; c->r[D] = ld32(EAX); }
-OP(lbzx) { UNUSED; c->r[D] = ld8(EAX); }
-OP(lhzx) { UNUSED; c->r[D] = ld16(EAX); }
-OP(lhax) { UNUSED; c->r[D] = (uint32_t)(int32_t)(int16_t)ld16(EAX); }
-OP(lwzux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; c->r[D] = ld32(ea); c->r[A] = ea; }
-OP(lbzux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; c->r[D] = ld8(ea); c->r[A] = ea; }
-OP(lhzux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; c->r[D] = ld16(ea); c->r[A] = ea; }
-OP(lhaux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; c->r[D] = (uint32_t)(int32_t)(int16_t)ld16(ea); c->r[A] = ea; }
-OP(stwx) { UNUSED; st32(EAX, c->r[D]); }
-OP(stbx) { UNUSED; st8(EAX, (uint8_t)c->r[D]); }
-OP(sthx) { UNUSED; st16(EAX, (uint16_t)c->r[D]); }
-OP(stwux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; st32(ea, c->r[D]); c->r[A] = ea; }
-OP(stbux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; st8(ea, (uint8_t)c->r[D]); c->r[A] = ea; }
-OP(sthux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; st16(ea, (uint16_t)c->r[D]); c->r[A] = ea; }
-OP(lwbrx) { UNUSED; c->r[D] = __builtin_bswap32(ld32(EAX)); }
-OP(lhbrx) { UNUSED; c->r[D] = __builtin_bswap16(ld16(EAX)); }
-OP(stwbrx) { UNUSED; st32(EAX, __builtin_bswap32(c->r[D])); }
-OP(sthbrx) { UNUSED; st16(EAX, __builtin_bswap16((uint16_t)c->r[D])); }
 OP(lwarx) { UNUSED; c->r[D] = ppc_lwarx(c, EAX); }
 OP(stwcx) { UNUSED; ppc_stwcx(c, EAX, c->r[D]); }
 OP(lswi) {
@@ -365,15 +383,6 @@ OP(stswi) {
         st8(ea + i, (uint8_t)(c->r[r] >> (24 - 8 * (i % 4))));
     }
 }
-OP(lfsx) { UNUSED; double v = ldf32(EAX); F0(D) = v; F1(D) = v; }
-OP(lfsux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; double v = ldf32(ea); F0(D) = v; F1(D) = v; c->r[A] = ea; }
-OP(lfdx) { UNUSED; F0(D) = ldf64(EAX); }
-OP(lfdux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; F0(D) = ldf64(ea); c->r[A] = ea; }
-OP(stfsx) { UNUSED; st32(EAX, stfs_bits(F0(D))); }
-OP(stfsux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; st32(ea, stfs_bits(F0(D))); c->r[A] = ea; }
-OP(stfdx) { UNUSED; stf64(EAX, F0(D)); }
-OP(stfdux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; stf64(ea, F0(D)); c->r[A] = ea; }
-OP(stfiwx) { UNUSED; st32(EAX, (uint32_t)f64_as_u64(F0(D))); }
 
 /* one guest thread runs at a time and the host's caches are coherent: of the cache and ordering instructions only
  * dcbz does something */
@@ -576,11 +585,6 @@ OP(ps_sel) {
 }
 OP(ps_res) { UNUSED; PAIR(to_single(ppc_fres(F0(B))), to_single(ppc_fres(F1(B)))); }
 OP(ps_rsqrte) { UNUSED; PAIR(to_single(ppc_frsqrte(F0(B))), to_single(ppc_frsqrte(F1(B)))); }
-#define PSQX_EA(upd) (((upd) ? c->r[A] : RA0) + c->r[B])
-OP(psq_lx) { UNUSED; psq_ld(c, D, PSQX_EA(0), (w >> 10) & 1, (w >> 7) & 7); }
-OP(psq_lux) { UNUSED; uint32_t ea = PSQX_EA(1); psq_ld(c, D, ea, (w >> 10) & 1, (w >> 7) & 7); c->r[A] = ea; }
-OP(psq_stx) { UNUSED; psq_st(c, D, PSQX_EA(0), (w >> 10) & 1, (w >> 7) & 7); }
-OP(psq_stux) { UNUSED; uint32_t ea = PSQX_EA(1); psq_st(c, D, ea, (w >> 10) & 1, (w >> 7) & 7); c->r[A] = ea; }
 OP(ps_cmp0) { UNUSED; cr_set_f(c, D >> 2, F0(A), F0(B)); }
 OP(ps_cmp1) { UNUSED; cr_set_f(c, D >> 2, F1(A), F1(B)); }
 #define UNARY(e0, e1) do { double v0 = (e0), v1 = (e1); F0(D) = v0; F1(D) = v1; fprc(c, w); } while (0)

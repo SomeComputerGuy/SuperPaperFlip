@@ -42,11 +42,16 @@ struct Value {
         Constant,  // at
         Indexed,   // at plus an unknown number
         Entry,     // loaded from an address of the kind above: perhaps an entry of the table at `at`
+        Hardware,  // the address of some hardware register
     } kind = Unknown;
     uint32_t at = 0;
     bool operator==(const Value&) const = default;
 };
 Value constant(uint32_t v) { return {Value::Constant, v}; }
+
+// the parts of 0xCC000000 to 0xCDFFFFFF that hold registers
+bool is_register(uint32_t v) { return v >> 16 == 0xCC00 || v >> 16 == 0xCC01 || v >> 16 == 0xCD00 || v >> 16 == 0xCD80; }
+bool is_register(const Value& v) { return v.kind == Value::Hardware || (v.kind == Value::Constant && is_register(v.at)); }
 
 struct Registers {
     Value r[32], ctr;
@@ -80,6 +85,10 @@ struct Function {
     std::set<uint32_t> tails;
     std::map<uint32_t, Table> tables;  // by the bcctr
     std::set<uint32_t> indirect;
+    std::map<uint32_t, Program::Hardware> hardware;
+    std::map<uint32_t, uint32_t> passes;  // calls that get the address of a register -> the function, or 0
+    std::set<uint32_t> loads;             // constant addresses of words it loads
+    bool settled = true;                  // every way through it was followed to the end
 };
 
 // a set of code addresses
@@ -111,6 +120,7 @@ private:
     std::map<uint32_t, Function> functions;
     std::set<uint32_t> formed;  // code addresses made from constants
     uint32_t sda2 = 0, sda = 0;  // r2 and r13
+    std::map<uint32_t, uint32_t> kept;  // variables that hold the address of a register
 
     bool is_code(uint32_t a) const { return !(a & 3) && P.inText(a) && (!P.inCave(a) || P.caveIsCode[(a - P.caveLo) >> 2]); }
     uint32_t word(uint32_t a) const { return is_code(a) ? P.word(a) : 0; }
@@ -130,7 +140,7 @@ private:
             }
         return std::nullopt;
     }
-    void step(Registers& s, uint32_t w);
+    void step(Registers& s, uint32_t a, uint32_t w, Function& f, bool again);
     Function walk(uint32_t start, uint32_t hi);
     void small_data();
 };
@@ -145,7 +155,7 @@ void Finder::small_data() {
 }
 
 // one instruction that is no branch
-void Finder::step(Registers& s, uint32_t w) {
+void Finder::step(Registers& s, uint32_t a, uint32_t w, Function& f, bool again) {
     const uint32_t op = w >> 26, d = w >> 21 & 31, ra = w >> 16 & 31, rb = w >> 11 & 31, im = w & 0xFFFF;
     const uint32_t simm = (uint32_t)sext(im, 16);
     const Value zero = constant(0), a0 = ra ? s.r[ra] : zero;
@@ -153,11 +163,38 @@ void Finder::step(Registers& s, uint32_t w) {
         if (v.kind == Value::Constant && is_code(v.at)) formed.insert(v.at);
     };
     const auto update = [&](uint32_t disp) { s.r[ra] = s.r[ra].kind == Value::Constant ? constant(s.r[ra].at + disp) : Value(); };
+    const auto access = [&](const Value& to) {
+        const auto known = f.hardware.find(a);
+        if (!is_register(to)) {
+            if (known != f.hardware.end()) known->second.sure = false;
+            return;
+        }
+        const uint32_t at = to.kind == Value::Constant ? to.at : 0;
+        if (known == f.hardware.end()) f.hardware[a] = {at, at && !again};
+        else if (known->second.address != at) known->second = {known->second.address ? known->second.address : at, false};
+    };
+    if (op >= 32 && op != 58 && op != 59 && op < 62) {  // loads and stores
+        Value to = a0;
+        to.at += op < 56 ? simm : (uint32_t)sext(w & 0xFFF, 12);
+        access(to);
+        if (op == 36 && to.kind == Value::Constant && s.r[d].kind == Value::Constant && is_register(s.r[d].at)) kept.emplace(to.at, s.r[d].at);
+        if (op == 32 && to.kind == Value::Constant) {
+            f.loads.insert(to.at);
+            const auto var = kept.find(to.at);
+            const uint32_t v = var != kept.end() ? var->second : data(to.at).value_or(0);
+            s.r[d] = is_register(v) ? constant(v) : Value();
+            return;
+        }
+    }
     switch (op) {
     case 15:  // addis
-        s.r[d] = a0.kind == Value::Constant ? constant(a0.at + (im << 16)) : Value();
+        s.r[d] = a0.kind == Value::Constant ? constant(a0.at + (im << 16)) : a0.kind == Value::Hardware || is_register(im << 16) ? Value{Value::Hardware} : Value();
         return;
     case 14:  // addi
+        if (a0.kind == Value::Hardware) {
+            s.r[d] = a0;
+            return;
+        }
         s.r[d] = a0.kind == Value::Constant || a0.kind == Value::Indexed ? Value{a0.kind, a0.at + simm} : Value();
         if (ra) forms(s.r[d]);
         return;
@@ -212,6 +249,11 @@ void Finder::step(Registers& s, uint32_t w) {
     }
     const uint32_t x = w >> 1 & 0x3FF;
     switch (x) {
+    case 23: case 87: case 279: case 343: case 55: case 119: case 311: case 375: case 534: case 790: case 535: case 567: case 599: case 631:
+    case 151: case 215: case 407: case 183: case 247: case 439: case 662: case 918: case 663: case 695: case 727: case 759: case 983:
+        access(is_register(a0) || is_register(s.r[rb]) ? Value{Value::Hardware} : Value());
+    }
+    switch (x) {
     case 23: {  // lwzx
         const Value a = ra && s.r[ra].kind == Value::Constant ? s.r[ra] : s.r[rb];
         s.r[d] = a.kind == Value::Constant ? Value{Value::Entry, a.at} : Value();
@@ -240,7 +282,7 @@ void Finder::step(Registers& s, uint32_t w) {
     case 266: {  // add
         const Value a = s.r[ra], b = s.r[rb];
         const bool ka = a.kind == Value::Constant, kb = b.kind == Value::Constant;
-        s.r[d] = ka && kb ? constant(a.at + b.at) : ka || kb ? Value{Value::Indexed, ka ? a.at : b.at} : Value();
+        s.r[d] = ka && kb ? constant(a.at + b.at) : is_register(a) || is_register(b) ? Value{Value::Hardware} : ka || kb ? Value{Value::Indexed, ka ? a.at : b.at} : Value();
         return;
     }
     case 467:  // mtspr
@@ -269,7 +311,9 @@ Function Finder::walk(uint32_t start, uint32_t hi) {
     std::vector<uint32_t> work{start};
     const auto enter = [&](uint32_t a, const Registers& s) {
         const auto [it, made] = places.try_emplace(a, Place{s});
-        if (made || (it->second.in.merge(s) && it->second.rounds < kRounds)) work.push_back(a);
+        if (!made && !it->second.in.merge(s)) return;
+        if (it->second.rounds < kRounds) work.push_back(a);
+        else f.settled = false;
     };
     while (!work.empty()) {
         uint32_t a = work.back();
@@ -282,7 +326,7 @@ Function Finder::walk(uint32_t start, uint32_t hi) {
                 f.tails.insert(a);
                 break;
             }
-            seen.insert(a);
+            const bool again = !seen.insert(a).second;
             const uint32_t w = word(a), op = w >> 26, x = w >> 1 & 0x3FF;
             const auto to = target_of(a, w);
             bool splits = op == 16;
@@ -313,11 +357,13 @@ Function Finder::walk(uint32_t start, uint32_t hi) {
                     f.indirect.insert(a);
                 }
             } else if (op == 17 || (w & 1 && (to || (op == 19 && (x == 16 || x == 528))))) {  // a call
+                for (int r = 3; r <= 10; r++)  // the upper half alone is a leftover
+                    if (is_register(s.r[r]) && (s.r[r].kind == Value::Hardware || s.r[r].at & 0xFFFF)) f.passes[a] = to && is_code(*to) ? *to : 0;
                 s.r[0] = s.ctr = Value();
                 for (int r = 3; r < 13; r++) s.r[r] = Value();
                 s.bound = 0;
             } else {
-                step(s, w);
+                step(s, a, w, f, again);
             }
             if (ends(w) || !w) break;
             a += 4;
@@ -436,8 +482,32 @@ bool Finder::run(std::string& err) {
         if (changed.empty()) break;
     }
 
+    // functions walked before all variables with the address of a register were known
+    for (size_t before = 0; before != kept.size();) {
+        before = kept.size();
+        for (auto& [start, f] : functions)
+            if (std::any_of(f.loads.begin(), f.loads.end(), [&](uint32_t a) { return kept.count(a); })) f = walk(start, f.hi);
+    }
+
     P.entries.clear();
     for (auto& [a, kind] : seeds) P.entries.push_back(a);
+    P.hardware.clear();
+    P.checked = P.noted.hardware;
+    for (auto& [start, f] : functions) {
+        for (auto& [a, h] : f.hardware) {
+            const auto [it, made] = P.hardware.emplace(a, h);
+            if (!made && it->second.address != h.address) it->second.sure = false;
+            if (!h.address) P.checked.insert(start);
+        }
+        P.found.registersPassed += f.passes.size();
+        for (auto& [a, to] : f.passes)
+            if (to) P.checked.insert(to);
+        if (!f.settled && !f.hardware.empty()) P.checked.insert(start);
+    }
+    // functions may share code: what one of them doesn't know is not sure
+    for (auto& [start, f] : functions)
+        for (auto it = P.hardware.lower_bound(start); it != P.hardware.end() && it->first < f.hi; ++it)
+            if (!f.hardware.count(it->first) && std::binary_search(f.seen.begin(), f.seen.end(), it->first)) it->second.sure = false;
     P.jumpTables.clear();
     for (auto& [start, f] : functions) {
         P.found.indirectJumps += f.indirect.size();

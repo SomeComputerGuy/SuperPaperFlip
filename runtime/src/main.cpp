@@ -29,6 +29,8 @@ const char* gpu_name();
 #include "platform.h"
 #include "runtime.h"
 #include "crash_info.h"
+#include "hardware.h"
+#include "recomp/missed.h"
 #if defined(_WIN32) || defined(__APPLE__)
 #include <pthread.h>
 #else
@@ -206,6 +208,13 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
     if (sig != SIGABRT && !guest && describe_host(where, sizeof where, a)) {
         n = snprintf(buf, sizeof buf, "  fault address %p%s\n", address, where);
         crash_write(buf, std::min<int>(n, sizeof buf - 1));
+    }
+    uint32_t function, offset;
+    if (guest && hardware::is_register(ea) && crash_info::guest_function(pc, &function, &offset)) {
+        recomp::note_hardware(function, ea);
+        n = snprintf(buf, sizeof buf, "  The function %08X uses the hardware register %08X, which the search for such accesses missed.\n"
+                     "  Noted in missed.txt: from the next start on, the compiled function checks its addresses.\n", function, ea);
+        crash_write(buf, n);
     }
     crash_write("  host backtrace:\n", 18);
     platform::print_backtrace(g_crash_fd);

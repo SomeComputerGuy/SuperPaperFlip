@@ -82,6 +82,15 @@ struct Program {
         std::vector<uint32_t> targets;  // its contents
     };
     std::map<uint32_t, JumpTable> jumpTables;  // by the address of the jump (bcctr)
+    // Instructions that access hardware registers. Without `sure` the address is another one on some ways to the
+    // instruction, or unknown (0), only that it is a register's.
+    struct Hardware {
+        uint32_t address;
+        bool sure;
+        bool pipe() const { return sure && address >> 12 == 0xCC008; }  // takes the graphics commands
+    };
+    std::map<uint32_t, Hardware> hardware;
+    std::set<uint32_t> checked;    // functions that have to check each address
     std::set<uint32_t> dataWords;  // words in the code that nothing reaches
 
     std::vector<uint32_t> entries;  // function entry points, sorted
@@ -95,6 +104,7 @@ struct Program {
         int rounds = 0;
         size_t indirectJumps = 0;   // jumps to an address known only when the program runs
         size_t callsToNothing = 0;  // calls of an address without code
+        size_t registersPassed = 0;  // calls with the address of a register
     } found;
     void forget_code();
 

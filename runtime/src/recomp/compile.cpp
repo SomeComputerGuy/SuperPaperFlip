@@ -291,9 +291,11 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
         for (uint32_t f : code) {
             uint32_t end = prog.funcEnd(f);
             put(f), put(end), put(prog.inText(end) && isEntry(end));
+            put(prog.checked.count(f) + 2 * prog.noted.hardware.count(f));
             for (uint32_t a = f; a < end; a += 4) {
                 uint32_t w = prog.word(a), op = w >> 26;
                 put(w);
+                if (auto h = prog.hardware.find(a); h != prog.hardware.end()) put(1 + h->second.pipe());
                 // targets outside the function: a call / tail call when they are entries, else a dispatch
                 uint32_t t = 0xFFFFFFFFu;
                 if (op == 18) t = (uint32_t)(((int32_t)((w & 0x03FFFFFC) << 6) >> 6) + (w & 2 ? 0 : (int32_t)a));

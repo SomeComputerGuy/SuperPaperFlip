@@ -33,7 +33,7 @@ add_custom_command(OUTPUT ${OPS_BC}
   COMMAND ${OPS_CLANG} ${RECOMP_OPS_FLAGS} -ffile-compilation-dir=. -emit-llvm
           -c runtime/src/recomp/ops.c -Iruntime/include -o ${OPS_BC}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-  DEPENDS runtime/src/recomp/ops.c runtime/include/ppc.h runtime/include/ppc_nan.h VERBATIM)
+  DEPENDS runtime/src/recomp/ops.c runtime/src/recomp/ops_memory.h runtime/include/ppc.h runtime/include/ppc_nan.h VERBATIM)
 set(recomp_data_s
 "    .section ${RODATA_SECTION}
     .balign 16

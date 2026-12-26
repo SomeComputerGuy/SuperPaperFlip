@@ -35,6 +35,7 @@ typedef struct Cpu {
     uint32_t pc;               /* target for indirect dispatch */
     uint32_t msr;              /* machine state: PPC_MSR_EE set while interrupts may be taken */
     uint32_t preempt;          /* host-side: not 0: functions go through ppc_entry (below) */
+    uint32_t pipe;             /* host-side: bytes in g_ppc_pipe that this thread has not sent on yet */
     void* thread;              /* host-side: owning guest thread object */
 } Cpu;
 
@@ -52,6 +53,9 @@ uint64_t ppc_timebase(void);
 /* the special registers that are not in the Cpu */
 uint32_t ppc_mfspr(Cpu* c, uint32_t spr, uint32_t addr);
 void ppc_mtspr(Cpu* c, uint32_t spr, uint32_t v, uint32_t addr);
+/* The hardware registers (hardware.cpp): 0xCC000000 to 0xCDFFFFFF, 1, 2 or 4 bytes. */
+uint32_t ppc_hw_read(Cpu* c, uint32_t address, uint32_t size);
+void ppc_hw_write(Cpu* c, uint32_t address, uint32_t v, uint32_t size);
 double ppc_fres(double x);
 double ppc_frsqrte(double x);
 
@@ -66,6 +70,11 @@ double ppc_frsqrte(double x);
 /* preserve_most: the rare slow path saves what it uses, so a function's fast path needs no stack
    frame for it (small functions are called very often) */
 PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t size);
+/* what the game writes to the pipe for graphics commands, in the console's byte order; flush sends the first
+   `used` bytes on and returns 0 */
+#define PPC_PIPE_SIZE 1024u
+extern uint8_t g_ppc_pipe[];
+PPC_PRESERVE(preserve_most) uint32_t ppc_pipe_flush(uint32_t used);
 /* the game code's functions by address, (addr - kTextBase) / 4 (runtime/src/guest_map.h):
    indirect calls in the device-recompiled code look up here before falling back to ppc_dispatch */
 extern PpcFunc* g_ppc_text_table;
