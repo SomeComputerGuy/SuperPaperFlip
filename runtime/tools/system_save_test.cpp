@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The folder with the save files: what stays there when a write fails or the program ends in the middle of it.
+#include <atomic>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <thread>
 #include <vector>
 
 #include "runtime.h"
@@ -42,6 +44,19 @@ void save_tests(const std::string& folder) {
 
     std::ofstream(folder + "/slot.new") << "half";  // what a write leaves that did not end
     check(saves::read(folder, files, err) && files.size() == 1 && files["slot"] == Bytes(100, 14) && !fs::exists(folder + "/slot.new"), "half a file is not read");
+
+    {  // several threads at once: every write succeeds, and what is there is always one of them
+        const std::string busy = folder + "/busy";
+        std::atomic<int> bad{0};
+        std::vector<std::thread> threads;
+        std::map<std::string, Bytes> none;
+        saves::read(busy, none, err);
+        for (int t = 0; t < 4; t++) threads.emplace_back([&, t] { for (int i = 0; i < 40; i++) bad += !saves::write(busy, "slot", Bytes(5000 + t, (uint8_t)t)); });
+        for (std::thread& t : threads) t.join();
+        const Bytes last = read(busy + "/slot");
+        check(!bad && last.size() >= 5000 && last == Bytes(last.size(), (uint8_t)(last.size() - 5000)) && count(busy + "/backups") <= saves::kBackups, "several threads write one save file");
+        fs::remove_all(busy);
+    }
 
     // as the game does it: an empty file in its folder, the contents in another place, then the change of name
     nand::clear();

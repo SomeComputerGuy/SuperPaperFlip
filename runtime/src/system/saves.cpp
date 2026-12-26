@@ -5,12 +5,15 @@
 #include <unistd.h>
 #ifdef _WIN32
 #include <io.h>
+#include <windows.h>
 #endif
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <mutex>
 
 #include "../runtime.h"
 
@@ -20,6 +23,7 @@ namespace console::saves {
 namespace {
 
 constexpr const char *kNew = ".new", *kFolder = "/backups/";
+std::mutex g_one;  // at a time: all calls use the same names for unfinished files
 
 bool read_file(const std::string& path, std::vector<uint8_t>& to) {
     FILE* f = fopen(path.c_str(), "rb");
@@ -41,14 +45,41 @@ bool finish(FILE* f) {
 #endif
 }
 
-// The new name of a file lasts only when its folder is written, too. Windows has no such step.
-void write_folder([[maybe_unused]] const std::string& folder) {
+// The new name of a file lasts only when its folder is written, too. Windows has no such step; some storage of
+// Android devices cannot do it, which is no failure.
+bool write_folder([[maybe_unused]] const std::string& folder) {
 #ifndef _WIN32
     const int fd = open(folder.c_str(), O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return;
-    fsync(fd);
+    if (fd < 0) return errno != EIO;
+    int rc;
+    while ((rc = fsync(fd)) != 0 && errno == EINTR) {}
+    const bool ok = rc == 0 || (errno != EIO && errno != ENOSPC && errno != EDQUOT);
     close(fd);
+    return ok;
+#else
+    return true;
 #endif
+}
+
+bool rename_over(const std::string& from, const std::string& to) {
+#ifdef _WIN32
+    // a virus scanner or an indexer may hold a new file for a moment
+    for (int tries = 0;; ++tries) {
+        if (MoveFileExW(fs::path(from).c_str(), fs::path(to).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        const DWORD error = GetLastError();
+        if (tries == 20 || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION)) return false;
+        Sleep(25);
+    }
+#else
+    return rename(from.c_str(), to.c_str()) == 0;
+#endif
+}
+
+enum class There { No, Yes, Unknown };
+There there(const std::string& path) {
+    std::error_code e;
+    const bool yes = fs::exists(path, e);
+    return e ? There::Unknown : yes ? There::Yes : There::No;
 }
 
 // under another name first, then in one step in place of the old file
@@ -57,9 +88,7 @@ bool replace(const std::string& folder, const std::string& name, const std::vect
     FILE* f = fopen(part.c_str(), "wb");
     bool ok = f && fwrite(contents.data(), 1, contents.size(), f) == contents.size() && finish(f);
     if (f) ok &= fclose(f) == 0;
-    std::error_code e;
-    if (ok) fs::rename(part, path, e);
-    if (ok && !e) return write_folder(folder), true;
+    if (ok && rename_over(part, path)) return write_folder(folder);
     unlink(part.c_str());
     return false;
 }
@@ -82,13 +111,13 @@ std::vector<uint32_t> backups(const std::string& folder, const std::string& name
 bool back_up(const std::string& folder, const std::string& name) {
     std::vector<uint8_t> now, last;
     std::error_code e;
-    if (!fs::exists(folder + "/" + name, e)) return true;
+    if (const There now = there(folder + "/" + name); now != There::Yes) return now == There::No;
     if (!read_file(folder + "/" + name, now)) return false;
     std::vector<uint32_t> old = backups(folder, name);
     const std::string base = folder + kFolder + name + ".";
     // the last one is the same when the write after it did not end
     if (old.empty() || !read_file(base + std::to_string(old.back()), last) || last != now) {
-        fs::create_directories(folder + kFolder, e);
+        if (fs::create_directories(folder + kFolder, e) && !write_folder(folder)) return false;
         old.push_back(old.empty() ? 1 : old.back() + 1);
         if (!replace(folder + kFolder, name + "." + std::to_string(old.back()), now)) return false;
     }
@@ -108,6 +137,7 @@ void remove_parts(const std::string& folder) {
 }  // namespace
 
 bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err) {
+    const std::lock_guard lock(g_one);
     std::error_code e;
     fs::create_directories(folder, e);
     remove_parts(folder), remove_parts(folder + kFolder);
@@ -115,23 +145,27 @@ bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>
     if (e) return err = "cannot use the folder for save files " + folder, false;
     for (const fs::directory_iterator end; !e && it != end; it.increment(e)) {
         const std::string name = it->path().filename().string();
-        if (!it->is_regular_file(e)) continue;
+        const bool file = it->is_regular_file(e);
+        if (e) break;
+        if (!file) continue;
         if (!read_file(folder + "/" + name, files[name])) return err = "cannot read the save file " + folder + "/" + name, false;
     }
     return e ? (err = "cannot read the folder for save files " + folder, false) : true;
 }
 
 bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents) {
+    const std::lock_guard lock(g_one);
     if (back_up(folder, name) && replace(folder + "/", name, contents)) return true;
     LOG("[saves] %s could not be written to %s", name.c_str(), folder.c_str());
     return false;
 }
 
 bool remove(const std::string& folder, const std::string& name) {
-    std::error_code e;
-    if (!fs::exists(folder + "/" + name, e)) return true;
-    if (!back_up(folder, name) || unlink((folder + "/" + name).c_str()) != 0) return LOG("[saves] %s could not be deleted", name.c_str()), false;
-    write_folder(folder);
+    const std::lock_guard lock(g_one);
+    const There now = there(folder + "/" + name);
+    if (now == There::No) return true;
+    if (now == There::Unknown || !back_up(folder, name) || unlink((folder + "/" + name).c_str()) != 0 || !write_folder(folder))
+        return LOG("[saves] %s could not be deleted", name.c_str()), false;
     return true;
 }
 
