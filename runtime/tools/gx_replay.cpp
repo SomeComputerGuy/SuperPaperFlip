@@ -64,6 +64,8 @@ namespace {
                "                     instead of the bytes that the recording has at <to>\n"
                "  --shaders <which>  general: only those for all states; fast: only those made for one state, waits until they\n"
                "                     are built; stub: these with only one texture, for times; game (default): as in the game, the general ones until the fast ones are ready\n"
+               "  --build-each <n>   draws nothing: builds the fast pipelines of the recording one after the other, from the nth on,\n"
+               "                     and prints each before it is built, so that the last line tells where a driver fails\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
                stderr);
     std::exit(2);
@@ -136,21 +138,41 @@ private:
     }
 };
 
-void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, const Processor& processor, int loops, int times) {
+void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, const Processor& processor, int loops, int times, int build_from) {
     FifoRecording recording = FifoRecording::open(file);
     if (std::ifstream lists(file + ".dl"); lists) recording.load_lists(std::string(std::istreambuf_iterator<char>(lists), {}));
     std::printf("%s, %s\n", gfx::gpu_name(), gfx::driver_info());
     if (!gfx::R.features.dualSrcBlend) std::printf("this device lacks dualSrcBlend: draws that blend and write an alpha of their own blend with the wrong one\n");
     gfx::GxRenderer renderer;
-    if (options.shaders == gfx::GxPipelines::Shaders::Game) renderer.pipelines().wait_until_general_ready();
+    if (options.shaders == gfx::GxPipelines::Shaders::Game || build_from >= 0) renderer.pipelines().wait_until_general_ready();
     RecordedMemory memory(recording.mem1_size(), recording.mem2_size());
     gx::FrameBuilder* builder_place = nullptr;
     int number = 0;
     bool last_loop = false;
+    std::vector<gfx::GxPipelines::Key> built;
     std::vector<double> chip_frames, renderer_frames, threads_frames, whole_frames;
     uint64_t waits = 0;
     Builder builder(memory.view(), [&](gx::Frame& f) {
         const gx::FrameBuilder& b = *builder_place;
+        if (build_from >= 0) {
+            for (const gx::DrawCall& d : f.draws) {
+                using Key = gfx::GxPipelines::Key;
+                const Key key = gfx::GxPipelines::key_of(b.pipelines()[d.pipeline], f.textures[d.textures], false);
+                if (std::any_of(built.begin(), built.end(), [&](const Key& k) { return !std::memcmp(&k, &key, sizeof key); })) continue;
+                built.push_back(key);
+                if (int(built.size()) <= build_from) continue;
+                std::printf("pipeline %zu:", built.size() - 1);
+                const uint32_t* words = reinterpret_cast<const uint32_t*>(&built.back());
+                for (uint32_t i = 0; i < gfx::GxPipelines::kWords; ++i) std::printf(" %x", words[i]);
+                std::printf("\n");
+                std::fflush(stdout);
+                const auto start = std::chrono::steady_clock::now();
+                double made_ms = 0;
+                const bool good = renderer.pipelines().try_fast(key, made_ms);
+                std::printf("pipeline %zu: %s, %.0f ms, of these %.0f ms before the driver\n", built.size() - 1, good ? "good" : "REFUSED", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(), made_ms);
+            }
+            return;
+        }
         auto draw = [&] { renderer.draw(f, b.pipelines(), b.vertex_cache().words(), options); };
         if (!f.complete()) {  // the first part of a frame, up to a copy that the processor reads
             draw();
@@ -249,6 +271,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
                 });
         }
     }
+    if (build_from >= 0) std::printf("all %zu pipelines tried\n", built.size());
     const gfx::GxPipelines::Counts c = renderer.pipelines().counts();
     std::printf("shaders: %u fast ones used, %u built in %.0f ms (slowest %.0f ms); %u general ones built in %.0f ms; %u draws with a general one while the fast one was built, %u waits for one\n",
                 c.used, c.fast, c.fast_ms, c.slowest_ms, c.general, c.general_ms, c.general_draws, c.waits);
@@ -263,7 +286,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
 
 int main(int argc, char** argv) {
     std::string file, out;
-    int loops = 2, times = 0;
+    int loops = 2, times = 0, build_from = -1;
     bool device = false;
     Processor processor;
     gfx::GxRenderer::Options options;
@@ -279,6 +302,7 @@ int main(int argc, char** argv) {
         else if (a == "--place") options.sample_place = float(std::atof(next()));
         else if (a == "--loops") loops = std::atoi(next());
         else if (a == "--time") times = std::atoi(next());
+        else if (a == "--build-each") build_from = std::atoi(next());
         else if (a == "--shaders") {
             const std::string which = next();
             using enum gfx::GxPipelines::Shaders;
@@ -305,7 +329,7 @@ int main(int argc, char** argv) {
         std::printf("\nTHIS DEVICE CANNOT RUN THE RENDERER, it lacks\n%s", lacks.c_str());
         status = 3;
     } else if (!device) {
-        play(file, out, options, processor, loops, times);
+        play(file, out, options, processor, loops, times, build_from);
     }
     gfx::wait_idle();
     std::fflush(nullptr);

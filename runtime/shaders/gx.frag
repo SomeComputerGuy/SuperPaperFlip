@@ -86,16 +86,17 @@ vec4 swapped(vec4 c, uint table) {
 }
 
 float eighths(uint n) { return float((8u - n) * 32u) - (n < 4u ? 1.0 : 0.0); }  // of 255 or 256
+// No index may be too large, not even where its value is not used: a compiler that works it out can fail.
 vec3 constant_color(uint choice) {
     if (choice < 8u) return vec3(eighths(choice));
     if (choice < 12u) return vec3(0.0);
     vec4 c = draw.tev_constants[choice & 3u];
-    return choice < 16u ? c.rgb : vec3(c[(choice >> 2) - 4u]);
+    return choice < 16u ? c.rgb : vec3(c[choice >> 2 & 3u]);
 }
 float constant_alpha(uint choice) {
     if (choice < 8u) return eighths(choice);
     if (choice < 16u) return 0.0;
-    return draw.tev_constants[choice & 3u][(choice >> 2) - 4u];
+    return draw.tev_constants[choice & 3u][choice >> 2 & 3u];
 }
 
 vec4 reg0, reg1, reg2, reg3;  // not an array: some chips keep one in slow memory if its index is not known

@@ -16,6 +16,9 @@ function(own_shader source)
   elseif(source MATCHES "^gx\\.")
     list(APPEND parts runtime/shaders/gx_state.glsl)
   endif()
+  if("-DSMALL" IN_LIST define)  # work that need not be done again for each state when the game runs; the large ones grow too much
+    list(APPEND define -O)
+  endif()
   add_custom_command(OUTPUT ${out}
     COMMAND ${GLSLC} --target-env=vulkan1.1 --target-spv=spv1.3 -mfmt=num ${define} -o ${out} ${CMAKE_SOURCE_DIR}/runtime/shaders/${source}
     DEPENDS ${parts} VERBATIM)

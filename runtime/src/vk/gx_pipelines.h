@@ -8,9 +8,11 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <cstdio>
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <unordered_map>
 #include <vector>
@@ -31,7 +33,27 @@ struct FixedState {
     VkLogicOp logic_op = VK_LOGIC_OP_COPY;
 };
 // VK_NULL_HANDLE if the driver refuses. `constants` for both shaders.
-VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* constants = nullptr);
+VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* constants = nullptr, const char* name = "general or copy");
+
+// The shaders of the fast pipelines after our work on them, which takes longer than the driver's (with its cache).
+class ShaderFile {
+public:
+    ~ShaderFile();
+    void open(const std::string& path, uint64_t source);
+    bool find(uint64_t state, std::vector<uint32_t> (&made)[2]) const;
+    void add(uint64_t state, const std::vector<uint32_t> (&made)[2]);
+
+private:
+    struct Head {
+        uint64_t state;
+        uint32_t words[2];
+        uint64_t hash;
+    };
+    static constexpr uint32_t kMost = 1 << 18;
+    mutable std::mutex mutex_;
+    std::FILE* file_ = nullptr;
+    std::unordered_map<uint64_t, std::pair<uint32_t, std::vector<uint32_t>>> made_;  // the words of the first, and both
+};
 
 class GxPipelines {
 public:
@@ -64,6 +86,10 @@ public:
     Counts counts();
     void wait_until_general_ready();  // those that are known from the start; a game takes longer to its first picture
 
+    static Key key_of(const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits);
+    // For tests: the driver builds the fast one and it is thrown away. False if the driver refuses. `made_ms`: the part before the driver.
+    bool try_fast(const Key& key, double& made_ms) const;
+
 private:
     struct Fast {
         Key key;
@@ -85,7 +111,7 @@ private:
     static uint64_t general_key(const gx::Pipeline& p);
     FixedState fixed_state(const gx::Pipeline& p) const;
     VkPipeline build_general(const gx::Pipeline& p) const;
-    VkPipeline build_fast(const Key& key) const;
+    VkPipeline build_fast(const Key& key, double* made_ms = nullptr) const;
     Fast& fast(const Key& key, bool now);
     VkPipeline general(const gx::Pipeline& p);
     void work();
@@ -96,7 +122,10 @@ private:
 
     VkPipelineLayout layout_;
     VkRenderPass pass_;
-    VkShaderModule vertex_[3]{}, general_[3]{}, small_[4]{}, large_[3]{};
+    VkShaderModule vertex_ = VK_NULL_HANDLE, general_[3]{};
+    mutable ShaderFile shaders_;
+    bool no_fast_ = false;
+    bool plain_ = false;  // for tests: the driver works out the constants
 
     std::mutex mutex_;
     std::condition_variable wake_, built_;

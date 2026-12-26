@@ -8,7 +8,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <span>
 #include <type_traits>
+
+#include <spirv-tools/optimizer.hpp>
 
 #include "gx/hash.h"
 #include "platform.h"
@@ -71,6 +74,15 @@ uint32_t shader_kind(const Pipeline& p) {
     // a frozen depth has to be written, so the test cannot come first
     return p.flags & Pipeline::kFlatDepth ? kDepth : bits(p.pixel_format, 6, 1) ? kEarly : p.depth_texture >> 2 ? kDepth : kPlain;
 }
+uint32_t texture_kinds(const gx::TextureSet& textures) {
+    uint32_t kinds = 0;
+    for (unsigned i = 0; i < 8; ++i) {
+        if (!(textures.used >> i & 1)) continue;
+        const uint32_t mode = textures.slot[i].mode0;
+        if (bits(mode, 5, 2) == 0 && bits(mode, 4, 1) == bits(mode, 7, 1)) kinds |= (mode >> 4 & 1 ? 1u : 2u) << 2 * i;
+    }
+    return kinds;
+}
 bool has_alpha(const Pipeline& p) { return bits(p.pixel_format, 0, 3) == 1; }
 
 double milliseconds_since(std::chrono::steady_clock::time_point t) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
@@ -84,7 +96,8 @@ struct ListHead {
     uint64_t hash;
 };
 
-std::string list_path() { return (config::cache_dir.empty() ? "." : config::cache_dir) + "/gx-pipelines.bin"; }
+std::string cache_file(const char* name) { return (config::cache_dir.empty() ? "." : config::cache_dir) + "/" + name; }
+std::string list_path() { return cache_file("gx-pipelines.bin"); }
 bool lists_on() {
     const char* e = getenv("SUPERPAPERFLIP_SHADER_CACHE");
     return !(e && !strcmp(e, "0"));
@@ -122,9 +135,29 @@ void log_statistics(VkPipeline pipeline, const char* what) {
     }
 }
 
+using Words = std::vector<uint32_t>;
+
+// The shader with the key's words as plain constants, and without everything that they switch off: Qualcomm's compiler
+// (E031.41.03.47) crashed when it had to work out specialisation constants itself. Empty if it cannot be done.
+Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
+    spvtools::Optimizer::PassToken (*set)(const std::unordered_map<uint32_t, std::vector<uint32_t>>&) = spvtools::CreateSetSpecConstantDefaultValuePass;
+    std::unordered_map<uint32_t, std::vector<uint32_t>> values;
+    const uint32_t* words = reinterpret_cast<const uint32_t*>(&key);
+    for (uint32_t i = 0; i < GxPipelines::kWords; ++i) values[i] = {words[i]};
+    spvtools::Optimizer o(SPV_ENV_VULKAN_1_1);
+    o.RegisterPass(set(values)).RegisterPass(spvtools::CreateFreezeSpecConstantValuePass()).RegisterPass(spvtools::CreateFoldSpecConstantOpAndCompositePass());
+    o.RegisterPerformancePasses();
+    o.RegisterPass(spvtools::CreateStripDebugInfoPass());
+    spvtools::OptimizerOptions options;
+    options.set_run_validator(false);
+    Words made;
+    if (!o.Run(shader.data(), shader.size(), &made, options)) made.clear();
+    return made;
+}
+
 }  // namespace
 
-VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* constants) {
+VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* constants, const char* name) {
     VkPipelineShaderStageCreateInfo stages[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
     stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
     stages[0].module = s.vertex;
@@ -168,8 +201,58 @@ VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* consta
     VkPipeline p = VK_NULL_HANDLE;
     if (R.pipelineStatistics) i.flags = VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
     if (create_graphics_pipeline(&i, &p) != VK_SUCCESS) return VK_NULL_HANDLE;
-    if (R.pipelineStatistics) log_statistics(p, constants ? "fast" : "general or copy");
+    if (R.pipelineStatistics) log_statistics(p, name);
     return p;
+}
+
+// ---- the finished shaders
+// The file: the hash of what they are made from, then for each state {hash of the state, words of both, hash of the words} and
+// the words. It only grows; a start that was cut off leaves a broken end, which the next one cuts away.
+void ShaderFile::open(const std::string& path, uint64_t source) {
+    file_ = std::fopen(path.c_str(), "r+b");
+    uint64_t was = 0;
+    if (!file_ || std::fread(&was, sizeof was, 1, file_) != 1 || was != source) {
+        if (file_) std::fclose(file_);
+        file_ = std::fopen(path.c_str(), "w+b");
+        if (file_) std::fwrite(&source, sizeof source, 1, file_), std::fflush(file_);
+        return;
+    }
+    Head h;
+    long good = std::ftell(file_);
+    while (std::fread(&h, sizeof h, 1, file_) == 1 && h.words[0] && h.words[1] && h.words[0] < kMost && h.words[1] < kMost) {
+        std::vector<uint32_t> words(h.words[0] + h.words[1]);
+        if (std::fread(words.data(), 4, words.size(), file_) != words.size() || gx::hash64(words.data(), words.size() * 4) != h.hash) break;
+        made_[h.state] = {h.words[0], std::move(words)};
+        good = std::ftell(file_);
+    }
+    std::error_code error;
+    std::filesystem::resize_file(path, uint64_t(good), error);
+    std::fseek(file_, good, SEEK_SET);
+}
+
+ShaderFile::~ShaderFile() {
+    if (file_) std::fclose(file_);
+}
+
+bool ShaderFile::find(uint64_t state, std::vector<uint32_t> (&made)[2]) const {
+    std::lock_guard lock(mutex_);
+    const auto it = made_.find(state);
+    if (it == made_.end()) return false;
+    const auto& [first, words] = it->second;
+    made[0].assign(words.begin(), words.begin() + first);
+    made[1].assign(words.begin() + first, words.end());
+    return true;
+}
+
+void ShaderFile::add(uint64_t state, const std::vector<uint32_t> (&made)[2]) {
+    std::lock_guard lock(mutex_);
+    if (!file_) return;
+    std::vector<uint32_t> words = made[0];
+    words.insert(words.end(), made[1].begin(), made[1].end());
+    const Head h{state, {uint32_t(made[0].size()), uint32_t(made[1].size())}, gx::hash64(words.data(), words.size() * 4)};
+    std::fwrite(&h, sizeof h, 1, file_);
+    std::fwrite(words.data(), 4, words.size(), file_);
+    std::fflush(file_);
 }
 
 GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(layout), pass_(pass) {
@@ -178,20 +261,24 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         if (!m) fatal("the driver does not take the shaders of the graphics chip");
         return m;
     };
-    vertex_[0] = module(kVertex);
-    vertex_[1] = module(kVertexSmall);
-    vertex_[2] = module(kVertexLarge);
+    vertex_ = module(kVertex);
     general_[kPlain] = module(kGeneral);
     general_[kEarly] = module(kGeneralEarly);
     general_[kDepth] = module(kGeneralDepth);
-    small_[0] = module(kSmallAll);
-    small_[1] = module(kSmall);
-    small_[2] = module(kSmallEarly);
-    small_[3] = module(kStub);
-    large_[kPlain] = module(kLarge);
-    large_[kEarly] = module(kLargeEarly);
-    large_[kDepth] = module(kLargeDepth);
-    if (lists_on()) read_list();
+    const char* plain = getenv("SUPERPAPERFLIP_PLAIN_CONSTANTS");
+    plain_ = plain && *plain == '1';
+    if (lists_on()) {
+        // Notes what is being built, so that a state that kills the driver is left to the general shader from the next
+        // start on. Other shaders or another driver: everything is tried again.
+        std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
+        using Code = std::span<const uint32_t>;
+        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallEarly), Code(kLarge), Code(kLargeEarly), Code(kLargeDepth), Code(kStub)})
+            build += "/" + std::to_string(gx::hash64(code.data(), code.size_bytes()));
+        no_fast_ = compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, build) >= 3;
+        shaders_.open(cache_file("gx-shaders.bin"), gx::hash64(build.data(), build.size()));
+        if (no_fast_) LOG("[gx] the driver crashed over several fast shaders: only the general ones draw");
+        read_list();
+    }
     queue_usual();
     const unsigned n = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
     for (unsigned i = 0; i < n; ++i) threads_.emplace_back([this] { work(); });
@@ -206,8 +293,8 @@ GxPipelines::~GxPipelines() {
     for (std::thread& t : threads_) t.join();
     for (auto& [hash, f] : fast_) vkDestroyPipeline(R.device, f->built, nullptr);
     for (auto& [key, g] : generals_) vkDestroyPipeline(R.device, g->pipeline, nullptr);
-    auto drop = [](const auto&... modules) { (std::for_each(std::begin(modules), std::end(modules), [](VkShaderModule m) { vkDestroyShaderModule(R.device, m, nullptr); }), ...); };
-    drop(vertex_, general_, small_, large_);
+    vkDestroyShaderModule(R.device, vertex_, nullptr);
+    for (VkShaderModule m : general_) vkDestroyShaderModule(R.device, m, nullptr);
 }
 
 // ---------------------------------------------------------------- building
@@ -220,7 +307,7 @@ uint64_t GxPipelines::general_key(const Pipeline& p) {
 FixedState GxPipelines::fixed_state(const Pipeline& p) const {
     const bool alpha = has_alpha(p), own_alpha = p.flags & Pipeline::kDestinationAlpha;
     const bool two_alphas = own_alpha && R.features.dualSrcBlend;  // one to blend with, one to write
-    FixedState s{vertex_[0], general_[shader_kind(p)], layout_, pass_};
+    FixedState s{vertex_, general_[shader_kind(p)], layout_, pass_};
     s.cull = p.cull == 1 ? VK_CULL_MODE_BACK_BIT : p.cull == 2 ? VK_CULL_MODE_FRONT_BIT : p.cull == 3 ? VK_CULL_MODE_FRONT_AND_BACK : VK_CULL_MODE_NONE;
     s.depth.depthTestEnable = p.depth & 1;
     s.depth.depthWriteEnable = p.depth >> 4 & 1;
@@ -270,31 +357,51 @@ FixedState GxPipelines::fixed_state(const Pipeline& p) const {
 
 VkPipeline GxPipelines::build_general(const Pipeline& p) const { return make_pipeline(fixed_state(p)); }
 
-VkPipeline GxPipelines::build_fast(const Key& key) const {
+VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
+    // if the driver dies of it, the next start leaves it out, and all of them if that is not the end of it
+    const uint64_t id = gx::hash64(&key, sizeof key);
+    if (no_fast_ || compile_journal::left_out(compile_journal::kPipeline, id)) return VK_NULL_HANDLE;
     const Pipeline& p = key.state;
     bool moves = p.indirect_stages != 0;
     for (uint32_t i : p.indirect) moves |= i != 0;
     const uint32_t kind = shader_kind(p);
     FixedState s = fixed_state(p);
+    using Code = std::span<const uint32_t>;
+    Code vertex, fragment;
     if (p.stages <= 4 && p.coords <= 2 && !moves && kind != kDepth && !(p.flags & Pipeline::kDestinationAlpha)) {
-        s.vertex = vertex_[1];
-        s.fragment = small_[p.alpha_test == 0x3F ? 0 : kind == kEarly ? 2 : 1];
+        vertex = kVertexSmall;
+        fragment = p.alpha_test == 0x3F ? Code(kSmallAll) : kind == kEarly ? Code(kSmallEarly) : Code(kSmall);
     } else {
-        s.vertex = vertex_[2];
-        s.fragment = large_[kind];
+        vertex = kVertexLarge;
+        fragment = kind == kPlain ? Code(kLarge) : kind == kEarly ? Code(kLargeEarly) : Code(kLargeDepth);
     }
     if (key.options & Key::kStub) {
-        s.vertex = vertex_[1];
-        s.fragment = small_[3];
+        vertex = kVertexSmall;
+        fragment = kStub;
+    }
+    Words made[2];
+    if (!plain_) {
+        const auto start = std::chrono::steady_clock::now();
+        if (!shaders_.find(id, made)) {
+            made[0] = made_for(vertex, key);
+            made[1] = made_for(fragment, key);
+            if (!made[0].empty() && !made[1].empty()) shaders_.add(id, made);
+        }
+        if (made_ms) *made_ms = milliseconds_since(start);
+        if (made[0].empty() || made[1].empty()) return VK_NULL_HANDLE;
+        vertex = made[0];
+        fragment = made[1];
     }
     std::array<VkSpecializationMapEntry, kWords> entries;
     for (uint32_t i = 0; i < kWords; ++i) entries[i] = {i, i * 4, 4};
     const VkSpecializationInfo constants{kWords, entries.data(), sizeof key, &key};
-    // if the driver dies of it, the next start leaves it out
-    const uint64_t id = gx::hash64(&key, sizeof key);
-    if (compile_journal::left_out(compile_journal::kPipeline, id)) return VK_NULL_HANDLE;
     compile_journal::Scope journal(compile_journal::kPipeline, id);
-    return make_pipeline(s, &constants);
+    s.vertex = create_module(vertex.data(), vertex.size_bytes());
+    s.fragment = create_module(fragment.data(), fragment.size_bytes());
+    const VkPipeline pipeline = s.vertex && s.fragment ? make_pipeline(s, plain_ ? &constants : nullptr, "fast") : VK_NULL_HANDLE;
+    vkDestroyShaderModule(R.device, s.vertex, nullptr);
+    vkDestroyShaderModule(R.device, s.fragment, nullptr);
+    return pipeline;
 }
 
 void GxPipelines::work() {
@@ -371,24 +478,31 @@ GxPipelines::Counts GxPipelines::counts() {
     return counts_;
 }
 
+GxPipelines::Key GxPipelines::key_of(const Pipeline& state, const gx::TextureSet& textures, bool six_bits) {
+    Key key;
+    std::memset(static_cast<void*>(&key), 0, sizeof key);
+    key.state = state;
+    if (!six_bits) key.state.blend &= ~4;  // dithering
+    key.textures = texture_kinds(textures);
+    key.options = six_bits ? Key::kSixBits : 0;
+    return key;
+}
+
+bool GxPipelines::try_fast(const Key& key, double& made_ms) const {
+    const VkPipeline p = build_fast(key, &made_ms);
+    vkDestroyPipeline(R.device, p, nullptr);
+    return p != VK_NULL_HANDLE;
+}
+
 VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders) {
     if (shaders == Shaders::General) return general(state);
-    uint32_t kinds = 0;
-    for (unsigned i = 0; i < 8; ++i) {
-        if (!(textures.used >> i & 1)) continue;
-        const uint32_t mode = textures.slot[i].mode0;
-        if (bits(mode, 5, 2) == 0 && bits(mode, 4, 1) == bits(mode, 7, 1)) kinds |= (mode >> 4 & 1 ? 1u : 2u) << 2 * i;
-    }
+    const uint32_t kinds = texture_kinds(textures);
     const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0);
     if (number >= by_number_.size()) by_number_.resize(number + 1);
     std::vector<Used>& used = by_number_[number];
     auto u = std::find_if(used.begin(), used.end(), [&](const Used& x) { return x.textures == kinds && x.options == options; });
     if (u == used.end()) {
-        Key key;
-        std::memset(static_cast<void*>(&key), 0, sizeof key);
-        key.state = state;
-        if (!six_bits) key.state.blend &= ~4;  // dithering
-        key.textures = kinds;
+        Key key = key_of(state, textures, six_bits);
         key.options = options;
         used.push_back({kinds, options, &fast(key, true)});
         u = used.end() - 1;
