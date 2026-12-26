@@ -5,6 +5,7 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <span>
 
 #include "gx/hash.h"
 
@@ -32,6 +33,7 @@ bool compare(uint32_t how, int a, int b) {
 }
 
 int64_t wrapped(int64_t v, uint32_t how, int64_t n) {
+    if (uint64_t(v) < uint64_t(n)) return v;
     if (how == 0) return std::clamp<int64_t>(v, 0, n - 1);
     const int64_t in = ((v % n) + n) % n;
     return how == 1 || ((v - in) / n & 1) == 0 ? in : n - 1 - in;
@@ -42,13 +44,22 @@ int64_t wrapped(int64_t v, uint32_t how, int64_t n) {
 // What decides about a pixel's alpha, taken from the registers.
 struct BoundingBox::Shading {
     struct Stage {
-        bool textured;
-        uint8_t coord, texel_part, channel, channel_part;
+        int texel, color;  // which of the inputs, or -1
         uint8_t in[4], bias, shift, to;
         bool minus, clamp;
         int constant;
-        Unit unit;
     } stages[16];
+    // one part of a texture or of a colour
+    struct Input {
+        const Picture* picture;  // none: a colour
+        uint32_t filter;
+        uint8_t from, part;
+        int value;
+        double plane[3][3];  // at the first pixel, for a step right, for a step down
+        bool same_as(const Input& o) const { return picture == o.picture && filter == o.filter && from == o.from && part == o.part; }
+    } inputs[32];
+    int input_count;
+    bool known, passed;  // the answer for the values of the pixel before
     int count;
     int start[4];
     uint32_t test;
@@ -57,9 +68,9 @@ struct BoundingBox::Shading {
 BoundingBox::BoundingBox(const Memory& memory) : memory_(memory), shading_(std::make_unique<Shading>()) {}
 BoundingBox::~BoundingBox() = default;
 
-void BoundingBox::add(int left, int right, int y) {
-    box_.left = std::min<uint16_t>(box_.left, uint16_t(left & ~1));
-    box_.right = std::max<uint16_t>(box_.right, uint16_t(right | 1));
+void BoundingBox::add(int x, int y) {
+    box_.left = std::min<uint16_t>(box_.left, uint16_t(x & ~1));
+    box_.right = std::max<uint16_t>(box_.right, uint16_t(x | 1));
     box_.top = std::min<uint16_t>(box_.top, uint16_t(y & ~1));
     box_.bottom = std::max<uint16_t>(box_.bottom, uint16_t(y | 1));
 }
@@ -200,30 +211,55 @@ void BoundingBox::fill(const Registers& r, const Corner* const t[3], const uint3
     }
     const double ax = t[0]->x, ay = t[0]->y, bx = t[1]->x - ax, by = t[1]->y - ay, cx = t[2]->x - ax, cy = t[2]->y - ay, det = bx * cy - cx * by;
     if (alpha_tested_ && !prepared_) prepare(r), prepared_ = true;
-    for (int y = y0; y < y1; ++y) {
-        const bool new_row = y < box_.top || y > box_.bottom;
-        for (int x = x0; x < x1; ++x) {
-            if (!new_row && x >= box_.left && x <= box_.right) {  // only pixels outside the box can enlarge it
-                x = box_.right;
-                continue;
-            }
-            bool in = true;
-            for (int i = 0; i < 3; ++i) in &= start[i] + right[i] * (x - x0) + down[i] * (y - y0) > 0;
-            if (!in) continue;
-            if (alpha_tested_) {
-                const double px = x + 9 / 16. - ax, py = y + 9 / 16. - ay;
-                double share[3], part[3] = {}, flat[3] = {}, sum = 0;
-                share[1] = (px * cy - cx * py) / det, share[2] = (bx * py - px * by) / det, share[0] = 1 - share[1] - share[2];
+    // How near a pixel is to each corner grows evenly over the screen, and so does everything taken from the corners:
+    // colours as they are, coordinates when divided by the depth, which their third number then takes out again.
+    Shading& s = *shading_;
+    if (alpha_tested_ && !doubtful_) {
+        const double px = x0 + 9 / 16. - ax, py = y0 + 9 / 16. - ay;
+        double share[3][3];  // at the first pixel, for a step right, for a step down
+        share[0][1] = (px * cy - cx * py) / det, share[0][2] = (bx * py - px * by) / det, share[0][0] = 1 - share[0][1] - share[0][2];
+        share[1][1] = cy / det, share[1][2] = -by / det, share[1][0] = -share[1][1] - share[1][2];
+        share[2][1] = -cx / det, share[2][2] = bx / det, share[2][0] = -share[2][1] - share[2][2];
+        for (Shading::Input& in : std::span(s.inputs, size_t(s.input_count))) {
+            for (int n = 0; n < (in.picture ? 3 : 1); ++n) {
+                double at[3] = {};
                 for (int i = 0; i < 3; ++i) {
-                    const double near = share[i] / t[i]->w;
-                    sum += near;
-                    for (int k = 0; k < 3; ++k) part[k] += near * t[i]->part[k], flat[k] += share[i] * t[i]->part[k];
+                    for (int k = 0; k < 3; ++k) at[i] += t[i]->part[k] * (in.picture ? coords_[in.from][corners[k] * size_t(3) + size_t(n)] : colors_[in.from][corners[k] * size_t(4) + in.part]);
+                    if (in.picture) at[i] /= t[i]->w;
                 }
-                for (double& k : part) k /= sum;
-                if (!passes(*shading_, part, flat, corners)) continue;
+                for (int step = 0; step < 3; ++step) in.plane[n][step] = share[step][0] * at[0] + share[step][1] * at[1] + share[step][2] * at[2];
             }
-            add(x, x, y);
         }
+    }
+    const auto drawn = [&](int x, int y) { return !alpha_tested_ || doubtful_ || passes(s, x - x0, y - y0); };
+    // the pixels of a row inside the triangle: from the first up to before the second
+    const auto row = [&](int y) {
+        int64_t from = x0, to = x1;
+        for (int i = 0; i < 3; ++i) {
+            const int64_t here = start[i] + down[i] * (y - y0);
+            if (right[i] > 0) from = std::max(from, x0 + (here > 0 ? 0 : -here / right[i] + 1));
+            else if (right[i] < 0) to = std::min(to, x0 + (here > 0 ? (here - 1) / -right[i] + 1 : 0));
+            else if (here <= 0) to = from;
+        }
+        return std::pair(from, to);
+    };
+    // Only the outermost pixels can enlarge the box, so they are looked for from outside: the highest row, the lowest
+    // row, and then in every row what is left and right of the box.
+    const auto any = [&](int y) {
+        const auto [from, to] = row(y);
+        for (int64_t x = from; x < to; ++x)
+            if (drawn(int(x), y)) return add(int(x), y), true;
+        return false;
+    };
+    int first = y0, last = y1 - 1;
+    while (first <= last && first < box_.top && !any(first)) ++first;
+    while (last >= first && last > box_.bottom && !any(last)) --last;
+    for (int y = first; y <= last; ++y) {
+        const auto [from, to] = row(y);
+        for (int64_t x = from; x < std::min<int64_t>(to, box_.left); ++x)
+            if (drawn(int(x), y)) add(int(x), y);
+        for (int64_t x = to - 1; x >= std::max<int64_t>(from, box_.right + 1); --x)
+            if (drawn(int(x), y)) add(int(x), y);
     }
 }
 
@@ -303,6 +339,13 @@ void BoundingBox::prepare(const Registers& r) {
     s.test = r.bp(bp::kAlphaTest);
     for (unsigned i = 0; i < 4; ++i) s.start[i] = int(bits(r.tev_color(2 * i), 12, 11) ^ 0x400) - 0x400;
     const auto swap = [&](uint32_t table, uint32_t part) { return bits(r.bp(bp::kTevSwapAndConstants + 2 * table + (part >> 1)), part & 1 ? 2 : 0, 2); };
+    s.input_count = 0, s.known = false;
+    const auto input = [&](const Shading::Input& in) {
+        int i = 0;
+        while (i < s.input_count && !s.inputs[i].same_as(in)) ++i;
+        if (i == s.input_count) s.inputs[s.input_count++] = in;
+        return i;
+    };
     for (int i = 0; i < s.count; ++i) {
         const uint32_t alpha = r.bp(bp::kTevColorIn + 2 * unsigned(i) + 1), order = r.bp(bp::kTevOrder + unsigned(i) / 2) >> (i & 1 ? 12 : 0);
         Shading::Stage& t = s.stages[i];
@@ -310,16 +353,17 @@ void BoundingBox::prepare(const Registers& r) {
         for (int k = 0; k < 4; ++k) t.in[k] = uint8_t(bits(alpha, 13 - 3 * k, 3));
         t.bias = uint8_t(bits(alpha, 16, 2)), t.minus = bits(alpha, 18, 1), t.clamp = bits(alpha, 19, 1), t.shift = uint8_t(bits(alpha, 20, 2)), t.to = uint8_t(bits(alpha, 22, 2));
         const auto uses = [&](uint8_t what) { return std::find(t.in, t.in + 4, what) != t.in + 4; };
-        t.channel = uint8_t(bits(order, 7, 3)), t.channel_part = uint8_t(swap(bits(alpha, 0, 2), 3)), t.texel_part = uint8_t(swap(bits(alpha, 2, 2), 3));
-        t.coord = uint8_t(std::min(bits(order, 3, 3), coords ? coords - 1 : 0));
-        t.textured = bits(order, 6, 1) && uses(4) && coords;
-        if (t.textured) {
-            t.unit = {picture(r, bits(order, 0, 3)), r.texture(bits(order, 0, 3), 0)};
-            if (!t.unit.picture || bits(r.bp(bp::kIndirectStage + unsigned(i)), 0, 24)) doubtful_ = true;
+        t.texel = t.color = -1;
+        if (bits(order, 6, 1) && uses(4) && coords) {
+            const Picture* of = picture(r, bits(order, 0, 3));
+            if (of) t.texel = input({of, r.texture(bits(order, 0, 3), 0) & 31, uint8_t(std::min(bits(order, 3, 3), coords - 1)), uint8_t(swap(bits(alpha, 2, 2), 3)), 0, {}});
+            if (!of || bits(r.bp(bp::kIndirectStage + unsigned(i)), 0, 24)) doubtful_ = true;
         }
         if (uses(5)) {
-            const uint32_t control = t.channel < 2 ? r.xf((t.channel_part == 3 ? xf::kAlphaControl : xf::kColorControl) + t.channel) : 0;
-            if (bits(control, 1, 1) || (t.channel > 1 && t.channel < 7)) doubtful_ = true;
+            const uint32_t channel = bits(order, 7, 3), part = swap(bits(alpha, 0, 2), 3);
+            if (channel < 2) t.color = input({nullptr, 0, uint8_t(channel), uint8_t(part), 0, {}});
+            const uint32_t control = channel < 2 ? r.xf((part == 3 ? xf::kAlphaControl : xf::kColorControl) + channel) : 0;
+            if (bits(control, 1, 1) || (channel > 1 && channel < 7)) doubtful_ = true;
         }
         if (t.bias == 3 && t.shift != 3) doubtful_ = true;  // compares colours
         const uint32_t chosen = r.bp(bp::kTevSwapAndConstants + unsigned(i) / 2) >> (i & 1 ? 19 : 9) & 31;
@@ -332,40 +376,46 @@ void BoundingBox::prepare(const Registers& r) {
     }
 }
 
-// Does the pixel's alpha pass the test? `part`: how near it is to each corner of the triangle, `flat`: the same on the
-// screen, without depth, as the chip takes it for colours.
-bool BoundingBox::passes(const Shading& s, const double part[3], const double flat[3], const uint32_t corners[3]) {
-    if (doubtful_) return true;
+// Does the alpha of the pixel pass the test? Its place is counted from the first pixel of the planes.
+bool BoundingBox::passes(Shading& s, int px, int py) {
+    bool same = s.known;
+    for (Shading::Input& input : std::span(s.inputs, size_t(s.input_count))) {
+        const auto at = [&](int n) { return input.plane[n][0] + input.plane[n][1] * px + input.plane[n][2] * py; };
+        int value;
+        if (!input.picture) {
+            value = int(std::clamp(at(0), 0., 255.));
+        } else {
+            const Picture& p = *input.picture;
+            const uint32_t how_x = bits(input.filter, 0, 2), how_y = bits(input.filter, 2, 2);
+            const auto get = [&](int64_t x, int64_t y) {
+                return int(p.texels[size_t(wrapped(y, how_y, p.height)) * p.width + size_t(wrapped(x, how_x, p.width))] >> input.part * 8 & 255);
+            };
+            const auto steps = [](double v) { return std::abs(v) < 1e9 ? int64_t(v * 128) : 0; };
+            const double depth = at(2);
+            int64_t x = steps(at(0) / depth), y = steps(at(1) / depth);
+            if (bits(input.filter, 4, 1)) {  // smooth
+                x -= 64, y -= 64;
+                const int64_t fx = x & 127, fy = y & 127, tx = x >> 7, ty = y >> 7;
+                value = int((get(tx, ty) * (128 - fx) * (128 - fy) + get(tx + 1, ty) * fx * (128 - fy) + get(tx, ty + 1) * (128 - fx) * fy + get(tx + 1, ty + 1) * fx * fy) >> 14);
+            } else {
+                value = get(x >> 7, y >> 7);
+            }
+        }
+        same &= value == input.value;
+        input.value = value;
+    }
+    if (same) return s.passed;
+    s.known = true;
+    return s.passed = passes(s);
+}
+
+bool BoundingBox::passes(const Shading& s) {
     int registers[4];
     std::copy(s.start, s.start + 4, registers);
     int last = 0;
     for (int i = 0; i < s.count; ++i) {
         const Shading::Stage& t = s.stages[i];
-        int texel = 255, color = 0;
-        if (t.textured) {
-            double at[3] = {};
-            for (int k = 0; k < 3; ++k)
-                for (int n = 0; n < 3; ++n) at[n] += part[k] * coords_[t.coord][size_t(corners[k]) * 3 + size_t(n)];
-            const Picture& p = *t.unit.picture;
-            const uint32_t how_x = bits(t.unit.filter, 0, 2), how_y = bits(t.unit.filter, 2, 2);
-            const auto get = [&](int64_t x, int64_t y) {
-                return int(p.texels[size_t(wrapped(y, how_y, p.height)) * p.width + size_t(wrapped(x, how_x, p.width))] >> t.texel_part * 8 & 255);
-            };
-            const auto steps = [](double v) { return std::abs(v) < 1e9 ? int64_t(v * 128) : 0; };
-            int64_t x = steps(at[0] / at[2]), y = steps(at[1] / at[2]);
-            if (bits(t.unit.filter, 4, 1)) {  // smooth
-                x -= 64, y -= 64;
-                const int64_t fx = x & 127, fy = y & 127, tx = x >> 7, ty = y >> 7;
-                texel = int((get(tx, ty) * (128 - fx) * (128 - fy) + get(tx + 1, ty) * fx * (128 - fy) + get(tx, ty + 1) * (128 - fx) * fy + get(tx + 1, ty + 1) * fx * fy) >> 14);
-            } else {
-                texel = get(x >> 7, y >> 7);
-            }
-        }
-        if (t.channel < 2) {
-            double sum = 0;
-            for (int k = 0; k < 3; ++k) sum += flat[k] * colors_[t.channel][size_t(corners[k]) * 4 + t.channel_part];
-            color = int(std::clamp(sum, 0., 255.));
-        }
+        const int texel = t.texel < 0 ? 255 : s.inputs[t.texel].value, color = t.color < 0 ? 0 : s.inputs[t.color].value;
         int in[4];
         for (int k = 0; k < 4; ++k) in[k] = t.in[k] < 4 ? registers[t.in[k]] : t.in[k] == 4 ? texel : t.in[k] == 5 ? color : t.in[k] == 6 ? t.constant : 0;
         const int a = in[0] & 255, b = in[1] & 255, c = in[2] & 255;

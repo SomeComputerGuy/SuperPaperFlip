@@ -42,17 +42,14 @@ private:
         uint32_t width, height;
         std::vector<uint32_t> texels;
     };
-    struct Unit {
-        const Picture* picture;
-        uint32_t filter;
-    };
     struct Shading;
     void triangle(const Registers& r, const uint32_t corners[3]);
     void fill(const Registers& r, const Corner* const t[3], const uint32_t corners[3]);
-    bool passes(const Shading& s, const double part[3], const double flat[3], const uint32_t corners[3]);
+    bool passes(Shading& s, int px, int py);
+    bool passes(const Shading& s);
     void prepare(const Registers& r);
     const Picture* picture(const Registers& r, unsigned unit);
-    void add(int left, int right, int y);
+    void add(int x, int y);
 
     const Memory memory_;
     Box box_{1023, 0, 1023, 0};
