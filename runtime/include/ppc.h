@@ -269,7 +269,7 @@ static inline double ppc_divs(double a, double b) { return ppc_single(a / b, a, 
 static inline double ppc_muls(double a, double c) { return ppc_single(a * round25(c), a, c, c); }
 
 static inline double ppc_towards_exact(double r, double a, double c, double b) {
-    double p = b - r, q = r + p, e = fma(a, c, p) + (b - q);
+    double p = b - r, q = p - b, e = fma(a, c, p) + ((b - (p - q)) - (r + q)); /* b - r is p and what p lacks */
     if (e == 0) return r;
     return u64_as_f64(f64_as_u64(r) + ((e > 0) == (r > 0) ? 1 : -1));
 }

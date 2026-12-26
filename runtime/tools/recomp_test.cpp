@@ -12,6 +12,7 @@
 #endif
 
 #include <cerrno>
+#include <bit>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -164,6 +165,7 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(36, 3, 9, 8);
     c.branch("mirrors", true);
     c.branch("system", true);
+    c.branch("tie", true);
     c.load(9, kData), c.d(32, 12, 9, 192);
     c.put(0x7D8903A6), c.d(14, 3, 0, 5);
     c.label("calls_hidden");
@@ -227,6 +229,13 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.put(0x7C0004AC), c.put(0x4C00012C), c.put(0x44000002), c.x(0, 0, 4, 982);  // sync, isync, sc, icbi
     c.x(5, 0, 4, 20), c.d(14, 5, 5, 1), c.put(0x7CA0212D), c.put(0x7CC00026), c.d(36, 6, 4, 8);  // lwarx, stwcx., mfcr
     c.put(0x7CA0212D), c.put(0x7CC00026), c.d(36, 6, 4, 12);
+    c.put(0x4E800020);
+
+    c.label("tie");
+    c.load(9, kData);
+    c.d(50, 1, 9, 224), c.d(50, 2, 9, 232), c.d(50, 3, 9, 240);
+    c.put(59u << 26 | 4 << 21 | 1 << 16 | 2 << 11 | 3 << 6 | 29 << 1);
+    c.d(52, 4, 9, 248);
     c.put(0x4E800020);
 
     // the graphics pipe: 100 rounds of every size, then a display list that is longer than its buffer
@@ -534,11 +543,14 @@ int tests(const char* self, const std::string& folder) {
         g_special[1008] = 0x100;
         write32(kData + 16, 0x3FC00000), write32(kData + 20, 0xC0100000), write32(kData + 24, 0x40400000), write32(kData + 32, 0x05070000);
         write32(kData + 192, g_labels.at("hidden"));
+        const double numbers[] = {0x1p15 + 0x1p-37, -(0x1p30 + 0x1p6), 0x1p15 + 0x1p-9};
+        for (uint32_t i = 0; i < 6; i++) write32(kData + 224 + 4 * i, (uint32_t)(std::bit_cast<uint64_t>(numbers[i / 2]) >> (i & 1 ? 0 : 32)));
         memset(PPC_MEM_BASE + kList, 0, 128);
         g_commands.clear();
         call(0, preempt, interpret);
         check("calls and recursion", read32(kData) == 6765);
         check("single precision", read32(kData + 4) == 0x40100000);
+        check("a sum halfway between two numbers, far smaller than its parts", read32(kData + 248) == std::bit_cast<uint32_t>(0x1p-22f));
         check("indirect call and loop", read32(kData + 8) == 500500);
         check("call of the program", interpret || (read32(kData + 12) == 42 && g_ticks));
         check("packed numbers", read32(kData + 40) >> 16 == 0x0507);

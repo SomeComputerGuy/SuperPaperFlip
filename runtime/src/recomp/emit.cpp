@@ -548,10 +548,11 @@ std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program&
     }
     std::unique_ptr<llvm::Module> m = std::move(*ops);
     m->setModuleIdentifier(name);
-    // the ops are inlined into every module; keep them out of the symbol table
     for (llvm::Function& f : *m) {
-        if (f.isDeclaration() || !f.getName().starts_with("ppcop_")) continue;
-        f.setLinkage(llvm::GlobalValue::InternalLinkage);
+        if (f.isDeclaration()) continue;
+        // the ops are inlined into every module; keep them out of the symbol table
+        if (f.getName().starts_with("ppcop_")) f.setLinkage(llvm::GlobalValue::InternalLinkage);
+        // all for this processor, the functions the ops call too: they keep the registers their callers use
         for (const char* a : {"target-cpu", "target-features", "tune-cpu"}) f.removeFnAttr(a);
     }
     FunctionEmitter fe(*m, prog, hooks, stats);
