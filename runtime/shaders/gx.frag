@@ -86,7 +86,7 @@ vec4 swapped(vec4 c, uint table) {
 }
 
 float eighths(uint n) { return float((8u - n) * 32u) - (n < 4u ? 1.0 : 0.0); }  // of 255 or 256
-// No index may be too large, not even where its value is not used: a compiler that works it out can fail.
+// No index may be too large, not even where its value is not used.
 vec3 constant_color(uint choice) {
     if (choice < 8u) return vec3(eighths(choice));
     if (choice < 12u) return vec3(0.0);

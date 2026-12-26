@@ -138,7 +138,7 @@ void log_statistics(VkPipeline pipeline, const char* what) {
 using Words = std::vector<uint32_t>;
 
 // The shader with the key's words as plain constants, and without everything that they switch off: Qualcomm's compiler
-// (E031.41.03.47) crashed when it had to work out specialisation constants itself. Empty if it cannot be done.
+// (E031.41.03.47) crashes over most states when it has to work out the constants itself. Empty if it cannot be done.
 Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
     spvtools::Optimizer::PassToken (*set)(const std::unordered_map<uint32_t, std::vector<uint32_t>>&) = spvtools::CreateSetSpecConstantDefaultValuePass;
     std::unordered_map<uint32_t, std::vector<uint32_t>> values;
@@ -146,6 +146,8 @@ Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
     for (uint32_t i = 0; i < GxPipelines::kWords; ++i) values[i] = {words[i]};
     spvtools::Optimizer o(SPV_ENV_VULKAN_1_1);
     o.RegisterPass(set(values)).RegisterPass(spvtools::CreateFreezeSpecConstantValuePass()).RegisterPass(spvtools::CreateFoldSpecConstantOpAndCompositePass());
+    // most of the shader goes with these, which halves the time of the rest
+    o.RegisterPass(spvtools::CreateCCPPass()).RegisterPass(spvtools::CreateDeadBranchElimPass()).RegisterPass(spvtools::CreateBlockMergePass()).RegisterPass(spvtools::CreateAggressiveDCEPass());
     o.RegisterPerformancePasses();
     o.RegisterPass(spvtools::CreateStripDebugInfoPass());
     spvtools::OptimizerOptions options;
