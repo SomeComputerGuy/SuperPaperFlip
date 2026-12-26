@@ -156,6 +156,8 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     uintptr_t pc = 0;
 #if defined(__aarch64__) && defined(__APPLE__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext->__ss.__pc;
+#elif defined(__x86_64__) && defined(__APPLE__)
+    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext->__ss.__rip;
 #elif defined(__aarch64__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.pc;
 #elif defined(__x86_64__) && defined(__linux__)

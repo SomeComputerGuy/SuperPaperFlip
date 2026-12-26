@@ -14,7 +14,7 @@ add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=" "-ffile-prefix-map
 # arm64, where the runtime was written and tested (original project 2a54901)
 if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
   add_compile_options(-fsigned-char)
-elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
+elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$" OR (APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64"))
   add_compile_options(-fno-strict-float-cast-overflow)
 endif()
 

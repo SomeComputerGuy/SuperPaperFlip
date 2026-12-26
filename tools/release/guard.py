@@ -30,8 +30,9 @@ GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\b_?f_[0-9A-F]{8}\b")
 BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
 LINUX = ("superpaperflip",)
+MAC = ("SuperPaperFlip.app/Contents/MacOS/superpaperflip", "SuperPaperFlip.app/Contents/Frameworks/libMoltenVK.")
 DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("SuperPaperFlip.exe",), "windows-aarch64": ("SuperPaperFlip.exe",),
-           "macos-arm64": ("SuperPaperFlip.app/Contents/MacOS/superpaperflip", "SuperPaperFlip.app/Contents/Frameworks/libMoltenVK.")}
+           "macos-arm64": MAC, "macos-x86_64": MAC}
 MACHINE = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
 PROGRAM = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe")
 LIBRARIES = ("lib/arm64-v8a/libsuperpaperflip.so", "lib/x86_64/libsuperpaperflip.so")
@@ -87,7 +88,7 @@ def main(paths):
     if paths[:1] == ["--abi"]:
         abi, paths = paths[1] if len(paths) > 1 else "", paths[2:]
     if not paths or abi == "":
-        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|linux-aarch64|windows-x86_64|windows-aarch64|macos-arm64] ARTIFACT...")
+        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|linux-aarch64|windows-x86_64|windows-aarch64|macos-arm64|macos-x86_64] ARTIFACT...")
         return 2
     problems = []
     for path in paths:

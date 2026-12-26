@@ -473,8 +473,10 @@ void fault(int, void* address, uintptr_t pc) {
 #ifndef _WIN32
 uintptr_t program_counter(void* context) {
     const auto& c = ((ucontext_t*)context)->uc_mcontext;
-#if defined(__APPLE__)
+#if defined(__aarch64__) && defined(__APPLE__)
     return (uintptr_t)c->__ss.__pc;
+#elif defined(__APPLE__)
+    return (uintptr_t)c->__ss.__rip;
 #elif defined(__aarch64__)
     return (uintptr_t)c.pc;
 #else

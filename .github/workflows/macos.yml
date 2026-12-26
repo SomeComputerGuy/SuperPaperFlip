@@ -10,12 +10,21 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "13.3"
 jobs:
   macos:
-    name: macos (arm64)
-    runs-on: macos-26
+    name: macos (${{ matrix.cpu }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cpu: arm64
+            runner: macos-26
+          - cpu: x86_64
+            runner: macos-26-intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     continue-on-error: true
     outputs:
-      passed: ${{ steps.passed.outputs.passed }}
+      arm64: ${{ steps.passed.outputs.arm64 }}
+      x86_64: ${{ steps.passed.outputs.x86_64 }}
     steps:
       - name: Version
         run: '[[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "not a version: $VERSION"; exit 1; }'
@@ -54,7 +63,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: build/llvm-macos/install
-          key: macos-llvm-v1-arm64-13.3-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
+          key: macos-llvm-v1-${{ matrix.cpu }}-13.3-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
 
       - name: LLVM
         if: steps.llvm.outputs.cache-hit != 'true'
@@ -81,7 +90,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: superpaperflip-macos-arm64-${{ env.VERSION }}
+          name: superpaperflip-macos-${{ matrix.cpu }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
           compression-level: 0
@@ -90,7 +99,7 @@ jobs:
         run: python3 tools/macos/test.py out/*.zip
 
       - id: passed
-        run: echo "passed=yes" >> "$GITHUB_OUTPUT"
+        run: echo "${{ matrix.cpu }}=yes" >> "$GITHUB_OUTPUT"
 
   result:
     name: result
@@ -104,19 +113,24 @@ jobs:
       - name: Built and tested, or no free Mac
         env:
           GH_TOKEN: ${{ github.token }}
-          PASSED: ${{ needs.macos.outputs.passed }}
+          arm64: ${{ needs.macos.outputs.arm64 }}
+          x86_64: ${{ needs.macos.outputs.x86_64 }}
         run: |
-          if [ "$PASSED" = yes ]; then exit 0; fi
-          MAC=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" -q '.jobs[]|select(.name=="macos (arm64)")|"found \(.runner_name // "")"')
-          case "$MAC" in
-            "found ") echo "::warning::GitHub had no free Mac, nothing was built. Run this workflow again later.";;
-            *) echo "the build or a test failed on the Mac"; exit 1;;
-          esac
+          FAILED=
+          for CPU in arm64 x86_64; do
+            if [ "${!CPU}" = yes ]; then continue; fi
+            MAC=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" -q '.jobs[]|select(.name=="macos ('$CPU')")|"found \(.runner_name // "")"')
+            case "$MAC" in
+              "found ") echo "::warning::GitHub had no free Mac ($CPU), nothing was built for it. Run this workflow again later.";;
+              *) echo "the build or a test failed on the Mac ($CPU)"; FAILED=yes;;
+            esac
+          done
+          [ -z "$FAILED" ]
 
   release:
     name: add to the release
-    needs: [macos, result]
-    if: ${{ needs.macos.outputs.passed == 'yes' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: macos
+    if: ${{ (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     permissions:
@@ -124,17 +138,24 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: superpaperflip-macos-arm64-${{ env.VERSION }}
+          pattern: superpaperflip-macos-*
+          merge-multiple: true
 
       - name: Package and note
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          arm64: ${{ needs.macos.outputs.arm64 }}
+          x86_64: ${{ needs.macos.outputs.x86_64 }}
         run: |
-          MAC="superpaperflip-macos-arm64-$VERSION.zip"; ls -la "$MAC"
           until gh release view "$VERSION" --json body -q .body > notes.txt; do sleep 60; done
-          gh release upload "$VERSION" "$MAC" --clobber
-          if ! grep -qF "$MAC" notes.txt; then
-            printf '\n%s\n' "Mac (Apple silicon, macOS 13.3 or newer): $MAC, built from commit ${GITHUB_SHA::8}. The first time, macOS refuses to open the app: choose Done, then Open Anyway in System Settings, Privacy & Security." >> notes.txt
-            gh release edit "$VERSION" --notes-file notes.txt
-          fi
+          for CPU in arm64 x86_64; do
+            if [ "${!CPU}" != yes ]; then continue; fi
+            MAC="superpaperflip-macos-$CPU-$VERSION.zip"; ls -la "$MAC"
+            KIND="Apple silicon"; if [ "$CPU" = x86_64 ]; then KIND="Intel processor"; fi
+            gh release upload "$VERSION" "$MAC" --clobber
+            if ! grep -qF "$MAC" notes.txt; then
+              printf '\n%s\n' "Mac ($KIND, macOS 13.3 or newer): $MAC, built from commit ${GITHUB_SHA::8}. The first time, macOS refuses to open the app: choose Done, then Open Anyway in System Settings, Privacy & Security." >> notes.txt
+              gh release edit "$VERSION" --notes-file notes.txt
+            fi
+          done

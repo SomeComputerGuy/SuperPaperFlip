@@ -7,7 +7,8 @@ VERSION=$3
 ART=$SRC/android/app/src/main/res/drawable-nodpi
 mkdir -p "$2"
 OUT=$(cd "$2" && pwd -P)
-NAME=superpaperflip-macos-arm64-$VERSION
+read -r CPU < <(lipo -archs "$BUILD/superpaperflip")
+NAME=superpaperflip-macos-$CPU-$VERSION
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/app/SuperPaperFlip.app"
@@ -15,7 +16,7 @@ IN="$APP/Contents"
 umask 022
 mkdir -p "$IN/MacOS" "$IN/Frameworks" "$IN/Resources" "$WORK/superpaperflip.iconset"
 cp "$BUILD/superpaperflip" "$IN/MacOS/"
-lipo "$BUILD/libMoltenVK.dylib" -thin arm64 -output "$IN/Frameworks/libMoltenVK.dylib"
+lipo "$BUILD/libMoltenVK.dylib" -thin "$CPU" -output "$IN/Frameworks/libMoltenVK.dylib"
 strip -S -x "$IN/MacOS/superpaperflip"
 cp "$BUILD/licenses.txt" "$IN/Resources/"
 swift "$SRC/tools/macos/icon.swift" "$ART" "$WORK/superpaperflip.iconset"
@@ -28,8 +29,8 @@ chmod -R u+w,go-w "$APP"
 for lib in "$IN"/Frameworks/*.dylib; do codesign --force --sign - --timestamp=none "$lib"; done
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict "$APP"
-python3 "$SRC/tools/release/guard.py" --abi macos-arm64 "$WORK/app"
+python3 "$SRC/tools/release/guard.py" --abi "macos-$CPU" "$WORK/app"
 if otool -L "$IN/MacOS/superpaperflip" "$IN"/Frameworks/*.dylib | grep '^	' | grep -vE '^	(@rpath/|/usr/lib/|/System/Library/)'; then echo "a library from the build machine is needed" >&2; exit 1; fi
 rm -f "$OUT/$NAME.zip"
 ditto -c -k --keepParent "$APP" "$OUT/$NAME.zip"
-python3 "$SRC/tools/release/guard.py" --abi macos-arm64 "$OUT/$NAME.zip"
+python3 "$SRC/tools/release/guard.py" --abi "macos-$CPU" "$OUT/$NAME.zip"

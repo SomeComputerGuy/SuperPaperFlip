@@ -4,7 +4,7 @@
 
 You build the Android and Linux versions on Linux, the Windows version on Windows and the Mac version on a Mac. No build contains game code.
 
-The releases are built on GitHub by the [workflow files](../.github/workflows), which also list the packages each system needs. `release.yml` builds the two APKs and, through `linux.yml` and `windows.yml`, the Linux and Windows packages; `macos.yml` adds the Mac package. `android.yml` builds the two APKs for every push.
+The releases are built on GitHub by the [workflow files](../.github/workflows), which also list the packages each system needs. `release.yml` builds the two APKs and, through `linux.yml` and `windows.yml`, the Linux and Windows packages; `macos.yml` adds the two Mac packages. `android.yml` builds the two APKs for every push.
 
 Every build needs Rust 1.99.1 from [rustup](https://rustup.rs) for nod, the library that reads disc images: `rustup default 1.99.1`. The sections below name what to add to it.
 
@@ -62,7 +62,7 @@ For an ARM processor, set `WINDOWS_ARCH=aarch64` first and build on a Windows PC
 
 ## Mac
 
-On a Mac with Apple silicon, with Xcode's compiler, CMake, Ninja, `glslc` and clang 23 from Homebrew (`llvm`, or `llvm@23` once `llvm` is newer).
+On a Mac with Apple silicon or an Intel processor, with Xcode's compiler, CMake, Ninja, `glslc` and clang 23 from Homebrew (`llvm`, or `llvm@23` once `llvm` is newer).
 
 ```sh
 export MACOSX_DEPLOYMENT_TARGET=13.3
@@ -72,3 +72,5 @@ cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
 ninja -C build/macos superpaperflip
 tools/macos/package.sh build/macos out VERSION
 ```
+
+The program is for the kind of processor of the Mac that builds it.
