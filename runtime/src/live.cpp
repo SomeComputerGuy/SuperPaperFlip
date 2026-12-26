@@ -63,11 +63,14 @@ gfx::GxRenderer::Options size_of_picture() {
     double w = 0, h = 0;
     gfx::GxRenderer::Options o;
     o.shaders = g_options.shaders;
-    if (g_options.width) return o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight), o;
-    if (!gfx::picture_area(w, h)) return o;
-    // it fills the area without a second change of size
-    const double width = std::min(w, h * kShape), height = width / kShape;
-    o.scale_x = (float)(std::round(width) / kWidth), o.scale_y = (float)(std::round(height) / kHeight);
+    if (g_options.width) {
+        o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight);
+    } else if (gfx::picture_area(w, h)) {
+        // it fills the area without a second change of size
+        const double width = std::min(w, h * kShape), height = width / kShape;
+        o.scale_x = (float)(std::round(width) / kWidth), o.scale_y = (float)(std::round(height) / kHeight);
+    }
+    o.copy_filter = o.scale_x == 1 && o.scale_y == 1;  // the console's slight blur; larger pictures stay sharp
     return o;
 }
 
