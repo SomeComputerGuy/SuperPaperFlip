@@ -253,9 +253,14 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
             if (!opt.source.load(base, err)) return false;
             b = &base;
         }
-        size_t size = 0;
+        // the functions noted by earlier runs count with the one before, so they don't move the cuts either
+        std::vector<std::pair<uint32_t, size_t>> work;
         for (uint32_t f : b->entries) {
-            const size_t n = work_of(*b, f);
+            if (work.empty() || !b->noted.functions.count(f)) work.push_back({f, 0});
+            work.back().second += work_of(*b, f);
+        }
+        size_t size = 0;
+        for (auto [f, n] : work) {
             if (cuts.empty() || size + n > moduleSize) cuts.push_back(f), size = 0;
             size += n;
         }

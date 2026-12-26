@@ -244,7 +244,6 @@ private:
     llvm::Value* load32(size_t off) { return B.CreateLoad(i32, field(off)); }
     void store32(size_t off, llvm::Value* v) { B.CreateStore(v, field(off)); }
     void store32(size_t off, uint32_t v) { store32(off, B.getInt32(v)); }
-    llvm::Value* cr(uint32_t bit) { return B.CreateLoad(i8, field(offsetof(Cpu, cr) + bit)); }
 
     // ---- calls
     void call_op(const char* name, uint32_t w, uint32_t addr) {
@@ -259,7 +258,7 @@ private:
     }
     // an indirect call or jump to the address in pc: game code is looked up in g_ppc_text_table
     // right here (one range check and load); anything else, or an address without a function, goes
-    // through ppc_dispatch (imports, HLE, host functions, the error for an unknown address)
+    // through ppc_dispatch (interpreter.cpp)
     void dispatch(bool isTail) {
         llvm::Function* d = external("ppc_dispatch");
         llvm::Value* off = B.CreateSub(load32(offsetof(Cpu, pc)), B.getInt32(guestmap::kTextBase));
@@ -385,23 +384,10 @@ private:
         dispatch(true);
     }
 
-    // bc-family condition (nullptr: always); the ctr decrement is emitted before
-    llvm::Value* condition(uint32_t bo, uint32_t bi) {
-        llvm::Value* cond = nullptr;
-        if (!(bo & 0x04)) {
-            llvm::Value* ctr = load32(offsetof(Cpu, ctr));
-            cond = (bo & 0x02) ? B.CreateICmpEQ(ctr, B.getInt32(0)) : B.CreateICmpNE(ctr, B.getInt32(0));
-        }
-        if (!(bo & 0x10)) {
-            llvm::Value* bit = B.CreateICmpNE(cr(bi), B.getInt8(0));
-            if (!(bo & 0x08)) bit = B.CreateNot(bit);
-            cond = cond ? B.CreateAnd(cond, bit) : bit;
-        }
-        return cond;
-    }
-    void ctr_decrement(uint32_t bo) {
-        if (bo & 0x04) return;
-        store32(offsetof(Cpu, ctr), B.CreateSub(load32(offsetof(Cpu, ctr)), B.getInt32(1)));
+    // whether a conditional branch is taken (nullptr: always); it may count CTR down
+    llvm::Value* condition(uint32_t w) {
+        if ((w >> 21 & 0x14) == 0x14) return nullptr;
+        return B.CreateICmpNE(B.CreateCall(M.getFunction("ppcop_taken"), {regs, B.getInt32(w)}), B.getInt32(0));
     }
     // `body` runs if `cond` holds (always if null); code continues after it either way
     template <typename Body> void guarded(llvm::Value* cond, Body body) {
@@ -436,7 +422,6 @@ private:
 
     void instruction(uint32_t a, uint32_t w) {
         Decoded d = decode(w);
-        uint32_t bo = (w >> 21) & 31, bi = (w >> 16) & 31;
         switch (d.kind) {
         case Kind::Op: {
             auto ov = P.immOverride.find(a);  // relocated immediate of a data import
@@ -462,8 +447,7 @@ private:
         }
         case Kind::BranchCond: {
             uint32_t tgt = (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)a));
-            ctr_decrement(bo);
-            guarded(condition(bo, bi), [&] {
+            guarded(condition(w), [&] {
                 if (w & 1) {
                     resume_point(a);
                     store32(offsetof(Cpu, lr), a + 4);
@@ -477,8 +461,7 @@ private:
         case Kind::BranchLr:
         case Kind::BranchCtr: {
             bool lr = d.kind == Kind::BranchLr;
-            ctr_decrement(bo);
-            guarded(condition(bo, bi), [&] {
+            guarded(condition(w), [&] {
                 if (w & 1) {  // blrl / bctrl: call through the register (resuming: set to the callee)
                     resume_point(a);
                     llvm::Value* t = load32(lr ? offsetof(Cpu, lr) : offsetof(Cpu, ctr));

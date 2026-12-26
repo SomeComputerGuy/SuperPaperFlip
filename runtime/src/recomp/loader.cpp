@@ -39,6 +39,7 @@
 #include "../platform.h"
 #include "compile.h"
 #include "locals.h"
+#include "missed.h"
 #include "emit.h"
 #include "program.h"
 #include "target.h"
@@ -184,9 +185,11 @@ std::string code_base_key(const Source& source) {
 
 std::string code_part_key() { return std::string("codegen ") + SUPERPAPERFLIP_RECOMP_CODEGEN + "\n" + code_switches() + "\n"; }
 
-std::string code_cache_key(const Source& source) {
+std::string code_cache_key(const Source& source, const std::string& dir) {
     std::string key = code_base_key(source);
     if (key.empty()) return key;
+    read_missed(dir, source.id);
+    key += missed_key();
     if (const CodePatch* p = code_patch(); p && !p->key.empty()) key += p->key + "\n";
     return key;
 }
@@ -379,7 +382,7 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     auto t0 = std::chrono::steady_clock::now();
     auto ms = [&] { return (long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
     static Program prog;  // the tables point into it
-    const std::string key = code_cache_key(source), kept = functions_path(manifest_path(dir, key));
+    const std::string key = code_cache_key(source, dir), kept = functions_path(manifest_path(dir, key));
     const bool known = read_functions(kept, key, prog);
     if (!known && !source.load(prog, err)) return false;
     crash_info::set("code", std::string("compiled on the device: recompiler ") + SUPERPAPERFLIP_RECOMP_VERSION + ", -O" +

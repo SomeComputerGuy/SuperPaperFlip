@@ -24,6 +24,7 @@
 #include "platform.h"
 #include "recomp/build_code.h"
 #include "recomp/compile.h"
+#include "recomp/interpreter.h"
 #include "recomp/loader.h"
 #include "recomp/program.h"
 #include "recomp_table.h"
@@ -39,6 +40,14 @@ void log_msg(const char* format, ...) {
     fputc('\n', stderr);
     va_end(a);
 }
+void fatal(const char* format, ...) {
+    char text[256];
+    va_list a;
+    va_start(a, format);
+    vsnprintf(text, sizeof text, format, a);
+    va_end(a);
+    throw std::runtime_error(text);
+}
 
 namespace {
 
@@ -47,6 +56,8 @@ constexpr const char* kImports[] = {"TestTick", "TestThrow"};
 int g_failed = 0;
 unsigned g_ticks = 0, g_entries = 0;
 uint32_t g_special[1024], g_msr;
+std::map<std::string, uint32_t> g_labels;
+std::vector<uint32_t> g_chain;  // for ppc_entry: where the functions entered next continue
 
 void check(const char* what, bool ok) {
     printf("%s %s\n", ok ? "ok    " : "FAILED", what);
@@ -87,6 +98,7 @@ bool Code::fill(recomp::Program& p, std::string& err) {
         words_[i] |= to >> 16, words_[i + 1] |= to & 0xFFFF;
         p.entries.push_back(to);
     }
+    g_labels = labels_;
     p.entry = kText;
     p.sha256 = "test";
     recomp::Section text{kText, true, {}};
@@ -103,6 +115,21 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.branch_if(12, 2, "throws");
     c.d(11, 0, 3, 2);
     c.branch_if(12, 2, "faults");
+    c.branch("work", true);
+    c.d(14, 3, 0, 41);
+    c.import(0);
+    c.load(9, kData);
+    c.d(36, 3, 9, 12);
+    c.leave();
+    c.label("throws");
+    c.branch("thrower", true);
+    c.leave();
+    c.label("faults");
+    c.branch("faulter", true);
+    c.leave();
+
+    c.label("work");
+    c.enter();
     c.d(14, 3, 0, 20);
     c.branch("fib", true);
     c.load(9, kData);
@@ -120,18 +147,13 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.put(0x4E800421);
     c.load(9, kData);
     c.d(36, 3, 9, 8);
-    c.d(14, 3, 0, 41);
-    c.import(0);
-    c.load(9, kData);
-    c.d(36, 3, 9, 12);
     c.branch("mirrors", true);
     c.branch("system", true);
-    c.leave();
-    c.label("throws");
-    c.branch("thrower", true);
-    c.leave();
-    c.label("faults");
-    c.branch("faulter", true);
+    c.load(9, kData), c.d(32, 12, 9, 192);
+    c.put(0x7D8903A6), c.d(14, 3, 0, 5);
+    c.label("calls_hidden");
+    c.put(0x4E800421), c.put(0x4E800421);
+    c.d(36, 3, 9, 196);
     c.leave();
 
     c.label("fib");
@@ -191,6 +213,22 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.put(0x7CA0212D), c.put(0x7CC00026), c.d(36, 6, 4, 12);
     c.put(0x4E800020);
 
+    c.d(14, 3, 3, 1000);  // nothing leads here, nor to the second instruction, except the address the test puts into memory
+    c.label("hidden");
+    c.d(14, 3, 3, 10);
+    c.put(0x4E800020);
+
+    c.label("outer");
+    c.enter();
+    c.d(14, 3, 0, 5);
+    c.branch("inner", true);
+    c.label("after_inner");
+    c.d(14, 3, 3, 1);
+    c.leave();
+    c.label("inner");
+    c.d(14, 3, 3, 100);
+    c.put(0x4E800020);
+
     c.label("thrower");
     c.enter();
     c.import(1);
@@ -215,14 +253,21 @@ void write32(uint32_t at, uint32_t v) {
     *(volatile uint32_t*)(PPC_MEM_BASE + at) = __builtin_bswap32(v);
 }
 
-void call(uint32_t mode, bool preempt) {
+Cpu& new_cpu() {
     static Cpu c;
     memset(&c, 0, sizeof c);
+    return c;
+}
+
+void call(uint32_t mode, bool preempt, bool interpret = false) {
+    Cpu& c = new_cpu();
     c.r[1] = kStack;
     c.r[3] = mode;
     c.gqr[1] = 0x00040004;
     c.preempt = preempt;
     c.msr = 0x9032;
+    recomp::g_interpret_all = interpret;
+    if (interpret) return recomp::interpret(&c, g_labels.at("work")), (void)(g_msr = c.msr);
     for (unsigned i = 0; i < g_recomp_func_count; i++)
         if (g_recomp_funcs[i].addr == g_recomp_entry_point) return g_recomp_funcs[i].fn(&c), (void)(g_msr = c.msr);
     throw std::runtime_error("no entry");
@@ -237,6 +282,9 @@ bool start(const std::string& folder) {
     }
     mem::index_functions();
     crash_info::index_functions();
+    recomp::Program p;
+    if (!test_program(p, error)) return false;
+    for (const recomp::Section& s : p.sections) memcpy(PPC_MEM_BASE + s.addr, s.bytes.data(), s.bytes.size());
     return true;
 }
 
@@ -270,11 +318,12 @@ std::string output_of_fault(const std::string& self, const std::string& folder, 
     return out;
 }
 
-#ifdef _WIN32
 std::string read_text(const std::string& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
 }
+
+#ifdef _WIN32
 void write_text(const std::string& file, const char* text) { std::ofstream(file, std::ios::binary) << text; }
 
 template <class Work>
@@ -336,6 +385,31 @@ void memory_tests() {
     check("functions are found by address", found && !g_ppc_text_table[0] && !g_ppc_text_table[kTextSize / 4 - 1]);
 }
 
+std::string noted_line() {
+    char text[96];
+    snprintf(text, sizeof text, "program test program 1\nfunction %08X from %08X\n", g_labels.at("hidden"), g_labels.at("calls_hidden"));
+    return text;
+}
+
+// a second start: 0 if the function noted by the first one is compiled now
+int second_start(const std::string& folder) {
+    std::vector<std::string> objects;
+    const std::string code = folder + "/code", key = recomp::code_cache_key(kSource, code);
+    std::string error = recomp::compile_code(kSource, code, objects);
+    if (!error.empty() || !recomp::finish_code_cache(code, key, objects, error) || !start(folder)) return 1;
+    const uint32_t hidden = g_labels.at("hidden");
+    write32(kData + 192, hidden);
+    call(0, false);
+    return !g_ppc_text_table[(hidden - guestmap::kTextBase) / 4] || read32(kData + 196) != 25 || read_text(code + "/missed.txt") != noted_line();
+}
+bool run_again(const std::string& self, const std::string& folder) {
+    std::string command = "\"" + self + "\" --again \"" + folder + "\"";
+#ifdef _WIN32
+    command = "\"" + command + "\"";
+#endif
+    return system(command.c_str()) == 0;
+}
+
 int tests(const char* self, const std::string& folder) {
     uint8_t sum[32];
     shasum::Sha256 sha;
@@ -346,7 +420,7 @@ int tests(const char* self, const std::string& folder) {
 #ifdef _WIN32
     file_tests(folder);
 #endif
-    const std::string key = recomp::code_cache_key(kSource);
+    const std::string key = recomp::code_cache_key(kSource, folder + "/code");
     std::vector<std::string> objects;
     std::string error = recomp::compile_code(kSource, folder + "/code", objects);
     if (error.empty()) recomp::finish_code_cache(folder + "/code", key, objects, error);
@@ -360,24 +434,41 @@ int tests(const char* self, const std::string& folder) {
     const bool ready = start(folder);
     check("the code is linked in memory", ready);
     if (!ready) return 1;
-    for (const bool preempt : {false, true}) {
+    for (const int way : {0, 1, 2, 3}) {
+        const bool preempt = way & 1, interpret = way & 2;
+        printf("%s%s\n", interpret ? "interpreted" : "compiled", preempt ? ", with the entry check" : "");
         memset(PPC_MEM_BASE + kData, 0, 256);
         g_special[1008] = 0x100;
         write32(kData + 16, 0x3FC00000), write32(kData + 20, 0xC0100000), write32(kData + 24, 0x40400000), write32(kData + 32, 0x05070000);
-        call(0, preempt);
+        write32(kData + 192, g_labels.at("hidden"));
+        call(0, preempt, interpret);
         check("calls and recursion", read32(kData) == 6765);
         check("single precision", read32(kData + 4) == 0x40100000);
         check("indirect call and loop", read32(kData + 8) == 500500);
-        check("call of the program", read32(kData + 12) == 42 && g_ticks);
+        check("call of the program", interpret || (read32(kData + 12) == 42 && g_ticks));
         check("packed numbers", read32(kData + 40) >> 16 == 0x0507);
         bool kept = read32(kData + 64 + 48) == 2;
         for (uint32_t at = 8; at < 48; at += 8) kept &= read32(kData + 64 + at) == 2 && read32(kData + 64 + at + 4) == 1;
         check("accesses at both addresses of a word stay in order", kept);
         check("interrupts off and on", read32(kData + 132) == 0x1032 && g_msr == 0x9032);
+        check("a function nothing leads to", read32(kData + 196) == 25);
         check("special registers", g_special[1008] == 0x108);
         check("reservation", read32(kData + 128) == 0x9033 && read32(kData + 136) >> 28 == 2 && read32(kData + 140) >> 28 == 0);
     }
+    recomp::g_interpret_all = false;
     check("the way through the entry check", g_entries > 1000);
+    for (const bool interpret : {false, true}) {
+        Cpu& c = new_cpu();
+        c.r[1] = kStack - 32, c.r[3] = 7;
+        c.preempt = 1;
+        g_chain = {g_labels.at("after_inner")};
+        const uint32_t at = g_labels.at("outer");
+        if (interpret) recomp::interpret(&c, at);
+        else g_ppc_text_table[(at - guestmap::kTextBase) / 4](&c);
+        check(interpret ? "an interpreted function continues at a call" : "a function continues at a call", c.r[3] == 108 && c.r[1] == kStack);
+    }
+    check("a function without compiled code is noted once", read_text(folder + "/code/missed.txt") == noted_line());
+    check("it is compiled at the next start", recomp::code_cache_key(kSource, folder + "/code") != key && run_again(self, folder));
     memory_tests();
     int passed = 0;
     std::string caught;
@@ -410,17 +501,20 @@ int tests(const char* self, const std::string& folder) {
 
 extern "C" {
 void hle_unimplemented(Cpu*, const char* library, const char* name) { throw std::runtime_error(std::string(library) + " " + name); }
-void ppc_dispatch(Cpu*) { throw std::runtime_error("ppc_dispatch"); }
 void ppc_unimplemented(Cpu*, uint32_t, uint32_t) { throw std::runtime_error("ppc_unimplemented"); }
 void ppc_undef_call(Cpu*, uint32_t) { throw std::runtime_error("ppc_undef_call"); }
 void ppc_trap(Cpu*, uint32_t) { throw std::runtime_error("ppc_trap"); }
+uint64_t ppc_timebase(void) { return 0; }
 uint32_t ppc_mfspr(Cpu*, uint32_t spr, uint32_t) { return g_special[spr]; }
 void ppc_mtspr(Cpu*, uint32_t spr, uint32_t v, uint32_t) { g_special[spr] = v; }
 void ppc_resume_failed(Cpu*) { abort(); }
 PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu*, uint32_t, uint32_t) {
     char text[32];
     snprintf(text, sizeof text, "%u", ++g_entries);
-    return 0;
+    if (g_chain.empty()) return 0;
+    const uint32_t at = g_chain.back();
+    g_chain.pop_back();
+    return at;
 }
 void imp_test_TestTick(Cpu* c) { c->r[3]++, g_ticks++; }
 void imp_test_TestThrow(Cpu*) { throw std::runtime_error("thrown"); }
@@ -445,6 +539,7 @@ int main(int argc, char** argv) {
         if (start(argv[2])) write32(kData + 60, (uint32_t)strtoul(argv[3], nullptr, 10)), call(2, false);
         return 0;
     }
+    if (argc == 3 && !strcmp(argv[1], "--again")) return second_start(argv[2]);
     if (argc != 2) {
         fprintf(stderr, "usage: recomp_test NEW_FOLDER\n");
         return 2;

@@ -13,7 +13,8 @@ namespace recomp {
 std::string machine_name();
 std::string code_base_key(const Source& source);
 std::string code_part_key();
-std::string code_cache_key(const Source& source);
+// for the code in `dir`, with what earlier runs noted there (missed.h)
+std::string code_cache_key(const Source& source, const std::string& dir);
 // true if `dir` holds all code for `key`
 bool code_cache_ready(const std::string& dir, const std::string& key);
 // before compiling into `dir`

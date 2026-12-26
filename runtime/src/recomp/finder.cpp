@@ -3,7 +3,8 @@
 // switch are found wherever they are. The entries of functions, strongest first: the entry point and those
 // the loader names, the program's own function index, targets of calls, branches out of a function, code
 // addresses in data and constants, and code nothing leads to. An entry of the last two kinds is weak: it
-// goes again when another function turns out to run through it.
+// goes again when another function turns out to run through it. The functions noted by earlier runs (missed.h)
+// are weak too, but come before code nothing leads to.
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -66,8 +67,8 @@ struct Registers {
     }
 };
 
-enum class Seed : uint8_t { Given, Index, Call, Tail, Pointer, Kept, Gap };
-bool weak(Seed s) { return s == Seed::Pointer || s == Seed::Gap; }
+enum class Seed : uint8_t { Given, Index, Call, Tail, Pointer, Kept, Gap, Noted };
+bool weak(Seed s) { return s == Seed::Pointer || s == Seed::Gap || s == Seed::Noted; }
 
 struct Table {
     uint32_t base, bound;
@@ -348,6 +349,8 @@ bool Finder::run(std::string& err) {
         if (is_code(*to)) seed(*to, Seed::Call);
         else P.found.callsToNothing++;
     });
+    for (uint32_t a : P.noted.functions)
+        if (!inside_indexed(a)) seed(a, Seed::Noted);
     std::set<uint32_t> pointers;
     for (const Section& s : P.sections)
         if (!s.code && !s.relocated)
@@ -365,9 +368,9 @@ bool Finder::run(std::string& err) {
         P.found.rounds = round;
         for (auto it = seeds.begin(); it != seeds.end(); ++it) {
             const uint32_t start = it->first;
-            // up to the next entry that is not weak
+            // up to the next entry that is not weak, or is stronger than this one
             auto next = std::next(it);
-            while (next != seeds.end() && weak(next->second)) ++next;
+            while (next != seeds.end() && weak(next->second) && !(it->second == Seed::Gap && next->second == Seed::Noted)) ++next;
             uint32_t hi = area_end(start);
             if (next != seeds.end()) hi = std::min(hi, next->first);
             if (auto x = P.functionIndex.find(start); x != P.functionIndex.end()) hi = std::min(hi, x->second);
@@ -390,7 +393,7 @@ bool Finder::run(std::string& err) {
                     if (std::binary_search(f.seen.begin(), f.seen.end(), *w)) owner.emplace(*w, start);
         }
         for (auto& [a, start] : owner) {
-            if (tableTargets.count(a) || seeds[a] == Seed::Gap) seeds.erase(a), functions.erase(a);
+            if (tableTargets.count(a) || seeds[a] == Seed::Gap || seeds[a] == Seed::Noted) seeds.erase(a), functions.erase(a);
             else seeds[a] = Seed::Kept;  // reached by a branch and by a pointer: a function of its own
         }
         covered.clear();

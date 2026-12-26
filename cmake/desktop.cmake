@@ -42,7 +42,7 @@ list(APPEND DESKTOP_SOURCES runtime/src/android/unpack.cpp)
 add_executable(superpaperflip ${RUNTIME_SOURCES} runtime/src/audio_out_sdl.cpp runtime/src/audio_queue.cpp ${VK_SOURCES}
                            ${DESKTOP_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
                            runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp runtime/src/recomp/wii_program.cpp
-                           runtime/src/recomp/finder.cpp)
+                           runtime/src/recomp/finder.cpp runtime/src/recomp/missed.cpp)
 add_dependencies(superpaperflip superpaperflip_build_info)
 target_include_directories(superpaperflip PRIVATE runtime/include runtime/src ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
                            ${volk_SOURCE_DIR} ${vulkan_headers_SOURCE_DIR}/include ${CMAKE_BINARY_DIR}/shaders)

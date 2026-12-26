@@ -5,7 +5,7 @@
  * call per guest instruction with `w` (and `addr`) as constants; after inlining, LLVM folds the
  * decoding away, so the result is the same as tools/recomp/ppc2c.py's C (which this is a port
  * of; semantics follow Cemu's interpreter). This file is compiled to LLVM bitcode at APK build
- * time (runtime code, no game code) and natively for ppcop_select().
+ * time (runtime code, no game code) and natively for the interpreter (recomp/interpreter.cpp).
  *
  * Branches, calls, returns and indirect jumps are handled by the recompiler, not here.
  */
@@ -48,6 +48,14 @@ static inline void trap_if(Cpu* c, uint32_t to, uint32_t x, uint32_t y, uint32_t
 __attribute__((always_inline)) uint32_t ppcop_enter(Cpu* __restrict c, uint32_t w, uint32_t addr) {
     if (__builtin_expect(c->preempt, 0)) return ppc_entry(c, addr, w);
     return 0;
+}
+
+/* a conditional branch: counts CTR down if it says so; 1: it is taken */
+__attribute__((always_inline)) uint32_t ppcop_taken(Cpu* __restrict c, uint32_t w) {
+    uint32_t taken = 1;
+    if (!(D & 4)) taken = (--c->ctr == 0) == ((D & 2) != 0);
+    if (!(D & 16)) taken &= (c->cr[A] != 0) == ((D & 8) != 0);
+    return taken;
 }
 
 /* ---- condition register (op 19) ---- */
@@ -123,8 +131,14 @@ OP(lmw) { UNUSED; uint32_t ea = RA0 + SIMM; for (uint32_t r = D; r < 32; r++) c-
 OP(stmw) { UNUSED; uint32_t ea = RA0 + SIMM; for (uint32_t r = D; r < 32; r++) st32(ea + 4 * (r - D), c->r[r]); }
 
 /* ---- floating point loads / stores, D-form ---- */
-int ppc_is_single(double d) __attribute__((const, nothrow));
-int ppc_is_float(double d) __attribute__((const, nothrow));
+/* What the compiler may know about a value (codegen.cpp, SingleBitsPass). The interpreter knows nothing. */
+#ifdef PPC_INTERPRETER
+#define KNOWN(name, type) static inline int name(type d) { (void)d; return 0; }
+#else
+#define KNOWN(name, type) int name(type d) __attribute__((const, nothrow));
+#endif
+KNOWN(ppc_is_single, double)
+KNOWN(ppc_is_float, double)
 static inline uint32_t stfs_bits(double d) { return ppc_is_float(d) ? f32_as_u32((float)d) : ppc_stfs_bits(d); }
 static inline uint32_t psq_bits(double d) {
     if (!ppc_is_float(d)) return ppc_psq_bits(d);
@@ -151,9 +165,9 @@ typedef uint8_t V8b __attribute__((vector_size(8)));
 typedef double V2d __attribute__((vector_size(16)));
 typedef uint64_t V2q __attribute__((vector_size(16)));
 typedef double FprPair __attribute__((vector_size(16), aligned(8), may_alias));
-int ppc_is_single2(V2d d) __attribute__((const, nothrow));
-int ppc_is_float2(V2d d) __attribute__((const, nothrow));
-int ppc_is_flushed2(V2d d) __attribute__((const, nothrow));
+KNOWN(ppc_is_single2, V2d)
+KNOWN(ppc_is_float2, V2d)
+KNOWN(ppc_is_flushed2, V2d)
 #define FV(n) (*(FprPair*)&c->f[n])
 #define NARROW(v) __builtin_convertvector(v, V2f)
 #define WIDE(v) __builtin_convertvector(v, V2d)

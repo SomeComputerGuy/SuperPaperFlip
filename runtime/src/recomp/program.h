@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "missed.h"
+
 namespace recomp {
 
 struct Import {
@@ -43,6 +45,7 @@ struct Section {
 
 struct Program {
     const CodePatch* patch = code_patch();  // for the loader to apply (nullptr: the program as it is)
+    const Missed& noted = missed();         // by earlier runs
 
     std::string sha256;
     uint32_t entry = 0;  // entry point

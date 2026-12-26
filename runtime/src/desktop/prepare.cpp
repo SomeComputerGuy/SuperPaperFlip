@@ -22,7 +22,7 @@ bool try_again(Stage& stage, const std::string& why) {
 }  // namespace
 
 bool prepare(Stage& stage, const windows::Options& options, const recomp::Source& source, const std::string& code_dir) {
-    const std::string key = recomp::code_cache_key(source);
+    const std::string key = recomp::code_cache_key(source, code_dir);
     if (recomp::code_cache_ready(code_dir, key)) return true;
     if (!stage.open(options)) {
         fprintf(stderr, "superpaperflip: %s\n", SDL_GetError());
