@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "gx/texture_cache.h"
 #include "gx/vertex_cache.h"
 #include "gx/vertices.h"
 
@@ -103,13 +104,11 @@ struct Pipeline {
     uint32_t color_control[2], alpha_control[2];
 };
 
-// A texture as the registers name it.
 struct TextureUse {
+    uint32_t texture;       // number, see TextureCache::find
     uint32_t mode0, mode1;  // filter, wrap; levels
     uint32_t image;         // size and format
-    uint32_t address;
-    uint32_t palette;       // where, in texture memory, and format; 0 if the format needs none
-    uint32_t palette_load;  // changes when a palette is loaded; 0 if the format needs none
+    uint32_t address;       // in the game's memory
     bool operator==(const TextureUse&) const = default;
 };
 struct TextureSet {
@@ -149,6 +148,9 @@ struct Frame {
     std::vector<uint32_t> indices;
     std::vector<uint32_t> vertices;  // of draws that are not in a display list
     std::vector<Words> new_vertices;  // what changed in the cached vertices
+    std::vector<NewTexture> new_textures;
+    std::vector<uint32_t> texels;           // of these; red in the lowest byte, alpha in the highest
+    std::vector<uint32_t> old_textures;     // numbers that no later frame uses for what they are now
     std::vector<Object> objects;
     std::vector<ObjectIdentity> identities;  // one for each object
     std::vector<Row> rows;

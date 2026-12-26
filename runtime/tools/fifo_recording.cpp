@@ -15,6 +15,7 @@ namespace {
 
 constexpr uint32_t kMagic = 0x0D01F1F0, kVersion = 6;
 constexpr uint32_t kFrameBytes = 64, kUpdateBytes = 24;
+constexpr uint8_t kTexture = 1;  // kind of memory change
 constexpr uint32_t kMaxMem1 = 64u << 20, kMaxMem2 = 128u << 20;
 
 }  // namespace
@@ -67,6 +68,16 @@ FifoRecording::FifoRecording(std::vector<uint8_t> file) : file_(std::move(file))
             const uint64_t u = updates + uint64_t(k) * kUpdateBytes;
             frame.updates.push_back({u32(u), u32(u + 4), part(u64(u + 8), u32(u + 16))});
             if (frame.updates.back().at > frame.commands.size()) bad("a memory change lies outside its frame");
+        }
+        // The emulator notes a texture when it loads it, which can be some draws after the first one that uses it.
+        // So a texture is there from the start of the frame, unless something else was at its place before.
+        for (size_t k = 0; k < frame.updates.size(); ++k) {
+            Update& t = frame.updates[k];
+            if (part(updates + k * kUpdateBytes + 20, 1)[0] != kTexture) continue;
+            const bool first = std::none_of(frame.updates.begin(), frame.updates.begin() + std::ptrdiff_t(k), [&](const Update& u) {
+                return u.address < uint64_t(t.address) + t.data.size() && t.address < uint64_t(u.address) + u.data.size();
+            });
+            if (first) t.at = 0;
         }
         std::stable_sort(frame.updates.begin(), frame.updates.end(), [](const Update& a, const Update& b) { return a.at < b.at; });
         frames_.push_back(std::move(frame));

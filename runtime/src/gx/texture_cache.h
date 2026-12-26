@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MPL-2.0
+// Decoded textures, known by number, and the names that texture packs for the Dolphin emulator use for them.
+// For the graphics thread only.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "gx/memory_watch.h"
+#include "gx/regs.h"
+#include "gx/texture_decode.h"
+#include "gx/word_pool.h"
+
+namespace gx {
+
+struct TextureName {
+    uint64_t texture;  // hash of the largest level as it is in memory
+    uint64_t palette;  // hash of the entries from the lowest to the highest one that is used
+    uint16_t width, height;
+    TextureFormat format;
+    bool mipmaps;  // the filter uses smaller levels, even if there are none
+    // As packs write it, without "_mip1" and the ending of the file: tex1_64x32_m_0123456789abcdef_14
+    std::string string() const;
+};
+
+// A texture that the frame brings: `levels` levels in Frame::texels, the largest first, each half as large as the
+// one before (at least 1), without gaps.
+struct NewTexture {
+    uint32_t number;
+    uint32_t first_texel;
+    uint16_t width, height;
+    uint32_t levels;
+    TextureName name;
+};
+
+// The palettes in the chip's texture memory.
+class Palettes {
+public:
+    // Carries out a load. false: the source is not in memory.
+    bool load(const Memory& memory, uint32_t source, uint32_t control);
+    // `entries` entries from the place in a texture's palette register on; valid until the next call
+    const uint8_t* read(uint32_t place, uint32_t entries);
+    uint32_t version() const { return version_; }  // moves when a load changes something
+
+private:
+    // A place counts 16 entries, 32 bytes. The chip keeps them 16 times as wide, so 1024 places fill 512 KB.
+    static constexpr uint32_t kPlaces = 1024, kPlaceBytes = 32;
+    std::vector<uint8_t> data_ = std::vector<uint8_t>(kPlaces * kPlaceBytes);
+    std::vector<uint8_t> joined_;
+    uint32_t version_ = 1;
+};
+
+class TextureCache {
+public:
+    explicit TextureCache(MemoryWatch& watch) : watch_(watch) {}
+
+    static constexpr uint32_t kNone = ~0u;
+    // The number of the texture that these registers describe (Registers::texture 0, 1, 2, 3, 5, 6); kNone: there
+    // is no such texture, see `why`. One that was not there yet is decoded to `texels` and added to `fresh`.
+    // A number means the same texels as long as it is not in `gone`; then it is still right for the draws of this
+    // frame and older ones, and comes back for another texture after WordPool::kKeep frames at the earliest.
+    uint32_t find(const Registers& r, unsigned slot, std::vector<NewTexture>& fresh, std::vector<uint32_t>& texels, std::vector<uint32_t>& gone, std::string& why);
+
+    void next_frame(std::vector<uint32_t>& gone);  // `gone` of the new frame
+
+    bool load_palette(uint32_t source, uint32_t control) { return palettes_.load(watch_.memory(), source, control); }
+    uint32_t palette_version() const { return palettes_.version(); }
+
+    struct Stats {
+        uint64_t hits = 0;
+        uint64_t looked_again = 0;  // of these: memory near them had changed, but not the texture
+        uint64_t added = 0, changed = 0;
+        uint64_t bytes_hashed = 0;  // for names; without what MemoryWatch hashes
+    };
+    const Stats& stats() const { return stats_; }
+    size_t size() const { return entries_.size(); }
+
+private:
+    struct Entry {
+        uint64_t seen;
+        uint64_t content;  // hash of all levels
+        MemoryWatch::Range range;
+        uint32_t number;
+        uint32_t frame;    // of the last use
+        uint32_t texels;
+    };
+    static constexpr uint32_t kKeepFrames = 300;
+    static constexpr uint32_t kManyTexels = 16u << 20;  // from here on only textures of the last frames are kept
+    static constexpr uint32_t kReuse = WordPool::kKeep;
+    uint32_t new_number();
+    void give_back(uint32_t number, std::vector<uint32_t>& gone);
+
+    MemoryWatch& watch_;
+    Palettes palettes_;
+    std::unordered_map<uint64_t, Entry> entries_;  // by hash of address, size, format, levels, palette
+    uint64_t texels_ = 0;
+    std::vector<uint32_t> free_;
+    std::vector<uint32_t> leaving_[kReuse];
+    uint32_t numbers_ = 0;
+    uint32_t frame_ = 1;
+    Stats stats_;
+};
+
+}  // namespace gx

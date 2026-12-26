@@ -11,6 +11,7 @@
 #include "gx/frame.h"
 #include "gx/memory_watch.h"
 #include "gx/parser.h"
+#include "gx/texture_cache.h"
 #include "gx/vertex_cache.h"
 
 namespace gx {
@@ -33,6 +34,7 @@ public:
 
     const std::vector<Pipeline>& pipelines() const { return pipelines_; }  // numbers stay the same
     const VertexCache& vertex_cache() const { return vertices_; }
+    const TextureCache& texture_cache() const { return textures_; }
     const MemoryWatch& watch() const { return watch_; }
 
 private:
@@ -55,7 +57,7 @@ private:
     void start_frame();
     const VertexReader& reader(const Registers& r, unsigned format);
     void update_pipeline(const Registers& r, VertexLayout layout, Topology topology);
-    void update_textures(const Registers& r);
+    bool update_textures(const Registers& r);  // false: see why_
     void update_view(const Registers& r);
     void update_matrices(const Registers& r, uint16_t matrix_bits);
     void update_state(const Registers& r, uint16_t matrix_bits);
@@ -64,6 +66,7 @@ private:
 
     MemoryWatch watch_;
     VertexCache vertices_;
+    TextureCache textures_;
     std::function<void(Frame&)> finished_;
     Frame frame_;
     std::vector<Pipeline> pipelines_;
@@ -82,7 +85,6 @@ private:
     Seen pipeline_seen_, textures_seen_, view_seen_, position_seen_, coords_seen_, values_seen_;
     Seen fog_seen_, lights_seen_, indirect_seen_, all_positions_seen_, all_normals_seen_;
 
-    uint32_t palette_loads_ = 1;
     uint32_t draws_ = 0;   // commands of this frame
     bool joined_ = false;  // the next draw may continue the last draw call
     std::string why_;

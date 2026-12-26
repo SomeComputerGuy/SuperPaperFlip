@@ -75,7 +75,7 @@ void write_indices(Primitive p, uint32_t n, uint32_t o, uint32_t* out) {
 
 }  // namespace
 
-FrameBuilder::FrameBuilder(const Memory& memory, std::function<void(Frame&)> finished) : watch_(memory), vertices_(watch_), finished_(std::move(finished)) {
+FrameBuilder::FrameBuilder(const Memory& memory, std::function<void(Frame&)> finished) : watch_(memory), vertices_(watch_), textures_(watch_), finished_(std::move(finished)) {
     start_frame();
 }
 
@@ -94,10 +94,11 @@ void FrameBuilder::end_frame() {
     vertices_.next_frame();
     watch_.next_frame();
     start_frame();
+    textures_.next_frame(frame_.old_textures);
 }
 
 void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint64_t) {
-    if (reg == bp::kPaletteLoad) ++palette_loads_;
+    if (reg == bp::kPaletteLoad && !textures_.load_palette(r.bp(bp::kPaletteSource) << 5, value)) return fail("a palette is loaded from outside the memory");
     if (reg != bp::kCopy) return;
     Copy c{};
     c.draws = uint32_t(frame_.draws.size());
@@ -195,9 +196,9 @@ void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topo
     pipeline_numbers_.emplace(h, pipeline_number_);
 }
 
-void FrameBuilder::update_textures(const Registers& r) {
+bool FrameBuilder::update_textures(const Registers& r) {
     using enum Group;
-    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + palette_loads_)) return;
+    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + textures_.palette_version() + watch_.epoch())) return true;
     TextureSet s{};
     // the pipeline is up to date
     for (unsigned i = 0; i < pipeline_.stages; ++i) {
@@ -211,13 +212,11 @@ void FrameBuilder::update_textures(const Registers& r) {
         t.mode1 = r.texture(i, 1);
         t.image = r.texture(i, 2);
         t.address = bits(r.texture(i, 5), 0, 24) << 5;
-        const uint32_t format = bits(t.image, 20, 4);
-        if (format >= 8 && format <= 10) {
-            t.palette = r.texture(i, 6);
-            t.palette_load = palette_loads_;
-        }
+        t.texture = textures_.find(r, i, frame_.new_textures, frame_.texels, frame_.old_textures, why_);
+        if (t.texture == TextureCache::kNone) return false;
     }
     if (frame_.textures.empty() || !(frame_.textures.back() == s)) frame_.textures.push_back(s);
+    return true;
 }
 
 void FrameBuilder::update_view(const Registers& r) {
@@ -367,7 +366,7 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
 
     const Topology topology = topology_of(d.primitive);
     update_pipeline(r, reader.layout, topology);
-    update_textures(r);
+    if (!update_textures(r)) return fail(why_);
     update_view(r);
     update_matrices(r, reader.matrix_bits);
     update_state(r, reader.matrix_bits);

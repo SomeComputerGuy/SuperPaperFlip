@@ -8,8 +8,10 @@
 #include <random>
 #include <set>
 #include <string>
+#include <thread>
 
 #include "gx/frame_builder.h"
+#include "gx/ring.h"
 #include "gx_test.h"
 
 namespace {
@@ -106,8 +108,8 @@ void test_vertices() {
         {3, {0x12, 0x34}, 0x44332211}, {4, {0x04, 0x20, 0xC4}, 0x100C0804}, {4, {0xFF, 0xF0, 0x00}, 0x0000FFFF}, {5, {1, 2, 3, 4}, 0x04030201}};
     for (const auto& c : colors) {
         const Format f{.parts = 1 << 9 | 1 << 15, .a = 1u << 30 | c.kind << 18};
-        Bytes in{0, 0};
-        in.insert(in.end(), c.in.begin(), c.in.end());
+        Bytes in(2 + c.in.size());
+        std::copy(c.in.begin(), c.in.end(), in.begin() + 2);
         CHECK((decode(f.registers(), {}, in, 1) == Out{0, 0, 0, c.out}));
     }
     // normals have their own fixed point; three of them, by one index and by three
@@ -408,7 +410,7 @@ void test_frames() {
         tri(s);
         s.insert(s.end(), between.begin(), between.end());
         tri(s);
-        const Built b = build({}, s);
+        const Built b = build(Bytes(0x4000), s);
         CHECK(b.error.empty() && b.rest.draws.size() == want && b.rest.objects.size() == 2);
         CHECK(b.rest.indices[3] == (want == 1 ? 0x10000u : 0u));
         check_frame(b.rest, b.pipelines, b.cached);
@@ -426,7 +428,8 @@ void test_frames() {
     CHECK(last.tev_colors[0] == 5 && last.alpha == 0x12 && last.fog == 1 && b.rest.fogs[1].color == 7);
     b = calls(Stream().xf(xf::kMatrixIndex0, {3 | 6 << 6}).xf(24, {1, 2, 3, 4, 5, 6, 7, 8}), 1);  // matrix of the coordinate
     CHECK((b.rest.rows[b.rest.states[b.rest.objects[1].state].coord_rows[0] + 1] == Row{5, 6, 7, 8}));
-    calls(Stream().bp(0x94, 0x100), 2);                                         // texture 0
+    b = calls(Stream().bp(0x94, 0x100), 2);                                     // texture 0
+    CHECK(b.rest.new_textures.size() == 2 && b.rest.textures[1].slot[0].texture == 1 && b.rest.textures[1].slot[0].address == 0x2000);
     calls(Stream().bp(0x95, 0x100), 1);                                         // texture 1 is not used
     calls(Stream().bp(bp::kBlendMode, 1), 2);
     calls(Stream().bp(bp::kDepthMode, 0x10), 1);                                // no test, so no writing either
@@ -495,6 +498,35 @@ void test_frames() {
     b = build(mem, start().cp(cp::kVertexParts0, 2 << 9).cp(cp::kFormatA, 7 << 1).draw(0x90, 3, 3));
     CHECK(b.error.find("unknown kind") != std::string::npos);
     CHECK(build(mem, start().cp(cp::kVertexParts0, 0).draw(0x90, 3, 0)).error.find("no position") != std::string::npos);
+}
+
+void test_frames_from_ring() {
+    // The game changes a list and a texture as soon as the commands that use them were carried out.
+    using namespace gx;
+    Bytes mem(0x4000);
+    std::vector<uint32_t> seen;
+    FrameBuilder f(view(mem), [&](Frame& x) {
+        CHECK(x.draws.size() == 1 && x.new_vertices.size() == 1 && x.new_textures.size() == 1);
+        seen.push_back(x.texels[0]);
+        seen.push_back(f.vertex_cache().words()[x.objects[0].vertices]);
+    });
+    Parser p(view(mem), f);
+    Ring ring;
+    std::thread t([&] { ring.run(p); });
+    const Stream once = start().bp(bp::kTevOrder, 0x40).bp(0x88, 7 | 3 << 10 | 1 << 20).bp(0x94, 0x100);
+    ring.write(once.data(), once.size());
+    const Stream list = Stream().draw(0x90, 3, 9), frame = Stream().call(0x80000100, uint32_t(list.size())).bp(bp::kCopy, 0x4000);
+    for (uint32_t i = 0; i < 500; ++i) {
+        put(mem, 0x100, list);
+        mem[0x103] = uint8_t(i);
+        mem[0x2000] = uint8_t(i + 1);
+        ring.write(frame.data(), frame.size());
+        CHECK(ring.wait(ring.position()) == Ring::Wait::Done);
+    }
+    ring.finish();
+    t.join();
+    CHECK(!ring.stopped() && seen.size() == 1000);
+    for (uint32_t i = 0; i < 500; ++i) CHECK(seen[2 * i] == ((i + 1) & 0xFF) * 0x01010101 && seen[2 * i + 1] == word(float(i & 0xFF)));
 }
 
 void test_damaged_frames() {

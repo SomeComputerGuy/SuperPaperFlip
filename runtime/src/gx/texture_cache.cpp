@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "gx/texture_cache.h"
+
+#include <algorithm>
+#include <bit>
+#include <cstdio>
+#include <cstring>
+
+#include "gx/hash.h"
+
+namespace gx {
+namespace {
+
+constexpr uint32_t bits(uint32_t v, unsigned low, unsigned n) { return (v >> low) & ((1u << n) - 1); }
+
+// The palette hash of a name covers the entries from the lowest to the highest one in use.
+void used_entries(TextureFormat format, const uint8_t* data, uint32_t size, uint32_t& low, uint32_t& high) {
+    low = 0xFFFF;
+    high = 0;
+    for (uint32_t i = 0; i < size; ++i) {
+        uint32_t a = data[i], b = a;
+        if (format == TextureFormat::C4) {
+            a >>= 4;
+            b &= 15;
+        } else if (format == TextureFormat::C14X2) {
+            // Dolphin looks only at the upper byte of these indices. The names in packs depend on that.
+            if (i & 1) continue;
+            a = b = (a & 0x3F) << 8;
+        }
+        low = std::min({low, a, b});
+        high = std::max({high, a, b});
+    }
+}
+
+}  // namespace
+
+std::string TextureName::string() const {
+    char p[20] = "", s[96];
+    if (has_palette(format)) snprintf(p, sizeof p, "_%016llx", (unsigned long long)palette);
+    snprintf(s, sizeof s, "tex1_%ux%u%s_%016llx%s_%u", width, height, mipmaps ? "_m" : "", (unsigned long long)texture, p, unsigned(format));
+    return s;
+}
+
+bool Palettes::load(const Memory& memory, uint32_t source, uint32_t control) {
+    const uint32_t to = bits(control, 0, 10), count = bits(control, 10, 11);
+    const uint8_t* from = memory.at(source, count * kPlaceBytes);
+    if (!from) return false;
+    bool changed = false;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t* place = data_.data() + (to + i) % kPlaces * kPlaceBytes;
+        if (!std::memcmp(place, from + i * kPlaceBytes, kPlaceBytes)) continue;
+        std::memcpy(place, from + i * kPlaceBytes, kPlaceBytes);
+        changed = true;
+    }
+    version_ += changed;
+    return true;
+}
+
+const uint8_t* Palettes::read(uint32_t place, uint32_t entries) {
+    const uint32_t at = place % kPlaces * kPlaceBytes, size = entries * 2;
+    if (at + size <= data_.size()) return data_.data() + at;
+    joined_.resize(size);
+    const uint32_t first = uint32_t(data_.size()) - at;
+    std::memcpy(joined_.data(), data_.data() + at, first);
+    std::memcpy(joined_.data() + first, data_.data(), size - first);
+    return joined_.data();
+}
+
+uint32_t TextureCache::new_number() {
+    if (free_.empty()) return numbers_++;
+    const uint32_t n = free_.back();
+    free_.pop_back();
+    return n;
+}
+
+void TextureCache::give_back(uint32_t number, std::vector<uint32_t>& gone) {
+    gone.push_back(number);
+    leaving_[frame_ % kReuse].push_back(number);
+}
+
+uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTexture>& fresh, std::vector<uint32_t>& texels, std::vector<uint32_t>& gone, std::string& why) {
+    const uint32_t image = r.texture(slot, 2), address = bits(r.texture(slot, 5), 0, 24) << 5;
+    const uint32_t width = bits(image, 0, 10) + 1, height = bits(image, 10, 10) + 1, number_of_format = bits(image, 20, 4);
+    auto bad = [&](const char* what) {
+        char s[160];
+        snprintf(s, sizeof s, "texture %u at 0x%08X, %ux%u, format %u: %s", slot, address, width, height, number_of_format, what);
+        why = s;
+        return kNone;
+    };
+    if (!texture_format_exists(number_of_format)) return bad("this format does not exist");
+    if (bits(r.texture(slot, 3), 21, 1)) return bad("it lies in texture memory, which is not supported");
+    const TextureFormat format = TextureFormat(number_of_format);
+
+    // the smaller levels follow the largest one in memory
+    const bool mipmaps = bits(r.texture(slot, 0), 5, 2) != 0;
+    const uint32_t levels = mipmaps ? std::min(uint32_t(std::bit_width(std::max(width, height))), (bits(r.texture(slot, 1), 8, 8) + 15) / 16 + 1) : 1;
+    uint32_t size = 0, count = 0;
+    for (uint32_t l = 0; l < levels; ++l) {
+        const uint32_t w = std::max(width >> l, 1u), h = std::max(height >> l, 1u);
+        size += texture_level_bytes(format, w, h);
+        count += w * h;
+    }
+    const uint8_t* data = watch_.memory().at(address, size);
+    if (!data) return bad("not in memory");
+
+    const uint8_t* palette = nullptr;
+    const uint32_t entries = palette_entries(format), palette_format = bits(r.texture(slot, 6), 10, 2);
+    uint64_t k[3] = {uint64_t(address) << 32 | image, uint64_t(levels) << 1 | mipmaps, 0};
+    if (entries) {
+        if (palette_format > 2) return bad("the format of its palette does not exist");
+        palette = palettes_.read(bits(r.texture(slot, 6), 0, 10), entries);
+        k[1] |= uint64_t(palette_format) << 32;
+        k[2] = hash64(palette, entries * 2);
+        stats_.bytes_hashed += entries * 2;
+    }
+
+    const auto [i, added] = entries_.try_emplace(hash64(k, sizeof k));
+    Entry& e = i->second;
+    if (added) {
+        e = {};
+        e.range = watch_.range(address, size);
+        e.texels = count;
+    }
+    e.frame = frame_;
+    // the blocks are looked at before the texture is read, so a later change cannot be missed
+    const uint64_t change = watch_.changed(e.range);
+    if (!added && change <= e.seen) {
+        ++stats_.hits;
+        return e.number;
+    }
+    e.seen = watch_.now();
+    const uint32_t base = texture_level_bytes(format, width, height);
+    TextureName name{hash64(data, base), 0, uint16_t(width), uint16_t(height), format, mipmaps};
+    uint64_t content = name.texture;
+    if (levels > 1) {
+        const uint64_t both[2] = {content, hash64(data + base, size - base)};
+        content = hash64(both, sizeof both);
+    }
+    stats_.bytes_hashed += size;
+    if (!added && content == e.content) {
+        ++stats_.hits;
+        ++stats_.looked_again;
+        return e.number;
+    }
+    if (added) {
+        ++stats_.added;
+        texels_ += count;
+    } else {
+        ++stats_.changed;
+        give_back(e.number, gone);
+    }
+    e.content = content;
+    e.number = new_number();
+    if (entries) {
+        uint32_t low, high;
+        used_entries(format, data, base, low, high);
+        name.palette = hash64(palette + 2 * low, 2 * (high + 1 - low));
+    }
+    const size_t at = texels.size();
+    fresh.push_back({e.number, uint32_t(at), uint16_t(width), uint16_t(height), levels, name});
+    texels.resize(at + count);
+    uint32_t* out = texels.data() + at;
+    for (uint32_t l = 0; l < levels; ++l) {
+        const uint32_t w = std::max(width >> l, 1u), h = std::max(height >> l, 1u);
+        decode_texture(format, w, h, data, palette, PaletteFormat(palette_format), out);
+        data += texture_level_bytes(format, w, h);
+        out += w * h;
+    }
+    return e.number;
+}
+
+void TextureCache::next_frame(std::vector<uint32_t>& gone) {
+    ++frame_;
+    std::vector<uint32_t>& back = leaving_[frame_ % kReuse];
+    free_.insert(free_.end(), back.begin(), back.end());
+    back.clear();
+    const bool many = texels_ > kManyTexels;
+    if (!many && frame_ % 64) return;
+    for (auto i = entries_.begin(); i != entries_.end();) {
+        if (frame_ - i->second.frame <= (many ? 2 : kKeepFrames)) {
+            ++i;
+            continue;
+        }
+        texels_ -= i->second.texels;
+        give_back(i->second.number, gone);
+        i = entries_.erase(i);
+    }
+}
+
+}  // namespace gx

@@ -384,7 +384,7 @@ void test_recording() {
     const uint32_t data_at = uint32_t(f.size());
     f.insert(f.end(), data.begin(), data.end());
     const uint32_t update_at = uint32_t(f.size());
-    f.le32(after), f.le32(0x10000010), f.le64(data_at), f.le32(uint32_t(data.size())), f.le32(1);
+    f.le32(after), f.le32(0x10000010), f.le64(data_at), f.le32(uint32_t(data.size())), f.le32(2);
     f.set32(frames, uint32_t(f.size()));
     f.le64(s_at), f.le32(uint32_t(s.size())), f.le32(0), f.le32(0), f.le64(update_at), f.le32(1);
     f.resize(f.size() + 32);
@@ -409,6 +409,18 @@ void test_recording() {
     const gx::Counts c = play(r, called);
     CHECK(c.lists == 1 && c.bp == 3 && c.draws == 1 && c.xf == 1);
     CHECK(called.log.find("list 2147483712 ") != std::string::npos);
+
+    // the same change as that of a texture comes at the start of the frame, unless its place was changed before
+    CHECK(r.frames()[0].updates[0].at == after);
+    File t = f;
+    t[update_at + 20] = 1;
+    CHECK(FifoRecording(Bytes(t)).frames()[0].updates[0].at == 0);
+    const size_t head = t.size() - 64;  // the frame's entry
+    t.set32(head + 20, uint32_t(t.size()));
+    t.set32(head + 28, 2);
+    for (int i = 0; i < 2; ++i) t.insert(t.end(), t.begin() + update_at, t.begin() + update_at + 24);
+    const FifoRecording twice{Bytes(t)};
+    CHECK(twice.frames()[0].updates[0].at == 0 && twice.frames()[0].updates[1].at == after);
 
     auto throws = [](auto what) {
         try {
@@ -441,7 +453,8 @@ void test_recording() {
 int main() {
     const struct { const char* name; void (*run)(); } tests[] = {
         {"registers", test_registers}, {"parser", test_parser}, {"errors", test_errors}, {"damage", test_damage}, {"ring", test_ring}, {"recording", test_recording},
-        {"memory", test_memory_watch}, {"vertices", test_vertices}, {"vertex cache", test_vertex_cache}, {"frames", test_frames}, {"damaged frames", test_damaged_frames}};
+        {"memory", test_memory_watch}, {"vertices", test_vertices}, {"vertex cache", test_vertex_cache}, {"frames", test_frames}, {"frames from the ring", test_frames_from_ring}, {"damaged frames", test_damaged_frames},
+        {"texture formats", test_texture_formats}, {"texture names", test_texture_names}, {"texture cache", test_texture_cache}};
     for (const auto& t : tests) {
         t.run();
         std::printf("%s: ok\n", t.name);

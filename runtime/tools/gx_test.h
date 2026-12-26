@@ -41,4 +41,10 @@ void test_memory_watch();
 void test_vertices();
 void test_vertex_cache();
 void test_frames();
+void test_frames_from_ring();
 void test_damaged_frames();
+
+// gx_texture_test.cpp
+void test_texture_formats();
+void test_texture_names();
+void test_texture_cache();

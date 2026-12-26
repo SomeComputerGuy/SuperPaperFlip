@@ -7,6 +7,11 @@ void Frame::clear() {
     indices.clear();
     vertices.clear();
     new_vertices.clear();
+    new_textures.clear();
+    // a new room brings many, the next frames none
+    if (texels.capacity() > 1u << 20) std::vector<uint32_t>().swap(texels);
+    texels.clear();
+    old_textures.clear();
     objects.clear();
     identities.clear();
     rows.clear();
