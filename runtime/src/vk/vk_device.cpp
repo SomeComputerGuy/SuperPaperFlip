@@ -1243,6 +1243,14 @@ static bool open_device() {
         if (R.pipelineStatistics) devExts.push_back(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME);
     }
 
+    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT dynamicState{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT};
+    if (const char* e = getenv("SUPERPAPERFLIP_NO_DYNAMIC_STATE"); !(e && *e == '1') && has_ext(exts, VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME)) {
+        VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &dynamicState};
+        vkGetPhysicalDeviceFeatures2(R.pd, &f2);
+        R.dynamicState = dynamicState.extendedDynamicState;
+        if (R.dynamicState) devExts.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
+    }
+
     VkPhysicalDevicePresentIdFeaturesKHR presentId{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
     VkPhysicalDevicePresentWaitFeaturesKHR presentWait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, &presentId};
     if (native_window::kHiddenBlocks && has_ext(exts, VK_KHR_PRESENT_ID_EXTENSION_NAME) && has_ext(exts, VK_KHR_PRESENT_WAIT_EXTENSION_NAME)) {
@@ -1267,6 +1275,10 @@ static bool open_device() {
     if (g_present_wait) {
         presentId.pNext = (void*)di.pNext;
         di.pNext = &presentWait;
+    }
+    if (R.dynamicState) {
+        dynamicState.pNext = const_cast<void*>(di.pNext);
+        di.pNext = &dynamicState;
     }
     if (R.pipelineStatistics) {
         statistics.pNext = (void*)di.pNext;

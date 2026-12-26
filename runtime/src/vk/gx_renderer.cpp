@@ -677,7 +677,9 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         const gx::Pipeline& p = pipelines[d.pipeline];
         const bool triangles = p.topology == gx::Topology::Triangles;
         if (!visible || (triangles && p.cull == 3)) continue;
-        if (const VkPipeline now = pipelines_->find(d.pipeline, p, f.textures[d.textures], options_.six_bits && bits(p.pixel_format, 0, 3) == 1, options_.shaders); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
+        bool general;
+        if (const VkPipeline now = pipelines_->find(d.pipeline, p, f.textures[d.textures], options_.six_bits && bits(p.pixel_format, 0, 3) == 1, options_.shaders, general); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
+        if (general && R.dynamicState) rec::CmdSetCullAndDepth(cmd, GxPipelines::cull_and_depth(p));
         const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], t.textures[d.textures]};
         const uint32_t offset = t.first_call + n * t.call_size;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);

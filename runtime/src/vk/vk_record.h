@@ -34,6 +34,13 @@ void CmdSetScissor(VkCommandBuffer, uint32_t, uint32_t, const VkRect2D*);
 void CmdSetBlendConstants(VkCommandBuffer, const float[4]);
 void CmdSetDepthBias(VkCommandBuffer, float, float, float);
 void CmdSetLineWidth(VkCommandBuffer, float);
+// VK_EXT_extended_dynamic_state, all four at once
+struct CullAndDepth {
+    VkCullModeFlags cull;
+    VkBool32 test, write;
+    VkCompareOp compare;
+};
+void CmdSetCullAndDepth(VkCommandBuffer, const CullAndDepth&);
 void CmdSetStencilCompareMask(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
 void CmdSetStencilReference(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
 void CmdSetStencilWriteMask(VkCommandBuffer, VkStencilFaceFlags, uint32_t);

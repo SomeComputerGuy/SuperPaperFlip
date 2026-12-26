@@ -24,7 +24,7 @@ enum class Op : uint16_t {
     SetViewport, SetScissor, SetBlendConstants, SetDepthBias, SetStencilCompareMask, SetStencilReference,
     SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, DispatchIndirect, PipelineBarrier, CopyImage, CopyImage2,
     BlitImage, CopyBuffer, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
-    WriteTimestamp, ClearAttachments, SetLineWidth, BeginQuery, EndQuery, BindUnfinishedPipeline,
+    WriteTimestamp, ClearAttachments, SetLineWidth, SetCullAndDepth, BeginQuery, EndQuery, BindUnfinishedPipeline,
 };
 
 struct Header { Op op; uint16_t reserved; uint32_t size; };
@@ -215,6 +215,16 @@ void CmdSetBlendConstants(VkCommandBuffer cmd, const float values[4]) {
 void CmdSetDepthBias(VkCommandBuffer cmd, float constant, float clamp, float slope) {
     if (!deferred(cmd)) return vkCmdSetDepthBias(cmd, constant, clamp, slope);
     Writer w(Op::SetDepthBias, sizeof(DepthBias)); w.put(DepthBias{constant, clamp, slope});
+}
+static void set_cull_and_depth(VkCommandBuffer cmd, const CullAndDepth& s) {
+    vkCmdSetCullModeEXT(cmd, s.cull);
+    vkCmdSetDepthTestEnableEXT(cmd, s.test);
+    vkCmdSetDepthWriteEnableEXT(cmd, s.write);
+    vkCmdSetDepthCompareOpEXT(cmd, s.compare);
+}
+void CmdSetCullAndDepth(VkCommandBuffer cmd, const CullAndDepth& s) {
+    if (!deferred(cmd)) return set_cull_and_depth(cmd, s);
+    Writer w(Op::SetCullAndDepth, sizeof s); w.put(s);
 }
 void CmdSetLineWidth(VkCommandBuffer cmd, float width) {
     if (!deferred(cmd)) return vkCmdSetLineWidth(cmd, width);
@@ -552,6 +562,7 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::SetScissor: { auto v = r.get<Range>(); vkCmdSetScissor(cmd, v.first, v.count, r.array<VkRect2D>(v.count)); break; }
         case Op::SetBlendConstants: vkCmdSetBlendConstants(cmd, r.array<float>(4)); break;
         case Op::SetDepthBias: { auto v = r.get<DepthBias>(); vkCmdSetDepthBias(cmd, v.constant, v.clamp, v.slope); break; }
+        case Op::SetCullAndDepth: set_cull_and_depth(cmd, r.get<CullAndDepth>()); break;
         case Op::SetLineWidth: vkCmdSetLineWidth(cmd, r.get<float>()); break;
         case Op::SetStencilCompareMask: { auto v = r.get<Stencil>(); vkCmdSetStencilCompareMask(cmd, v.face, v.value); break; }
         case Op::SetStencilReference: { auto v = r.get<Stencil>(); vkCmdSetStencilReference(cmd, v.face, v.value); break; }

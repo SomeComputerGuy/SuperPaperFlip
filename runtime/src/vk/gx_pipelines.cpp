@@ -181,9 +181,10 @@ VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* consta
     blend.logicOp = s.logic_op;
     blend.attachmentCount = 1;
     blend.pAttachments = &s.blend;
-    const VkDynamicState changing[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    const VkDynamicState changing[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE_EXT, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE_EXT,
+                                       VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE_EXT, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP_EXT};
     VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-    dynamic.dynamicStateCount = 2;
+    dynamic.dynamicStateCount = s.dynamic ? 6 : 2;
     dynamic.pDynamicStates = changing;
     VkGraphicsPipelineCreateInfo i{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     i.stageCount = 2;
@@ -300,20 +301,27 @@ GxPipelines::~GxPipelines() {
 // ---------------------------------------------------------------- building
 
 uint64_t GxPipelines::general_key(const Pipeline& p) {
-    // everything that fixed_state() looks at; not dithering, which the shader does
-    return (p.blend & ~4u) | uint64_t(p.depth) << 16 | uint64_t(p.cull) << 24 | uint64_t(shader_kind(p)) << 28 | uint64_t(has_alpha(p)) << 32 | uint64_t(p.flags & Pipeline::kDestinationAlpha ? 1 : 0) << 33;
+    // everything that is fixed in a general pipeline; not dithering, which the shader does
+    const uint64_t cull_and_depth = R.dynamicState ? 0 : uint64_t(p.depth) << 16 | uint64_t(p.cull) << 24;
+    return (p.blend & ~4u) | cull_and_depth | uint64_t(shader_kind(p)) << 28 | uint64_t(has_alpha(p)) << 32 | uint64_t(p.flags & Pipeline::kDestinationAlpha ? 1 : 0) << 33;
+}
+
+rec::CullAndDepth GxPipelines::cull_and_depth(const Pipeline& p) {
+    constexpr VkCullModeFlags kCull[4] = {VK_CULL_MODE_NONE, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_FRONT_BIT, VK_CULL_MODE_FRONT_AND_BACK};
+    // the same numbers, but depth is turned round (gx.vert): less and greater change places
+    const uint32_t how = bits(p.depth, 1, 3);
+    return {kCull[p.cull & 3], VkBool32(p.depth & 1), VkBool32(p.depth >> 4 & 1), VkCompareOp((how & 2) | (how & 1) << 2 | how >> 2)};
 }
 
 FixedState GxPipelines::fixed_state(const Pipeline& p) const {
     const bool alpha = has_alpha(p), own_alpha = p.flags & Pipeline::kDestinationAlpha;
     const bool two_alphas = own_alpha && R.features.dualSrcBlend;  // one to blend with, one to write
     FixedState s{vertex_, general_[shader_kind(p)], layout_, pass_};
-    s.cull = p.cull == 1 ? VK_CULL_MODE_BACK_BIT : p.cull == 2 ? VK_CULL_MODE_FRONT_BIT : p.cull == 3 ? VK_CULL_MODE_FRONT_AND_BACK : VK_CULL_MODE_NONE;
-    s.depth.depthTestEnable = p.depth & 1;
-    s.depth.depthWriteEnable = p.depth >> 4 & 1;
-    // the same numbers, but depth is turned round (gx.vert): less and greater change places
-    const uint32_t how = bits(p.depth, 1, 3);
-    s.depth.depthCompareOp = VkCompareOp((how & 2) | (how & 1) << 2 | how >> 2);
+    const rec::CullAndDepth c = cull_and_depth(p);
+    s.cull = c.cull;
+    s.depth.depthTestEnable = c.test;
+    s.depth.depthWriteEnable = c.write;
+    s.depth.depthCompareOp = c.compare;
     VkPipelineColorBlendAttachmentState& b = s.blend;
     b.colorWriteMask = (p.blend & 8 ? 7 : 0) | (p.blend & 16 && alpha ? 8 : 0);
     if (p.blend & 1) {
@@ -355,7 +363,11 @@ FixedState GxPipelines::fixed_state(const Pipeline& p) const {
     return s;
 }
 
-VkPipeline GxPipelines::build_general(const Pipeline& p) const { return make_pipeline(fixed_state(p)); }
+VkPipeline GxPipelines::build_general(const Pipeline& p) const {
+    FixedState s = fixed_state(p);
+    s.dynamic = R.dynamicState;
+    return make_pipeline(s);
+}
 
 VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
     // if the driver dies of it, the next start leaves it out, and all of them if that is not the end of it
@@ -494,8 +506,9 @@ bool GxPipelines::try_fast(const Key& key, double& made_ms) const {
     return p != VK_NULL_HANDLE;
 }
 
-VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders) {
-    if (shaders == Shaders::General) return general(state);
+VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general) {
+    is_general = shaders == Shaders::General;
+    if (is_general) return general(state);
     const uint32_t kinds = texture_kinds(textures);
     const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0);
     if (number >= by_number_.size()) by_number_.resize(number + 1);
@@ -516,6 +529,7 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
     }
     if (f.pipeline) return f.pipeline;
     ++counts_.general_draws;
+    is_general = true;
     return general(state);
 }
 

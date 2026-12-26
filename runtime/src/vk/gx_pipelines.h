@@ -19,6 +19,7 @@
 
 #include "gx/frame.h"
 #include "vk.h"
+#include "vk_record.h"
 
 namespace gfx {
 
@@ -31,6 +32,7 @@ struct FixedState {
     VkPipelineColorBlendAttachmentState blend{};
     bool logic = false;
     VkLogicOp logic_op = VK_LOGIC_OP_COPY;
+    bool dynamic = false;  // cull and depth are set in the command buffer (rec::CmdSetCullAndDepth)
 };
 // VK_NULL_HANDLE if the driver refuses. `constants` for both shaders.
 VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* constants = nullptr, const char* name = "general or copy");
@@ -82,7 +84,9 @@ public:
     // Before the draws of a frame: from now on they get what has become ready.
     void next_frame();
     // `number`: that of the state in FrameBuilder::pipelines()
-    VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders);
+    // `is_general`: with R.dynamicState the draw has to set cull_and_depth() too.
+    VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general);
+    static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
     void wait_until_general_ready();  // those that are known from the start; a game takes longer to its first picture
 
