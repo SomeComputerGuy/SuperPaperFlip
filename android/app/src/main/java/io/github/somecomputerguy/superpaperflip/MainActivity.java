@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.hardware.input.InputManager;
 import android.net.Uri;
@@ -14,6 +15,7 @@ import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -77,8 +79,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (BuildConfig.DEBUG) setenv("SUPERPAPERFLIP_PERF_LOG", "1");
         System.loadLibrary("superpaperflip");
         File work = CrashLogs.work(this);
+        // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
+        File code = new File(getNoBackupFilesDir(), "code"), before = new File(getCacheDir(), "code");
+        if (!code.exists() && before.exists() && !before.renameTo(code)) Log.w(TAG, "the prepared code stays behind");
         Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(getCacheDir(), "shaders").getAbsolutePath(),
-                new File(getCacheDir(), "code").getAbsolutePath());
+                code.getAbsolutePath());
         Native.setCrashInfo("app", "App " + BuildConfig.VERSION_NAME + ", Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + "), "
                 + Build.MANUFACTURER + " " + Build.MODEL + "\napp commit " + Native.buildCommit());
     }
@@ -198,6 +203,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final FrameLayout all = new FrameLayout(this);
         final SurfaceView picture = new SurfaceView(this);
         picture.getHolder().addCallback(this);
+        // a TV box draws its pages with fewer pixels than the TV has
+        final Display.Mode mode = getDisplay().getMode();
+        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) picture.getHolder().setFixedSize(mode.getPhysicalWidth(), mode.getPhysicalHeight());
         touch = new TouchView(this);
         all.addView(picture);
         all.addView(touch);

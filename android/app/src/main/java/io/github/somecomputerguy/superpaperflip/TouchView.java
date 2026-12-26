@@ -1,6 +1,7 @@
 package io.github.somecomputerguy.superpaperflip;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.MotionEvent;
@@ -15,15 +16,18 @@ final class TouchView extends View {
     private final String[] labels = Native.touchLabels();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int held, pointing = NOBODY;
-    private boolean shown = true;
+    private final boolean touchable;
+    private boolean shown;
 
     TouchView(Context c) {
         super(c);
+        shown = touchable = c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         paint.setTextAlign(Paint.Align.CENTER);
     }
 
-    /** They hide while the player uses a controller. */
+    /** They hide while the player uses a controller, and on a TV. */
     void show(boolean on) {
+        on &= touchable;
         if (shown == on) return;
         shown = on;
         invalidate();

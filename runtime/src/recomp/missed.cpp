@@ -13,6 +13,10 @@
 
 namespace recomp {
 namespace {
+const struct { const char* program; std::set<uint32_t> functions; } kKnown[] = {
+#include "known_functions.inc"
+};
+
 Missed g_missed;
 std::string g_file, g_first;
 bool g_valid = false;  // the file belongs to this program
@@ -30,6 +34,8 @@ void read_missed(const std::string& dir, const std::string& program) {
     g_file = dir + "/missed.txt";
     g_first = "program " + program + "\n";
     g_missed = Missed();
+    for (const auto& k : kKnown)
+        if (program == k.program) g_missed.functions = k.functions;
     std::ifstream in(g_file, std::ios::binary);
     std::string line;
     g_valid = std::getline(in, line) && line + "\n" == g_first;
