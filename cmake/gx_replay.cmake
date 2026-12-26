@@ -6,7 +6,7 @@ get_target_property(app_definitions superpaperflip COMPILE_DEFINITIONS)
 target_include_directories(gx_replay PRIVATE ${app_includes})
 target_compile_definitions(gx_replay PRIVATE ${app_definitions})
 target_compile_options(gx_replay PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-private-field -Wno-nullability-completeness -ffp-contract=off)
-target_link_libraries(gx_replay PRIVATE glslang glslang-default-resource-limits SPIRV SPIRV-Tools-opt SPIRV-Tools-static ${CMAKE_DL_LIBS})
+target_link_libraries(gx_replay PRIVATE glslang glslang-default-resource-limits SPIRV SPIRV-Tools-opt SPIRV-Tools-static zstd_dec ${CMAKE_DL_LIBS})
 if(ANDROID)  # one file for /data/local/tmp, started from `adb shell`
   target_link_libraries(gx_replay PRIVATE ${ADRENOTOOLS} android nativewindow log z)
   target_link_options(gx_replay PRIVATE "-Wl,-z,max-page-size=16384")

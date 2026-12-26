@@ -96,6 +96,8 @@ public:
     void build_known(const std::function<void(float)>& progress = {});
 
     static Key key_of(const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits);
+    // The shaders of the known states, finished, for the app to bring along (tools/shaders/known.sh). Needs no graphics chip.
+    static bool write_known(const char* path);
     // For tests: the driver builds the fast one and it is thrown away. False if the driver refuses. `made_ms`: the part before the driver.
     bool try_fast(const Key& key, double& made_ms) const;
 

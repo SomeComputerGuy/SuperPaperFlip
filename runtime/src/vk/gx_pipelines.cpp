@@ -3,15 +3,19 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 #include <spirv-tools/optimizer.hpp>
+#include <zstd.h>
 
 #include "gx/hash.h"
 #include "platform.h"
@@ -166,7 +170,125 @@ Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
     return made;
 }
 
+using Code = std::span<const uint32_t>;
+
+// the shaders that are made into those for one state
+std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
+    using Key = GxPipelines::Key;
+    const Pipeline& p = key.state;
+    bool moves = p.indirect_stages != 0;
+    for (uint32_t i : p.indirect) moves |= i != 0;
+    const uint32_t kind = shader_kind(p);
+    Code vertex, fragment;
+    if (p.stages <= 4 && p.coords <= 2 && !moves && kind != kDepth && !(p.flags & Pipeline::kDestinationAlpha)) {
+        vertex = kVertexSmall;
+        fragment = p.alpha_test == 0x3F ? Code(kSmallAll) : kind == kEarly ? Code(kSmallEarly) : Code(kSmall);
+    } else {
+        vertex = kVertexLarge;
+        fragment = kind == kPlain ? Code(kLarge) : kind == kEarly ? Code(kLargeEarly) : Code(kLargeDepth);
+    }
+    if (key.options / Key::kLayers) fragment = kLayers;
+    if (key.options & Key::kStub) {
+        vertex = kVertexSmall;
+        fragment = kStub;
+    }
+    return {vertex, fragment};
+}
+
+// Making a shader for one state takes a slow processor a third of a second, ten times as long as its driver. So the
+// app brings those of the known states along: few are different, and they hold nothing of the game.
+class ShippedShaders {
+public:
+    struct Head {
+        uint64_t source;
+        uint32_t states, shaders;
+    };
+    struct State {
+        uint64_t id;
+        uint32_t shader[2];
+    };
+
+    ShippedShaders() {
+        static const uint8_t packed[] = {
+#include "gx_known_shaders.inc"
+        };
+        const unsigned long long size = ZSTD_getFrameContentSize(packed, sizeof packed);
+        if (size < sizeof(Head) || size > 1 << 26) return;
+        words_.resize(size / 4);
+        Head head;
+        if (ZSTD_decompress(words_.data(), words_.size() * 4, packed, sizeof packed) != size) return;
+        std::memcpy(&head, words_.data(), sizeof head);
+        if (head.source != SUPERPAPERFLIP_SHADER_SOURCE) {
+            LOG("[gx] the finished shaders in the app are older than their source: all are made here (tools/shaders/known.sh)");
+            return;
+        }
+        const uint32_t* at = words_.data() + sizeof head / 4;
+        const uint32_t *states = at, *sizes = states + head.states * sizeof(State) / 4;
+        std::vector<Code> shaders(head.shaders);
+        const uint32_t* code = sizes + head.shaders;
+        for (uint32_t i = 0; i < head.shaders; code += sizes[i++]) shaders[i] = {code, sizes[i]};
+        for (uint32_t i = 0; i < head.states; ++i) {
+            State s;
+            std::memcpy(&s, states + i * sizeof s / 4, sizeof s);
+            made_[s.id] = {shaders[s.shader[0]], shaders[s.shader[1]]};
+        }
+    }
+    bool find(uint64_t id, Words (&made)[2]) const {
+        const auto at = made_.find(id);
+        if (at == made_.end()) return false;
+        made[0].assign(at->second.first.begin(), at->second.first.end());
+        made[1].assign(at->second.second.begin(), at->second.second.end());
+        return true;
+    }
+
+private:
+    std::vector<uint32_t> words_;
+    std::unordered_map<uint64_t, std::pair<Code, Code>> made_;
+};
+const ShippedShaders& shipped() {
+    static const ShippedShaders s;
+    return s;
+}
+
 }  // namespace
+
+bool GxPipelines::write_known(const char* path) {
+    constexpr size_t count = std::size(kKnown);
+    std::vector<Words> made(count * 2);
+    std::atomic<size_t> next = 0;
+    std::vector<std::thread> threads;
+    for (unsigned n = std::max(std::thread::hardware_concurrency(), 1u); threads.size() < n;) {
+        threads.emplace_back([&] {
+            for (size_t i; (i = next++) < count;) {
+                Key key;
+                std::memcpy(static_cast<void*>(&key), kKnown[i], sizeof key);
+                const auto [vertex, fragment] = shaders_for(key);
+                made[2 * i] = made_for(vertex, key);
+                made[2 * i + 1] = made_for(fragment, key);
+            }
+        });
+    }
+    for (std::thread& t : threads) t.join();
+    std::map<Words, uint32_t> numbers;
+    for (const Words& w : made) {
+        if (w.empty()) return false;
+        numbers.emplace(w, 0);
+    }
+    uint32_t n = 0;
+    std::vector<uint32_t> sizes;
+    for (auto& [words, number] : numbers) number = n++, sizes.push_back(uint32_t(words.size()));
+    std::vector<ShippedShaders::State> states(count);
+    for (size_t i = 0; i < count; ++i) states[i] = {gx::hash64(kKnown[i], sizeof kKnown[i]), {numbers[made[2 * i]], numbers[made[2 * i + 1]]}};
+    const ShippedShaders::Head head{SUPERPAPERFLIP_SHADER_SOURCE, uint32_t(count), n};
+    std::FILE* f = std::fopen(path, "wb");
+    if (!f) return false;
+    std::fwrite(&head, sizeof head, 1, f);
+    std::fwrite(states.data(), sizeof states[0], states.size(), f);
+    std::fwrite(sizes.data(), 4, sizes.size(), f);
+    for (const auto& [words, number] : numbers) std::fwrite(words.data(), 4, words.size(), f);
+    std::printf("%zu states, %u different shaders\n", count, n);
+    return std::fclose(f) == 0;
+}
 
 VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* constants, const char* name) {
     VkPipelineShaderStageCreateInfo stages[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
@@ -384,29 +506,12 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
     // if the driver dies of it, the next start leaves it out, and all of them if that is not the end of it
     const uint64_t id = gx::hash64(&key, sizeof key);
     if (no_fast_ || compile_journal::left_out(compile_journal::kPipeline, id)) return VK_NULL_HANDLE;
-    const Pipeline& p = key.state;
-    bool moves = p.indirect_stages != 0;
-    for (uint32_t i : p.indirect) moves |= i != 0;
-    const uint32_t kind = shader_kind(p);
-    FixedState s = fixed_state(p);
-    using Code = std::span<const uint32_t>;
-    Code vertex, fragment;
-    if (p.stages <= 4 && p.coords <= 2 && !moves && kind != kDepth && !(p.flags & Pipeline::kDestinationAlpha)) {
-        vertex = kVertexSmall;
-        fragment = p.alpha_test == 0x3F ? Code(kSmallAll) : kind == kEarly ? Code(kSmallEarly) : Code(kSmall);
-    } else {
-        vertex = kVertexLarge;
-        fragment = kind == kPlain ? Code(kLarge) : kind == kEarly ? Code(kLargeEarly) : Code(kLargeDepth);
-    }
-    if (key.options / Key::kLayers) fragment = kLayers;
-    if (key.options & Key::kStub) {
-        vertex = kVertexSmall;
-        fragment = kStub;
-    }
+    FixedState s = fixed_state(key.state);
+    auto [vertex, fragment] = shaders_for(key);
     Words made[2];
     if (!plain_) {
         const auto start = std::chrono::steady_clock::now();
-        if (!shaders_.find(id, made)) {
+        if (!shaders_.find(id, made) && !shipped().find(id, made)) {
             made[0] = made_for(vertex, key);
             made[1] = made_for(fragment, key);
             if (!made[0].empty() && !made[1].empty()) shaders_.add(id, made);
