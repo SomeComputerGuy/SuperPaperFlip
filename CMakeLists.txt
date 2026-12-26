@@ -101,7 +101,7 @@ if(ANDROID)
   # 16 KiB page devices (Android 15+); -Bsymbolic: calls between the recompiled functions bind
   # directly instead of through the PLT (their names stay exported for backtraces)
   target_link_options(superpaperflip PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
-  target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV
+  target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV SPIRV-Tools-opt SPIRV-Tools-static
                                      ${ADRENOTOOLS} android jnigraphics nativewindow log aaudio z dl)
   reads_discs(superpaperflip)
   if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
@@ -129,6 +129,8 @@ if(ANDROID)
     "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
     "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
+    "SPIRV-Tools|Apache-2.0|${spirv_tools_SOURCE_DIR}/LICENSE"
+    "SPIRV-Headers|MIT|${spirv_headers_SOURCE_DIR}/LICENSE"
     "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
     "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
     ${ADRENOTOOLS_LICENSE}
@@ -152,6 +154,7 @@ if(ANDROID)
   endif()
   include(cmake/device_recomp.cmake)
 
+  include(cmake/gx_replay.cmake)
   include(cmake/licenses.cmake)
 
 elseif(WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")

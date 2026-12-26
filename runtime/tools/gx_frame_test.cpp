@@ -334,7 +334,7 @@ void check_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines,
     size_t index = 0, object = 0;
     for (const gx::DrawCall& d : f.draws) {
         CHECK(d.first_index == index && d.first_object == object && d.index_count && d.object_count && d.object_count <= 0x10000);
-        CHECK(d.pipeline < pipelines.size() && d.textures < f.textures.size() && d.view < f.views.size());
+        CHECK(d.pipeline < pipelines.size() && d.textures < f.textures.size() && d.view < f.views.size() && d.state < f.states.size());
         index += d.index_count;
         object += d.object_count;
         CHECK(index <= f.indices.size() && object <= f.objects.size());
@@ -346,12 +346,11 @@ void check_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines,
         }
         for (uint32_t i = 0; i < d.object_count; ++i) {
             const Object& o = f.objects[d.first_object + i];
-            const size_t end = size_t(o.vertices & ~Object::kInFrame) + size_t(f.identities[d.first_object + i].vertices) * words;
-            CHECK(end <= (o.vertices & Object::kInFrame ? f.vertices.size() : cached.size()));
+            const size_t end = size_t(o.vertices) + size_t(f.identities[d.first_object + i].vertices) * words;
+            CHECK(end <= (d.vertices_in_frame ? f.vertices.size() : cached.size()));
             CHECK(size_t(o.position) + 3 <= f.rows.size());
             CHECK(o.normal == Object::kNone || size_t(o.normal) + 3 <= f.rows.size());
-            CHECK(o.state < f.states.size());
-            const gx::State& s = f.states[o.state];
+            const gx::State& s = f.states[d.state];
             for (int k = 0; k < 8; ++k) {
                 CHECK(s.coord_rows[k] == Object::kNone || size_t(s.coord_rows[k]) + 2 <= f.rows.size());
                 CHECK(s.second_rows[k] == Object::kNone || size_t(s.second_rows[k]) + 3 <= f.rows.size());
@@ -367,7 +366,7 @@ void check_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines,
         for (uint32_t i = 0; i < d.index_count; ++i) {
             const uint32_t k = f.indices[d.first_index + i];
             const Object& o = f.objects[d.first_object + (k >> 16)];
-            const uint32_t* a = (o.vertices & Object::kInFrame ? f.vertices.data() : cached.data()) + (o.vertices & ~Object::kInFrame) + size_t(k & 0xFFFF) * words;
+            const uint32_t* a = (d.vertices_in_frame ? f.vertices.data() : cached.data()) + o.vertices + size_t(k & 0xFFFF) * words;
             const uint32_t* c = &v[size_t(x[i]) * (words + 1)];
             CHECK(c[0] == k >> 16 && std::equal(a, a + words, c + 1));
         }
@@ -407,7 +406,7 @@ void test_frames() {
     // what joins and what does not
     const auto tri = [](Stream& s) { s.draw(0x90, 3, 9); };
     auto calls = [&](const Stream& between, size_t want) {
-        Stream s = start().xf(xf::kTexGenCount, {1}).bp(bp::kTevOrder, 0x40).bp(bp::kFog + 3, 0x200000);
+        Stream s = start().xf(xf::kTexGenCount, {1}).xf(xf::kMatrixIndex0, {20 << 6}).bp(bp::kTevOrder, 0x40).bp(bp::kTevColorIn, 8).bp(bp::kFog, 1).bp(bp::kFog + 3, 0x200000);
         tri(s);
         s.insert(s.end(), between.begin(), between.end());
         tri(s);
@@ -419,16 +418,16 @@ void test_frames() {
     };
     calls({}, 1);
     Built b = calls(Stream().xf(4, {1, 2, 3}), 1);  // another position matrix
-    CHECK(b.rest.objects[0].position != b.rest.objects[1].position && b.rest.objects[0].state != Object::kNone);
+    CHECK(b.rest.objects[0].position != b.rest.objects[1].position);
     CHECK((b.rest.rows[b.rest.objects[1].position + 1] == Row{1, 2, 3, 0}));
     b = calls(Stream().xf(40, {9}), 1);  // a matrix that is not used
-    CHECK(b.rest.objects[0].position == b.rest.objects[1].position && b.rest.objects[0].state == b.rest.objects[1].state);
-    b = calls(Stream().bp(0xE0, 5).bp(0xF2, 7).bp(0xF3, 0x0012), 1);  // colour, fog, reference value
-    CHECK(b.rest.objects[0].state != b.rest.objects[1].state && b.rest.fogs.size() == 2);
-    const State& last = b.rest.states[b.rest.objects[1].state];
+    CHECK(b.rest.objects[0].position == b.rest.objects[1].position && b.rest.states.size() == 1);
+    b = calls(Stream().bp(0xE0, 5).bp(0xF2, 7).bp(0xF3, 0x0012), 2);  // colour, fog, reference value: numbers of a draw call
+    CHECK(b.rest.states.size() == 2 && b.rest.fogs.size() == 2);
+    const State& last = b.rest.states[b.rest.draws.back().state];
     CHECK(last.tev_colors[0] == 5 && last.alpha == 0x12 && last.fog == 1 && b.rest.fogs[1].color == 7);
-    b = calls(Stream().xf(xf::kMatrixIndex0, {3 | 6 << 6}).xf(24, {1, 2, 3, 4, 5, 6, 7, 8}), 1);  // matrix of the coordinate
-    CHECK((b.rest.rows[b.rest.states[b.rest.objects[1].state].coord_rows[0] + 1] == Row{5, 6, 7, 8}));
+    b = calls(Stream().xf(xf::kMatrixIndex0, {3 | 6 << 6}).xf(24, {1, 2, 3, 4, 5, 6, 7, 8}), 2);  // matrix of the coordinate
+    CHECK((b.rest.rows[b.rest.states[b.rest.draws.back().state].coord_rows[0] + 1] == Row{5, 6, 7, 8}));
     b = calls(Stream().bp(0x94, 0x100), 2);                                     // texture 0
     CHECK(b.rest.new_textures.size() == 2 && b.rest.textures[1].slot[0].texture == 1 && b.rest.textures[1].slot[0].address == 0x2000);
     calls(Stream().bp(0x95, 0x100), 1);                                         // texture 1 is not used
@@ -441,6 +440,14 @@ void test_frames() {
     calls(Stream().bp(bp::kScissorTopLeft, 1), 2);
     calls(Stream().bp(bp::kCopy, 0), 2);
     calls(Stream().bp(bp::kToken, 0), 1);
+    calls(Stream().bp(bp::kFog + 3, 0x300000), 2);                              // the other projection
+    // no kind of fog: its projection does not count
+    b = calls(Stream().bp(bp::kFog + 3, 0x100000), 2);
+    CHECK(b.pipelines[b.rest.draws[1].pipeline].fog == 0 && b.rest.states[b.rest.draws.back().state].fog == Object::kNone);
+    // without indirect textures a stage still wraps its coordinate and adds the one before; the rest does not count
+    b = calls(Stream().bp(bp::kIndirectStage, 0x1FFFFF), 2);
+    CHECK(b.pipelines[b.rest.draws[1].pipeline].indirect[0] == 0x1FE000);
+    calls(Stream().bp(bp::kIndirectStage, 0x1FFF), 1);
     calls(Stream().cp(cp::kFormatA + 1, 5), 1);
     {
         // another number format with the same parts joins: the shader does not see it
@@ -454,6 +461,38 @@ void test_frames() {
         CHECK(build({}, s).rest.draws.size() == 3);
     }
 
+    // settings without an effect do not make another pipeline
+    auto pipelines = [&](const Stream& first, const Stream& second) {
+        Stream s = start().xf(xf::kTexGenCount, {1}).bp(bp::kTevOrder, 0x40).bp(bp::kTevColorIn, 8);
+        s.insert(s.end(), first.begin(), first.end());
+        tri(s);
+        s.insert(s.end(), second.begin(), second.end());
+        tri(s);
+        const Built b = build(Bytes(0x4000), s);
+        CHECK(b.error.empty());
+        check_frame(b.rest, b.pipelines, b.cached);
+        return b.pipelines.size();
+    };
+    auto alpha = [](uint32_t how) { return Stream().bp(bp::kAlphaTest, how << 16); };
+    CHECK(pipelines(alpha(7 | 7 << 3), alpha(7 | 1 << 6)) == 1);              // always and always, always or never
+    CHECK(pipelines(alpha(7 | 7 << 3), alpha(7 | 2 << 6)) == 1);              // always, exclusive or never
+    CHECK(pipelines(alpha(7 | 7 << 3), alpha(7)) == 2);                       // always and never
+    CHECK(pipelines(alpha(7 | 7 << 3), alpha(3 << 6)) == 1);                  // never like never
+    CHECK(pipelines(alpha(7 | 7 << 3), Stream().bp(bp::kPixelFormat, 0x40)) == 1);  // the depth test first, but nothing vanishes
+    CHECK(pipelines(Stream().bp(bp::kDepthMode, 0x17), Stream().bp(bp::kPixelFormat, 0x40)) == 2);
+    CHECK(pipelines({}, Stream().bp(bp::kTevSwapAndConstants, 0x1F << 4)) == 1);    // a constant that no stage takes
+    CHECK(pipelines(Stream().bp(bp::kTevColorIn, 14), Stream().bp(bp::kTevSwapAndConstants, 0x1F << 4)) == 2);
+    CHECK(pipelines(Stream().bp(bp::kTevColorIn, 0x01F8), Stream().bp(bp::kTevColorIn, 0x02F8)) == 1);  // a share of 0 of b
+    CHECK(pipelines(Stream().bp(bp::kTevColorIn, 0x301F8), Stream().bp(bp::kTevColorIn, 0x302F8)) == 2);  // but a comparison looks at it
+    CHECK(pipelines({}, Stream().bp(bp::kTevColorIn, 0)) == 2);                      // without the texture there is no coordinate
+    CHECK(pipelines({}, Stream().bp(bp::kFog + 3, 0x800000)) == 1);                  // fog from nothing to nothing
+    CHECK(pipelines({}, Stream().bp(bp::kFog + 3, 0xC00000)) == 2);                  // the backwards kind is not 0 there
+    CHECK(pipelines({}, Stream().bp(bp::kDestinationAlpha, 0x100)) == 1);            // the picture has no alpha
+    const Stream one = Stream().xf(xf::kPostMatrices, {0x3F800000, 0, 0, 0, 0, 0x3F800000, 0, 0, 0, 0, 0x3F800000, 0}).xf(xf::kPostTexGen, {0});
+    CHECK(pipelines(one, Stream().xf(xf::kPostTransform, {1})) == 1);                // a second matrix that changes nothing
+    CHECK(pipelines(one, Stream().xf(xf::kPostTransform, {1}).xf(xf::kPostMatrices + 3, {0x3F800000})) == 2);
+    CHECK(pipelines(one, Stream().xf(xf::kPostTransform, {1}).xf(xf::kPostTexGen, {0x100})) == 2);
+
     // frames, copies, lists; the same list twice, and with vertices that name their matrix
     Bytes mem(0x1000);
     Stream list;
@@ -463,22 +502,24 @@ void test_frames() {
     Stream s = start().call(0x80000100, uint32_t(list.size()));
     tri(s);
     s.call(0x80000100, uint32_t(list.size())).bp(bp::kCopyAddress, 0x1234).bp(bp::kBlendMode, 8).bp(bp::kDepthMode, 0x10).bp(bp::kCopy, 0x800);
-    s.cp(cp::kVertexParts0, kPositions | 1 | 1 << 1).xf(63 * 4, {1, 2, 3, 4}).xf(xf::kTexGenCount, {1}).draw(0x90, 3, 15);
+    s.cp(cp::kVertexParts0, kPositions | 1 | 1 << 1).xf(63 * 4, {1, 2, 3, 4}).xf(xf::kTexGenCount, {1}).bp(bp::kTevOrder, 0x40).bp(bp::kTevColorIn, 8).draw(0x90, 3, 15);
     s.bp(bp::kCopy, 0x4000).draw(0x90, 3, 15);
     b = build(mem, s);
     CHECK(b.error.empty() && b.frames.size() == 1 && b.rest.draws.size() == 1);
     const Frame& f = b.frames[0];
     check_frame(f, b.pipelines, b.cached);
-    CHECK(f.objects.size() == 6 && f.draws.size() == 2 && f.copies.size() == 2 && f.triangles == 8 && f.new_vertices.size() == 2);
-    CHECK(f.copies[0].draws == 1 && f.copies[0].address == 0x1234 && !f.copies[0].to_display() && f.copies[1].to_display() && f.copies[1].draws == 2);
+    CHECK(f.objects.size() == 6 && f.draws.size() == 4 && f.copies.size() == 2 && f.triangles == 8 && f.new_vertices.size() == 2);
+    // a draw call has cached vertices only, or only those that came in the stream
+    CHECK(!f.draws[0].vertices_in_frame && f.draws[0].object_count == 2 && f.draws[1].vertices_in_frame && !f.draws[2].vertices_in_frame && f.draws[3].vertices_in_frame);
+    CHECK(f.copies[0].draws == 3 && f.copies[0].address == 0x1234 && !f.copies[0].to_display() && f.copies[1].to_display() && f.copies[1].draws == 4);
     CHECK(f.copies[0].blend_mode == 8 && f.copies[0].depth_mode == 0x10);
     CHECK(f.objects[0].vertices == f.objects[3].vertices && f.identities[3].use == 1 && f.identities[4].place == 12 && f.identities[4].list == 0x80000100);
     CHECK(f.identities[2].list == 0 && f.identities[2].place == 2 && f.identities[2].vertices == 3);
     const uint32_t all = f.objects[5].position;
-    CHECK(f.rows.size() - all == 66 && (f.rows[all + 63] == Row{1, 2, 3, 4}) && f.states[f.objects[5].state].coord_rows[0] == all);
+    CHECK(f.rows.size() - all == 66 && (f.rows[all + 63] == Row{1, 2, 3, 4}) && f.states[f.draws[3].state].coord_rows[0] == all);
 
     // light: normal matrices only then, and the lights
-    s = start().xf(xf::kNormalMatrices + 9, {1, 2, 3, 4, 5, 6, 7, 8, 9}).xf(xf::kMatrixIndex0, {3}).xf(xf::kLights + 16, {42});
+    s = start().bp(bp::kTevColorIn, 10).xf(xf::kNormalMatrices + 9, {1, 2, 3, 4, 5, 6, 7, 8, 9}).xf(xf::kMatrixIndex0, {3}).xf(xf::kLights + 16, {42});
     tri(s);
     s.xf(xf::kColorCount, {1}).xf(xf::kColorControl, {2});
     tri(s);
@@ -515,7 +556,7 @@ void test_frames_from_ring() {
     Parser p(view(mem), f);
     Ring ring;
     std::thread t([&] { ring.run(p); });
-    const Stream once = start().bp(bp::kTevOrder, 0x40).bp(0x88, 7 | 3 << 10 | 1 << 20).bp(0x94, 0x100);
+    const Stream once = start().bp(bp::kTevOrder, 0x40).bp(bp::kTevColorIn, 8).bp(0x88, 7 | 3 << 10 | 1 << 20).bp(0x94, 0x100);
     ring.write(once.data(), once.size());
     const Stream list = Stream().draw(0x90, 3, 9), frame = Stream().call(0x80000100, uint32_t(list.size())).bp(bp::kCopy, 0x4000);
     for (uint32_t i = 0; i < 500; ++i) {
@@ -644,4 +685,159 @@ void test_bounding_box() {
     r.write_bp(bp::kScissorTopLeft, 342 | 342 << 12);
     draw();
     CHECK(is(150, 161, 50, 61) && b.unsure() == 0);
+}
+
+namespace {
+
+// A copy of width x height pixels from the upper left corner; `kind` is a CopyShape::Kind.
+Stream& copy(Stream& s, uint32_t address, uint32_t width, uint32_t height, uint32_t kind, uint32_t stride, uint32_t more = 0) {
+    using namespace gx;
+    return s.bp(bp::kCopyTopLeft, 0).bp(bp::kCopySize, (width - 1) | (height - 1) << 10).bp(bp::kCopyAddress, address >> 5).bp(bp::kCopyStride, stride >> 5).bp(bp::kCopy, (kind & 7) << 4 | (kind >> 3) << 3 | more);
+}
+// a triangle with this texture
+Stream& textured(Stream& s, uint32_t address, uint32_t width, uint32_t height, gx::TextureFormat format) {
+    return s.bp(0x88, (width - 1) | (height - 1) << 10 | uint32_t(format) << 20).bp(0x94, address >> 5).draw(0x90, 3, 9);
+}
+
+// Commands in pieces, a processor that reads and writes in between, and a renderer that fills copies with a value.
+struct CopyRun {
+    Bytes mem = Bytes(0x10000);
+    std::vector<gx::Frame> frames;
+    std::vector<uint32_t> written;  // numbers
+    uint8_t value = 1;              // of the bytes of the next copy that is written
+    gx::FrameBuilder f{view(mem), [this](gx::Frame& x) {
+                           check_frame(x, f.pipelines(), f.vertex_cache().words());
+                           frames.push_back(x);
+                       }};
+    gx::Parser p{view(mem), f};
+    CopyRun() {
+        f.set_copy_writer([this](const gx::Copies::Made& c) {
+            for (uint32_t y = 0; y < c.shape.rows; ++y) std::fill_n(mem.begin() + c.shape.address + y * c.shape.stride, c.shape.row_bytes, value);
+            ++value;
+            written.push_back(c.number);
+        });
+        run(start().xf(gx::xf::kTexGenCount, {1}).bp(gx::bp::kTevOrder, 0x40).bp(gx::bp::kTevColorIn, 8));
+    }
+    void run(const Bytes& s) { CHECK(p.feed(s.data(), s.size())); }
+    uint32_t texture() const { return f.frame().textures.back().slot[0].texture; }
+    uint32_t last_copy() const { return f.frame().copies.back().texture; }
+    void write(uint32_t at, uint8_t v) {
+        mem[at] = v;
+        f.memory_written(at, 1);
+    }
+};
+
+}  // namespace
+
+void test_copies() {
+    using namespace gx;
+    {  // sizes and formats
+        struct { uint32_t kind; TextureFormat format; uint32_t row_bytes, rows; } const all[] = {
+            {0, TextureFormat::I4, 32 * 3, 3}, {1, TextureFormat::I8, 32 * 3, 5}, {2, TextureFormat::IA4, 32 * 3, 5}, {3, TextureFormat::IA8, 32 * 5, 5},
+            {4, TextureFormat::RGB565, 32 * 5, 5}, {5, TextureFormat::RGB5A3, 32 * 5, 5}, {6, TextureFormat::RGBA8, 64 * 5, 5}, {7, TextureFormat::I8, 32 * 3, 5},
+            {8, TextureFormat::I8, 32 * 3, 5}, {9, TextureFormat::I8, 32 * 3, 5}, {10, TextureFormat::I8, 32 * 3, 5}, {11, TextureFormat::IA8, 32 * 5, 5}, {12, TextureFormat::IA8, 32 * 5, 5}};
+        for (const auto& a : all) {
+            for (const uint32_t half : {0u, 1u}) {
+                Copy c{};
+                c.size = ((half ? 33 : 17) - 1) | ((half ? 34 : 17) - 1) << 10;
+                c.stride = 0x400 >> 5;
+                c.control = (a.kind & 7) << 4 | (a.kind >> 3) << 3 | half << 9;
+                const CopyShape s(c);
+                CHECK(s.exists && s.width == 17 && s.height == 17 && s.format == a.format && s.row_bytes == a.row_bytes && s.rows == a.rows && s.size() == (a.rows - 1) * 0x400 + a.row_bytes);
+            }
+        }
+        Copy c{};
+        c.source = 600 | 500 << 10;
+        c.size = 99 | 99 << 10;
+        c.stride = 1;
+        CHECK(CopyShape(c).width == 40 && CopyShape(c).height == 28);  // the rest lies outside
+        c.source = 640;
+        CHECK(!CopyShape(c).exists);
+    }
+    {  // the copy is the texture, and nothing is written
+        CopyRun r;
+        Stream s;
+        r.run(textured(copy(s, 0x1000, 32, 32, 6, 0x200), 0x1000, 32, 32, TextureFormat::RGBA8));
+        const uint32_t n = r.last_copy();
+        CHECK(n != Copies::kNone && r.texture() == n && r.written.empty() && r.f.frame().new_textures.empty() && r.f.copy_waits(0x1100, 4) && !r.f.copy_waits(0x5000, 4));
+        r.run(copy(s = {}, 0x1000, 32, 32, 6, 0x200).bp(bp::kCopy, 0x4000));
+        CHECK(r.frames.size() == 1 && r.frames[0].complete() && r.frames[0].copies[1].texture == n);  // one picture for one place
+        // the game writes the same bytes again, then others
+        r.write(0x1234, 0);
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() == n);
+        r.write(0x1234, 5);
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() != n && r.written.empty() && r.f.frame().new_textures.size() == 1 && !r.f.copy_waits(0x1000, 0x1000) && r.mem[0x1000] == 0);
+        CHECK(std::count(r.f.frame().old_textures.begin(), r.f.frame().old_textures.end(), n) == 1);
+        // a write that nobody announces is found in the next frame
+        r.run(copy(s = {}, 0x1000, 32, 32, 6, 0x200).bp(bp::kCopy, 0x4000));
+        r.mem[0x1300] = 9;
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.f.frame().new_textures.size() == 1 && r.written.empty());
+    }
+    {  // read as something else in the same frame: the frame ends, the bytes are written, the draw is in the next one
+        CopyRun r;
+        Stream s;
+        r.run(textured(copy(s.draw(0x90, 3, 9), 0x1000, 32, 32, 6, 0x200), 0x1000, 32, 32, TextureFormat::RGB565));
+        CHECK(r.frames.size() == 1 && !r.frames[0].complete() && r.frames[0].draws.size() == 1 && r.frames[0].copies.size() == 1);
+        CHECK(r.written.size() == 1 && r.mem[0x1000] == 1 && r.mem[0x1FFF] == 1 && r.mem[0x2000] == 0 && r.f.frame().objects.size() == 1 && r.f.frame().new_textures.size() == 1);
+        CHECK(!r.f.copy_waits(0x1000, 0x1000));
+        r.run(textured(s = {}, 0x1000, 32, 32, TextureFormat::RGBA8));  // the picture is still there
+        CHECK(r.texture() == r.written[0] && r.written.size() == 1);
+        r.run(textured(s = {}, 0x1000, 32, 16, TextureFormat::RGBA8));
+        CHECK(r.frames.size() == 1 && r.written.size() == 1);
+    }
+    {  // the capture: the processor reads a copy and puts it somewhere else; a copy to the old place leaves that alone
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 6, 0x200));
+        const uint32_t n = r.last_copy();
+        r.f.cpu_will_read(0x80001000, 32);
+        CHECK(r.written == std::vector<uint32_t>{n} && r.frames.size() == 1);
+        r.f.cpu_will_read(0x1000, 0x1000);
+        CHECK(r.written.size() == 1);
+        std::copy_n(r.mem.begin() + 0x1000, 0x1000, r.mem.begin() + 0x4000);
+        r.f.memory_written(0x4000, 0x1000);
+        r.run(textured(s = {}, 0x4000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() == n && r.f.frame().new_textures.empty());
+        r.run(textured(copy(s = {}, 0x1000, 32, 32, 6, 0x200), 0x4000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.last_copy() != n && r.texture() == n);
+        r.write(0x4000, 77);
+        r.run(textured(s = {}, 0x4000, 32, 32, TextureFormat::RGBA8));
+        CHECK(r.texture() != n && r.f.frame().new_textures.size() == 1);
+        CHECK(std::count(r.f.frame().old_textures.begin(), r.f.frame().old_textures.end(), n) == 1);
+    }
+    {  // two copies that share memory: the later one lies above; one inside a new one is gone
+        CopyRun r;
+        Stream s;
+        copy(copy(s, 0x1000, 32, 32, 6, 0x200), 0x1800, 32, 32, 6, 0x200);
+        r.run(s);
+        CHECK(r.f.copies().size() == 2);
+        r.f.cpu_will_read(0x1000, 4);
+        CHECK(r.written.size() == 2 && r.mem[0x17FF] == 1 && r.mem[0x1800] == 2 && r.mem[0x27FF] == 2);
+        r.run(copy(s = {}, 0x1000, 64, 64, 6, 0x400));
+        CHECK(r.f.copies().size() == 1);
+    }
+    {  // rows with gaps; a palette from a copy; a copy that nobody uses goes to memory after a while
+        CopyRun r;
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 8, 0x100));
+        r.f.cpu_will_read(0x1700, 1);
+        CHECK(r.mem[0x101F + 0x60] == 1 && r.mem[0x1080] == 0 && r.mem[0x1700] == 1 && r.mem[0x177F] == 1 && r.mem[0x1780] == 0);
+        r.run(copy(s = {}, 0x2000, 32, 32, 8, 0x80).bp(bp::kPaletteSource, 0x2000 >> 5).bp(bp::kPaletteLoad, 1 << 10));
+        CHECK(r.written.size() == 2 && r.mem[0x2000] == 2);
+        r.run(copy(s = {}, 0x3000, 32, 32, 8, 0x80));
+        const uint32_t n = r.last_copy();
+        for (int i = 0; i < 310; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
+        CHECK(r.written.size() == 3 && r.written[2] == n && r.mem[0x3000] == 3 && r.f.copies().size() == 0);
+    }
+    {  // without a place, without a format, outside memory
+        CopyRun r;
+        Stream s;
+        copy(copy(copy(s, 0x1000, 32, 32, 6, 0), 0x1000, 32, 32, 13, 0x200), 0xFF00, 32, 32, 6, 0x200);
+        r.run(s);
+        for (const Copy& c : r.f.frame().copies) CHECK(c.texture == Copies::kNone);
+        CHECK(r.f.copies().size() == 0);
+    }
 }

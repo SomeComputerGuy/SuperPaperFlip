@@ -3,52 +3,52 @@
 // Transform, light and texture coordinates of the graphics chip. There are no vertex attributes: the index is a
 // vertex in the lower 16 bits and an object of the draw call in the upper 16.
 #include "gx_state.glsl"
-layout(std430, set = 0, binding = 1) readonly buffer Cached { uint words[]; } cached;
+layout(std430, set = 0, binding = 1) readonly buffer Vertices { uint words[]; } vertices;  // the cached ones, or those of the frame
 
-layout(location = 0) flat out uint state_out;
-layout(location = 1) out vec4 colors[2];  // 0 to 255
-layout(location = 3) out vec3 coords[8];  // in texels: s, t, and what they are divided by
+// the tables of the frame, as single words and as fours
+layout(std430, set = 0, binding = 2) readonly buffer Tables { uint words[]; } tables;
+layout(std430, set = 0, binding = 3) readonly buffer Fours { uvec4 fours[]; } same_tables;
+
+layout(location = 0) out vec4 colors[2];  // 0 to 255
+layout(location = 2) out vec3 coords[kCoords];  // in texels: s, t, and what they are divided by
 invariant gl_Position;
 
-const uint kInFrame = 0x80000000u;
-
+const uint kNone = 0xFFFFFFFFu;  // no rows
 struct Vertex {
     uint first;     // word
     uint position;  // rows
     uint normal;
-    uint state;
     uint matrices[2];
 };
-uint word(Vertex v, uint n) { return (v.first & kInFrame) != 0u ? tables.words[draw.tables[0].y + (v.first & ~kInFrame) + n] : cached.words[v.first + n]; }
+uint word(Vertex v, uint n) { return vertices.words[v.first + n]; }
 float number(Vertex v, uint n) { return uintBitsToFloat(word(v, n)); }
 vec3 three(Vertex v, uint n) { return vec3(number(v, n), number(v, n + 1u), number(v, n + 2u)); }
 
 // words before a part of the vertex
 uint place(uint part) {
     uint l = layout_bits() & ((1u << part) - 1u);
-    return (l & 1u) * 2u + (l >> 1 & 1u) * 3u + (l >> 2 & 1u) * 3u + (l >> 3 & 1u) * 6u + uint(bitCount(l >> 4 & 3u)) + 2u * uint(bitCount(l >> 6));
+    uint pairs = (l >> 6 & 0x55u) + (l >> 7 & 0x55u);
+    pairs = (pairs & 0x33u) + (pairs >> 2 & 0x33u);
+    return (l & 1u) * 2u + (l >> 1 & 1u) * 3u + (l >> 2 & 1u) * 3u + (l >> 3 & 1u) * 6u + (l >> 4 & 1u) + (l >> 5 & 1u) + 2u * ((pairs & 15u) + (pairs >> 4));
 }
 bool has(uint part) { return (layout_bits() >> part & 1u) != 0u; }
 
-vec4 row(uint n) {
-    uint at = draw.tables[0].w + n * 4u;
-    return uintBitsToFloat(uvec4(tables.words[at], tables.words[at + 1u], tables.words[at + 2u], tables.words[at + 3u]));
-}
+vec4 row(uint n) { return uintBitsToFloat(same_tables.fours[draw.tables.w + n]); }
+uint light_word(int light, int n) { return tables.words[draw.tables.y + uint(light * 16 + n)]; }
 
 Vertex fetch(uint index) {
     Vertex v;
-    uint at = draw.tables[0].z + (draw.call.y + (index >> 16)) * 4u;
-    v.position = tables.words[at + 1u];
-    v.normal = tables.words[at + 2u];
-    v.state = tables.words[at + 3u];
+    uvec4 object = same_tables.fours[draw.tables.z + draw.call.y + (index >> 16)];
+    v.position = object.y;
+    v.normal = object.z;
     uint stride = place(14u);
-    v.first = tables.words[at] + (index & 0xFFFFu) * stride;
+    v.first = object.x + (index & 0xFFFFu) * stride;
     v.matrices[0] = v.matrices[1] = 0u;
     if (has(0u)) {
         v.matrices[0] = word(v, 0u);
         v.matrices[1] = word(v, 1u);
         v.position += v.matrices[0] & 63u;
-        v.normal += v.matrices[0] & 31u;
+        if (v.normal != kNone) v.normal += v.matrices[0] & 31u;
     }
     return v;
 }
@@ -76,13 +76,13 @@ vec3 unit(vec3 v) {
 // ---- light
 vec4 from_register(uint c) { return vec4(c >> 24, c >> 16 & 255u, c >> 8 & 255u, c & 255u); }
 
-vec3 light_three(uint lights, int light, int n) { return uintBitsToFloat(uvec3(light_word(lights, light, n), light_word(lights, light, n + 1), light_word(lights, light, n + 2))); }
+vec3 light_three(int light, int n) { return uintBitsToFloat(uvec3(light_word(light, n), light_word(light, n + 1), light_word(light, n + 2))); }
 float divide(float n, float d) { return d == 0.0 ? (n > 0.0 ? 1.0 : 0.0) : n / d; }
 
 // how much of a light arrives
-float arriving(uint lights, int light, uint control, vec3 position, vec3 normal) {
-    vec3 angle = light_three(lights, light, 4), distance = light_three(lights, light, 7);
-    vec3 to = light_three(lights, light, 10) - position, direction = light_three(lights, light, 13);
+float arriving(int light, uint control, vec3 position, vec3 normal) {
+    vec3 angle = light_three(light, 4), distance = light_three(light, 7);
+    vec3 to = light_three(light, 10) - position, direction = light_three(light, 13);
     uint attenuation = bits(control, 9, 2), diffuse = bits(control, 7, 2);
     float a = 1.0;
     if (attenuation == 1u) {  // highlight
@@ -105,11 +105,11 @@ float arriving(uint lights, int light, uint control, vec3 position, vec3 normal)
     return a;
 }
 
-vec4 light_sum(uint lights, uint control, vec4 ambient, vec3 position, vec3 normal) {
+vec4 light_sum(uint control, vec4 ambient, vec3 position, vec3 normal) {
     uint used = bits(control, 2, 4) | bits(control, 11, 4) << 4;
     vec4 sum = ambient;
     for (int i = 0; i < 8; ++i) {
-        if ((used >> i & 1u) != 0u) sum += from_register(light_word(lights, i, 3)) * arriving(lights, i, control, position, normal);
+        if ((used >> i & 1u) != 0u) sum += from_register(light_word(i, 3)) * arriving(i, control, position, normal);
     }
     sum = clamp(trunc(sum), 0.0, 255.0);
     return sum + step(128.0, sum);  // 0 to 256
@@ -123,18 +123,17 @@ vec4 color(Vertex v, int i, vec3 position, vec3 normal) {
         uint c = word(v, place(part));
         own = vec4(c & 255u, c >> 8 & 255u, c >> 16 & 255u, c >> 24);
     }
-    vec4 material = from_register(state_word(v.state, kMaterial + i)), ambient = from_register(state_word(v.state, kAmbient + i));
+    vec4 material = from_register(state_word(kMaterial + i)), ambient = from_register(state_word(kAmbient + i));
     uint c = color_control(i), a = alpha_control(i);
     vec4 r = vec4((c & 1u) != 0u ? own.rgb : material.rgb, (a & 1u) != 0u ? own.a : material.a);
-    uint lights = state_word(v.state, kLights);
-    if ((c & 2u) != 0u) r.rgb = floor(r.rgb * light_sum(lights, c, (c & 64u) != 0u ? own : ambient, position, normal).rgb / 256.0);
-    if ((a & 2u) != 0u) r.a = floor(r.a * light_sum(lights, a, (a & 64u) != 0u ? own : ambient, position, normal).a / 256.0);
+    if ((c & 2u) != 0u) r.rgb = floor(r.rgb * light_sum(c, (c & 64u) != 0u ? own : ambient, position, normal).rgb / 256.0);
+    if ((a & 2u) != 0u) r.a = floor(r.a * light_sum(a, (a & 64u) != 0u ? own : ambient, position, normal).a / 256.0);
     return r;
 }
 
 // ---- texture coordinates
 vec3 regular_coord(Vertex v, int i) {
-    uint source = coord_source(i), from = bits(source, 7, 5);
+    uint source = coord_source(uint(i)), from = bits(source, 7, 5);
     vec4 p = vec4(0.0, 0.0, 1.0, 1.0);
     if (from == 0u) p.xyz = three(v, place(1u));
     else if (from == 1u) p.xyz = has(2u) ? three(v, place(2u)) : vec3(0.0);
@@ -146,19 +145,19 @@ vec3 regular_coord(Vertex v, int i) {
     }
     p = mix(p, vec4(1.0), isnan(p));
     if ((source & 4u) == 0u) p.z = 1.0;
-    uint first = state_word(v.state, kCoordRows + i) + (i < 4 ? v.matrices[0] >> (6 + 6 * i) & 63u : v.matrices[1] >> (6 * (i - 4)) & 63u);
+    uint first = state_word(kCoordRows + i) + (i < 4 ? v.matrices[0] >> (6 + 6 * i) & 63u : v.matrices[1] >> (6 * (i - 4)) & 63u);
     vec3 r = vec3(dot(row(first), p), dot(row(first + 1u), p), 1.0);
     if ((source & 2u) != 0u) r.z = dot(row(first + 2u), p);
     return r;
 }
 
-vec3 coord(Vertex v, int i, vec3 position, vec3 before[8]) {
-    uint source = coord_source(i), kind = bits(source, 4, 3);
+vec3 coord(Vertex v, int i, vec3 position, vec3 before[kCoords]) {
+    uint source = coord_source(uint(i)), kind = bits(source, 4, 3);
     if (kind == 1u) {  // moved by the direction of a light
         int light = int(bits(source, 15, 3)), from = int(bits(source, 12, 3));
         vec3 r = from < i ? before[from] : vec3(0.0, 0.0, 1.0);
         if (!has(3u)) return r;
-        vec3 to = unit(light_three(state_word(v.state, kLights), light, 10) - position);
+        vec3 to = unit(light_three(light, 10) - position);
         uint at = place(3u);
         vec3 t = three(v, at), b = three(v, at + 3u);
         vec3 r0 = row(v.normal).xyz, r1 = row(v.normal + 1u).xyz, r2 = row(v.normal + 2u).xyz;
@@ -168,7 +167,7 @@ vec3 coord(Vertex v, int i, vec3 position, vec3 before[8]) {
     vec3 r = regular_coord(v, i);
     if (second_matrices()) {
         vec4 p = vec4(normalized(i) ? unit(r) : r, 1.0);
-        uint first = state_word(v.state, kSecondRows + i);
+        uint first = state_word(kSecondRows + i);
         r = vec3(dot(row(first), p), dot(row(first + 1u), p), dot(row(first + 2u), p));
     }
     if (r.z == 0.0) r.xy = clamp(r.xy / 2.0, -1.0, 1.0);  // what the chip does then
@@ -185,7 +184,7 @@ void main() {
     if (topology() != 0u) {
         // six vertices for each quad: corners 0 1 2, 2 1 3
         int corner = int[](0, 1, 2, 2, 1, 3)[gl_VertexIndex % 6];
-        uint quad = uint(gl_VertexIndex) / 6u, first = draw.tables[0].x + draw.call.x;
+        uint quad = uint(gl_VertexIndex) / 6u, first = draw.tables.x + draw.call.x;
         uint sizes;
         if (topology() == kLines) {
             first += quad * 2u;
@@ -194,7 +193,7 @@ void main() {
             Vertex va = fetch(a), vb = fetch(b);
             vec4 pa = clip_position(view_position(va)), pb = clip_position(view_position(vb));
             vec2 d = (pb.xy / pb.w - pa.xy / pa.w) * draw.screen.xy;
-            sizes = state_word(va.state, kLineAndPointSize);
+            sizes = state_word(kLineAndPointSize);
             // the ends of a line are straight up and down, or level
             vec2 across = abs(d.x) > abs(d.y) ? vec2(0.0, d.x > 0.0 ? -1.0 : 1.0) : vec2(d.y > 0.0 ? 1.0 : -1.0, 0.0);
             bool far = (corner & 1) != 0;
@@ -203,7 +202,7 @@ void main() {
             wide_bit = 1u << 18;
         } else {
             index = tables.words[first + quad];
-            sizes = state_word(fetch(index).state, kLineAndPointSize);
+            sizes = state_word(kLineAndPointSize);
             vec2 at = vec2(corner & 1, corner >> 1);
             side = (at * 2.0 - 1.0) * float(bits(sizes, 8, 8)) / 12.0;
             wider = at * kWidenedCoord[bits(sizes, 19, 3)];
@@ -214,23 +213,32 @@ void main() {
     vec3 position = view_position(v);
     precise vec4 clip = clip_position(position);
     if (topology() != 0u) clip.xy += side / draw.screen.xy * clip.w;
+    clip.xy = clip.xy * draw.fit.xy + clip.w * draw.fit.zw;
     gl_Position = clip;
-    state_out = v.state;
 
     vec3 normal = vec3(0.0);
-    if (v.normal < 0x80000000u && has(2u)) {
+    if (v.normal != kNone && has(2u)) {
         vec3 n = three(v, place(2u));
         normal = unit(vec3(dot(row(v.normal).xyz, n), dot(row(v.normal + 1u).xyz, n), dot(row(v.normal + 2u).xyz, n)));
     }
-    for (int i = 0; i < 2; ++i) colors[i] = i < int(color_count()) ? color(v, i, position, normal) : vec4(0.0);
+    colors[0] = color_count() > 0u ? color(v, 0, position, normal) : vec4(0.0);
+    colors[1] = color_count() > 1u ? color(v, 1, position, normal) : vec4(0.0);
 
-    vec3 made[8];
-    for (int i = 0; i < 8; ++i) made[i] = vec3(0.0, 0.0, 1.0);
-    for (int i = 0; i < int(coord_count()); ++i) made[i] = coord(v, i, position, made);
-    for (int i = 0; i < 8; ++i) {
-        uint s = state_word(v.state, kCoordScale + 2 * i), t = state_word(v.state, kCoordScale + 2 * i + 1);
-        vec2 scale = vec2(bits(s, 0, 16), bits(t, 0, 16)) + 1.0;
-        coords[i] = vec3(made[i].xy * scale, made[i].z);
-        if ((s & wide_bit) != 0u) coords[i].xy += wider * scale;
-    }
+    vec3 made[kCoords];  // coord() looks only at those before its own
+#define COORD(i) \
+    if (coord_count() > uint(i)) { \
+        made[i] = coord(v, i, position, made); \
+        uint s = state_word(kCoordScale + 2 * i), t = state_word(kCoordScale + 2 * i + 1); \
+        vec2 scale = vec2(bits(s, 0, 16), bits(t, 0, 16)) + 1.0; \
+        coords[i] = vec3(made[i].xy * scale, made[i].z); \
+        if ((s & wide_bit) != 0u) coords[i].xy += wider * scale; \
+    } else coords[i] = vec3(0.0);
+#ifdef FAST
+    COORD(0) COORD(1)
+#ifndef SMALL
+    COORD(2) COORD(3) COORD(4) COORD(5) COORD(6) COORD(7)
+#endif
+#else
+    for (int i = 0; i < 8; ++i) COORD(i)
+#endif
 }

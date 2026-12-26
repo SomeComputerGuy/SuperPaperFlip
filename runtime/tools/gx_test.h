@@ -44,6 +44,7 @@ void test_frames();
 void test_frames_from_ring();
 void test_damaged_frames();
 void test_bounding_box();
+void test_copies();
 
 // gx_texture_test.cpp
 void test_texture_formats();

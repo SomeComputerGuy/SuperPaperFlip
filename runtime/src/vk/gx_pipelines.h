@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: MPL-2.0
+// The pipelines for the draws of the graphics chip. For each there are two that draw the same picture: a general one,
+// whose shader looks up the state at every pixel and which fits all draws with the same fixed state, and a fast one,
+// made for one state only (runtime/shaders/gx_state.glsl). Threads in the background build the fast ones; until one
+// is ready the general one draws. The states are noted in a file, so that the next start builds them before the game
+// asks. The driver keeps its results itself (the pipeline cache in vk_device.cpp).
+#pragma once
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <cstdio>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+#include "gx/frame.h"
+#include "vk.h"
+#include "vk_record.h"
+
+namespace gfx {
+
+struct FixedState {
+    VkShaderModule vertex, fragment;
+    VkPipelineLayout layout;
+    VkRenderPass pass;
+    VkCullModeFlags cull = VK_CULL_MODE_NONE;
+    VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+    VkPipelineColorBlendAttachmentState blend{};
+    bool logic = false;
+    VkLogicOp logic_op = VK_LOGIC_OP_COPY;
+    bool dynamic = false;  // cull and depth are set in the command buffer (rec::CmdSetCullAndDepth)
+};
+// VK_NULL_HANDLE if the driver refuses. `constants` for both shaders.
+VkPipeline make_pipeline(const FixedState& s, const VkSpecializationInfo* constants = nullptr, const char* name = "general or copy");
+
+// The shaders of the fast pipelines after our work on them, which takes longer than the driver's (with its cache).
+class ShaderFile {
+public:
+    ~ShaderFile();
+    void open(const std::string& path, uint64_t source);
+    bool find(uint64_t state, std::vector<uint32_t> (&made)[2]) const;
+    void add(uint64_t state, const std::vector<uint32_t> (&made)[2]);
+
+private:
+    struct Head {
+        uint64_t state;
+        uint32_t words[2];
+        uint64_t hash;
+    };
+    static constexpr uint32_t kMost = 1 << 18;
+    mutable std::mutex mutex_;
+    std::FILE* file_ = nullptr;
+    std::unordered_map<uint64_t, std::pair<uint32_t, std::vector<uint32_t>>> made_;  // the words of the first, and both
+};
+
+class GxPipelines {
+public:
+    enum class Shaders { Game, General, Fast, Stub };  // the last three for tests. Fast waits until each is built, Stub as well: only one texture
+
+    // What a fast pipeline is made for, only numbers: the words that gx_state.glsl gets as constants, in this order.
+    struct Key {
+        gx::Pipeline state;
+        uint32_t textures;  // two bits each: 0 anything, 1 linear and 2 nearest, both without smaller levels
+        uint32_t options;
+        static constexpr uint32_t kSixBits = 1, kStub = 2;
+    };
+    static constexpr uint32_t kWords = sizeof(Key) / 4;
+
+    struct Counts {
+        uint32_t fast = 0, general = 0;  // built
+        uint32_t used = 0;               // different fast ones that draws have asked for
+        uint32_t waits = 0;              // a draw had to wait for a pipeline
+        uint32_t general_draws = 0;      // draws with a general one because the fast one was not ready
+        double fast_ms = 0, slowest_ms = 0, general_ms = 0;
+    };
+
+    GxPipelines(VkPipelineLayout layout, VkRenderPass pass);
+    ~GxPipelines();
+
+    // Before the draws of a frame: from now on they get what has become ready.
+    void next_frame();
+    // `number`: that of the state in FrameBuilder::pipelines()
+    // `is_general`: with R.dynamicState the draw has to set cull_and_depth() too.
+    VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general);
+    static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
+    Counts counts();
+    void wait_until_general_ready();  // those that are known from the start; a game takes longer to its first picture
+
+    static Key key_of(const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits);
+    // For tests: the driver builds the fast one and it is thrown away. False if the driver refuses. `made_ms`: the part before the driver.
+    bool try_fast(const Key& key, double& made_ms) const;
+
+private:
+    struct Fast {
+        Key key;
+        VkPipeline pipeline = VK_NULL_HANDLE;  // for the draws; set in next_frame()
+        VkPipeline built = VK_NULL_HANDLE;     // under mutex_, as the next one
+        bool done = false;                     // built, or refused by the driver
+        bool asked = false;                    // by a draw
+    };
+    struct Used {
+        uint32_t textures, options;
+        Fast* fast;
+    };
+    struct General {
+        gx::Pipeline state;  // the first one with this fixed state
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        bool done = false;
+    };
+
+    static uint64_t general_key(const gx::Pipeline& p);
+    FixedState fixed_state(const gx::Pipeline& p) const;
+    VkPipeline build_general(const gx::Pipeline& p) const;
+    VkPipeline build_fast(const Key& key, double* made_ms = nullptr) const;
+    Fast& fast(const Key& key, bool now);
+    VkPipeline general(const gx::Pipeline& p);
+    void work();
+    void queue_general(const gx::Pipeline& p);
+    void queue_usual();
+    void read_list();
+    void write_list(std::vector<Key> keys);
+
+    VkPipelineLayout layout_;
+    VkRenderPass pass_;
+    VkShaderModule vertex_ = VK_NULL_HANDLE, general_[3]{};
+    mutable ShaderFile shaders_;
+    bool no_fast_ = false;
+    bool plain_ = false;  // for tests: the driver works out the constants
+
+    std::mutex mutex_;
+    std::condition_variable wake_, built_;
+    std::deque<Fast*> queue_;
+    std::deque<uint64_t> general_queue_;
+    std::vector<Fast*> fresh_;  // built since the last frame
+    std::unordered_map<uint64_t, std::unique_ptr<Fast>> fast_;     // by hash; one whose hash is taken by another state stays general
+    std::unordered_map<uint64_t, std::unique_ptr<General>> generals_;
+    uint32_t building_ = 0;
+    bool stop_ = false;
+    bool list_changed_ = false;    // states that are not in the file
+    bool caches_changed_ = false;  // pipelines that the driver has not written to its file
+    std::chrono::steady_clock::time_point list_written_{};
+    Counts counts_;
+    std::vector<std::thread> threads_;
+
+    // only for the render thread
+    std::vector<std::vector<Used>> by_number_;
+    std::unordered_map<uint64_t, VkPipeline> general_ready_;
+};
+
+}  // namespace gfx

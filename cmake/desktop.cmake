@@ -59,7 +59,7 @@ else()
   target_link_options(superpaperflip PRIVATE "-Wl,--dynamic-list=${CMAKE_SOURCE_DIR}/cmake/desktop_exports.txt" "-Wl,--exclude-libs,ALL" "-Wl,-z,noexecstack")
   set_target_properties(superpaperflip PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/desktop_exports.txt)
 endif()
-target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV SDL3::SDL3 ZLIB::ZLIB ${CMAKE_DL_LIBS})
+target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV SPIRV-Tools-opt SPIRV-Tools-static SDL3::SDL3 ZLIB::ZLIB ${CMAKE_DL_LIBS})
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
   set(SUPERPAPERFLIP_RECOMP_TARGET x86_64)
 else()
@@ -77,6 +77,8 @@ set(LIC_PARTS
   ${SDL_LICENSE}
   "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
   "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
+  "SPIRV-Tools|Apache-2.0|${spirv_tools_SOURCE_DIR}/LICENSE"
+  "SPIRV-Headers|MIT|${spirv_headers_SOURCE_DIR}/LICENSE"
   "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
   "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
   ${MOLTENVK_LICENSE}

@@ -1,0 +1,84 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// The bytes of a copy to a texture as the game's memory has them: at the game's resolution, each pixel the mean of
+// ours, always with the filter that the game has set. One invocation makes one block of the texture.
+#include "gx_copy.glsl"
+layout(local_size_x = 8, local_size_y = 4) in;
+layout(std430, set = 0, binding = 1) writeonly buffer Bytes { uint words[]; } bytes;
+
+ivec2 ours(ivec2 v) { return ivec2(floor(vec2(v) * copy.scale + 0.5)); }
+
+// `at` in pixels of the game
+vec4 row(ivec2 at) {
+    at = ivec2(min(at.x, copy.last.x), clamp(at.y, copy.first_row, copy.last.y));
+    ivec2 from = ours(at), to = max(ours(at + 1), from + 1);
+    if (option(kDepth)) return pixel((from + to) / 2);
+    vec4 sum = vec4(0.0);
+    for (int y = from.y; y < to.y; ++y)
+        for (int x = from.x; x < to.x; ++x) sum += pixel(ivec2(x, y));
+    sum = floor(sum / float((to.x - from.x) * (to.y - from.y)) + 1.0 / 64.0);
+    // the picture memory with alpha has 6 bits for each colour
+    return option(kAlpha) ? vec4(widened(sum.rgb, 6, 6, 6), widened(sum.a, 6)) : sum;
+}
+
+vec4 source(ivec2 at) {
+    vec4 c = row(at);
+    return vec4(filtered(row(at - ivec2(0, 1)).rgb * copy.weights.x + c.rgb * copy.weights.y + row(at + ivec2(0, 1)).rgb * copy.weights.z), c.a);
+}
+
+uvec4 texel(ivec2 at) {
+    vec4 c;
+    if (!option(kHalf)) c = source(copy.origin + at);
+    else if (option(kDepth)) c = source(copy.origin + at * 2 + 1);
+    else {
+        at = copy.origin + at * 2;
+        c = floor((source(at) + source(at + ivec2(1, 0)) + source(at + ivec2(0, 1)) + source(at + ivec2(1, 1))) / 4.0);
+    }
+    return uvec4(colored(c));
+}
+
+// two bytes of a texel, the first one in memory above
+uint two_bytes(uvec4 c) {
+    switch (copy.kind) {
+    case kRA8: return c.a << 8 | c.r;
+    case kRG8: return c.g << 8 | c.r;
+    case kGB8: return c.b << 8 | c.g;
+    case kRGB565: return (c.r >> 3) << 11 | (c.g >> 2) << 5 | c.b >> 3;
+    default:  // RGB5A3
+        return c.a >= 224u ? 0x8000u | (c.r >> 3) << 10 | (c.g >> 3) << 5 | c.b >> 3 : (c.a >> 5) << 12 | (c.r >> 4) << 8 | (c.g >> 4) << 4 | c.b >> 4;
+    }
+}
+
+uint one_byte(uvec4 c) {
+    switch (copy.kind) {
+    case kRA4: return c.a & 0xF0u | c.r >> 4;
+    case kA8: return c.a;
+    case kG8: return c.g;
+    case kB8: return c.b;
+    default: return c.r;
+    }
+}
+
+void main() {
+    bool four_bits = copy.kind == kR4, wide = copy.kind == kRGBA8, narrow = four_bits || copy.kind == kRA4 || copy.kind == 1u || copy.kind >= kA8 && copy.kind <= kB8;
+    ivec2 block = ivec2(narrow ? 8 : 4, four_bits ? 8 : 4), blocks = (copy.size + block - 1) / block, at = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(at, blocks))) return;
+    uint words[16];
+    for (int i = 0; i < 16; ++i) words[i] = 0u;
+    // the first byte in memory is the lowest one of a word
+    for (int y = 0; y < block.y; ++y) {
+        for (int x = 0; x < block.x; ++x) {
+            uvec4 c = texel(at * block + ivec2(x, y));
+            int n = y * block.x + x;
+            if (four_bits) words[n / 8] |= (c.r >> 4) << (n % 8 ^ 1) * 4;
+            else if (narrow) words[n / 4] |= one_byte(c) << n % 4 * 8;
+            else {
+                uint v = wide ? c.a << 8 | c.r : two_bytes(c);
+                words[n / 2] |= (v >> 8 | (v & 255u) << 8) << n % 2 * 16;
+                if (wide) words[8 + n / 2] |= (c.g | c.b << 8) << n % 2 * 16;
+            }
+        }
+    }
+    int size = wide ? 16 : 8, first = (at.y * blocks.x + at.x) * size;
+    for (int i = 0; i < size; ++i) bytes.words[first + i] = words[i];
+}

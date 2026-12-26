@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-// Draws the frames of the graphics chip (gx/frame.h) with Vulkan: the picture memory at any size, one general shader
-// for all of the chip's states, and the copy to the display. For the render thread, after gfx::init().
+// Draws the frames of the graphics chip (gx/frame.h) with Vulkan: the picture memory at any size and the copies to the display and to textures. For the render thread, after gfx::init().
 #pragma once
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
 
 #include "gx/frame.h"
+#include "gx_pipelines.h"
 #include "vk.h"
 
 namespace gfx {
@@ -15,10 +16,11 @@ class GxRenderer {
 public:
     struct Options {
         float scale_x = 1, scale_y = 1;  // our pixels for one of the game's; may change from frame to frame
-        bool copy_filter = false;        // the display copy mixes each row with its neighbours, as on the console
+        bool copy_filter = false;        // a copy mixes each row with its neighbours, as on the console
         bool six_bits = false;           // for tests: colours of 6 bits with dithering, where nothing is blended
         // where in a pixel the chip looks at a triangle; Dolphin's software renderer does so elsewhere (0.495)
         float sample_place = 7.0f / 12.0f;
+        GxPipelines::Shaders shaders = GxPipelines::Shaders::Game;  // for tests: only the general ones or only the fast ones
         bool operator==(const Options&) const = default;
     };
 
@@ -27,17 +29,34 @@ public:
 
     // Every frame, in the game's order, also those that nobody will see: they bring textures and vertices for later
     // ones. `wanted` false: its draws are left out if no later frame can show them. `pipelines` and `cached` are
-    // FrameBuilder::pipelines() and VertexCache::words().
+    // FrameBuilder::pipelines() and VertexCache::words(). The size may change only after a gx::Frame::complete() one.
     void draw(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options,
               bool wanted = true);
 
-    // What the last display copy made, for show(). No image before the first one.
-    Image& picture() { return picture_; }
+    // What the last display copy shows, for show(), until the next draw(): a copy that changes nothing is a part of the
+    // picture memory itself. No image before the first one.
+    struct Picture {
+        Image& image;
+        VkRect2D part;
+    };
+    Picture picture() { return {shown_memory_ ? color_ : picture_, shown_}; }
+
+    // The bytes that the last copy to the texture `number` (gx::Copy::texture) has in the game's memory: rows of
+    // gx::CopyShape::row_bytes without gaps. Waits for the graphics chip if it has not made them yet. Until the next draw().
+    const uint8_t* copy_bytes(uint32_t number);
+    GxPipelines& pipelines() { return *pipelines_; }
+    uint64_t waits() const { return waits_; }  // of copy_bytes(), since the start
 
 private:
     struct Texture {
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        // only for a copy of the picture memory
+        VkFramebuffer framebuffer = VK_NULL_HANDLE;
+        VkBuffer bytes = VK_NULL_HANDLE;
+        VmaAllocation bytes_memory = nullptr;
+        const uint8_t* mapped = nullptr;
+        uint64_t made = 0;  // number of the copy that made its bytes
     };
     struct Rect {
         int x0, y0, x1, y1;  // pixels of the game, x1 and y1 behind the last one
@@ -59,21 +78,29 @@ private:
     void drop_textures(const gx::Frame& frame);
     void resize(const Options& options);
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);
+    // `next`: what is cleared after it
     void draw_calls(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const Tables& tables, uint32_t from, uint32_t to, const Clear& next);
-    void begin_pass(const Rect& touched, const Clear& next);  // `next`: what is cleared after it
+    void begin_pass(const Rect& touched, const Clear& next);
+    void prepare_copies(const gx::Frame& frame);  // the textures that its copies make
+    void retire(Texture& t);
+    // a copy into a picture with the size of `to`
+    void copy_picture(const gx::CopyShape& shape, const gx::Copy& copy, uint32_t kind, Image& to, VkFramebuffer framebuffer);
     void copy_to_display(const gx::Copy& copy);
+    void copy_to_texture(const gx::Copy& copy);
     Rect scissor(const gx::View& view) const;
     VkRect2D scaled(const Rect& r) const;
-    VkPipeline pipeline(uint32_t number, const gx::Pipeline& p);
     VkSampler sampler(uint32_t mode);
 
     Options options_;
     Image color_, depth_, picture_;
-    VkImageView color_view_ = VK_NULL_HANDLE;  // for the shader of the display copy
+    VkImageView color_view_ = VK_NULL_HANDLE, depth_view_ = VK_NULL_HANDLE;  // for the shaders of the copies
     VkFramebuffer framebuffer_ = VK_NULL_HANDLE, picture_framebuffer_ = VK_NULL_HANDLE;
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept
     VkRenderPass copy_pass_ = VK_NULL_HANDLE;
+    bool shown_memory_ = false;
+    VkRect2D shown_{};
     Clear clear_;
+    std::array<float, 3> last_plane_{};  // where the last triangle had its depth
 
     VkBuffer vertices_ = VK_NULL_HANDLE;  // a copy of the cached vertices
     VmaAllocation vertices_memory_ = nullptr;
@@ -83,14 +110,11 @@ private:
 
     VkDescriptorSetLayout state_layout_ = VK_NULL_HANDLE, texture_layout_ = VK_NULL_HANDLE, copy_set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE, copy_layout_ = VK_NULL_HANDLE;
-    VkShaderModule vertex_ = VK_NULL_HANDLE, fragment_[3]{}, copy_vertex_ = VK_NULL_HANDLE, copy_fragment_ = VK_NULL_HANDLE;
-    std::vector<VkPipeline> by_number_;  // of FrameBuilder::pipelines
-    struct Made {
-        uint64_t key;
-        VkPipeline pipeline;
-    };
-    std::vector<Made> made_;  // few: the general shader needs one for each fixed state only
-    VkPipeline copy_pipeline_ = VK_NULL_HANDLE;
+    VkShaderModule copy_vertex_ = VK_NULL_HANDLE, copy_fragment_ = VK_NULL_HANDLE, copy_compute_ = VK_NULL_HANDLE, clear_fragment_ = VK_NULL_HANDLE;
+    std::unique_ptr<GxPipelines> pipelines_;
+    VkPipeline copy_pipeline_ = VK_NULL_HANDLE, bytes_pipeline_ = VK_NULL_HANDLE;
+    VkPipeline clear_color_ = VK_NULL_HANDLE, clear_alpha_ = VK_NULL_HANDLE;  // one of the two only
+    uint64_t copies_ = 0, copies_done_ = 0, waits_ = 0;
     VkSampler samplers_[128]{};
 };
 

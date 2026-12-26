@@ -64,6 +64,16 @@ public:
 
     void next_frame(std::vector<uint32_t>& gone);  // `gone` of the new frame
 
+    // Numbers for textures that are not decoded here (gx/copies.h). Several can own one; the last to release it
+    // puts it into `gone`.
+    uint32_t take_number();
+    void release(uint32_t number, std::vector<uint32_t>& gone);
+    uint32_t owners(uint32_t number) const { return owners_[number]; }
+    // The texture `number` is made of bytes with this hash. When the game puts the same bytes somewhere else and uses
+    // them as a texture, find() answers with this number, which gets one more owner.
+    void add_twin(uint32_t number, TextureFormat format, uint32_t width, uint32_t height, uint64_t content);
+    void forget_twin(uint32_t number);
+
     bool load_palette(uint32_t source, uint32_t control) { return palettes_.load(watch_.memory(), source, control); }
     uint32_t palette_version() const { return palettes_.version(); }
 
@@ -88,16 +98,21 @@ private:
     static constexpr uint32_t kKeepFrames = 300;
     static constexpr uint32_t kManyTexels = 16u << 20;  // from here on only textures of the last frames are kept
     static constexpr uint32_t kReuse = WordPool::kKeep;
-    uint32_t new_number();
-    void give_back(uint32_t number, std::vector<uint32_t>& gone);
+    struct Twin {
+        uint32_t number;
+        TextureFormat format;
+        uint32_t width, height;
+        uint64_t content;
+    };
 
     MemoryWatch& watch_;
     Palettes palettes_;
     std::unordered_map<uint64_t, Entry> entries_;  // by hash of address, size, format, levels, palette
     uint64_t texels_ = 0;
+    std::vector<Twin> twins_;  // few
+    std::vector<uint32_t> owners_;  // by number
     std::vector<uint32_t> free_;
     std::vector<uint32_t> leaving_[kReuse];
-    uint32_t numbers_ = 0;
     uint32_t frame_ = 1;
     Stats stats_;
 };

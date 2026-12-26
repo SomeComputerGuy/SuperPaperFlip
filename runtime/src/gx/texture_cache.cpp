@@ -66,16 +66,31 @@ const uint8_t* Palettes::read(uint32_t place, uint32_t entries) {
     return joined_.data();
 }
 
-uint32_t TextureCache::new_number() {
-    if (free_.empty()) return numbers_++;
+uint32_t TextureCache::take_number() {
+    if (free_.empty()) {
+        owners_.push_back(1);
+        return uint32_t(owners_.size()) - 1;
+    }
     const uint32_t n = free_.back();
     free_.pop_back();
+    owners_[n] = 1;
     return n;
 }
 
-void TextureCache::give_back(uint32_t number, std::vector<uint32_t>& gone) {
+void TextureCache::release(uint32_t number, std::vector<uint32_t>& gone) {
+    if (--owners_[number]) return;
+    forget_twin(number);
     gone.push_back(number);
     leaving_[frame_ % kReuse].push_back(number);
+}
+
+void TextureCache::add_twin(uint32_t number, TextureFormat format, uint32_t width, uint32_t height, uint64_t content) {
+    forget_twin(number);
+    twins_.push_back({number, format, width, height, content});
+}
+
+void TextureCache::forget_twin(uint32_t number) {
+    std::erase_if(twins_, [&](const Twin& t) { return t.number == number; });
 }
 
 uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTexture>& fresh, std::vector<uint32_t>& texels, std::vector<uint32_t>& gone, std::string& why) {
@@ -147,10 +162,17 @@ uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTe
         texels_ += count;
     } else {
         ++stats_.changed;
-        give_back(e.number, gone);
+        release(e.number, gone);
     }
     e.content = content;
-    e.number = new_number();
+    if (levels == 1 && !entries) {
+        for (const Twin& t : twins_) {
+            if (t.content != content || t.format != format || t.width != width || t.height != height) continue;
+            ++owners_[t.number];
+            return e.number = t.number;
+        }
+    }
+    e.number = take_number();
     if (entries) {
         uint32_t low, high;
         used_entries(format, data, base, low, high);
@@ -182,7 +204,7 @@ void TextureCache::next_frame(std::vector<uint32_t>& gone) {
             continue;
         }
         texels_ -= i->second.texels;
-        give_back(i->second.number, gone);
+        release(i->second.number, gone);
         i = entries_.erase(i);
     }
 }

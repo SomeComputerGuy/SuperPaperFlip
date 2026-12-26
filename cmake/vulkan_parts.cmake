@@ -19,3 +19,14 @@ FetchContent_Declare(vma URL https://github.com/GPUOpen-LibrariesAndSDKs/VulkanM
 # one that loads a GPU driver the user installed; same version as the Vulkan headers in desktop.cmake
 FetchContent_Declare(volk URL https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz
                      URL_HASH SHA256=95a1baa6c87a59da748f16a8aa96e44e6b2a5ae37d5e4969d6a00f39a0024292 SOURCE_SUBDIR none)
+# SPIRV-Tools: makes a shader for one state of the graphics chip out of the common one (gx_pipelines.cpp)
+FetchContent_Declare(spirv_headers URL https://github.com/KhronosGroup/SPIRV-Headers/archive/fb1379425b16e58dcbdda7be0f8604a7f5cdce78.tar.gz
+                     URL_HASH SHA256=392a1bdee677e72186fa1bebca50231bc66a3c266ea3288a8aec5f2ff61e0074 SOURCE_SUBDIR none)
+FetchContent_Declare(spirv_tools URL https://github.com/KhronosGroup/SPIRV-Tools/archive/bae21b0eccf2959ae63addd37723403a30eb1070.tar.gz
+                     URL_HASH SHA256=a8dc95612d2d8f75b3b5a71030043f3bfb72e5038c446d6ca49a997b50482521)
+FetchContent_MakeAvailable(spirv_headers)
+set(SPIRV-Headers_SOURCE_DIR ${spirv_headers_SOURCE_DIR})
+set(SKIP_SPIRV_TOOLS_INSTALL ON CACHE BOOL "" FORCE)
+set(SPIRV_SKIP_EXECUTABLES ON CACHE BOOL "" FORCE)
+set(SPIRV_WERROR OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(spirv_tools)
