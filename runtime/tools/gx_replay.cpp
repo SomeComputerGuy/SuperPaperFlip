@@ -44,6 +44,7 @@ namespace {
                "                     are built; stub: these with only one texture, for times; game (default): as in the game, the general ones until the fast ones are ready\n"
                "  --build-each <n>   draws nothing: builds the fast pipelines of the recording one after the other, from the nth on,\n"
                "                     and prints each before it is built, so that the last line tells where a driver fails\n"
+               "  --write-shaders <file>  only that: the finished shaders of all known states, see tools/shaders/known.sh\n"
                "  --all-pixels       looks at the empty parts of large layers, too, and at each of several layers\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
                stderr);
@@ -295,6 +296,7 @@ int main(int argc, char** argv) {
             processor.to = uint32_t(std::strtoul(next(), nullptr, 16));
             processor.size = uint32_t(std::strtoul(next(), nullptr, 0));
         } else if (a == "--device") device = true;
+        else if (a == "--write-shaders") return gfx::GxPipelines::write_known(next()) ? 0 : 1;
         else if (file.empty() && a[0] != '-') file = a;
         else usage();
     }
