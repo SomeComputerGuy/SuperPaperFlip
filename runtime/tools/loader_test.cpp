@@ -13,6 +13,7 @@
 #include "disc/game_source.h"
 #include "disc/image.h"
 #include "guest_map.h"
+#include "recomp/missed.h"
 #include "recomp/program.h"
 #include "recomp/wii_program.h"
 #include "recomp_table.h"
@@ -221,6 +222,41 @@ void finder_tests() {
                                       {7, kData, code({at(11), at(12), at(13)})}});
     check("the larger one of two bounds checks counts", wii::load_program(twoBounds, {}, merged, err) && merged.discover(err) && merged.jumpTables.size() == 1 &&
                                                             merged.jumpTables.begin()->second.targets.size() == 3);
+    // stores through an address from a variable, and through registers that other instructions changed before
+    const auto addressed = [&](std::vector<uint32_t> before, uint32_t store) {
+        std::vector<uint32_t> w = {0x3C80CC01, 15u << 26 | 9 << 21 | kData >> 16};  // lis r4, 0xCC01; lis r9
+        w.insert(w.end(), before.begin(), before.end());
+        const uint32_t a = at((uint32_t)w.size());
+        w.push_back(store), w.push_back(kBlr);
+        recomp::Program p;
+        const bool found = wii::load_program(make_dol({{0, kText, code(w)}, {7, kData, code({0xCC008000})}}), {}, p, err) && p.discover(err);
+        const auto h = p.hardware.find(a);
+        return std::pair{found && h != p.hardware.end(), h != p.hardware.end() && h->second.pipe()};
+    };
+    using Found = std::pair<bool, bool>;  // an access to a register, surely to the pipe
+    const uint32_t stw = 0x90648000;  // stw r3, -0x8000(r4)
+    check("a store to the pipe", addressed({}, stw) == Found{true, true});
+    check("a store through a variable with the pipe's address is not sure to go there", addressed({0x80890000}, 0x90640000) == Found{true, false});
+    check("a paired load with update changes the address register", addressed({0x1024284C}, stw) == Found{false, false});
+    check("a paired store to a register", addressed({0x3884FFFF, 0x38A08001}, 0x1024280E) == Found{true, false});
+    check("a string load changes several registers", addressed({0x7C6944AA}, stw) == Found{false, false});
+
+    // functions noted by an earlier run: inside another one, and where a jump table then no longer fits
+    const std::string notes = fs::temp_directory_path().string();
+    const auto noted = [&](uint32_t word, const Bytes& dol, recomp::Program& p) {
+        char line[64];
+        snprintf(line, sizeof line, "program x\nfunction %08X from %08X\n", at(word), kText);
+        std::ofstream(notes + "/missed.txt", std::ios::binary) << line;
+        recomp::read_missed(notes, "x");
+        const bool ok = wii::load_program(dol, {}, p, err) && p.discover(err);
+        fs::remove(notes + "/missed.txt");
+        recomp::read_missed(notes, "");
+        return ok;
+    };
+    recomp::Program within, cut;
+    check("a noted function inside another one", noted(2, make_dol({{0, kText, code({kNop, kNop, kNop, kBlr})}, {7, kData, code({1})}}), within) &&
+                                                     within.entries == std::vector<uint32_t>{at(0), at(2)});
+    check("a noted function that would cut a switch is left out", noted(22, make_switch(3, 3), cut) && cut.entries == p.entries && cut.jumpTables.size() == 1);
     // the module's code before the target of its pointer runs into it
     recomp::Program fallen;
     check("what a relocation points to is a function, even when the code before runs into it",

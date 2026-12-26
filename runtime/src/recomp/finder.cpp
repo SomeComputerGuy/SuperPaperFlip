@@ -4,7 +4,7 @@
 // the loader names, the program's own function index, targets of calls, branches out of a function, code
 // addresses in data and constants, and code nothing leads to. An entry of the last two kinds is weak: it
 // goes again when another function turns out to run through it. The functions noted by earlier runs (missed.h)
-// are weak too, but come before code nothing leads to.
+// are entries as well, unless a jump table then no longer fits.
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -45,9 +45,10 @@ struct Value {
         Hardware,  // the address of some hardware register
     } kind = Unknown;
     uint32_t at = 0;
+    bool loaded = false;  // from a variable, which may hold something else at another time
     bool operator==(const Value&) const = default;
 };
-Value constant(uint32_t v) { return {Value::Constant, v}; }
+Value constant(uint32_t v, bool loaded = false) { return {Value::Constant, v, loaded}; }
 
 // the parts of 0xCC000000 to 0xCDFFFFFF that hold registers
 bool is_register(uint32_t v) { return v >> 16 == 0xCC00 || v >> 16 == 0xCC01 || v >> 16 == 0xCD00 || v >> 16 == 0xCD80; }
@@ -61,7 +62,9 @@ struct Registers {
         bool less = false;
         const auto one = [&](Value& a, const Value& b) {
             if (a.kind == Value::Unknown || a == b) return;
-            a = Value();
+            if (a.kind != b.kind || a.at != b.at) a = Value();
+            else if (a.loaded) return;
+            else a.loaded = true;
             less = true;
         };
         for (int i = 0; i < 32; i++) one(r[i], o.r[i]);
@@ -72,8 +75,8 @@ struct Registers {
     }
 };
 
-enum class Seed : uint8_t { Given, Index, Call, Tail, Pointer, Kept, Gap, Noted };
-bool weak(Seed s) { return s == Seed::Pointer || s == Seed::Gap || s == Seed::Noted; }
+enum class Seed : uint8_t { Given, Index, Call, Tail, Pointer, Kept, Gap };
+bool weak(Seed s) { return s == Seed::Pointer || s == Seed::Gap; }
 
 struct Table {
     uint32_t base, bound;
@@ -111,11 +114,12 @@ private:
 
 class Finder {
 public:
-    explicit Finder(Program& p) : P(p) {}
+    Finder(Program& p, bool noted) : P(p), noted_(noted) {}
     bool run(std::string& err);
 
 private:
     Program& P;
+    const bool noted_;  // take the functions noted by earlier runs
     std::map<uint32_t, Seed> seeds;
     std::map<uint32_t, Function> functions;
     std::set<uint32_t> formed;  // code addresses made from constants
@@ -162,7 +166,7 @@ void Finder::step(Registers& s, uint32_t a, uint32_t w, Function& f, bool again)
     const auto forms = [&](const Value& v) {
         if (v.kind == Value::Constant && is_code(v.at)) formed.insert(v.at);
     };
-    const auto update = [&](uint32_t disp) { s.r[ra] = s.r[ra].kind == Value::Constant ? constant(s.r[ra].at + disp) : Value(); };
+    const auto update = [&](uint32_t disp) { s.r[ra] = s.r[ra].kind == Value::Constant ? constant(s.r[ra].at + disp, s.r[ra].loaded) : Value(); };
     const auto access = [&](const Value& to) {
         const auto known = f.hardware.find(a);
         if (!is_register(to)) {
@@ -170,8 +174,8 @@ void Finder::step(Registers& s, uint32_t a, uint32_t w, Function& f, bool again)
             return;
         }
         const uint32_t at = to.kind == Value::Constant ? to.at : 0;
-        if (known == f.hardware.end()) f.hardware[a] = {at, at && !again};
-        else if (known->second.address != at) known->second = {known->second.address ? known->second.address : at, false};
+        if (known == f.hardware.end()) f.hardware[a] = {at, at && !again && !to.loaded};
+        else if (known->second.address != at || to.loaded) known->second = {known->second.address ? known->second.address : at, false};
     };
     if (op >= 32 && op != 58 && op != 59 && op < 62) {  // loads and stores
         Value to = a0;
@@ -182,36 +186,36 @@ void Finder::step(Registers& s, uint32_t a, uint32_t w, Function& f, bool again)
             f.loads.insert(to.at);
             const auto var = kept.find(to.at);
             const uint32_t v = var != kept.end() ? var->second : data(to.at).value_or(0);
-            s.r[d] = is_register(v) ? constant(v) : Value();
+            s.r[d] = is_register(v) ? constant(v, true) : Value();
             return;
         }
     }
     switch (op) {
     case 15:  // addis
-        s.r[d] = a0.kind == Value::Constant ? constant(a0.at + (im << 16)) : a0.kind == Value::Hardware || is_register(im << 16) ? Value{Value::Hardware} : Value();
+        s.r[d] = a0.kind == Value::Constant ? constant(a0.at + (im << 16), a0.loaded) : a0.kind == Value::Hardware || is_register(im << 16) ? Value{Value::Hardware} : Value();
         return;
     case 14:  // addi
         if (a0.kind == Value::Hardware) {
             s.r[d] = a0;
             return;
         }
-        s.r[d] = a0.kind == Value::Constant || a0.kind == Value::Indexed ? Value{a0.kind, a0.at + simm} : Value();
+        s.r[d] = a0.kind == Value::Constant || a0.kind == Value::Indexed ? Value{a0.kind, a0.at + simm, a0.loaded} : Value();
         if (ra) forms(s.r[d]);
         return;
     case 24: {  // ori
         const Value v = s.r[d];
-        s.r[ra] = v.kind == Value::Constant ? constant(v.at | im) : im ? Value() : v;
+        s.r[ra] = v.kind == Value::Constant ? constant(v.at | im, v.loaded) : im ? Value() : v;
         if (im) forms(s.r[ra]);
         return;
     }
     case 25:  // oris
-        s.r[ra] = s.r[d].kind == Value::Constant ? constant(s.r[d].at | im << 16) : Value();
+        s.r[ra] = s.r[d].kind == Value::Constant ? constant(s.r[d].at | im << 16, s.r[d].loaded) : Value();
         return;
     case 21:  // rlwinm
         if (s.r[d].kind == Value::Constant) {
             const uint32_t sh = rb, mb = w >> 6 & 31, me = w >> 1 & 31, v = s.r[d].at;
             const uint32_t from = 0xFFFFFFFFu >> mb, to = 0xFFFFFFFFu << (31 - me);
-            s.r[ra] = constant((sh ? v << sh | v >> (32 - sh) : v) & (mb <= me ? from & to : from | to));
+            s.r[ra] = constant((sh ? v << sh | v >> (32 - sh) : v) & (mb <= me ? from & to : from | to), s.r[d].loaded);
         } else {
             s.r[ra] = Value();
         }
@@ -243,6 +247,11 @@ void Finder::step(Registers& s, uint32_t a, uint32_t w, Function& f, bool again)
         return;
     case 57: case 61:  // psq_lu, psq_stu
         update((uint32_t)sext(w & 0xFFF, 12));
+        return;
+    case 4:
+        if ((w >> 1 & 30) != 6) return;  // else psq_lx, psq_stx; 32: with update
+        access(is_register(a0) || is_register(s.r[rb]) ? Value{Value::Hardware} : Value());
+        if (w >> 6 & 1) s.r[ra] = Value();
         return;
     case 31: break;
     default: return;
@@ -282,9 +291,12 @@ void Finder::step(Registers& s, uint32_t a, uint32_t w, Function& f, bool again)
     case 266: {  // add
         const Value a = s.r[ra], b = s.r[rb];
         const bool ka = a.kind == Value::Constant, kb = b.kind == Value::Constant;
-        s.r[d] = ka && kb ? constant(a.at + b.at) : is_register(a) || is_register(b) ? Value{Value::Hardware} : ka || kb ? Value{Value::Indexed, ka ? a.at : b.at} : Value();
+        s.r[d] = ka && kb ? constant(a.at + b.at, a.loaded || b.loaded) : is_register(a) || is_register(b) ? Value{Value::Hardware} : ka || kb ? Value{Value::Indexed, ka ? a.at : b.at} : Value();
         return;
     }
+    case 597:  // lswi
+        for (uint32_t i = 0; i < (rb ? rb : 32); i += 4) s.r[(d + i / 4) & 31] = Value();
+        return;
     case 467:  // mtspr
         if (ra == 9 && !rb) s.ctr = s.r[d];
         return;
@@ -388,6 +400,8 @@ bool Finder::run(std::string& err) {
     if (P.patch)
         for (uint32_t a : P.patch->entries) seed(a, Seed::Given);
     for (auto& [a, end] : P.functionIndex) seed(a, Seed::Index);
+    if (noted_)
+        for (uint32_t a : P.noted.functions) seed(a, Seed::Given);
     P.found = Program::Found();
     P.for_each_word([&](uint32_t a, uint32_t w) {
         const auto to = target_of(a, w);
@@ -395,8 +409,6 @@ bool Finder::run(std::string& err) {
         if (is_code(*to)) seed(*to, Seed::Call);
         else P.found.callsToNothing++;
     });
-    for (uint32_t a : P.noted.functions)
-        if (!inside_indexed(a)) seed(a, Seed::Noted);
     std::set<uint32_t> pointers;
     for (const Section& s : P.sections)
         if (!s.code && !s.relocated)
@@ -415,9 +427,8 @@ bool Finder::run(std::string& err) {
         P.found.rounds = round;
         for (auto it = seeds.begin(); it != seeds.end(); ++it) {
             const uint32_t start = it->first;
-            // up to the next entry that is not weak, or is stronger than this one
-            auto next = std::next(it);
-            while (next != seeds.end() && weak(next->second) && !(it->second == Seed::Gap && next->second == Seed::Noted)) ++next;
+            auto next = std::next(it);  // up to the next entry that is not weak
+            while (next != seeds.end() && weak(next->second)) ++next;
             uint32_t hi = area_end(start);
             if (next != seeds.end()) hi = std::min(hi, next->first);
             if (auto x = P.functionIndex.find(start); x != P.functionIndex.end()) hi = std::min(hi, x->second);
@@ -440,7 +451,7 @@ bool Finder::run(std::string& err) {
                     if (std::binary_search(f.seen.begin(), f.seen.end(), *w)) owner.emplace(*w, start);
         }
         for (auto& [a, start] : owner) {
-            if (tableTargets.count(a) || seeds[a] == Seed::Gap || seeds[a] == Seed::Noted) seeds.erase(a), functions.erase(a);
+            if (tableTargets.count(a) || seeds[a] == Seed::Gap) seeds.erase(a), functions.erase(a);
             else seeds[a] = Seed::Kept;  // reached by a branch and by a pointer: a function of its own
         }
         covered.clear();
@@ -499,7 +510,7 @@ bool Finder::run(std::string& err) {
     for (auto& [start, f] : functions) {
         for (auto& [a, h] : f.hardware) {
             const auto [it, made] = P.hardware.emplace(a, h);
-            if (!made && it->second.address != h.address) it->second.sure = false;
+            if (!f.settled || !h.sure || it->second.address != h.address) it->second.sure = false;
             if (!h.address) P.checked.insert(start);
         }
         P.found.registersPassed += f.passes.size();
@@ -532,6 +543,12 @@ bool Finder::run(std::string& err) {
 
 }  // namespace
 
-bool Program::discover(std::string& err) { return Finder(*this).run(err); }
+bool Program::discover(std::string& err) {
+    const std::vector<uint32_t> given = entries;
+    if (Finder(*this, true).run(err)) return true;
+    if (noted.functions.empty()) return false;
+    entries = given;  // the interpreter goes on running the noted ones
+    return Finder(*this, false).run(err);
+}
 
 }  // namespace recomp
