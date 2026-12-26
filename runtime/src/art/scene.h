@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: MPL-2.0
+// The pages before the game as a picture that moves: the game's title sky and hills, its logo, its whole cast walking by
+// below, others who look in from the sides, and Count Bleck who flies across. Only where everything is; computers and Android draw it each their way.
+#pragma once
+#include <deque>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "look.h"
+
+namespace art {
+
+struct Sprite {
+    const Picture* picture;  // until the next draw()
+    float x, y, w, h;        // x, y: its middle
+    float degrees = 0, alpha = 1;
+    bool mirrored = false;
+};
+
+struct Place {
+    float x = 0, y = 0, w = 0, h = 0;
+    float right() const { return x + w; }
+    float bottom() const { return y + h; }
+};
+
+class Scene {
+public:
+    explicit Scene(std::unique_ptr<Studio> studio) : studio_(std::move(studio)) {}
+    bool ready();  // its backdrop is there
+    // `left`, `right`: the buttons in the corners (w = 0: none); the card is in the middle, below the logo
+    void place(float w, float h, Place left, Place right, float card_wide, float card_tall);
+    float card_top() const { return card_top_; }
+    void draw(float seconds, std::vector<Sprite>& out);
+    // the numbers of the pictures that are not needed any more, since the last call
+    std::vector<int> gone() { return std::exchange(gone_, {}); }
+
+private:
+    struct Walking {
+        std::shared_ptr<const Walker> who;
+        float start;  // it is in the middle of the page's left edge when the row has come this far
+        float since;  // when it was put there
+    };
+    struct Spot {
+        float middle = 0, wide = 0, tall = 0;
+    };
+    Spot spot(Place card, float row_top, const std::vector<Place>& taken) const;
+    float peek_scale(const Spot& s, const Walker& f) const;
+    void peek(std::vector<Sprite>& out);
+    void flight(std::vector<Sprite>& out) const;
+    void row(std::vector<Sprite>& out);
+    void let_go(const std::shared_ptr<const Walker>& who);
+
+    std::unique_ptr<Studio> studio_;
+    std::shared_ptr<const Backdrop> backdrop_;
+    std::deque<Walking> row_;  // the first one is the rightmost
+    std::shared_ptr<const Walker> guest_;
+    std::vector<int> gone_;
+    float w_ = 0, h_ = 0, k_ = 1, card_top_ = 0, logo_middle_ = 0, logo_wide_ = 0, row_scale_ = 0;
+    Spot spot_[2];
+    float seconds_ = -1, now_ = 0;  // the page's clock, and the scene's own one, which stands still while nobody looks
+    int visit_ = 0;
+    bool filled_ = false;  // the row has reached the left edge
+};
+
+}  // namespace art

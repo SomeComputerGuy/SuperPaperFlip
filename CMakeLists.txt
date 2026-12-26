@@ -57,7 +57,7 @@ if(APPLE)
   set(RODATA_SECTION __TEXT,__const)
   set(SYMBOL_PREFIX _)
 endif()
-file(GLOB GX_SOURCES CONFIGURE_DEPENDS runtime/src/gx/*.cpp)
+file(GLOB GX_SOURCES CONFIGURE_DEPENDS runtime/src/gx/*.cpp runtime/src/art/*.cpp)
 file(GLOB SYSTEM_SOURCES CONFIGURE_DEPENDS runtime/src/system/*.cpp runtime/src/input/*.cpp)
 # where each program has the functions and variables that ours use (console::map_of)
 file(GLOB PROGRAM_MAPS CONFIGURE_DEPENDS runtime/src/system/maps/*.map)
@@ -137,6 +137,7 @@ if(ANDROID)
     "Dolphin (the sound mixer, in runtime/src/system/sound_mixer.cpp and sound_weights.inc, Copyright 2008 Dolphin Emulator Project)|GPL-2.0-or-later (here under the license of this project)|"
     "The Conduit Recomp (parts of the console below the game, in runtime/src/system)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-conduit.txt"
     "aurora (how the Wii Remote's library calculates, in runtime/src/system/remote.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-aurora.txt"
+    "noclip.website (how the game's figures are stored and move, in runtime/src/art/figure.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-noclip.txt"
     "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
     "Paper Cut (the music of the preparing page)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/paper-cut/LICENSE"
     "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (text below)|"

@@ -1,0 +1,31 @@
+// The game's pictures: textures in TPL files, and files packed into an archive.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "bytes.h"
+
+namespace art {
+
+struct Picture {
+    int w = 0, h = 0;
+    std::vector<uint32_t> pixels;  // red in the lowest byte; the colours are not multiplied with the alpha
+    bool repeat_s = false, repeat_t = false;
+    int id = 0;  // its number among those of a Studio (look.h)
+};
+
+constexpr int kMostSide = 1024;
+
+// how many pictures a TPL file has; 0: it is none
+uint32_t pictures(const Bytes& tpl);
+// one of them; false: it is damaged
+bool picture(const Bytes& tpl, uint32_t index, Picture& out);
+
+// `times` as large with sharp edges
+Picture enlarged(const Picture& p, int times);
+
+// the file `path` of an archive (U8); empty: it is not in there
+Bytes packed_file(const Bytes& archive, const std::string& path);
+
+}  // namespace art

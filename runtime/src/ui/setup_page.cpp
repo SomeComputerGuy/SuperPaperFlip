@@ -12,7 +12,7 @@ namespace {
 constexpr float kImageW = 1920, kImageH = 1080, kTitleL = 578, kTitleT = 86, kTitleR = 1342, kTitleB = 412, kFreeL = 470, kFreeR = 1450, kMargin = 0.04f;
 constexpr float kReferenceW = 832, kReferenceH = 468, kSp = 0.85f;
 constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCancel = 46, kLeastCancel = 130, kLeastCard = 360, kCardArt = kReferenceH / 1080, kSmallest = 0.6f, kBar = 380;
-constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f;
+constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f, kSceneIn = 0.6f;
 constexpr Color kInk = 0xFF2E3D47, kPaperInk = 0xFF2B2E24, kProblem = 0xFFB3261E;
 
 struct Banner {
@@ -113,21 +113,43 @@ void SetupView::draw(Canvas& c, const SetupPage& p, float seconds) {
     const float d = std::max(0.25f, std::min(c.width() / kReferenceW, c.height() / kReferenceH)), size = kIcon * d, m = kEdge * d;
     at_.assign(p.buttons.size(), {});
     info_ = !p.info.empty(), music_ = !p.music.empty();
+    const float text = 17 * d * kSp;
+    left_ = music_ ? Rect{m, m, width_of(p.music, kPlain, text) + 30 * d, size} : Rect{};
+    right_ = info_ ? Rect{c.width() - m - size, m, size, size} : Rect{};
     banner(c, p, d, seconds);
     if (music_) {
-        const float text = 17 * d * kSp;
-        at_.push_back({m, m, width_of(p.music, kPlain, text) + 30 * d, size});
+        at_.push_back(left_);
         const bool on = focus + 1 == (int)at_.size();
         // it stays yellow while it is held down
         art_button(c, {p.music, Button::Normal}, at_.back(), text, d, on, false, 1, on && pressed == focus ? 0xFFB4B4B4 : kWhite);
     }
-    if (info_) corner(c, {c.width() - m - size, m, size, size});
+    if (info_) corner(c, right_);
     if (focus >= 0 && focus < (int)at_.size() && at_[focus].w > 0) selection_mark(c, at_[focus], d, seconds);
+}
+
+void SetupView::set_scene(std::unique_ptr<art::Scene> scene) {
+    scene_ = std::move(scene);
+    images_.clear();
+    scene_since_ = -1;
+}
+
+void SetupView::draw_scene(Canvas& c, float seconds, float shown) {
+    scene_->draw(seconds, sprites_);
+    for (const int id : scene_->gone()) images_.erase(id);
+    for (const art::Sprite& s : sprites_) {
+        ImagePtr& image = images_[s.picture->id];
+        if (!image) {
+            const auto* from = (const uint8_t*)s.picture->pixels.data();
+            image = Image::straight(s.picture->w, s.picture->h, {from, from + s.picture->pixels.size() * 4});
+        }
+        c.turned(image, s.x, s.y, s.w, s.h, s.degrees, s.mirrored, (Color)std::lround(255 * s.alpha * shown) << 24 | 0xFFFFFF);
+    }
 }
 
 void SetupView::banner(Canvas& c, const SetupPage& p, float d, float seconds) {
     const float w = c.width(), h = c.height();
     const Banner b = place(w, h);
+    if (scene_ && scene_since_ < 0 && scene_->ready()) scene_since_ = seconds;
     c.fill({0, 0, w, h}, 0xFF069E9A);
     const Rect still{b.x, b.y, kImageW * b.scale, kImageH * b.scale};
     const float spare_x = still.w * (kCloser - 1) / 2, spare_y = still.h * (kCloser - 1) / 2;
@@ -138,6 +160,10 @@ void SetupView::banner(Canvas& c, const SetupPage& p, float d, float seconds) {
     const float slot = std::min(r - l, kCard * d);
     box_ = {(l + r - slot) / 2, m, slot, h - 2 * m};
     if (!p.empty()) banner_card(c, p, {box_.x, top, slot, h - m - top}, d, seconds);
+    else if (scene_since_ >= 0) {
+        scene_->place(w, h, {}, {}, 0, 0);
+        draw_scene(c, seconds, std::min(1.0f, (seconds - scene_since_) / kSceneIn));
+    }
 }
 
 void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, float seconds) {
@@ -163,7 +189,13 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, f
     const float fixed = it + ib + status + work + grid.height + (n && !works && !p.words.empty() ? kRowGap * d : 0);
     const std::vector<std::u32string> words = p.words.empty() ? std::vector<std::u32string>() : fit(p.words, kPlain, text, inner, area.h - fixed);
     const float line_tall = p.words.empty() ? 0 : font(kPlain, words[0]).height(text), tall = std::min(area.h, fixed + line_tall * (float)words.size());
-    const Rect at{area.cx() - (inner + il + ir) / 2, area.bottom() - tall, inner + il + ir, tall};
+    Rect at{area.cx() - (inner + il + ir) / 2, area.bottom() - tall, inner + il + ir, tall};
+    if (scene_since_ >= 0) {
+        const float shown = std::min(1.0f, (seconds - scene_since_) / kSceneIn), eased = shown * shown * (3 - 2 * shown);
+        scene_->place(c.width(), c.height(), {left_.x, left_.y, left_.w, left_.h}, {right_.x, right_.y, right_.w, right_.h}, at.w, at.h);
+        at.y += (scene_->card_top() - at.y) * eased;
+        draw_scene(c, seconds, shown);
+    }
     c.nine(box, at, art);
     const Rect in{at.x + il, at.y + it, inner, tall - it - ib};
     float y = in.y;

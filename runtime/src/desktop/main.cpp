@@ -216,6 +216,7 @@ int run(int argc, char** argv) {
     if (!tell_of_crash(stage, a.windows, (state / "captures").string())) leave();
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
+    stage.use(game->disc());
     std::string software;
     // for tests on a computer without a graphics card
     const bool any = getenv("SUPERPAPERFLIP_SOFTWARE_GRAPHICS") != nullptr;

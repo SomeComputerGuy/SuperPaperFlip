@@ -7,6 +7,7 @@
 #include "../build_info.h"
 #include "../deep_thread.h"
 #include "../platform.h"
+#include "../runtime.h"
 #include "../ui/texts.h"
 #include "menu_audio.h"
 #include "options.h"
@@ -49,7 +50,12 @@ void Stage::toggle_fullscreen() {
     options::set("fullscreen", on);
 }
 
+void Stage::use(std::shared_ptr<disc::Partition> disc) {
+    view_.set_scene(std::make_unique<art::Scene>(std::make_unique<art::Studio>(std::move(disc), config::cache_dir + "/pages")));
+}
+
 void Stage::close() {
+    view_.set_scene(nullptr);
     painter_.reset();
     if (renderer_) SDL_DestroyRenderer(renderer_);
     if (window_) SDL_DestroyWindow(window_);

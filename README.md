@@ -246,6 +246,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - [Dolphin](https://github.com/dolphin-emu/dolphin) (GPL-2.0-or-later): the sound mixer, in `runtime/src/system/sound_mixer.cpp` and `sound_weights.inc`.
 - [The Conduit Recomp](https://github.com/VictorMarcinschi/the-conduit-recomp) (MIT, `licenses/LICENSE-conduit.txt`): parts of the console below the game, in `runtime/src/system`.
 - [aurora](https://github.com/encounter/aurora) (MIT, `licenses/LICENSE-aurora.txt`): how the Wii Remote's library calculates, in `runtime/src/system/remote.cpp`.
+- [noclip.website](https://github.com/magcius/noclip.website) (MIT, `licenses/LICENSE-noclip.txt`): how the game's figures are stored and move, in `runtime/src/art/figure.cpp`.
 - [Paper Cut](https://github.com/LLCOOLT/paper-cut) (MIT, `runtime/third_party/paper-cut/LICENSE`): reads the game's music for the page that prepares the game.
 - [nod](https://github.com/encounter/nod) (MIT or Apache-2.0, `licenses/LICENSE-nod.txt`): reads the disc images.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu.

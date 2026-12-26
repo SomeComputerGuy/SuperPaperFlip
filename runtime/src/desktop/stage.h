@@ -36,6 +36,7 @@ public:
     bool wait(const ui::SetupPage& page) { return frame(page, 50) != kClosed; }  // a little; what is pressed meanwhile does nothing
     bool pass(const SDL_Event& e);
     void show(const ui::SetupPage& page);
+    void use(std::shared_ptr<disc::Partition> disc);  // from now on the pages show the pictures of this game
     windows::Options place(windows::Options options) const;
 
 private:
