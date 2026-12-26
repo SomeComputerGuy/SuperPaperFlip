@@ -35,10 +35,13 @@ final class Pads {
     // The buttons of the AYN Thor and Odin say what is printed on them, not where they are: A is on the right.
     private static boolean letters(InputDevice d) { return d != null && d.getVendorId() == 0x2020 && d.getProductId() == 0x0111; }
 
-    /** the button that selects in the app's pages and dialogs, as in the game: the lower one; the right one goes back */
-    static int menuSelect(InputDevice d) { return letters(d) ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
+    // Android names the buttons of Nintendo's controllers by their place, so that the A on the right is its BUTTON_B.
+    private static boolean nintendo(InputDevice d) { return d != null && d.getVendorId() == 0x057E; }
 
-    static int menuBack(InputDevice d) { return letters(d) ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B; }
+    /** the button that selects in the app's pages and dialogs: the one that says A (or the lower one); B (or the right one) goes back */
+    static int menuSelect(InputDevice d) { return nintendo(d) ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
+
+    static int menuBack(InputDevice d) { return nintendo(d) ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B; }
 
     /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). */
     static KeyEvent pageKey(KeyEvent e, boolean back) {
@@ -76,8 +79,7 @@ final class Pads {
         final InputDevice d = e.getDevice();
         if (!isPad(d) || (e.getAction() != KeyEvent.ACTION_DOWN && e.getAction() != KeyEvent.ACTION_UP)) return false;
         int button = button(d, e.getKeyCode());
-        // an A is printed on the right button of Nintendo's controllers and of the AYN Thor and Odin
-        if (button == EAST && (d.getVendorId() == 0x057E || d.getVendorId() == 0x2020 && d.getProductId() == 0x0111)) button = EAST_A;
+        if (button == EAST && (nintendo(d) || letters(d))) button = EAST_A;  // it says A
         if (button == 0) return false;
         final Pad p = pads.computeIfAbsent(e.getDeviceId(), k -> new Pad());
         p.keys = e.getAction() == KeyEvent.ACTION_DOWN ? p.keys | button : p.keys & ~button;
