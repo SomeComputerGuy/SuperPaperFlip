@@ -439,21 +439,33 @@ uint64_t thread_cpu_us(pthread_t t) {
 
 void trim_heap() {}
 
+std::string last_error() {
+    const DWORD e = GetLastError();
+    if (e == ERROR_OLD_WIN_VERSION) return "it needs Windows 10 version 1803 or later";
+    char text[256] = "";
+    FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, e, 0, text, sizeof text, nullptr);
+    return "error " + std::to_string(e) + " " + text;
+}
+
 // parts of a reserved range can be replaced by memory (Windows 10 1803 and later)
 bool reserve(void* addr, size_t size) {
     static const auto allocate = (decltype(&VirtualAlloc2))GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "VirtualAlloc2");
-    return allocate && allocate(GetCurrentProcess(), addr, size, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0) == addr;
+    if (!allocate) return SetLastError(ERROR_OLD_WIN_VERSION), false;
+    return allocate(GetCurrentProcess(), addr, size, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0) == addr;
 }
 
 bool map_memory(void* addr, void* mirror, size_t size) {
     static const auto map = (decltype(&MapViewOfFile3))GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "MapViewOfFile3");
-    const HANDLE pages = map ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD)size, nullptr) : nullptr;
+    if (!map) return SetLastError(ERROR_OLD_WIN_VERSION), false;
+    const HANDLE pages = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD)size, nullptr);
     if (!pages) return false;
     const auto put = [&](void* at) {
         return VirtualFree(at, size, MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER) && map(pages, GetCurrentProcess(), at, 0, size, MEM_REPLACE_PLACEHOLDER, PAGE_READWRITE, nullptr, 0) == at;
     };
     const bool done = put(addr) && (!mirror || put(mirror));
+    const DWORD e = GetLastError();
     CloseHandle(pages);
+    SetLastError(e);
     return done;
 }
 

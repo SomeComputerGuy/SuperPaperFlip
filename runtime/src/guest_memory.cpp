@@ -15,15 +15,22 @@ constexpr uint64_t kWindow = 0x100000000;
 constexpr size_t kGuard = 0x10000;
 }  // namespace
 
-bool init() {
+bool init(std::string* why) {
     using namespace guestmap;
-    if (!platform::reserve(PPC_MEM_BASE, kWindow)) return false;
+    const auto step = [&](bool done, const std::string& what) {
+        if (!done && why) *why = what + ": " + platform::last_error();
+        return done;
+    };
+    const auto map = [&](const char* name, uint32_t at, uint32_t size, bool mirror) {
+        return step(platform::map_memory(ptr(at), mirror ? ptr(at + kUncached) : nullptr, size), std::string("mapping ") + name);
+    };
+    if (!step(platform::reserve(PPC_MEM_BASE, kWindow), "reserving the 4 GB of addresses it needs")) return false;
     // around the window: an access that runs past either end faults
     for (uint8_t* g : {PPC_MEM_BASE - kGuard, PPC_MEM_BASE + kWindow})
         if (!platform::reserve(g, kGuard)) LOG("[mem] no guard range at %p (taken): an access past the end of the guest's memory isn't caught", g);
     g_ppc_text_table = (PpcFunc*)calloc(kTextSize / 4, sizeof(PpcFunc));  // only the pages in use take memory
-    return g_ppc_text_table && platform::map_memory(ptr(kTextBase), ptr(kTextBase + kUncached), kTextSize) &&
-           platform::map_memory(ptr(kMem2Base), ptr(kMem2Base + kUncached), kMem2Size) && platform::map_memory(ptr(kLockedCache), nullptr, kLockedCacheSize);
+    return step(g_ppc_text_table, "the table of functions") && map("MEM1", kTextBase, kTextSize, true) && map("MEM2", kMem2Base, kMem2Size, true) &&
+           map("the locked cache", kLockedCache, kLockedCacheSize, false);
 }
 
 void index_functions() {

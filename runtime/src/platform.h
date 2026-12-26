@@ -43,10 +43,11 @@ void perf_hint_frame();
 // CPU time consumed by a thread so far, in microseconds (0 if unavailable)
 uint64_t thread_cpu_us(pthread_t t);
 
-// reserve `size` bytes at exactly `addr`, where every access faults; false if the range is taken
+// reserve `size` bytes at exactly `addr`, where every access faults; false if the range is taken (last_error)
 bool reserve(void* addr, size_t size);
 // zero-filled read/write memory in a reserved range; with `mirror`, the same pages are there as well
 bool map_memory(void* addr, void* mirror, size_t size);
+std::string last_error();  // of the system, for the two above
 void trim_heap();
 #ifdef _WIN32
 void image_id(uint8_t out[16]);

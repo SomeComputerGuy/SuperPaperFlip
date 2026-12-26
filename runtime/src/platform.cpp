@@ -343,16 +343,25 @@ uint64_t thread_cpu_us(pthread_t t) {
 #endif
 }
 
+std::string last_error() { return strerror(errno); }
+
+#ifdef __APPLE__
+static bool succeeded(kern_return_t r) {
+    if (r != KERN_SUCCESS) errno = r == KERN_NO_SPACE ? EEXIST : ENOMEM;
+    return r == KERN_SUCCESS;
+}
+#endif
+
 bool reserve(void* addr, size_t size) {
 #ifdef __APPLE__
     mach_vm_address_t a = (mach_vm_address_t)addr;
-    return mach_vm_allocate(mach_task_self(), &a, size, VM_FLAGS_FIXED) == KERN_SUCCESS && mprotect(addr, size, PROT_NONE) == 0;
+    return succeeded(mach_vm_allocate(mach_task_self(), &a, size, VM_FLAGS_FIXED)) && mprotect(addr, size, PROT_NONE) == 0;
 #else
     // MAP_FIXED_NOREPLACE fails instead of clobbering an existing mapping; kernels older than 4.17
     // treat it as a hint, so the result is checked as well
     void* p = mmap(addr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
     if (p == addr) return true;
-    if (p != MAP_FAILED) munmap(p, size);
+    if (p != MAP_FAILED) munmap(p, size), errno = EEXIST;
     return false;
 #endif
 }
@@ -363,8 +372,8 @@ bool map_memory(void* addr, void* mirror, size_t size) {
 #ifdef __APPLE__
     mach_vm_address_t to = (mach_vm_address_t)mirror;
     vm_prot_t now, most;
-    return mach_vm_remap(mach_task_self(), &to, size, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), (mach_vm_address_t)addr, FALSE, &now, &most,
-                         VM_INHERIT_NONE) == KERN_SUCCESS;
+    return succeeded(mach_vm_remap(mach_task_self(), &to, size, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), (mach_vm_address_t)addr, FALSE, &now, &most,
+                         VM_INHERIT_NONE));
 #else
     return mremap(addr, 0, size, MREMAP_MAYMOVE | MREMAP_FIXED, mirror) == mirror;  // an old size of 0: a second mapping of shared pages
 #endif

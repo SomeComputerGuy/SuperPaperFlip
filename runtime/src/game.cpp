@@ -13,8 +13,8 @@ std::unique_ptr<Game> open(const std::string&, std::string& why) {
 }
 
 void boot(Game& game) {
-    if (!mem::init()) fatal("cannot reserve guest address space at %p", PPC_MEM_BASE);
     std::string error;
+    if (!mem::init(&error)) fatal("cannot set up the game's memory: %s", error.c_str());
     if (!recomp::load_game_code(game.source(), config::code_dir, error)) fatal("the game's code can't be loaded: %s", error.c_str());
     mem::index_functions();
     crash_info::index_functions();
