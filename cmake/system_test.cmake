@@ -1,5 +1,4 @@
 # the console below the game (runtime/src/system), tried out without a game (not part of the app): --target system_test
-file(GLOB SYSTEM_SOURCES CONFIGURE_DEPENDS runtime/src/system/*.cpp)
 add_executable(system_test EXCLUDE_FROM_ALL runtime/tools/system_test.cpp ${SYSTEM_SOURCES} runtime/src/disc/folder.cpp runtime/src/hardware.cpp runtime/src/gx/pipe.cpp runtime/src/recomp/program.cpp
                runtime/src/recomp/missed.cpp runtime/src/recomp/decode.cpp runtime/src/espresso_fp.c runtime/src/guest_memory.cpp runtime/src/crash_info.cpp)
 target_include_directories(system_test PRIVATE runtime/include runtime/src)

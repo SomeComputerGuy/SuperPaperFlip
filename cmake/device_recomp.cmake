@@ -25,6 +25,8 @@ set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/local
                             runtime/src/recomp/codegen.cpp PROPERTIES
                             INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
 target_compile_definitions(superpaperflip PRIVATE ${RECOMP_TARGET_DEFINE})
+include(cmake/interpreter.cmake)
+runs_interpreter(superpaperflip)
 target_link_libraries(superpaperflip PRIVATE ${SUPERPAPERFLIP_LLVM_LIBS})
 list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 with LLVM Exceptions|${SUPERPAPERFLIP_LLVM_DIR}/LICENSE.TXT")
 set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)

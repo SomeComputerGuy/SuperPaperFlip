@@ -251,4 +251,6 @@ void fatal(const char* format, ...) {
     finish(1);
 }
 
+extern "C" void hle_unimplemented(Cpu*, const char* lib, const char* name) { fatal("the game calls %s %s, which does not exist", lib, name); }
+
 int main(int argc, char** argv) { return run(argc, argv); }

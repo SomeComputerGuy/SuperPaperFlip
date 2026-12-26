@@ -6,7 +6,6 @@ add_executable(recomp_test EXCLUDE_FROM_ALL runtime/tools/recomp_test.cpp ${reco
 target_include_directories(recomp_test PRIVATE runtime/include runtime/src ${LLVM_INCLUDE_DIRS} ${CMAKE_BINARY_DIR})
 target_compile_definitions(recomp_test PRIVATE ${RECOMP_TARGET_DEFINE})
 target_compile_options(recomp_test PRIVATE -ffp-contract=off)
-include(cmake/interpreter.cmake)
 runs_interpreter(recomp_test)
 target_link_libraries(recomp_test PRIVATE ${SUPERPAPERFLIP_LLVM_LIBS} ZLIB::ZLIB ${CMAKE_DL_LIBS})
 if(WIN32)
