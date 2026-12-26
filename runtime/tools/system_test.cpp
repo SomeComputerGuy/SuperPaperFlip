@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The console below the game, tried out without a game: the state at the start.
+// The console below the game, tried out without a game: the state at the start, the clock, interrupts, threads, and the
+// answers of the devices.
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -7,15 +8,23 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <semaphore>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "disc/partition.h"
 #include "guest_map.h"
+#include "gx/pipe.h"
+#include "hardware.h"
+#include "recomp/interpreter.h"
 #include "recomp_table.h"
 #include "runtime.h"
 #include "system/boot.h"
+#include "system/ios.h"
+#include "system/machine.h"
 #include "system/settings.h"
+#include "system/threads.h"
 
 namespace fs = std::filesystem;
 using Bytes = std::vector<uint8_t>;
@@ -129,11 +138,202 @@ static void start_state(const std::string& folder) {
     check(!other || !console::load_start_state(program, *other, err), "another game is refused: " + err);
 }
 
+// ---- a console without a game: `Cpu` stands for the code that runs
+
+constexpr uint32_t kCode = 0x80010000, kData = 0x80100000;
+std::vector<std::pair<char, uint64_t>> g_happened;
+
+static Cpu new_console(uint32_t field_ticks = 1000000) {
+    using namespace console;
+    memset(ppc_ptr(0x80000000), 0, 0x200000);
+    machine = Machine();
+    machine.addresses = {kCode + 0x100, kCode + 0x200, kData, kData + 4, kData + 8, kData + 12, kData + 0x100, kData + 0x300, kData + 16};
+    g_ppc_waiting = 0;
+    g_happened.clear();
+    Cpu c{};
+    c.r[1] = 0x80180000;
+    clock_start(&c);
+    set_handler(Event::Timer, [](Cpu* c, uint64_t) { timer_ran_out(c); });
+    video_start(&c, field_ticks, false);
+    sound_start();
+    graphics_start();
+    ios_start(nullptr, 0x52385050);
+    return c;
+}
+
+static void put_code(uint32_t at, std::initializer_list<uint32_t> words) {
+    for (uint32_t w : words) st32(at, w), at += 4;
+}
+
+static void clock_and_registers() {
+    using namespace console;
+    Cpu c = new_console();
+    set_handler(Event::Drawn, [](Cpu* c, uint64_t at) {
+        g_happened.push_back({'d', at});
+        if (g_happened.size() < 6) schedule(c, Event::Drawn, at + 300);
+    });
+    set_handler(Event::SoundMail, [](Cpu*, uint64_t at) { g_happened.push_back({'s', at}); });
+    schedule(&c, Event::Drawn, 100);
+    schedule(&c, Event::SoundMail, 700);
+    c.budget -= 250 * (int32_t)kWorkPerTick;  // work until 250
+    const bool kept = now(&c) == 250;
+    run_events(&c);
+    const bool first = g_happened == decltype(g_happened){{'d', 100}} && now(&c) == 250;
+    skip_to_next(&c);
+    const bool skipped = now(&c) == 400;
+    look(&c, 700);
+    run_events(&c);
+    check(kept && first && skipped && g_happened == decltype(g_happened){{'d', 100}, {'d', 400}, {'s', 700}, {'d', 700}, {'d', 1000}} && now(&c) == 1100,
+          "events happen in order and at their time, however late the code looks");
+
+    c = new_console();
+    c.msr = 0;
+    ppc_mtspr(&c, 22, 5000, 0);
+    look(&c, 1000);
+    const uint32_t left = ppc_mfspr(&c, 22, 0);
+    const bool quiet = !g_ppc_waiting;
+    ppc_mtspr(&c, 22, 0xFFFFFFF0, 0);
+    ppc_clock(&c);
+    check(left > 3900 && left < 4001 && quiet && g_ppc_waiting, "the processor's timer counts down; set below zero, it reports at once");
+    ppc_mtspr(&c, 285, 7, 0), ppc_mtspr(&c, 284, 0, 0);
+    check(ppc_timebase(&c) >> 32 == 7, "the time base can be set");
+    for (uint32_t i = 0; i < 64; i++) st8(kData + 0x1000 + i, (uint8_t)i);
+    ppc_mtspr(&c, 922, 0x00101000, 0), ppc_mtspr(&c, 923, 0xE0000100 | 2 << 2 | 0x10 | 2, 0);
+    ppc_mtspr(&c, 922, 0x00102000, 0), ppc_mtspr(&c, 923, 0xE0000100 | 2 << 2 | 2, 0);
+    check(ld32(0xE0000104) == 0x04050607 && !memcmp(ppc_ptr(kData + 0x2000), ppc_ptr(kData + 0x1000), 64) && ld32(kData + 0x2040) == 0, "copies to and from the locked cache");
+
+    for (const uint32_t field : {1013512u, 506756u}) {
+        c = new_console(field);
+        register_write(&c, 0xCC002030, 0x10010001, 4);
+        register_write(&c, 0xCC003004, 0x100, 4);
+        for (int i = 0; i < 10; i++) skip_to_next(&c), run_events(&c);
+        check(now(&c) == 10ull * field && machine.video.fields == 10 && register_read(&c, 0xCC003000, 4) & 0x100 && g_ppc_waiting, "retraces every " + std::to_string(field) + " ticks");
+    }
+
+    c = new_console(1u << 30);
+    register_write(&c, 0xCD006C00, 0x40, 4);  // 32 kHz
+    register_write(&c, 0xCC005036, 0x8000 | 24, 2);
+    unsigned blocks = 0;
+    for (; blocks < 1000; blocks++) skip_to_next(&c), run_events(&c);
+    check(now(&c) == blocks * (24ull * 8 * 1686 * 9 / 8), "sound is taken at the console's exact rate");
+}
+
+// Two requests are answered one after the other: the second answer waits until the first has been taken.
+static void requests() {
+    using namespace console;
+    Cpu c = new_console();
+    nand::clear();
+    nand::add_folder("/tmp");
+    nand::add("/shared2/sys/SYSCONF", Bytes(100, 0x5A));
+    const auto send = [&](uint32_t at, std::initializer_list<uint32_t> words) {
+        put_code(at, words);
+        register_write(&c, 0xCD000000, at & 0x3FFFFFFF, 4);
+        register_write(&c, 0xCD000004, 0x31, 4);
+        register_write(&c, 0xCD000004, 0x32, 4);  // seen that it was taken
+    };
+    const auto wait = [&] { skip_to_next(&c), run_events(&c); };
+    strcpy((char*)ppc_ptr(kData), "/shared2/sys/SYSCONF");
+    strcpy((char*)ppc_ptr(kData + 0x40), "/no/such/file");
+    register_write(&c, 0xCD000034, 0x40000000, 4);
+    send(kData + 0x100, {1, 0, 0, kData & 0x3FFFFFFF, 1});
+    send(kData + 0x140, {1, 0, 0, (kData + 0x40) & 0x3FFFFFFF, 1});
+    wait(), wait();
+    const bool one = register_read(&c, 0xCD000008, 4) == ((kData + 0x100) & 0x3FFFFFFF) && ld32(kData + 0x100) == 8 && ld32(kData + 0x140) == 1;
+    register_write(&c, 0xCD000030, 0x40000000, 4);
+    register_write(&c, 0xCD000004, 0x34, 4);
+    const uint32_t file = ld32(kData + 0x104);
+    check(one && register_read(&c, 0xCD000008, 4) == ((kData + 0x140) & 0x3FFFFFFF) && (int32_t)file >= 0 && (int32_t)ld32(kData + 0x144) == nand::kMissing,
+          "requests are answered one at a time, in order");
+    register_write(&c, 0xCD000004, 0x34, 4);
+    send(kData + 0x100, {3, 0, file, (kData + 0x1000) & 0x3FFFFFFF, 200});
+    wait();
+    check(ld32(kData + 0x104) == 100 && ld32(kData + 0x1000) == 0x5A5A5A5A && ld32(kData + 0x1000 + 100) == 0, "a file is read to its end");
+
+    const auto path = [](const char* p) { memset(ppc_ptr(kData + 0x200), 0, 80), strcpy((char*)ppc_ptr(kData + 0x206), p), strcpy((char*)ppc_ptr(kData + 0x300), p); return kData + 0x200; };
+    const auto status = [&](const char* p) { path(p); return nand::control(6, kData + 0x300, kData + 0x400, 0x4C); };
+    bool files = nand::control(9, path("/tmp/a"), 0, 0) == 0 && nand::control(9, path("/tmp/a"), 0, 0) == nand::kExists && nand::control(9, path("/none/a"), 0, 0) == nand::kMissing;
+    files &= nand::control(3, path("/tmp/folder"), 0, 0) == 0 && nand::control(9, path("/tmp/folder/b"), 0, 0) == 0 && status("/tmp/folder/b") == 0;
+    path("/tmp");
+    st32(kData + 0x500, 10);
+    files &= nand::control(4, {{kData + 0x300, 64}, {kData + 0x500, 4}}, {{kData + 0x600, 130}, {kData + 0x700, 4}}) == 0 && ld32(kData + 0x700) == 2 && !strcmp((const char*)ppc_ptr(kData + 0x600), "a");
+    path("/tmp/folder");
+    files &= nand::control(7, kData + 0x300, 0, 0) == 0 && status("/tmp/folder/b") == nand::kMissing && status("/tmp/a") == 0;
+    check(files, "making, finding, listing and deleting files");
+}
+
+// ---- code of a guest, interpreted
+
+std::vector<uint32_t> g_log;
+std::binary_semaphore g_end{0};
+static void log_native(Cpu* c) { g_log.push_back(c->r[3]); }
+static void end_native(Cpu*) {
+    g_end.release();
+    for (;;) std::this_thread::sleep_for(std::chrono::hours(1));
+}
+static uint32_t branch(uint32_t from, uint32_t to) { return 0x48000001 | ((to - from) & 0x3FFFFFC); }
+
+static void interrupts() {
+    using namespace console;
+    Cpu c = new_console(4000);
+    recomp::g_interpret_all = true;
+    recomp::set_natives({{kCode + 0x800, log_native}});
+    // the handler writes its stack pointer down and takes the report of the retrace back
+    put_code(machine.addresses.interrupt_handler, {0x3C80CC00, 0x38A00000, 0xB0A42030, 0x7C230B78, 0x7C0802A6, 0x7C0903A6, branch(kCode + 0x118, kCode + 0x800), 0x7C0902A6, 0x7C0803A6, 0x4E800020});
+    // interrupts off, a long loop, a mark, interrupts on, a mark
+    put_code(kCode, {0x7CA802A6, 0x60000000, 0x3C000004, 0x7C0903A6, 0x42000000, 0x38600001, branch(kCode + 0x18, kCode + 0x800), 0x38008000, 0x5400043E, 0x7C000124,
+                     0x38600002, branch(kCode + 0x2C, kCode + 0x800), 0x7CA803A6, 0x4E800020});
+    register_write(&c, 0xCC002030, 0x10010001, 4);
+    register_write(&c, 0xCC003004, 0x100, 4);
+    g_log.clear();
+    recomp::interpret(&c, kCode);
+    check(g_log == std::vector<uint32_t>{1, kHandlerStackTop - 16, 2} && c.r[1] == 0x80180000 && !machine.interrupts.in_handler,
+          "an interrupt waits until it is let through, and its handler has a stack of its own");
+}
+
+// Three threads of the game's form that give way to each other; the second one ends.
+static void threads() {
+    using namespace console;
+    new_console();
+    constexpr uint32_t kThreads = 0x80120000, kLog = kCode + 0x800, kSelect = kCode + 0x810, kStop = kCode + 0x820, kLoop = kCode + 0x400, kExit = kCode + 0x500, kSwitch = kCode + 0x600;
+    recomp::set_natives({{kLog, log_native}, {kSelect, select_thread}, {kStop, end_native}});
+    const Addresses& at = machine.addresses;
+    st32(at.switch_callback, kSwitch);
+    put_code(kSwitch, {0x4E800020});
+    // for i = 0 to 2: log(r31 + i); SelectThread(1)      ends by a return
+    put_code(kLoop, {0x7FC802A6, 0x3BA00000, 0x7C7FEA14, branch(kLoop + 0xC, kLog), 0x38600001, branch(kLoop + 0x14, kSelect), 0x3BBD0001, 0x2C1D0003, 0x4082FFE8, 0x7FC803A6, 0x4E800020});
+    // state of the current thread: ended; SelectThread(0)
+    put_code(kExit, {0x3C808000, 0x808400E4, 0x38000000, 0xB00402C8, 0x38600000, branch(kExit + 0x14, kSelect)});
+    const auto make = [&](uint32_t i, uint32_t priority) {
+        const uint32_t t = kThreads + i * 0x400, queue = at.ready_queues + 8 * priority, last = ld32(queue + 4);
+        st32(t + 4, 0x80130000 + 0x1000 * i), st32(t + 4 * 31, 0x10 * i), st32(t + 0x84, kExit), st32(t + 0x198, kLoop), st32(t + 0x2D0, priority);
+        st16(t + 0x2C8, 1), st32(t + 0x2DC, queue), st32(t + 0x2E4, last);
+        st32(last ? last + 0x2E0 : queue, t), st32(queue + 4, t);
+        st32(at.ready_priorities, ld32(at.ready_priorities) | 0x80000000 >> priority);
+        return t;
+    };
+    make(1, 16), make(2, 16), make(3, 20);
+    st32(kThreads + 0x2D0, 16), st16(kThreads + 0x2C8, 2);
+    st32(kCurrentThread, kThreads), st32(kCurrentContext, kThreads);
+    // the first thread: the same loop, then the end, once the others have had their turns
+    put_code(kCode, {0x3BE00000, branch(kCode + 4, kLoop), 0x3BE00050, branch(kCode + 0xC, kLoop), branch(kCode + 0x10, kStop)});
+    g_log.clear();
+    start_first_thread(kCode, [](Cpu* c) { c->r[1] = 0x80180000; });
+    g_end.acquire();
+    check(g_log == std::vector<uint32_t>{0, 0x10, 0x20, 1, 0x11, 0x21, 2, 0x12, 0x22, 0x50, 0x51, 0x52}, "threads of the same priority take turns, less urgent ones wait");
+}
+
 int main(int argc, char** argv) {
     if (argc != 2) return fprintf(stderr, "usage: system_test NEW_FOLDER\n"), 2;
     if (!mem::init()) return printf("no room for the console's memory\n"), 1;
     settings_files();
     start_state(argv[1]);
+    gx::Pipe pipe([](const uint8_t*, size_t) {}, ppc_ptr(guestmap::kTextBase));
+    hardware::connect(&pipe);
+    clock_and_registers();
+    requests();
+    interrupts();
+    threads();
     printf("%s\n", g_failed ? "FAILED" : "all ok");
-    return g_failed != 0;
+    fflush(stdout);
+    _Exit(g_failed != 0);  // threads of the test are left
 }

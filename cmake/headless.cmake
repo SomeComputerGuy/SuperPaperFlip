@@ -1,0 +1,18 @@
+# the game without picture and sound, from an unpacked disc (not part of the app): --target headless
+get_target_property(sources recomp_test SOURCES)
+list(FILTER sources EXCLUDE REGEX "recomp_test.cpp$|interpreter.cpp$|ops.c$|platform.*.cpp$")
+add_executable(headless EXCLUDE_FROM_ALL runtime/tools/headless.cpp runtime/tools/fifo_writer.cpp ${sources} ${SYSTEM_SOURCES} runtime/src/disc/folder.cpp
+               runtime/src/recomp/wii_program.cpp runtime/src/gx/parser.cpp runtime/src/gx/regs.cpp)
+target_include_directories(headless PRIVATE runtime/include runtime/src ${LLVM_INCLUDE_DIRS} ${CMAKE_BINARY_DIR})
+target_compile_definitions(headless PRIVATE ${RECOMP_TARGET_DEFINE})
+target_compile_options(headless PRIVATE -ffp-contract=off)
+runs_interpreter(headless)
+target_link_libraries(headless PRIVATE ${SUPERPAPERFLIP_LLVM_LIBS} ZLIB::ZLIB ${CMAKE_DL_LIBS})
+if(WIN32)
+  windows_program(headless)
+  target_sources(headless PRIVATE runtime/src/platform_windows.cpp)
+  target_link_options(headless PRIVATE "-Wl,--export-all-symbols")
+else()
+  target_sources(headless PRIVATE runtime/src/platform.cpp)
+  set_target_properties(headless PROPERTIES ENABLE_EXPORTS ON)
+endif()

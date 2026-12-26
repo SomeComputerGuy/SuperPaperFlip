@@ -1,6 +1,6 @@
 #include "hardware.h"
 
-#include "runtime.h"
+#include "system/devices.h"
 
 uint8_t g_ppc_pipe[PPC_PIPE_SIZE];
 
@@ -26,7 +26,7 @@ uint32_t ppc_hw_read(Cpu* c, uint32_t address, uint32_t size) {
     case 0xCC00300C: return g_pipe->base();
     case 0xCC003010: return g_pipe->end();
     case 0xCC003014: return g_pipe->position();
-    default: fatal("the game reads %u bytes of the unknown register %08X", size, address);
+    default: return console::register_read(c, address, size);
     }
 }
 
@@ -37,10 +37,10 @@ void ppc_hw_write(Cpu* c, uint32_t address, uint32_t v, uint32_t size) {
         return g_pipe->write(bytes + 4 - size, size);
     }
     switch (address) {
-    case 0xCC000002: return g_pipe->set_linked(v & 0x10);
+    case 0xCC000002: g_pipe->set_linked(v & 0x10); break;
     case 0xCC00300C: return g_pipe->set_base(v);
     case 0xCC003010: return g_pipe->set_end(v);
     case 0xCC003014: return g_pipe->set_position(v);
-    default: fatal("the game writes %X to the unknown register %08X (%u bytes)", v, address, size);
     }
+    console::register_write(c, address, v, size);
 }

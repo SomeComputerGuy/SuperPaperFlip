@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MPL-2.0
+// The console's system (IOS), as far as the game sees it: requests that arrive at four registers and are answered later
+// through an interrupt. Follows runtime/ios/ipc.cpp and devices.cpp of The Conduit Recomp (MIT, licenses/LICENSE-conduit.txt;
+// commit 2e6561533af1).
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "../disc/partition.h"
+#include "ppc.h"
+
+namespace console {
+
+struct IosState {
+    uint32_t message, answer;     // CD000000, CD000008
+    uint32_t control;             // CD000004, bits as below
+    uint32_t reported, enabled;   // CD000030, CD000034
+    uint32_t title;               // of the disc: the four letters of its game ID
+    // An answer on its way; for a disc read, the read is made when the answer is due.
+    struct Reply { uint64_t at; uint32_t request; int32_t result; uint32_t length; uint64_t offset; uint32_t target; } replies[32];
+    uint32_t reply_count;
+    uint32_t waiting;             // of them, the first ones: due, but the game has not taken the one before
+    uint64_t drive_free;          // when the last read that was asked for is over
+    struct File { char path[64]; uint32_t position; uint32_t mode; } files[16];  // open files and devices; path "": free
+};
+
+// `disc` stays in use.
+void ios_start(disc::Partition* disc, uint32_t title);
+uint32_t requests_read(Cpu* c, uint32_t at);
+void requests_write(Cpu* c, uint32_t at, uint32_t v);
+
+// ---- ios_devices.cpp
+constexpr int32_t kNoAnswer = INT32_MIN;  // the request stays open
+struct Request {
+    uint32_t command;  // 1 open, 2 close, 3 read, 4 write, 5 seek, 6 ioctl, 7 ioctlv
+    uint32_t a[5];
+};
+struct Vector { uint32_t address, size; };
+// Carries out a request and gives its result. A disc read is only noted in `reply`.
+int32_t carry_out(const Request& request, uint32_t file, IosState::Reply& reply);
+
+inline uint32_t cached(uint32_t address) { return address && address < 0x20000000 ? address | 0x80000000 : address; }
+
+// ---- nand.cpp: the files in the console's memory. All of them are kept in the host's memory; save files get their
+// place on the device with the save package.
+namespace nand {
+constexpr int32_t kInvalid = -101, kExists = -105, kMissing = -106;
+void clear();
+void add(const std::string& path, std::vector<uint8_t> contents);  // with its folders
+void add_folder(const std::string& path);
+std::vector<uint8_t>* find(const std::string& path);  // a file
+int32_t control(uint32_t command, uint32_t in, uint32_t out, uint32_t out_size);  // /dev/fs
+int32_t control(uint32_t command, const std::vector<Vector>& in, const std::vector<Vector>& out);
+std::vector<std::string> names();
+}  // namespace nand
+
+}  // namespace console
