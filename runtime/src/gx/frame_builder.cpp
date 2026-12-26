@@ -160,13 +160,131 @@ const VertexReader& FrameBuilder::reader(const Registers& r, unsigned format) {
     return k.reader;
 }
 
+// Makes settings that do not change the picture the same.
+void simplify(Pipeline& p, const uint32_t fog[4]) {
+    // the alpha test lets everything pass
+    const uint32_t first = bits(p.alpha_test, 0, 3), second = bits(p.alpha_test, 3, 3), logic = p.alpha_test >> 6;
+    const bool one_always = first == 7 || second == 7, one_never = first == 0 || second == 0;
+    const bool always = logic == 0 ? first == 7 && second == 7 : logic == 1 ? one_always : logic == 2 ? one_always && one_never : first == second && (first == 0 || first == 7);
+    if (always) p.alpha_test = 0x3F;
+    if (bits(p.depth, 1, 3) == 7 && !(p.depth & 16)) p.depth = 0;
+    // the order of depth test and texture counts only if the test sees something else, or the pixel can vanish in between
+    if (!(p.depth_texture >> 2) && (always || !p.depth)) p.pixel_format &= ~0x40;
+    if (!(p.depth_texture >> 2)) p.depth_texture = 0;
+
+    // fog that is nowhere: distance and start 0
+    const uint32_t type = bits(p.fog, 1, 3);
+    if (p.fog && !(fog[0] & 0x7FFFF) && !(fog[3] & 0x7FFFF) && type < 6) p.fog = 0;
+
+    if (p.blend & 1) {
+        p.blend &= p.blend >> 11 & 1 ? 0x081D : 0x07FD;
+    } else {
+        p.blend &= p.blend & 2 ? 0xF01E : 0x001C;
+    }
+    if (bits(p.pixel_format, 0, 3) != 1 || !(p.blend & 16)) p.flags &= ~Pipeline::kDestinationAlpha;
+    if (p.topology != Topology::Triangles) p.cull = 0;
+
+    const bool indirect = p.indirect_stages != 0;
+    bool moves = false;
+    uint32_t swaps = 0;
+    for (unsigned i = 0; i < p.stages; ++i) {
+        uint32_t &c = p.color_in[i], &a = p.alpha_in[i];
+        const bool compares = bits(c, 16, 2) == 3 || (bits(a, 16, 2) == 3 && bits(a, 20, 2) != 3);  // that also looks at the colours
+        // a mix with 0 or 255 is one of the two
+        if (!compares && bits(c, 4, 4) == 15) c |= 0x0F00;
+        else if (!compares && bits(c, 4, 4) == 12) c |= 0xF000;
+        if (bits(a, 16, 2) != 3 && bits(a, 7, 3) == 7) a |= 0x1C00;
+        moves |= p.indirect[i] != 0;
+    }
+    bool read_later = p.depth_texture != 0;
+    uint32_t coords = 0;
+    auto coord_used = [&](uint32_t n) { coords = std::max(coords, n + 1); };
+    for (unsigned i = p.stages; i-- > 0;) {
+        const uint32_t c = p.color_in[i];
+        uint32_t& a = p.alpha_in[i];
+        bool texture = false, raster = false, color = false, alpha = false;
+        for (unsigned k = 0; k < 16; k += 4) {
+            const uint32_t v = bits(c, k, 4);
+            texture |= v == 8 || v == 9;
+            raster |= v == 10 || v == 11;
+            color |= v == 14;
+        }
+        for (unsigned k = 4; k < 16; k += 3) {
+            const uint32_t v = bits(a, k, 3);
+            texture |= v == 4;
+            raster |= v == 5;
+            alpha |= v == 6;
+        }
+        p.constants[i] &= (color ? 0x1F : 0) | (alpha ? 0x3E0 : 0);
+        read_later |= texture;
+        uint16_t& order = p.order[i];
+        if (!raster) {
+            order |= 7 << 7;
+            a &= ~3u;
+        } else {
+            swaps |= 1u << bits(a, 0, 2);
+        }
+        if (order >> 6 & 1) {
+            if (read_later) swaps |= 1u << bits(a, 2, 2);
+            else order &= ~0x47;
+            read_later = false;
+        }
+        if (!(order >> 6 & 1)) a &= ~0xCu;
+        if (order >> 6 & 1 || moves) {
+            if (bits(order, 3, 3) >= p.coords) order &= ~0x38;  // one that does not exist is the first
+            coord_used(bits(order, 3, 3));
+        } else {
+            order &= ~0x38;
+        }
+    }
+    for (unsigned t = 0; t < 4; ++t)
+        if (!(swaps >> t & 1)) p.swap[2 * t] = p.swap[2 * t + 1] = 0;
+    if (indirect) {
+        for (unsigned i = 0; i < p.indirect_stages; ++i) coord_used(bits(p.indirect_order, 6 * i + 3, 3) < p.coords ? bits(p.indirect_order, 6 * i + 3, 3) : 0);
+    }
+
+    // coordinates and colours after the last one in use
+    p.coords = uint8_t(std::min<uint32_t>(p.coords, coords));
+    uint32_t colors = 0;
+    for (unsigned i = 0; i < p.stages; ++i)
+        if (bits(p.order[i], 7, 3) < 2) colors = std::max(colors, bits(p.order[i], 7, 3) + 1);
+    for (unsigned i = 0; i < 8; ++i) {
+        if (i >= p.coords) p.coord_source[i] = 0;
+        else if (const uint32_t kind = bits(p.coord_source[i], 4, 3); kind > 1) colors = std::max(colors, kind == 2 ? 1u : 2u);
+    }
+    p.normalize &= (1u << p.coords) - 1;
+    p.colors = uint8_t(std::min<uint32_t>(p.colors, colors));
+    for (unsigned i = p.colors; i < 2; ++i) p.color_control[i] = p.alpha_control[i] = 0;
+}
+
+// Games leave the second matrices on and put a matrix there that changes nothing.
+bool FrameBuilder::second_matrices_matter(const Registers& r) const {
+    if (!(r.xf(xf::kPostTransform) & 1)) return false;
+    static constexpr uint32_t kOne = 0x3F800000;
+    const uint32_t* rows = r.xf_words(xf::kPostMatrices);
+    for (unsigned i = 0; i < std::min(bits(r.xf(xf::kTexGenCount), 0, 4), 8u); ++i) {
+        const uint32_t post = r.xf(xf::kPostTexGen + i);
+        if (bits(r.xf(xf::kTexGen + i), 4, 3) != 0) continue;
+        if (bits(post, 8, 1)) return true;
+        for (uint32_t y = 0; y < 3; ++y) {
+            const uint32_t* row = rows + size_t((bits(post, 0, 6) + y) & (kPositionRows - 1)) * 4;
+            for (uint32_t x = 0; x < 4; ++x)
+                if (x == y ? row[x] != kOne : (row[x] & 0x7FFFFFFF) != 0) return true;
+        }
+    }
+    return false;
+}
+
 void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topology topology) {
     using enum Group;
-    const bool same = pipeline_seen_.same(revisions(r, GenMode, Tev, AlphaTest, DepthTexture, Indirect, Fog, Blend, Depth, PixelFormat, TexGen, Material, OtherXf));
+    const bool had_second = second_matrices_;
+    if (!second_seen_.same(revisions(r, PostMatrices, TexGen, OtherXf))) second_matrices_ = second_matrices_matter(r);
+    const bool same = pipeline_seen_.same(revisions(r, GenMode, Tev, AlphaTest, DepthTexture, Indirect, Fog, Blend, Depth, PixelFormat, TexGen, Material, OtherXf)) && second_matrices_ == had_second;
     if (same && pipeline_.layout == layout && pipeline_.topology == topology) return;
     Pipeline p = pipeline_;
-    if (!same) {
+    if (!same || pipeline_.topology != topology) {
         p = {};
+        p.topology = topology;
         const uint32_t gen = r.bp(bp::kGenMode);
         p.stages = uint8_t(bits(gen, 10, 4) + 1);
         p.coords = uint8_t(std::min(bits(r.xf(xf::kTexGenCount), 0, 4), 8u));
@@ -193,20 +311,20 @@ void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topo
             p.constants[i] = uint16_t(bits(r.bp(bp::kTevSwapAndConstants + i / 2), i & 1 ? 14 : 4, 10));
             p.indirect[i] = r.bp(bp::kIndirectStage + i) & (p.indirect_stages ? 0x1FFFFF : 0x1FE000);  // wrapping needs no indirect texture
         }
-        const bool second = r.xf(xf::kPostTransform) & 1;
-        if (second) p.vertex_flags |= Pipeline::kSecondMatrices;
-        if (r.xf(xf::kClipDisable) & 1) p.vertex_flags |= Pipeline::kNoClipping;
-        needs_normals_ = false;
+        if (second_matrices_) p.vertex_flags |= Pipeline::kSecondMatrices;
         for (unsigned i = 0; i < p.coords; ++i) {
             p.coord_source[i] = r.xf(xf::kTexGen + i);
-            if (second) p.normalize |= bits(r.xf(xf::kPostTexGen + i), 8, 1) << i;
-            needs_normals_ |= bits(p.coord_source[i], 4, 3) == 1;  // bump mapping
+            if (second_matrices_) p.normalize |= bits(r.xf(xf::kPostTexGen + i), 8, 1) << i;
         }
         for (unsigned i = 0; i < p.colors; ++i) {
             p.color_control[i] = r.xf(xf::kColorControl + i);
             p.alpha_control[i] = r.xf(xf::kAlphaControl + i);
-            needs_normals_ |= ((p.color_control[i] | p.alpha_control[i]) >> 1 & 1) != 0;
         }
+        const uint32_t fog[4] = {r.bp(bp::kFog), r.bp(bp::kFog + 1), r.bp(bp::kFog + 2), r.bp(bp::kFog + 3)};
+        simplify(p, fog);
+        needs_normals_ = false;
+        for (unsigned i = 0; i < p.coords; ++i) needs_normals_ |= bits(p.coord_source[i], 4, 3) == 1;  // bump mapping
+        for (unsigned i = 0; i < p.colors; ++i) needs_normals_ |= ((p.color_control[i] | p.alpha_control[i]) >> 1 & 1) != 0;
     }
     p.layout = layout;
     p.topology = topology;
@@ -227,7 +345,8 @@ void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topo
 
 FrameBuilder::Textures FrameBuilder::update_textures(const Registers& r) {
     using enum Group;
-    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + textures_.palette_version() + watch_.epoch() + copies_.version())) return Textures::Ready;
+    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + textures_.palette_version() + watch_.epoch() + copies_.version()) && textures_pipeline_ == pipeline_number_) return Textures::Ready;
+    textures_pipeline_ = pipeline_number_;
     TextureSet s{};
     // the pipeline is up to date
     for (unsigned i = 0; i < pipeline_.stages; ++i) {
@@ -319,7 +438,8 @@ void FrameBuilder::update_state(const Registers& r, uint16_t matrix_bits) {
     using enum Group;
     const uint16_t coord_bits = matrix_bits >> 1;
     bool look = frame_.states.empty();
-    if (!coords_seen_.same(revisions(r, Matrices, PostMatrices, MatrixIndex, TexGen)) || coord_bits != coord_bits_) {
+    if (!coords_seen_.same(revisions(r, Matrices, PostMatrices, MatrixIndex, TexGen)) || coord_bits != coord_bits_ || coords_pipeline_ != pipeline_number_) {
+        coords_pipeline_ = pipeline_number_;
         look = true;
         const bool second = pipeline_.vertex_flags & Pipeline::kSecondMatrices;
         const uint32_t i0 = r.xf(xf::kMatrixIndex0), i1 = r.xf(xf::kMatrixIndex1);
@@ -375,7 +495,6 @@ void FrameBuilder::update_state(const Registers& r, uint16_t matrix_bits) {
         d.unused = 0;
     });
     if (look && (frame_.states.empty() || std::memcmp(&frame_.states.back(), &state_, sizeof state_))) frame_.states.push_back(state_);
-    object_.state = uint32_t(frame_.states.size()) - 1;
 }
 
 void FrameBuilder::draw(const Registers& r, const Draw& d) {
@@ -415,13 +534,13 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     update_matrices(r, reader.matrix_bits);
     update_state(r, reader.matrix_bits);
 
-    const uint32_t textures = uint32_t(frame_.textures.size()) - 1, view = uint32_t(frame_.views.size()) - 1;
+    const uint32_t textures = uint32_t(frame_.textures.size()) - 1, view = uint32_t(frame_.views.size()) - 1, state = uint32_t(frame_.states.size()) - 1;
     const uint32_t object = uint32_t(frame_.objects.size());
     if (joined_) {
         const DrawCall& c = frame_.draws.back();
-        joined_ = c.pipeline == pipeline_number_ && c.textures == textures && c.view == view && c.vertices_in_frame == !d.list && c.object_count < 0x10000;
+        joined_ = c.pipeline == pipeline_number_ && c.textures == textures && c.view == view && c.state == state && c.vertices_in_frame == !d.list && c.object_count < 0x10000;
     }
-    if (!joined_) frame_.draws.push_back({uint32_t(frame_.indices.size()), 0, object, 0, pipeline_number_, textures, view, !d.list});
+    if (!joined_) frame_.draws.push_back({uint32_t(frame_.indices.size()), 0, object, 0, pipeline_number_, textures, view, state, !d.list});
     joined_ = true;
     DrawCall& c = frame_.draws.back();
     frame_.objects.push_back(object_);

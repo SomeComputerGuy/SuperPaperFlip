@@ -25,13 +25,13 @@ struct Object {
     // If a vertex names a matrix itself, that number is added; the normal matrix takes its lower five bits.
     uint32_t position;
     uint32_t normal;
-    uint32_t state;  // in Frame::states
+    uint32_t unused;
     static constexpr uint32_t kNone = ~0u;
 };
 
 using Row = std::array<uint32_t, 4>;  // four floats
 
-// What may differ between objects of one draw call, apart from the two matrices.
+// Registers that are only numbers for the shaders. The same in a draw call, so that they can read it from a uniform block.
 struct State {
     // First row of the matrix of each texture coordinate (a number in the vertex is added), and of the one after
     // it if the pipeline has kSecondMatrices. Object::kNone: not used.
@@ -72,8 +72,8 @@ enum class Topology : uint8_t {
     Points,  // one index each; the same
 };
 
-// Everything a shader and a pipeline are made for. Values that have no effect are 0, so equal ones are equal in
-// memory.
+// Everything a shader and a pipeline are made for. Settings that have no effect are made the same (0 for most), so that
+// there are few different ones.
 struct Pipeline {
     VertexLayout layout;
     uint16_t blend;           // bits 0..15 of bp::kBlendMode
@@ -89,7 +89,7 @@ struct Pipeline {
     uint8_t depth_texture;    // bits 0..3 of the register
     uint8_t fog;              // bit 0 projection, 1..3 type, 7 range
     uint8_t vertex_flags;
-    static constexpr uint8_t kSecondMatrices = 1, kNoClipping = 2;
+    static constexpr uint8_t kSecondMatrices = 1;  // and they change something
     uint8_t flags;
     static constexpr uint8_t kFlatDepth = 1, kDestinationAlpha = 2;
     uint8_t swap[8];          // two bit pairs each: the swap tables
@@ -122,6 +122,7 @@ struct DrawCall {
     uint32_t pipeline;  // in FrameBuilder::pipelines
     uint32_t textures;  // in Frame::textures
     uint32_t view;      // in Frame::views
+    uint32_t state;     // in Frame::states
     bool vertices_in_frame;  // they are in Frame::vertices, for all of its objects; else in the cached ones (VertexCache::words)
 };
 

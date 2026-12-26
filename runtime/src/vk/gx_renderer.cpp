@@ -13,18 +13,6 @@ namespace gfx {
 namespace {
 
 // runtime/shaders, compiled to SPIR-V at build time
-const uint32_t kVertex[] = {
-#include "gx.vert.inc"
-};
-const uint32_t kFragment[] = {
-#include "gx.frag.inc"
-};
-const uint32_t kFragmentEarly[] = {
-#include "gx_early.frag.inc"
-};
-const uint32_t kFragmentDepth[] = {
-#include "gx_depth.frag.inc"
-};
 const uint32_t kCopyVertex[] = {
 #include "gx_copy.vert.inc"
 };
@@ -44,6 +32,8 @@ constexpr float kDepthOne = 16777216.0f;
 constexpr size_t kTableStep = 64;  // words, the largest step that Vulkan allows for the start of a storage buffer
 
 constexpr uint32_t bits(uint32_t v, unsigned low, unsigned n) { return (v >> low) & ((1u << n) - 1); }
+constexpr float signed_part(uint32_t v, unsigned low) { return float(int32_t(v << (21 - low)) >> 21); }  // eleven bits
+constexpr float byte_part(uint32_t v, unsigned low) { return float(bits(v, low, 8)); }
 
 // the uniform block DrawCall in gx_state.glsl
 struct Call {
@@ -53,17 +43,22 @@ struct Call {
     float screen[4];
     float fit[4];
     float frozen_depth[4];
-    uint32_t tables[8];
+    uint32_t indices, lights, objects, rows;
     uint32_t first_index, first_object, options, unused;
+    uint32_t state[60];
+    float tev_colors[4][4], tev_constants[4][4];
+    uint32_t fog[12];
+    float fog_color[4];
+    uint32_t indirect[12];
 };
-constexpr uint32_t kSixBits = 1;
-static_assert(sizeof(Call) == 152 * 4);
+static_assert(sizeof(Call) == 268 * 4 && offsetof(Call, state) == 148 * 4);
 // the places that gx_state.glsl uses
 using gx::Pipeline;
 static_assert(sizeof(Pipeline) == 85 * 4 && offsetof(Pipeline, topology) == 4 && offsetof(Pipeline, indirect_stages) == 8 && offsetof(Pipeline, alpha_test) == 12 &&
               offsetof(Pipeline, vertex_flags) == 15 && offsetof(Pipeline, flags) == 16 && offsetof(Pipeline, swap) == 17 && offsetof(Pipeline, indirect_order) == 7 * 4 &&
               offsetof(Pipeline, color_in) == 8 * 4 && offsetof(Pipeline, order) == 56 * 4 && offsetof(Pipeline, coord_source) == 72 * 4 && offsetof(Pipeline, normalize) == 80 * 4);
-static_assert(sizeof(gx::State) == 58 * 4 && offsetof(gx::State, tev_colors) == 20 * 4 && offsetof(gx::State, coord_scale) == 36 * 4 && offsetof(gx::State, alpha) == 52 * 4);
+static_assert(sizeof(gx::State) == 58 * 4 && offsetof(gx::State, tev_colors) == 20 * 4 && offsetof(gx::State, coord_scale) == 36 * 4 && offsetof(gx::State, alpha) == 52 * 4 &&
+              offsetof(gx::State, line_and_point_size) == 57 * 4);
 static_assert(sizeof(gx::Object) == 16 && sizeof(gx::Row) == 16 && sizeof(gx::Fog) == 48 && sizeof(gx::Lights) == 512 && sizeof(gx::Indirect) == 48);
 
 // the constants in gx_copy.glsl
@@ -116,60 +111,22 @@ void retire_framebuffer(VkFramebuffer& f) {
     f = VK_NULL_HANDLE;
 }
 
-struct FixedState {
-    VkShaderModule vertex, fragment;
-    VkPipelineLayout layout;
-    VkRenderPass pass;
-    VkCullModeFlags cull = VK_CULL_MODE_NONE;
-    VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
-    VkPipelineColorBlendAttachmentState blend{};
-    bool logic = false;
-    VkLogicOp logic_op = VK_LOGIC_OP_COPY;
+// what is taken off the depth: fog starts at c, a is its scale
+struct FogLine {
+    float a, c;
 };
-
-VkPipeline make_pipeline(const FixedState& s) {
-    VkPipelineShaderStageCreateInfo stages[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
-    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-    stages[0].module = s.vertex;
-    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    stages[1].module = s.fragment;
-    stages[0].pName = stages[1].pName = "main";
-    const VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-    VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
-    assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-    VkPipelineViewportStateCreateInfo view{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
-    view.viewportCount = view.scissorCount = 1;
-    VkPipelineRasterizationStateCreateInfo raster{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
-    raster.cullMode = s.cull;
-    raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
-    raster.lineWidth = 1;
-    VkPipelineMultisampleStateCreateInfo samples{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-    samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-    VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
-    blend.logicOpEnable = s.logic;
-    blend.logicOp = s.logic_op;
-    blend.attachmentCount = 1;
-    blend.pAttachments = &s.blend;
-    const VkDynamicState changing[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
-    VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-    dynamic.dynamicStateCount = 2;
-    dynamic.pDynamicStates = changing;
-    VkGraphicsPipelineCreateInfo i{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
-    i.stageCount = 2;
-    i.pStages = stages;
-    i.pVertexInputState = &input;
-    i.pInputAssemblyState = &assembly;
-    i.pViewportState = &view;
-    i.pRasterizationState = &raster;
-    i.pMultisampleState = &samples;
-    i.pDepthStencilState = &s.depth;
-    i.pColorBlendState = &blend;
-    i.pDynamicState = &dynamic;
-    i.layout = s.layout;
-    i.renderPass = s.pass;
-    VkPipeline p;
-    VK_CHECK(create_graphics_pipeline(&i, &p));
-    return p;
+FogLine fog_line(const gx::Fog& fog) {
+    // eleven bits of a float's fraction, its exponent and sign
+    auto number = [](uint32_t v) {
+        const uint32_t whole = (v << 12 & 0x7FFFFFFF) | (v >> 19 & 1) << 31;
+        float f;
+        std::memcpy(&f, &whole, 4);
+        return f;
+    };
+    const uint32_t first = fog.param[0], last = fog.param[3];
+    // both without end: only the sign counts
+    if (bits(first, 11, 8) == 255 && bits(last, 11, 8) == 255) return {0, bits(first, 19, 1) == 0 && bits(last, 19, 1) == 0 ? -1e30f : 1e30f};
+    return {number(first), number(last)};
 }
 
 // A viewport on whole pixels: Qualcomm's driver (676.53) also cuts at the viewport's edges and rounds them down, so
@@ -257,15 +214,11 @@ struct GxRenderer::Tables {
 
 GxRenderer::GxRenderer() {
     if (!R.features.fullDrawIndexUint32) fatal("this graphics chip cannot draw with indices of 32 bits");
-    vertex_ = create_module(kVertex, sizeof kVertex);
-    fragment_[0] = create_module(kFragment, sizeof kFragment);
-    fragment_[1] = create_module(kFragmentEarly, sizeof kFragmentEarly);
-    fragment_[2] = create_module(kFragmentDepth, sizeof kFragmentDepth);
     copy_vertex_ = create_module(kCopyVertex, sizeof kCopyVertex);
     copy_fragment_ = create_module(kCopyFragment, sizeof kCopyFragment);
     copy_compute_ = create_module(kCopyCompute, sizeof kCopyCompute);
     clear_fragment_ = create_module(kClearFragment, sizeof kClearFragment);
-    if (!vertex_ || !fragment_[0] || !fragment_[1] || !fragment_[2] || !copy_vertex_ || !copy_fragment_ || !copy_compute_ || !clear_fragment_)
+    if (!copy_vertex_ || !copy_fragment_ || !copy_compute_ || !clear_fragment_)
         fatal("the driver does not take the shaders of the graphics chip");
 
     auto set_layout = [](std::initializer_list<VkDescriptorSetLayoutBinding> bindings) {
@@ -279,7 +232,8 @@ GxRenderer::GxRenderer() {
     constexpr VkShaderStageFlags both = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     state_layout_ = set_layout({{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, both, nullptr},
                                 {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr},
-                                {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, both, nullptr}});
+                                {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr},
+                                {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr}});
     texture_layout_ = set_layout({{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 8, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}});
     constexpr VkShaderStageFlags copying = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
     copy_set_layout_ = set_layout({{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, copying, nullptr}, {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}});
@@ -295,6 +249,7 @@ GxRenderer::GxRenderer() {
     i.pPushConstantRanges = &constants;
     VK_CHECK(vkCreatePipelineLayout(R.device, &i, nullptr, &copy_layout_));
     create_passes();
+    pipelines_ = std::make_unique<GxPipelines>(layout_, passes_[0][0][1]);
 
     FixedState copy{copy_vertex_, copy_fragment_, copy_layout_, copy_pass_};
     copy.blend.colorWriteMask = 15;
@@ -311,6 +266,7 @@ GxRenderer::GxRenderer() {
     clear_color_ = make_pipeline(clear);
     clear.blend.colorWriteMask = 8;
     clear_alpha_ = make_pipeline(clear);
+    if (!copy_pipeline_ || !clear_color_ || !clear_alpha_) fatal("the driver does not take the shaders of the copies");
 
     make_image(white_.image, kColor, 1, 1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     prepare(white_.image, Use::COPY_DST);
@@ -342,7 +298,7 @@ GxRenderer::~GxRenderer() {
     vkDestroyFramebuffer(R.device, framebuffer_, nullptr);
     vkDestroyFramebuffer(R.device, picture_framebuffer_, nullptr);
     if (vertices_) vmaDestroyBuffer(R.vma, vertices_, vertices_memory_);
-    for (const Made& m : made_) vkDestroyPipeline(R.device, m.pipeline, nullptr);
+    pipelines_.reset();
     for (VkPipeline p : {copy_pipeline_, bytes_pipeline_, clear_color_, clear_alpha_}) vkDestroyPipeline(R.device, p, nullptr);
     for (VkSampler s : samplers_) vkDestroySampler(R.device, s, nullptr);
     for (auto& a : passes_)
@@ -351,7 +307,7 @@ GxRenderer::~GxRenderer() {
     vkDestroyRenderPass(R.device, copy_pass_, nullptr);
     for (VkPipelineLayout l : {layout_, copy_layout_}) vkDestroyPipelineLayout(R.device, l, nullptr);
     for (VkDescriptorSetLayout l : {state_layout_, texture_layout_, copy_set_layout_}) vkDestroyDescriptorSetLayout(R.device, l, nullptr);
-    for (VkShaderModule m : {vertex_, fragment_[0], fragment_[1], fragment_[2], copy_vertex_, copy_fragment_, copy_compute_, clear_fragment_}) vkDestroyShaderModule(R.device, m, nullptr);
+    for (VkShaderModule m : {copy_vertex_, copy_fragment_, copy_compute_, clear_fragment_}) vkDestroyShaderModule(R.device, m, nullptr);
 }
 
 void GxRenderer::create_passes() {
@@ -484,7 +440,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         words = (at + v.size() * sizeof v[0] / 4 + kTableStep - 1) / kTableStep * kTableStep;
         return uint32_t(at);
     };
-    const uint32_t first[8] = {place(f.indices), place(f.vertices), place(f.objects), place(f.rows), place(f.states), place(f.fogs), place(f.lights), place(f.indirects)};
+    const uint32_t first[5] = {place(f.indices), place(f.vertices), place(f.objects), place(f.rows), place(f.lights)};
     const Upload u = upload_alloc(VkDeviceSize(words) * 4);
     auto put = [&](const auto& v, uint32_t at) {
         if (!v.empty()) std::memcpy(u.ptr + size_t(at) * 4, v.data(), v.size() * sizeof v[0]);
@@ -493,10 +449,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     put(f.vertices, first[1]);
     put(f.objects, first[2]);
     put(f.rows, first[3]);
-    put(f.states, first[4]);
-    put(f.fogs, first[5]);
-    put(f.lights, first[6]);
-    put(f.indirects, first[7]);
+    put(f.lights, first[4]);
     t.buffer = u.buf;
     t.indices = u.offset;
 
@@ -515,7 +468,9 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             const gx::TextureUse& use = f.textures[d.textures].slot[i];
             c.textures[i][0] = use.mode0;
             c.textures[i][1] = use.mode1;
-            c.textures[i][2] = use.image;
+            const float width = float(bits(use.image, 0, 10) + 1) * 128, height = float(bits(use.image, 10, 10) + 1) * 128;
+            std::memcpy(&c.textures[i][2], &width, 4);
+            std::memcpy(&c.textures[i][3], &height, 4);
         }
         std::memcpy(c.projection, view.projection, 6 * 4);
         c.projection[6] = float(view.projection[6]);
@@ -530,10 +485,31 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             c.frozen_depth[1] = plane[1] / options_.scale_y;
             c.frozen_depth[2] = plane[2];
         }
-        std::memcpy(c.tables, first, sizeof first);
+        const gx::State& state = f.states[d.state];
+        std::memcpy(c.state, &state, sizeof state);
+        for (int i = 0; i < 4; ++i) {
+            const uint32_t *v = state.tev_colors + 2 * i, *k = state.tev_constants + 2 * i;
+            const float color[4] = {signed_part(v[0], 0), signed_part(v[1], 12), signed_part(v[1], 0), signed_part(v[0], 12)};
+            const float constant[4] = {signed_part(k[0], 0), signed_part(k[1], 12), signed_part(k[1], 0), signed_part(k[0], 12)};
+            std::memcpy(c.tev_colors[i], color, sizeof color);
+            std::memcpy(c.tev_constants[i], constant, sizeof constant);
+        }
+        if (p.fog) {
+            const gx::Fog& fog = f.fogs[state.fog];
+            std::memcpy(c.fog, &fog, sizeof c.fog);
+            const FogLine line = fog_line(fog);
+            std::memcpy(&c.fog[6], &line.a, 4);
+            std::memcpy(&c.fog[9], &line.c, 4);
+            for (unsigned i = 0; i < 3; ++i) c.fog_color[i] = byte_part(fog.color, 16 - 8 * i);
+        }
+        if (p.indirect_stages) std::memcpy(c.indirect, &f.indirects[state.indirect], sizeof c.indirect);
+        c.indices = first[0];
+        c.lights = state.lights == gx::Object::kNone ? 0 : first[4] + state.lights * uint32_t(sizeof(gx::Lights) / 4);
+        c.objects = first[2] / 4;
+        c.rows = first[3] / 4;
         c.first_index = d.first_index;
         c.first_object = d.first_object;
-        c.options = options_.six_bits && (p.pixel_format & 7) == 1 ? kSixBits : 0;
+        c.options = options_.six_bits && (p.pixel_format & 7) == 1 ? GxPipelines::Key::kSixBits : 0;
         std::memcpy(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
     }
     last_plane_ = last_plane(f, pipelines, cached, uint32_t(f.draws.size()), last_plane_);
@@ -542,9 +518,9 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     const VkDescriptorBufferInfo vertices[2] = {{vertices_, 0, VK_WHOLE_SIZE}, {u.buf, u.offset + VkDeviceSize(first[1]) * 4, std::max<VkDeviceSize>(f.vertices.size(), 1) * 4}};
     for (int k = 0; k < 2; ++k) {
         t.state[k] = alloc_descriptor_set(state_layout_);
-        const VkDescriptorBufferInfo* buffers[3] = {&calls_part, &vertices[k], &tables};
-        VkWriteDescriptorSet w[3];
-        for (uint32_t i = 0; i < 3; ++i) {
+        const VkDescriptorBufferInfo* buffers[4] = {&calls_part, &vertices[k], &tables, &tables};
+        VkWriteDescriptorSet w[4];
+        for (uint32_t i = 0; i < 4; ++i) {
             w[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
             w[i].dstSet = t.state[k];
             w[i].dstBinding = i;
@@ -552,7 +528,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             w[i].descriptorType = i ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
             w[i].pBufferInfo = buffers[i];
         }
-        vkUpdateDescriptorSets(R.device, 3, w, 0, nullptr);
+        vkUpdateDescriptorSets(R.device, 4, w, 0, nullptr);
     }
 
     for (const gx::TextureSet& s : f.textures) {
@@ -589,70 +565,6 @@ VkSampler GxRenderer::sampler(uint32_t mode) {
     i.maxLod = VK_LOD_CLAMP_NONE;
     VK_CHECK(vkCreateSampler(R.device, &i, nullptr, &s));
     return s;
-}
-
-// ---------------------------------------------------------------- pipelines
-
-VkPipeline GxRenderer::pipeline(uint32_t number, const gx::Pipeline& p) {
-    if (number >= by_number_.size()) by_number_.resize(number + 1);
-    if (by_number_[number]) return by_number_[number];
-    const bool has_alpha = bits(p.pixel_format, 0, 3) == 1, own_alpha = p.flags & gx::Pipeline::kDestinationAlpha;
-    const bool two_alphas = own_alpha && R.features.dualSrcBlend;  // one to blend with, one to write
-    // a frozen depth has to be written, so the test cannot come first
-    const uint32_t shader = p.flags & gx::Pipeline::kFlatDepth ? 2 : bits(p.pixel_format, 6, 1) ? 1 : p.depth_texture >> 2 ? 2 : 0;
-    const uint32_t cull = p.topology == gx::Topology::Triangles ? p.cull : 0;
-    const uint64_t key = p.blend | uint64_t(p.depth) << 16 | uint64_t(cull) << 24 | uint64_t(shader) << 28 | uint64_t(has_alpha) << 32 | uint64_t(own_alpha) << 33;
-    for (const Made& m : made_)
-        if (m.key == key) return by_number_[number] = m.pipeline;
-
-    FixedState s{vertex_, fragment_[shader], layout_, passes_[0][0][1]};
-    s.cull = cull == 1 ? VK_CULL_MODE_BACK_BIT : cull == 2 ? VK_CULL_MODE_FRONT_BIT : cull == 3 ? VK_CULL_MODE_FRONT_AND_BACK : VK_CULL_MODE_NONE;
-    s.depth.depthTestEnable = p.depth & 1;
-    s.depth.depthWriteEnable = p.depth >> 4 & 1;
-    // the same numbers, but depth is turned round (gx.vert): less and greater change places
-    const uint32_t how = bits(p.depth, 1, 3);
-    s.depth.depthCompareOp = VkCompareOp((how & 2) | (how & 1) << 2 | how >> 2);
-    VkPipelineColorBlendAttachmentState& b = s.blend;
-    b.colorWriteMask = (p.blend & 8 ? 7 : 0) | (p.blend & 16 && has_alpha ? 8 : 0);
-    if (p.blend & 1) {
-        b.blendEnable = VK_TRUE;
-        if (p.blend >> 11 & 1) {
-            b.colorBlendOp = b.alphaBlendOp = VK_BLEND_OP_REVERSE_SUBTRACT;
-            b.srcColorBlendFactor = b.dstColorBlendFactor = b.srcAlphaBlendFactor = b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-        } else {
-            if (own_alpha && !two_alphas) LOG("[gx] this graphics chip has no dualSrcBlend: a draw blends with the alpha that it writes");
-            // the picture's alpha is 1 where it has none
-            auto factor = [&](uint32_t n, bool source) {
-                switch (n) {
-                case 0: return VK_BLEND_FACTOR_ZERO;
-                case 1: return VK_BLEND_FACTOR_ONE;
-                case 2: return source ? VK_BLEND_FACTOR_DST_COLOR : VK_BLEND_FACTOR_SRC_COLOR;
-                case 3: return source ? VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR : VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-                case 4: return two_alphas ? VK_BLEND_FACTOR_SRC1_ALPHA : VK_BLEND_FACTOR_SRC_ALPHA;
-                case 5: return two_alphas ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-                case 6: return has_alpha ? VK_BLEND_FACTOR_DST_ALPHA : VK_BLEND_FACTOR_ONE;
-                default: return has_alpha ? VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA : VK_BLEND_FACTOR_ZERO;
-                }
-            };
-            b.srcColorBlendFactor = b.srcAlphaBlendFactor = factor(bits(p.blend, 8, 3), true);
-            b.dstColorBlendFactor = b.dstAlphaBlendFactor = factor(bits(p.blend, 5, 3), false);
-        }
-        if (own_alpha) {
-            b.alphaBlendOp = VK_BLEND_OP_ADD;
-            b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-            b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
-        }
-    } else if (p.blend & 2) {
-        s.logic = true;
-        s.logic_op = VkLogicOp(bits(p.blend, 12, 4));  // the same numbers
-        if (!R.features.logicOp) {
-            LOG("[gx] this graphics chip has no logic operations: %u is drawn as a plain copy", bits(p.blend, 12, 4));
-            s.logic = false;
-        }
-    }
-    const VkPipeline made = make_pipeline(s);
-    made_.push_back({key, made});
-    return by_number_[number] = made;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -765,7 +677,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         const gx::Pipeline& p = pipelines[d.pipeline];
         const bool triangles = p.topology == gx::Topology::Triangles;
         if (!visible || (triangles && p.cull == 3)) continue;
-        if (const VkPipeline now = pipeline(d.pipeline, p); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
+        if (const VkPipeline now = pipelines_->find(d.pipeline, p, f.textures[d.textures], options_.six_bits && bits(p.pixel_format, 0, 3) == 1, options_.shaders); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
         const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], t.textures[d.textures]};
         const uint32_t offset = t.first_call + n * t.call_size;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);
@@ -980,6 +892,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
 
     // All passes of a frame use the same buffers and sets, and these belong to the command buffer that is open now.
     // So nothing may be submitted before the last one: draws_since_commit() is not counted up.
+    pipelines_->next_frame();
     const Tables tables = upload_tables(f, pipelines, cached);
     uint32_t from = 0;
     for (size_t n = 0; n <= f.copies.size(); ++n) {

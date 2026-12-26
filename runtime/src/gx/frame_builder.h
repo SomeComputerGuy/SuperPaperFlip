@@ -73,6 +73,7 @@ private:
     void start_frame();
     const VertexReader& reader(const Registers& r, unsigned format);
     void update_pipeline(const Registers& r, VertexLayout layout, Topology topology);
+    bool second_matrices_matter(const Registers& r) const;
     enum class Textures { Ready, NewFrame, Failed };
     Textures update_textures(const Registers& r);  // NewFrame: the frame had to end, the draw starts again; Failed: see why_
     bool write_copies(uint32_t address, uint32_t size);  // true: the frame had to end for it
@@ -97,12 +98,14 @@ private:
     Pipeline pipeline_{};
     uint32_t pipeline_number_ = 0;
     bool needs_normals_ = false;
+    bool second_matrices_ = false;  // a second matrix changes a texture coordinate
+    uint32_t textures_pipeline_ = ~0u, coords_pipeline_ = ~0u;  // that these were looked up for
     Object object_{};
     State state_{};
     uint16_t position_bits_ = 0, coord_bits_ = 0;  // vertices name their matrices
     bool had_normals_ = false;
     uint32_t all_positions_ = 0, all_normals_ = 0;  // rows with the whole matrix memory
-    Seen pipeline_seen_, textures_seen_, view_seen_, position_seen_, coords_seen_, values_seen_;
+    Seen pipeline_seen_, second_seen_, textures_seen_, view_seen_, position_seen_, coords_seen_, values_seen_;
     Seen fog_seen_, lights_seen_, indirect_seen_, all_positions_seen_, all_normals_seen_;
 
     uint32_t draws_ = 0;   // commands of this frame

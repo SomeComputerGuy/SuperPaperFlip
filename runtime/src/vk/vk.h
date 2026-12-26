@@ -92,6 +92,7 @@ struct Renderer {
     VkPhysicalDeviceFeatures features{};  // enabled features
     bool mirrorClampToEdge = false;
     bool uploadCached = false;   // transient upload memory is CPU-cached
+    bool pipelineStatistics = false;  // SUPERPAPERFLIP_PIPELINE_STATISTICS=1: what the driver says about its shaders, to the log
     bool shaderFloat16 = false;  // 16-bit float arithmetic in shaders (frame generation)
     VkPipelineCache pipelineCache = VK_NULL_HANDLE;
     std::mutex queueMutex;  // vkQueueSubmit/Present from the render thread, waits from the UI thread

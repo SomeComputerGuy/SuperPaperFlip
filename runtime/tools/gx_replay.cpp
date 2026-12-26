@@ -62,6 +62,8 @@ namespace {
                "  --bytes <folder>   the bytes that each copy to a texture has in the game's memory: <folder>/<number of the picture>_<address>.bin\n"
                "  --capture <from> <to> <size>  the game's processor copies these bytes (addresses, hexadecimal) after a copy to <from>\n"
                "                     instead of the bytes that the recording has at <to>\n"
+               "  --shaders <which>  general: only those for all states; fast: only those made for one state, waits until they\n"
+               "                     are built; stub: these with only one texture, for times; game (default): as in the game, the general ones until the fast ones are ready\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
                stderr);
     std::exit(2);
@@ -140,6 +142,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
     std::printf("%s, %s\n", gfx::gpu_name(), gfx::driver_info());
     if (!gfx::R.features.dualSrcBlend) std::printf("this device lacks dualSrcBlend: draws that blend and write an alpha of their own blend with the wrong one\n");
     gfx::GxRenderer renderer;
+    if (options.shaders == gfx::GxPipelines::Shaders::Game) renderer.pipelines().wait_until_general_ready();
     RecordedMemory memory(recording.mem1_size(), recording.mem2_size());
     gx::FrameBuilder* builder_place = nullptr;
     int number = 0;
@@ -173,6 +176,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
                 drawing.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
                 clock.end(uint32_t(i));
                 gfx::flush();
+                gfx::prof_frame();  // SUPERPAPERFLIP_GPU_PROFILE=1: the time of each pass, to the log
             }
             gfx::wait_idle();
             const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / times;
@@ -242,6 +246,9 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
                 });
         }
     }
+    const gfx::GxPipelines::Counts c = renderer.pipelines().counts();
+    std::printf("shaders: %u fast ones used, %u built in %.0f ms (slowest %.0f ms); %u general ones built in %.0f ms; %u draws with a general one while the fast one was built, %u waits for one\n",
+                c.used, c.fast, c.fast_ms, c.slowest_ms, c.general, c.general_ms, c.general_draws, c.waits);
     if (chip_frames.empty()) return;
     auto worst = [](const std::vector<double>& v) { return *std::max_element(v.begin(), v.end()); };
     const std::string name = file.substr(file.find_last_of('/') + 1);
@@ -269,6 +276,12 @@ int main(int argc, char** argv) {
         else if (a == "--place") options.sample_place = float(std::atof(next()));
         else if (a == "--loops") loops = std::atoi(next());
         else if (a == "--time") times = std::atoi(next());
+        else if (a == "--shaders") {
+            const std::string which = next();
+            using enum gfx::GxPipelines::Shaders;
+            if (which != "general" && which != "fast" && which != "game" && which != "stub") usage();
+            options.shaders = which == "general" ? General : which == "fast" ? Fast : which == "stub" ? Stub : Game;
+        }
         else if (a == "--bytes") processor.bytes = next();
         else if (a == "--capture") {
             processor.from = uint32_t(std::strtoul(next(), nullptr, 16));
