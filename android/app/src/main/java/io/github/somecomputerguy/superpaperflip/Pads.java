@@ -24,9 +24,34 @@ final class Pads {
         return d != null && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK));
     }
 
+    static boolean connected() {
+        for (int id : InputDevice.getDeviceIds()) {
+            final InputDevice d = InputDevice.getDevice(id);
+            if (isPad(d) && !d.isVirtual()) return true;
+        }
+        return false;
+    }
+
+    // The buttons of the AYN Thor and Odin say what is printed on them, not where they are: A is on the right.
+    private static boolean letters(InputDevice d) { return d != null && d.getVendorId() == 0x2020 && d.getProductId() == 0x0111; }
+
+    /** the button that selects in the app's pages and dialogs, as in the game: the lower one; the right one goes back */
+    static int menuSelect(InputDevice d) { return letters(d) ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
+
+    static int menuBack(InputDevice d) { return letters(d) ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B; }
+
+    /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). */
+    static KeyEvent pageKey(KeyEvent e, boolean back) {
+        final int code = e.getKeyCode();
+        if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
+        final boolean select = code == menuSelect(e.getDevice());
+        if (!select && !back) return null;
+        return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
+                e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
+    }
+
     private static int button(InputDevice d, int code) {
-        // The buttons of the AYN Thor and Odin say what is printed on them, not where they are: A is on the right.
-        final boolean letters = d.getVendorId() == 0x2020 && d.getProductId() == 0x0111;
+        final boolean letters = letters(d);
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_A: return letters ? EAST : SOUTH;
             case KeyEvent.KEYCODE_BUTTON_B: return letters ? SOUTH : EAST;
