@@ -733,7 +733,12 @@ void GxRenderer::copy_picture(const gx::CopyShape& s, const gx::Copy& c, uint32_
 void GxRenderer::copy_to_display(const gx::Copy& c) {
     const gx::CopyShape s(c);
     if (s.source_width <= 0 || s.source_height <= 0) return;
-    const VkExtent2D size = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}).extent;
+    const VkRect2D part = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height});
+    const VkExtent2D size = part.extent;
+    const CopyConstants k = copy_constants(s, c, false);
+    shown_memory_ = !options_.copy_filter && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] == 64;
+    shown_ = shown_memory_ ? part : VkRect2D{{0, 0}, size};
+    if (shown_memory_) return;
     if (!picture_.image || picture_.width != size.width || picture_.height != size.height) {
         end_pass();
         retire_framebuffer(picture_framebuffer_);

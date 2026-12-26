@@ -33,8 +33,13 @@ public:
     void draw(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options,
               bool wanted = true);
 
-    // What the last display copy made, for show(). No image before the first one.
-    Image& picture() { return picture_; }
+    // What the last display copy shows, for show(), until the next draw(): a copy that changes nothing is a part of the
+    // picture memory itself. No image before the first one.
+    struct Picture {
+        Image& image;
+        VkRect2D part;
+    };
+    Picture picture() { return {shown_memory_ ? color_ : picture_, shown_}; }
 
     // The bytes that the last copy to the texture `number` (gx::Copy::texture) has in the game's memory: rows of
     // gx::CopyShape::row_bytes without gaps. Waits for the graphics chip if it has not made them yet. Until the next draw().
@@ -92,6 +97,8 @@ private:
     VkFramebuffer framebuffer_ = VK_NULL_HANDLE, picture_framebuffer_ = VK_NULL_HANDLE;
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept
     VkRenderPass copy_pass_ = VK_NULL_HANDLE;
+    bool shown_memory_ = false;
+    VkRect2D shown_{};
     Clear clear_;
     std::array<float, 3> last_plane_{};  // where the last triangle had its depth
 

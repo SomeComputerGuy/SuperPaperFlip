@@ -196,7 +196,10 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
         } else {
             draw();
         }
-        if (last_loop && !out.empty()) gfx::dump_texture(renderer.picture(), (out + "/" + std::to_string(number) + ".png").c_str(), false, false);
+        if (last_loop && !out.empty()) {
+            const gfx::GxRenderer::Picture p = renderer.picture();
+            gfx::dump_texture(p.image, (out + "/" + std::to_string(number) + ".png").c_str(), false, false, &p.part);
+        }
         else gfx::flush();
         if (last_loop && renderer.waits() != waits) std::printf("frame %d: waited %llu times for the bytes of copies\n", number, static_cast<unsigned long long>(renderer.waits() - waits));
         waits = renderer.waits();
@@ -252,8 +255,8 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
     if (chip_frames.empty()) return;
     auto worst = [](const std::vector<double>& v) { return *std::max_element(v.begin(), v.end()); };
     const std::string name = file.substr(file.find_last_of('/') + 1);
-    std::printf("scene %s, %ux%u, slowest of %zu frames: chip %.2f ms, renderer %.2f ms, all threads %.2f ms, from frame to frame %.2f ms\n", name.c_str(), renderer.picture().width,
-                renderer.picture().height, chip_frames.size(), worst(chip_frames), worst(renderer_frames), worst(threads_frames), worst(whole_frames));
+    std::printf("scene %s, %ux%u, slowest of %zu frames: chip %.2f ms, renderer %.2f ms, all threads %.2f ms, from frame to frame %.2f ms\n", name.c_str(), renderer.picture().part.extent.width,
+                renderer.picture().part.extent.height, chip_frames.size(), worst(chip_frames), worst(renderer_frames), worst(threads_frames), worst(whole_frames));
 }
 
 }  // namespace

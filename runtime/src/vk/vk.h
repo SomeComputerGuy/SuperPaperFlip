@@ -127,7 +127,7 @@ void retire_image(const Image& old);  // destroyed once the GPU is done with it
 
 // The seam for the graphics layer: it hands over the frame's finished picture (and, if the game has
 // one, the picture for a second screen), then ends the frame with swap (vk_window.h).
-void show(Image& picture, bool second, bool srgb);
+void show(Image& picture, bool second, bool srgb, const VkRect2D* part = nullptr);  // `part` of it, else all
 
 void prof_cmd_begin();
 void prof_cmd_end();
@@ -178,6 +178,6 @@ void shader_compiler_init();
 bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log);
 
 // ---- debugging (vk_device.cpp)
-void dump_texture(Image& img, const char* name, bool async, bool srgbEncode);
+void dump_texture(Image& img, const char* name, bool async, bool srgbEncode, const VkRect2D* part = nullptr);
 
 }  // namespace gfx

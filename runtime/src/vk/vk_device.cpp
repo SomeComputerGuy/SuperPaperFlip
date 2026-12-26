@@ -2906,23 +2906,25 @@ void retire_image(const Image& old) {
 void set_game_step(int64_t ns) { g_game_step = ns; }
 bool game_shown() { return g_first_picture.shown(frames_finished()); }
 
-void show(Image& from, bool second, bool srgb) {
+void show(Image& from, bool second, bool srgb, const VkRect2D* part) {
     if (!from.image) return;
+    const VkRect2D all{{0, 0}, {from.width, from.height}}, &r = part ? *part : all;
     Screen& scr = second ? R.drc : R.tv;
     scr.srgb = srgb;
     const ProfName name(second ? "second picture" : "picture");
-    if (!scr.img.image || scr.img.width != from.width || scr.img.height != from.height || scr.img.format != from.format) {
+    if (!scr.img.image || scr.img.width != r.extent.width || scr.img.height != r.extent.height || scr.img.format != from.format) {
         if (scr.img.image) retire_image(scr.img);
         scr.img = Image{};
         scr.viewed = VK_NULL_HANDLE;
         constexpr VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, from.format, from.width, from.height, 1, 1, 1, usage, false, false, false)) return;
+        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, from.format, r.extent.width, r.extent.height, 1, 1, 1, usage, false, false, false)) return;
     }
     prepare(from, Use::COPY_SRC);
     prepare(scr.img, Use::COPY_DST);
     VkImageCopy c{};
     c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    c.extent = {from.width, from.height, 1};
+    c.srcOffset = {r.offset.x, r.offset.y, 0};
+    c.extent = {r.extent.width, r.extent.height, 1};
     vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
 }
@@ -2976,9 +2978,9 @@ static float half_to_float(uint16_t h) {
 }
 
 
-void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
+void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, const VkRect2D* part) {
     if (!src.image) return;
-    uint32_t w = src.width, h = src.height;
+    uint32_t w = part ? part->extent.width : src.width, h = part ? part->extent.height : src.height;
     VkFormat f = src.format;
     bool depth = (src.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
     uint32_t layers = depth ? std::max(src.layers, 1u) : 1;  // depth: all array slices side by side
@@ -3009,6 +3011,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
         c.bufferOffset = (VkDeviceSize)z * w * h * bpp;
         c.imageSubresource = {depth ? (VkImageAspectFlags)VK_IMAGE_ASPECT_DEPTH_BIT : (VkImageAspectFlags)VK_IMAGE_ASPECT_COLOR_BIT,
                               0, z, 1};
+        if (part) c.imageOffset = {part->offset.x, part->offset.y, 0};
         c.imageExtent = {w, h, 1};
         regions.push_back(c);
     }
