@@ -23,6 +23,7 @@ final class Native {
     static native void setSurface(Surface surface);
     static native void setPaused(boolean on);
     static native void stop();
+    static native String reportInfo();
 
     static native void setPad(int buttons, float lx, float ly, float rx, float ry);
     static native void setTouchButtons(int held);

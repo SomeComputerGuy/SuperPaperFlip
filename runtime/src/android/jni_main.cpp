@@ -23,6 +23,7 @@
 #include "../vk/vk_window.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
+int run_place(char* buf, int cap);  // main.cpp
 
 namespace {
 
@@ -117,6 +118,15 @@ JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
 JNI_FN(void, stop)(JNIEnv*, jclass) {
     if (g_started) g_game->stop();
     log_flush();
+}
+
+// the game log's head: the GPU, how long the game has run, and what a crash log says of the app
+JNI_FN(jstring, reportInfo)(JNIEnv* env, jclass) {
+    char place[64];
+    place[run_place(place, sizeof place)] = 0;
+    const bool gpu = *gfx::gpu_name();
+    return env->NewStringUTF((std::string("  GPU ") + (gpu ? gfx::gpu_name() : "(renderer not started)") + ", driver " + (gpu ? gfx::driver_info() : "-") +
+                              "\n  " + place + "\n" + crash_info::text()).c_str());
 }
 
 // ---- what the player does; the tables of input/layout.h say what it means
