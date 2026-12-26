@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The pages before the game as a picture that moves: the game's title sky and hills, its logo, its whole cast walking by
-// below, the Pure Hearts that rise beside the logo, others who look in from the sides, and Count Bleck who flies across. Only where everything is; computers and Android draw it each their way.
+// below, the Pure Hearts that rise beside the logo, others who look in from the sides, and Count Bleck who flies across and leaves little hearts behind. Only where everything is; computers and Android draw it each their way.
 #pragma once
 #include <deque>
 #include <memory>

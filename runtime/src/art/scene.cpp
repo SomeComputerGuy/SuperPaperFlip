@@ -17,6 +17,9 @@ constexpr float kHillsTall = 290 / 480.0f, kHillsWide = 344 / 480.0f, kCloudsTal
 
 constexpr float kPass = 14, kFirstPass = 6, kAcross = 4.2f, kFlyLow = 0.3f, kFlyHigh = 0.65f, kSlope = 0.12f, kFlyBob = 10, kFlyLean = 8;
 
+// the little hearts that Count Bleck loses on his way: one after each kShed seconds, each there for kFloat
+constexpr float kShed = 0.11f, kFloat = 5, kLittle = 30, kLittleMore = 22, kThrown = 55, kSink = 42, kSway = 16;
+
 constexpr float kHeart = 120, kHeartShare = 0.34f, kHeartSpeed = 65, kHeartsApart = 1.5f, kEdge = 6, kClear = 16, kLogoGap = 25, kStep = 4;
 
 float stop_at(int n) { return kFirstStop + (float)n * kStopEvery; }
@@ -183,10 +186,27 @@ void Scene::flight(std::vector<Sprite>& out) const {
     const int n = (int)std::floor((now_ - kFirstPass) / kPass);
     const float into = now_ - kFirstPass - (float)n * kPass;
     const auto who = studio_->flyer();
-    if (n < 0 || into >= kAcross || !who) return;
+    if (n < 0 || into >= kAcross + kFloat || !who) return;
     const auto some = [&](float by) { return std::fmod((float)(n % 1000) * by + 0.5f, 1.0f); };
-    const float wide = who->wide * k_, tall = who->tall * k_, way = n % 2 ? -1.0f : 1.0f, x = w_ / 2 + way * (w_ + wide) * (into / kAcross - 0.5f);
-    const float y = card_top_ * (kFlyLow + (kFlyHigh - kFlyLow) * some(0.618034f)) + kSlope * (2 * some(0.381966f) - 1) * (x - w_ / 2) + kFlyBob * k_ * std::sin(into * 2 * kPi / 1.2f);
+    const float wide = who->wide * k_, tall = who->tall * k_, way = n % 2 ? -1.0f : 1.0f;
+    const float height = card_top_ * (kFlyLow + (kFlyHigh - kFlyLow) * some(0.618034f)), slope = kSlope * (2 * some(0.381966f) - 1);
+    const auto place = [&](float t) {
+        const float x = way * (w_ + wide) * (t / kAcross - 0.5f);
+        return std::pair{w_ / 2 + x, height + slope * x + kFlyBob * k_ * std::sin(t * 2 * kPi / 1.2f)};
+    };
+    for (int i = std::max(0, (int)std::ceil((into - kFloat) / kShed)); (float)i * kShed < std::min(into, kAcross); i++) {
+        const Picture& p = backdrop_->hearts[(size_t)i % backdrop_->hearts.size()];
+        if (!p.w) continue;
+        const auto any = [&](float by) { return std::fmod((float)(n % 100 * 41 + i) * by, 1.0f); };
+        const float age = into - (float)i * kShed, flung = 1 - std::exp(-2.5f * age), turn = 2 * kPi * any(0.7548777f);
+        const auto [from_x, from_y] = place((float)i * kShed);
+        const float x = from_x + k_ * (kThrown * std::cos(turn) * flung + kSway * flung * std::sin(age * (1.6f + any(0.4142136f)) + turn));
+        const float y = from_y + k_ * (tall / k_ * 0.2f + kThrown * std::sin(turn) * flung + kSink * age);
+        const float grown = std::min(1.0f, age / 0.25f), size = k_ * (kLittle + kLittleMore * any(0.5698403f)) * grown * (2 - grown);
+        out.push_back({&p, x, y, size, size, 16 * std::sin(age * 2.1f + turn), std::min(1.0f, (kFloat - age) / 1.5f)});
+    }
+    if (into >= kAcross) return;
+    const auto [x, y] = place(into);
     out.push_back({&who->walk.at(into * kFps), x, y, wide, tall, way * kFlyLean});
 }
 
