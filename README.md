@@ -19,6 +19,21 @@ SuperPaperFlip is an unofficial fan project. It is not affiliated with, endorsed
 
 This repository contains no game code and no game assets. You need a copy of the game that you own and dumped yourself from your own disc. We do not condone piracy and will not help anyone obtain the game.
 
+## Thanks
+
+SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeComputerGuy/paintsplash) (MPL-2.0), which builds on these projects. Thank you!
+
+- [ZeldaWWHDRecomp](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp) (MPL-2.0): the recompiler, the runtime and the renderer started from this project
+- [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid) (MPL-2.0): the Android port
+- [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): several renderer and GPU driver fixes
+- [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu
+- [Mesa](https://www.mesa3d.org/) (MIT): the Turnip driver for Android, built by `tools/android/build-turnip.sh` with the patches in `tools/android/turnip/patches`
+- Libraries: [Zstandard](https://github.com/facebook/zstd), glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils, LLVM, SDL, stb_truetype and MoltenVK
+
+The program shows the full license texts under **About and licenses**.
+
 ## License
 
 [Mozilla Public License 2.0](LICENSE)
+
+How to build it: [docs/BUILD.md](docs/BUILD.md)

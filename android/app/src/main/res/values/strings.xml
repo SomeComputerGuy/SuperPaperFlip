@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English, the app's source texts: the same texts in the same order as the translations (res/values-de, ...).
+     The desktop programs read them too; their own texts are in runtime/src/ui/res. Corrections are welcome. -->
+<resources>
+    <string name="app_name">SuperPaperFlip</string>
+    <string name="opt_cancel">Cancel</string>
+    <string name="opt_on">ON</string>
+    <string name="opt_off">OFF</string>
+    <string name="opt_quit">Quit</string>
+    <string name="compile_running">Preparing the game code...</string>
+    <string name="compile_info">This gets the game ready for your device. It can take several minutes, and some app updates need it again.\n\nFeel free to use other apps while it runs. If it gets interrupted, it picks up where it left off.</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
+    <string name="compile_failed">Preparing the game code failed: %1$s</string>
+    <string name="menu_about">About and licenses</string>
+    <string name="compile_continue">Continue</string>
+    <string name="compile_stopping">Stopping...</string>
+    <string name="compile_cancelled">Preparing the game code was stopped.</string>
+    <string name="compile_stop_title">Stop preparing the game code?</string>
+    <string name="compile_stop_text">Next time, it continues where it stopped.</string>
+    <string name="work_keep_going">Keep going</string>
+    <string name="work_stop">Stop</string>
+    <string name="opt_ok">OK</string>
+    <string name="crash_title">The game closed unexpectedly</string>
+    <string name="crash_text_report">A crash log was saved: share it or report it on GitHub.</string>
+    <string name="crash_share">Share crash log</string>
+    <string name="crash_github">Report on GitHub</string>
+    <string name="crash_subject">SuperPaperFlip crash log</string>
+    <string name="no_game_support">SuperPaperFlip can\'t play the game yet. This early version only shows this page.</string>
+</resources>

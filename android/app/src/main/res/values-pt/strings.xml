@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_cancel">Cancelar</string>
+    <string name="opt_on">LIGADO</string>
+    <string name="opt_off">DESLIGADO</string>
+    <string name="opt_quit">Sair</string>
+    <string name="compile_running">A preparar o código do jogo...</string>
+    <string name="compile_info">O jogo está a ser preparado para o teu dispositivo. Pode demorar vários minutos, e algumas atualizações da aplicação obrigam a repetir.\n\nEntretanto, podes usar outras aplicações. Se for interrompido, continua onde ficou.</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
+    <string name="compile_failed">A preparação do código do jogo falhou: %1$s</string>
+    <string name="menu_about">Acerca e licenças</string>
+    <string name="compile_continue">Continuar</string>
+    <string name="compile_stopping">A parar...</string>
+    <string name="compile_cancelled">A preparação do código do jogo foi parada.</string>
+    <string name="compile_stop_title">Parar a preparação do código do jogo?</string>
+    <string name="compile_stop_text">Da próxima vez, continua onde parou.</string>
+    <string name="work_keep_going">Continuar</string>
+    <string name="work_stop">Parar</string>
+    <string name="opt_ok">OK</string>
+    <string name="crash_title">O jogo fechou inesperadamente</string>
+    <string name="crash_text_report">Foi guardado um registo de falha: partilhe-o ou relate a falha no GitHub.</string>
+    <string name="crash_share">Partilhar registo</string>
+    <string name="crash_github">Relatar no GitHub</string>
+    <string name="crash_subject">Registo de falha SuperPaperFlip</string>
+    <string name="no_game_support">O SuperPaperFlip ainda não consegue executar o jogo. Esta versão inicial mostra apenas esta página.</string>
+</resources>

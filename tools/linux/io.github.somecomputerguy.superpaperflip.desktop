@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SuperPaperFlip
+Exec=superpaperflip %f
+Icon=io.github.somecomputerguy.superpaperflip
+Categories=Game;AdventureGame;
+StartupWMClass=io.github.somecomputerguy.superpaperflip
+Terminal=false

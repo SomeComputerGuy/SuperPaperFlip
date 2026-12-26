@@ -1,0 +1,28 @@
+// The seam between the app and the game: where the parts that know the console come in.
+#pragma once
+#include <memory>
+#include <string>
+
+#include "recomp/compile.h"
+
+namespace game {
+
+struct Game {
+    virtual ~Game() = default;
+    // the program loader: fills in the program for the recompiler (recomp/program.h)
+    virtual const recomp::Source& source() const = 0;
+    // the system layer: starts the game's first thread, and holds the game when the app ends (a save being
+    // written is finished first). Its pictures reach the windows through the graphics layer: gfx::show and
+    // gfx::swap (vk/vk.h, vk/vk_window.h).
+    virtual void start() = 0;
+    virtual void stop() = 0;
+};
+
+// The disc reader: opens the player's copy of the game. nullptr: it can't be played, and `why` is
+// the name of the text that tells the player (android/app/src/main/res/values/strings.xml).
+std::unique_ptr<Game> open(const std::string& path, std::string& why);
+
+// loads the prepared code (config::code_dir), starts the renderer and then the game
+void boot(Game& game);
+
+}  // namespace game

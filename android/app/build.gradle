@@ -1,0 +1,179 @@
+plugins {
+    id 'com.android.application'
+}
+
+def appAbi = project.findProperty('superpaperflipAbi') ?: 'arm64-v8a'
+if (!(appAbi in ['arm64-v8a', 'x86_64'])) throw new GradleException("superpaperflipAbi must be arm64-v8a or x86_64, not ${appAbi}")
+def arm64 = appAbi == 'arm64-v8a'
+def publicRelease = project.hasProperty('superpaperflipPublicRelease') ? project.property('superpaperflipPublicRelease').toString().toBoolean() : false
+def turnipAssets = layout.buildDirectory.dir('generated/turnip').get().asFile
+def turnipExplicit = project.findProperty('superpaperflipTurnip')?.toString()
+def turnipZip = !arm64 || turnipExplicit == 'none' ? null
+        : turnipExplicit ? file(turnipExplicit)
+        : new File((project.findProperty('superpaperflipTurnipDir') ?: System.getenv('TURNIP_OUT') ?: "${System.getProperty('user.home')}/.cache/superpaperflip-turnip/out") as String, 'turnip_superpaperflip.zip')
+def bundledTurnip = turnipZip != null && turnipZip.isFile()
+if (arm64 && turnipExplicit != null && turnipExplicit != 'none' && !turnipZip.isFile())
+    throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
+if (arm64 && turnipExplicit == null && project.hasProperty('superpaperflipTurnipDir') && !bundledTurnip)
+    throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
+if (arm64 && publicRelease && !bundledTurnip)
+    throw new GradleException("a public release needs the bundled Turnip driver: build it with tools/android/build-turnip.sh (none at ${turnipZip ?: 'none'})")
+
+tasks.register('checkJniNames', Exec) {
+    commandLine 'python3', new File(rootProject.projectDir, '../tools/check_jni_names.py').path, new File(rootProject.projectDir, '..').path
+}
+tasks.named('preBuild') { dependsOn tasks.named('checkJniNames') }
+
+android {
+    namespace = 'io.github.somecomputerguy.superpaperflip'
+    buildFeatures {
+        buildConfig = true
+    }
+    // translations (res/values-xx) may cover only part of the texts: the rest shows in English
+    lint {
+        disable 'MissingTranslation'
+    }
+    compileSdk = 37
+    compileSdkMinor = 2
+    buildToolsVersion = '37.0.0'
+    ndkVersion = project.findProperty('superpaperflipNdkVersion') ?: '30.0.16248370'
+
+    defaultConfig {
+        applicationId 'io.github.somecomputerguy.superpaperflip'
+        minSdk 30          // Vulkan 1.1, AAudio, 39-bit+ address space handling
+        targetSdk = 37
+        // -PsuperpaperflipVersionCode / -PsuperpaperflipVersionName for a release; raise the code with every APK you share
+        versionCode((project.findProperty('superpaperflipVersionCode') ?: '25') as int)
+        versionName project.findProperty('superpaperflipVersionName') ?: '0.0.1'
+        ndk {
+            abiFilters appAbi
+        }
+        buildConfigField 'boolean', 'PUBLIC_RELEASE', publicRelease.toString()
+        externalNativeBuild {
+            cmake {
+                targets 'superpaperflip'
+                if (arm64) targets 'main_hook', 'hook_impl'  // libadrenotools' hooks (custom GPU drivers)
+                arguments '-DANDROID_STL=c++_static'
+                if (bundledTurnip) arguments '-DSUPERPAPERFLIP_BUNDLED_TURNIP=ON'
+                if (project.hasProperty('superpaperflipLlvmDir')) arguments "-DSUPERPAPERFLIP_LLVM_DIR=${project.property('superpaperflipLlvmDir')}"
+                if (project.hasProperty('superpaperflipVersionName')) arguments "-DSUPERPAPERFLIP_VERSION=${project.property('superpaperflipVersionName')}"
+            }
+        }
+    }
+
+    // A release key for APKs you share: android/keystore.properties
+    // with storeFile, storePassword, keyAlias, keyPassword. Never commit it or the key; keep both backed
+    // up (an app signed with another key can't update it).
+    def keystoreProps = rootProject.file('keystore.properties')
+    def signingValue = { String env, String property ->
+        [providers.environmentVariable(env).orNull, providers.gradleProperty(property).orNull].find { it }
+    }
+    def envKeystore = signingValue('SUPERPAPERFLIP_KEYSTORE', 'superpaperflipKeystore')
+    signingConfigs {
+        if (envKeystore != null) {
+            release {
+                def storePass = signingValue('SUPERPAPERFLIP_KEYSTORE_PASSWORD', 'superpaperflipKeystorePassword')
+                def alias = signingValue('SUPERPAPERFLIP_KEY_ALIAS', 'superpaperflipKeyAlias')
+                if (storePass == null || alias == null)
+                    throw new GradleException('Release signing needs the keystore password and key alias too')
+                storeFile file(envKeystore)
+                storePassword storePass
+                keyAlias alias
+                keyPassword signingValue('SUPERPAPERFLIP_KEY_PASSWORD', 'superpaperflipKeyPassword') ?: storePass
+            }
+        } else if (keystoreProps.exists()) {
+            release {
+                def p = new Properties()
+                keystoreProps.withInputStream { p.load(it) }
+                if (!p.getProperty('storeFile') || !p.getProperty('storePassword') || !p.getProperty('keyAlias'))
+                    throw new GradleException('keystore.properties needs storeFile, storePassword and keyAlias')
+                storeFile file(p.getProperty('storeFile'))
+                storePassword p.getProperty('storePassword')
+                keyAlias p.getProperty('keyAlias')
+                keyPassword p.getProperty('keyPassword') ?: p.getProperty('storePassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig = signingConfigs.findByName('release')
+            externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release' } }
+        }
+        debug {
+            // the runtime is unusably slow at -O0; keep debug info but optimize
+            externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=RelWithDebInfo' } }
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [turnipAssets]
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('../../CMakeLists.txt')
+            version = '4.4.5'
+            buildStagingDirectory file((project.findProperty('superpaperflipBuildStagingDir') ?: file('../../build/android-cxx').path) as String)
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_24
+        targetCompatibility = JavaVersion.VERSION_24
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false   // stored uncompressed and mapped directly from the APK
+        }
+    }
+}
+
+def copyBundledTurnip = tasks.register('copyBundledTurnip', Sync) {
+    if (bundledTurnip) {
+        from(turnipZip) { rename { 'bundled.zip' }; into 'gpu_drivers' }
+        inputs.file(turnipZip)
+        doFirst {
+            def zip = new java.util.zip.ZipFile(turnipZip)
+            try {
+                def names = zip.entries().collect { it.name }
+                if (!names.containsAll(['meta.json', 'libvulkan_freedreno.so', 'LICENSE']) || names.size() != 3)
+                    throw new GradleException("bundled Turnip package ${turnipZip} lacks meta.json, libvulkan_freedreno.so or LICENSE, or has extra entries")
+                def meta = new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('meta.json')))
+                def pin = new groovy.json.JsonSlurper().parse(file('gpu_driver/pin.json'))
+                if (meta.schemaVersion != 1)
+                    throw new GradleException("bundled Turnip package ${turnipZip} has meta.schemaVersion ${meta.schemaVersion}, not 1")
+                if (meta.libraryName != pin.libraryName)
+                    throw new GradleException("bundled Turnip package ${turnipZip} names ${meta.libraryName}, expected ${pin.libraryName}")
+                if (meta.name != pin.name || meta.packageVersion != pin.packageVersion || meta.minApi != pin.minApi || meta.driverVersion == null || !meta.driverVersion.startsWith(pin.driverVersionPrefix))
+                    throw new GradleException("bundled Turnip package ${turnipZip} does not match gpu_driver/pin.json; rebuild it with tools/android/build-turnip.sh")
+                def bytes = zip.getInputStream(zip.getEntry('libvulkan_freedreno.so')).bytes
+                if (bytes.length < 20 || bytes[0] != 0x7f || bytes[1] != 'E' || bytes[2] != 'L' || bytes[3] != 'F' || bytes[4] != 2 || bytes[5] != 1 || bytes[6] != 1 || bytes[16] != 3 || bytes[17] != 0 || (bytes[18] & 0xff) != 183 || bytes[19] != 0)
+                    throw new GradleException("bundled Turnip library in ${turnipZip} is not an ELF64 little-endian AArch64 shared object")
+                def sha = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+                if (sha != pin.sha256So)
+                    throw new GradleException("bundled Turnip library sha256 ${sha} does not match gpu_driver/pin.json; rebuild it with tools/android/build-turnip.sh and update the pin")
+                logger.lifecycle("Bundled Turnip GPU driver: ${meta.name} ${meta.driverVersion} from ${turnipZip}")
+            } finally {
+                zip.close()
+            }
+        }
+    } else {
+        logger.lifecycle('No bundled Turnip GPU driver (tools/android/build-turnip.sh builds one)')
+        delete new File(turnipAssets, 'gpu_drivers/bundled.zip')
+    }
+    into turnipAssets
+    inputs.file(file('gpu_driver/pin.json'))
+    inputs.property('turnip', turnipZip != null && turnipZip.isFile() ? turnipZip.path : '')
+}
+preBuild.dependsOn copyBundledTurnip
+
+def debugSuffix = providers.gradleProperty('superpaperflipDebugSuffix').getOrElse('')
+if (!debugSuffix.isEmpty()) {
+    if (!(debugSuffix ==~ /\.[a-z][a-z0-9_]*/)) throw new GradleException('superpaperflipDebugSuffix must look like .labtest')
+    android.buildTypes.debug.applicationIdSuffix = debugSuffix
+}

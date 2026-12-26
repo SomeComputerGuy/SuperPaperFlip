@@ -1,10 +1,16 @@
 # game files, never in this repository
+/game/
 *.rvz
 *.wbfs
 *.wia
 *.iso
 *.gcz
 *.ciso
+*.nfs
+*.wua
+*.wud
+*.wux
+*.wad
 *.dol
 *.rel
 *.tpl
@@ -15,14 +21,30 @@
 # keys, drivers and other files of the user's own
 *.jks
 *.keystore
+*.key
 keystore.properties
 *.dll
 *.so
 
 # builds
 build/
+out/
 .gradle/
 .cxx/
 local.properties
 *.apk
+compile_commands.json
+.cache/
+__pycache__/
+.DS_Store
+
+# logs, dumps and test output, which may hold game text or pictures
 *.log
+*.tsv
+/ref/
+/save/
+captures/
+frame_*.png
+draw_*.png
+shaders/
+!runtime/shaders/

@@ -1,0 +1,155 @@
+cmake_minimum_required(VERSION 3.20)
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "oldest macOS")
+endif()
+project(superpaperflip C CXX ASM)
+if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+  message(FATAL_ERROR "The recompiled game requires Clang (musttail support); select clang/clang++")
+endif()
+
+# no paths of the build machine in the binaries (__FILE__ in checks, debug info, the ops.c bitcode):
+# file names are relative to the repository
+add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=" "-ffile-prefix-map=${CMAKE_BINARY_DIR}/=build/")
+# Linux and Android on arm64: plain char is unsigned in that ABI, but signed on x86-64 and Apple
+# arm64, where the runtime was written and tested (original project 2a54901)
+if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+  add_compile_options(-fsigned-char)
+elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
+  add_compile_options(-fno-strict-float-cast-overflow)
+endif()
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
+
+# ---- vendored zstd 1.6.0 (BSD): Cemu .wua archives (runtime/src/disc/wua.cpp)
+set(ZSTD_DIR ${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/lib)
+file(GLOB ZSTD_SOURCES CONFIGURE_DEPENDS ${ZSTD_DIR}/common/*.c ${ZSTD_DIR}/decompress/*.c)
+add_library(zstd_dec STATIC ${ZSTD_SOURCES})
+target_include_directories(zstd_dec PUBLIC ${ZSTD_DIR})
+target_compile_definitions(zstd_dec PRIVATE ZSTD_DISABLE_ASM ZSTD_LEGACY_SUPPORT=0)
+target_compile_options(zstd_dec PRIVATE -w -O2)
+
+set(SUPERPAPERFLIP_VERSION "" CACHE STRING "release version shown in reports and logs (default: from git describe)")
+set(SUPERPAPERFLIP_COMMIT "" CACHE STRING "commit reported by the build (default: from git, -dirty with local changes)")
+set(SUPERPAPERFLIP_BUILD_INFO ${CMAKE_BINARY_DIR}/generated/build_info.cpp)
+add_custom_target(superpaperflip_build_info
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${SUPERPAPERFLIP_BUILD_INFO} "-DVERSION=${SUPERPAPERFLIP_VERSION}" "-DCOMMIT=${SUPERPAPERFLIP_COMMIT}"
+          -P ${CMAKE_SOURCE_DIR}/cmake/BuildInfo.cmake
+  BYPRODUCTS ${SUPERPAPERFLIP_BUILD_INFO}
+  COMMENT "Build info (version, commit)" VERBATIM)
+
+# ---- runtime sources shared by both platforms
+file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c runtime/src/disc/*.cpp)
+list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "audio_(out_(aaudio|sdl)|queue)\\.cpp$")
+set(SYMBOL_PREFIX)
+if(WIN32)
+  list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/platform\\.cpp$")
+  set(RODATA_SECTION ".rdata,\"dr\"")
+else()
+  list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/platform_windows\\.cpp$")
+  set(RODATA_SECTION .rodata)
+endif()
+if(APPLE)
+  set(RODATA_SECTION __TEXT,__const)
+  set(SYMBOL_PREFIX _)
+endif()
+list(APPEND RUNTIME_SOURCES ${SUPERPAPERFLIP_BUILD_INFO})
+
+if(ANDROID)
+  include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
+  FetchContent_Declare(adrenotools GIT_REPOSITORY https://github.com/bylaws/libadrenotools.git
+                       GIT_TAG 8fae8ce254dfc1344527e05301e43f37dea2df80 GIT_SUBMODULES_RECURSE TRUE
+                       PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/cmake/patch_adrenotools.cmake)
+  if(NOT CMAKE_ANDROID_ARCH_ABI)
+    set(CMAKE_ANDROID_ARCH_ABI ${ANDROID_ABI})  # libadrenotools checks it
+  endif()
+  FetchContent_MakeAvailable(glslang vma volk)
+  if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+    FetchContent_MakeAvailable(adrenotools)
+    set(ADRENOTOOLS adrenotools)
+  endif()
+  include(cmake/archives.cmake NO_POLICY_SCOPE)
+
+  file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
+  file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS runtime/src/android/*.cpp)
+
+  # the runtime's own shaders (runtime/shaders), compiled to SPIR-V here with the NDK's glslc: the
+  # sources include the words as numbers ("<name>.inc"), so no shader is compiled at start
+  file(GLOB GLSLC_DIRS LIST_DIRECTORIES true "${ANDROID_NDK}/shader-tools/*")
+  find_program(GLSLC glslc HINTS ${GLSLC_DIRS} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+  include(cmake/own_shaders.cmake)
+
+  add_library(superpaperflip SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${VK_SOURCES} ${ANDROID_SOURCES}
+                          ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
+                          runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
+  add_dependencies(superpaperflip superpaperflip_build_info)
+  target_include_directories(superpaperflip PRIVATE runtime/include runtime/src ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
+                                          ${volk_SOURCE_DIR} ${CMAKE_BINARY_DIR}/shaders)
+  # no Vulkan prototypes: every vk* call goes through volk's function pointers
+  target_compile_definitions(superpaperflip PRIVATE VK_NO_PROTOTYPES VK_USE_PLATFORM_ANDROID_KHR VMA_STATIC_VULKAN_FUNCTIONS=0
+                                      VMA_DYNAMIC_VULKAN_FUNCTIONS=1 VMA_VULKAN_VERSION=1001000)  # Vulkan 1.1 entry points only
+  target_compile_options(superpaperflip PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-private-field
+                                      -Wno-nullability-completeness -Wno-mismatched-tags -ffp-contract=off)
+  # 16 KiB page devices (Android 15+); -Bsymbolic: calls between the recompiled functions bind
+  # directly instead of through the PLT (their names stay exported for backtraces)
+  target_link_options(superpaperflip PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
+  target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV
+                                     ${ADRENOTOOLS} archive_static android jnigraphics nativewindow log aaudio z dl)
+  target_include_directories(superpaperflip PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
+  if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+    add_dependencies(superpaperflip main_hook hook_impl)
+    foreach(t main_hook hook_impl)
+      target_link_options(${t} PRIVATE "-Wl,-z,max-page-size=16384")
+    endforeach()
+  endif()
+
+  add_custom_command(TARGET superpaperflip POST_BUILD COMMAND bash ${CMAKE_SOURCE_DIR}/tools/android/audit_page_size.sh $<TARGET_FILE:superpaperflip> VERBATIM)
+  if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+    add_custom_command(TARGET superpaperflip POST_BUILD COMMAND bash ${CMAKE_SOURCE_DIR}/tools/android/audit_page_size.sh $<TARGET_FILE:main_hook> $<TARGET_FILE:hook_impl> VERBATIM)
+  endif()
+
+  # ---- the licenses of everything in the APK, shown in the app (About and licenses)
+  if(ADRENOTOOLS)
+    set(ADRENOTOOLS_LICENSE "libadrenotools|BSD-2-Clause|${adrenotools_SOURCE_DIR}/LICENSE")
+    set(LINKERNSBYPASS_LICENSE "linkernsbypass (part of libadrenotools)|BSD-2-Clause|${adrenotools_SOURCE_DIR}/lib/linkernsbypass/LICENSE")
+  endif()
+  set(LIC_PARTS
+    "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
+    "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
+    "Zstandard (zstd: .wua archives)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
+    "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
+    "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
+    "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
+    ${ADRENOTOOLS_LICENSE}
+    "libarchive (archives: zip, RAR, 7z)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
+    "liblzma from XZ Utils (7z archives)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD"
+    ${LINKERNSBYPASS_LICENSE})
+  if(SUPERPAPERFLIP_BUNDLED_TURNIP)
+    list(APPEND LIC_PARTS "Mesa Turnip (the bundled GPU driver)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/mesa-turnip/LICENSE")
+  endif()
+  if(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
+    set(SUPERPAPERFLIP_RECOMP_TARGET x86_64)
+    set(LLVM_BUILD llvm-x86_64)
+  else()
+    set(SUPERPAPERFLIP_RECOMP_TARGET aarch64)
+    set(LLVM_BUILD llvm)
+  endif()
+  set(SUPERPAPERFLIP_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/${LLVM_BUILD}/install CACHE PATH "LLVM built for Android (tools/android/build-llvm.sh)")
+  if(NOT EXISTS ${SUPERPAPERFLIP_LLVM_DIR}/lib/cmake/llvm/LLVMConfig.cmake)
+    message(FATAL_ERROR "no LLVM in ${SUPERPAPERFLIP_LLVM_DIR} (tools/android/build-llvm.sh)")
+  endif()
+  include(cmake/device_recomp.cmake)
+
+  include(cmake/licenses.cmake)
+
+elseif(WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  include(cmake/desktop.cmake NO_POLICY_SCOPE)
+
+else()
+  message(FATAL_ERROR "supported targets: Android, Linux, macOS and Windows (Vulkan); see README.md")
+endif()
+target_link_libraries(superpaperflip PRIVATE zstd_dec)

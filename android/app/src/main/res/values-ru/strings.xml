@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_cancel">Отмена</string>
+    <string name="opt_on">ВКЛ</string>
+    <string name="opt_off">ВЫКЛ</string>
+    <string name="opt_quit">Выход</string>
+    <string name="compile_running">Подготовка кода игры...</string>
+    <string name="compile_info">Игра готовится к запуску на вашем устройстве. Это может занять несколько минут, а после некоторых обновлений приложения потребуется снова.\n\nПока можно пользоваться другими приложениями. Если подготовка прервётся, она продолжится с того же места.</string>
+    <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
+    <string name="compile_failed">Не удалось подготовить код игры: %1$s</string>
+    <string name="menu_about">О программе и лицензии</string>
+    <string name="compile_continue">Продолжить</string>
+    <string name="compile_stopping">Остановка...</string>
+    <string name="compile_cancelled">Подготовка кода игры остановлена.</string>
+    <string name="compile_stop_title">Остановить подготовку кода игры?</string>
+    <string name="compile_stop_text">В следующий раз она продолжится с того места, где остановилась.</string>
+    <string name="work_keep_going">Продолжить</string>
+    <string name="work_stop">Остановить</string>
+    <string name="opt_ok">ОК</string>
+    <string name="crash_title">Игра неожиданно закрылась</string>
+    <string name="crash_text_report">Журнал сбоя сохранён: поделитесь им или сообщите о сбое на GitHub.</string>
+    <string name="crash_share">Отправить журнал</string>
+    <string name="crash_github">Сообщить на GitHub</string>
+    <string name="crash_subject">Журнал сбоя SuperPaperFlip</string>
+    <string name="no_game_support">SuperPaperFlip пока не может запустить игру. Эта ранняя версия показывает только эту страницу.</string>
+</resources>

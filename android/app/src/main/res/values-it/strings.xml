@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_cancel">Annulla</string>
+    <string name="opt_on">SÌ</string>
+    <string name="opt_off">NO</string>
+    <string name="opt_quit">Esci</string>
+    <string name="compile_running">Preparazione del codice del gioco...</string>
+    <string name="compile_info">Il gioco viene preparato per il tuo dispositivo. Può richiedere diversi minuti, e alcuni aggiornamenti dell\'app lo richiedono di nuovo.\n\nNel frattempo puoi usare altre app. In caso di interruzione, riprende da dove era arrivato.</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
+    <string name="compile_failed">Preparazione del codice del gioco non riuscita: %1$s</string>
+    <string name="menu_about">Informazioni e licenze</string>
+    <string name="compile_continue">Continua</string>
+    <string name="compile_stopping">Interruzione...</string>
+    <string name="compile_cancelled">La preparazione del codice del gioco è stata interrotta.</string>
+    <string name="compile_stop_title">Interrompere la preparazione del codice del gioco?</string>
+    <string name="compile_stop_text">La prossima volta riprenderà da dove si è interrotta.</string>
+    <string name="work_keep_going">Continua</string>
+    <string name="work_stop">Interrompi</string>
+    <string name="opt_ok">OK</string>
+    <string name="crash_title">Il gioco si è chiuso inaspettatamente</string>
+    <string name="crash_text_report">È stato salvato un registro dell\'arresto anomalo: condividilo o segnala il problema su GitHub.</string>
+    <string name="crash_share">Condividi registro</string>
+    <string name="crash_github">Segnala su GitHub</string>
+    <string name="crash_subject">Registro dell\'arresto di SuperPaperFlip</string>
+    <string name="no_game_support">SuperPaperFlip non può ancora avviare il gioco. Questa versione iniziale mostra solo questa pagina.</string>
+</resources>

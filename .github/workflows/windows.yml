@@ -1,0 +1,132 @@
+name: windows
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: windows (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-2025
+            shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
+          - arch: aarch64
+            runner: windows-11-arm
+            shell: C:\msys64\usr\bin\env.exe PROCESSOR_ARCHITECTURE=ARM64 /usr/bin/bash -leo pipefail {0}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    env:
+      MSYS2_PATH_TYPE: inherit
+      MSYSTEM: MINGW64
+      CHERE_INVOKING: 1
+      WINDOWS_ARCH: ${{ matrix.arch }}
+      VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
+    steps:
+      - name: Line ends as in the repository
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Folders
+        shell: pwsh
+        run: |
+          $root = $env:GITHUB_WORKSPACE.Replace('\', '/')
+          $glslc = "$root/build/glslc-windows/glslc.exe"
+          if ($env:WINDOWS_ARCH -eq 'x86_64') { $glslc = "$env:ANDROID_NDK_LATEST_HOME/shader-tools/windows-x86_64/glslc.exe".Replace('\', '/') }
+          "ROOT=$root", "LLVM_MINGW=$root/build/llvm-mingw", "GLSLC=$glslc" >> $env:GITHUB_ENV
+          "$env:GITHUB_WORKSPACE\build\llvm-mingw\bin" >> $env:GITHUB_PATH
+
+      - name: Tools
+        run: pacman -Sy --noconfirm --needed make diffutils unzip ${{ matrix.arch == 'x86_64' && 'python' || '' }}
+
+      - name: ImageMagick (aarch64)
+        if: matrix.arch == 'aarch64'
+        shell: pwsh
+        run: |
+          ./tools/windows/get-arm-tools.ps1 C:\arm-tools
+          'C:\arm-tools\magick' >> $env:GITHUB_PATH
+
+      - name: Compiler
+        run: sh tools/windows/get-tools.sh build/llvm-mingw
+
+      - id: llvm
+        uses: actions/cache@v6
+        with:
+          path: build/llvm-windows/install
+          key: windows-llvm-v1-${{ matrix.arch }}-${{ hashFiles('tools/windows/build-llvm.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
+
+      - name: LLVM
+        if: steps.llvm.outputs.cache-hit != 'true'
+        run: sh tools/windows/build-llvm.sh
+
+      - id: glslc
+        if: matrix.arch == 'aarch64'
+        uses: actions/cache@v6
+        with:
+          path: build/glslc-windows/glslc.exe
+          key: windows-glslc-v1-${{ matrix.arch }}-${{ hashFiles('tools/build-glslc.sh', 'tools/windows/build-glslc.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
+
+      - name: Shader compiler
+        if: matrix.arch == 'aarch64' && steps.glslc.outputs.cache-hit != 'true'
+        run: sh tools/windows/build-glslc.sh
+
+      - name: Versions
+        shell: pwsh
+        run: |
+          foreach ($tool in "$env:WINDOWS_ARCH-w64-mingw32-clang", 'cmake', 'ninja', 'git', 'magick', $env:GLSLC) { (Get-Command $tool -Type Application)[0].Source; @(& $tool --version)[0..1] }
+
+      - name: Compilers and build tools are ARM64 programs
+        if: matrix.arch == 'aarch64'
+        run: |
+          wrong=0
+          for tool in aarch64-w64-mingw32-clang clang ld.lld cmake ninja magick "$GLSLC"; do
+            file=$(command -v "$tool")
+            machine=$(od -An -tx2 -j $(($(od -An -tu4 -j 60 -N 4 "$file") + 4)) -N 2 "$file")
+            echo "$machine $file"
+            [ $machine = aa64 ] || wrong=1
+          done
+          exit $wrong
+
+      - name: Program
+        run: |
+          cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/mingw.cmake" \
+            -DSUPERPAPERFLIP_LLVM_DIR="$ROOT/build/llvm-windows/install" -DGLSLC="$GLSLC" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}"
+          ninja -C build/windows superpaperflip
+
+      - name: Package and legal check
+        run: sh tools/windows/package.sh build/windows out "$VERSION"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: superpaperflip-windows-${{ matrix.arch }}-${{ env.VERSION }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Self-test without a game
+        run: |
+          ninja -C build/windows recomp_test
+          build/windows/recomp_test.exe build/recomp-test
+
+      - name: The program starts
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-ChildItem out/*.zip)[0] build/start
+          $program = Start-Process (Get-ChildItem build/start/*/SuperPaperFlip.exe)[0] -PassThru
+          Start-Sleep 20
+          $program.Refresh()
+          $ended = $program.HasExited
+          if ($ended) { "ended with $($program.ExitCode)" } else { "running: $($program.MainWindowTitle)"; Stop-Process -Id $program.Id }
+          Get-Content "$env:LOCALAPPDATA\SuperPaperFlip\state\log.txt"
+          exit [int]$ended

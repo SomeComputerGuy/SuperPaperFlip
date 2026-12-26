@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_cancel">Annuleren</string>
+    <string name="opt_on">AAN</string>
+    <string name="opt_off">UIT</string>
+    <string name="opt_quit">Stoppen</string>
+    <string name="compile_running">Spelcode voorbereiden...</string>
+    <string name="compile_info">Het spel wordt klaargemaakt voor je apparaat. Dat kan enkele minuten duren en is na sommige app-updates opnieuw nodig.\n\nJe kunt intussen andere apps gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
+    <string name="compile_failed">Spelcode voorbereiden mislukt: %1$s</string>
+    <string name="menu_about">Over en licenties</string>
+    <string name="compile_continue">Verder</string>
+    <string name="compile_stopping">Stoppen...</string>
+    <string name="compile_cancelled">Spelcode voorbereiden is gestopt.</string>
+    <string name="compile_stop_title">Spelcode voorbereiden stoppen?</string>
+    <string name="compile_stop_text">De volgende keer gaat het verder waar het gestopt is.</string>
+    <string name="work_keep_going">Doorgaan</string>
+    <string name="work_stop">Stoppen</string>
+    <string name="opt_ok">OK</string>
+    <string name="crash_title">Het spel sloot onverwacht</string>
+    <string name="crash_text_report">Een crashlog is opgeslagen: deel het of meld de crash op GitHub.</string>
+    <string name="crash_share">Crashlog delen</string>
+    <string name="crash_github">Melden op GitHub</string>
+    <string name="crash_subject">SuperPaperFlip-crashlog</string>
+    <string name="no_game_support">SuperPaperFlip kan het spel nog niet spelen. Deze vroege versie toont alleen deze pagina.</string>
+</resources>

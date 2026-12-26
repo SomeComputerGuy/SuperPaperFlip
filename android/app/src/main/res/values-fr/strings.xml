@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_cancel">Annuler</string>
+    <string name="opt_on">OUI</string>
+    <string name="opt_off">NON</string>
+    <string name="opt_quit">Quitter</string>
+    <string name="compile_running">Préparation du code du jeu...</string>
+    <string name="compile_info">Le jeu se prépare pour votre appareil. Cela peut prendre plusieurs minutes, et certaines mises à jour de l\'application le demandent à nouveau.\n\nVous pouvez utiliser d\'autres applications en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>
+    <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
+    <string name="compile_failed">Échec de la préparation du code du jeu : %1$s</string>
+    <string name="menu_about">À propos et licences</string>
+    <string name="compile_continue">Continuer</string>
+    <string name="compile_stopping">Arrêt...</string>
+    <string name="compile_cancelled">La préparation du code du jeu a été arrêtée.</string>
+    <string name="compile_stop_title">Arrêter la préparation du code du jeu ?</string>
+    <string name="compile_stop_text">La prochaine fois, elle reprendra là où elle s\'est arrêtée.</string>
+    <string name="work_keep_going">Continuer</string>
+    <string name="work_stop">Arrêter</string>
+    <string name="opt_ok">OK</string>
+    <string name="crash_title">Le jeu s\'est fermé de manière inattendue</string>
+    <string name="crash_text_report">Un journal de plantage a été enregistré : partagez-le ou signalez le plantage sur GitHub.</string>
+    <string name="crash_share">Partager le journal</string>
+    <string name="crash_github">Signaler sur GitHub</string>
+    <string name="crash_subject">Journal de plantage de SuperPaperFlip</string>
+    <string name="no_game_support">SuperPaperFlip ne peut pas encore lancer le jeu. Cette première version n\'affiche que cette page.</string>
+</resources>

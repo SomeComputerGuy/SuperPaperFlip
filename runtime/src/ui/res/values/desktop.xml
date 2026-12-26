@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_cannot_write">The game files could not be written to %1$s. Check the free storage.</string>
+    <string name="pc_running">SuperPaperFlip is already running.</string>
+    <string name="pc_no_vulkan">No graphics driver with Vulkan was found. Install or update the driver of your graphics card, then start SuperPaperFlip again.</string>
+    <string name="pc_starting">The game is starting...</string>
+    <string name="pc_slow_graphics">SuperPaperFlip can\'t use your graphics card. Only slow software graphics was found (%1$s).\n\nInstall or update the driver of your graphics card. If it is up to date, check that your user account may use the graphics card, then start SuperPaperFlip again.</string>
+    <string name="compile_info">This gets the game ready for your computer. It can take several minutes, and some new versions of SuperPaperFlip need it again.\n\nYou can use other programs in the meantime. If it gets interrupted, it picks up where it left off.</string>
+    <string name="pc_crash_text">A crash log was saved. Please attach it if you report the problem on GitHub:\n%1$s</string>
+    <string name="portable_hidden">Is a folder “portable” beside SuperPaperFlip not used? Quit, move SuperPaperFlip by itself to another folder in Finder, put “portable” beside it there and start it again.</string>
+</resources>

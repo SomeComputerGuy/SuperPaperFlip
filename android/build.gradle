@@ -1,0 +1,9 @@
+plugins {
+    id 'com.android.application' version '9.5.3' apply false
+}
+
+gradle.taskGraph.whenReady { graph ->
+    def unsigned = graph.allTasks.find { it.name in ['assembleRelease', 'bundleRelease', 'installRelease', 'packageRelease'] && !(rootProject.file('keystore.properties').exists()
+        || it.project.name == 'app' && (System.getenv('SUPERPAPERFLIP_KEYSTORE') || rootProject.findProperty('superpaperflipKeystore'))) }
+    if (unsigned) throw new GradleException('release build needs keystore.properties' + (unsigned.project.name == 'app' ? ' or SUPERPAPERFLIP_KEYSTORE' : ''))
+}

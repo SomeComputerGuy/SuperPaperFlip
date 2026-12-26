@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_cancel">キャンセル</string>
+    <string name="opt_on">オン</string>
+    <string name="opt_off">オフ</string>
+    <string name="opt_quit">終わる</string>
+    <string name="compile_running">ゲームコードを準備中…</string>
+    <string name="compile_info">ゲームをこの端末で遊べるように準備しています。数分かかることがあります。アプリを新しくした後に、もう一度必要になる場合もあります。\n\n待っている間は、ほかのアプリを使えます。途中で止まっても、次回は続きから再開します。</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
+    <string name="compile_failed">ゲームコードの準備に失敗しました：%1$s</string>
+    <string name="menu_about">アプリ情報とライセンス</string>
+    <string name="compile_continue">つづける</string>
+    <string name="compile_stopping">停止中…</string>
+    <string name="compile_cancelled">ゲームコードの準備を中止しました。</string>
+    <string name="compile_stop_title">ゲームコードの準備を止めますか？</string>
+    <string name="compile_stop_text">次回は止めたところから再開します。</string>
+    <string name="work_keep_going">つづける</string>
+    <string name="work_stop">止める</string>
+    <string name="opt_ok">OK</string>
+    <string name="crash_title">ゲームが予期せず終了しました</string>
+    <string name="crash_text_report">クラッシュログを保存しました。ログを送るか、GitHubで報告できます。</string>
+    <string name="crash_share">クラッシュログを送る</string>
+    <string name="crash_github">GitHubで報告</string>
+    <string name="crash_subject">SuperPaperFlip クラッシュログ</string>
+    <string name="no_game_support">SuperPaperFlipではまだゲームを遊べません。この初期バージョンではこのページだけが表示されます。</string>
+</resources>

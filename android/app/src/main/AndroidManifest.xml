@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:installLocation="auto">
+
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:appCategory="game"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="false"
+        android:fullBackupContent="@xml/full_backup_content"
+        android:banner="@drawable/tv_banner"
+        android:hasFragileUserData="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:isGame="true"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme">
+        <!-- the performance / battery game modes the app supports (res/xml/game_mode_config.xml) -->
+        <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config" />
+        <!-- lets Android's CPU profiler (simpleperf) attach to release builds over adb; no other effect -->
+        <profileable android:shell="true" />
+        <activity
+            android:name=".MainActivity"
+            android:theme="@style/GameTheme"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|touchscreen|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="false"
+            android:screenOrientation="sensorLandscape">
+            <meta-data android:name="android.supports_size_changes" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- crash logs, read only, for the app the player shares them with (CrashLogs) -->
+        <provider
+            android:name=".CrashLogProvider"
+            android:authorities="${applicationId}.crashlogs"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

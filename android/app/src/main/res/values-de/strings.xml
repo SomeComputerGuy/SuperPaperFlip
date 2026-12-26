@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_cancel">Abbrechen</string>
+    <string name="opt_on">AN</string>
+    <string name="opt_off">AUS</string>
+    <string name="opt_quit">Beenden</string>
+    <string name="compile_running">Spielcode wird vorbereitet...</string>
+    <string name="compile_info">Hier wird das Spiel für dein Gerät vorbereitet. Das kann einige Minuten dauern und ist nach manchen App-Updates noch einmal nötig.\n\nDu kannst solange andere Apps benutzen. Bei einer Unterbrechung geht es später an derselben Stelle weiter.</string>
+    <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
+    <string name="compile_failed">Vorbereiten des Spielcodes fehlgeschlagen: %1$s</string>
+    <string name="menu_about">Info und Lizenzen</string>
+    <string name="compile_continue">Weiter</string>
+    <string name="compile_stopping">Wird angehalten...</string>
+    <string name="compile_cancelled">Das Vorbereiten des Spielcodes wurde angehalten.</string>
+    <string name="compile_stop_title">Vorbereiten des Spielcodes anhalten?</string>
+    <string name="compile_stop_text">Beim nächsten Mal geht es dort weiter, wo es angehalten wurde.</string>
+    <string name="work_keep_going">Weitermachen</string>
+    <string name="work_stop">Anhalten</string>
+    <string name="opt_ok">OK</string>
+    <string name="crash_title">Das Spiel wurde unerwartet beendet</string>
+    <string name="crash_text_report">Ein Absturzprotokoll wurde gespeichert: Teile es oder melde es auf GitHub.</string>
+    <string name="crash_share">Protokoll teilen</string>
+    <string name="crash_github">Auf GitHub melden</string>
+    <string name="crash_subject">Absturzprotokoll von SuperPaperFlip</string>
+    <string name="no_game_support">SuperPaperFlip kann das Spiel noch nicht spielen. Diese frühe Version zeigt nur diese Seite.</string>
+</resources>
