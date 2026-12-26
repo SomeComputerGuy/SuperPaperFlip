@@ -7,16 +7,19 @@
 
 namespace input {
 
-// Jump and "yes" below, the Pixl's ability and "no" to the right, as on most controllers. The left stick is the
-// directional pad, the right stick moves the pointer.
+// Jump and "yes" below, the Pixl's ability and "no" beside it to the left, so that one thumb holds the one and presses the
+// other. The right button follows what is printed on it: "yes" where it is an A (Nintendo), "no" elsewhere. Turning and
+// shaking lie on the shoulders, away from the thumb that jumps. The left stick is the directional pad, the right stick
+// moves the pointer. The Remote's B is not here: the game's manual has no use for it.
 constexpr struct { PadButton button; Action action; } kPadLayout[] = {
     {kSouth, {kTwo}},
     {kEast, {kOne}},
-    {kWest, {kOne | kTwo}},
-    {kNorth, {kA}},
-    {kShoulderRight, {kA}},                 // turns between 2D and 3D, as kNorth
+    {kEastA, {kTwo}},
+    {kWest, {kOne}},
+    {kNorth, {kOne | kTwo}},                // the quick menu
+    {kShoulderRight, {kA}},                 // turns between 2D and 3D
     {kShoulderLeft, {.point = true}},       // the pointer on and off
-    {kTriggerLeft, {kB}},
+    {kTriggerLeft, {.shake = true}},
     {kTriggerRight, {.shake = true}},
     {kPadUp, {kUp}}, {kPadDown, {kDown}}, {kPadLeft, {kLeft}}, {kPadRight, {kRight}},
     {kStart, {kPlus}},

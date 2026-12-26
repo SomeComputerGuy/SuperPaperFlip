@@ -1,46 +1,182 @@
 <p align="center"><img src="docs/banner.jpg" alt="Super Paper Flip" width="760"></p>
 
-# SuperPaperFlip
+<h1 align="center">SuperPaperFlip</h1>
 
-Super Paper Mario, from your own disc, as a native game for Android, Windows, Linux and Mac.
+<p align="center">
+Super Paper Mario, from your own Wii disc,<br>
+on Android, Windows, Linux and Mac.
+</p>
 
-**Work in progress: there is nothing to download or play yet.**
+- **Native port:** runs the game's own code, translated on your device.
+- **Every release:** the game starts from all eight Wii discs (USA, Europe, Japan and Korea).
 
-## Planned
-
-- Runs the game's own code, translated on your device
-- Every release of the game: USA, Europe, Japan and Korea
-- Two screens, like on the AYN Thor: the game on top, a map and the HUD below
-- One screen, for phones, TVs and computers
-- High resolutions and frame rates, up to 4K at 120 fps if your device can keep up
-- Cheats and HD textures
+> [!NOTE]
+> Work in progress: there is no release yet, so there is nothing to download.
+> The game already runs with picture and sound in our tests, on an NVIDIA Shield TV Pro (2019) and on Linux.
 
 ## Legal
 
 SuperPaperFlip is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by Nintendo or Intelligent Systems. "Super Paper Mario", "Wii" and related names are trademarks of their owners and are used here only to say which game this software works with.
 
-This repository contains no game code and no game assets. You need a copy of the game that you own and dumped yourself from your own disc. We do not condone piracy and will not help anyone obtain the game.
+This repository contains no game code and no game assets. It contains only the tools and the runtime that run the game from the disc image you supply.
+
+SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc. We do not condone piracy and will not help anyone obtain the game.
+
+## Where it stands
+
+**Works today, in our test builds**
+
+- **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
+- **Playing:** walking, jumping, flipping between 2D and 3D, pointing, the menu and saving (tested on Linux)
+- **Picture and sound:** the game's own, on one screen as on the Wii
+- **Your disc image:** read directly, in all common formats
+
+**Planned**
+
+- **Settings:** a menu for the options, and buttons you can change
+- **Two screens**, like on the AYN Thor: the game on top, a map and the HUD below
+- **High resolutions and frame rates:** up to 4K at 120 fps if your device can keep up
+- **Extras:** cheats, HD textures and rumble
+
+<details>
+<summary><b>Devices</b></summary>
+
+| Device | State |
+| --- | --- |
+| **NVIDIA Shield TV Pro** (2019) | Runs with picture and sound; only the opening has been played so far |
+| **Linux PC** | Runs; most of our tests are done here, with the sound checked as a recording |
+| **AYN Thor** | The app has not been tried on it yet |
+| **Windows PC** | It builds, but nobody has played on it yet |
+| **Mac** | It builds, but nobody has played on it yet |
+
+**What it is built for:**
+
+| System | Needs |
+| --- | --- |
+| **Android** | Android 11 or newer, 64-bit ARM or x86-64 |
+| **Windows** | x86-64 or 64-bit ARM |
+| **Linux** | Ubuntu 22.04, or another system of that age or newer; x86-64 or 64-bit ARM |
+| **Mac** | macOS 13.3 or newer; Apple silicon or Intel |
+
+Every device also needs a graphics driver with Vulkan (on Android, Vulkan 1.1).
+
+</details>
+
+<details>
+<summary><b>Game discs and file formats</b></summary>
+
+| Release | Versions |
+| --- | --- |
+| USA | Rev 0, Rev 1, Rev 2 |
+| Europe | Rev 0, Rev 1 |
+| Japan | Rev 0, Rev 1 |
+| Korea | the only one |
+
+- **Disc images:** RVZ, WBFS, ISO, WIA, CISO, GCZ and NFS
+- **Archives:** a disc image inside a zip, RAR, 7z or tar file, or packed with gzip, bzip2, xz or zstd
+- **Europe:** the game always runs in its 60 Hz mode
+
+</details>
+
+<details>
+<summary><b>Known problems</b></summary>
+
+- The first start prepares the game for your device. On the Shield this takes about 12 minutes.
+- On the Shield, the picture sometimes stops for a moment.
+- Nobody has played the game through to the end with it yet.
+
+</details>
+
+## Controls
+
+This is the current layout. It is new, has not been tried with a real controller yet, and may still change.
+
+<details>
+<summary><b>Controller</b></summary>
+
+| Nintendo controller | On the Wii Remote | Does |
+| --- | --- | --- |
+| Left stick or D-pad | D-pad | Move |
+| B or A | 2 | Jump, "yes" |
+| Y | 1 | Use your Pixl, "no" |
+| X | 1 and 2 together | Quick menu |
+| R | A | Flip between 2D and 3D |
+| ZL or ZR | Shake | Shake |
+| L | | Pointer on or off |
+| Right stick | Point | Move the pointer |
+| + | + | The game's menu |
+| − | − | Show the controls |
+
+**Xbox and PlayStation:** the buttons follow their place on the controller, except that the right button is **1**.
+
+| Wii Remote | Xbox | PlayStation |
+| --- | --- | --- |
+| 2 | A | Cross |
+| 1 | X or B | Square or Circle |
+| 1 and 2 together | Y | Triangle |
+| A | RB | R1 |
+| Shake | LT or RT | L2 or R2 |
+| Pointer on or off | LB | L1 |
+| + and − | Start and Select | Start and Select |
+
+</details>
+
+<details>
+<summary><b>Keyboard and mouse</b></summary>
+
+| Key | On the Wii Remote |
+| --- | --- |
+| W A S D or arrows | D-pad |
+| Space or K | 2 |
+| J | 1 |
+| L | 1 and 2 together |
+| F or I | A |
+| U | B |
+| R | Shake |
+| Enter | + (the game's menu) |
+| Backspace | − (shows the controls) |
+| F11 or Alt+Enter | Full screen |
+
+- Hold the left mouse button to point.
+- Letters are for a US keyboard. On other keyboards, the keys in the same places work.
+
+</details>
+
+## Help
+
+Found a mistake, or have a question? [Open an issue](https://github.com/SomeComputerGuy/SuperPaperFlip/issues).
+
+> [!IMPORTANT]
+> Please don't attach game files.
 
 ## Thanks
 
-SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeComputerGuy/paintsplash) (MPL-2.0), which builds on these projects. Thank you!
+SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeComputerGuy/paintsplash) and builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Plus, Dolphin, The Conduit Recomp, aurora, nod, Cemu and Mesa. Thank you!
 
-- [ZeldaWWHDRecomp](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp) (MPL-2.0): the recompiler, the runtime and the renderer started from this project
-- [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid) (MPL-2.0): the Android port
-- [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): several renderer and GPU driver fixes
-- [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu
-- [Mesa](https://www.mesa3d.org/) (MIT): the Turnip driver for Android, built by `tools/android/build-turnip.sh` with the patches in `tools/android/turnip/patches`
-- [The Conduit Recomp](https://github.com/VictorMarcinschi/the-conduit-recomp) (MIT): parts of the console below the game, in `runtime/src/system`
-- [Dolphin](https://github.com/dolphin-emu/dolphin) (GPL-2.0-or-later): the sound mixer, in `runtime/src/system/sound_mixer.cpp`
-- [aurora](https://github.com/encounter/aurora) (MIT): how the Wii Remote's library calculates, in `runtime/src/system/remote.cpp`
-- Libraries: [Zstandard](https://github.com/facebook/zstd), glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils, [GamepadMotionHelpers](https://github.com/JibbSmart/GamepadMotionHelpers), LLVM, SDL, stb_truetype and MoltenVK
+<details>
+<summary>Everything it builds on</summary>
+
+- [Paint Splash](https://github.com/SomeComputerGuy/paintsplash) (MPL-2.0): the code this project started from.
+- [ZeldaWWHDRecomp](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp) (MPL-2.0): the recompiler, the runtime and the renderer started from this project.
+- [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid) (MPL-2.0): the Android port.
+- [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): several renderer and GPU driver fixes.
+- [Dolphin](https://github.com/dolphin-emu/dolphin) (GPL-2.0-or-later): the sound mixer, in `runtime/src/system/sound_mixer.cpp` and `sound_weights.inc`.
+- [The Conduit Recomp](https://github.com/VictorMarcinschi/the-conduit-recomp) (MIT, `licenses/LICENSE-conduit.txt`): parts of the console below the game, in `runtime/src/system`.
+- [aurora](https://github.com/encounter/aurora) (MIT, `licenses/LICENSE-aurora.txt`): how the Wii Remote's library calculates, in `runtime/src/system/remote.cpp`.
+- [nod](https://github.com/encounter/nod) (MIT or Apache-2.0, `licenses/LICENSE-nod.txt`): reads the disc images.
+- [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu.
+- [Mesa](https://www.mesa3d.org/) (MIT, `runtime/third_party/mesa-turnip/LICENSE`): the Turnip driver for Android, built by `tools/android/build-turnip.sh` with the patches in `tools/android/turnip/patches`.
+
+**Libraries:**
+- **In `runtime/third_party/`:** [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and [GamepadMotionHelpers](https://github.com/JibbSmart/GamepadMotionHelpers) (MIT)
+- **Downloaded by the build:** glslang, SPIRV-Tools, SPIRV-Headers, Vulkan Memory Allocator, volk, libarchive, XZ Utils, bzip2 and LLVM
+- **Also for Android:** libadrenotools (BSD-2-Clause)
+- **Also for computers:** SDL (Zlib) and stb_truetype
+- **Also for the Mac:** MoltenVK (Apache-2.0), with cereal (BSD-3-Clause, `licenses/LICENSE-cereal.txt`)
 
 The program shows the full license texts under **About and licenses**.
 
-## License
+</details>
 
-[GNU General Public License](LICENSE), version 3 or any later version.
-
-Files that say MPL-2.0, and files from Paint Splash without a notice of their own, can also be used under the [Mozilla Public License 2.0](licenses/LICENSE-MPL-2.0.txt).
-
-How to build it: [docs/BUILD.md](docs/BUILD.md)
+- **License:** [GNU General Public License](LICENSE), version 3 or any later version. Files that say MPL-2.0, and files from Paint Splash without a notice of their own, can also be used under the [Mozilla Public License 2.0](licenses/LICENSE-MPL-2.0.txt).
+- **Build it yourself:** [Here is how](docs/BUILD.md)

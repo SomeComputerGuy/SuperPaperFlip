@@ -10,7 +10,7 @@ import java.util.Map;
 /** Controllers: their buttons by place, as input::PadButton numbers them (runtime/src/input/controls.h), and sticks. */
 final class Pads {
     private static final int SOUTH = 1, EAST = 1 << 1, WEST = 1 << 2, NORTH = 1 << 3, UP = 1 << 4, DOWN = 1 << 5, LEFT = 1 << 6, RIGHT = 1 << 7,
-            L1 = 1 << 8, R1 = 1 << 9, L2 = 1 << 10, R2 = 1 << 11, START = 1 << 12, SELECT = 1 << 13;
+            L1 = 1 << 8, R1 = 1 << 9, L2 = 1 << 10, R2 = 1 << 11, START = 1 << 12, SELECT = 1 << 13, EAST_A = 1 << 14;
     private static final float PRESSED = 0.5f;
 
     private static final class Pad {
@@ -75,7 +75,9 @@ final class Pads {
     boolean key(KeyEvent e) {
         final InputDevice d = e.getDevice();
         if (!isPad(d) || (e.getAction() != KeyEvent.ACTION_DOWN && e.getAction() != KeyEvent.ACTION_UP)) return false;
-        final int button = button(d, e.getKeyCode());
+        int button = button(d, e.getKeyCode());
+        // an A is printed on the right button of Nintendo's controllers and of the AYN Thor and Odin
+        if (button == EAST && (d.getVendorId() == 0x057E || d.getVendorId() == 0x2020 && d.getProductId() == 0x0111)) button = EAST_A;
         if (button == 0) return false;
         final Pad p = pads.computeIfAbsent(e.getDeviceId(), k -> new Pad());
         p.keys = e.getAction() == KeyEvent.ACTION_DOWN ? p.keys | button : p.keys & ~button;
