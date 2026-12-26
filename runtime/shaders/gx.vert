@@ -3,14 +3,12 @@
 // Transform, light and texture coordinates of the graphics chip. There are no vertex attributes: the index is a
 // vertex in the lower 16 bits and an object of the draw call in the upper 16.
 #include "gx_state.glsl"
-layout(std430, set = 0, binding = 1) readonly buffer Cached { uint words[]; } cached;
+layout(std430, set = 0, binding = 1) readonly buffer Vertices { uint words[]; } vertices;  // the cached ones, or those of the frame
 
 layout(location = 0) flat out uint state_out;
 layout(location = 1) out vec4 colors[2];  // 0 to 255
 layout(location = 3) out vec3 coords[8];  // in texels: s, t, and what they are divided by
 invariant gl_Position;
-
-const uint kInFrame = 0x80000000u;
 
 struct Vertex {
     uint first;     // word
@@ -19,7 +17,7 @@ struct Vertex {
     uint state;
     uint matrices[2];
 };
-uint word(Vertex v, uint n) { return (v.first & kInFrame) != 0u ? tables.words[draw.tables[0].y + (v.first & ~kInFrame) + n] : cached.words[v.first + n]; }
+uint word(Vertex v, uint n) { return vertices.words[v.first + n]; }
 float number(Vertex v, uint n) { return uintBitsToFloat(word(v, n)); }
 vec3 three(Vertex v, uint n) { return vec3(number(v, n), number(v, n + 1u), number(v, n + 2u)); }
 
@@ -48,7 +46,7 @@ Vertex fetch(uint index) {
         v.matrices[0] = word(v, 0u);
         v.matrices[1] = word(v, 1u);
         v.position += v.matrices[0] & 63u;
-        v.normal += v.matrices[0] & 31u;
+        if (v.normal < 0x80000000u) v.normal += v.matrices[0] & 31u;
     }
     return v;
 }

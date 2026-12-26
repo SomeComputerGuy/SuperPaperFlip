@@ -41,6 +41,7 @@ const uint32_t kClearFragment[] = {
 constexpr int kWidth = 640, kHeight = 528;  // of the picture memory
 constexpr VkFormat kColor = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT;
 constexpr float kDepthOne = 16777216.0f;
+constexpr size_t kTableStep = 64;  // words, the largest step that Vulkan allows for the start of a storage buffer
 
 constexpr uint32_t bits(uint32_t v, unsigned low, unsigned n) { return (v >> low) & ((1u << n) - 1); }
 
@@ -185,8 +186,8 @@ std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeli
         for (uint32_t i = 0; i < 3; ++i) {
             const uint32_t index = f.indices[d.first_index + d.index_count - 3 + i];
             const gx::Object& o = f.objects[d.first_object + (index >> 16)];
-            const uint32_t first = (o.vertices & ~gx::Object::kInFrame) + (index & 0xFFFF) * gx::layout_words(p.layout);
-            const uint32_t* v = (o.vertices & gx::Object::kInFrame ? f.vertices.data() : cached.data()) + first;
+            const uint32_t first = o.vertices + (index & 0xFFFF) * gx::layout_words(p.layout);
+            const uint32_t* v = (d.vertices_in_frame ? f.vertices.data() : cached.data()) + first;
             const uint32_t row = o.position + (p.layout & gx::part::kMatrices ? v[0] & 63 : 0);
             float position[3], q[3];
             std::memcpy(position, v + gx::layout_offset(p.layout, gx::part::kPosition), sizeof position);
@@ -219,7 +220,7 @@ struct GxRenderer::Tables {
     VkBuffer buffer = VK_NULL_HANDLE, calls = VK_NULL_HANDLE;
     VkDeviceSize indices = 0;       // bytes
     uint32_t first_call = 0, call_size = 0;
-    VkDescriptorSet state = VK_NULL_HANDLE;
+    VkDescriptorSet state[2]{};  // with the cached vertices, with those of the frame
     std::vector<VkDescriptorSet> textures;  // as in the frame
 };
 
@@ -448,7 +449,8 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     size_t words = 0;
     auto place = [&](const auto& v) {
         const size_t at = words;
-        words += v.size() * sizeof v[0] / 4;
+        // each could be a binding of its own
+        words = (at + v.size() * sizeof v[0] / 4 + kTableStep - 1) / kTableStep * kTableStep;
         return uint32_t(at);
     };
     const uint32_t first[8] = {place(f.indices), place(f.vertices), place(f.objects), place(f.rows), place(f.states), place(f.fogs), place(f.lights), place(f.indirects)};
@@ -502,18 +504,22 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         std::memcpy(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
     }
 
-    t.state = alloc_descriptor_set(state_layout_);
-    const VkDescriptorBufferInfo buffers[3] = {{t.calls, 0, sizeof(Call)}, {vertices_, 0, VK_WHOLE_SIZE}, {u.buf, u.offset, VkDeviceSize(words) * 4}};
-    VkWriteDescriptorSet w[3];
-    for (uint32_t i = 0; i < 3; ++i) {
-        w[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
-        w[i].dstSet = t.state;
-        w[i].dstBinding = i;
-        w[i].descriptorCount = 1;
-        w[i].descriptorType = i ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-        w[i].pBufferInfo = &buffers[i];
+    const VkDescriptorBufferInfo calls_part{t.calls, 0, sizeof(Call)}, tables{u.buf, u.offset, VkDeviceSize(words) * 4};
+    const VkDescriptorBufferInfo vertices[2] = {{vertices_, 0, VK_WHOLE_SIZE}, {u.buf, u.offset + VkDeviceSize(first[1]) * 4, std::max<VkDeviceSize>(f.vertices.size(), 1) * 4}};
+    for (int k = 0; k < 2; ++k) {
+        t.state[k] = alloc_descriptor_set(state_layout_);
+        const VkDescriptorBufferInfo* buffers[3] = {&calls_part, &vertices[k], &tables};
+        VkWriteDescriptorSet w[3];
+        for (uint32_t i = 0; i < 3; ++i) {
+            w[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            w[i].dstSet = t.state[k];
+            w[i].dstBinding = i;
+            w[i].descriptorCount = 1;
+            w[i].descriptorType = i ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+            w[i].pBufferInfo = buffers[i];
+        }
+        vkUpdateDescriptorSets(R.device, 3, w, 0, nullptr);
     }
-    vkUpdateDescriptorSets(R.device, 3, w, 0, nullptr);
 
     for (const gx::TextureSet& s : f.textures) {
         VkDescriptorImageInfo images[8];
@@ -734,7 +740,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         const bool triangles = p.topology == gx::Topology::Triangles;
         if (!visible || (triangles && p.cull == 3)) continue;
         if (const VkPipeline now = pipeline(d.pipeline, p); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
-        const VkDescriptorSet sets[2] = {t.state, t.textures[d.textures]};
+        const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], t.textures[d.textures]};
         const uint32_t offset = t.first_call + n * t.call_size;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);
         if (triangles) vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);

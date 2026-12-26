@@ -20,9 +20,7 @@ namespace gx {
 
 // One draw command of the game.
 struct Object {
-    // First word of its vertices: in the cached vertices (VertexCache::words), or with kInFrame in Frame::vertices.
-    uint32_t vertices;
-    static constexpr uint32_t kInFrame = 0x80000000;
+    uint32_t vertices;  // first word of its vertices, see DrawCall::vertices_in_frame
     // Rows in Frame::rows: three of the position matrix and three of the normal matrix (kNone: no light needs it).
     // If a vertex names a matrix itself, that number is added; the normal matrix takes its lower five bits.
     uint32_t position;
@@ -124,6 +122,7 @@ struct DrawCall {
     uint32_t pipeline;  // in FrameBuilder::pipelines
     uint32_t textures;  // in Frame::textures
     uint32_t view;      // in Frame::views
+    bool vertices_in_frame;  // they are in Frame::vertices, for all of its objects; else in the cached ones (VertexCache::words)
 };
 
 // To find an object again in the next frame.

@@ -345,8 +345,8 @@ void check_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines,
         }
         for (uint32_t i = 0; i < d.object_count; ++i) {
             const Object& o = f.objects[d.first_object + i];
-            const size_t end = size_t(o.vertices & ~Object::kInFrame) + size_t(f.identities[d.first_object + i].vertices) * words;
-            CHECK(end <= (o.vertices & Object::kInFrame ? f.vertices.size() : cached.size()));
+            const size_t end = size_t(o.vertices) + size_t(f.identities[d.first_object + i].vertices) * words;
+            CHECK(end <= (d.vertices_in_frame ? f.vertices.size() : cached.size()));
             CHECK(size_t(o.position) + 3 <= f.rows.size());
             CHECK(o.normal == Object::kNone || size_t(o.normal) + 3 <= f.rows.size());
             CHECK(o.state < f.states.size());
@@ -366,7 +366,7 @@ void check_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines,
         for (uint32_t i = 0; i < d.index_count; ++i) {
             const uint32_t k = f.indices[d.first_index + i];
             const Object& o = f.objects[d.first_object + (k >> 16)];
-            const uint32_t* a = (o.vertices & Object::kInFrame ? f.vertices.data() : cached.data()) + (o.vertices & ~Object::kInFrame) + size_t(k & 0xFFFF) * words;
+            const uint32_t* a = (d.vertices_in_frame ? f.vertices.data() : cached.data()) + o.vertices + size_t(k & 0xFFFF) * words;
             const uint32_t* c = &v[size_t(x[i]) * (words + 1)];
             CHECK(c[0] == k >> 16 && std::equal(a, a + words, c + 1));
         }
@@ -468,8 +468,10 @@ void test_frames() {
     CHECK(b.error.empty() && b.frames.size() == 1 && b.rest.draws.size() == 1);
     const Frame& f = b.frames[0];
     check_frame(f, b.pipelines, b.cached);
-    CHECK(f.objects.size() == 6 && f.draws.size() == 2 && f.copies.size() == 2 && f.triangles == 8 && f.new_vertices.size() == 2);
-    CHECK(f.copies[0].draws == 1 && f.copies[0].address == 0x1234 && !f.copies[0].to_display() && f.copies[1].to_display() && f.copies[1].draws == 2);
+    CHECK(f.objects.size() == 6 && f.draws.size() == 4 && f.copies.size() == 2 && f.triangles == 8 && f.new_vertices.size() == 2);
+    // a draw call has cached vertices only, or only those that came in the stream
+    CHECK(!f.draws[0].vertices_in_frame && f.draws[0].object_count == 2 && f.draws[1].vertices_in_frame && !f.draws[2].vertices_in_frame && f.draws[3].vertices_in_frame);
+    CHECK(f.copies[0].draws == 3 && f.copies[0].address == 0x1234 && !f.copies[0].to_display() && f.copies[1].to_display() && f.copies[1].draws == 4);
     CHECK(f.copies[0].blend_mode == 8 && f.copies[0].depth_mode == 0x10);
     CHECK(f.objects[0].vertices == f.objects[3].vertices && f.identities[3].use == 1 && f.identities[4].place == 12 && f.identities[4].list == 0x80000100);
     CHECK(f.identities[2].list == 0 && f.identities[2].place == 2 && f.identities[2].vertices == 3);

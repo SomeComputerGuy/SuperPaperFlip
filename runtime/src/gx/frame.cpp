@@ -37,7 +37,7 @@ void copy_vertices(const Frame& f, const DrawCall& d, VertexLayout layout, const
             object = index >> 16;
             start = next;
             const uint32_t from = f.objects[d.first_object + object].vertices, count = f.identities[d.first_object + object].vertices;
-            const uint32_t* v = (from & Object::kInFrame ? f.vertices.data() : cached.data()) + (from & ~Object::kInFrame);
+            const uint32_t* v = (d.vertices_in_frame ? f.vertices.data() : cached.data()) + from;
             const size_t at = vertices.size();
             vertices.resize(at + size_t(count) * (words + 1));
             uint32_t* out = vertices.data() + at;

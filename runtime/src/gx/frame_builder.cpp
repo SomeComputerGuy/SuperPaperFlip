@@ -398,7 +398,7 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
         const int n = decode_vertices(reader, watch_.memory(), d.vertices, d.count, frame_.vertices.data() + at, used, why_);
         if (n < 0) return fail(why_);
         count = uint32_t(n);
-        object_.vertices = uint32_t(at) | Object::kInFrame;
+        object_.vertices = uint32_t(at);
         frame_.vertices.resize(at + size_t(count) * reader.words);
     }
     const uint32_t indices = index_count(d.primitive, count);
@@ -419,9 +419,9 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     const uint32_t object = uint32_t(frame_.objects.size());
     if (joined_) {
         const DrawCall& c = frame_.draws.back();
-        joined_ = c.pipeline == pipeline_number_ && c.textures == textures && c.view == view && c.object_count < 0x10000;
+        joined_ = c.pipeline == pipeline_number_ && c.textures == textures && c.view == view && c.vertices_in_frame == !d.list && c.object_count < 0x10000;
     }
-    if (!joined_) frame_.draws.push_back({uint32_t(frame_.indices.size()), 0, object, 0, pipeline_number_, textures, view});
+    if (!joined_) frame_.draws.push_back({uint32_t(frame_.indices.size()), 0, object, 0, pipeline_number_, textures, view, !d.list});
     joined_ = true;
     DrawCall& c = frame_.draws.back();
     frame_.objects.push_back(object_);
