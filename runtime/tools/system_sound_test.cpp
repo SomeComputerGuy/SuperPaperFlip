@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MPL-2.0
+// The mixer with voices whose result is known, and the way from the game's samples to a device whose clock is a little off.
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "audio_out.h"
+#include "audio_queue.h"
+#include "audio_rate.h"
+#include "system/sound_mixer.h"
+#include "system_test.h"
+
+// the device: takes what is in the queue
+namespace audio {
+int target_frames() { return kRate * 60 / 1000; }
+int buffered_frames() { return queue::size(); }
+void push(const int16_t* pairs, int count) { queue::put(pairs, count); }
+}  // namespace audio
+
+namespace {
+
+constexpr uint32_t kList = 0x80100000, kSetUp = 0x80100100, kVoice = 0x80100200, kSamples = 0x80101000, kSurround = 0x80102000, kOut = 0x80103000;
+
+void put16(uint32_t at, std::initializer_list<uint32_t> words) {
+    for (uint32_t w : words) st16(at, (uint16_t)w), at += 2;
+}
+
+void voices() {
+    using namespace console;
+    new_console();
+    MixerState s;
+    mixer_start(s);
+    put16(kList, {0, kSetUp >> 16, kSetUp & 0xFFFF, 4, kVoice >> 16, kVoice & 0xFFFF, 0xB, 0x8000, kSurround >> 16, kSurround & 0xFFFF, kOut >> 16, kOut & 0xFFFF, 0xE});
+    // 100 samples of 16 bits, once, not resampled, on the left at full volume and on the right at a quarter
+    const uint32_t first = (kSamples & 0x3FFFFFFF) / 2, last = first + 99;
+    for (uint32_t i = 0; i < 100; i++) st16(kSamples + 2 * i, (uint16_t)(i * 300 - 9000));
+    put16(kVoice + 8, {2, 0, 0, 3, 1, 0, 0x8000, 0, 0x2000, 0});
+    put16(kVoice + 0x6A, {0x8000, 0, 0, 0xA, first >> 16, first & 0xFFFF, last >> 16, last & 0xFFFF, first >> 16, first & 0xFFFF});
+    put16(kVoice + 0x9E, {0x800, 0, 0, 0, 1, 0});
+    mix(s, kList, 26);
+    bool same = true;
+    for (int i = 0; i < 96; i++) same &= (int16_t)ld16(kOut + 4 * i + 2) == i * 300 - 9000 && (int16_t)ld16(kOut + 4 * i) == (i * 300 - 9000) >> 2;
+    check(same && ld16(kVoice + 0x10) == 1 && ld32(kVoice + 0x7A) == first + 96, "a voice comes out as it lies in memory");
+    mix(s, kList, 26);
+    same = (int16_t)ld16(kOut + 4 * 3 + 2) == 99 * 300 - 9000;
+    for (int i = 4; i < 96; i++) same &= ld32(kOut + 4 * i) == 0;
+    check(same && ld16(kVoice + 0x10) == 0 && ld32(kVoice + 0x7A) == first, "at its end it stops, and its place is that of the loop");
+}
+
+// The game brings a portion each 1/60 s; the device takes 480 at a time and is 0.1 % too fast.
+void device() {
+    using namespace audio;
+    constexpr double kTone = 1000, kSeconds = 60;
+    std::vector<float> heard;
+    uint64_t made = 0, gaps = 0, gaps_before = 0, dropped = 0;
+    double taken = 0;
+    for (int field = 0; field < 60 * kSeconds; field++) {
+        const bool late = field >= 1800 && field < 1812;  // the game stands still for 0.2 s
+        for (int i = 0; !late && i < 534; i += 89) {
+            int16_t pairs[89][2];
+            for (auto& p : pairs) p[0] = p[1] = (int16_t)(16000 * std::sin(2 * 3.14159265358979 * kTone * (double)made++ / 32040));
+            play(pairs[0], 89, 32040);
+        }
+        if (field == 1700) stats(gaps_before, dropped);
+        for (taken += 48048 / 60.0; taken >= 480; taken -= 480) {
+            int16_t out[480][2];
+            queue::pull(out[0], 480);
+            for (auto& o : out) heard.push_back(o[0]);
+        }
+    }
+    stats(gaps, dropped);
+    float jump = 0;
+    for (size_t i = 1; i < heard.size(); i++) jump = std::max(jump, std::fabs(heard[i] - heard[i - 1]));
+    const float steepest = 16000 * 2 * 3.1416f * (float)kTone / 48000;
+    check(gaps_before == 0 && gaps == 1 && dropped == 0 && jump < steepest * 1.03f, "a device with another clock hears no gaps and no jumps");
+    const int left = queue::size();
+    check(left > target_frames() / 2 && left < target_frames() * 3 / 2, "and the delay stays the same");
+}
+
+}  // namespace
+
+void sound_tests() {
+    voices();
+    device();
+}

@@ -59,11 +59,15 @@ int target_frames() { return kTarget; }
 void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     if (!g_stream) return;
-    flush();
     if (paused) {
+        if (!g_active) return;
+        queue::set_quiet(true);
         g_active = false;
         SDL_PauseAudioStreamDevice(g_stream);
     } else {
+        if (g_active) return;
+        flush();
+        queue::set_quiet(false);
         g_active = SDL_ResumeAudioStreamDevice(g_stream);
     }
 }

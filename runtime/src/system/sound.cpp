@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 // Follows runtime/hw/dsp.cpp and ai.cpp of The Conduit Recomp (MIT, licenses/LICENSE-conduit.txt; commit 2e6561533af1).
 //
-// There is no sound yet: every list of commands counts as carried out after a fixed time. The sound package puts its mixer
-// where the list arrives (take_mail) and its output where a transfer starts (transfer).
+// A list of commands is carried out as soon as it arrives (sound_mixer.h), but counts as done only after a fixed time, so that
+// a run does not depend on how long that takes here.
 #include <cstring>
 
+#include "../guest_map.h"
 #include "../runtime.h"
 #include "devices.h"
 #include "interrupts.h"
 #include "machine.h"
 
 namespace console {
+
+void (*g_on_sound)(const int16_t* pairs, uint32_t count, uint32_t rate) = nullptr;
+
 namespace {
 
 constexpr uint32_t kControl = 0x0A, kAddress = 0x30, kLength = 0x36, kLeft = 0x3A;
 constexpr uint32_t kReset = 0x001, kHalt = 0x004, kTransferred = 0x008, kArrived = 0x080, kFinished = 0x020;  // bits of the control register
+constexpr uint32_t kProgramAddress = 0x80F3A001, kProgramSize = 0x80F3A002;
 constexpr uint32_t kRomReady = 0x8071FEED, kProgramStarts = 0x80F3D001, kStarted = 0xDCD10000, kListDone = 0xDCD10002, kGoOn = 0xCDD10003;
 constexpr uint64_t kStartTicks = 6000, kListTicks = 40000;
 SoundState& state() { return machine.sound; }
@@ -53,16 +58,35 @@ void take_mail(Cpu* c, uint32_t mail) {
         return;
     }
     s.order = 0;
-    if (order == kProgramStarts) s.started = true, send_later(c, kStarted, kStartTicks);
-    else if (s.started) send_later(c, kListDone, kListTicks);  // `mail` is the address of the list
+    if (s.started) {
+        if (s.mixes) mix(s.mixer, mail, order & 0xFFFF);
+        return send_later(c, kListDone, kListTicks);
+    }
+    if (order == kProgramAddress) s.program = mail;
+    if (order == kProgramSize) s.program_size = mail & 0xFFFF;
+    if (order != kProgramStarts) return;
+    s.started = true;
+    s.mixes = is_known_mixer(s.program, s.program_size);
+    if (!s.mixes) LOG("[sound] unknown program for the sound processor: no sound");
+    mixer_start(s.mixer);
+    send_later(c, kStarted, kStartTicks);
 }
 
 uint32_t blocks() { return state().registers.read(kLength, 2) & 0x7FFF; }  // of 32 bytes
 // Blocks take 8 pairs of samples each. The rates come from a clock of 54 MHz divided by 1686 (32 kHz) or 1124 (48 kHz).
 uint64_t block_ticks(uint32_t count) { return (uint64_t)count * 8 * (state().streaming & 0x40 ? 1686 : 1124) * kTicksPerSecond / 54'000'000; }
 
+void play(uint32_t address, uint32_t count) {
+    if (address & 0x10000000 ? (address & 0x0FFFFFFF) + count * 32 > guestmap::kMem2Size : address + count * 32 > guestmap::kMem1Size) return;
+    static int16_t pairs[0x8000 * 8][2];
+    for (uint32_t i = 0; i < count * 8; i++)
+        for (int side = 0; side < 2; side++) pairs[i][1 - side] = (int16_t)ld16(guestmap::kTextBase | (address + i * 4 + side * 2));  // the right one comes first
+    g_on_sound(pairs[0], count * 8, state().streaming & 0x40 ? 32000 : 48000);
+}
+
 void transfer(Cpu* c, uint64_t at) {
     if (!(state().registers.read(kLength, 2) & 0x8000)) return;
+    if (g_on_sound && blocks()) play(state().registers.read(kAddress, 4) & 0x1FFFFFE0, blocks());
     schedule(c, Event::SoundTransfer, at + block_ticks(blocks() ? blocks() : 1));
     state().control |= kTransferred;
     update_line(c);

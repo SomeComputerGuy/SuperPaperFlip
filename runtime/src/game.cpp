@@ -3,6 +3,7 @@
 #include <ctime>
 #include <filesystem>
 
+#include "audio_out.h"
 #include "crash_info.h"
 #include "disc/image.h"
 #include "guest_map.h"
@@ -10,6 +11,7 @@
 #include "recomp/loader.h"
 #include "recomp/wii_program.h"
 #include "runtime.h"
+#include "system/devices.h"
 #include "system/system.h"
 #include "vk/vk_window.h"
 
@@ -56,6 +58,8 @@ public:
 
     void prepare() override {
         live::connect({});
+        audio::init();
+        console::g_on_sound = audio::play;
         console::set_module(std::move(module_));
         console::Start start{};
         start.disc = disc_.get(), start.program = &program_, start.map = map_;
@@ -71,7 +75,10 @@ public:
         live::run_graphics();
     }
 
-    void stop() override { live::stop(); }
+    void stop() override {
+        audio::set_paused(true);
+        live::stop();
+    }
 
 private:
     bool load(const std::string& path, std::string& error, std::string& why) {

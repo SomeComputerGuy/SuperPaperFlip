@@ -135,7 +135,7 @@ void push(const int16_t* stereo, int frames) {
     if (g_active) queue::put(stereo, frames);
 }
 
-// without a device the AX thread paces itself as if the queue sat at its target
+// without a device it counts as full as it should be
 int buffered_frames() {
     if (!g_active) return kTarget;
     return queue::size();
@@ -146,11 +146,13 @@ int target_frames() { return kTarget; }
 void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     g_paused = paused;
+    if (!paused) queue::set_quiet(false);
     if (!g_stream) {
         if (!paused && g_started && !getenv("SUPERPAPERFLIP_NO_AUDIO")) open_or_retry();
         return;
     }
     if (paused) {
+        if (g_active) queue::set_quiet(true);
         g_active = false;
         AAudioStream_requestPause(g_stream);
         flush();

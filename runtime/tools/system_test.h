@@ -9,4 +9,5 @@ void check(bool ok, const std::string& what);
 Cpu new_console(uint32_t field_ticks = 1000000);  // without a game: `Cpu` stands for the code that runs
 
 void input_tests();                             // system_input_test.cpp
+void sound_tests();                             // system_sound_test.cpp
 void save_tests(const std::string& new_folder);  // system_save_test.cpp

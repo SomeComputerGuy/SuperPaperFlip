@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "ppc.h"
+#include "sound_mixer.h"
 
 namespace console {
 
@@ -41,6 +42,9 @@ struct SoundState {
     uint32_t control;       // CC00500A
     uint32_t mail_high;     // of a mail that is being written
     uint32_t order;         // the first mail of a pair
+    uint32_t program, program_size;  // what the program in the ROM is to load
+    bool mixes;             // it is the program that mix() stands for
+    MixerState mixer;
     bool started;           // the game's program runs on the sound processor, no longer the one in its ROM
     struct Mail { uint64_t at; uint32_t value; } later[8];  // from the sound processor, in order
     uint32_t mails[8];      // that have arrived and were not read
@@ -53,6 +57,9 @@ uint32_t sound_read(Cpu* c, uint32_t at, uint32_t size);
 void sound_write(Cpu* c, uint32_t at, uint32_t v, uint32_t size);
 uint32_t streaming_read(Cpu* c, uint32_t at);
 void streaming_write(Cpu* c, uint32_t at, uint32_t v);
+// Takes the sound at the moment when the console begins to play it: pairs of samples, left and right, `rate` a second (32000
+// or 48000). nullptr: nobody hears it.
+extern void (*g_on_sound)(const int16_t* pairs, uint32_t count, uint32_t rate);
 
 // ---- graphics.cpp: what the graphics chip reports back: 0xCC001000 (pixel engine), 0xCC000000 (command processor)
 // The part of the picture that was drawn on since the game cleared this (the chip's bounding box), in pixels.

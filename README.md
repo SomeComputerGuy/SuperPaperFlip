@@ -31,6 +31,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu
 - [Mesa](https://www.mesa3d.org/) (MIT): the Turnip driver for Android, built by `tools/android/build-turnip.sh` with the patches in `tools/android/turnip/patches`
 - [The Conduit Recomp](https://github.com/VictorMarcinschi/the-conduit-recomp) (MIT): parts of the console below the game, in `runtime/src/system`
+- [Dolphin](https://github.com/dolphin-emu/dolphin) (GPL-2.0-or-later): the sound mixer, in `runtime/src/system/sound_mixer.cpp`
 - [aurora](https://github.com/encounter/aurora) (MIT): how the Wii Remote's library calculates, in `runtime/src/system/remote.cpp`
 - Libraries: [Zstandard](https://github.com/facebook/zstd), glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils, [GamepadMotionHelpers](https://github.com/JibbSmart/GamepadMotionHelpers), LLVM, SDL, stb_truetype and MoltenVK
 
@@ -38,6 +39,8 @@ The program shows the full license texts under **About and licenses**.
 
 ## License
 
-[Mozilla Public License 2.0](LICENSE)
+[GNU General Public License](LICENSE), version 3 or any later version.
+
+Files that say MPL-2.0, and files from Paint Splash without a notice of their own, can also be used under the [Mozilla Public License 2.0](licenses/LICENSE-MPL-2.0.txt).
 
 How to build it: [docs/BUILD.md](docs/BUILD.md)

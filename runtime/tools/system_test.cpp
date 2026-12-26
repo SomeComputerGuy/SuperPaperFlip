@@ -342,6 +342,7 @@ int main(int argc, char** argv) {
     clock_and_registers();
     requests();
     input_tests();
+    sound_tests();
     save_tests(std::string(argv[1]) + "/saves");
     interrupts();
     threads();

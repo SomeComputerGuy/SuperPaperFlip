@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <thread>
 
 #include "audio_out.h"
 
@@ -17,13 +19,17 @@ constexpr int kCapacity = 1 << 15;  // frames (~680 ms)
 int16_t g_ring[kCapacity * 2];
 std::atomic<uint32_t> g_read{0}, g_write{0};
 std::atomic<bool> g_flush{false};   // consumer skips everything queued
+std::atomic<bool> g_quiet{false};   // consumer fades out and stays silent ...
+std::atomic<bool> g_silent{false};  // ... which it has done
+constexpr uint32_t kFade = 240;     // frames (5 ms): each start, end and jump of the sound, so that it does not click
+bool g_playing = false;             // consumer only: false until the queue is as full as it should be
 std::atomic<float> g_gain{1.0f};
 std::atomic<float> g_boost{1.0f};
 constexpr float kCeiling = 31000.0f;
 constexpr float kRelease = 2.1e-4f;
 float g_limit = 1.0f;
 
-std::atomic<uint64_t> g_underrun{0}, g_dropped{0};
+std::atomic<uint64_t> g_gaps{0}, g_dropped{0};
 
 FILE* g_dump = nullptr;
 uint32_t g_dump_frames = 0;
@@ -70,13 +76,24 @@ void init() {
 void pull(int16_t* out, int frames) {
     uint32_t r = g_read.load(std::memory_order_relaxed), w = g_write.load(std::memory_order_acquire);
     if (g_flush.exchange(false)) r = w;
-    uint32_t avail = w - r, n = std::min<uint32_t>(avail, (uint32_t)frames);
-    if (n) {
-        uint32_t start = r & (kCapacity - 1);
-        uint32_t first = std::min<uint32_t>(n, kCapacity - start);
-        memcpy(out, g_ring + start * 2, first * 4);
-        if (n > first) memcpy(out + first * 2, g_ring, (n - first) * 4);
+    const uint32_t avail = w - r, wanted = (uint32_t)frames, target = (uint32_t)target_frames();
+    const bool quiet = g_quiet;
+    const bool starts = !g_playing && !quiet && avail >= target;
+    g_playing |= starts;
+    const bool ends = g_playing && (quiet || avail < wanted + kFade);
+    const uint32_t n = !g_playing ? 0 : std::min({avail, wanted, quiet ? kFade : wanted});
+    // far too much, as after a device that stood still: goes on at the usual delay
+    const uint32_t skip = g_playing && !ends && avail > 3 * target ? avail - target : 0;
+    const uint32_t fade = std::min(n, kFade);
+    for (uint32_t i = 0; i < n; i++) {
+        const int16_t* now = g_ring + ((r + i) & (kCapacity - 1)) * 2;
+        const int16_t* then = g_ring + ((r + i + skip) & (kCapacity - 1)) * 2;
+        const float in = i < fade ? (i + 1) / (float)fade : 1;
+        const float level = std::min(starts ? in : 1, ends && n - i <= fade ? (n - i - 1) / (float)fade : 1);
+        for (int side = 0; side < 2; side++) out[i * 2 + side] = (int16_t)((then[side] * in + now[side] * (1 - in)) * level);
     }
+    if (ends) g_playing = false, g_gaps += !quiet;
+    g_silent = quiet && !g_playing;
     const float volume = g_gain.load(std::memory_order_relaxed);
     const float boost = g_boost.load(std::memory_order_relaxed);
     if (boost != 1.0f) {
@@ -90,11 +107,8 @@ void pull(int16_t* out, int frames) {
         }
     } else if (volume != 1.0f)
         for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * volume);
-    if (n < (uint32_t)frames) {  // underrun: silence
-        memset(out + n * 2, 0, (frames - n) * 4);
-        g_underrun += frames - n;
-    }
-    g_read.store(r + n, std::memory_order_release);
+    memset(out + n * 2, 0, (wanted - n) * 4);
+    g_read.store(r + skip + n, std::memory_order_release);
 }
 
 void dump(const int16_t* stereo, int frames) {
@@ -120,14 +134,20 @@ void put(const int16_t* stereo, int frames) {
     g_write.store(w + frames, std::memory_order_release);
 }
 
+void set_quiet(bool quiet) {
+    g_silent = false;
+    g_quiet = quiet;
+    for (int i = 0; quiet && !g_silent && i < 20; i++) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+}
+
 int size() { return (int)(g_write.load(std::memory_order_acquire) - g_read.load(std::memory_order_acquire)); }
 
 }  // namespace queue
 
 void flush() { g_flush = true; }
 
-void stats(uint64_t& underrun, uint64_t& dropped) {
-    underrun = g_underrun;
+void stats(uint64_t& gaps, uint64_t& dropped) {
+    gaps = g_gaps;
     dropped = g_dropped;
 }
 

@@ -61,6 +61,7 @@ namespace {
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
+          "  --sound <file>             what the console plays, as WAV\n"
           "  --press <n>                holds 2 in 3 of n readings of the remote\n"
           "  --saves <folder>           keeps the save files there\n"
           "  --record <file> <n> <m>    m pictures from picture n on, for gx_replay\n"
@@ -89,6 +90,7 @@ std::map<std::string, uint64_t> g_counts;
 struct Watched { std::string name; uint32_t address, value; bool text; uint32_t each; std::string last; };
 std::vector<Watched> g_watched;
 uint32_t g_press_every = 0, g_readings = 0;
+struct { FILE* file = nullptr; uint32_t rate = 32000, bytes = 0; } g_sound;
 input::Recording g_input;
 std::unique_ptr<input::Recorder> g_input_log;
 
@@ -103,6 +105,20 @@ struct {
     uint32_t next = 0;  // the field whose picture comes next
 } g_single;
 uint32_t g_pictures = 0;
+
+void end_sound() {
+    const uint32_t header[] = {0x46464952, 36 + g_sound.bytes, 0x45564157, 0x20746D66, 16, 2 << 16 | 1, g_sound.rate, g_sound.rate * 4, 16 << 16 | 4, 0x61746164, g_sound.bytes};
+    fseek(g_sound.file, 0, SEEK_SET);
+    fwrite(header, sizeof header, 1, g_sound.file);
+    fclose(g_sound.file);
+}
+
+void keep_sound(const int16_t* pairs, uint32_t count, uint32_t rate) {
+    if (!g_sound.bytes) fseek(g_sound.file, 44, SEEK_SET), g_sound.rate = rate;
+    if (rate != g_sound.rate) fatal("the sound changes from %u to %u Hz", g_sound.rate, rate);
+    fwrite(pairs, 4, count, g_sound.file);
+    g_sound.bytes += count * 4;
+}
 
 // the game's threads: state, priority, and the addresses their calls return to (of the one that runs, from its last wait)
 void print_threads() {
@@ -167,6 +183,7 @@ void wait_at_random() {
         file.write((const char*)ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size);
     }
     if (g_log) fclose(g_log);
+    if (g_sound.file) end_sound();
     fflush(stdout);
     _Exit(status);
 }
@@ -300,6 +317,7 @@ int run(int argc, char** argv) {
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
+        else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--press") g_press_every = (uint32_t)atoi(next());
         else if (option == "--record") g_record.file = next(), g_record.from = (uint32_t)atoi(next()), g_record.count = (uint32_t)atoi(next());
         else if (option == "--pictures") {

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "../audio_out.h"
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
@@ -109,6 +110,7 @@ JNI_FN(void, setSurface)(JNIEnv* env, jclass, jobject surface) {
 }
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
     live::pause(on);
+    audio::set_paused(on);
     if (on && g_started) gfx::save_caches();
 }
 // The game stops for good; a save that is being written is finished.

@@ -132,11 +132,13 @@ if(ANDROID)
     set(LINKERNSBYPASS_LICENSE "linkernsbypass (part of libadrenotools)|BSD-2-Clause|${adrenotools_SOURCE_DIR}/lib/linkernsbypass/LICENSE")
   endif()
   set(LIC_PARTS
-    "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
+    "This project|GPL-3.0-or-later|${CMAKE_SOURCE_DIR}/LICENSE"
+    "Paint Splash, ZeldaWWHDRecomp and this project's own files that say so|MPL-2.0|${CMAKE_SOURCE_DIR}/licenses/LICENSE-MPL-2.0.txt"
+    "Dolphin (the sound mixer, in runtime/src/system/sound_mixer.cpp and sound_weights.inc, Copyright 2008 Dolphin Emulator Project)|GPL-2.0-or-later (here under the license of this project)|"
     "The Conduit Recomp (parts of the console below the game, in runtime/src/system)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-conduit.txt"
     "aurora (how the Wii Remote's library calculates, in runtime/src/system/remote.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-aurora.txt"
     "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
-    "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
+    "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (text below)|"
     "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
     "SPIRV-Tools|Apache-2.0|${spirv_tools_SOURCE_DIR}/LICENSE"
