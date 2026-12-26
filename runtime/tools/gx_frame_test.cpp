@@ -10,6 +10,7 @@
 #include <string>
 #include <thread>
 
+#include "gx/bounding_box.h"
 #include "gx/frame_builder.h"
 #include "gx/ring.h"
 #include "gx_test.h"
@@ -571,4 +572,76 @@ void test_damaged_frames() {
         draws += b.rest.objects.size();
     }
     CHECK(errors > 1000 && draws > 10000);
+}
+
+void test_bounding_box() {
+    using namespace gx;
+    // a picture of 640 x 480; its corners are at -1 and 1; vertices: three floats and a colour
+    Registers r = Format{.parts = 1 << 9 | 1 << 13, .a = 1u << 30 | 4 << 1 | 1 | 5 << 14}.registers();
+    const auto xf = [&](uint32_t at, const std::vector<float>& v) {
+        for (float f : v) {
+            const uint32_t w = word(f);
+            r.write_xf(at++, &w, 1);
+        }
+    };
+    const uint32_t yes = 1;
+    xf(0, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0});
+    xf(xf::kViewport, {320, -240, 1, 320 + 342, 240 + 342, 1});
+    xf(xf::kProjection, {1, 0, 1, 0, 0, -0.5f});
+    r.write_xf(xf::kProjection + 6, &yes, 1);
+    r.write_xf(xf::kAlphaControl, &yes, 1);
+    r.write_bp(bp::kScissorOffset, 171 | 171 << 10);
+    r.write_bp(bp::kScissorTopLeft, 342 | 342 << 12);
+    r.write_bp(bp::kScissorBottomRight, (342 + 479) | (342 + 639) << 12);
+    r.write_bp(bp::kTevColorIn + 1, 7 << 13 | 7 << 10 | 7 << 7 | 5 << 4 | 1 << 19);  // the alpha of the colour
+    r.write_bp(bp::kTevSwapAndConstants, 0 | 1 << 2);
+    r.write_bp(bp::kTevSwapAndConstants + 1, 2 | 3 << 2);
+    const auto test = [&](uint32_t how) { r.write_bp(bp::kAlphaTest, 127 | how << 16 | 7 << 19); };
+    test(7);
+
+    // from pixel 100, 40 to pixel 300, 200; its alpha grows from the left to the right
+    Stream quad;
+    for (const auto& [x, y] : {std::pair{100, 40}, {300, 40}, {300, 200}, {100, 200}})
+        quad.u32(word(float(x) / 320 - 1)).u32(word(1 - float(y) / 240)).u32(0).u32(x == 300 ? 0xFF : 0);
+    BoundingBox b(Memory{});
+    const auto draw = [&] { b.draw(r, {Primitive::Quads, 0, 4, 16, quad.data(), nullptr, 0}); };
+    const auto is = [&](int left, int right, int top, int bottom) { return b.box().left == left && b.box().right == right && b.box().top == top && b.box().bottom == bottom; };
+    const auto clear = [&] {
+        b.action(r, bp::kBoxLeftRight, 1023);
+        b.action(r, bp::kBoxTopBottom, 1023);
+    };
+    draw();
+    CHECK(is(1023, 0, 1023, 0));  // nobody asked for it
+    clear();
+    draw();
+    CHECK(is(100, 299, 40, 199));
+    clear();
+    test(0);
+    draw();
+    CHECK(is(1023, 0, 1023, 0));
+    test(4);
+    draw();
+    CHECK(is(200, 299, 40, 199));
+    // pairs of pixels; the box grows
+    r.write_bp(bp::kScissorTopLeft, (342 + 51) | (342 + 151) << 12);
+    r.write_bp(bp::kScissorBottomRight, (342 + 60) | (342 + 160) << 12);
+    test(7);
+    draw();
+    CHECK(is(150, 299, 40, 199));
+    clear();
+    draw();
+    CHECK(is(150, 161, 50, 61));
+    // one side is left out; clockwise is the front
+    clear();
+    r.write_bp(bp::kGenMode, 2 << 14);
+    draw();
+    CHECK(is(1023, 0, 1023, 0));
+    r.write_bp(bp::kGenMode, 1 << 14);
+    draw();
+    CHECK(is(150, 161, 50, 61));
+    // after the copy at the end of the picture it stays
+    b.action(r, bp::kCopy, 1 << 14);
+    r.write_bp(bp::kScissorTopLeft, 342 | 342 << 12);
+    draw();
+    CHECK(is(150, 161, 50, 61) && b.unsure() == 0);
 }

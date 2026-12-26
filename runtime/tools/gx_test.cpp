@@ -453,7 +453,7 @@ void test_recording() {
 int main() {
     const struct { const char* name; void (*run)(); } tests[] = {
         {"registers", test_registers}, {"parser", test_parser}, {"errors", test_errors}, {"damage", test_damage}, {"ring", test_ring}, {"recording", test_recording},
-        {"memory", test_memory_watch}, {"vertices", test_vertices}, {"vertex cache", test_vertex_cache}, {"frames", test_frames}, {"frames from the ring", test_frames_from_ring}, {"damaged frames", test_damaged_frames},
+        {"memory", test_memory_watch}, {"vertices", test_vertices}, {"vertex cache", test_vertex_cache}, {"frames", test_frames}, {"frames from the ring", test_frames_from_ring}, {"damaged frames", test_damaged_frames}, {"bounding box", test_bounding_box},
         {"texture formats", test_texture_formats}, {"texture names", test_texture_names}, {"texture cache", test_texture_cache}};
     for (const auto& t : tests) {
         t.run();
