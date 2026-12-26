@@ -148,6 +148,7 @@ if(ANDROID)
   endif()
   include(cmake/device_recomp.cmake)
 
+  include(cmake/gx_replay.cmake)
   include(cmake/licenses.cmake)
 
 elseif(WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")

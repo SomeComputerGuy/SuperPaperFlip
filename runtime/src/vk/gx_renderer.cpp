@@ -505,6 +505,7 @@ VkPipeline GxRenderer::pipeline(uint32_t number, const gx::Pipeline& p) {
     if (number >= by_number_.size()) by_number_.resize(number + 1);
     if (by_number_[number]) return by_number_[number];
     const bool has_alpha = bits(p.pixel_format, 0, 3) == 1, own_alpha = p.flags & gx::Pipeline::kDestinationAlpha;
+    const bool two_alphas = own_alpha && R.features.dualSrcBlend;  // one to blend with, one to write
     const uint32_t shader = bits(p.pixel_format, 6, 1) ? 1 : (p.depth_texture >> 2 || p.flags & gx::Pipeline::kFlatDepth) ? 2 : 0;
     const uint32_t cull = p.topology == gx::Topology::Triangles ? p.cull : 0;
     const uint64_t key = p.blend | uint64_t(p.depth) << 16 | uint64_t(cull) << 24 | uint64_t(shader) << 28 | uint64_t(has_alpha) << 32 | uint64_t(own_alpha) << 33;
@@ -526,6 +527,7 @@ VkPipeline GxRenderer::pipeline(uint32_t number, const gx::Pipeline& p) {
             b.colorBlendOp = b.alphaBlendOp = VK_BLEND_OP_REVERSE_SUBTRACT;
             b.srcColorBlendFactor = b.dstColorBlendFactor = b.srcAlphaBlendFactor = b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         } else {
+            if (own_alpha && !two_alphas) LOG("[gx] this graphics chip has no dualSrcBlend: a draw blends with the alpha that it writes");
             // the picture's alpha is 1 where it has none
             auto factor = [&](uint32_t n, bool source) {
                 switch (n) {
@@ -533,8 +535,8 @@ VkPipeline GxRenderer::pipeline(uint32_t number, const gx::Pipeline& p) {
                 case 1: return VK_BLEND_FACTOR_ONE;
                 case 2: return source ? VK_BLEND_FACTOR_DST_COLOR : VK_BLEND_FACTOR_SRC_COLOR;
                 case 3: return source ? VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR : VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-                case 4: return own_alpha ? VK_BLEND_FACTOR_SRC1_ALPHA : VK_BLEND_FACTOR_SRC_ALPHA;
-                case 5: return own_alpha ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+                case 4: return two_alphas ? VK_BLEND_FACTOR_SRC1_ALPHA : VK_BLEND_FACTOR_SRC_ALPHA;
+                case 5: return two_alphas ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
                 case 6: return has_alpha ? VK_BLEND_FACTOR_DST_ALPHA : VK_BLEND_FACTOR_ONE;
                 default: return has_alpha ? VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA : VK_BLEND_FACTOR_ZERO;
                 }
