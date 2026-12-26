@@ -110,7 +110,7 @@ if(ANDROID)
                                       -Wno-nullability-completeness -Wno-mismatched-tags -ffp-contract=off)
   # 16 KiB page devices (Android 15+); -Bsymbolic: calls between the recompiled functions bind
   # directly instead of through the PLT (their names stay exported for backtraces)
-  target_link_options(superpaperflip PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
+  target_link_options(superpaperflip PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic" "-Wl,--exclude-libs,ALL" "-Wl,--gc-sections")
   target_link_libraries(superpaperflip PRIVATE glslang glslang-default-resource-limits SPIRV SPIRV-Tools-opt SPIRV-Tools-static
                                      ${ADRENOTOOLS} android jnigraphics nativewindow log aaudio z dl)
   reads_discs(superpaperflip)

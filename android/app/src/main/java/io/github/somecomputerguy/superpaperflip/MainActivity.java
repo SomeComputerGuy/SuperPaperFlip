@@ -38,7 +38,7 @@ import java.util.Locale;
 /** The start page, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     private static final String TAG = "superpaperflip", SETTINGS = "settings", CRASH_SEEN = "crash_seen", GAME = "game";
-    private static final int CHOOSE = 1;
+    private static final int CHOOSE = 1, TV_LINES = 1440;
     private static boolean loaded, playing;
 
     private final Pads pads = new Pads();
@@ -203,9 +203,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final FrameLayout all = new FrameLayout(this);
         final SurfaceView picture = new SurfaceView(this);
         picture.getHolder().addCallback(this);
-        // a TV box draws its pages with fewer pixels than the TV has
+        // A TV box draws its pages with fewer pixels than the TV has. The Shield holds 60 pictures a second everywhere only up to TV_LINES.
         final Display.Mode mode = getDisplay().getMode();
-        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) picture.getHolder().setFixedSize(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+        final int lines = Math.min(mode.getPhysicalHeight(), TV_LINES);
+        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK))
+            picture.getHolder().setFixedSize(mode.getPhysicalWidth() * lines / mode.getPhysicalHeight(), lines);
         touch = new TouchView(this);
         all.addView(picture);
         all.addView(touch);

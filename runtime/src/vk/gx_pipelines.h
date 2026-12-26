@@ -138,6 +138,7 @@ private:
     VkShaderModule vertex_ = VK_NULL_HANDLE, general_[3]{};
     mutable ShaderFile shaders_;
     bool no_fast_ = false;
+    bool slow_general_ = false;  // a draw waits for its fast one instead
     bool plain_ = false;  // for tests: the driver works out the constants
 
     std::mutex mutex_;

@@ -414,6 +414,8 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         read_list();
     }
     queue_usual();
+    // Tegra X1: a picture with the general one takes up to 2 s, building the fast one a third of a second
+    slow_general_ = R.props.vendorID == 0x10DE && R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
     const unsigned n = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
     for (unsigned i = 0; i < n; ++i) threads_.emplace_back([this] { work(false); });
 }
@@ -658,6 +660,12 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
         built_.wait(lock, [&] { return f.done; });
         f.pipeline = f.built;
         if (!f.pipeline) fatal("the driver does not take a fast shader");
+    }
+    if (!f.pipeline && slow_general_ && !no_fast_) {
+        std::unique_lock lock(mutex_);
+        if (!f.done) ++counts_.waits;
+        built_.wait(lock, [&] { return f.done; });
+        f.pipeline = f.built;
     }
     if (f.pipeline || layers) return f.pipeline;
     ++counts_.general_draws;
