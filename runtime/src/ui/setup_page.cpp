@@ -87,8 +87,15 @@ void SetupView::corner(Canvas& c, Rect to) {
 void SetupView::draw(Canvas& c, const SetupPage& p) {
     const float d = std::max(0.25f, std::min(c.width() / kReferenceW, c.height() / kReferenceH)), size = kIcon * d, m = kEdge * d;
     at_.assign(p.buttons.size(), {});
-    info_ = !p.info.empty();
+    info_ = !p.info.empty(), music_ = !p.music.empty();
     banner(c, p, d);
+    if (music_) {
+        const float text = 17 * d * kSp;
+        at_.push_back({m, m, width_of(p.music, kPlain, text) + 30 * d, size});
+        const bool on = focus + 1 == (int)at_.size();
+        // it stays yellow while it is held down
+        art_button(c, {p.music, Button::Normal}, at_.back(), text, d, on, false, 1, on && pressed == focus ? 0xFFB4B4B4 : kWhite);
+    }
     if (info_) corner(c, {c.width() - m - size, m, size, size});
 }
 

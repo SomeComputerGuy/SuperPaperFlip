@@ -17,6 +17,7 @@
     <string name="compile_stop_text">La prochaine fois, elle reprendra là où elle s\'est arrêtée.</string>
     <string name="work_keep_going">Continuer</string>
     <string name="work_stop">Arrêter</string>
+    <string name="setup_music">Musique : %1$s</string>
     <string name="opt_ok">OK</string>
     <string name="crash_title">Le jeu s\'est fermé de manière inattendue</string>
     <string name="crash_text_report">Un journal de plantage a été enregistré : partagez-le ou signalez le plantage sur GitHub.</string>

@@ -17,6 +17,7 @@
     <string name="compile_stop_text">次回は止めたところから再開します。</string>
     <string name="work_keep_going">つづける</string>
     <string name="work_stop">止める</string>
+    <string name="setup_music">音楽: %1$s</string>
     <string name="opt_ok">OK</string>
     <string name="crash_title">ゲームが予期せず終了しました</string>
     <string name="crash_text_report">クラッシュログを保存しました。ログを送るか、GitHubで報告できます。</string>

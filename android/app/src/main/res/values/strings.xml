@@ -20,6 +20,7 @@
     <string name="compile_stop_text">Next time, it continues where it stopped.</string>
     <string name="work_keep_going">Keep going</string>
     <string name="work_stop">Stop</string>
+    <string name="setup_music">Music: %1$s</string>
     <string name="opt_ok">OK</string>
     <string name="crash_title">The game closed unexpectedly</string>
     <string name="crash_text_report">A crash log was saved: share it or report it on GitHub.</string>

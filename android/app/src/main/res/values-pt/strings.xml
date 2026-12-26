@@ -17,6 +17,7 @@
     <string name="compile_stop_text">Da próxima vez, continua onde parou.</string>
     <string name="work_keep_going">Continuar</string>
     <string name="work_stop">Parar</string>
+    <string name="setup_music">Música: %1$s</string>
     <string name="opt_ok">OK</string>
     <string name="crash_title">O jogo fechou inesperadamente</string>
     <string name="crash_text_report">Foi guardado um registo de falha: partilhe-o ou relate a falha no GitHub.</string>

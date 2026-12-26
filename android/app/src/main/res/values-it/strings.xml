@@ -17,6 +17,7 @@
     <string name="compile_stop_text">La prossima volta riprenderà da dove si è interrotta.</string>
     <string name="work_keep_going">Continua</string>
     <string name="work_stop">Interrompi</string>
+    <string name="setup_music">Musica: %1$s</string>
     <string name="opt_ok">OK</string>
     <string name="crash_title">Il gioco si è chiuso inaspettatamente</string>
     <string name="crash_text_report">È stato salvato un registro dell\'arresto anomalo: condividilo o segnala il problema su GitHub.</string>

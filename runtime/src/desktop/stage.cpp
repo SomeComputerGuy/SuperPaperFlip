@@ -8,6 +8,7 @@
 #include "../deep_thread.h"
 #include "../platform.h"
 #include "../ui/texts.h"
+#include "menu_audio.h"
 #include "options.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
@@ -62,6 +63,11 @@ void Stage::draw() {
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(renderer_, &w, &h);
     if (w <= 0 || h <= 0) return;
+    page_.music.clear();
+    if (disc_ && menu_audio::has_music(*disc_)) {
+        page_.music = ui::text("setup_music", {ui::text(menu_audio::setup_music_on() ? "opt_on" : "opt_off")});
+        if (menu_audio::setup_music_on()) menu_audio::setup_music(disc_);
+    }
     canvas_.begin((float)w, (float)h);
     view_.draw(canvas_, page_);
     if (dialog_) {
@@ -207,6 +213,9 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
         else if (view_.is_info(result)) {
             tell_info();
             result = kNothing;
+        } else if (view_.is_music(result)) {
+            menu_audio::toggle_setup_music(disc_);
+            result = kNothing;
         }
     }
     draw();
@@ -243,6 +252,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     Work result = Work::Done;
     page.info = job.info;
     page.buttons = {{ui::text("opt_cancel"), Button::Red}};
+    disc_ = job.disc;
     while (!finished) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
         page.done = job.progress();
@@ -269,6 +279,8 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         }
     }
     pthread_join(thread, nullptr);
+    disc_ = nullptr;
+    menu_audio::setup_music(nullptr);
     dialog_.reset();
     told_ = false;
     return result;

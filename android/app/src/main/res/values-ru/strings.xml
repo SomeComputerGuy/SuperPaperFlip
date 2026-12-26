@@ -17,6 +17,7 @@
     <string name="compile_stop_text">В следующий раз она продолжится с того места, где остановилась.</string>
     <string name="work_keep_going">Продолжить</string>
     <string name="work_stop">Остановить</string>
+    <string name="setup_music">Музыка: %1$s</string>
     <string name="opt_ok">ОК</string>
     <string name="crash_title">Игра неожиданно закрылась</string>
     <string name="crash_text_report">Журнал сбоя сохранён: поделитесь им или сообщите о сбое на GitHub.</string>

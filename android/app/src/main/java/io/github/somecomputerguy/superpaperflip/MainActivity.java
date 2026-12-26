@@ -78,7 +78,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private final Pads pads = new Pads();
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private SharedPreferences prefs;
+    SharedPreferences prefs;
     private Motion motion;
     private TouchView touch;
     private boolean resumed, tv;
@@ -114,6 +114,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
         File code = new File(getNoBackupFilesDir(), "code"), before = new File(getCacheDir(), "code");
         if (!code.exists() && before.exists() && !before.renameTo(code)) Log.w(TAG, "the prepared code stays behind");
+        // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false)) code = new File(getCacheDir(), "code-apart");
         Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(getCacheDir(), "shaders").getAbsolutePath(),
                 code.getAbsolutePath());
         CrashLogs.updateInfo(this, prefs);
@@ -138,6 +140,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- from the player's copy to the running game
 
+    private final Runnable startNow = this::checkAndStart;
+
     void checkAndStart() {
         if (WorkService.Work.running() != 0) {  // opened again while it works
             showWorkScreen(WorkService.Work.running());
@@ -152,6 +156,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (!ready) {
             runCompile();
+            return;
+        }
+        // the game's own sound begins when the pages' music has ended
+        setupMusic(null);
+        handler.removeCallbacks(startNow);
+        if (SetupMusic.fading() > 0) {
+            handler.postDelayed(startNow, SetupMusic.fading());
             return;
         }
         // Preparing the code leaves little memory behind for the game on a small device: a fresh process plays it.
@@ -485,9 +496,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return b;
     }
 
-    private View corner(View screen, String letter, int label, Runnable tap, boolean left) {
+    private int cornerSize() {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-        int size = BannerFit.cornerSize(AppDensity.side(this, m.widthPixels, m.heightPixels));
+        return BannerFit.cornerSize(AppDensity.side(this, m.widthPixels, m.heightPixels));
+    }
+
+    private View corner(View screen, String letter, int label, Runnable tap, boolean left) {
+        int size = cornerSize();
         ImageView b = new ImageView(this);
         b.setImageDrawable(new GameUi.Corner(letter));
         b.setScaleType(ImageView.ScaleType.FIT_XY);
@@ -495,13 +510,51 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         b.setDefaultFocusHighlightEnabled(false);
         b.setContentDescription(getString(label));
         b.setOnClickListener(v -> tap.run());
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));
+        addCorner(screen, b, size, size, left);
+        return screen;
+    }
+
+    private void addCorner(View screen, View b, int width, int height, boolean left) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height, Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));
         b.setOnApplyWindowInsetsListener((v, in) -> {
             placeCorner(v, lp, in, left);
             return in;
         });
         ((FrameLayout) screen).addView(b, lp);
-        return screen;
+    }
+
+    private TextView musicButton;
+
+    /** The game's music on `page`, with its button; null: on none, it fades out. */
+    private void setupMusic(View page) {
+        musicButton = null;
+        if (page != null && SetupMusic.there()) {
+            musicButton = new TextView(this);
+            GameUi.cornerButton(musicButton);
+            musicButton.setOnClickListener(v -> {
+                SetupMusic.tap(this);
+                musicShown();
+            });
+            float wide = 0;
+            for (int state : new int[] {R.string.opt_on, R.string.opt_off})
+                wide = Math.max(wide, musicButton.getPaint().measureText(getString(R.string.setup_music, getString(state))));
+            addCorner(page, musicButton, (int) Math.ceil(wide) + GameUi.px(this, 30), cornerSize(), true);
+        }
+        if (resumed || musicButton == null) setupMusicGoesOn();
+        musicShown();
+    }
+
+    private void setupMusicGoesOn() {
+        if (musicButton == null) SetupMusic.stop(this, true);
+        else SetupMusic.play(this, false);
+        musicShown();
+    }
+
+    /** ON: it can be heard */
+    private void musicShown() {
+        if (musicButton == null) return;
+        String now = getString(R.string.setup_music, getString(SetupMusic.playing() ? R.string.opt_on : R.string.opt_off));
+        if (!now.contentEquals(musicButton.getText())) musicButton.setText(now);
     }
 
     private void placeCorner(View v, FrameLayout.LayoutParams lp, WindowInsets in, boolean left) {
@@ -519,6 +572,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** The first page: the player's copy is chosen here. `problem`: why the last one cannot be played, or null. */
     private void showSetup(String problem) {
+        setupMusic(null);
         boolean picker = hasPicker();
         LinearLayout box = card();
         TextView t = cardText(problem != null ? problem : getString(R.string.setup_welcome));
@@ -578,6 +632,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         View screen = bannerScreen(box, workFooter(bar, workCancel));
         if (compile) corner(screen, "i", R.string.setup_details, () -> showInfo(getString(R.string.compile_info)), false);
         if (compile && WorkService.Work.stopping()) showStopping();
+        setupMusic(screen);
         setContentView(screen);
         keepScreenOn();
         final View mine = screenRoot;
@@ -589,13 +644,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 long s = WorkService.Work.elapsedSeconds();
                 bar.setProgress(done);
                 detail.setText(done > 0 ? getString(R.string.work_detail, WorkService.percent(done), s / 60, s % 60) : getString(R.string.compile_detail_split, s / 60, s % 60));
+                musicShown();
                 handler.postDelayed(this, 500);
             }
         });
     }
 
     private void askStopWork() {
-        if (stopDialog != null && stopDialog.isShowing()) return;
+        if (stopDialog != null && stopDialog.isShowing() || WorkService.Work.running() == 0) return;
         stopDialog = new GameDialog(this).title(R.string.compile_stop_title).message(R.string.compile_stop_text)
                 .button(R.string.work_keep_going, null)
                 .button(R.string.work_stop, () -> {
@@ -613,6 +669,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void showCompileStopped(String message) {
+        setupMusic(null);
         LinearLayout box = card();
         box.addView(cardText(message));
         box.addView(cardButton(R.string.opt_quit, v -> finishAndRemoveTask(), false));
@@ -730,13 +787,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (playing) {
             motion.start();
             Native.setPaused(false);
-        } else if (prepared) checkAndStart();
+        } else {
+            setupMusicGoesOn();
+            if (prepared) checkAndStart();
+        }
     }
 
     @Override
     protected void onPause() {
         resumed = false;
         markFront();
+        if (!isChangingConfigurations()) SetupMusic.stop(this, false);
         if (playing) {
             motion.stop();
             pads.release();
@@ -748,6 +809,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(startNow);
         for (Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         if (instance == this) instance = null;

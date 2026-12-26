@@ -17,6 +17,7 @@
     <string name="compile_stop_text">De volgende keer gaat het verder waar het gestopt is.</string>
     <string name="work_keep_going">Doorgaan</string>
     <string name="work_stop">Stoppen</string>
+    <string name="setup_music">Muziek: %1$s</string>
     <string name="opt_ok">OK</string>
     <string name="crash_title">Het spel sloot onverwacht</string>
     <string name="crash_text_report">Een crashlog is opgeslagen: deel het of meld de crash op GitHub.</string>

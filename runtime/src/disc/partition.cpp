@@ -36,6 +36,7 @@ bool Partition::lay_out(const std::vector<uint8_t>& boot, const std::vector<uint
 
 bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
     memset(to, 0, size);
+    const std::scoped_lock lock(reading_);
     auto it = parts_.upper_bound(at);
     if (it != parts_.begin()) --it;
     for (; it != parts_.end() && it->first < at + size; ++it) {
@@ -46,8 +47,15 @@ bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
 }
 
 bool Partition::file(const std::string& name, std::vector<uint8_t>& out) {
+    const std::scoped_lock lock(reading_);
     for (const auto& [start, part] : parts_)
         if (part.name == name) return out.resize(part.size), read_part(start, part, 0, part.size, out.data());
+    return false;
+}
+
+bool Partition::find(const std::string& name, uint64_t& start, uint32_t& size) const {
+    for (const auto& [at, part] : parts_)
+        if (part.name == name) return start = at, size = part.size, true;
     return false;
 }
 

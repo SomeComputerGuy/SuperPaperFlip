@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -13,10 +14,12 @@ class Partition {
 public:
     virtual ~Partition() = default;
     // Bytes that belong to no file are zero, whatever the source has there: the game reads a few bytes past the end of some
-    // files and needs them so. false: a file cannot be read. One thread at a time.
+    // files and needs them so. false: a file cannot be read.
     bool read(uint64_t at, uint32_t size, uint8_t* to);
     // a whole file, by its name on the disc, e.g. "rel/relF.bin"; the main program is "/main.dol"
     bool file(const std::string& name, std::vector<uint8_t>& out);
+    // where a file is, for read()
+    bool find(const std::string& name, uint64_t& start, uint32_t& size) const;
     // the partition's title metadata, which names the system version the game was made for
     const std::vector<uint8_t>& title_metadata() const { return metadata_; }
 
@@ -32,6 +35,9 @@ protected:
 
     std::map<uint64_t, Part> parts_;  // by where they start on the disc
     std::vector<uint8_t> metadata_;
+
+private:
+    std::mutex reading_;  // the pages' music may still fade out while the game starts
 };
 
 // A partition unpacked to a folder, as Dolphin does it: sys/boot.bin, bi2.bin, apploader.img, main.dol and fst.bin,

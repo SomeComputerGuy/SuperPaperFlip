@@ -1,0 +1,158 @@
+package io.github.somecomputerguy.superpaperflip;
+
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.media.VolumeShaper;
+import android.os.Process;
+import android.util.Log;
+
+import java.util.function.IntUnaryOperator;
+
+/** Plays songs of the player's disc without the game (runtime/src/setup_songs.cpp decodes them). */
+final class MenuMusic {
+    private MenuMusic() {}
+
+    private static final int FADE_MS = 400, END_MS = 3000, FRAMES = 1024, AHEAD_MS = 1000;
+
+    static final AudioAttributes SOUND = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+
+    static final class Level {
+        float fade, fadeTo = 1, fadeStep;
+
+        void fade(float to, long ms, int rate) {
+            fadeTo = to;
+            fadeStep = Math.abs(to - fade) / Math.max(1, ms * rate / 1000f);
+        }
+
+        void process(short[] pcm, int n, int channels) {
+            for (int i = 0; i + channels <= n; i += channels) {
+                fade = fade < fadeTo ? Math.min(fadeTo, fade + fadeStep) : Math.max(fadeTo, fade - fadeStep);
+                for (int c = 0; c < channels; c++) pcm[i + c] = (short) Math.round(pcm[i + c] * fade);
+            }
+        }
+    }
+
+    static final class Player extends Thread {
+        private int song;
+        private volatile long at, written;  // in frames: in the song, and handed to Android
+        private final Level level = new Level();
+        private final IntUnaryOperator next;
+        private volatile boolean done;
+        private volatile boolean leaving;
+        private volatile AudioTrack track;
+
+        /** `next`: the song after one, or -1 */
+        Player(int song, long from, IntUnaryOperator next) {
+            super("menu-music");
+            this.song = song;
+            this.next = next;
+            at = from;
+        }
+
+        /** What waits to be played fades as well: the preparation leaves this thread little time, so that is a second. */
+        void fadeOut(long ms) {
+            leaving = true;
+            AudioTrack t = track;
+            if (t == null) return;
+            try {
+                t.createVolumeShaper(new VolumeShaper.Configuration.Builder().setDuration(ms).setCurve(new float[] {0, 1}, new float[] {1, 0})
+                        .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_LINEAR).build()).apply(VolumeShaper.Operation.PLAY);
+            } catch (IllegalStateException ignored) {}
+        }
+
+        /** the frame of the song that is heard now */
+        long heard() {
+            AudioTrack t = track;
+            long waits = 0;
+            try {
+                if (t != null) waits = written - (t.getPlaybackHeadPosition() & 0xFFFFFFFFL);
+            } catch (IllegalStateException ignored) {}
+            return Math.max(0, at - Math.max(0, waits));
+        }
+
+        void halt() {
+            done = true;
+            AudioTrack t = track;
+            if (t != null && t.getState() == AudioTrack.STATE_INITIALIZED) {
+                try {
+                    t.pause();
+                    t.flush();
+                } catch (IllegalStateException ignored) {}
+            }
+        }
+
+        @Override
+        public void run() {
+            // the compiler keeps every processor busy meanwhile
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+            long stream = 0;
+            AudioTrack out = null;
+            try {
+                long[] info = new long[2];  // frames a second, frames in all
+                short[] pcm = new short[2 * FRAMES];
+                boolean ending = false;
+                int broken = -1;            // the first of the songs that could not be read, one after the other
+                stream = Native.openSong(song, at, info);
+                while (!done) {
+                    int n = stream != 0 ? Native.readSong(stream, pcm) : 0;
+                    if (n <= 0) {
+                        if (stream == 0 || at == 0) {
+                            if (broken == song) break;
+                            if (broken < 0) broken = song;
+                        }
+                        Native.closeSong(stream);
+                        stream = 0;
+                        at = 0;
+                        if (BuildConfig.DEBUG && out != null) Log.i("superpaperflip", "[music] song " + song + " ended, " + out.getUnderrunCount() + " gaps so far");
+                        song = next.applyAsInt(song);
+                        if (song < 0) break;
+                        stream = Native.openSong(song, 0, info);
+                        ending = false;
+                        if (out != null) level.fade(1, FADE_MS, (int) info[0]);
+                        continue;
+                    }
+                    broken = -1;
+                    int rate = (int) info[0];
+                    if (out == null) {
+                        int mask = AudioFormat.CHANNEL_OUT_STEREO;
+                        out = new AudioTrack.Builder()
+                                .setAudioAttributes(SOUND)
+                                .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(mask).build())
+                                .setBufferSizeInBytes(Math.max(AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT), rate * 4 * AHEAD_MS / 1000))
+                                .setTransferMode(AudioTrack.MODE_STREAM).build();
+                        track = out;
+                        if (leaving) break;
+                        level.fade(1, FADE_MS, rate);
+                        if (!done) out.play();
+                    }
+                    long left = info[1] - at;
+                    at += n;
+                    if (!ending && left <= (long) END_MS * rate / 1000) {  // the game's songs have no end of their own
+                        ending = true;
+                        level.fade(0, left * 1000 / rate, rate);
+                    }
+                    level.process(pcm, 2 * n, 2);
+                    if (!done) out.write(pcm, 0, 2 * n);
+                    written += n;
+                }
+            } catch (RuntimeException e) {
+                Log.w("superpaperflip", "menu music stopped", e);
+            } finally {
+                track = null;
+                if (out != null) {
+                    if (BuildConfig.DEBUG) Log.i("superpaperflip", "[music] stopped in song " + song + " at " + at + ", " + out.getUnderrunCount() + " gaps");
+                    try {
+                        if (out.getState() == AudioTrack.STATE_INITIALIZED) {
+                            out.pause();
+                            out.flush();
+                        }
+                    } catch (IllegalStateException ignored) {}
+                    try { out.release(); } catch (RuntimeException ignored) {}
+                }
+                Native.closeSong(stream);
+            }
+        }
+    }
+}

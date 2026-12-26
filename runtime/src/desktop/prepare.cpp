@@ -21,7 +21,8 @@ bool try_again(Stage& stage, const std::string& why) {
 
 }  // namespace
 
-bool prepare(Stage& stage, const windows::Options& options, const recomp::Source& source, const std::string& code_dir) {
+bool prepare(Stage& stage, const windows::Options& options, const game::Game& game, const std::string& code_dir) {
+    const recomp::Source& source = game.source();
     const std::string key = recomp::code_cache_key(source, code_dir);
     if (recomp::code_cache_ready(code_dir, key)) return true;
     if (!stage.open(options)) {
@@ -41,7 +42,7 @@ bool prepare(Stage& stage, const windows::Options& options, const recomp::Source
             [&] {
                 error = recomp::compile_code(source, code_dir, objects);
                 finished = error.empty() && recomp::finish_code_cache(code_dir, key, objects, error);
-            }, [] { recomp::g_compile_cancel = true; }});
+            }, [] { recomp::g_compile_cancel = true; }, game.disc()});
         if (finished && result == Stage::Work::Done) return true;
         if (result == Stage::Work::Closed) return false;
         if (!error.empty()) LOG("[setup] %s", error.c_str());

@@ -170,6 +170,20 @@ final class GameUi {
         b.setTextColor(new android.content.res.ColorStateList(STATES, new int[] {Color.WHITE, ON_ART, text}));
     }
 
+    /** A button with text in a corner of a page: it stays yellow while it is held down. */
+    static void cornerButton(TextView b) {
+        Context c = b.getContext();
+        artButton(b, false);
+        Plate held = new Plate(c, R.drawable.setup_btn_selected, 0);
+        held.setColorFilter(new android.graphics.LightingColorFilter(0xB4B4B4, 0));
+        StateListDrawable s = new StateListDrawable();
+        s.addState(STATES[0], held);
+        s.addState(STATES[1], new Plate(c, R.drawable.setup_btn_selected, 0));
+        s.addState(STATES[2], new Plate(c, R.drawable.setup_btn_normal, 0));
+        b.setBackground(s);
+        b.setTextColor(new android.content.res.ColorStateList(STATES, new int[] {ON_ART, ON_ART, Color.WHITE}));
+    }
+
     /** The round button in a corner of a page: a letter on a plate. */
     static final class Corner extends Drawable {
         private final String letter;

@@ -55,6 +55,7 @@ public:
     }
 
     const recomp::Source& source() const override { return source_; }
+    std::shared_ptr<disc::Partition> disc() const override { return disc_; }
 
     void prepare() override {
         live::connect({});
@@ -110,7 +111,7 @@ private:
         return console::default_language(region);
     }
 
-    std::unique_ptr<disc::Partition> disc_;
+    std::shared_ptr<disc::Partition> disc_;
     recomp::Program program_;
     wii::Module module_;
     console::Map map_;

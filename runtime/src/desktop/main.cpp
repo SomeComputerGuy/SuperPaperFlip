@@ -35,6 +35,7 @@
 #include "../vk/vk_window.h"
 #include "crash_page.h"
 #include "desktop.h"
+#include "menu_audio.h"
 #include "options.h"
 #include "places.h"
 #include "stage.h"
@@ -119,6 +120,7 @@ void watch_display() {
 #endif
 
 [[noreturn]] void leave() {
+    menu_audio::end();
     log_flush();
     SDL_Quit();
     _exit(0);
@@ -219,7 +221,7 @@ int run(int argc, char** argv) {
     const bool any = getenv("SUPERPAPERFLIP_SOFTWARE_GRAPHICS") != nullptr;
     if (const auto found = windows::graphics(software); found == windows::Graphics::None || (found == windows::Graphics::Software && !any))
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
-    if (!prepare(stage, a.windows, game->source(), config::code_dir)) leave();
+    if (!prepare(stage, a.windows, *game, config::code_dir)) leave();
 
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.show(starting());

@@ -69,7 +69,7 @@ endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/maps/maps.inc CONTENT "${maps}" @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROGRAM_MAPS})
 set_source_files_properties(runtime/src/system/natives.cpp PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_BINARY_DIR}/maps)
-list(APPEND RUNTIME_SOURCES ${SUPERPAPERFLIP_BUILD_INFO} ${GX_SOURCES} ${SYSTEM_SOURCES})
+list(APPEND RUNTIME_SOURCES runtime/third_party/paper-cut/brstm_pc.c ${SUPERPAPERFLIP_BUILD_INFO} ${GX_SOURCES} ${SYSTEM_SOURCES})
 
 if(ANDROID)
   include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
@@ -138,6 +138,7 @@ if(ANDROID)
     "The Conduit Recomp (parts of the console below the game, in runtime/src/system)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-conduit.txt"
     "aurora (how the Wii Remote's library calculates, in runtime/src/system/remote.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-aurora.txt"
     "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
+    "Paper Cut (the music of the preparing page)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/paper-cut/LICENSE"
     "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (text below)|"
     "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"

@@ -30,6 +30,7 @@ public:
         std::string info, stop_title, stop_text;
         std::function<float()> progress;
         std::function<void()> work, cancel;
+        std::shared_ptr<disc::Partition> disc;  // its music is played meanwhile
     };
     Work work(ui::SetupPage page, const Job& job);
     bool wait(const ui::SetupPage& page) { return frame(page, 50) != kClosed; }  // a little; what is pressed meanwhile does nothing
@@ -55,6 +56,7 @@ private:
     ui::SetupPage page_;
     std::optional<ui::Dialog> dialog_;
     std::string shown_;
+    std::shared_ptr<disc::Partition> disc_;
     bool visible_ = false, axis_ = false, told_ = false;
 };
 

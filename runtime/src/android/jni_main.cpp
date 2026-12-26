@@ -4,7 +4,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +22,7 @@
 #include "../recomp/build_code.h"
 #include "../recomp/loader.h"
 #include "../runtime.h"
+#include "../setup_songs.h"
 #include "../vk/vk_window.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
@@ -37,6 +40,14 @@ std::string jstr(JNIEnv* env, jstring s) {
 
 std::unique_ptr<game::Game> g_game;  // the player's copy; there is one game in a process
 bool g_started = false;
+
+std::mutex g_disc_mutex;
+std::shared_ptr<disc::Partition> g_disc;  // the same copy, for the thread that plays the pages' music
+
+std::shared_ptr<disc::Partition> song_disc() {
+    const std::scoped_lock lock(g_disc_mutex);
+    return g_disc;
+}
 
 }  // namespace
 
@@ -71,6 +82,10 @@ JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     config::language = jstr(env, language);
     std::string why;
     g_game = game::open(jstr(env, path), why);
+    {
+        const std::scoped_lock lock(g_disc_mutex);
+        g_disc = g_game ? g_game->disc() : nullptr;
+    }
     return g_game ? nullptr : env->NewStringUTF(why.c_str());
 }
 
@@ -92,6 +107,28 @@ JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
 }
 JNI_FN(jint, prepared)(JNIEnv*, jclass) { return recomp::g_compile_total ? (jint)recomp::g_compile_progress.load() : 0; }  // of 10000
 JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { recomp::g_compile_cancel = true; }
+
+// ---- the pages' music (setup_songs.h)
+
+JNI_FN(jint, songAfter)(JNIEnv*, jclass, jint song) {
+    const auto disc = song_disc();
+    return disc ? setup_songs::after(*disc, song) : -1;
+}
+// 0: it cannot be read
+JNI_FN(jlong, openSong)(JNIEnv* env, jclass, jint song, jlong at, jlongArray info) {
+    auto s = setup_songs::Song::open(song_disc(), song, (uint64_t)std::max<jlong>(at, 0));
+    if (!s) return 0;
+    const jlong of[] = {s->rate(), (jlong)s->frames()};
+    env->SetLongArrayRegion(info, 0, 2, of);
+    return (jlong)s.release();
+}
+JNI_FN(jint, readSong)(JNIEnv* env, jclass, jlong song, jshortArray pairs) {
+    int16_t some[2048];
+    const int n = ((setup_songs::Song*)song)->read(some, std::min<int>(env->GetArrayLength(pairs), (int)std::size(some)) / 2);
+    env->SetShortArrayRegion(pairs, 0, n * 2, some);
+    return n;
+}
+JNI_FN(void, closeSong)(JNIEnv*, jclass, jlong song) { delete (setup_songs::Song*)song; }
 
 // ---- the running game
 

@@ -17,6 +17,12 @@ final class Native {
     static native int prepared();
     static native void cancelPreparing();
 
+    // songs of the opened game, by number (runtime/src/setup_songs.h)
+    static native int songAfter(int song);
+    static native long openSong(int song, long at, long[] info);  // info: frames a second, frames in all
+    static native int readSong(long stream, short[] pairs);
+    static native void closeSong(long stream);
+
     static native void start();
     static native int started();  // of 10000: what has to be there before the first picture
     static native boolean gameShown();
