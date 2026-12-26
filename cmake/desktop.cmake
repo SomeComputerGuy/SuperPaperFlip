@@ -70,6 +70,7 @@ if(WIN32)
 endif()
 set(LIC_PARTS
   "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
+  "The Conduit Recomp (parts of the console below the game, in runtime/src/system)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-conduit.txt"
   "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (same license text as this project)|"
   ${SDL_LICENSE}
   "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
@@ -93,6 +94,7 @@ include(cmake/device_recomp.cmake)
 include(cmake/recomp_test.cmake)
 include(cmake/gx_test.cmake)
 include(cmake/loader_test.cmake)
+include(cmake/system_test.cmake)
 if(NOT WIN32 AND NOT APPLE)
   include(cmake/gx_replay.cmake)
 endif()

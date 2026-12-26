@@ -120,9 +120,10 @@ jobs:
 
       - name: Self-test without a game
         run: |
-          ninja -C build/windows recomp_test gx_test loader_test
+          ninja -C build/windows recomp_test gx_test loader_test system_test
           build/windows/recomp_test.exe build/recomp-test
           build/windows/loader_test.exe build/loader-test
+          build/windows/system_test.exe build/system-test
           build/windows/gx_test.exe
 
       - name: The program starts

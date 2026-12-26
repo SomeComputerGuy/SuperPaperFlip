@@ -41,7 +41,7 @@ ninja -C build/linux superpaperflip
 tools/linux/package.sh build/linux out VERSION
 ```
 
-The program is `build/linux/superpaperflip`; `ninja -C build/linux recomp_test` builds a test of the recompiler with a small program of its own, `loader_test` one of the disc reader and the program loader, `gx_test` one of the reader of the graphics commands. The first two take a new folder as their argument. `gx_replay` plays a recording of those commands through the renderer, without a window. `package.sh` makes the AppImage and the `.tar.gz` in `out`.
+The program is `build/linux/superpaperflip`; `ninja -C build/linux recomp_test` builds a test of the recompiler with a small program of its own, `loader_test` one of the disc reader and the program loader, `system_test` one of the console below the game, `gx_test` one of the reader of the graphics commands. All but `gx_test` take a new folder as their argument. `gx_replay` plays a recording of those commands through the renderer, without a window. `package.sh` makes the AppImage and the `.tar.gz` in `out`.
 
 ## Windows
 

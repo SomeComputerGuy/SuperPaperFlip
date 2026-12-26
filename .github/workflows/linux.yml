@@ -95,9 +95,10 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -DGLSLC="$GLSLC" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}"
-          ninja -C build/linux superpaperflip recomp_test gx_test loader_test
+          ninja -C build/linux superpaperflip recomp_test gx_test loader_test system_test
           build/linux/recomp_test build/recomp-test
           build/linux/loader_test build/loader-test
+          build/linux/system_test build/system-test
           build/linux/gx_test
 
       - name: Package and legal check
