@@ -279,7 +279,7 @@ private:
         }
     }
     void loop_barrier() {
-        // guest loops may wait for another core's store: memory is re-read every iteration
+        // a loop may wait for what an interrupt handler or a host thread stores: memory is read again every time
         auto* asmTy = llvm::FunctionType::get(llvm::Type::getVoidTy(C), false);
         B.CreateCall(llvm::InlineAsm::get(asmTy, "", "~{memory}", true));
     }

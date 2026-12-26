@@ -46,6 +46,7 @@ constexpr uint32_t kText = 0x80004000, kData = 0x80500000, kStack = 0x817F0000, 
 constexpr const char* kImports[] = {"TestTick", "TestThrow"};
 int g_failed = 0;
 unsigned g_ticks = 0, g_entries = 0;
+uint32_t g_special[1024], g_msr;
 
 void check(const char* what, bool ok) {
     printf("%s %s\n", ok ? "ok    " : "FAILED", what);
@@ -123,6 +124,8 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.import(0);
     c.load(9, kData);
     c.d(36, 3, 9, 12);
+    c.branch("mirrors", true);
+    c.branch("system", true);
     c.leave();
     c.label("throws");
     c.branch("thrower", true);
@@ -153,6 +156,39 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(14, 3, 3, -1);
     c.branch_if(16, 0, "sum_more");
     c.x(4, 3, 4, 444);
+    c.put(0x4E800020);
+
+    // a store at one address of a word, then one at its other address, then a load at the first: for each way
+    // to the uncached address
+    c.label("mirrors");
+    c.load(4, kData + 64);
+    c.d(14, 5, 0, 1), c.d(14, 6, 0, 2);
+    const auto both = [&](uint32_t to, int32_t result) {
+        c.d(36, 5, 4, 0), c.d(36, 6, to, 0), c.d(32, 7, 4, 0);
+        c.d(36, 7, 4, result);
+        c.d(36, 5, 4, 0);  // the store above must not be seen as the last one
+        c.d(32, 7, to, 0), c.d(36, 7, 4, result + 4);
+    };
+    c.load(7, kData + 64 + guestmap::kUncached), c.x(7, 8, 7, 444), both(8, 8);
+    c.d(15, 8, 4, 0x4000), both(8, 16);      // addis
+    c.d(25, 4, 8, 0x4000), both(8, 24);      // oris
+    c.d(27, 4, 8, 0x4000), both(8, 32);      // xoris
+    c.d(15, 7, 0, 0x4000), c.x(8, 4, 7, 266), both(8, 40);  // lis, add
+    c.load(8, kData + 64 + guestmap::kUncached), c.d(15, 9, 8, -0x4000);
+    c.d(36, 5, 8, 0), c.d(36, 6, 9, 0), c.d(32, 7, 8, 0), c.d(36, 7, 4, 48);  // back to the cached one
+    c.put(0x4E800020);
+
+    // interrupts off and on again as OSDisableInterrupts and OSRestoreInterrupts do it, special registers, a reservation
+    c.label("system");
+    c.load(4, kData + 128);
+    c.put(0x7CA000A6), c.d(36, 5, 4, 0);      // mfmsr
+    c.put(0x54A6045E), c.put(0x7CC00124);     // rlwinm r6, r5, 0, 17, 15; mtmsr
+    c.put(0x7CC000A6), c.d(36, 6, 4, 4);
+    c.put(0x7CA00124);
+    c.put(0x7CB0FAA6), c.d(24, 5, 5, 8), c.put(0x7CB0FBA6);  // HID0
+    c.put(0x7C0004AC), c.put(0x4C00012C), c.put(0x44000002), c.x(0, 0, 4, 982);  // sync, isync, sc, icbi
+    c.x(5, 0, 4, 20), c.d(14, 5, 5, 1), c.put(0x7CA0212D), c.put(0x7CC00026), c.d(36, 6, 4, 8);  // lwarx, stwcx., mfcr
+    c.put(0x7CA0212D), c.put(0x7CC00026), c.d(36, 6, 4, 12);
     c.put(0x4E800020);
 
     c.label("thrower");
@@ -186,8 +222,9 @@ void call(uint32_t mode, bool preempt) {
     c.r[3] = mode;
     c.gqr[1] = 0x00040004;
     c.preempt = preempt;
+    c.msr = 0x9032;
     for (unsigned i = 0; i < g_recomp_func_count; i++)
-        if (g_recomp_funcs[i].addr == g_recomp_entry_point) return g_recomp_funcs[i].fn(&c);
+        if (g_recomp_funcs[i].addr == g_recomp_entry_point) return g_recomp_funcs[i].fn(&c), (void)(g_msr = c.msr);
     throw std::runtime_error("no entry");
 }
 
@@ -324,7 +361,8 @@ int tests(const char* self, const std::string& folder) {
     check("the code is linked in memory", ready);
     if (!ready) return 1;
     for (const bool preempt : {false, true}) {
-        memset(PPC_MEM_BASE + kData, 0, 64);
+        memset(PPC_MEM_BASE + kData, 0, 256);
+        g_special[1008] = 0x100;
         write32(kData + 16, 0x3FC00000), write32(kData + 20, 0xC0100000), write32(kData + 24, 0x40400000), write32(kData + 32, 0x05070000);
         call(0, preempt);
         check("calls and recursion", read32(kData) == 6765);
@@ -332,6 +370,12 @@ int tests(const char* self, const std::string& folder) {
         check("indirect call and loop", read32(kData + 8) == 500500);
         check("call of the program", read32(kData + 12) == 42 && g_ticks);
         check("packed numbers", read32(kData + 40) >> 16 == 0x0507);
+        bool kept = read32(kData + 64 + 48) == 2;
+        for (uint32_t at = 8; at < 48; at += 8) kept &= read32(kData + 64 + at) == 2 && read32(kData + 64 + at + 4) == 1;
+        check("accesses at both addresses of a word stay in order", kept);
+        check("interrupts off and on", read32(kData + 132) == 0x1032 && g_msr == 0x9032);
+        check("special registers", g_special[1008] == 0x108);
+        check("reservation", read32(kData + 128) == 0x9033 && read32(kData + 136) >> 28 == 2 && read32(kData + 140) >> 28 == 0);
     }
     check("the way through the entry check", g_entries > 1000);
     memory_tests();
@@ -370,6 +414,8 @@ void ppc_dispatch(Cpu*) { throw std::runtime_error("ppc_dispatch"); }
 void ppc_unimplemented(Cpu*, uint32_t, uint32_t) { throw std::runtime_error("ppc_unimplemented"); }
 void ppc_undef_call(Cpu*, uint32_t) { throw std::runtime_error("ppc_undef_call"); }
 void ppc_trap(Cpu*, uint32_t) { throw std::runtime_error("ppc_trap"); }
+uint32_t ppc_mfspr(Cpu*, uint32_t spr, uint32_t) { return g_special[spr]; }
+void ppc_mtspr(Cpu*, uint32_t spr, uint32_t v, uint32_t) { g_special[spr] = v; }
 void ppc_resume_failed(Cpu*) { abort(); }
 PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu*, uint32_t, uint32_t) {
     char text[32];

@@ -28,17 +28,17 @@ typedef struct Cpu {
     uint8_t cr[32];         /* one byte per CR bit; bit 4n+0 = crN.lt, +1 gt, +2 eq, +3 so */
     uint8_t xer_so, xer_ov, xer_ca;
     uint8_t xer_bc;
-    uint8_t main_thread;
     struct { double ps0, ps1; } f[32];
     uint32_t fpscr;
     uint32_t gqr[8];
     uint32_t res_addr, res_val; /* lwarx/stwcx. reservation */
     uint32_t pc;               /* target for indirect dispatch */
-    uint32_t core;             /* host-side: which emulated core this thread runs on */
-    uint32_t preempt;          /* host-side: this thread's copy of g_core_preempt (the device-recompiled
-                                  code's entry check: one load); in what was padding, sizeof unchanged */
+    uint32_t msr;              /* machine state: PPC_MSR_EE set while interrupts may be taken */
+    uint32_t preempt;          /* host-side: not 0: functions go through ppc_entry (below) */
     void* thread;              /* host-side: owning guest thread object */
 } Cpu;
+
+#define PPC_MSR_EE 0x8000u
 
 typedef void (*PpcFunc)(Cpu*);
 
@@ -49,27 +49,18 @@ void ppc_unimplemented(Cpu* c, uint32_t addr, uint32_t insn);
 void ppc_undef_call(Cpu* c, uint32_t addr);
 void ppc_trap(Cpu* c, uint32_t addr);
 uint64_t ppc_timebase(void);
+/* the special registers that are not in the Cpu */
+uint32_t ppc_mfspr(Cpu* c, uint32_t spr, uint32_t addr);
+void ppc_mtspr(Cpu* c, uint32_t spr, uint32_t v, uint32_t addr);
 double ppc_fres(double x);
 double ppc_frsqrte(double x);
 
-#define MUSTTAIL __attribute__((musttail))
 #if defined(_WIN32) && defined(__aarch64__)
 #define PPC_PRESERVE(registers)
 #else
 #define PPC_PRESERVE(registers) __attribute__((registers))
 #endif
-/* compiler barrier at loop heads: guest memory is re-read every iteration, so a guest busy-wait
-   sees stores from other threads (no hardware fence; the guest's own sync instructions provide those) */
-#define PPC_LOOP_HEAD() __asm__ __volatile__("" ::: "memory")
-
-/* optional guest function-entry trace (runtime switch) */
-extern int g_ppc_trace;
-void ppc_trace_enter(uint32_t addr);
-/* per-core scheduling: a higher-priority thread on this core is ready, yield at the next function entry */
-extern volatile int g_core_preempt[3];
-void ppc_preempt(Cpu* c);
-void ppc_yield(Cpu* c);  /* the same inside a function, where a save state could not continue */
-/* the same check in the device-recompiled code (recomp/ops.c ppcop_enter), which may also continue
+/* what a function does first while c->preempt is set (recomp/ops.c ppcop_enter). It may also continue
    elsewhere than at the start: 0 from the start, 1 return at once, else the return address of a call
    in the function to continue at (a thread's call chain rebuilt) */
 /* preserve_most: the rare slow path saves what it uses, so a function's fast path needs no stack
@@ -79,16 +70,6 @@ PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t siz
    indirect calls in the device-recompiled code look up here before falling back to ppc_dispatch */
 extern PpcFunc* g_ppc_text_table;
 __attribute__((noreturn)) void ppc_resume_failed(Cpu* c);  /* that return address isn't a call of the function */
-#ifdef PPC_NO_TRACE
-#define PPC_ENTER(a) do {                                                     \
-        if (__builtin_expect(g_core_preempt[c->core], 0)) ppc_preempt(c);     \
-    } while (0)
-#else
-#define PPC_ENTER(a) do {                                                     \
-        if (__builtin_expect(g_ppc_trace, 0)) ppc_trace_enter(a);             \
-        if (__builtin_expect(g_core_preempt[c->core], 0)) ppc_preempt(c);     \
-    } while (0)
-#endif
 
 /* ---- memory ---- */
 static inline uint8_t* ppc_ptr(uint32_t ea) { return PPC_MEM_BASE + ea; }
@@ -239,19 +220,14 @@ static inline void ppc_mtxer(Cpu* c, uint32_t v) {
     c->xer_so = (v >> 31) & 1; c->xer_ov = (v >> 30) & 1; c->xer_ca = (v >> 29) & 1; c->xer_bc = v & 0x7F;
 }
 
-/* lwarx / stwcx. */
+/* lwarx / stwcx. (one guest thread runs at a time) */
 static inline uint32_t ppc_lwarx(Cpu* c, uint32_t ea) {
-    uint32_t raw = __atomic_load_n((uint32_t*)ppc_ptr(ea), __ATOMIC_SEQ_CST);
-    c->res_addr = ea; c->res_val = raw;
-    return __builtin_bswap32(raw);
+    c->res_addr = ea;
+    return c->res_val = ld32(ea);
 }
 static inline void ppc_stwcx(Cpu* c, uint32_t ea, uint32_t v) {
-    int ok = 0;
-    if (c->res_addr == ea) {
-        uint32_t expected = c->res_val;
-        ok = __atomic_compare_exchange_n((uint32_t*)ppc_ptr(ea), &expected, __builtin_bswap32(v), 0,
-                                         __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
-    }
+    int ok = c->res_addr == ea && ld32(ea) == c->res_val;
+    if (ok) st32(ea, v);
     c->res_addr = 0xFFFFFFFFu;
     c->cr[0] = 0; c->cr[1] = 0; c->cr[2] = (uint8_t)ok; c->cr[3] = c->xer_so;
 }

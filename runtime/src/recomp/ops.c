@@ -43,12 +43,9 @@ static inline void trap_if(Cpu* c, uint32_t to, uint32_t x, uint32_t y, uint32_t
         ppc_trap(c, addr);
 }
 
-/* function entry: trace and the per-core check (as PPC_ENTER in ppc.h); `addr` is the function, `w`
- * its size. Where it continues: 0 from the start, else see ppc_entry (emit.cpp branches on it). */
+/* function entry; `addr` is the function, `w` its size. Where it continues: 0 from the start, else see
+ * ppc_entry (emit.cpp branches on it). */
 __attribute__((always_inline)) uint32_t ppcop_enter(Cpu* __restrict c, uint32_t w, uint32_t addr) {
-    /* one load from the Cpu and a branch (the thread's copy of g_core_preempt, threads.cpp; the global
-       array cost a GOT load, the core index and the flag: ~4% of the game thread on a Helio G85). While
-       tracing is on the flags stay set and ppc_entry traces */
     if (__builtin_expect(c->preempt, 0)) return ppc_entry(c, addr, w);
     return 0;
 }
@@ -63,11 +60,22 @@ OP(creqv) { UNUSED; c->cr[D] = !(c->cr[A] ^ c->cr[B]); }
 OP(crandc) { UNUSED; c->cr[D] = c->cr[A] & !c->cr[B]; }
 OP(crorc) { UNUSED; c->cr[D] = c->cr[A] | !c->cr[B]; }
 OP(mcrf) { UNUSED; memmove(&c->cr[4 * (D >> 2)], &c->cr[4 * (A >> 2)], 4); }
-OP(isync) { UNUSED; (void)c; (void)w; __atomic_thread_fence(__ATOMIC_ACQUIRE); }
 
 /* ---- integer immediate ---- */
+/* The console's memory has two addresses, 0x40000000 apart (guest_map.h). The compiler doesn't know that: when
+ * it can tell the distance of two addresses, it takes them for different memory and changes the order of the
+ * accesses. Such a distance can only come from a constant, so what these constants give is hidden from it:
+ * uncached addresses themselves, and anything that moves an address by about 0x40000000. */
+#define UNCACHED(high) (((high) & 0xEC00) == 0xC000)
+#define MOVES(high) ((((high) + 0x400) & 0x7FFF) >= 0x4000 && (((high) + 0x400) & 0x7FFF) < 0x4800)
+#define HIDE(v) __asm__("" : "+r"(v))
 OP(addi) { UNUSED; c->r[D] = RA0 + SIMM; }
-OP(addis) { UNUSED; c->r[D] = RA0 + (UIMM << 16); }
+OP(addis) {
+    UNUSED;
+    uint32_t v = RA0 + (UIMM << 16);
+    if (A ? MOVES(UIMM) : UNCACHED(UIMM) || UIMM == 0x4000) HIDE(v);
+    c->r[D] = v;
+}
 OP(addic) { UNUSED; uint64_t t = (uint64_t)c->r[A] + SIMM; c->r[D] = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); if ((w >> 26) == 13) cr0_rc(c, c->r[D]); }
 OP(subfic) { UNUSED; uint64_t t = (uint64_t)(uint32_t)~c->r[A] + SIMM + 1; c->r[D] = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }
 /* unsigned: the same low 32 bits without signed overflow, which is undefined in C and lets the
@@ -76,9 +84,9 @@ OP(mulli) { UNUSED; c->r[D] = c->r[A] * SIMM; }
 OP(cmpli) { UNUSED; cr_set_u(c, D >> 2, c->r[A], UIMM); }
 OP(cmpi) { UNUSED; cr_set_s(c, D >> 2, (int32_t)c->r[A], (int32_t)SIMM); }
 OP(ori) { UNUSED; c->r[A] = c->r[D] | UIMM; }
-OP(oris) { UNUSED; c->r[A] = c->r[D] | (UIMM << 16); }
+OP(oris) { UNUSED; uint32_t v = c->r[D] | (UIMM << 16); if (w & 0x4000) HIDE(v); c->r[A] = v; }
 OP(xori) { UNUSED; c->r[A] = c->r[D] ^ UIMM; }
-OP(xoris) { UNUSED; c->r[A] = c->r[D] ^ (UIMM << 16); }
+OP(xoris) { UNUSED; uint32_t v = c->r[D] ^ (UIMM << 16); if (w & 0x4000) HIDE(v); c->r[A] = v; }
 OP(andi) { UNUSED; c->r[A] = c->r[D] & UIMM; cr0_rc(c, c->r[A]); }
 OP(andis) { UNUSED; c->r[A] = c->r[D] & (UIMM << 16); cr0_rc(c, c->r[A]); }
 
@@ -353,22 +361,22 @@ OP(stfdx) { UNUSED; stf64(EAX, F0(D)); }
 OP(stfdux) { UNUSED; uint32_t ea = c->r[A] + c->r[B]; stf64(ea, F0(D)); c->r[A] = ea; }
 OP(stfiwx) { UNUSED; st32(EAX, (uint32_t)f64_as_u64(F0(D))); }
 
-/* cache ops are no-ops except dcbz; sync/eieio are real barriers (see ppc2c.py) */
+/* one guest thread runs at a time and the host's caches are coherent: of the cache and ordering instructions only
+ * dcbz does something */
 OP(dcbz) { UNUSED; ppc_dcbz(EAX); }
-OP(sync) { UNUSED; (void)c; (void)w; __atomic_thread_fence(__ATOMIC_SEQ_CST); }
 OP(nop) { UNUSED; (void)c; (void)w; }
 
 /* ---- op 31: special registers ---- */
 #define SPR (((w >> 16) & 0x1F) | (((w >> 11) & 0x1F) << 5))
 OP(mfspr) {
     UNUSED;
-    uint32_t spr = SPR, v = 0;
+    uint32_t spr = SPR, v;
     if (spr == 8) v = c->lr;
     else if (spr == 9) v = c->ctr;
     else if (spr == 1) v = ppc_mfxer(c);
     else if (spr >= 912 && spr <= 919) v = c->gqr[spr - 912];
-    else if (spr >= 896 && spr <= 903) v = c->gqr[spr - 896];
     else if (spr == 268 || spr == 269) v = (uint32_t)(ppc_timebase() >> (spr == 268 ? 0 : 32));
+    else v = ppc_mfspr(c, spr, addr);
     c->r[D] = v;
 }
 OP(mtspr) {
@@ -378,8 +386,10 @@ OP(mtspr) {
     else if (spr == 9) c->ctr = v;
     else if (spr == 1) ppc_mtxer(c, v);
     else if (spr >= 912 && spr <= 919) c->gqr[spr - 912] = v;
-    else if (spr >= 896 && spr <= 903) c->gqr[spr - 896] = v;
+    else ppc_mtspr(c, spr, v, addr);
 }
+OP(mfmsr) { UNUSED; c->r[D] = c->msr; }
+OP(mtmsr) { UNUSED; c->msr = c->r[D]; }
 OP(mftb) { UNUSED; c->r[D] = (uint32_t)(ppc_timebase() >> (SPR == 268 ? 0 : 32)); }
 OP(mfcr) { UNUSED; c->r[D] = ppc_mfcr(c); }
 OP(mtcrf) { UNUSED; ppc_mtcrf(c, (w >> 12) & 0xFF, c->r[D]); }

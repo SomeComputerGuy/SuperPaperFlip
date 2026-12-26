@@ -76,8 +76,8 @@ std::string compile_code(const Source& source, const std::string& outDir, std::v
             res.seconds, res.jobs, peak.load() / 1024);
         return err;
     }
-    LOG("[recomp] %s: %zu functions, %zu modules (%zu compiled now, %zu kept), %zu instructions in %.1f s with %u jobs, peak memory %ld MB; registers in locals: %zu "
-        "functions, %zu kept in the struct (%s)%s%s", ok ? "done" : "FAILED", res.functions, res.modules, res.compiled, res.kept, res.instructions, res.seconds,
+    LOG("[recomp] %s: %zu functions, %zu modules (%zu compiled now, %zu kept), %zu instructions (%zu unknown) in %.1f s with %u jobs, peak memory %ld MB; registers in locals: %zu "
+        "functions, %zu kept in the struct (%s)%s%s", ok ? "done" : "FAILED", res.functions, res.modules, res.compiled, res.kept, res.instructions, res.unhandled, res.seconds,
         res.jobs, peak.load() / 1024, res.localized, res.localFallback, code_switches().c_str(), ok ? "" : ": ", ok ? "" : err.c_str());
     return ok ? "" : err.empty() ? "failed" : err;
 }

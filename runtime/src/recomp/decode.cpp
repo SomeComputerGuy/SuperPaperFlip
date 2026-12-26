@@ -77,11 +77,12 @@ Decoded decode31(uint32_t w) {
     case 759: return op("stfdux");
     case 983: return op("stfiwx");
     case 1014: return op("dcbz");
-    case 598: case 854: return op("sync");
-    case 86: case 54: case 278: case 246: case 470: case 982: return op("nop");
+    case 598: case 854: case 86: case 54: case 278: case 246: case 470: case 982: return op("nop");
     case 339: return op("mfspr");
     case 467: return op("mtspr");
     case 371: return op("mftb");
+    case 83: return op("mfmsr");
+    case 146: return op("mtmsr");
     case 19: return op("mfcr");
     case 144: return op("mtcrf");
     case 512: return op("mcrxr");
@@ -202,7 +203,7 @@ Decoded decode(uint32_t w) {
         case 129: return op("crandc");
         case 417: return op("crorc");
         case 0: return op("mcrf");
-        case 150: return op("isync");
+        case 150: return op("nop");  // isync
         default: return unhandled();
         }
     case 14: return op("addi");
@@ -254,7 +255,7 @@ Decoded decode(uint32_t w) {
     case 63: return decode63(w);
     case 4: return decode4(w);
     case 3: return op("twi");
-    case 17: return op("unimplemented");  // sc
+    case 17: return op("nop");  // sc: the console's handler only waits for the stores before it, on every disc
     default: return unhandled();
     }
 }
