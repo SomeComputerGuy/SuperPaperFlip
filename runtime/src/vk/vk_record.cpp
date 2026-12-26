@@ -23,7 +23,7 @@ enum class Op : uint16_t {
     BeginRenderPass, EndRenderPass, BindPipeline, BindDescriptorSets, BindVertexBuffers, BindIndexBuffer,
     SetViewport, SetScissor, SetBlendConstants, SetDepthBias, SetStencilCompareMask, SetStencilReference,
     SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, DispatchIndirect, PipelineBarrier, CopyImage, CopyImage2,
-    BlitImage, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
+    BlitImage, CopyBuffer, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
     WriteTimestamp, ClearAttachments, SetLineWidth, BeginQuery, EndQuery, BindUnfinishedPipeline,
 };
 
@@ -117,6 +117,7 @@ struct DispatchIndirect { VkBuffer buffer; VkDeviceSize offset; };
 struct PipelineBarrier { VkPipelineStageFlags src, dst; VkDependencyFlags deps; uint32_t mem, buf, img; };
 struct CopyImage { VkImage src; VkImageLayout srcLayout; VkImage dst; VkImageLayout dstLayout; uint32_t count; };
 struct BlitImage { VkImage src; VkImageLayout srcLayout; VkImage dst; VkImageLayout dstLayout; uint32_t count; VkFilter filter; };
+struct CopyBuffers { VkBuffer src, dst; uint32_t count; };
 struct CopyBufferImage { VkBuffer buffer; VkImage image; VkImageLayout layout; uint32_t count; };
 struct CopyImageBuffer { VkImage image; VkImageLayout layout; VkBuffer buffer; uint32_t count; };
 struct ClearColor { VkImage image; VkImageLayout layout; VkClearColorValue color; uint32_t count; };
@@ -301,6 +302,16 @@ void CmdBlitImage(VkCommandBuffer cmd, VkImage src, VkImageLayout srcLayout, VkI
     } else {
         Writer w(Op::BlitImage, sizeof(BlitImage) + sizeof(VkImageBlit) * count);
         w.put(BlitImage{src, srcLayout, dst, dstLayout, count, filter}); w.array(regions, count);
+    }
+    prof_op_end(cmd);
+}
+void CmdCopyBuffer(VkCommandBuffer cmd, VkBuffer src, VkBuffer dst, uint32_t count, const VkBufferCopy* regions) {
+    prof_op_begin(cmd, "upload");
+    if (!deferred(cmd)) {
+        vkCmdCopyBuffer(cmd, src, dst, count, regions);
+    } else {
+        Writer w(Op::CopyBuffer, sizeof(CopyBuffers) + sizeof(VkBufferCopy) * count);
+        w.put(CopyBuffers{src, dst, count}); w.array(regions, count);
     }
     prof_op_end(cmd);
 }
@@ -560,6 +571,7 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::CopyImage: { auto v = r.get<CopyImage>(); if (v.count) vkCmdCopyImage(cmd, v.src, v.srcLayout, v.dst, v.dstLayout, v.count, r.array<VkImageCopy>(v.count)); break; }
         case Op::CopyImage2: { auto v = r.get<VkCopyImageInfo2>(); v.pRegions = r.array<VkImageCopy2>(v.regionCount); vkCmdCopyImage2(cmd, &v); break; }
         case Op::BlitImage: { auto v = r.get<BlitImage>(); vkCmdBlitImage(cmd, v.src, v.srcLayout, v.dst, v.dstLayout, v.count, r.array<VkImageBlit>(v.count), v.filter); break; }
+        case Op::CopyBuffer: { auto v = r.get<CopyBuffers>(); vkCmdCopyBuffer(cmd, v.src, v.dst, v.count, r.array<VkBufferCopy>(v.count)); break; }
         case Op::CopyBufferToImage: { auto v = r.get<CopyBufferImage>(); vkCmdCopyBufferToImage(cmd, v.buffer, v.image, v.layout, v.count, r.array<VkBufferImageCopy>(v.count)); break; }
         case Op::CopyImageToBuffer: { auto v = r.get<CopyImageBuffer>(); vkCmdCopyImageToBuffer(cmd, v.image, v.layout, v.buffer, v.count, r.array<VkBufferImageCopy>(v.count)); break; }
         case Op::ClearColorImage: { auto v = r.get<ClearColor>(); vkCmdClearColorImage(cmd, v.image, v.layout, &v.color, v.count, r.array<VkImageSubresourceRange>(v.count)); break; }

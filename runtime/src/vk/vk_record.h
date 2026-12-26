@@ -48,6 +48,7 @@ void CmdPipelineBarrier(VkCommandBuffer, VkPipelineStageFlags, VkPipelineStageFl
 void CmdCopyImage(VkCommandBuffer, VkImage, VkImageLayout, VkImage, VkImageLayout, uint32_t, const VkImageCopy*);
 void CmdCopyImage2(VkCommandBuffer, const VkCopyImageInfo2*);
 void CmdBlitImage(VkCommandBuffer, VkImage, VkImageLayout, VkImage, VkImageLayout, uint32_t, const VkImageBlit*, VkFilter);
+void CmdCopyBuffer(VkCommandBuffer, VkBuffer, VkBuffer, uint32_t, const VkBufferCopy*);
 void CmdCopyBufferToImage(VkCommandBuffer, VkBuffer, VkImage, VkImageLayout, uint32_t, const VkBufferImageCopy*);
 void CmdCopyImageToBuffer(VkCommandBuffer, VkImage, VkImageLayout, VkBuffer, uint32_t, const VkBufferImageCopy*);
 void CmdClearColorImage(VkCommandBuffer, VkImage, VkImageLayout, const VkClearColorValue*, uint32_t,
@@ -91,6 +92,7 @@ void crumbs_report();
 #define vkCmdCopyImage gfx::rec::CmdCopyImage
 #define vkCmdCopyImage2 gfx::rec::CmdCopyImage2
 #define vkCmdBlitImage gfx::rec::CmdBlitImage
+#define vkCmdCopyBuffer gfx::rec::CmdCopyBuffer
 #define vkCmdCopyBufferToImage gfx::rec::CmdCopyBufferToImage
 #define vkCmdCopyImageToBuffer gfx::rec::CmdCopyImageToBuffer
 #define vkCmdClearColorImage gfx::rec::CmdClearColorImage

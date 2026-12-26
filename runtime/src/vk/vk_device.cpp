@@ -150,10 +150,11 @@ VkDescriptorSet alloc_descriptor_set(VkDescriptorSetLayout layout) {
             } else {
                 VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 8192},
                                                 {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 8192},
+                                                {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 64},
                                                 {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2048}};
                 VkDescriptorPoolCreateInfo pi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
                 pi.maxSets = 2048;
-                pi.poolSizeCount = 3;
+                pi.poolSizeCount = 4;
                 pi.pPoolSizes = sizes;
                 VK_CHECK(vkCreateDescriptorPool(R.device, &pi, nullptr, &g_pool_cur));
             }
@@ -918,6 +919,17 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
     return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
 }
 
+VkShaderModule create_module(const uint32_t* words, size_t bytes) {
+    VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    ci.codeSize = bytes;
+    ci.pCode = words;
+    const uint64_t journalId = compile_journal::module_id(words, bytes);
+    if (compile_journal::left_out(compile_journal::kModule, journalId)) return VK_NULL_HANDLE;
+    VkShaderModule m = VK_NULL_HANDLE;
+    compile_journal::Scope journal(compile_journal::kModule, journalId);
+    return vkCreateShaderModule(R.device, &ci, nullptr, &m) == VK_SUCCESS ? m : VK_NULL_HANDLE;
+}
+
 static size_t g_pipeline_cache_saved = 0;
 
 static void load_pipeline_cache() {
@@ -1178,6 +1190,7 @@ static bool open_device() {
     en.depthBiasClamp = avail.depthBiasClamp;
     en.imageCubeArray = avail.imageCubeArray;
     en.independentBlend = avail.independentBlend;
+    en.fullDrawIndexUint32 = avail.fullDrawIndexUint32;  // the graphics chip's indices hold two numbers
     en.dualSrcBlend = avail.dualSrcBlend;
     en.logicOp = avail.logicOp;
     en.geometryShader = avail.geometryShader;
@@ -1370,21 +1383,7 @@ VkDescriptorSetLayout g_present_dsl = VK_NULL_HANDLE;
 VkPipelineLayout g_present_layout = VK_NULL_HANDLE;
 VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE;
 
-template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) {
-    VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-    ci.codeSize = sizeof spv;
-    ci.pCode = spv;
-    const uint64_t journalId = compile_journal::module_id(spv, sizeof spv);
-    if (compile_journal::left_out(compile_journal::kModule, journalId)) return VK_NULL_HANDLE;
-    VkShaderModule m = VK_NULL_HANDLE;
-    VkResult r;
-    {
-        compile_journal::Scope journal(compile_journal::kModule, journalId);
-        r = vkCreateShaderModule(R.device, &ci, nullptr, &m);
-    }
-    if (r != VK_SUCCESS) return VK_NULL_HANDLE;
-    return m;
-}
+template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) { return create_module(spv, sizeof spv); }
 
 void create_present_objects() {
     g_present_vs = make_module(kPresentVS);
