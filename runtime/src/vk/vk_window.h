@@ -19,6 +19,9 @@ struct ScreenRect {
 };
 void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible);
 
+// The size of the area for the picture in pixels of the window. false: there is no window.
+bool picture_area(double& width, double& height);
+
 // The second picture on its own display (the second screen of dual-screen devices): its window
 // surface, or null.
 void set_drc_window(ANativeWindow* w);

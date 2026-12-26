@@ -32,10 +32,17 @@ public:
         copies_.look_again(address, size);
     }
 
+    // The game may have written anywhere without telling: it does so once it knows that the commands so far are carried
+    // out, and on the console the processor's cache soon runs over.
+    void look_again() { watch_.next_frame(); }
+
     // Copies to textures stay on the graphics chip. `write` puts the bytes of one into the game's memory (rows of
     // CopyShape::row_bytes, CopyShape::stride apart); the frame that made it was given to `finished` before, so it may
     // have to wait for the chip. Copies come in the order they were made. Without `write` they never reach memory.
     void set_copy_writer(std::function<void(const Copies::Made&)> write) { write_copy_ = std::move(write); }
+    // Copies that nothing has used for a long time are written, too, before they are forgotten. The game may have another
+    // use for that memory by now, so that waits until `quiet` says that the game does nothing meanwhile.
+    void set_quiet(std::function<bool()> quiet) { quiet_ = std::move(quiet); }
     // The game is about to read these bytes (it drops them from the processor's cache), or a saved state needs them:
     // afterwards memory has them.
     void cpu_will_read(uint32_t address, uint32_t size) { write_copies(address, size); }
@@ -89,6 +96,7 @@ private:
     Copies copies_;
     std::function<void(Frame&)> finished_;
     std::function<void(const Copies::Made&)> write_copy_;
+    std::function<bool()> quiet_;
     Frame frame_;
     std::vector<Pipeline> pipelines_;
     std::unordered_multimap<uint64_t, uint32_t> pipeline_numbers_;

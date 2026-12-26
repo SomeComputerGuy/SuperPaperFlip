@@ -6,7 +6,9 @@
 #include <sstream>
 
 #include "../guest_map.h"
+#include "../hardware.h"
 #include "../runtime.h"
+#include "devices.h"
 #include "remote.h"
 #include "threads.h"
 #include "trace.h"
@@ -60,8 +62,18 @@ void link_module(Cpu* c) {
 
 void does_nothing(Cpu* c) { c->r[3] = 0; }
 
+// DCFlushRange, DCFlushRangeNoSync, DCInvalidateRange (address, size)
+void cache_written(Cpu* c) {
+    hardware::flush_pipe(c);  // for the commands before it the old bytes count
+    if (g_cache_written) g_cache_written(c->r[3], c->r[4]);
+}
+void cache_dropped(Cpu* c) {
+    if (g_cache_dropped) g_cache_dropped(c->r[3], c->r[4]);
+}
+
 const struct { const char* name; PpcFunc run; } kNatives[] = {
     {"SelectThread", select_thread}, {"OSLoadContext", load_context}, {"OSLink", link_module},
+    {"DCFlushRange", cache_written}, {"DCFlushRangeNoSync", cache_written}, {"DCInvalidateRange", cache_dropped},
     {"RealMode", does_nothing},  // sets up the address translation
     {"OSPanic", panic}, {"__assert2", panic}, {"OSFatal", fatal_message}};
 
@@ -80,6 +92,16 @@ bool read_map(const std::string& text, Map& map, std::string& err) {
     return true;
 }
 
+bool map_of(const std::string& program, Map& map) {
+    static const char* const maps[] = {
+#include "maps.inc"
+    };
+    std::string err;
+    for (const char* m : maps)
+        if (std::string(m).find("program " + program + "\n") != std::string::npos) return read_map(m, map, err);
+    return false;
+}
+
 bool find_addresses(const Map& map, Addresses& a, std::string& err) {
     const struct { const char* name; uint32_t* to; } wanted[] = {
         {"__OSDispatchInterrupt", &a.interrupt_handler}, {"DecrementerExceptionCallback", &a.timer_handler}, {"AlarmQueue", &a.alarms}, {"Reschedule", &a.scheduler_off},
@@ -89,7 +111,7 @@ bool find_addresses(const Map& map, Addresses& a, std::string& err) {
         if (it == map.end()) return err = std::string("the program's map has no ") + w.name, false;
         *w.to = it->second;
     }
-    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode"})
+    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode", "DCFlushRange", "DCInvalidateRange"})
         if (!map.count(name)) return err = std::string("the program's map has no ") + name, false;
     return true;
 }

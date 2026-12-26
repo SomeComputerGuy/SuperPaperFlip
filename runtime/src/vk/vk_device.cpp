@@ -2889,6 +2889,14 @@ void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible) {
     show_soon(kMainWindow);
 }
 
+bool picture_area(double& width, double& height) {
+    const std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (!g_sc.window) return false;
+    const bool all = g_tv_rect.w <= 0 || g_tv_rect.h <= 0;
+    width = all ? ANativeWindow_getWidth(g_sc.window) : g_tv_rect.w, height = all ? ANativeWindow_getHeight(g_sc.window) : g_tv_rect.h;
+    return width >= 1 && height >= 1;
+}
+
 // ---------------------------------------------------------------- init
 void init() {
     shader_compiler_init();

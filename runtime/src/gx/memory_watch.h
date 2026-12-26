@@ -36,7 +36,7 @@ public:
     }
     uint64_t now() const { return clock_; }
 
-    // A new frame: every block is looked at again when it is used.
+    // A new frame, or another moment to look again at every block that is used.
     void next_frame();
     // The game has written there (it cleaned the processor's cache over these bytes).
     void written(uint32_t address, uint32_t size);

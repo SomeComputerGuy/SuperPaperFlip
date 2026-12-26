@@ -22,5 +22,9 @@
     <string name="crash_share">Compartir registro</string>
     <string name="crash_github">Informar en GitHub</string>
     <string name="crash_subject">Registro de fallo de SuperPaperFlip</string>
-    <string name="no_game_support">SuperPaperFlip todavía no puede ejecutar el juego. Esta versión inicial solo muestra esta página.</string>
+    <string name="setup_welcome">Elige tu copia de Super Paper Mario para Wii: una imagen de disco (RVZ, WBFS, ISO y otras). SuperPaperFlip no contiene el juego.</string>
+    <string name="setup_choose">Elegir el juego</string>
+    <string name="game_wrong">Esto no es Super Paper Mario para Wii.</string>
+    <string name="game_unreadable">No se puede leer el juego de este archivo. Puede que esté dañado o incompleto, o que no sea una imagen de disco.</string>
+    <string name="game_unknown">SuperPaperFlip no conoce esta versión del juego.</string>
 </resources>

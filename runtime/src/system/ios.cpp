@@ -50,6 +50,7 @@ void reply_due(Cpu* c, uint64_t) {
     IosState& s = state();
     const IosState::Reply& r = s.replies[s.waiting++];
     if (r.length && !disc_reader::take(r.offset, r.length, ppc_ptr(r.target))) fatal("cannot read the disc at %llX", (unsigned long long)r.offset);
+    if (r.length && g_cache_written) g_cache_written(r.target, r.length);
     schedule_reply(c);
     deliver(c);
 }

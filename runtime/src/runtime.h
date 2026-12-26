@@ -31,6 +31,7 @@ extern std::string game_dir;   // the player's copy of the game
 extern std::string save_dir;   // host directory for save data
 extern std::string cache_dir;  // host directory for shader caches ("" = platform default)
 extern std::string code_dir;   // the compiled game code
+extern std::string language;   // of the app, two letters: that of the game if its disc has it
 }
 
 // ---- crash logs (main.cpp) ----

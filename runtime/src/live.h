@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MPL-2.0
+// The running game and this device: its pictures go to the windows, its time follows the clock, its Remote is in the
+// player's hands. There is one game per process.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+
+#include "input/controls.h"
+#include "vk/gx_renderer.h"
+
+namespace live {
+
+struct Options {
+    double fields = 60 * 1000 / 1001.0;  // a second, as in console::Start::pictures; 0: as fast as it goes
+    // for tests
+    double width = 0, height = 0;                                     // of the pictures, without a window
+    gfx::GxPipelines::Shaders shaders = gfx::GxPipelines::Shaders::Game;
+    std::function<void()> delay;                                      // on the graphics thread, before each piece of the commands
+    std::function<void(const uint8_t* data, size_t size)> commands;   // on the game's thread, before the graphics thread has them
+    std::function<void(gfx::GxRenderer& renderer)> drawn;             // on the graphics thread, after each picture
+};
+// Before console::prepare(), with the memory set up.
+void connect(const Options& options);
+// The graphics thread, after gfx::init(): draws until the end.
+void run_graphics();
+
+input::Controls& controls();  // for the window system
+// Finger or mouse at a place of the window, 0 to 1 from its left and from its top.
+void point(bool down, float x, float y);
+
+// ---- any thread
+void pause(bool on);  // the game stands still from its next retrace on
+void stop();          // holds it for good; a save that is being written is finished first
+
+}  // namespace live

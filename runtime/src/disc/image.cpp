@@ -5,7 +5,11 @@
 #include <algorithm>
 #include <filesystem>
 
+#include <cstdlib>
+#include <cstring>
+
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "../android/unpack.h"
@@ -42,6 +46,25 @@ std::string nfs_in(const std::string& folder) {
     return "";
 }
 
+constexpr const char* kOpenFile = "fd:";
+#ifdef _WIN32
+int open_file(const std::string&) { return -1; }
+NodResult open_disc(const std::string& path, const NodDiscOptions& options, NodHandle** disc) { return nod_disc_open(path.c_str(), &options, disc); }
+#else
+int open_file(const std::string& path) { return path.starts_with(kOpenFile) ? atoi(path.c_str() + strlen(kOpenFile)) : -1; }
+
+NodResult open_disc(const std::string& path, const NodDiscOptions& options, NodHandle** disc) {
+    const int fd = open_file(path);
+    if (fd < 0) return nod_disc_open(path.c_str(), &options, disc);
+    // closed by nod; the caller keeps its own
+    const NodDiscStream stream{(void*)(intptr_t)dup(fd),
+        [](void* data, uint64_t offset, void* out, size_t size) -> int64_t { return pread((int)(intptr_t)data, out, size, (off_t)offset); },
+        [](void* data) -> int64_t { struct stat s; return fstat((int)(intptr_t)data, &s) ? -1 : (int64_t)s.st_size; },
+        [](void* data) { ::close((int)(intptr_t)data); }};
+    return nod_disc_open_stream(&stream, &options, disc);
+}
+#endif
+
 }  // namespace
 
 std::unique_ptr<Image> Image::open(const std::string& path, std::string& err) {
@@ -56,7 +79,7 @@ std::unique_ptr<Image> Image::open(const std::string& path, std::string& err) {
     NodDiscHeader header;
     NodResult result = NOD_RESULT_ERR_OTHER;
     const bool whole = guarded([&] {
-        result = nod_disc_open(file.c_str(), &options, &disc);
+        result = open_disc(file, options, &disc);
         if (result == NOD_RESULT_OK) result = nod_disc_header(disc, &header);
         if (result == NOD_RESULT_OK) result = nod_disc_open_partition_kind(disc, NOD_PARTITION_KIND_DATA, nullptr, &game);
     }, err);
@@ -131,8 +154,10 @@ private:
 std::unique_ptr<Image> open_packed(std::string& path, const std::string& work, int depth, std::string& err) {
     if (auto image = Image::open(path, err)) return image;
     std::error_code e;
-    if (!fs::is_regular_file(path, e)) return nullptr;
-    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    const int given = open_file(path);
+    if (given < 0 && !fs::is_regular_file(path, e)) return nullptr;
+    const int fd = given < 0 ? ::open(path.c_str(), O_RDONLY | O_CLOEXEC) : dup(given);
+    if (given >= 0) lseek(fd, 0, SEEK_SET);
     if (fd < 0) return err = "cannot read " + path, nullptr;
     const std::string folder = work + "/" + std::to_string(depth);
     fs::remove_all(folder, e);

@@ -22,5 +22,9 @@
     <string name="crash_share">クラッシュログを送る</string>
     <string name="crash_github">GitHubで報告</string>
     <string name="crash_subject">SuperPaperFlip クラッシュログ</string>
-    <string name="no_game_support">SuperPaperFlipではまだゲームを遊べません。この初期バージョンではこのページだけが表示されます。</string>
+    <string name="setup_welcome">Wii用「スーパーペーパーマリオ」のディスクイメージ（RVZ、WBFS、ISOなど）を選んでください。SuperPaperFlipにゲームは含まれていません。</string>
+    <string name="setup_choose">ゲームを選ぶ</string>
+    <string name="game_wrong">これはWii用「スーパーペーパーマリオ」ではありません。</string>
+    <string name="game_unreadable">このファイルからゲームを読み込めません。壊れているか、不完全か、ディスクイメージではない可能性があります。</string>
+    <string name="game_unknown">SuperPaperFlipはこのバージョンのゲームに対応していません。</string>
 </resources>

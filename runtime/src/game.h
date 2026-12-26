@@ -11,10 +11,11 @@ struct Game {
     virtual ~Game() = default;
     // the program loader: fills in the program for the recompiler (recomp/program.h)
     virtual const recomp::Source& source() const = 0;
-    // the system layer: starts the game's first thread, and holds the game when the app ends (a save being
-    // written is finished first). Its pictures reach the windows through the graphics layer: gfx::show and
-    // gfx::swap (vk/vk.h, vk/vk_window.h).
-    virtual void start() = 0;
+    // the console below the game (system/system.h); the game's code is loaded
+    virtual void prepare() = 0;
+    // starts the game's first thread and draws its pictures (live.h) until stop(); on the render thread
+    virtual void run() = 0;
+    // holds the game when the app ends (a save being written is finished first)
     virtual void stop() = 0;
 };
 
@@ -22,7 +23,7 @@ struct Game {
 // the name of the text that tells the player (android/app/src/main/res/values/strings.xml).
 std::unique_ptr<Game> open(const std::string& path, std::string& why);
 
-// loads the prepared code (config::code_dir), starts the renderer and then the game
+// loads the prepared code (config::code_dir), starts the renderer and then the game, and returns when it has ended
 void boot(Game& game);
 
 }  // namespace game

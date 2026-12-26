@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "controls.h"
+#include "layout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -28,13 +29,8 @@ struct Controls::Motion {
     float x = 0, y = 0;                    // the pointer's way since the last read
 };
 
-// Jump and "yes" below, the Pixl's ability and "no" to the right, as on most controllers.
 Mapping::Mapping() {
-    const auto set = [&](PadButton b, Action a) { of[__builtin_ctz(b)] = a; };
-    set(kSouth, {kTwo}), set(kEast, {kOne}), set(kNorth, {kA}), set(kShoulderRight, {kA}), set(kWest, {kOne | kTwo}), set(kTriggerLeft, {kB});
-    set(kPadUp, {kUp}), set(kPadDown, {kDown}), set(kPadLeft, {kLeft}), set(kPadRight, {kRight});
-    set(kStart, {kPlus}), set(kSelect, {kMinus});
-    set(kTriggerRight, {.shake = true}), set(kShoulderLeft, {.point = true});
+    for (const auto& l : kPadLayout) of[__builtin_ctz(l.button)] = l.action;
 }
 
 Controls::Controls() : motion_(std::make_unique<Motion>()) {}

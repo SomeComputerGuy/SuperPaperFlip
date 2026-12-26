@@ -1,16 +1,112 @@
 #include "game.h"
 
+#include <ctime>
+#include <filesystem>
+
 #include "crash_info.h"
+#include "disc/image.h"
+#include "guest_map.h"
+#include "live.h"
 #include "recomp/loader.h"
+#include "recomp/wii_program.h"
 #include "runtime.h"
+#include "system/system.h"
 #include "vk/vk_window.h"
 
 namespace game {
+namespace {
 
-std::unique_ptr<Game> open(const std::string&, std::string& why) {
-    why = "no_game_support";
-    return nullptr;
+// The console's clock shows the local time, counted from 2000.
+uint32_t seconds_now() {
+    const time_t now = time(nullptr);
+    tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+    const time_t shown = _mkgmtime(&local);
+#else
+    localtime_r(&now, &local);
+    const time_t shown = timegm(&local);
+#endif
+    return (uint32_t)(shown - 946684800);
 }
+
+class PaperGame final : public Game {
+public:
+    // The disc's program with its map; nullptr: `why`, a text's name
+    static std::unique_ptr<PaperGame> open(const std::string& path, std::string& why) {
+        auto game = std::make_unique<PaperGame>();
+        std::string error;
+        std::error_code e;
+        if (std::filesystem::exists(path + "/sys/boot.bin", e)) {
+            game->disc_ = disc::open_folder(path, error);
+        } else {
+            std::string found = path;
+            const auto image = disc::open_any(found, config::cache_dir + "/disc", error);
+            if (image && image->game_id().compare(0, 3, "R8P")) return why = "game_wrong", nullptr;
+            if (image) game->disc_ = image->partition(error);
+        }
+        why = "game_unreadable";
+        if (game->disc_ && !game->load(path, error, why)) game->disc_ = nullptr;
+        if (game->disc_) return game;
+        LOG("[game] %s: %s", path.c_str(), error.c_str());
+        return nullptr;
+    }
+
+    const recomp::Source& source() const override { return source_; }
+
+    void prepare() override {
+        live::connect({});
+        console::set_module(std::move(module_));
+        console::Start start{};
+        start.disc = disc_.get(), start.program = &program_, start.map = map_;
+        start.settings.save_folder = config::save_dir;
+        start.settings.seconds = seconds_now();
+        start.settings.language = language();
+        std::string error;
+        if (!console::prepare(start, error)) fatal("the game can't be started: %s", error.c_str());
+    }
+
+    void run() override {
+        console::run(program_.entry);
+        live::run_graphics();
+    }
+
+    void stop() override { live::stop(); }
+
+private:
+    bool load(const std::string& path, std::string& error, std::string& why) {
+        wii::Bytes main, packed, module;
+        if (!disc_->file("/main.dol", main) || !disc_->file("rel/relF.bin", packed)) return error = "it has no program", why = "game_wrong", false;
+        if (!wii::load_program(main, packed, program_, error) || !wii::unpack_lz(packed, module, error) ||
+            !wii::link_module(std::move(module), guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module_, error)) return false;
+        if (!console::map_of(program_.sha256, map_)) return error = "unknown program " + program_.sha256, why = "game_unknown", false;
+        source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
+        source_.load = [main = std::move(main), packed = std::move(packed)](recomp::Program& p, std::string& err) { return wii::load_program(main, packed, p, err) && p.discover(err); };
+        return true;
+    }
+
+    // The European disc has five languages, the others one.
+    uint8_t language() {
+        uint8_t id[4] = {};
+        disc_->read(0, sizeof id, id);
+        console::Region region = console::Region::America;
+        console::region_of((char)id[3], region);
+        if (region == console::Region::Europe)
+            for (const auto& [name, number] : {std::pair{"de", 2}, {"fr", 3}, {"es", 4}, {"it", 5}})
+                if (config::language == name) return (uint8_t)number;
+        return console::default_language(region);
+    }
+
+    std::unique_ptr<disc::Partition> disc_;
+    recomp::Program program_;
+    wii::Module module_;
+    console::Map map_;
+    recomp::Source source_;
+};
+
+}  // namespace
+
+std::unique_ptr<Game> open(const std::string& path, std::string& why) { return PaperGame::open(path, why); }
 
 void boot(Game& game) {
     std::string error;
@@ -18,8 +114,9 @@ void boot(Game& game) {
     if (!recomp::load_game_code(game.source(), config::code_dir, error)) fatal("the game's code can't be loaded: %s", error.c_str());
     mem::index_functions();
     crash_info::index_functions();
+    game.prepare();
     gfx::init();
-    game.start();
+    game.run();
 }
 
 }  // namespace game

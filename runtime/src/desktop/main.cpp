@@ -214,13 +214,16 @@ int run(int argc, char** argv) {
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
     std::string software;
-    if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
+    // for tests on a computer without a graphics card
+    const bool any = getenv("SUPERPAPERFLIP_SOFTWARE_GRAPHICS") != nullptr;
+    if (const auto found = windows::graphics(software); found == windows::Graphics::None || (found == windows::Graphics::Software && !any))
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
     if (!prepare(stage, a.windows, game->source(), config::code_dir)) leave();
 
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.show(starting());
     options::apply_all();
+    controls::init();
     pthread_detach(platform::deep_thread([&] {
         platform::set_thread_name("boot");
         game::boot(*game);
@@ -229,7 +232,10 @@ int run(int argc, char** argv) {
     for (bool open = true; open;) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, windows::shown() ? 50 : 15)) {
-            do open &= windows::event(event) && stage.pass(event);
+            do {
+                open &= windows::event(event) && stage.pass(event);
+                controls::event(event);
+            }
             while (SDL_PollEvent(&event));
         }
         windows::tick();

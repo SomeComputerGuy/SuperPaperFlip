@@ -30,6 +30,11 @@ void tick();
 float refresh_rate();
 }  // namespace windows
 
+namespace controls {
+void init();
+void event(const SDL_Event& e);
+}  // namespace controls
+
 class Stage;
 std::unique_ptr<game::Game> setup(Stage& stage, const std::string& path);
 bool prepare(Stage& stage, const windows::Options& options, const recomp::Source& source, const std::string& code_dir);

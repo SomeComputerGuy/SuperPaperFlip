@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "live.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "guest_map.h"
+#include "gx/pipe.h"
+#include "gx/regs.h"
+#include "gx/thread.h"
+#include "hardware.h"
+#include "platform.h"
+#include "runtime.h"
+#include "system/devices.h"
+#include "system/machine.h"
+#include "vk/vk_window.h"
+
+namespace live {
+namespace {
+
+using Clock = std::chrono::steady_clock;
+constexpr float kWidth = 608, kHeight = 480;         // of the game's picture
+constexpr double kShape = 16.0 / 9;                  // as the television shows it
+constexpr uint32_t kSaveSteps = 10;                  // fields between the steps of a save
+constexpr auto kLongestStop = std::chrono::seconds(3);
+
+Options g_options;
+std::unique_ptr<gx::GraphicsThread> g_graphics;
+std::unique_ptr<gx::Pipe> g_pipe;
+std::unique_ptr<gfx::GxRenderer> g_renderer;
+input::Controls g_controls;
+std::atomic<bool> g_drawn{false};  // there was a picture
+
+std::mutex g_mutex;
+std::condition_variable g_changed;
+bool g_paused = false, g_stopping = false, g_stopped = false;
+
+// Where the time goes, for the log. The sums are in milliseconds.
+struct Times {
+    double sum = 0, most = 0;
+    void add(Clock::duration d) {
+        const double ms = std::chrono::duration<double, std::milli>(d).count();
+        sum += ms, most = std::max(most, ms);
+    }
+};
+constexpr uint32_t kReportFields = 300;
+struct { Times work, signals, queue; Clock::duration waited{}; } g_game;  // the game's thread
+struct { Times build, draw; Clock::duration drew{}; uint32_t pictures = 0; } g_draw;  // the graphics thread
+
+gx::Memory memory() { return {ppc_ptr(guestmap::kTextBase), guestmap::kTextSize, ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size}; }
+
+// ---- graphics thread
+
+gfx::GxRenderer::Options size_of_picture() {
+    double w = 0, h = 0;
+    gfx::GxRenderer::Options o;
+    o.shaders = g_options.shaders;
+    if (g_options.width) return o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight), o;
+    if (!gfx::picture_area(w, h)) return o;
+    // it fills the area without a second change of size
+    const double width = std::min(w, h * kShape), height = width / kShape;
+    o.scale_x = (float)(std::round(width) / kWidth), o.scale_y = (float)(std::round(height) / kHeight);
+    return o;
+}
+
+void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
+    static gfx::GxRenderer::Options options;
+    static bool whole = true;  // the last one ended a picture: only then the size may change
+    const auto began = Clock::now();
+    if (whole) options = size_of_picture();
+    whole = frame.complete();
+    g_renderer->draw(frame, builder.pipelines(), builder.vertex_cache().words(), options);
+    if (whole) {
+        const gfx::GxRenderer::Picture p = g_renderer->picture();
+        if (g_options.drawn) g_options.drawn(*g_renderer);
+        gfx::show(p.image, false, false, &p.part);
+        gfx::swap();
+        g_drawn = true;
+    }
+    const auto took = Clock::now() - began;
+    g_draw.drew += took;
+    if (!platform::detailed_log() || !whole) return;
+    g_draw.draw.add(g_draw.drew), g_draw.drew = {};
+    if (++g_draw.pictures < kReportFields) return;
+    const auto counts = g_renderer->pipelines().counts();
+    LOG("[live] last %u pictures: renderer %.2f ms (most %.2f); shaders: %u draws with a general one so far, %u waits; %llu waits for copies", g_draw.pictures, g_draw.draw.sum / g_draw.pictures, g_draw.draw.most,
+        counts.general_draws, counts.waits, (unsigned long long)g_graphics->waits_for_copies());
+    g_draw.draw = {}, g_draw.pictures = 0;
+}
+
+// ---- the game's thread
+
+void wait_for_signals() {
+    if (!platform::detailed_log()) return g_graphics->wait_for_signals();
+    const auto began = Clock::now();
+    g_graphics->wait_for_signals();
+    g_game.waited += Clock::now() - began;
+}
+
+bool saving() {
+    for (const auto& f : console::machine.ios.files)
+        if (f.path[0] && f.mode & 2 && std::string(f.path).find("/dev/") != 0) return true;
+    return false;
+}
+
+void rest() {
+    static uint32_t quiet = 0;
+    quiet = saving() ? 0 : quiet + 1;
+    std::unique_lock<std::mutex> lock(g_mutex);
+    if (g_stopping && quiet > kSaveSteps) {
+        g_stopped = true;
+        g_changed.notify_all();
+        g_changed.wait(lock, [] { return false; });
+    }
+    if (!g_stopping) g_changed.wait(lock, [] { return !g_paused || g_stopping; });
+}
+
+// The one place where the game waits for the clock of this device. A picture stays as long as the console shows it; what
+// takes too long delays the game, and it does not hurry afterwards.
+void pace() {
+    static Clock::time_point due{};
+    if (!g_options.fields || !g_drawn) return;  // the start shows nothing
+    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / g_options.fields));
+    const auto now = Clock::now();
+    due += field;
+    if (now >= due + field) due = now;
+    else std::this_thread::sleep_until(due);
+}
+
+void retrace(uint32_t fields) {
+    static Clock::time_point went_on = Clock::now();
+    const auto came = Clock::now();
+    // no more than the pictures of two fields may wait to be drawn
+    static uint64_t before[2] = {};
+    const uint64_t here = g_graphics->position();
+    g_graphics->wait_until_drawn(before[0]);
+    before[0] = before[1], before[1] = here;
+    if (platform::detailed_log()) {
+        g_game.work.add(came - went_on - g_game.waited), g_game.signals.add(g_game.waited), g_game.queue.add(Clock::now() - came), g_game.waited = {};
+        if (fields % kReportFields == 0) {
+            LOG("[live] field %u, last %u: game %.2f ms (most %.2f), waits for reports %.2f ms (most %.2f), for the drawing %.2f ms (most %.2f)", fields, kReportFields, g_game.work.sum / kReportFields, g_game.work.most,
+                g_game.signals.sum / kReportFields, g_game.signals.most, g_game.queue.sum / kReportFields, g_game.queue.most);
+            g_game = {};
+        }
+    }
+    rest();
+    pace();
+    went_on = Clock::now();
+}
+
+}  // namespace
+
+void connect(const Options& options) {
+    g_options = options;
+    gx::GraphicsThread::Host host;
+    host.draw = draw;
+    host.copy_bytes = [](uint32_t number) { return g_renderer->copy_bytes(number); };
+    host.signal = [](uint8_t reg, uint32_t value, const gx::BoundingBox::Box& b) {
+        const console::DrawnBox box{b.left, b.right, b.top, b.bottom};
+        if (reg == gx::bp::kDrawDone && !(value & 2)) return;
+        console::graphics_signal(reg == gx::bp::kDrawDone ? console::kDrawn : reg == gx::bp::kToken ? value & 0xFFFF : (value & 0xFFFF) | console::kWithInterrupt, box);
+    };
+    host.delay = options.delay;
+    g_graphics = std::make_unique<gx::GraphicsThread>(memory(), std::move(host));
+    g_pipe = std::make_unique<gx::Pipe>([](const uint8_t* data, size_t size) {
+        if (g_options.commands) g_options.commands(data, size);
+        g_graphics->commands(data, size);
+    }, ppc_ptr(guestmap::kTextBase));
+    hardware::connect(g_pipe.get());
+    console::g_before_signals = wait_for_signals;
+    console::g_cache_written = [](uint32_t address, uint32_t size) { g_graphics->memory_written(address, size); };
+    console::g_cache_dropped = [](uint32_t address, uint32_t size) { g_graphics->will_read(address, size); };
+    console::g_on_retrace = retrace;
+    console::g_player = [](uint64_t time) { return g_controls.read(time); };
+    if (options.fields) gfx::set_game_step((int64_t)(1e9 / options.fields));
+}
+
+void run_graphics() {
+    platform::set_thread_name("graphics");
+    g_renderer = std::make_unique<gfx::GxRenderer>();
+    if (!g_graphics->run()) fatal("graphics commands: %s", g_graphics->error().c_str());
+}
+
+input::Controls& controls() { return g_controls; }
+
+void point(bool down, float x, float y) {
+    double w = 0, h = 0;
+    if (!down) return g_controls.touch(false, 0, 0);
+    if (!gfx::picture_area(w, h)) return;
+    // the picture lies in the middle
+    const double width = std::min(w, h * kShape), height = width / kShape;
+    g_controls.touch(true, (float)((2 * x - 1) * w / width), (float)((2 * y - 1) * h / height));
+}
+
+void pause(bool on) {
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    g_paused = on;
+    g_changed.notify_all();
+}
+
+void stop() {
+    std::unique_lock<std::mutex> lock(g_mutex);
+    g_stopping = true;
+    g_changed.notify_all();
+    // the drawing goes on as long as the game does, which may wait for it
+    if (g_changed.wait_for(lock, kLongestStop, [] { return g_stopped; })) g_graphics->stop();
+}
+
+}  // namespace live

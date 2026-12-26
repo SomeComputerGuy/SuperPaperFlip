@@ -16,6 +16,7 @@ class Image {
 public:
     // an image, or the folder of a decrypted Wii U title with a Wii disc in it (its "content" or that
     // folder's .nfs file will do as well)
+    // "fd:<number>": a file that is open already, which stays the caller's
     static std::unique_ptr<Image> open(const std::string& path, std::string& err);
 
     std::string game_id() const { return gameId_; }

@@ -78,6 +78,11 @@ Ring::Wait Ring::wait(uint64_t position) {
     return stopped_.load() ? Wait::Stopped : Wait::Unfinished;
 }
 
+void Ring::call() {
+    called_.store(true);
+    wake(data_, data_sleepers_);
+}
+
 void Ring::stop(const std::string& why) {
     {
         std::lock_guard<std::mutex> lk(mutex_);
@@ -94,13 +99,17 @@ std::string Ring::error() const {
     return error_;
 }
 
-bool Ring::run(Parser& parser) {
+bool Ring::run(Parser& parser, Work* work) {
     uint64_t at = 0;
     for (;;) {
-        sleep_until(data_, data_sleepers_, [&] { return stopped_.load() || sent_.load() != at || finished_.load(); });
+        sleep_until(data_, data_sleepers_, [&] { return stopped_.load() || sent_.load() != at || finished_.load() || called_.load(); });
         if (stopped_.load()) return false;
         const uint64_t end = sent_.load();
+        // after the look at the bytes: what was said before they were sent is known then
+        const bool called = called_.exchange(false);
+        if (work && (called || end != at)) work->before();
         if (end == at) {
+            if (!finished_.load() || sent_.load() != at) continue;
             // finished: that was set after the last bytes were sent
             if (!parser.unfinished()) return true;
             stop("graphics commands: the stream ends inside a command (byte " + std::to_string(parser.position()) + ")");
@@ -117,6 +126,7 @@ bool Ring::run(Parser& parser) {
         }
         read_.store(at);
         wake(progress_, progress_sleepers_);
+        if (work) work->after();
     }
 }
 

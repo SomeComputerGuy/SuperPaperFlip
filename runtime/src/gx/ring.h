@@ -49,17 +49,28 @@ public:
     // Waits until the graphics thread has carried out the stream up to this position, as returned by position().
     Wait wait(uint64_t position);
     bool reached(uint64_t position) const { return done_.load(std::memory_order_acquire) >= position; }
+    // wait() would not wait any more
+    bool passed(uint64_t position) const { return reached(position) || read_.load(std::memory_order_acquire) >= position || stopped(); }
     // Ends everything now: no thread waits here any more. The first reason given stays.
     void stop(const std::string& why);
     bool stopped() const { return stopped_.load(std::memory_order_acquire); }
     std::string error() const;
+    // The graphics thread is to call Work::before() soon, also if no more bytes come.
+    void call();
     // While the two threads answer each other many times per frame: how long to look for news before sleeping.
     void set_spin(uint32_t microseconds) { spin_.store(microseconds, std::memory_order_relaxed); }
 
     // ---- graphics thread ----
+    // What else that thread does between the pieces of the stream.
+    class Work {
+    public:
+        virtual ~Work() = default;
+        virtual void before() = 0;  // the bytes of a piece are there and none of them is read yet; also after call()
+        virtual void after() = 0;   // a piece is carried out, and who waited for that goes on
+    };
     // Feeds the parser until the stream is finished (true) or stopped (false: a bad stream, or stop()).
     // Once per ring, with a parser that has read nothing yet: both count the same positions.
-    bool run(Parser& parser);
+    bool run(Parser& parser, Work* work = nullptr);
 
 private:
     static constexpr size_t kBlock = 1024;       // bytes the game thread collects
@@ -88,7 +99,7 @@ private:
     alignas(64) std::atomic<uint64_t> read_{0};  // by the graphics thread: the ring no longer needs these bytes
     std::atomic<uint64_t> done_{0};              // by the graphics thread: carried out; set before read_
 
-    alignas(64) std::atomic<bool> finished_{false}, stopped_{false};
+    alignas(64) std::atomic<bool> finished_{false}, stopped_{false}, called_{false};
     std::atomic<uint32_t> spin_{0};
     // Sleeping: a sleeper counts itself and then looks once more, a waker changes the value and then looks for
     // sleepers. Both in the one order of seq_cst, so one of them sees the other.

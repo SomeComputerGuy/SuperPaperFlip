@@ -13,6 +13,7 @@
 #include "gx/bounding_box.h"
 #include "gx/frame_builder.h"
 #include "gx/ring.h"
+#include "gx/thread.h"
 #include "gx_test.h"
 
 namespace {
@@ -570,6 +571,74 @@ void test_frames_from_ring() {
     t.join();
     CHECK(!ring.stopped() && seen.size() == 1000);
     for (uint32_t i = 0; i < 500; ++i) CHECK(seen[2 * i] == ((i + 1) & 0xFF) * 0x01010101 && seen[2 * i + 1] == word(float(i & 0xFF)));
+}
+
+void test_written_memory() {
+    using namespace gx;
+    {
+        Bytes mem(0x1000, 1);
+        Flushed f;
+        Memory m = view(mem);
+        m.flushed = &f;
+        CHECK(m.at(0x100, 4) == mem.data() + 0x100);
+        f.add(0x80000100, Bytes(0x40, 2));
+        f.add(0x120, Bytes(0x40, 3));  // the newer one counts in both
+        CHECK(m.at(0xC0000100, 0x40)[0x1F] == 2 && m.at(0x100, 0x40)[0x20] == 3 && m.at(0x120, 0x40)[0x3F] == 3);
+        CHECK(m.at(0x100, 0x60) == mem.data() + 0x100 && m.at(0xFF, 2) == mem.data() + 0xFF);
+        Bytes over(0x80, 1);
+        f.lay_over(0xF0, 0x80, over.data());
+        CHECK(over[0x0F] == 1 && over[0x10] == 2 && over[0x30] == 3 && over[0x6F] == 3 && over[0x70] == 1);
+        // the watch sees what counts, and that it is over
+        MemoryWatch w(m);
+        const auto r = w.range(0x100, 0x40);
+        const uint64_t before = w.changed(r);
+        w.next_frame();
+        CHECK(w.changed(r) == before);
+        f.clear();
+        w.next_frame();
+        CHECK(w.changed(r) > before && m.at(0x100, 0x40) == mem.data() + 0x100);
+        f.add(0x100, Bytes(0x40, 2));
+        f.drop(0x13F, 1);
+        CHECK(m.at(0x100, 0x40) == mem.data() + 0x100);
+    }
+    // The game changes its vertices for the next picture as soon as it has sent the commands, and only then waits. What
+    // it wrote out of the cache before them counts, however late the graphics thread is.
+    Bytes mem(0x4000);
+    std::vector<uint32_t> seen;
+    std::mt19937 random(1);
+    uint32_t reports = 0;
+    GraphicsThread::Host host;
+    host.draw = [&](const Frame& x, const FrameBuilder& b) {
+        CHECK(x.objects.size() == 2 && x.draws.size() == 2);
+        seen.push_back(x.vertices[0]);
+        seen.push_back(b.vertex_cache().words()[x.objects[1].vertices]);
+    };
+    host.signal = [&](uint8_t, uint32_t, const BoundingBox::Box&) { ++reports; };
+    host.delay = [&] { std::this_thread::sleep_for(std::chrono::microseconds(random() % 300)); };
+    GraphicsThread g(view(mem), std::move(host));
+    std::thread t([&] { CHECK(g.run()); });
+    const Bytes indices = {0x90, 0, 3, 0, 1, 2};
+    put(mem, 0x200, indices);
+    Stream first = Stream().cp(cp::kVertexParts0, 2 << 9).cp(cp::kFormatA, kBytes3).cp(cp::kArrayBase, 0x100).cp(cp::kArrayStride, 3);
+    g.commands(first.data(), first.size());
+    Stream draws, end;
+    draws.insert(draws.end(), indices.begin(), indices.end());
+    draws.call(0x80000200, uint32_t(indices.size()));
+    end.bp(bp::kCopy, 0x4000).bp(bp::kDrawDone, 2);
+    for (uint32_t i = 0; i < 300; ++i) {
+        std::fill_n(mem.begin() + 0x100, 9, uint8_t(i));
+        g.memory_written(0x80000100, 9);
+        g.commands(draws.data(), draws.size());
+        std::fill_n(mem.begin() + 0x100, 9, uint8_t(i + 1));
+        g.commands(end.data(), end.size());
+        g.wait_for_signals();
+        CHECK(reports == i + 1);
+    }
+    g.wait_until_drawn(g.position());
+    g.stop();
+    t.join();
+    CHECK(seen.size() == 600);
+    for (uint32_t i = 0; i < 300; ++i) CHECK(seen[2 * i] == word(float(i & 0xFF)) && seen[2 * i + 1] == word(float(i & 0xFF)));
 }
 
 void test_damaged_frames() {

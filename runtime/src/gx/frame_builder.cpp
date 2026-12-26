@@ -96,7 +96,7 @@ void FrameBuilder::end_frame() {
     watch_.next_frame();
     start_frame();
     textures_.next_frame(frame_.old_textures);
-    if (const std::vector<Copies::Made> old = copies_.next_frame(); !old.empty()) {
+    if (const std::vector<Copies::Made> old = copies_.next_frame(); !old.empty() && (!quiet_ || quiet_())) {
         for (const Copies::Made& c : old) write_copies(c.shape.address, c.shape.size());
         copies_.drop(old, frame_.old_textures);
     }

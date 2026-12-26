@@ -10,6 +10,11 @@
 #include "trace.h"
 
 namespace console {
+
+void (*g_before_signals)() = nullptr;
+void (*g_cache_written)(uint32_t address, uint32_t size) = nullptr;
+void (*g_cache_dropped)(uint32_t address, uint32_t size) = nullptr;
+
 namespace {
 
 constexpr uint32_t kStatus = 0x0A, kToken = 0x0E, kBox = 0x10;
@@ -55,6 +60,7 @@ void graphics_signal(uint32_t signal, const DrawnBox& box) {
 }
 
 void look_for_signals(Cpu* c) {
+    if (g_before_signals) g_before_signals();
     const std::lock_guard<std::mutex> lock(g_mutex);
     GraphicsState& s = state();
     for (const auto& [signal, box] : g_seen) {

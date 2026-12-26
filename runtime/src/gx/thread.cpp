@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "gx/thread.h"
+
+#include <cstring>
+
+#include "gx/regs.h"
+
+namespace gx {
+namespace {
+
+constexpr uint8_t kLoadBp = 0x61, kLoadBpBytes = 5;
+// What is written in larger pieces comes from the disc or is a texture, which stays as it is until it was used.
+constexpr uint32_t kKeepBytes = 64 << 10, kMostWritten = 4 << 20;
+constexpr uint32_t kSpin = 50;  // microseconds; several waits follow each other while the game measures its characters
+
+bool reports(uint8_t reg) { return reg == bp::kDrawDone || reg == bp::kToken || reg == bp::kTokenInterrupt; }
+
+Memory with(Memory memory, const Flushed* flushed) { return memory.flushed = flushed, memory; }
+
+}  // namespace
+
+GraphicsThread::GraphicsThread(const Memory& memory, Host host)
+    : memory_(memory), host_(std::move(host)), box_(with(memory, &flushed_)),
+      builder_(with(memory, &flushed_), [this](Frame& f) {
+          draw_waiting();
+          std::swap(f, waiting_);
+          has_waiting_ = true;
+      }),
+      parser_(memory, *this) {
+    builder_.set_copy_writer([this](const Copies::Made& c) { write_copy(c); });
+    builder_.set_quiet([this] {
+        const uint64_t until = game_waits_for_.load();
+        return until && !ring_.passed(until);
+    });
+    ring_.set_spin(kSpin);
+}
+
+bool GraphicsThread::run() {
+    const bool good = ring_.run(parser_, this) || ring_.error().empty();
+    wake_all();
+    return good;
+}
+
+void GraphicsThread::draw(const Registers& r, const Draw& d) {
+    take_written();
+    box_.draw(r, d);
+    builder_.draw(r, d);
+}
+
+void GraphicsThread::action(const Registers& r, uint8_t reg, uint32_t value, uint64_t position) {
+    take_written();
+    builder_.action(r, reg, value, position);  // first: it brings a palette that was copied to memory
+    box_.action(r, reg, value);
+    if (!reports(reg)) return;
+    host_.signal(reg, value, box_.box());
+    // The game may change now what the commands so far used. At the end of a picture also what it did not write out
+    // counts: on the console the cache has run over by then.
+    if (reg == bp::kDrawDone) flushed_.clear();
+    builder_.look_again();
+}
+
+// The game's writes that came before the command that is carried out now.
+void GraphicsThread::take_written() {
+    if (any_written_.load(std::memory_order_acquire)) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        to_take_.erase(to_take_.begin(), to_take_.begin() + std::ptrdiff_t(taken_));
+        taken_ = 0;
+        to_take_.insert(to_take_.end(), std::make_move_iterator(written_.begin()), std::make_move_iterator(written_.end()));
+        written_.clear(), written_bytes_ = 0;
+        any_written_.store(false, std::memory_order_relaxed);
+    }
+    for (; taken_ < to_take_.size() && to_take_[taken_].position <= parser_.position(); ++taken_) {
+        Written& w = to_take_[taken_];
+        if (w.bytes.empty()) flushed_.drop(w.address, w.size);
+        else flushed_.add(w.address, std::move(w.bytes));
+        builder_.memory_written(w.address, w.size);
+    }
+}
+
+void GraphicsThread::draw_waiting() {
+    if (!has_waiting_) return;
+    has_waiting_ = false;
+    host_.draw(waiting_, builder_);
+}
+
+void GraphicsThread::write_copy(const Copies::Made& c) {
+    draw_waiting();  // it may be the frame that makes the copy
+    const uint8_t* bytes = host_.copy_bytes(c.number);
+    waits_for_copies_.fetch_add(1, std::memory_order_relaxed);
+    flushed_.drop(c.shape.address, c.shape.size());
+    for (uint32_t y = 0; y < c.shape.rows; ++y)
+        if (const uint8_t* to = memory_.at(c.shape.address + y * c.shape.stride, c.shape.row_bytes)) std::memcpy(const_cast<uint8_t*>(to), bytes + size_t(y) * c.shape.row_bytes, c.shape.row_bytes);
+}
+
+void GraphicsThread::before() {
+    if (host_.delay) host_.delay();
+    uint32_t address, size;
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        address = read_address_, size = read_size_;
+    }
+    if (!size) return;
+    builder_.cpu_will_read(address, size);
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        read_size_ = 0;
+    }
+    changed_.notify_all();
+}
+
+void GraphicsThread::after() {
+    draw_waiting();
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        drawn_.store(parser_.position() + parser_.unfinished());  // a retrace may come in the middle of a command
+    }
+    changed_.notify_all();
+}
+
+// The game writes the commands that report something as they are, not in a display list. Their bytes may also turn up in
+// something else, which only makes the game wait once more.
+void GraphicsThread::commands(const uint8_t* data, size_t size) {
+    if (!size) return;
+    if (last_byte_ == kLoadBp && reports(data[0])) signals_until_ = sent_ - 1 + kLoadBpBytes;
+    for (const uint8_t *at = data, *end = data + size - 1; at < end && (at = static_cast<const uint8_t*>(std::memchr(at, kLoadBp, size_t(end - at)))); ++at)
+        if (reports(at[1])) signals_until_ = sent_ + uint64_t(at - data) + kLoadBpBytes;
+    last_byte_ = data[size - 1];
+    ring_.write(data, size);
+    sent_ += size;
+}
+
+void GraphicsThread::wait_for_signals() {
+    // A command whose end is still on its way to the pipe reports nothing yet.
+    if (!signals_until_ || signals_until_ > sent_) return;
+    ring_.position();
+    game_waits_for_.store(signals_until_);
+    ring_.wait(signals_until_);
+    game_waits_for_.store(0);
+    signals_until_ = 0;
+}
+
+void GraphicsThread::memory_written(uint32_t address, uint32_t size) {
+    if (!size || !memory_.at(address, size)) return;
+    Written w{sent_, address, size, {}};
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (size <= kKeepBytes && written_bytes_ + size <= kMostWritten) w.bytes.assign(memory_.at(address, size), memory_.at(address, size) + size), written_bytes_ += size;
+    written_.push_back(std::move(w));
+    any_written_.store(true, std::memory_order_release);
+}
+
+void GraphicsThread::will_read(uint32_t address, uint32_t size) {
+    if (!size || !memory_.at(address, size) || !builder_.copy_waits(address & 0x3FFFFFFF, size)) return;
+    std::unique_lock<std::mutex> lock(mutex_);
+    read_address_ = address, read_size_ = size;
+    lock.unlock();
+    ring_.call();
+    lock.lock();
+    changed_.wait(lock, [&] { return !read_size_ || ring_.stopped(); });
+}
+
+void GraphicsThread::wait_until_drawn(uint64_t position) {
+    if (drawn_.load() >= position) return;
+    std::unique_lock<std::mutex> lock(mutex_);
+    changed_.wait(lock, [&] { return drawn_.load() >= position || ring_.stopped(); });
+}
+
+void GraphicsThread::wake_all() {
+    { const std::lock_guard<std::mutex> lock(mutex_); }
+    changed_.notify_all();
+}
+
+}  // namespace gx

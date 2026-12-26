@@ -1,13 +1,25 @@
 // The app's calls into the native library (Native.java).
+#include <android/native_window_jni.h>
 #include <jni.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "../build_info.h"
 #include "../crash_info.h"
+#include "../deep_thread.h"
+#include "../game.h"
+#include "../input/layout.h"
+#include "../live.h"
+#include "../platform.h"
+#include "../recomp/build_code.h"
+#include "../recomp/loader.h"
 #include "../runtime.h"
+#include "../vk/vk_window.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
 
@@ -20,6 +32,9 @@ std::string jstr(JNIEnv* env, jstring s) {
     env->ReleaseStringUTFChars(s, c);
     return r;
 }
+
+std::unique_ptr<game::Game> g_game;  // the player's copy; there is one game in a process
+bool g_started = false;
 
 }  // namespace
 
@@ -45,4 +60,90 @@ JNI_FN(jstring, buildCommit)(JNIEnv* env, jclass) { return env->NewStringUTF(bui
 // the licenses of everything in the APK (assembled by CMakeLists.txt)
 JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {
     return env->NewStringUTF(std::string(superpaperflip_licenses, superpaperflip_licenses_end).c_str());
+}
+
+// ---- the player's copy of the game
+
+// A path, or "fd:" and the number of an open file, which stays open. null: it can be played; else the name of a text.
+JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
+    config::language = jstr(env, language);
+    std::string why;
+    g_game = game::open(jstr(env, path), why);
+    return g_game ? nullptr : env->NewStringUTF(why.c_str());
+}
+
+// Is its code compiled for this device?
+JNI_FN(jboolean, isPrepared)(JNIEnv*, jclass) {
+    return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(g_game->source(), config::code_dir));
+}
+
+// Compiles it; takes minutes. null: done; "": cancelled; else what went wrong.
+JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
+    const std::string key = recomp::code_cache_key(g_game->source(), config::code_dir);
+    recomp::begin_code_cache(config::code_dir);
+    recomp::g_compile_cancel = false;
+    std::vector<std::string> objects;
+    std::string error = recomp::compile_code(g_game->source(), config::code_dir, objects);
+    if (error.empty() && recomp::finish_code_cache(config::code_dir, key, objects, error)) return nullptr;
+    LOG("[setup] %s", error.c_str());
+    return env->NewStringUTF(recomp::g_compile_cancel ? "" : error.c_str());
+}
+JNI_FN(jint, prepared)(JNIEnv*, jclass) { return recomp::g_compile_total ? (jint)recomp::g_compile_progress.load() : 0; }  // of 10000
+JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { recomp::g_compile_cancel = true; }
+
+// ---- the running game
+
+JNI_FN(void, start)(JNIEnv*, jclass) {
+    if (std::exchange(g_started, true)) return;
+    pthread_detach(platform::deep_thread([] {
+        platform::set_thread_name("boot");
+        game::boot(*g_game);
+    }));
+}
+JNI_FN(jboolean, gameShown)(JNIEnv*, jclass) { return gfx::game_shown(); }
+JNI_FN(void, setSurface)(JNIEnv* env, jclass, jobject surface) {
+    ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
+    gfx::set_window(w);
+    if (w) ANativeWindow_release(w);
+}
+JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
+    live::pause(on);
+    if (on && g_started) gfx::save_caches();
+}
+// The game stops for good; a save that is being written is finished.
+JNI_FN(void, stop)(JNIEnv*, jclass) {
+    if (g_started) g_game->stop();
+    log_flush();
+}
+
+// ---- what the player does; the tables of input/layout.h say what it means
+
+JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry) { live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry}); }
+JNI_FN(void, setTouchButtons)(JNIEnv*, jclass, jint held) {
+    input::Action all;
+    for (size_t i = 0; i < std::size(input::kTouchLayout); i++)
+        if (held >> i & 1) all.buttons |= input::kTouchLayout[i].action.buttons, all.shake |= input::kTouchLayout[i].action.shake;
+    live::controls().keys(all.buttons, all.shake);
+}
+JNI_FN(void, setPointer)(JNIEnv*, jclass, jboolean down, jfloat x, jfloat y) { live::point(down, x, y); }
+JNI_FN(void, setMotion)(JNIEnv* env, jclass, jfloatArray turning, jfloatArray acceleration, jfloat seconds) {
+    float t[3], a[3];
+    env->GetFloatArrayRegion(turning, 0, 3, t);
+    env->GetFloatArrayRegion(acceleration, 0, 3, a);
+    if (!env->ExceptionCheck()) live::controls().motion(t, a, seconds);
+}
+JNI_FN(void, noMotion)(JNIEnv*, jclass) { live::controls().no_motion(); }
+
+// x, y and radius of each button on the screen, and what is written on it
+JNI_FN(jfloatArray, touchPlaces)(JNIEnv* env, jclass) {
+    std::vector<jfloat> all;
+    for (const auto& b : input::kTouchLayout) all.insert(all.end(), {b.x, b.y, b.radius});
+    jfloatArray a = env->NewFloatArray((jsize)all.size());
+    if (a) env->SetFloatArrayRegion(a, 0, (jsize)all.size(), all.data());
+    return a;
+}
+JNI_FN(jobjectArray, touchLabels)(JNIEnv* env, jclass) {
+    jobjectArray a = env->NewObjectArray((jsize)std::size(input::kTouchLayout), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; a && i < std::size(input::kTouchLayout); i++) env->SetObjectArrayElement(a, (jsize)i, env->NewStringUTF(input::kTouchLayout[i].label));
+    return a;
 }

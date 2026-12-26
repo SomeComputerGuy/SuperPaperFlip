@@ -27,7 +27,7 @@ struct Action {
 };
 struct Mapping {
     Action of[kPadButtons];
-    Mapping();               // the usual one
+    Mapping();               // the usual one (layout.h)
 };
 
 struct Pad {

@@ -32,6 +32,7 @@ public:
         std::function<void()> work, cancel;
     };
     Work work(ui::SetupPage page, const Job& job);
+    bool wait(const ui::SetupPage& page) { return frame(page, 50) != kClosed; }  // a little; what is pressed meanwhile does nothing
     bool pass(const SDL_Event& e);
     void show(const ui::SetupPage& page);
     windows::Options place(windows::Options options) const;

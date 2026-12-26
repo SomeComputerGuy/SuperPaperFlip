@@ -42,6 +42,7 @@ void test_vertices();
 void test_vertex_cache();
 void test_frames();
 void test_frames_from_ring();
+void test_written_memory();
 void test_damaged_frames();
 void test_bounding_box();
 void test_copies();

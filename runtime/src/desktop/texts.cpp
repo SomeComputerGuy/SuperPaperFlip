@@ -5,6 +5,7 @@
 #include <filesystem>
 
 #include "../platform.h"
+#include "../runtime.h"
 #include "../ui/font.h"
 #include "../ui/texts.h"
 #include "stage.h"
@@ -62,7 +63,7 @@ FontFile font_file(const std::string& language) {
 
 bool ready(const std::string& language) {
     const FontFile f = font_file(language);
-    return !f.file.empty() && ui::use_system_font(f.file, f.index, ui::wide(ui::text("no_game_support") + ui::text("work_keep_going")));
+    return !f.file.empty() && ui::use_system_font(f.file, f.index, ui::wide(ui::text("setup_welcome") + ui::text("work_keep_going")));
 }
 
 }  // namespace
@@ -80,6 +81,7 @@ void use_texts() {
         SDL_free(all);
     }
     ui::use_language(language, region);
+    config::language = language;
     if (ready(language)) return;
     ui::use_language("en", region);
     ready("en");

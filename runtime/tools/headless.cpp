@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // Runs the game without picture and sound, as fast as it goes: from a disc image or an unpacked disc, interpreted or
 // compiled. It plays recorded input, keeps a log of everything that happens, which is the same for each run, and records
-// the graphics commands. Not part of the app.
+// the graphics commands. As `live` it also draws, with the app's graphics thread and renderer, but without a window.
+// Not part of the app.
 #include <algorithm>
 #include <cinttypes>
 #include <cstdarg>
@@ -36,6 +37,14 @@
 #include "system/devices.h"
 #include "system/system.h"
 #include "system/trace.h"
+#ifdef HEADLESS_DRAWS
+#include <atomic>
+#include <random>
+
+#include "live.h"
+#include "vk/vk_window.h"
+#include "without_window.h"
+#endif
 
 namespace {
 
@@ -55,7 +64,15 @@ namespace {
           "  --press <n>                holds 2 in 3 of n readings of the remote\n"
           "  --saves <folder>           keeps the save files there\n"
           "  --record <file> <n> <m>    m pictures from picture n on, for gx_replay\n"
-          "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n",
+          "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n"
+#ifdef HEADLESS_DRAWS
+          "  as well as <folder>/<field>.png, as it was drawn; with --record <file>.<number>.png for each picture\n"
+          "  --size <w> <h>             of the pictures, default 608 480\n"
+          "  --paced                    not faster than the console\n"
+          "  --shaders <which>          general or fast, only these (gx_replay)\n"
+          "  --delay <ms>               the graphics thread waits up to so long before it goes on, at random\n"
+#endif
+          ,
           stderr);
     exit(2);
 }
@@ -102,7 +119,44 @@ void print_threads() {
 gx::Memory graphics_memory() { return {ppc_ptr(guestmap::kTextBase), guestmap::kTextSize, ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size}; }
 gx::BoundingBox g_box(graphics_memory());
 
+#ifdef HEADLESS_DRAWS
+// The pictures that are kept, by number, and where.
+struct {
+    std::mutex mutex;
+    std::map<uint32_t, std::string> wanted;
+    std::atomic<uint32_t> drawn{0};
+    live::Options options{.fields = 0, .width = 608, .height = 480};
+    int delay = 0;
+} g_live;
+
+void keep_picture(gfx::GxRenderer& renderer) {
+    const std::lock_guard<std::mutex> lock(g_live.mutex);
+    if (const auto it = g_live.wanted.find(g_live.drawn + 1); it != g_live.wanted.end()) {
+        const gfx::GxRenderer::Picture p = renderer.picture();
+        gfx::dump_texture(p.image, it->second.c_str(), false, false, &p.part);
+    }
+    g_live.drawn++;
+}
+
+// the picture that comes `after` those that are complete now
+void keep(uint32_t after, const std::string& file) {
+    const std::lock_guard<std::mutex> lock(g_live.mutex);
+    g_live.wanted[g_pictures + after] = file;
+}
+
+void wait_at_random() {
+    static std::minstd_rand random{1};
+    static auto next = std::chrono::steady_clock::now();
+    if (std::chrono::steady_clock::now() < next) return;
+    std::this_thread::sleep_for(std::chrono::microseconds(random() % (1000u * (unsigned)g_live.delay)));
+    next = std::chrono::steady_clock::now() + std::chrono::microseconds(random() % 2000);
+}
+#endif
+
 [[noreturn]] void finish(int status) {
+#ifdef HEADLESS_DRAWS
+    if (!status) while (g_live.drawn < g_pictures) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+#endif
     printf("fields %u, pictures %u, boxes that may be too large %u\n", console::machine.video.fields, g_pictures, g_box.unsure());
     for (const auto& [what, n] : g_counts) printf("  %s: %" PRIu64 "\n", what.c_str(), n);
     for (const std::string& f : console::nand::names()) printf("  file %s\n", f.c_str());
@@ -160,16 +214,20 @@ class Reports : public gx::Output {
     void draw(const gx::Registers& r, const gx::Draw& d) override { g_box.draw(r, d); }
     void action(const gx::Registers& r, uint8_t reg, uint32_t value, uint64_t) override {
         g_box.action(r, reg, value);
+        if (reg == gx::bp::kCopy && (value & 0x4000)) picture_ = true;
+        if (reg == gx::bp::kDrawDone || reg == gx::bp::kToken || reg == gx::bp::kTokenInterrupt) signal_ = true;
+#ifndef HEADLESS_DRAWS  // there the graphics thread does it
         const gx::BoundingBox::Box b = g_box.box();
         const console::DrawnBox box{b.left, b.right, b.top, b.bottom};
         if (reg == gx::bp::kDrawDone && (value & 2)) console::graphics_signal(console::kDrawn, box);
         if (reg == gx::bp::kToken) console::graphics_signal(value & 0xFFFF, box);
         if (reg == gx::bp::kTokenInterrupt) console::graphics_signal((value & 0xFFFF) | console::kWithInterrupt, box);
-        if (reg == gx::bp::kCopy && (value & 0x4000)) picture_ = true;
+#endif
     }
 
 public:
     bool picture_ = false;  // copied to the display
+    bool signal_ = false;   // told the game that it is here
 };
 Reports g_reports;
 gx::Parser g_parser(graphics_memory(), g_reports);
@@ -180,6 +238,7 @@ void commands(const uint8_t* data, size_t size) {
         const size_t n = std::min<size_t>(32, size - at);
         if (!g_parser.feed(data + at, n)) fatal("graphics commands: %s", g_parser.error().c_str());
         if (g_record.writer) g_record.writer->commands(data + at, n);
+        if (std::exchange(g_reports.signal_, false) && g_record.writer) g_record.writer->sync();
         if (!g_reports.picture_ || g_parser.unfinished()) continue;
         g_reports.picture_ = false;
         g_pictures++;
@@ -193,14 +252,26 @@ void commands(const uint8_t* data, size_t size) {
         }
         if (!g_record.writer && g_single.next) {
             g_record.file = g_single.folder + "/" + std::to_string(g_single.next) + ".dff", g_record.count = 1, g_single.next = 0;
+#ifdef HEADLESS_DRAWS
+            keep(1, g_record.file.substr(0, g_record.file.size() - 4) + ".png");
+#endif
             g_record.writer = std::make_unique<FifoWriter>(g_parser.registers(), graphics_memory());
         } else if (!g_record.writer && g_record.count && g_pictures == g_record.from) {
+#ifdef HEADLESS_DRAWS
+            for (uint32_t i = 0; i < g_record.count; i++) keep(1 + i, g_record.file + "." + std::to_string(i) + ".png");
+#endif
             g_record.writer = std::make_unique<FifoWriter>(g_parser.registers(), graphics_memory());
         }
     }
 }
 
-gx::Pipe g_pipe(commands, ppc_ptr(guestmap::kTextBase));
+[[maybe_unused]] gx::Pipe g_pipe(commands, ppc_ptr(guestmap::kTextBase));
+
+void (*g_written_before)(uint32_t address, uint32_t size) = nullptr;
+void note_written(uint32_t address, uint32_t size) {
+    if (g_record.writer) g_record.writer->written(address, size);
+    if (g_written_before) g_written_before(address, size);
+}
 
 // for the interpreter: where functions start, which is where threads may change (interpreter.h)
 void mark_functions(const recomp::Program& program) {
@@ -237,6 +308,12 @@ int run(int argc, char** argv) {
             for (std::string f; std::getline(fields, f, ',');) g_single.fields.insert((uint32_t)atoi(f.c_str()));
             std::filesystem::create_directories(g_single.folder);
         }
+#ifdef HEADLESS_DRAWS
+        else if (option == "--size") g_live.options.width = atoi(next()), g_live.options.height = atoi(next());
+        else if (option == "--paced") g_live.options.fields = -1;
+        else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;
+        else if (option == "--delay") g_live.delay = atoi(next());
+#endif
         else usage();
     }
     if (start.pictures != 60 && start.pictures != 120) usage();
@@ -282,17 +359,35 @@ int run(int argc, char** argv) {
         w.address = names[w.name];
         g_watched.push_back(w);
     }
+#ifdef HEADLESS_DRAWS
+    if (g_live.options.fields) g_live.options.fields = start.pictures * 1000 / 1001.0;
+    if (g_live.delay > 0) g_live.options.delay = wait_at_random;
+    g_live.options.commands = commands, g_live.options.drawn = keep_picture;
+    live::connect(g_live.options);
+    static const auto live_retrace = console::g_on_retrace;
+    console::g_on_retrace = [](uint32_t fields) { live_retrace(fields), retrace(fields); };
+#else
     hardware::connect(&g_pipe);
+    console::g_on_retrace = retrace;
+#endif
+    g_written_before = console::g_cache_written, console::g_cache_written = note_written;
     console::set_module(std::move(module));
-    console::g_trace = note, console::g_on_retrace = retrace, console::g_player = player;
+    console::g_trace = note, console::g_player = player;
     start.disc = disc.get(), start.program = &program, start.map = names;
     if (!console::prepare(start, error)) fatal("%s", error.c_str());
+#ifdef HEADLESS_DRAWS
+    gfx::init();
     console::run(program.entry);
+    live::run_graphics();
+#else
+    console::run(program.entry);
+#endif
     for (;;) std::this_thread::sleep_for(std::chrono::hours(1));  // finish() ends the program
 }
 
 }  // namespace
 
+#ifndef HEADLESS_DRAWS  // that one has the app's (core.cpp)
 void log_msg(const char* format, ...) {
     va_list a;
     va_start(a, format);
@@ -312,5 +407,6 @@ void fatal(const char* format, ...) {
 }
 
 extern "C" void hle_unimplemented(Cpu*, const char* lib, const char* name) { fatal("the game calls %s %s, which does not exist", lib, name); }
+#endif
 
 int main(int argc, char** argv) { return run(argc, argv); }

@@ -1,5 +1,8 @@
 package io.github.somecomputerguy.superpaperflip;
 
+import android.view.Surface;
+
+/** The app's native library; what each call does: runtime/src/android/jni_main.cpp */
 final class Native {
     private Native() {}
 
@@ -7,4 +10,24 @@ final class Native {
     static native void setCrashInfo(String section, String text);
     static native String buildCommit();
     static native String licenses();
+
+    static native String openGame(String path, String language);
+    static native boolean isPrepared();
+    static native String prepare();
+    static native int prepared();
+    static native void cancelPreparing();
+
+    static native void start();
+    static native boolean gameShown();
+    static native void setSurface(Surface surface);
+    static native void setPaused(boolean on);
+    static native void stop();
+
+    static native void setPad(int buttons, float lx, float ly, float rx, float ry);
+    static native void setTouchButtons(int held);
+    static native void setPointer(boolean down, float x, float y);
+    static native void setMotion(float[] turning, float[] acceleration, float seconds);
+    static native void noMotion();
+    static native float[] touchPlaces();
+    static native String[] touchLabels();
 }

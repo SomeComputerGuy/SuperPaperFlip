@@ -74,6 +74,12 @@ constexpr uint32_t kWithInterrupt = 0x10000, kDrawn = 0x20000;
 void graphics_signal(uint32_t signal, const DrawnBox& box = {});
 // Takes the signals of all commands so far. They arrive a fixed time later, whenever the stream is really read.
 void look_for_signals(Cpu* c);
+// If the stream is read on another thread: waits until all signals of the commands so far are there.
+extern void (*g_before_signals)();
+// The processor has memory of its own for what it reads and writes (its cache), so the game tells when the graphics chip
+// is to see what it wrote, and before it reads what a device has written.
+extern void (*g_cache_written)(uint32_t address, uint32_t size);
+extern void (*g_cache_dropped)(uint32_t address, uint32_t size);
 
 // ---- peripherals.cpp: expansion interface (0xCD006800), controller ports (0xCD006400), memory interface (0xCC004000),
 // drive (0xCD006000), and the system processor's registers (0xCD800000, the same as 0xCD000000)

@@ -19,21 +19,33 @@ FifoWriter::FifoWriter(const gx::Registers& r, const gx::Memory& memory) : memor
     for (unsigned i = 0x1000; i < gx::xf::kEnd; i++) xf_registers_.push_back(r.xf(i));
 }
 
-void FifoWriter::compare(const uint8_t* memory, std::vector<uint8_t>& before, uint32_t address, std::vector<Update>& updates) const {
+void FifoWriter::compare(const uint8_t* memory, std::vector<uint8_t>& before, uint32_t address) {
     for (uint32_t at = 0; at < before.size(); at += kPage) {
         if (!memcmp(memory + at, &before[at], kPage)) continue;
         memcpy(&before[at], memory + at, kPage);
-        if (updates.empty() || updates.back().address + updates.back().data.size() != address + at) updates.push_back({address + at, {}});
-        updates.back().data.insert(updates.back().data.end(), memory + at, memory + at + kPage);
+        if (updates_.empty() || updates_.back().at != commands_.size() || updates_.back().address + updates_.back().data.size() != address + at) updates_.push_back({uint32_t(commands_.size()), address + at, {}});
+        updates_.back().data.insert(updates_.back().data.end(), memory + at, memory + at + kPage);
     }
 }
 
+void FifoWriter::sync() {
+    compare(memory_.mem1, mem1_, 0);
+    compare(memory_.mem2, mem2_, kMem2);
+}
+
+void FifoWriter::written(uint32_t address, uint32_t size) {
+    address &= 0x3FFFFFFF;
+    const uint8_t* now = memory_.at(address, size);
+    if (!now || !size) return;
+    uint8_t* before = address >= kMem2 ? &mem2_[address - kMem2] : &mem1_[address];
+    if (!std::memcmp(now, before, size)) return;
+    std::memcpy(before, now, size);
+    updates_.push_back({uint32_t(commands_.size()), address, {now, now + size}});
+}
+
 void FifoWriter::end_frame() {
-    Frame frame;
-    frame.commands.swap(commands_);
-    compare(memory_.mem1, mem1_, 0, frame.updates);
-    compare(memory_.mem2, mem2_, kMem2, frame.updates);
-    frames_.push_back(std::move(frame));
+    frames_.push_back({std::move(commands_), std::move(updates_)});
+    commands_.clear(), updates_.clear();
 }
 
 bool FifoWriter::save(const std::string& path) const {
@@ -63,7 +75,7 @@ bool FifoWriter::save(const std::string& path) const {
         for (size_t k = 0; k < f.updates.size(); k++) {
             const Update& u = f.updates[k];
             const size_t t = table + kUpdateBytes * k;
-            put(rest, t + 4, u.address, 4), put(rest, t + 8, place(), 8), put(rest, t + 16, u.data.size(), 4);
+            put(rest, t, u.at, 4), put(rest, t + 4, u.address, 4), put(rest, t + 8, place(), 8), put(rest, t + 16, u.data.size(), 4);
             rest.insert(rest.end(), u.data.begin(), u.data.end());
         }
     }

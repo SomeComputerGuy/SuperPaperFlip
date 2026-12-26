@@ -22,5 +22,9 @@
     <string name="crash_share">Crashlog delen</string>
     <string name="crash_github">Melden op GitHub</string>
     <string name="crash_subject">SuperPaperFlip-crashlog</string>
-    <string name="no_game_support">SuperPaperFlip kan het spel nog niet spelen. Deze vroege versie toont alleen deze pagina.</string>
+    <string name="setup_welcome">Kies je kopie van Super Paper Mario voor de Wii: een schijfkopie (RVZ, WBFS, ISO en andere). SuperPaperFlip bevat het spel niet.</string>
+    <string name="setup_choose">Kies het spel</string>
+    <string name="game_wrong">Dit is niet Super Paper Mario voor de Wii.</string>
+    <string name="game_unreadable">Het spel kan niet uit dit bestand worden gelezen. Misschien is het beschadigd of onvolledig, of geen schijfkopie.</string>
+    <string name="game_unknown">SuperPaperFlip kent deze versie van het spel niet.</string>
 </resources>
