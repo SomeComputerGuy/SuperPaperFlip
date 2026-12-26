@@ -1,0 +1,100 @@
+[Back to SuperPaperFlip](../README.md)
+
+# Features
+
+There is no release yet. **Now** means that it is in our test builds, **planned** means that it is not there yet.
+
+## Platforms
+
+| Feature | State |
+| --- | --- |
+| Android TV | Now |
+| Linux, on x86-64 and ARM | Now |
+| Android phones and handhelds | Now, not tried yet |
+| Windows, on x86-64 and ARM | Now, not tried yet |
+| Mac, on Apple silicon and Intel | Now, not tried yet |
+
+## Game versions
+
+| Feature | State |
+| --- | --- |
+| USA: Rev 0, Rev 1 and Rev 2 | Now |
+| Europe: Rev 0 and Rev 1 | Now |
+| Japan: Rev 0 and Rev 1 | Now |
+| Korea | Now |
+| RVZ, WBFS, ISO, WIA, CISO, GCZ and NFS | Now |
+| Disc images inside archives | Now |
+
+## Screens
+
+| Feature | State |
+| --- | --- |
+| One screen, in 16:9 | Now |
+| Two screens: the game on top, a map and the HUD below | Planned |
+| TV over USB-C | Planned |
+
+## Graphics
+
+| Feature | State |
+| --- | --- |
+| Higher resolution than on the Wii | Now |
+| Turnip driver for Adreno | Now |
+| Choose the resolution, up to 4K | Planned |
+| HD texture packs | Planned |
+| Your own Adreno driver package | Planned |
+| Profiles for each device | Planned |
+| Performance overlay | Planned |
+
+## Frame rate
+
+| Feature | State |
+| --- | --- |
+| 60 fps, as on the Wii | Now |
+| Up to 120 fps | Planned |
+
+## Controls
+
+| Feature | State |
+| --- | --- |
+| Nintendo, Xbox and PlayStation controllers | Now, not tried yet |
+| Keyboard and mouse | Now |
+| Touch | Now, not tried yet |
+| TV remote in the app's pages | Now |
+| Pointing with the right stick, a finger or the mouse | Now |
+| Motion sensors | Now, not tried yet |
+| Button pictures that match your controller | Planned |
+| Change any button | Planned |
+| Layout editor for the touch controls | Planned |
+| Rumble | Planned |
+| Fast-forward cutscenes | Planned |
+
+## Mods and cheats
+
+| Feature | State |
+| --- | --- |
+| Skips the safety screens at the start | Now |
+| Instant text | Planned |
+| Intro Skip | Planned |
+| Mods that replace game files | Planned |
+| Cheats, such as unlimited HP, unlimited flipping, free shops and more experience | Planned |
+
+## Saves
+
+| Feature | State |
+| --- | --- |
+| The game's own save files | Now |
+| Portable mode on a computer | Now |
+| Save states | Planned |
+| Continue where I left off | Planned |
+| Backup and restore | Planned |
+| Saves from a Wii or Dolphin | Planned |
+| Your own folders | Planned |
+| Safe mode | Planned |
+
+## Sound
+
+| Feature | State |
+| --- | --- |
+| The game's music and sound effects | Now |
+| Volume settings | Planned |
+| Sounds of the Wii Remote's speaker | Planned |
