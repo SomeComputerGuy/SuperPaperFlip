@@ -56,7 +56,7 @@ bool is_register(const Value& v) { return v.kind == Value::Hardware || (v.kind =
 struct Registers {
     Value r[32], ctr;
     uint32_t bound = 0;  // entries of the switch the last unsigned compare guards; 0: none
-    // what is known on both ways into an instruction; true when that is less than before
+    // what is known on both ways into an instruction, and the larger bound; true when that changes something
     bool merge(const Registers& o) {
         bool less = false;
         const auto one = [&](Value& a, const Value& b) {
@@ -67,7 +67,7 @@ struct Registers {
         for (int i = 0; i < 32; i++) one(r[i], o.r[i]);
         one(ctr, o.ctr);
         if (bound && !o.bound) bound = 0, less = true;
-        bound = std::max(bound, bound ? o.bound : 0);
+        if (bound && o.bound > bound) bound = o.bound, less = true;
         return less;
     }
 };
@@ -402,8 +402,9 @@ bool Finder::run(std::string& err) {
         if (!s.code && !s.relocated)
             for (uint32_t at = 0; at + 4 <= s.bytes.size(); at += 4)
                 if (const uint32_t v = *data(s.addr + at); is_code(v)) pointers.insert(v);
+    std::vector<uint32_t> relocated;
     for (uint32_t a : P.codePointers)
-        if (is_code(a)) pointers.insert(a);
+        if (is_code(a)) relocated.push_back(a);
 
     std::set<uint32_t> changed, tableTargets, dead;
     Marks covered(P);
@@ -467,6 +468,8 @@ bool Finder::run(std::string& err) {
             for (const auto* from : {&pointers, &formed})
                 for (uint32_t t : *from)
                     if (!seeds.count(t) && !tableTargets.count(t) && !covered.count(t) && starts(t) && !inside_indexed(t)) more.emplace(t, Seed::Pointer);
+            for (uint32_t t : relocated)  // surely an address: a function also where others run into it
+                if (word(t) && !seeds.count(t) && !tableTargets.count(t) && !inside_indexed(t)) more.emplace(t, Seed::Pointer);
         }
         if (more.empty()) {
             bool open = false;  // one new entry for each gap: its walk shows how far it goes
@@ -479,7 +482,7 @@ bool Finder::run(std::string& err) {
         }
         for (auto& [a, kind] : more)
             if (seeds.emplace(a, kind).second) changed.insert(a);
-        if (changed.empty()) break;
+        if (changed.empty() && owner.empty()) break;  // (an owner may end earlier now)
     }
 
     // functions walked before all variables with the address of a register were known

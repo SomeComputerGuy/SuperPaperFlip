@@ -1,4 +1,5 @@
 // Tests of the disc reader and the program loader with a small program and disc made here.
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -144,9 +145,13 @@ void module_tests() {
         {"a relocation without a section", {{0, 1, 1, 0}}},
         {"a relocation to a missing section", {{0, 202, 1, 0}, {0, 1, 9, 0}}},
         {"a call out of reach", {{0, 202, 1, 0}, {8, 10, 1, 0x4000000}}},
+        {"a call to half an instruction", {{0, 202, 1, 0}, {8, 10, 1, 2}}},
     };
     for (auto& [what, list] : bad) check(std::string(what) + " is refused", !wii::link_module(make_module(list), kBase, kEnd, m, err) && !err.empty());
     check("a module that is too large is refused", !wii::link_module(make_module(kOwn, guestmap::kModuleSize), kBase, kEnd, m, err));
+    Bytes twice = file;
+    put32(twice, get32(file, 0x28) + 8, 0);
+    check("a module with two lists of relocations for the main program is refused", !wii::link_module(twice, kBase, kEnd, m, err) && !err.empty());
     refused = true;
     for (size_t n = 0; n < file.size(); n++) refused &= !wii::link_module(Bytes(file.begin(), file.begin() + (ptrdiff_t)n), kBase, kEnd, m, err);
     check("a module that ends too early is refused", refused);
@@ -154,6 +159,12 @@ void module_tests() {
     recomp::Program p;
     check("main program and module become one program", wii::load_program(kMain, packed, p, err) && p.areas.size() == 2 && p.sections.size() == 4);
     check("code is found by address", p.entry == kText && p.word(kText + 4) == kBlr && p.word(kBase + 0x8C) == kBlr && p.inText(kBase + 0x9C) && !p.inText(kBase + 0xA0) && !p.inText(kData));
+    Bytes overlapping = file, odd = kMain;
+    put32(overlapping, get32(file, 0x10) + 16, 0x9C);
+    recomp::Program first, second;
+    check("a module with overlapping sections is refused", !wii::load_program(kMain, pack(overlapping), first, err) && !err.empty());
+    put32(odd, 0xE0, kText + 2);
+    check("a main program that starts at half an instruction is refused", !wii::load_program(odd, packed, second, err) && !err.empty());
     recomp::Program broken;
     check("a main program that ends too early is refused", !wii::load_program(Bytes(kMain.begin(), kMain.begin() + 0x104), packed, broken, err));
 }
@@ -194,6 +205,27 @@ void finder_tests() {
     check("a jump table with fewer entries than its bounds check allows is refused", wii::load_program(make_switch(3, 4), {}, shorter, err) && !shorter.discover(err) && !err.empty());
     recomp::Program wrong;
     check("a jump table without entries is refused", wii::load_program(make_switch(0, 3), {}, wrong, err) && !wrong.discover(err) && !err.empty());
+
+    const auto b = [](uint32_t from, uint32_t to) { return 18u << 26 | ((to - from) * 4 & 0x3FFFFFC); };
+    const auto beq = [](uint32_t from, uint32_t to) { return 0x41820000 | (to - from) * 4; };
+    // 2 and 5 are known from pointers; 2 branches to 5, and to 7 behind it
+    recomp::Program shared;
+    const Bytes twoPointers = make_dol({{0, kText, code({kBlr, 0, beq(2, 5), kNop, b(4, 7), kNop, kBlr, kNop, kBlr})}, {7, kData, code({at(2), at(5)})}});
+    check("a function that ends where another one starts keeps its branches", wii::load_program(twoPointers, {}, shared, err) && shared.discover(err) &&
+                                                                                 shared.entries == std::vector<uint32_t>{at(0), at(2), at(5), at(7)});
+    // two ways to one jump, with bounds checks for 2 and for 3 entries
+    const uint32_t cmplwi = 10u << 26 | 3 << 16, bgt = 0x41810000;
+    recomp::Program merged;
+    const Bytes twoBounds = make_dol({{0, kText, code({15u << 26 | 5 << 21 | kData >> 16, beq(1, 5), cmplwi | 1, bgt | 4 * (13 - 3), b(4, 7), cmplwi | 2, bgt | 4 * (13 - 6),
+                                                       0x5460103A, 0x7D85002E, 0x7D8903A6, 0x4E800420, kBlr, kBlr, kBlr})},
+                                      {7, kData, code({at(11), at(12), at(13)})}});
+    check("the larger one of two bounds checks counts", wii::load_program(twoBounds, {}, merged, err) && merged.discover(err) && merged.jumpTables.size() == 1 &&
+                                                            merged.jumpTables.begin()->second.targets.size() == 3);
+    // the module's code before the target of its pointer runs into it
+    recomp::Program fallen;
+    check("what a relocation points to is a function, even when the code before runs into it",
+          wii::load_program(kMain, pack(make_module(kOwn)), fallen, err) && fallen.discover(err) &&
+              std::count(fallen.entries.begin(), fallen.entries.end(), guestmap::kModuleBase + 0x8C) == 1);
 }
 
 // a Wii disc without encryption and hashes that holds only the game's partition
@@ -303,9 +335,15 @@ void disc_tests(const std::string& folder) {
     check("another file is refused", !disc::open_any(note, folder + "/work", err) && !err.empty());
     std::string none = save("none.zip", make_zip("note.txt", Bytes(5000, 'x')));
     check("an archive without a disc image is refused", !disc::open_any(none, folder + "/work", err) && !err.empty());
+    Bytes cut = kinds[2].second;
+    cut.resize(cut.size() / 2);
+    std::string half = save("cut.zip", cut);
+    check("an archive that ends too early is refused", !disc::open_any(half, folder + "/work", err) && !err.empty());
+    check("nothing unpacked stays when no disc image is found", fs::is_empty(folder + "/work"));
     std::string lost = folder + "/missing.iso";
     check("a missing file is refused", !disc::open_any(lost, folder + "/work", err) && !err.empty());
     recomp::Source source;
+    check("a disc whose module is empty is refused", !disc::open_source(save("empty.iso", make_disc(kMain, {})), folder + "/work", source, err) && !err.empty());
     bool refused = true;
     for (size_t n = 0; n < disc.size() - 0x4000; n += 0x3000)
         refused &= !disc::open_source(save("cut.iso", Bytes(disc.begin(), disc.begin() + (ptrdiff_t)n)), folder + "/work", source, err) && !err.empty();

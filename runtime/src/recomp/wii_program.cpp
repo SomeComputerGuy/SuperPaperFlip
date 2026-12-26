@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "../disc/crypto.h"
 #include "../guest_map.h"
@@ -80,10 +81,12 @@ bool link_module(Bytes file, uint32_t base, uint32_t limit, Module& m, std::stri
         if ((at & 1) && ((offset | size) & 3)) return false;
         m.sections.push_back({offset, offset ? base + offset : size ? m.bss : 0, size, (at & 1) != 0});
     }
+    bool done[2] = {};
     for (uint32_t k = 0; k + 8 <= importSize; k += 8) {
         const uint32_t from = be32(f + imports + k);
         size_t at = be32(f + imports + k + 4);
         if (from && from != id) return err = "the module needs another module", false;
+        if (std::exchange(done[from != 0], true)) return false;  // one list each for the main program and itself
         uint32_t place = 0;
         const Module::Section* in = nullptr;
         for (;; at += 8) {
@@ -111,6 +114,7 @@ bool link_module(Bytes file, uint32_t base, uint32_t limit, Module& m, std::stri
                 put16(f + place, (to + 0x8000) >> 16);
             } else if (type == 10) {  // R_PPC_REL24
                 const int64_t way = (int64_t)to - (int64_t)(base + place);
+                if (way & 3) return false;
                 if (way < -0x2000000 || way >= 0x2000000) return err = "a call of the module is out of reach", false;
                 put32(f + place, (be32(f + place) & ~0x3FFFFFCu) | ((uint32_t)way & 0x3FFFFFC));
             } else {
@@ -137,10 +141,14 @@ bool load_program(const Bytes& dol, const Bytes& packedModule, recomp::Program& 
         if (!inside(offset, size, dol.size()) || addr < guestmap::kTextBase || !inside(addr, size, kEnd) || (code && ((addr | size) & 3))) return false;
         p.add({addr, code, Bytes(dol.begin() + offset, dol.begin() + offset + size)});
     }
-    for (size_t i = 1; i < p.sections.size(); i++)
-        if (p.sections[i].addr < p.sections[i - 1].end()) return false;
+    const auto overlap = [&] {
+        for (size_t i = 1; i < p.sections.size(); i++)
+            if (p.sections[i].addr < p.sections[i - 1].end()) return true;
+        return false;
+    };
+    if (overlap()) return false;
     p.entry = be32(&dol[0xE0]);
-    if (!p.area(p.entry)) return false;
+    if ((p.entry & 3) || !p.area(p.entry)) return false;
     if (const uint32_t size = be32(&dol[0x90 + 4 * (kText + 1)])) {
         // the compiler's exception index, in the second data section: start, size and handler data of each function
         const uint8_t* x = &dol[be32(&dol[4 * (kText + 1)])];
@@ -160,6 +168,7 @@ bool load_program(const Bytes& dol, const Bytes& packedModule, recomp::Program& 
         if (!link_module(std::move(file), guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, m, err)) return false;
         for (const Module::Section& s : m.sections)
             if (s.offset && s.size) p.add({s.addr, s.code, Bytes(m.image.begin() + s.offset, m.image.begin() + s.offset + s.size), true});
+        if (overlap()) return err = "the module is damaged", false;
         p.codePointers = std::move(m.codePointers);
     }
     uint8_t sum[32];

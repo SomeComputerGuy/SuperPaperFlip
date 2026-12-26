@@ -10,7 +10,8 @@ namespace {
 
 bool read_program(const Image& image, wii::Bytes& main, wii::Bytes& module, std::string& err) {
     if (image.game_id().compare(0, 3, "R8P") != 0) return err = "another game: " + image.game_id(), false;
-    return image.main_program(main, err) && image.file("rel/relF.bin", module, err);
+    if (!image.main_program(main, err) || !image.file("rel/relF.bin", module, err)) return false;
+    return !module.empty() || (err = "rel/relF.bin is empty", false);
 }
 
 }  // namespace

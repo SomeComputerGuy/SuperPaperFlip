@@ -83,20 +83,22 @@ bool Image::file(const std::string& name, std::vector<uint8_t>& out, std::string
     if (!guarded([&] { index = nod_partition_find_file(game_.get(), name.c_str(), &kind, &size); }, err)) return false;
     if (index == NOD_FST_STOP || kind != NOD_NODE_KIND_FILE || size > kMaxFile) return err = "the disc has no file " + name, false;
     out.resize(size);
-    NodHandle* f = nullptr;
+    Handle f;  // closed after a panic as well
     size_t at = 0;
     int64_t n = -1;
     if (!guarded([&] {
-        if (nod_partition_open_file(game_.get(), index, &f) != NOD_RESULT_OK) return;
+        NodHandle* opened = nullptr;
+        if (nod_partition_open_file(game_.get(), index, &opened) != NOD_RESULT_OK) return;
+        f.reset(opened);
         n = 1;
         while (at < size && n > 0) {
-            n = nod_read(f, out.data() + at, size - at);
+            n = nod_read(f.get(), out.data() + at, size - at);
             if (n > 0) at += (size_t)n;
         }
     }, err)) return false;
-    if (at < size) err = name + ": " + (n < 0 ? nod_error() : "the disc image ends too early");
-    nod_free(f);
-    return at == size;
+    if (f && at == size) return true;
+    err = name + ": " + (n < 0 ? nod_error() : "the disc image ends too early");
+    return false;
 }
 
 namespace {
@@ -112,6 +114,14 @@ std::unique_ptr<Image> open_packed(std::string& path, const std::string& work, i
     fs::create_directories(folder, e);
     const std::string why = unpack(fd, folder);
     ::close(fd);
+    struct Unpacked {
+        const std::string& folder;
+        bool used = false;
+        ~Unpacked() {
+            std::error_code e;
+            if (!used) fs::remove_all(folder, e);
+        }
+    } unpacked{folder};
     if (why == kNotAnArchive) return nullptr;  // and `err` says what is wrong with it as an image
     if (!why.empty()) return err = why, nullptr;
     // the largest first: the image, before notes and pictures beside it
@@ -125,6 +135,7 @@ std::unique_ptr<Image> open_packed(std::string& path, const std::string& work, i
         auto image = depth < 2 ? open_packed(at, work, depth + 1, reason) : Image::open(at, reason);
         if (!image) continue;
         path = at;
+        unpacked.used = true;
         return image;
     }
     return nullptr;

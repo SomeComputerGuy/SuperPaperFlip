@@ -4,11 +4,21 @@
 #include <sys/stat.h>
 
 #include <cstdio>
+#include <filesystem>
 #include <string>
 
 #include "unpack.h"
 
 namespace {
+
+constexpr uint64_t kMost = 2 * 8'511'160'320;  // written for one archive: two Wii discs with two layers
+constexpr uint64_t kKeepFree = 128 << 20;
+
+bool has_room(const std::string& dest, uint64_t bytes) {
+    std::error_code e;
+    const auto space = std::filesystem::space(dest, e);
+    return e || (space.available >= kKeepFree && space.available - kKeepFree >= bytes);
+}
 
 void make_dirs(const std::string& path) {
     for (size_t i = 1; i < path.size(); i++)
@@ -54,6 +64,7 @@ std::string unpack(int fd, const std::string& dest) {
     archive_entry* e;
     char buf[1 << 16];
     int r;
+    uint64_t total = 0;
     while ((r = archive_read_next_header(a, &e)) == ARCHIVE_OK || r == ARCHIVE_WARN) {
         if (archive_format(a) == ARCHIVE_FORMAT_RAW && archive_filter_code(a, 0) == ARCHIVE_FILTER_NONE) {
             err = kNotAnArchive;
@@ -66,6 +77,11 @@ std::string unpack(int fd, const std::string& dest) {
         if (archive_entry_filetype(e) != AE_IFREG) continue;  // folders come with their files; no links
         std::string name = safe_name(archive_entry_pathname(e) ? archive_entry_pathname(e) : "");
         if (name.empty()) continue;
+        const uint64_t size = archive_entry_size_is_set(e) ? (uint64_t)archive_entry_size(e) : 0;
+        if (!has_room(dest, size)) {
+            err = "not enough free space to unpack " + name + (size ? " (" + std::to_string(size >> 20) + " MB)" : "");
+            break;
+        }
         std::string path = dest + "/" + name;
         make_dirs(path);
         FILE* f = fopen(path.c_str(), "wb");
@@ -75,12 +91,16 @@ std::string unpack(int fd, const std::string& dest) {
         }
         la_ssize_t n;
         bool written = true;
-        while ((n = archive_read_data(a, buf, sizeof buf)) > 0)
-            if (fwrite(buf, 1, (size_t)n, f) != (size_t)n) {
-                written = false;
-                break;
-            }
+        while ((n = archive_read_data(a, buf, sizeof buf)) > 0) {
+            const uint64_t before = total;
+            total += (uint64_t)n;
+            if (total > kMost) err = "the archive's contents are too large";
+            else if (total >> 26 != before >> 26 && !has_room(dest, 0)) err = "not enough free space to unpack " + name;
+            written = err.empty() && fwrite(buf, 1, (size_t)n, f) == (size_t)n;
+            if (!written) break;
+        }
         if (fclose(f) != 0) written = false;
+        if (!err.empty()) break;
         if (n < 0) {
             err = std::string(name) + ": " + aerr();
             break;
