@@ -215,12 +215,44 @@ void test_texture_cache() {
     c.frame();
     s.set(TextureFormat::C8, 8, 4, 0x3000, 1020 | 1 << 10);
     CHECK(c.cache.load_palette(0x9000, 1020 | 16 << 10));
-    const uint32_t v = c.cache.palette_version(), e = c.find(s);
-    CHECK(c.cache.load_palette(0x9000, 1020 | 16 << 10) && c.cache.palette_version() == v && c.find(s) == e);
+    const uint32_t v = c.cache.memory_version(), e = c.find(s);
+    CHECK(c.cache.load_palette(0x9000, 1020 | 16 << 10) && c.cache.memory_version() == v && c.find(s) == e);
     Bytes palette(c.mem.begin() + 0x9000, c.mem.begin() + 0x9200);
     CHECK(c.texels == decode(TextureFormat::C8, 8, 4, Bytes(c.mem.begin() + 0x3000, c.mem.begin() + 0x3020), palette, PaletteFormat::RGB565));
-    CHECK(c.cache.load_palette(0xA000, 0 | 1 << 10) && c.cache.palette_version() != v && c.find(s) != e);
+    CHECK(c.cache.load_palette(0xA000, 0 | 1 << 10) && c.cache.memory_version() != v && c.find(s) != e);
     CHECK(c.cache.load_palette(0x9000 + 4 * 32, 0 | 1 << 10) && c.find(s) == e);  // and back
+
+    // textures that were loaded ahead: their memory may change, and 32-bit texels lie in two places
+    c.frame();
+    const auto preload = [&](uint32_t address, uint32_t even, uint32_t odd, uint32_t control) {
+        s.r.write_bp(0x60, address >> 5);
+        s.r.write_bp(0x61, even);
+        s.r.write_bp(0x62, odd);
+        return c.cache.preload(s.r, control);
+    };
+    const auto lies_at = [&](uint32_t even, uint32_t odd) { s.r.write_bp(0x8C, 1 << 21 | even), s.r.write_bp(0x90, odd); };
+    const Bytes ahead(c.mem.begin() + 0x3000, c.mem.begin() + 0x3080);
+    CHECK(preload(0x3000, 0x100, 0, 4) && preload(0x3000, 0x200, 0x4200, 2 | 3 << 15) && !preload(0xFFFFE0, 0, 0, 4));
+    std::fill_n(c.mem.begin() + 0x3000, 0x80, uint8_t(0));
+    c.watch.written(0x3000, 0x80);
+    s.set(TextureFormat::I8, 16, 8, 0x3000);
+    lies_at(0x100, 0);
+    const uint32_t loaded = c.find(s);
+    CHECK(loaded != gx::TextureCache::kNone && c.texels == decode(TextureFormat::I8, 16, 8, ahead) && c.find(s) == loaded);
+    c.frame();
+    s.set(TextureFormat::RGBA8, 8, 4, 0x3000);
+    lies_at(0x200, 0x4200);
+    c.find(s);
+    CHECK(c.texels == decode(TextureFormat::RGBA8, 8, 4, ahead));
+    c.frame();
+    CHECK(preload(0x3000, 0x100, 0, 4));  // other texels in the same place
+    s.set(TextureFormat::I8, 16, 8, 0x3000);
+    lies_at(0x100, 0);
+    CHECK(c.find(s) != loaded && c.texels == decode(TextureFormat::I8, 16, 8, Bytes(0x80)));
+    lies_at(0x7FFF, 0);
+    CHECK(c.find(s) == gx::TextureCache::kNone && c.why.ends_with("not in texture memory"));
+    lies_at(0, 0);
+    s.r.write_bp(0x8C, 0);
 
     // numbers come back, but not at once
     std::vector<uint32_t> last(gx::WordPool::kKeep, ~0u);
@@ -254,7 +286,5 @@ void test_texture_cache() {
     s.set(TextureFormat::C4, 8, 8, 0, 3 << 10);
     bad("palette");
     s.set(TextureFormat::I8, 8, 4, 0);
-    s.r.write_bp(0x8C, 1 << 21);
-    bad("texture memory");
     CHECK(!c.cache.load_palette(0x20000 - 32, 2 << 10) && c.cache.load_palette(0x20000 - 32, 1 << 10) && c.cache.load_palette(0x20000, 0));
 }

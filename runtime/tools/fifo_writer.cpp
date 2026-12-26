@@ -17,6 +17,7 @@ FifoWriter::FifoWriter(const gx::Registers& r, const gx::Memory& memory) : memor
     for (unsigned i = 0; i < 256; i++) bp_.push_back(r.bp(i)), cp_.push_back(r.cp(i));
     for (unsigned i = 0; i < 0x1000; i++) xf_.push_back(r.xf(i));
     for (unsigned i = 0x1000; i < gx::xf::kEnd; i++) xf_registers_.push_back(r.xf(i));
+    sync();  // everything that is there
 }
 
 void FifoWriter::compare(const uint8_t* memory, std::vector<uint8_t>& before, uint32_t address) {

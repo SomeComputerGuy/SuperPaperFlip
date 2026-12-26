@@ -51,12 +51,33 @@ private:
     uint32_t version_ = 1;
 };
 
+// The part of the texture memory that the game fills itself. Usually the chip brings a texture there when a draw needs
+// it, and nothing can be seen of that; but the game may load one ahead and then use its memory for something else.
+class PreloadedTextures {
+public:
+    // Carries out a load. false: the source is not in memory.
+    bool load(const Memory& memory, const Registers& r, uint32_t control);
+    static uint32_t load_bytes(uint32_t control);
+    // The texture of these registers (Registers::texture 3 and 4) as it would be in memory: `size` bytes in `levels`
+    // levels; valid until the next call. nullptr: it does not fit in.
+    const uint8_t* read(const Registers& r, unsigned slot, TextureFormat format, uint32_t width, uint32_t height, uint32_t levels, uint32_t size);
+    uint32_t version() const { return version_; }  // moves with every load
+
+private:
+    static constexpr uint32_t kLine = 32, kBytes = 1u << 20;
+    std::vector<uint8_t> data_;  // only there once the game loads something
+    std::vector<uint8_t> joined_;
+    uint32_t version_ = 1;
+};
+
+inline bool preloaded(const Registers& r, unsigned slot) { return r.texture(slot, 3) >> 21 & 1; }
+
 class TextureCache {
 public:
     explicit TextureCache(MemoryWatch& watch) : watch_(watch) {}
 
     static constexpr uint32_t kNone = ~0u;
-    // The number of the texture that these registers describe (Registers::texture 0, 1, 2, 3, 5, 6); kNone: there
+    // The number of the texture that these registers describe (Registers::texture 0 to 6); kNone: there
     // is no such texture, see `why`. One that was not there yet is decoded to `texels` and added to `fresh`.
     // A number means the same texels as long as it is not in `gone`; then it is still right for the draws of this
     // frame and older ones, and comes back for another texture after WordPool::kKeep frames at the earliest.
@@ -75,7 +96,8 @@ public:
     void forget_twin(uint32_t number);
 
     bool load_palette(uint32_t source, uint32_t control) { return palettes_.load(watch_.memory(), source, control); }
-    uint32_t palette_version() const { return palettes_.version(); }
+    bool preload(const Registers& r, uint32_t control) { return preloaded_.load(watch_.memory(), r, control); }
+    uint32_t memory_version() const { return palettes_.version() + preloaded_.version(); }  // moves when a load changes something
 
     struct Stats {
         uint64_t hits = 0;
@@ -88,7 +110,7 @@ public:
 
 private:
     struct Entry {
-        uint64_t seen;
+        uint64_t seen;     // MemoryWatch::now(), or the version of the preloaded textures
         uint64_t content;  // hash of all levels
         MemoryWatch::Range range;
         uint32_t number;
@@ -107,6 +129,7 @@ private:
 
     MemoryWatch& watch_;
     Palettes palettes_;
+    PreloadedTextures preloaded_;
     std::unordered_map<uint64_t, Entry> entries_;  // by hash of address, size, format, levels, palette
     uint64_t texels_ = 0;
     std::vector<Twin> twins_;  // few

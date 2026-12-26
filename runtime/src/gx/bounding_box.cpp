@@ -79,6 +79,7 @@ void BoundingBox::action(const Registers& r, uint8_t reg, uint32_t value) {
     if (reg == bp::kBoxLeftRight) on_ = true, box_.left = uint16_t(bits(value, 0, 10)), box_.right = uint16_t(bits(value, 10, 10));
     if (reg == bp::kBoxTopBottom) on_ = true, box_.top = uint16_t(bits(value, 0, 10)), box_.bottom = uint16_t(bits(value, 10, 10));
     if (reg == bp::kPaletteLoad) palettes_.load(memory_, r.bp(bp::kPaletteSource), value);
+    if (reg == bp::kTexturePreload) preloaded_.load(memory_, r, value);
     if (reg != bp::kCopy || !bits(value, 14, 1)) return;
     on_ = false;
     if (texels_ > 4u << 20) pictures_.clear(), texels_ = 0;
@@ -269,7 +270,7 @@ const BoundingBox::Picture* BoundingBox::picture(const Registers& r, unsigned un
     if (!texture_format_exists(kind) || palette_kind > 2) return nullptr;
     const TextureFormat format = TextureFormat(kind);
     const uint32_t size = texture_level_bytes(format, width, height), entries = palette_entries(format);
-    const uint8_t* data = memory_.at(address, size);
+    const uint8_t* data = preloaded(r, unit) ? preloaded_.read(r, unit, format, width, height, 1, size) : memory_.at(address, size);
     if (!data) return nullptr;
     const uint8_t* palette = entries ? palettes_.read(bits(r.texture(unit, 6), 0, 10), entries) : nullptr;
     const uint64_t k[3] = {hash64(data, size), palette ? hash64(palette, entries * 2) : 0, uint64_t(image) << 32 | palette_kind};

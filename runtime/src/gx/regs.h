@@ -44,6 +44,7 @@ enum : uint8_t {
     kBoxLeftRight = 0x55,  // action: starts a new bounding box
     kBoxTopBottom = 0x56,  // action
     kScissorOffset = 0x59,
+    kPreloadSource = 0x60,      // then the places in texture memory: even, odd
     kTexturePreload = 0x63,     // action
     kPaletteSource = 0x64,
     kPaletteLoad = 0x65,        // action

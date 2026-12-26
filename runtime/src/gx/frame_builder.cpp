@@ -125,6 +125,10 @@ bool FrameBuilder::write_copies(uint32_t address, uint32_t size) {
 void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint64_t) {
     if (reg == bp::kPaletteLoad) write_copies(r.bp(bp::kPaletteSource) << 5, bits(value, 10, 11) * 32);
     if (reg == bp::kPaletteLoad && !textures_.load_palette(r.bp(bp::kPaletteSource) << 5, value)) return fail("a palette is loaded from outside the memory");
+    if (reg == bp::kTexturePreload) {
+        write_copies(bits(r.bp(bp::kPreloadSource), 0, 24) << 5, PreloadedTextures::load_bytes(value));
+        if (!textures_.preload(r, value)) return fail("a texture is loaded ahead from outside the memory");
+    }
     if (reg != bp::kCopy) return;
     Copy c{};
     c.draws = uint32_t(frame_.draws.size());
@@ -345,7 +349,7 @@ void FrameBuilder::update_pipeline(const Registers& r, VertexLayout layout, Topo
 
 FrameBuilder::Textures FrameBuilder::update_textures(const Registers& r) {
     using enum Group;
-    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + textures_.palette_version() + watch_.epoch() + copies_.version()) && textures_pipeline_ == pipeline_number_) return Textures::Ready;
+    if (textures_seen_.same(revisions(r, GenMode, Tev, Indirect, Texture0, Texture1, Texture2, Texture3, Texture4, Texture5, Texture6, Texture7) + textures_.memory_version() + watch_.epoch() + copies_.version()) && textures_pipeline_ == pipeline_number_) return Textures::Ready;
     textures_pipeline_ = pipeline_number_;
     TextureSet s{};
     // the pipeline is up to date
@@ -360,7 +364,7 @@ FrameBuilder::Textures FrameBuilder::update_textures(const Registers& r) {
         t.mode1 = r.texture(i, 1);
         t.image = r.texture(i, 2);
         t.address = bits(r.texture(i, 5), 0, 24) << 5;
-        if (copies_.size()) {
+        if (copies_.size() && !preloaded(r, i)) {
             const uint32_t format = bits(t.image, 20, 4), width = bits(t.image, 0, 10) + 1, height = bits(t.image, 10, 10) + 1;
             const uint32_t levels = bits(t.mode0, 5, 2) ? 2 : 1;
             if (texture_format_exists(format)) {

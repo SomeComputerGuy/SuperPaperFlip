@@ -66,6 +66,49 @@ const uint8_t* Palettes::read(uint32_t place, uint32_t entries) {
     return joined_.data();
 }
 
+uint32_t PreloadedTextures::load_bytes(uint32_t control) { return bits(control, 0, 15) * kLine * (bits(control, 15, 2) == 3 ? 2 : 1); }
+
+bool PreloadedTextures::load(const Memory& memory, const Registers& r, uint32_t control) {
+    const uint32_t size = load_bytes(control);
+    if (!size) return true;
+    const uint8_t* from = memory.at(bits(r.bp(bp::kPreloadSource), 0, 24) << 5, size);
+    if (!from) return false;
+    data_.resize(kBytes);
+    ++version_;
+    // 32-bit texels lie in two places: alpha and red, green and blue
+    const uint32_t parts = bits(control, 15, 2) == 3 ? 2 : 1;
+    for (uint32_t part = 0; part < parts; ++part) {
+        uint32_t to = bits(r.bp(bp::kPreloadSource + 1 + part), 0, 15) * kLine;
+        for (uint32_t at = part * kLine; at < size && to < kBytes; at += parts * kLine, to += kLine) std::memcpy(&data_[to], from + at, kLine);
+    }
+    return true;
+}
+
+const uint8_t* PreloadedTextures::read(const Registers& r, unsigned slot, TextureFormat format, uint32_t width, uint32_t height, uint32_t levels, uint32_t size) {
+    data_.resize(kBytes);
+    joined_.resize(size);
+    uint32_t place[2] = {bits(r.texture(slot, 3), 0, 15) * kLine, bits(r.texture(slot, 4), 0, 15) * kLine};
+    uint8_t* out = joined_.data();
+    for (uint32_t l = 0; l < levels; ++l) {
+        const uint32_t bytes = texture_level_bytes(format, std::max(width >> l, 1u), std::max(height >> l, 1u));
+        if (format == TextureFormat::RGBA8) {
+            if (std::max(place[0], place[1]) + bytes / 2 > kBytes) return nullptr;
+            for (uint32_t i = 0; i < bytes; i += kLine) {
+                uint32_t& from = place[i / kLine & 1];
+                std::memcpy(out + i, &data_[from], kLine);
+                from += kLine;
+            }
+        } else {
+            uint32_t& from = place[l & 1];  // every other level lies in the other half
+            if (from + bytes > kBytes) return nullptr;
+            std::memcpy(out, &data_[from], bytes);
+            from += bytes;
+        }
+        out += bytes;
+    }
+    return joined_.data();
+}
+
 uint32_t TextureCache::take_number() {
     if (free_.empty()) {
         owners_.push_back(1);
@@ -103,7 +146,6 @@ uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTe
         return kNone;
     };
     if (!texture_format_exists(number_of_format)) return bad("this format does not exist");
-    if (bits(r.texture(slot, 3), 21, 1)) return bad("it lies in texture memory, which is not supported");
     const TextureFormat format = TextureFormat(number_of_format);
 
     // the smaller levels follow the largest one in memory
@@ -115,12 +157,14 @@ uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTe
         size += texture_level_bytes(format, w, h);
         count += w * h;
     }
-    const uint8_t* data = watch_.memory().at(address, size);
-    if (!data) return bad("not in memory");
+    const bool preloaded = gx::preloaded(r, slot);
+    const uint8_t* data = preloaded ? preloaded_.read(r, slot, format, width, height, levels, size) : watch_.memory().at(address, size);
+    if (!data) return bad(preloaded ? "not in texture memory" : "not in memory");
 
     const uint8_t* palette = nullptr;
     const uint32_t entries = palette_entries(format), palette_format = bits(r.texture(slot, 6), 10, 2);
-    uint64_t k[3] = {uint64_t(address) << 32 | image, uint64_t(levels) << 1 | mipmaps, 0};
+    uint64_t k[4] = {uint64_t(address) << 32 | image, uint64_t(levels) << 1 | mipmaps, 0, 0};
+    if (preloaded) k[3] = uint64_t(r.texture(slot, 3)) << 32 | r.texture(slot, 4);
     if (entries) {
         if (palette_format > 2) return bad("the format of its palette does not exist");
         palette = palettes_.read(bits(r.texture(slot, 6), 0, 10), entries);
@@ -133,17 +177,17 @@ uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTe
     Entry& e = i->second;
     if (added) {
         e = {};
-        e.range = watch_.range(address, size);
+        if (!preloaded) e.range = watch_.range(address, size);
         e.texels = count;
     }
     e.frame = frame_;
     // the blocks are looked at before the texture is read, so a later change cannot be missed
-    const uint64_t change = watch_.changed(e.range);
+    const uint64_t change = preloaded ? preloaded_.version() : watch_.changed(e.range);
     if (!added && change <= e.seen) {
         ++stats_.hits;
         return e.number;
     }
-    e.seen = watch_.now();
+    e.seen = preloaded ? change : watch_.now();
     const uint32_t base = texture_level_bytes(format, width, height);
     TextureName name{hash64(data, base), 0, uint16_t(width), uint16_t(height), format, mipmaps};
     uint64_t content = name.texture;

@@ -56,6 +56,7 @@ private:
     bool on_ = false;  // from the clearing to the end of the picture
     uint32_t unsure_ = 0;
     Palettes palettes_;
+    PreloadedTextures preloaded_;
     std::unordered_map<uint64_t, Picture> pictures_;
     size_t texels_ = 0;
 
