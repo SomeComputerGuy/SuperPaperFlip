@@ -3347,6 +3347,44 @@ void perf_stats(float out[kPerfStats]) {
 
 bool picture_wanted() { return g_unshown.load() && g_show_tries.load() > 0; }
 
+// The game's first pictures are black. The page over the game stays until there is something to see, but not for ever.
+static std::atomic<bool> g_game_drawn{false};
+static void look_for_light() {
+    constexpr int kLongest = 600, kDark = 24, kLit = 200;  // pictures; a channel's value; pixels
+    static int looked = 0;
+    if (g_game_drawn) return;
+    Image& picture = R.tv.img;
+    if (++looked > kLongest || (picture.image && picture.format != VK_FORMAT_R8G8B8A8_UNORM && picture.format != VK_FORMAT_R8G8B8A8_SRGB)) {
+        g_game_drawn = true;
+        return;
+    }
+    if (!picture.image) return;
+    VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bi.size = (VkDeviceSize)picture.width * picture.height * 4;
+    bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    VmaAllocationCreateInfo ai{};
+    ai.usage = VMA_MEMORY_USAGE_AUTO;
+    ai.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+    VkBuffer buffer;
+    VmaAllocation memory;
+    VmaAllocationInfo info{};
+    if (vmaCreateBuffer(R.vma, &bi, &ai, &buffer, &memory, &info) != VK_SUCCESS) {
+        g_game_drawn = true;
+        return;
+    }
+    prepare(picture, Use::COPY_SRC);
+    VkBufferImageCopy all{};
+    all.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    all.imageExtent = {picture.width, picture.height, 1};
+    vkCmdCopyImageToBuffer(command_buffer(), picture.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &all);
+    on_complete([buffer, memory, at = (const uint8_t*)info.pMappedData, size = (size_t)bi.size] {
+        vmaInvalidateAllocation(R.vma, memory, 0, VK_WHOLE_SIZE);
+        int lit = 0;
+        for (size_t i = 0; i < size && lit < kLit; i += 4) lit += std::max({at[i], at[i + 1], at[i + 2]}) > kDark;
+        if (lit >= kLit) g_game_drawn = true;
+        vmaDestroyBuffer(R.vma, buffer, memory);
+    });
+}
 
 void show_again() {
     g_show_tries--;
@@ -3357,7 +3395,7 @@ void show_again() {
         if (!present()) submit();
         else {
             std::lock_guard<std::mutex> wl(g_window_mutex);
-            g_first_picture.presented(frames_submitted(), true, true, window);
+            g_first_picture.presented(frames_submitted(), g_game_drawn, true, window);
         }
         g_showing_again = false;
     }
@@ -3378,6 +3416,7 @@ void swap() {
     // switches back to the system driver if it finds one); not if the system driver runs instead
     if (R.frame == 120 && !g_driver_fallback)
         if (const char* probe = getenv("SUPERPAPERFLIP_GPU_DRIVER_PROBE"); probe && *probe) remove(probe);
+    look_for_light();
     if (g_dump_frames.count(R.frame)) dump_tv(R.frame);
     service_tv_dumps();
     present_drc_window();
@@ -3385,7 +3424,7 @@ void swap() {
     if (page_over_game() || !present()) submit();
     else {
         const std::unique_lock<std::mutex> wl = window_for_drawing();
-        g_first_picture.presented(frames_submitted() + 1, true, true, window);
+        g_first_picture.presented(frames_submitted() + 1, g_game_drawn, true, window);
     }
     signal_frame_end();
     count_frame(g_frames_submitted);
