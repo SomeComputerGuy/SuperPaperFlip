@@ -21,7 +21,4 @@ std::vector<recomp::Native> find_natives(const Map& map);
 // The add-on module, linked for its place. The game loads it as well and wants to link it on its heap (OSLink).
 void set_module(wii::Module module);
 
-// The buttons of the first remote that are held; nullptr: none
-extern uint32_t (*g_buttons)();
-
 }  // namespace console

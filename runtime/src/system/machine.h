@@ -10,6 +10,7 @@
 #include "interrupts.h"
 #include "ios.h"
 #include "ppc.h"
+#include "remote.h"
 
 namespace console {
 
@@ -40,7 +41,7 @@ struct Machine {
     GraphicsState graphics;
     PeripheralState peripherals;
     IosState ios;
-    uint32_t held_buttons;     // of the remote, when the game looked last
+    RemoteState remote;
 };
 static_assert(std::is_trivially_copyable_v<Machine>);
 extern Machine machine;

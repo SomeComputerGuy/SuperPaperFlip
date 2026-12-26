@@ -2,6 +2,7 @@
 // The console's settings that the game looks at, and the two files of the system menu that hold them.
 #pragma once
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace console {
@@ -16,6 +17,7 @@ struct Settings {
     bool progressive = true;
     uint8_t sound = 1;          // 0 mono, 1 stereo, 2 surround
     uint32_t seconds = 0;       // the date and time at the start, counted from 1 January 2000
+    std::string save_folder;    // for all discs; the game's own files go to <save_folder>/<game ID>. "": they are not kept
 };
 uint8_t default_language(Region region);
 

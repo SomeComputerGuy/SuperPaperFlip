@@ -7,12 +7,11 @@
 
 #include "../guest_map.h"
 #include "../runtime.h"
+#include "remote.h"
 #include "threads.h"
 #include "trace.h"
 
 namespace console {
-
-uint32_t (*g_buttons)() = nullptr;
 
 namespace {
 
@@ -59,40 +58,12 @@ void link_module(Cpu* c) {
     c->r[3] = 1;
 }
 
-// ---- The remotes. These functions stand in for the library that talks to them over radio, until the input package
-// replaces them: one remote is there, lies flat and has the buttons of g_buttons.
 void does_nothing(Cpu* c) { c->r[3] = 0; }
-void yes(Cpu* c) { c->r[3] = 1; }
-constexpr int32_t kNoRemote = -1;
-constexpr uint32_t kNoExtension = 253;
-
-void probe(Cpu* c) {
-    const bool first = c->r[3] == 0;
-    if (c->r[4]) st32(c->r[4], first ? 0 : kNoExtension);
-    c->r[3] = first ? 0 : (uint32_t)kNoRemote;
-}
-
-void read_remote(Cpu* c) {
-    constexpr uint32_t kSampleSize = 0x84;
-    const uint32_t to = c->r[4];
-    memset(ppc_ptr(to), 0, kSampleSize);
-    if (c->r[3]) {
-        st8(to + 0x5C, kNoExtension), st8(to + 0x5D, (uint8_t)kNoRemote);
-        c->r[3] = 0;
-        return;
-    }
-    const uint32_t held = g_buttons ? g_buttons() : 0, before = machine.held_buttons;
-    machine.held_buttons = held;
-    st32(to, held), st32(to + 4, held & ~before), st32(to + 8, before & ~held);
-    stf32(to + 0x0C, 1), stf32(to + 0x18, 1), stf32(to + 0x54, 1);  // gravity
-    c->r[3] = 1;
-}
 
 const struct { const char* name; PpcFunc run; } kNatives[] = {
     {"SelectThread", select_thread}, {"OSLoadContext", load_context}, {"OSLink", link_module},
     {"RealMode", does_nothing},  // sets up the address translation
-    {"OSPanic", panic}, {"__assert2", panic}, {"OSFatal", fatal_message},
-    {"KPADRead", read_remote}, {"WPADProbe", probe}, {"WPADIsDpdEnabled", yes}};
+    {"OSPanic", panic}, {"__assert2", panic}, {"OSFatal", fatal_message}};
 
 }  // namespace
 
@@ -128,6 +99,7 @@ std::vector<recomp::Native> find_natives(const Map& map) {
     for (const auto& [name, address] : map) {
         PpcFunc run = nullptr;
         for (const auto& n : kNatives) if (name == n.name) run = n.run;
+        for (const auto& n : kRemoteFunctions) if (name == n.name) run = n.run;
         if (!run && (name.starts_with("WPAD") || name.starts_with("KPAD"))) run = does_nothing;
         if (run) found.push_back({address, run});
     }

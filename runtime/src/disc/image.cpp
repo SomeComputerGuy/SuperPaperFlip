@@ -17,6 +17,8 @@ namespace fs = std::filesystem;
 namespace disc {
 namespace {
 
+std::shared_ptr<NodHandle> own(NodHandle* h) { return h ? std::shared_ptr<NodHandle>(h, nod_free) : nullptr; }
+
 constexpr int64_t kMaxFile = 64 << 20;  // the largest file read whole (the game's largest is far smaller)
 
 std::string nod_error() {
@@ -42,8 +44,6 @@ std::string nfs_in(const std::string& folder) {
 
 }  // namespace
 
-void Image::Close::operator()(NodHandle* h) const { nod_free(h); }
-
 std::unique_ptr<Image> Image::open(const std::string& path, std::string& err) {
     std::string file = path;
     std::error_code e;
@@ -61,9 +61,9 @@ std::unique_ptr<Image> Image::open(const std::string& path, std::string& err) {
         if (result == NOD_RESULT_OK) result = nod_disc_open_partition_kind(disc, NOD_PARTITION_KIND_DATA, nullptr, &game);
     }, err);
     auto image = std::unique_ptr<Image>(new Image);
-    image->game_.reset(game);
+    image->game_ = own(game);
     if (whole && result != NOD_RESULT_OK) err = nod_error();
-    const Handle closed(disc);
+    const Handle closed = own(disc);
     if (!whole || result != NOD_RESULT_OK) return nullptr;
     if (!nod_partition_is_wii(game)) return err = "not a Wii disc", nullptr;
     image->gameId_.assign(header.game_id, sizeof header.game_id);
@@ -89,7 +89,7 @@ bool Image::file(const std::string& name, std::vector<uint8_t>& out, std::string
     if (!guarded([&] {
         NodHandle* opened = nullptr;
         if (nod_partition_open_file(game_.get(), index, &opened) != NOD_RESULT_OK) return;
-        f.reset(opened);
+        f = own(opened);
         n = 1;
         while (at < size && n > 0) {
             n = nod_read(f.get(), out.data() + at, size - at);
@@ -102,6 +102,31 @@ bool Image::file(const std::string& name, std::vector<uint8_t>& out, std::string
 }
 
 namespace {
+
+class ImagePartition final : public Partition {
+public:
+    ImagePartition(std::shared_ptr<NodHandle> game) : game_(std::move(game)) {}
+    bool open(std::string& err) {
+        NodPartitionMeta m;
+        if (nod_partition_meta(game_.get(), &m) != NOD_RESULT_OK) return err = nod_error(), false;
+        const auto bytes = [](const NodBlob& b) { return std::vector<uint8_t>(b.data, b.data + b.size); };
+        metadata_ = bytes(m.raw_tmd);
+        return lay_out(bytes(m.raw_boot), bytes(m.raw_fst), (uint32_t)m.raw_apploader.size, (uint32_t)m.raw_dol.size, err);
+    }
+
+private:
+    bool read_part(uint64_t start, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
+        std::string err;
+        uint32_t done = 0;
+        return guarded([&] {
+            if (nod_seek(game_.get(), (int64_t)(start + from), 0) < 0) return;
+            for (int64_t n = 1; done < size && n > 0;) if ((n = nod_read(game_.get(), to + done, size - done)) > 0) done += (uint32_t)n;
+        }, err) && done == size;
+    }
+
+    std::shared_ptr<NodHandle> game_;
+};
+
 
 std::unique_ptr<Image> open_packed(std::string& path, const std::string& work, int depth, std::string& err) {
     if (auto image = Image::open(path, err)) return image;
@@ -142,6 +167,12 @@ std::unique_ptr<Image> open_packed(std::string& path, const std::string& work, i
 }
 
 }  // namespace
+
+std::unique_ptr<Partition> Image::partition(std::string& err) const {
+    auto partition = std::make_unique<ImagePartition>(game_);
+    if (!partition->open(err)) return nullptr;
+    return partition;
+}
 
 std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err) { return open_packed(path, work, 0, err); }
 

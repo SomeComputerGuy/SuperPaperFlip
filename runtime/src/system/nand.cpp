@@ -6,12 +6,15 @@
 
 #include "../runtime.h"
 #include "ios.h"
+#include "saves.h"
 
 namespace console::nand {
 namespace {
 
 std::map<std::string, std::vector<uint8_t>> g_files;
 std::set<std::string> g_folders;
+std::string g_saves, g_save_folder;  // the folder that is kept on the device, and where
+std::set<std::string> g_changed;     // files in it that were written to and not closed yet
 
 std::string path_at(uint32_t address) { return {(const char*)ppc_ptr(address), strnlen((const char*)ppc_ptr(address), 64)}; }
 bool exists(const std::string& path) { return g_files.count(path) || g_folders.count(path); }
@@ -21,9 +24,61 @@ std::string folder_of(const std::string& path) {
 }
 bool inside(const std::string& path, const std::string& folder) { return folder == "/" ? path != "/" : path.starts_with(folder + "/"); }
 
+// The device gets a file of the save folder when it is complete: put there under its name, or closed after a change.
+// The empty file that the game makes before it saves for the first time is not complete.
+bool saved(const std::string& path) { return !g_saves.empty() && folder_of(path) == g_saves; }
+bool keep(const std::string& path, const std::vector<uint8_t>& contents) { return !saved(path) || saves::write(g_save_folder, path.substr(g_saves.size() + 1), contents); }
+
+int32_t rename(const std::string& from, const std::string& to) {
+    if (!exists(from) || !g_folders.count(folder_of(to))) return kMissing;
+    if (from == to) return 0;
+    if (g_folders.count(to) || inside(to, from)) return kExists;
+    if (!g_files.count(from)) {
+        if (g_files.count(to)) return kExists;
+        if (!g_saves.empty() && (from == g_saves || inside(g_saves, from))) return kInvalid;
+        std::map<std::string, std::vector<uint8_t>> files;
+        for (auto& [path, data] : g_files) files[inside(path, from) ? to + path.substr(from.size()) : path] = std::move(data);
+        g_files = std::move(files);
+        std::set<std::string> folders;
+        for (const std::string& f : g_folders) folders.insert(f == from || inside(f, from) ? to + f.substr(from.size()) : f);
+        g_folders = std::move(folders);
+        return 0;
+    }
+    if (!keep(to, g_files[from])) return kBroken;
+    if (saved(from)) saves::remove(g_save_folder, from.substr(g_saves.size() + 1));
+    g_files[to] = std::move(g_files[from]);
+    g_files.erase(from);
+    return 0;
+}
+
+int32_t remove(const std::string& path) {
+    if (!exists(path) || path == "/") return kMissing;
+    for (const auto& [file, data] : g_files)
+        if (saved(file) && (file == path || inside(file, path)) && !saves::remove(g_save_folder, file.substr(g_saves.size() + 1))) return kBroken;
+    std::erase_if(g_files, [&](const auto& f) { return f.first == path || inside(f.first, path); });
+    std::erase_if(g_folders, [&](const std::string& f) { return f == path || inside(f, path); });
+    return 0;
+}
+
 }  // namespace
 
-void clear() { g_files.clear(), g_folders = {"/"}; }
+void clear() { g_files.clear(), g_folders = {"/"}, g_changed.clear(), g_saves.clear(), g_save_folder.clear(); }
+
+bool keep_on_device(const std::string& folder, const std::string& where, std::string& err) {
+    std::map<std::string, std::vector<uint8_t>> files;
+    if (!saves::read(where, files, err)) return false;
+    add_folder(folder);
+    for (auto& [name, contents] : files) g_files[folder + "/" + name] = std::move(contents);
+    g_saves = folder, g_save_folder = where;
+    return true;
+}
+
+void changed(const std::string& path) { if (saved(path)) g_changed.insert(path); }
+
+int32_t closed(const std::string& path) {
+    if (!g_changed.erase(path) || !g_files.count(path)) return 0;
+    return keep(path, g_files[path]) ? 0 : kBroken;
+}
 
 void add_folder(const std::string& path) {
     if (path != "/") add_folder(folder_of(path));
@@ -67,21 +122,8 @@ int32_t control(uint32_t command, uint32_t in, uint32_t out, uint32_t out_size) 
         for (uint32_t i = 0x46; i < 0x49; i++) st8(out + i, 3);  // owner, group and others may read and write
         return 0;
     }
-    case 7: {
-        const std::string path = path_at(in);
-        if (!exists(path) || path == "/") return kMissing;
-        std::erase_if(g_files, [&](const auto& f) { return f.first == path || inside(f.first, path); });
-        std::erase_if(g_folders, [&](const std::string& f) { return f == path || inside(f, path); });
-        return 0;
-    }
-    case 8: {
-        const std::string from = path_at(in), to = path_at(in + 64);
-        if (!exists(from) || !g_folders.count(folder_of(to))) return kMissing;
-        if (!g_files.count(from)) fatal("the game renames the folder %s; that is not supported yet", from.c_str());
-        if (g_folders.count(to)) return kExists;
-        if (from != to) g_files[to] = std::move(g_files[from]), g_files.erase(from);
-        return 0;
-    }
+    case 7: return remove(path_at(in));
+    case 8: return rename(path_at(in), path_at(in + 64));
     default: fatal("the game asks its file system for %X, which is not known", command);
     }
 }

@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "../runtime.h"
+#include "disc_reader.h"
 #include "machine.h"
 #include "trace.h"
 
@@ -17,7 +18,6 @@ namespace {
 constexpr uint32_t kSend = 1, kTaken = 2, kAnswered = 4, kAnsweredInterrupts = 0x10, kTakenInterrupts = 0x20;
 constexpr uint32_t kReport = 1u << 30;
 constexpr uint64_t kAnswerTicks = 6000;  // 0.1 ms
-disc::Partition* g_disc = nullptr;
 IosState& state() { return machine.ios; }
 
 void update_line(Cpu* c) {
@@ -49,9 +49,25 @@ void schedule_reply(Cpu* c) {
 void reply_due(Cpu* c, uint64_t) {
     IosState& s = state();
     const IosState::Reply& r = s.replies[s.waiting++];
-    if (r.length && !g_disc->read(r.offset, r.length, ppc_ptr(r.target))) fatal("cannot read the disc at %llX", (unsigned long long)r.offset);
+    if (r.length && !disc_reader::take(r.offset, r.length, ppc_ptr(r.target))) fatal("cannot read the disc at %llX", (unsigned long long)r.offset);
     schedule_reply(c);
     deliver(c);
+}
+
+std::string name_of(uint32_t file) { return file < std::size(state().files) ? state().files[file].path : ""; }
+
+// for the record of a run
+std::string words(const Request& r, const std::string& file) {
+    static const char* const kNames[] = {"?", "open", "close", "read", "write", "seek", "ioctl", "ioctlv"};
+    const auto text = [](uint32_t address) { return std::string(" ") + (const char*)ppc_ptr(cached(address)); };
+    std::string all = (r.command == 1 ? text(r.a[0]).substr(1) : file) + " " + kNames[r.command < 8 ? r.command : 0];
+    char more[64] = "";
+    if (r.command == 3 || r.command == 4) snprintf(more, sizeof more, " %u bytes", r.a[1]);
+    if (file == "/dev/di" && r.command == 6 && r.a[0] == 0x71) snprintf(more, sizeof more, " %u bytes at %llX", ld32(cached(r.a[1]) + 4), (unsigned long long)ld32(cached(r.a[1]) + 8) << 2);
+    all += more;
+    if (file != "/dev/fs") return all;
+    if (r.command == 7) return all + text(ld32(cached(r.a[3])));
+    return all + text(r.a[1] + (r.a[0] == 3 || r.a[0] == 5 || r.a[0] == 9 ? 6 : 0)) + (r.a[0] == 8 ? " to" + text(r.a[1] + 64) : "");
 }
 
 void take_request(Cpu* c) {
@@ -60,10 +76,12 @@ void take_request(Cpu* c) {
     Request request{ld32(address), {}};
     for (uint32_t i = 0; i < 5; i++) request.a[i] = ld32(address + 0xC + 4 * i);
     IosState::Reply reply{now(c) + kAnswerTicks, s.message, 0, 0, 0, 0};
+    const std::string file = !g_trace ? "" : name_of(ld32(address + 8));
     reply.result = carry_out(request, ld32(address + 8), reply);
-    trace(c, "request", request.command << 16 | (request.a[0] & 0xFFFF), (uint32_t)reply.result);
+    if (g_trace) trace(c, ("request " + words(request, file) + ":").c_str(), request.command == 1 ? 0 : request.a[0], (uint32_t)reply.result);
     if (reply.result == kNoAnswer) return;
     if (reply.length) {
+        disc_reader::ask(reply.offset, reply.length);
         // The drive reads one after the other: 2 ms to find the place, then 50 MB a second.
         s.drive_free = std::max(s.drive_free, now(c)) + kTicksPerSecond / 500 + reply.length * kTicksPerSecond / 50'000'000;
         reply.at = s.drive_free;
@@ -80,7 +98,7 @@ void take_request(Cpu* c) {
 void ios_start(disc::Partition* disc, uint32_t title) {
     state() = IosState();
     state().title = title;
-    g_disc = disc;
+    disc_reader::start(disc);
     set_handler(Event::Reply, reply_due);
 }
 

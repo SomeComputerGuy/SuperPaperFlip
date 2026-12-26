@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MPL-2.0
+// The folder with the save files: what stays there when a write fails or the program ends in the middle of it.
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <vector>
+
+#include "runtime.h"
+#include "system/ios.h"
+#include "system/saves.h"
+#include "system_test.h"
+
+namespace fs = std::filesystem;
+using Bytes = std::vector<uint8_t>;
+
+namespace {
+
+Bytes read(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f), {}};
+}
+
+size_t count(const std::string& folder) {
+    std::error_code e;
+    size_t n = 0;
+    for (fs::directory_iterator it(folder, e), end; !e && it != end; it.increment(e)) n++;
+    return n;
+}
+
+}  // namespace
+
+void save_tests(const std::string& folder) {
+    using namespace console;
+    std::map<std::string, Bytes> files;
+    std::string err;
+    check(saves::read(folder, files, err) && files.empty(), "a new folder for save files " + err);
+    bool good = true;
+    for (int i = 1; i <= 14; i++) good &= saves::write(folder, "slot", Bytes(100, (uint8_t)i));
+    check(good && read(folder + "/slot") == Bytes(100, 14), "a save file is written");
+    check(count(folder + "/backups") == saves::kBackups && read(folder + "/backups/slot.13") == Bytes(100, 13) && read(folder + "/backups/slot.4") == Bytes(100, 4), "the last ones are kept");
+
+    std::ofstream(folder + "/slot.new") << "half";  // what a write leaves that did not end
+    check(saves::read(folder, files, err) && files.size() == 1 && files["slot"] == Bytes(100, 14) && !fs::exists(folder + "/slot.new"), "half a file is not read");
+
+    // as the game does it: an empty file in its folder, the contents in another place, then the change of name
+    nand::clear();
+    nand::add_folder("/tmp");
+    constexpr uint32_t kPaths = 0x80100000;
+    check(nand::keep_on_device("/title/data", folder, err) && nand::find("/title/data/slot"), "the console has the save files " + err);
+    const auto move = [&](const char* from, const char* to) {
+        memset(ppc_ptr(kPaths), 0, 128), strcpy((char*)ppc_ptr(kPaths), from), strcpy((char*)ppc_ptr(kPaths + 64), to);
+        return nand::control(8, kPaths, 0, 0);
+    };
+    nand::add("/title/data/slot2", {});
+    nand::add("/tmp/slot2", Bytes(50, 7));
+    check(!fs::exists(folder + "/slot2") && move("/tmp/slot2", "/title/data/slot2") == 0 && read(folder + "/slot2") == Bytes(50, 7) && nand::find("/title/data/slot2")->size() == 50,
+          "a save file moves from the console to the device");
+    *nand::find("/title/data/slot2") = Bytes(50, 8), nand::changed("/title/data/slot2");
+    check(nand::closed("/title/data/slot2") == 0 && read(folder + "/slot2") == Bytes(50, 8), "a save file that was written to is on the device when it is closed");
+
+    // a folder where the new file should go: the write fails, and nothing else changes
+    fs::create_directories(folder + "/slot.new/in the way");
+    nand::add("/tmp/slot", Bytes(9, 9));
+    check(move("/tmp/slot", "/title/data/slot") == nand::kBroken && read(folder + "/slot") == Bytes(100, 14) && *nand::find("/title/data/slot") == Bytes(100, 14) && nand::find("/tmp/slot"),
+          "the game is told when a save file cannot be written, and the old one stays");
+    fs::remove_all(folder + "/slot.new");
+    check(move("/tmp/slot", "/title/data/slot") == 0 && read(folder + "/slot") == Bytes(9, 9), "it can be written again afterwards");
+    nand::clear();
+}

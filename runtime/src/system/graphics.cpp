@@ -12,14 +12,14 @@
 namespace console {
 namespace {
 
-constexpr uint32_t kStatus = 0x0A, kToken = 0x0E;
+constexpr uint32_t kStatus = 0x0A, kToken = 0x0E, kBox = 0x10;
 // The time between a command and its report, as if the picture had been drawn by then.
 constexpr uint64_t kSignalTicks = 6000;
 constexpr size_t kMostSignals = sizeof(GraphicsState::signals) / sizeof(GraphicsState::Signal);
 GraphicsState& state() { return machine.graphics; }
 
 std::mutex g_mutex;             // the stream may be read on a thread of its own
-std::vector<uint32_t> g_seen;   // since the game thread looked last
+std::vector<std::pair<uint32_t, DrawnBox>> g_seen;  // since the game thread looked last
 
 // bits 0 and 1: token and "draw done" may interrupt; 2 and 3: they have come
 void update_line(Cpu* c) {
@@ -30,6 +30,9 @@ void update_line(Cpu* c) {
 void signal_arrives(Cpu* c, uint64_t) {
     GraphicsState& s = state();
     const uint32_t what = s.signals[0].what;
+    const DrawnBox& box = s.signals[0].box;
+    const uint16_t edges[] = {box.left, box.right, box.top, box.bottom};
+    for (uint32_t i = 0; i < 4; i++) s.pixel_engine.write(kBox + 2 * i, edges[i], 2);
     memmove(s.signals, s.signals + 1, sizeof *s.signals * --s.signal_count);
     if (s.signal_count) schedule(c, Event::Drawn, s.signals[0].at);
     if (what == kDrawn) s.status |= 8;
@@ -46,18 +49,18 @@ void graphics_start() {
     set_handler(Event::Drawn, signal_arrives);
 }
 
-void graphics_signal(uint32_t signal) {
+void graphics_signal(uint32_t signal, const DrawnBox& box) {
     const std::lock_guard<std::mutex> lock(g_mutex);
-    g_seen.push_back(signal);
+    g_seen.push_back({signal, box});
 }
 
 void look_for_signals(Cpu* c) {
     const std::lock_guard<std::mutex> lock(g_mutex);
     GraphicsState& s = state();
-    for (uint32_t signal : g_seen) {
+    for (const auto& [signal, box] : g_seen) {
         if (s.signal_count == kMostSignals) fatal("the game waits for too many reports of the graphics chip");
         trace(c, "signal", signal);
-        s.signals[s.signal_count++] = {now(c) + kSignalTicks, signal};
+        s.signals[s.signal_count++] = {now(c) + kSignalTicks, signal, box};
         schedule(c, Event::Drawn, s.signals[0].at);
     }
     g_seen.clear();

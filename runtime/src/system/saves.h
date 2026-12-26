@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MPL-2.0
+// The game's save files on the device: a folder with the files as the console has them (wiimario00 to 03, banner.bin).
+// A file changes in one step: at any moment, also when the program is ended or the power fails, it is the one before or
+// the new one. The ones before are kept in the folder "backups" as <name>.<number>, the highest number being the latest.
+#pragma once
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace console::saves {
+
+constexpr uint32_t kBackups = 10;  // for each file
+
+// false: the folder cannot be made or read
+bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err);
+// Both return false when it did not work; the file is then the one before.
+bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents);
+bool remove(const std::string& folder, const std::string& name);  // the last one stays as a backup
+
+}  // namespace console::saves

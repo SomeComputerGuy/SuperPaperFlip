@@ -25,6 +25,7 @@
 #include "system/machine.h"
 #include "system/settings.h"
 #include "system/threads.h"
+#include "system_test.h"
 
 namespace fs = std::filesystem;
 using Bytes = std::vector<uint8_t>;
@@ -43,7 +44,7 @@ void fatal(const char* format, ...) {
 }
 
 static int g_failed = 0;
-static void check(bool ok, const std::string& what) {
+void check(bool ok, const std::string& what) {
     printf("%s %s\n", ok ? "ok    " : "FAILED", what.c_str());
     g_failed += !ok;
 }
@@ -143,7 +144,7 @@ static void start_state(const std::string& folder) {
 constexpr uint32_t kCode = 0x80010000, kData = 0x80100000;
 std::vector<std::pair<char, uint64_t>> g_happened;
 
-static Cpu new_console(uint32_t field_ticks = 1000000) {
+Cpu new_console(uint32_t field_ticks) {
     using namespace console;
     memset(ppc_ptr(0x80000000), 0, 0x200000);
     machine = Machine();
@@ -259,6 +260,15 @@ static void requests() {
     path("/tmp/folder");
     files &= nand::control(7, kData + 0x300, 0, 0) == 0 && status("/tmp/folder/b") == nand::kMissing && status("/tmp/a") == 0;
     check(files, "making, finding, listing and deleting files");
+    const auto rename = [&](const char* from, const char* to) {
+        memset(ppc_ptr(kData + 0x300), 0, 128), strcpy((char*)ppc_ptr(kData + 0x300), from), strcpy((char*)ppc_ptr(kData + 0x340), to);
+        return nand::control(8, kData + 0x300, 0, 0);
+    };
+    nand::add("/tmp/one/two/file", Bytes(3, 1)), nand::add("/tmp/b", Bytes(5, 2));
+    files = rename("/tmp/one", "/tmp/other") == 0 && nand::find("/tmp/other/two/file") && !nand::find("/tmp/one/two/file") && status("/tmp/other/two") == 0 && status("/tmp/one") == nand::kMissing;
+    files &= rename("/tmp/b", "/tmp/a") == 0 && nand::find("/tmp/a")->size() == 5 && !nand::find("/tmp/b") && rename("/tmp/b", "/tmp/c") == nand::kMissing && rename("/tmp/a", "/none/a") == nand::kMissing;
+    files &= rename("/tmp/other", "/tmp/other/two/deep") < 0 && nand::find("/tmp/other/two/file");
+    check(files, "renaming files and folders");
 }
 
 // ---- code of a guest, interpreted
@@ -331,6 +341,8 @@ int main(int argc, char** argv) {
     hardware::connect(&pipe);
     clock_and_registers();
     requests();
+    input_tests();
+    save_tests(std::string(argv[1]) + "/saves");
     interrupts();
     threads();
     printf("%s\n", g_failed ? "FAILED" : "all ok");

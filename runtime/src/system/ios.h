@@ -43,11 +43,14 @@ int32_t carry_out(const Request& request, uint32_t file, IosState::Reply& reply)
 
 inline uint32_t cached(uint32_t address) { return address && address < 0x20000000 ? address | 0x80000000 : address; }
 
-// ---- nand.cpp: the files in the console's memory. All of them are kept in the host's memory; save files get their
-// place on the device with the save package.
+// ---- nand.cpp: the files in the console's memory. They live in the host's memory; one folder, that with the save files,
+// is also kept on the device (saves.h).
 namespace nand {
-constexpr int32_t kInvalid = -101, kExists = -105, kMissing = -106;
+constexpr int32_t kInvalid = -101, kExists = -105, kMissing = -106, kBroken = -114;  // the memory chip has failed
 void clear();
+bool keep_on_device(const std::string& folder, const std::string& where, std::string& err);
+void changed(const std::string& path);    // was written to
+int32_t closed(const std::string& path);  // nobody writes to it any more; 0 or an error
 void add(const std::string& path, std::vector<uint8_t> contents);  // with its folders
 void add_folder(const std::string& path);
 std::vector<uint8_t>* find(const std::string& path);  // a file

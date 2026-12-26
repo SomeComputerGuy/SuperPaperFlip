@@ -55,21 +55,23 @@ uint32_t streaming_read(Cpu* c, uint32_t at);
 void streaming_write(Cpu* c, uint32_t at, uint32_t v);
 
 // ---- graphics.cpp: what the graphics chip reports back: 0xCC001000 (pixel engine), 0xCC000000 (command processor)
+// The part of the picture that was drawn on since the game cleared this (the chip's bounding box), in pixels.
+struct DrawnBox { uint16_t left = 1023, right = 0, top = 1023, bottom = 0; };
 struct GraphicsState {
     Kept<0x20> pixel_engine;
     Kept<0x80> command_processor;
     uint32_t status;        // CC00100A
     uint32_t token;         // CC00100E
-    struct Signal { uint64_t at; uint32_t what; } signals[32];  // on their way, in order; as in graphics_signal
+    struct Signal { uint64_t at; uint32_t what; DrawnBox box; } signals[32];  // on their way, in order; as in graphics_signal
     uint32_t signal_count;
 };
 void graphics_start();
 uint32_t graphics_read(Cpu* c, uint32_t address, uint32_t size);
 void graphics_write(Cpu* c, uint32_t address, uint32_t v, uint32_t size);
 // For who reads the stream of commands (on any thread): it has come to a token, to a token that also interrupts, or to
-// "draw done".
+// "draw done". The game reads the box after it has waited for one of these, so it comes along.
 constexpr uint32_t kWithInterrupt = 0x10000, kDrawn = 0x20000;
-void graphics_signal(uint32_t signal);
+void graphics_signal(uint32_t signal, const DrawnBox& box = {});
 // Takes the signals of all commands so far. They arrive a fixed time later, whenever the stream is really read.
 void look_for_signals(Cpu* c);
 

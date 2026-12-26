@@ -53,6 +53,7 @@ int32_t file_request(const Request& r, IosState::File& f) {
         if (f.position + r.a[1] > size) data->resize(f.position + r.a[1]);
         if (r.a[1]) memcpy(data->data() + f.position, ppc_ptr(cached(r.a[0])), r.a[1]);
         f.position += r.a[1];
+        nand::changed(f.path);
         return (int32_t)r.a[1];
     case 5: {
         const int64_t to = (r.a[1] == 0 ? 0 : r.a[1] == 1 ? f.position : size) + (int64_t)(int32_t)r.a[0];
@@ -137,7 +138,7 @@ int32_t carry_out(const Request& r, uint32_t file, IosState::Reply& reply) {
     if (file >= std::size(state().files) || !state().files[file].path[0]) return kBadRequest;
     IosState::File& f = state().files[file];
     const std::string path = f.path;
-    if (r.command == 2) return f = {}, 0;
+    if (r.command == 2) return f = {}, path.starts_with("/dev/") ? 0 : nand::closed(path);
     if (!path.starts_with("/dev/")) return file_request(r, f);
     if (r.command != 6 && r.command != 7) return kBadRequest;
     if (path == "/dev/di") return drive(r, reply);

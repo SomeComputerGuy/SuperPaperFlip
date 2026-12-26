@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "partition.h"
+
 struct NodHandle;
 
 namespace disc {
@@ -20,12 +22,11 @@ public:
     bool main_program(std::vector<uint8_t>& out, std::string& err) const;
     // a file of the game's partition, e.g. "rel/relF.bin"
     bool file(const std::string& name, std::vector<uint8_t>& out, std::string& err) const;
+    // the game's partition for the running game; the image must not be used beside it
+    std::unique_ptr<Partition> partition(std::string& err) const;
 
 private:
-    struct Close {
-        void operator()(NodHandle* h) const;
-    };
-    using Handle = std::unique_ptr<NodHandle, Close>;
+    using Handle = std::shared_ptr<NodHandle>;
     Handle game_;  // the data partition
     std::string gameId_;
 };

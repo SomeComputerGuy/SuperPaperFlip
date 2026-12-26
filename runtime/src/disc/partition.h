@@ -2,6 +2,7 @@
 // The game partition of the disc as the console reads it: by byte offset, decrypted.
 #pragma once
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -11,13 +12,25 @@ namespace disc {
 class Partition {
 public:
     virtual ~Partition() = default;
-    // Bytes that belong to no file are zero: the game reads a few bytes past the end of some files and needs them so.
-    // false: a file cannot be read
-    virtual bool read(uint64_t at, uint32_t size, uint8_t* to) = 0;
+    // Bytes that belong to no file are zero, whatever the source has there: the game reads a few bytes past the end of some
+    // files and needs them so. false: a file cannot be read. One thread at a time.
+    bool read(uint64_t at, uint32_t size, uint8_t* to);
+    // a whole file, by its name on the disc, e.g. "rel/relF.bin"; the main program is "/main.dol"
+    bool file(const std::string& name, std::vector<uint8_t>& out);
     // the partition's title metadata, which names the system version the game was made for
     const std::vector<uint8_t>& title_metadata() const { return metadata_; }
 
 protected:
+    struct Part {
+        std::string name;  // of a file; the parts in front of the files are "/boot.bin", "/bi2.bin" and so on
+        uint32_t size;
+    };
+    // Where everything is, from the start of the partition (boot.bin) and its file table (fst.bin).
+    bool lay_out(const std::vector<uint8_t>& boot, const std::vector<uint8_t>& table, uint32_t loader_size, uint32_t program_size, std::string& err);
+    // `size` bytes from `from` on of the part that starts at `start` on the disc
+    virtual bool read_part(uint64_t start, const Part& part, uint32_t from, uint32_t size, uint8_t* to) = 0;
+
+    std::map<uint64_t, Part> parts_;  // by where they start on the disc
     std::vector<uint8_t> metadata_;
 };
 

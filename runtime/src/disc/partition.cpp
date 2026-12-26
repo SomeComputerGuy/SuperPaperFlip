@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "partition.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace disc {
+namespace {
+
+uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+
+}  // namespace
+
+bool Partition::lay_out(const std::vector<uint8_t>& boot, const std::vector<uint8_t>& table, uint32_t loader_size, uint32_t program_size, std::string& err) {
+    if (boot.size() < 0x440 || table.size() < 12) return err = "the disc's file table is damaged", false;
+    parts_ = {{0, {"/boot.bin", 0x440}}, {0x440, {"/bi2.bin", 0x2000}}, {0x2440, {"/apploader.img", loader_size}}};
+    parts_[(uint64_t)be32(&boot[0x420]) << 2] = {"/main.dol", program_size};
+    parts_[(uint64_t)be32(&boot[0x424]) << 2] = {"/fst.bin", (uint32_t)table.size()};
+    // 12 bytes for each entry, the first one says how many there are, then the names
+    const uint32_t count = be32(&table[8]);
+    if (count > table.size() / 12) return err = "the disc's file table is damaged", false;
+    struct Level { std::string path; uint32_t end; };
+    std::vector<Level> levels{{"", count}};
+    for (uint32_t i = 1; i < count; i++) {
+        while (i >= levels.back().end && levels.size() > 1) levels.pop_back();
+        const uint8_t* entry = &table[12 * i];
+        const uint64_t name = 12ull * count + (be32(entry) & 0xFFFFFF);
+        const uint8_t* end = name < table.size() ? (const uint8_t*)memchr(&table[name], 0, table.size() - name) : nullptr;
+        if (!end) return err = "the disc's file table is damaged", false;
+        const std::string path = levels.back().path + std::string((const char*)&table[name], (const char*)end);
+        if (entry[0]) levels.push_back({path + "/", be32(entry + 8)});
+        else if (be32(entry + 8)) parts_[(uint64_t)be32(entry + 4) << 2] = {path, be32(entry + 8)};
+    }
+    return true;
+}
+
+bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
+    memset(to, 0, size);
+    auto it = parts_.upper_bound(at);
+    if (it != parts_.begin()) --it;
+    for (; it != parts_.end() && it->first < at + size; ++it) {
+        const uint64_t from = std::max(at, it->first), end = std::min(at + size, it->first + it->second.size);
+        if (from < end && !read_part(it->first, it->second, (uint32_t)(from - it->first), (uint32_t)(end - from), to + (from - at))) return false;
+    }
+    return true;
+}
+
+bool Partition::file(const std::string& name, std::vector<uint8_t>& out) {
+    for (const auto& [start, part] : parts_)
+        if (part.name == name) return out.resize(part.size), read_part(start, part, 0, part.size, out.data());
+    return false;
+}
+
+}  // namespace disc

@@ -35,6 +35,11 @@ bool prepare(const Start& start, std::string& err) {
     char data[64];
     snprintf(data, sizeof data, "/title/00010000/%08x/data", ld32(0x80000000));
     nand::add_folder(data);
+    if (!start.settings.save_folder.empty()) {
+        const uint32_t id = ld32(0x80000000);  // R8PE, R8PP, R8PJ or R8PK
+        const std::string name = {(char)(id >> 24), (char)(id >> 16), (char)(id >> 8), (char)id};
+        if (!nand::keep_on_device(data, start.settings.save_folder + "/" + name, err)) return false;
+    }
     nand::add("/shared2/sys/SYSCONF", make_sysconf(start.settings, region));
     nand::add("/title/00000001/00000002/data/setting.txt", make_setting_txt(region));
     return true;
@@ -49,6 +54,7 @@ void run(uint32_t entry) {
         video_start(c, (uint32_t)(kTicksPerSecond * 1001 / (g_start.pictures * 1000)), g_start.component_cable);
         sound_start();
         graphics_start();
+        remote_start();
         ios_start(g_start.disc, ld32(0x80000000));
     });
 }
