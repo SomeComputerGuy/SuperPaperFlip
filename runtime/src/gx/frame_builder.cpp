@@ -113,6 +113,8 @@ void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint6
     c.clear_green_blue = r.bp(bp::kClearGreenBlue);
     c.clear_depth = r.bp(bp::kClearDepth);
     c.pixel_format = r.bp(bp::kPixelFormat);
+    c.blend_mode = r.bp(bp::kBlendMode);
+    c.depth_mode = r.bp(bp::kDepthMode);
     c.control = value;
     frame_.copies.push_back(c);
     joined_ = false;

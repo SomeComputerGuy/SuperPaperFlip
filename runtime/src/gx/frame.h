@@ -140,6 +140,7 @@ struct Copy {
     uint32_t source, size, address, stride, scale, filter[2], samples[4];
     uint32_t clear_alpha_red, clear_green_blue, clear_depth;
     uint32_t pixel_format;
+    uint32_t blend_mode, depth_mode;  // which parts are cleared: those that draws may change
     uint32_t control;
     bool to_display() const { return control >> 14 & 1; }
 };

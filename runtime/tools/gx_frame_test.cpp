@@ -461,7 +461,7 @@ void test_frames() {
     put(mem, 0x100, list);
     Stream s = start().call(0x80000100, uint32_t(list.size()));
     tri(s);
-    s.call(0x80000100, uint32_t(list.size())).bp(bp::kCopyAddress, 0x1234).bp(bp::kCopy, 0x800);
+    s.call(0x80000100, uint32_t(list.size())).bp(bp::kCopyAddress, 0x1234).bp(bp::kBlendMode, 8).bp(bp::kDepthMode, 0x10).bp(bp::kCopy, 0x800);
     s.cp(cp::kVertexParts0, kPositions | 1 | 1 << 1).xf(63 * 4, {1, 2, 3, 4}).xf(xf::kTexGenCount, {1}).draw(0x90, 3, 15);
     s.bp(bp::kCopy, 0x4000).draw(0x90, 3, 15);
     b = build(mem, s);
@@ -470,6 +470,7 @@ void test_frames() {
     check_frame(f, b.pipelines, b.cached);
     CHECK(f.objects.size() == 6 && f.draws.size() == 2 && f.copies.size() == 2 && f.triangles == 8 && f.new_vertices.size() == 2);
     CHECK(f.copies[0].draws == 1 && f.copies[0].address == 0x1234 && !f.copies[0].to_display() && f.copies[1].to_display() && f.copies[1].draws == 2);
+    CHECK(f.copies[0].blend_mode == 8 && f.copies[0].depth_mode == 0x10);
     CHECK(f.objects[0].vertices == f.objects[3].vertices && f.identities[3].use == 1 && f.identities[4].place == 12 && f.identities[4].list == 0x80000100);
     CHECK(f.identities[2].list == 0 && f.identities[2].place == 2 && f.identities[2].vertices == 3);
     const uint32_t all = f.objects[5].position;
