@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MPL-2.0
+// The console's clock and what happens at a certain time. The clock is virtual: it moves on with the work the game's code
+// does (Cpu::budget), a little with each look at the time or at a register, and to the next event when nothing runs. The
+// same input therefore gives the same run, on every device and for compiled and interpreted code.
+//
+// All functions take the Cpu that runs now: its budget is the distance to the next event.
+#pragma once
+#include <cstdint>
+
+#include "ppc.h"
+
+namespace console {
+
+constexpr uint64_t kTicksPerSecond = 60'750'000;  // the processor's time base
+constexpr uint64_t kNever = ~0ull;
+
+// How much work fits in a tick. The console does about 12 instructions in one; ours count a quarter, so that a step that
+// was too long for the console's 1/60 s is not for ours.
+constexpr uint32_t kWorkPerTick = 48;
+
+// Of two at the same time, the first comes first.
+enum class Event : uint32_t { Retrace, SoundTransfer, SoundMail, Reply, Drawn, Timer, Count };
+
+struct ClockState {
+    uint64_t due[(uint32_t)Event::Count];
+    uint64_t next;  // the earliest of them; time and work done since then are in the budget
+};
+
+void clock_start(Cpu* c);
+// What an event does; `at` is when it was due, which may be a little earlier than now.
+void set_handler(Event event, void (*handler)(Cpu* c, uint64_t at));
+
+uint64_t now(const Cpu* c);
+void look(Cpu* c, uint32_t ticks);  // the clock moves on while the game looks at something
+void schedule(Cpu* c, Event event, uint64_t at);  // kNever: not at all
+uint64_t due(Event event);
+void stop_soon(Cpu* c);  // ppc_clock is called at the next jump back
+
+void run_events(Cpu* c);   // all that are due
+void skip_to_next(Cpu* c);  // nothing runs: the clock stands at the next event at once
+
+}  // namespace console

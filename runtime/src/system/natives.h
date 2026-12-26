@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MPL-2.0
+// The game's functions that ours take the place of, and the addresses of what we use of the program. They are found by
+// name in the program's map, a text file with a line for each: name, "func" or "data", address (hexadecimal).
+#pragma once
+#include <map>
+#include <string>
+#include <vector>
+
+#include "../recomp/source.h"
+#include "../recomp/wii_program.h"
+#include "machine.h"
+
+namespace console {
+
+using Map = std::map<std::string, uint32_t>;
+bool read_map(const std::string& text, Map& map, std::string& err);
+
+bool find_addresses(const Map& map, Addresses& addresses, std::string& err);
+std::vector<recomp::Native> find_natives(const Map& map);
+
+// The add-on module, linked for its place. The game loads it as well and wants to link it on its heap (OSLink).
+void set_module(wii::Module module);
+
+// The buttons of the first remote that are held; nullptr: none
+extern uint32_t (*g_buttons)();
+
+}  // namespace console
