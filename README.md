@@ -18,52 +18,23 @@ on Android, Windows, Linux and Mac.
 
 SuperPaperFlip is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by Nintendo or Intelligent Systems. "Super Paper Mario", "Wii" and related names are trademarks of their owners and are used here only to say which game this software works with.
 
-This repository contains no game code and no game assets. It contains only the tools and the runtime that run the game from the disc image you supply.
+This repository contains no game code and no game assets: no executables, no recompiled or disassembled game code, no textures, models, audio or text from the game, and no console keys. It contains only the tools and the runtime that run the game from files you supply.
 
-SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc. We do not condone piracy and will not help anyone obtain the game.
+SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc or console. We do not condone piracy and will not help anyone obtain the game.
 
-## Where it stands
+All artwork in this repository, including the app icon, was made for this project and uses no third-party characters or artwork.
 
-**Works today, in our test builds**
-
-- **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
-- **Playing:** walking, jumping, flipping between 2D and 3D, pointing, the menu and saving (tested on Linux)
-- **Picture and sound:** the game's own, on one screen as on the Wii
-- **Your disc image:** read directly, in all common formats
-
-**Planned**
-
-- **Settings:** a menu for the options, and buttons you can change
-- **Two screens**, like on the AYN Thor: the game on top, a map and the HUD below
-- **High resolutions and frame rates:** up to 4K at 120 fps if your device can keep up
-- **Extras:** cheats, HD textures and rumble
+## Installation
 
 <details>
-<summary><b>Devices</b></summary>
+<summary><b>1. Prepare your game files</b></summary>
 
-| Device | State |
-| --- | --- |
-| **NVIDIA Shield TV Pro** (2019) | Runs with picture and sound; only the opening has been played so far |
-| **Linux PC** | Runs; most of our tests are done here, with the sound checked as a recording |
-| **AYN Thor** | The app has not been tried on it yet |
-| **Windows PC** | It builds, but nobody has played on it yet |
-| **Mac** | It builds, but nobody has played on it yet |
-
-**What it is built for:**
-
-| System | Needs |
-| --- | --- |
-| **Android** | Android 11 or newer, 64-bit ARM or x86-64 |
-| **Windows** | x86-64 or 64-bit ARM |
-| **Linux** | Ubuntu 22.04, or another system of that age or newer; x86-64 or 64-bit ARM |
-| **Mac** | macOS 13.3 or newer; Apple silicon or Intel |
-
-Every device also needs a graphics driver with Vulkan (on Android, Vulkan 1.1).
-
-</details>
+- **Format:** your own copy of the game as a disc image. It is read directly, so you don't have to unpack it.
+- **Supported releases:** all eight Wii discs work.
+- **On a TV:** put the file on a USB drive.
 
 <details>
-<summary><b>Game discs and file formats</b></summary>
+<summary>Check your copy</summary>
 
 | Release | Versions |
 | --- | --- |
@@ -74,22 +45,126 @@ Every device also needs a graphics driver with Vulkan (on Android, Vulkan 1.1).
 
 - **Disc images:** RVZ, WBFS, ISO, WIA, CISO, GCZ and NFS
 - **Archives:** a disc image inside a zip, RAR, 7z or tar file, or packed with gzip, bzip2, xz or zstd
-- **Europe:** the game always runs in its 60 Hz mode
+
+</details>
 
 </details>
 
 <details>
-<summary><b>Known problems</b></summary>
+<summary><b>2. Get the app for your device</b></summary>
 
-- The first start prepares the game for your device. On the Shield this takes about 12 minutes.
-- On the Shield, the picture sometimes stops for a moment.
-- Nobody has played the game through to the end with it yet.
+There is no release yet. The first one will be on the [releases page](https://github.com/SomeComputerGuy/SuperPaperFlip/releases), for these systems:
+
+| System | Needs |
+| --- | --- |
+| **Android** | Android 11 or newer, 64-bit ARM or x86-64 |
+| **Windows** | x86-64 or 64-bit ARM |
+| **Linux** | Ubuntu 22.04, or another system of that age or newer; x86-64 or 64-bit ARM |
+| **Mac** | macOS 13.3 or newer; Apple silicon or Intel |
+
+Every device also needs a graphics driver with Vulkan (on Android, Vulkan 1.1).
+
+Don't want to wait? You can [build it yourself](docs/BUILD.md).
+
+<details>
+<summary>Devices it has been played on</summary>
+
+**Runs in our tests:**
+- **NVIDIA Shield TV Pro** (2019): only the opening has been played so far
+- **Linux PC:** most of our tests are done here
+
+**Not tried yet:**
+- AYN Thor (only drawing single scenes was tested)
+- Other Android phones and handhelds
+- Windows
+- Mac
 
 </details>
 
-## Controls
+</details>
 
-This is the current layout. It is new, has not been tried with a real controller yet, and may still change.
+<details>
+<summary><b>3. Pick your game and play</b></summary>
+
+- **Pick the file:** choose your disc image.
+- **First-time setup:** the app prepares the game for your device.
+  - On the Shield TV Pro this took between 12 and 22 minutes in our tests.
+  - You can stop it and go on later.
+
+</details>
+
+<details>
+<summary><b>Where your files are, and playing from a USB drive</b></summary>
+
+**Default folders:**
+
+- **Android:** `Android/data/io.github.somecomputerguy.superpaperflip/files`
+- **Windows:** `%LOCALAPPDATA%\SuperPaperFlip\data`
+- **Linux:** `~/.local/share/superpaperflip`, or under `XDG_DATA_HOME` if you set it
+- **Mac:** `~/Library/Application Support/SuperPaperFlip`
+
+**Playing from a USB drive** (Windows, Linux and Mac):
+- Make an empty folder called `portable` next to the program.
+- Everything is kept in there from then on (what you already have isn't moved for you).
+
+</details>
+
+> [!WARNING]
+> **Careful on Android:** uninstalling the app deletes your save too, unless you tell Android to keep the data.
+
+## Displays
+
+<details>
+<summary><b>One screen, like on a phone or a TV</b></summary>
+
+- The whole game on one screen in 16:9, as on the Wii.
+
+</details>
+
+<details>
+<summary><b>Computer</b></summary>
+
+- The game starts in one window.
+- Press **F11** for full screen.
+
+</details>
+
+<details>
+<summary><b>Two screens, like on the AYN Thor</b> (planned)</summary>
+
+- The game on the top screen, a map and the HUD on the bottom.
+
+</details>
+
+## Features
+
+**In our test builds today**
+
+- **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
+- **Controls:** play with a controller, by touch, or with keyboard and mouse
+- **Pointer:** point with the right stick, a finger, the mouse or by moving the device
+- **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
+- **Resolution:** sharper than on the Wii, depending on your display
+- **Frame rate:** 60 fps, also with a European disc
+- **Your disc image:** read directly, in all common formats
+- **Quick start:** straight to your save files, without the safety screens
+- **Adreno drivers:** the Turnip graphics driver is built in
+
+**Planned**
+
+- **Frame rate:** up to 120 fps, at up to 4K if your device can keep up
+- **Two screens:** a map and the HUD on the lower one
+- **Button pictures:** the game shows the buttons of your controller
+- **Saves:** save states, picking up right where you left off, backups, and saves from a Wii or Dolphin
+- **Menus:** settings for everything, and buttons you can change
+- **Cheats and mods:** cheats such as unlimited HP, HD textures, and your own mods
+- **Rumble**
+
+See the [full list](docs/FEATURES.md) for every feature.
+
+## Good to know
+
+This is the current button layout. It is new, has not been tried with a real controller yet, and may still change.
 
 <details>
 <summary><b>Controller</b></summary>
@@ -142,9 +217,17 @@ This is the current layout. It is new, has not been tried with a real controller
 
 </details>
 
+## Known problems
+
+- **Shield TV Pro:** the picture sometimes stops for a moment, and the sound can drop out briefly.
+- **Android TV:** Back on the remote closes the game without asking. Save in the game first.
+- Nobody has played the game through to the end with it yet.
+
 ## Help
 
-Found a mistake, or have a question? [Open an issue](https://github.com/SomeComputerGuy/SuperPaperFlip/issues).
+Stuck, or found a bug? [Open an issue](https://github.com/SomeComputerGuy/SuperPaperFlip/issues) and include:
+
+- **Your device**, the **version** and **what you did**
 
 > [!IMPORTANT]
 > Please don't attach game files.
