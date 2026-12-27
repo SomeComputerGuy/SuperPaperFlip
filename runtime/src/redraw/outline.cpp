@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -81,7 +82,56 @@ std::vector<uint8_t> filled(const std::vector<std::array<float, 2>>& corners, in
     return filled(lines, w, h, 0);
 }
 
+std::vector<bool> touches(int w, int h, int steps, int side, const std::function<bool(int, int)>& inside) {
+    const int n = side < 2 ? h : w, across = side < 2 ? w : h;
+    std::vector<bool> all(size_t(n), false);
+    if (across < 4 * steps) return all;
+    const auto at = [&](int along, int in) {
+        const int deep = side % 2 ? across - 1 - in : in;
+        return side < 2 ? inside(deep, along) : inside(along, deep);
+    };
+    for (int from = 0, to = 0; from < n; from = to + 1) {
+        for (to = from; to < n && at(to, 0);) to++;
+        const int more = 2 * steps;
+        if (to == from || from < more || to > n - more || to - from > n / 4) continue;
+        bool longer = true;
+        for (int i = from - more; i < to + more && longer; i++) longer = at(i, steps);
+        if (longer) std::fill(all.begin() + from, all.begin() + to, true);
+    }
+    return all;
+}
+
+// A box with its shadow, as large as the box and a little to the side: a rectangle without two equal corners that face each other.
+// Their steps are corners, which a curve through them would round off.
+static bool is_box_with_shadow(const Drawing& d) {
+    const auto drawn = [&](int x, int y) { return bool(d.texels[size_t(y) * d.w + x] >> 31); };
+    int x0 = d.w, x1 = 0, y0 = d.h, y1 = 0;
+    for (int y = 0; y < d.h; y++)
+        for (int x = 0; x < d.w; x++)
+            if (drawn(x, y)) x0 = std::min(x0, x), x1 = std::max(x1, x + 1), y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
+    if (x0 >= x1) return false;
+    const int w = x1 - x0, h = y1 - y0;
+    for (const bool to_right : {true, false}) {  // where the shadow falls, always down
+        const auto at = [&](int x, int y) { return drawn(to_right ? x0 + x : x1 - 1 - x, y0 + y); };
+        int across = 0, down = 0;
+        while (across < w && !at(w - 1 - across, 0)) across++;
+        while (down < h && !at(w - 1, down)) down++;
+        if (!across || !down || across > w / 4 || down > h / 4) continue;
+        bool same = true;
+        for (int y = 0; y < h && same; y++)
+            for (int x = 0; x < w && same; x++) same = at(x, y) == !((x >= w - across && y < down) || (x < across && y >= h - down));
+        if (same) return true;
+    }
+    return false;
+}
+
 std::vector<uint8_t> outline(const Drawing& d) {
+    if (is_box_with_shadow(d)) {
+        std::vector<uint8_t> out;
+        for (int y = 0; y < d.h * kTimes; y++)
+            for (int x = 0; x < d.w * kTimes; x++) out.push_back(d.texels[size_t(y / kTimes) * d.w + x / kTimes] >> 31 ? 255 : 0);
+        return out;
+    }
     return outline(d.w, d.h, 1, [&](int x, int y) { return bool(d.texels[size_t(y) * d.w + x] >> 31); });
 }
 
@@ -91,7 +141,15 @@ std::vector<uint8_t> outline(int w, int h, int steps, const std::function<bool(i
     if (float(std::max(w, h) + 2 * kAround) * kFine > float(std::numeric_limits<stbtt_vertex_type>::max())) return {};
     const int around = kAround * steps, wide = w * steps + 2 * around, high = h * steps + 2 * around, words = (wide + kBits - 1) / kBits;
     auto mirrored = [](int v, int size) { return std::clamp(v < 0 ? -1 - v : v >= size ? 2 * size - 1 - v : v, 0, size - 1); };
-    auto drawn = [&](int x, int y) { return inside(mirrored(x - around, w * steps), mirrored(y - around, h * steps)); };
+    // A shape that ends at the edge goes on behind it, but not one that only touches it.
+    std::array<std::vector<bool>, 4> touched;
+    for (int side = 0; side < 4; side++) touched[side] = touches(w * steps, h * steps, steps, side, inside);
+    auto drawn = [&](int x, int y) {
+        x -= around, y -= around;
+        const int u = mirrored(x, w * steps), v = mirrored(y, h * steps);
+        if ((x < 0 && touched[0][v]) || (x >= w * steps && touched[1][v]) || (y < 0 && touched[2][u]) || (y >= h * steps && touched[3][u])) return false;
+        return inside(u, v);
+    };
     std::vector<potrace_word> bits(size_t(words) * high);
     for (int y = 0; y < high; y++)
         for (int x = 0; x < wide; x++)

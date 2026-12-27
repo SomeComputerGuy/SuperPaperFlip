@@ -21,7 +21,7 @@
 
 namespace redraw {
 
-constexpr uint32_t kVersion = 7;  // another one when they are drawn in another way
+constexpr uint32_t kVersion = 8;  // another one when they are drawn in another way
 constexpr uint32_t kLevels = 3;  // of each drawing; the last one is as large as the original. Smaller ones that the disc has follow as they are
 
 // The file: a head, then one record after the other, a picture or a note about the work. It only grows, so what was made before the

@@ -69,8 +69,52 @@ struct Veil {
     std::vector<Color> clean, large;
 };
 
-Veil veil_of(const Drawing& d) {
-    Veil v{d, {}, {}};
+// A round shape with a soft edge that only just reaches the edge of its picture is cut straight there, as nothing of the
+// softness is left. It gets the bow back that the next two lines of texels tell.
+void round_off(Drawing& d) {
+    for (int side = 0; side < 4; side++) {
+        const int n = side < 2 ? d.h : d.w, across = side < 2 ? d.w : d.h;
+        const auto at = [&](int along, int in) -> uint32_t& {
+            const int deep = side % 2 ? across - 1 - in : in;
+            return side < 2 ? d.texels[size_t(along) * d.w + deep] : d.texels[size_t(deep) * d.w + along];
+        };
+        const auto touched = touches(d.w, d.h, 1, side, [&](int x, int y) { return bool(d.texels[size_t(y) * d.w + x] >> 31); });
+        for (int from = 0; from < n; from++) {
+            if (!touched[size_t(from)]) continue;
+            int to = from;
+            while (touched[size_t(to)]) to++;  // it never ends at a corner
+            struct Chord {
+                float length = 0, middle = 0;
+            };
+            const auto chord = [&](int in) {
+                Chord c;
+                int first = from, last = to - 1;
+                while (first > 0 && at(first - 1, in) >> 24) first--;
+                while (last + 1 < n && at(last + 1, in) >> 24) last++;
+                for (int i = first; i <= last; i++) {
+                    const float a = float(at(i, in) >> 24) / 255;
+                    c.length += a, c.middle += a * float(i);
+                }
+                c.middle /= c.length;
+                return c;
+            };
+            const Chord one = chord(1), two = chord(2);
+            if (two.length > one.length) {
+                const float high = std::min(one.length * one.length / (two.length * two.length - one.length * one.length), 1.0f);
+                for (int i = std::max(0, int(one.middle - one.length / 2)); i <= std::min(n - 1, int(one.middle + one.length / 2 + 1)); i++) {
+                    const float away = 2 * (float(i) - one.middle) / one.length;
+                    uint32_t& t = at(i, 0);
+                    t = (t & 0xFFFFFF) | uint32_t(255 * high * std::max(0.0f, 1 - away * away) + 0.5f) << 24;
+                }
+            }
+            from = to;
+        }
+    }
+}
+
+Veil veil_of(Drawing d) {
+    round_off(d);
+    Veil v{std::move(d), {}, {}};
     for (uint32_t& t : v.drawing.texels) {
         const float a = float(t >> 24);
         v.clean.push_back({a, a, a});
@@ -188,6 +232,7 @@ std::vector<uint32_t> draw(Job& j) {
     }
     std::vector<uint8_t> edge;
     if (j.veil) edge = opacity(*j.veil);
+    if (std::vector<uint8_t> heart = heart_outline(j.texture, j.drawing.w, j.drawing.h); !heart.empty()) edge = std::move(heart);
     if (j.mask) {
         j.large.resize(edge.size());
         for (size_t i = 0; i < edge.size(); i++) j.large[i].fill(edge[i]);

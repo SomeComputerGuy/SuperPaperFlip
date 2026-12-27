@@ -43,6 +43,10 @@ std::vector<uint8_t> outline(const Drawing& d);
 // The same for the part of a picture `steps` times as large as `d` where `inside(x, y)`.
 std::vector<uint8_t> outline(int w, int h, int steps, const std::function<bool(int, int)>& inside);
 
+// Where a round shape only just reaches the edge of its picture, by the places along that edge (`side`: left, right, top, bottom):
+// a short piece of the outermost line of texels, and the shape is longer in the next one.
+std::vector<bool> touches(int w, int h, int steps, int side, const std::function<bool(int, int)>& inside);
+
 // A drawing that has only a few flat colours is a stack of closed shapes, each filled with one of them. Makes `large`, the
 // enlarged picture, into that; false, and `large` as it was: it is another kind of drawing. `edge`: as outline() has it, if the
 // shapes tell it, otherwise as it was.

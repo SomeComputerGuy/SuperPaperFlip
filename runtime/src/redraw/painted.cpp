@@ -28,6 +28,32 @@ constexpr Painting kPaintings[] = {
 };
 static_assert(std::ranges::is_sorted(kPaintings, {}, &Painting::texture));
 
+// The Pure Hearts among the small icons: one heart, a little too wide for the 40 texels of its picture, which cut it straight on
+// both sides. Only its outline; the inside is enlarged like any drawing.
+constexpr int kHeartSize = 40;
+struct Heart {
+    uint64_t texture;
+    float x, y;
+};
+constexpr Heart kHearts[] = {
+    {0x14B3D2A447032756, 19.55f, 19.65f},
+    {0x40990C3687EEF028, 20.37f, 19.71f},
+    {0x4CFCFB09CD475DA5, 20.43f, 20.16f},
+    {0x930ED6D60FA07F2E, 19.99f, 19.90f},
+    {0x9430E92A66E81D45, 19.85f, 19.57f},
+    {0xB1025542890105CA, 19.86f, 19.73f},
+    {0xD86B5EED298431DD, 20.13f, 20.46f},
+    {0xF3576C39E8E45C69, 20.40f, 19.71f},
+};
+constexpr char kHeart[] =
+    "P 0 72 "
+    "0 -12.9 0.7 -13.66 1.39 -14.35 2.09 -14.97 2.79 -15.52 3.5 -15.99 4.21 -16.4 4.94 -16.74 5.68 -17.01 6.43 -17.23 7.2 -17.37 7.99 -17.46 "
+    "8.8 -17.49 10.5 -17.36 12.05 -16.98 13.46 -16.37 14.73 -15.55 15.86 -14.54 16.83 -13.37 17.66 -12.05 18.35 -10.6 18.88 -9.05 19.26 -7.41 19.49 -5.71 "
+    "19.57 -3.96 19.33 -1.25 18.64 1.3 17.56 3.69 16.15 5.9 14.47 7.95 12.58 9.84 10.53 11.57 8.38 13.13 6.2 14.54 4.04 15.79 1.95 16.88 "
+    "0 17.82 -1.95 16.88 -4.04 15.79 -6.2 14.54 -8.38 13.13 -10.53 11.57 -12.58 9.84 -14.47 7.95 -16.15 5.9 -17.56 3.69 -18.64 1.3 -19.33 -1.25 "
+    "-19.57 -3.96 -19.49 -5.71 -19.26 -7.41 -18.88 -9.05 -18.35 -10.6 -17.66 -12.05 -16.83 -13.37 -15.86 -14.54 -14.73 -15.55 -13.46 -16.37 -12.05 -16.98 -10.5 -17.36 "
+    "-8.8 -17.49 -7.99 -17.46 -7.2 -17.37 -6.43 -17.23 -5.68 -17.01 -4.94 -16.74 -4.21 -16.4 -3.5 -15.99 -2.79 -15.52 -2.09 -14.97 -1.39 -14.35 -0.7 -13.66 ";
+
 using Rgba = std::array<float, 4>;  // 0 to 1
 
 struct Reader {
@@ -146,6 +172,20 @@ struct Fill {
 const Painting* painting_of(uint64_t texture, int w, int h) {
     const auto p = std::ranges::lower_bound(kPaintings, texture, {}, &Painting::texture);
     return p != std::end(kPaintings) && p->texture == texture && p->w == w && p->h == h ? p : nullptr;
+}
+
+std::vector<uint8_t> heart_outline(uint64_t texture, int w, int h) {
+    const auto heart = std::ranges::find(kHearts, texture, &Heart::texture);
+    if (heart == std::end(kHearts) || w != kHeartSize || h != kHeartSize) return {};
+    Reader in{kHeart};
+    const Shape shape(in);
+    std::vector<uint8_t> out;
+    for (int y = 0; y < h * kTimes; y++)
+        for (int x = 0; x < w * kTimes; x++) {
+            const float far = shape.outside((float(x) + 0.5f) / kTimes - heart->x, (float(y) + 0.5f) / kTimes - heart->y) * kTimes;
+            out.push_back(uint8_t(std::clamp(0.5f - far, 0.0f, 1.0f) * 255 + 0.5f));
+        }
+    return out;
 }
 
 std::vector<uint32_t> paint(const Painting& p) {
