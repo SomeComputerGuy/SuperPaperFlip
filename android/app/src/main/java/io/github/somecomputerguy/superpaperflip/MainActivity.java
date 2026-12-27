@@ -1134,7 +1134,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
         // while the code is prepared, Back asks whether to stop
         final boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
-        final KeyEvent k = Pads.pageKey(e, work);
+        final KeyEvent k = Pads.pageKey(prefs, e, work);
         if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (k.getAction() == KeyEvent.ACTION_UP && workBackDown) workCancel.performClick();
             workBackDown = k.getAction() == KeyEvent.ACTION_DOWN && (workBackDown || k.getRepeatCount() == 0);

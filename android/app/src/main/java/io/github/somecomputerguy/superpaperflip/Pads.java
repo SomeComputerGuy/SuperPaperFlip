@@ -36,16 +36,23 @@ final class Pads {
         return false;
     }
 
-    /** the button that selects in the app's pages and dialogs: the one that says A (or the lower one); B (or the right one) goes back */
-    static int menuSelect(InputDevice d) { return InputMapper.nintendo(d) ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
+    /** the button that selects in the app's pages and dialogs: the one that jumps in the game, which is the right one, or the lower
+     *  one if the player has changed that; the other of the two goes back */
+    static int menuSelect(InputDevice d) {
+        final MainActivity a = MainActivity.instance;
+        return a != null && new InputMapper(a.prefs, d).map[InputMapper.JUMP] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
+    }
 
-    static int menuBack(InputDevice d) { return InputMapper.nintendo(d) ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B; }
+    static int menuBack(InputDevice d) { return menuSelect(d) == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
 
-    /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). */
-    static KeyEvent pageKey(KeyEvent e, boolean back) {
+    /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). A controller that nobody has set
+     *  up yet selects with either: its player may be used to the lower one. */
+    static KeyEvent pageKey(SharedPreferences prefs, KeyEvent e, boolean back) {
         final int code = e.getKeyCode();
         if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
-        final boolean select = code == menuSelect(e.getDevice());
+        final InputDevice d = e.getDevice();
+        final boolean unknown = isPad(d) && !InputMapper.nintendo(d) && !InputMapper.letters(d) && !prefs.contains("pad_map@" + d.getDescriptor());
+        final boolean select = unknown || code == menuSelect(d);
         if (!select && !back) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
