@@ -182,7 +182,7 @@ This is the current button layout. It is new, has not been tried with a real con
 | + | + | The game's menu |
 | − | − | Show the controls |
 
-**Xbox and PlayStation:** the buttons follow their place on the controller, except that the right button is **1**.
+**Xbox and PlayStation:** the buttons follow their place on the controller, whatever is printed on them.
 
 | Wii Remote | Xbox | PlayStation |
 | --- | --- | --- |
