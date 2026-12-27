@@ -6,6 +6,7 @@ AlarmQueue data 8056D510
 Reschedule data 8056D588
 RunQueueHint data 8056D58C
 RunQueueBits data 8056D590
+memcpy func 80004000
 seq_logoMain func 80178988
 seqTitleInitLayout func 8017AC74
 __assert2 func 8019BB34
