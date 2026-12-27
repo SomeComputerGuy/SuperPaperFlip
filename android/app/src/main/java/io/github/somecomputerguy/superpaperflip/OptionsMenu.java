@@ -692,7 +692,7 @@ final class OptionsMenu extends Dialog {
         InputDevice d = a.pads().device();
         note((d != null ? a.getString(R.string.cs_buttons_for, d.getName()) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
         InputMapper m = a.pads().map();
-        String[] names = InputMapper.names(a, Pads.easy(a.prefs), m.secondJumps());
+        String[] names = InputMapper.names(a, Pads.easy(a.prefs));
         for (int i = 0; i < InputMapper.FUNCTIONS; i++) {
             final int n = i;
             LinearLayout r = rowText(names[i], null);
