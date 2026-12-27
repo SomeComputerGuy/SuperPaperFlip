@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <ranges>
 #include <string_view>
 #include <filesystem>
 #include <fstream>
@@ -75,10 +76,32 @@ bool flies(int who) { return std::string_view(kCast[who].file).starts_with("FRY_
 constexpr const char* kPixls[] = {"FRY_infom", "FRY_bakudan", "FRY_slit", "FRY_hummr", "FRY_throw", "FRY_mekri", "FRY_mini", "FRY_hipat", "FRY_count", "FRY_dash", "FRY_move", "FRY_pkyrn"};
 constexpr const char* kMarioPoses[] = {"mario_S_1", "mario_T_6", "mario_P_1", "mario_E_4", "mario_I_1", "mario_AC_1", "mario_AC_2", "mario_AC_5", "mario_AC_7"};  // in the menu
 constexpr Role kFlyer = {"e_jigen", "", "S_2", "W_2"};  // with his cape spread
+// What they do when the row stops: up to kMostPoses of these that they have, by the first line that their file's name begins with.
+constexpr size_t kMostPoses = 4;
+constexpr struct {
+    std::string_view file, motions;
+} kPoses[] = {
+    {"p_mario", "M_3 D_6 N_1B T_2"}, {"p_peach", "M_3 D_5 N_1B T_2"}, {"p_kuppa_w", "E_9 E_8 E_3 T_12"}, {"p_kuppa", "Q_1 M_3 N_10A A_3B"}, {"p_luigi", "M_3 D_6 O_1 T_13"},
+    {"p_dot_", "J_1"}, {"p_w_peach", "D_2 T_1D D_7 T_1"}, {"e_dark_luigi", "Q_1 K_1 P_1 D_5"}, {"e_2D_manera", "A_2 B_3 T_2 O_3 B_2"}, {"e_dmen", "Q_1 A_2c K_1 A_3c"},
+    {"e_ddtas", "Q_1 K_1 T_2 N_1"}, {"e_smrb", "A_2a T_2 Q_1 K_1"}, {"e_smr", "Q_1 A_2b D_2 K_1"}, {"e_kamek", "Q_1 K_1 A_2B N_1"}, {"e_jugemu", "Q_1 S_2 K_1 N_1"},
+    {"e_borodo", "Q_1 K_1 O_2 A_1"}, {"e_kamere_bom", "Q_1 K_1 S_3 N_1"}, {"e_kamere", "Q_1 F_1D A_1 N_1"}, {"e_mat", "N_1 Y_1"}, {"e_hana_", "D_1 K_1 N_1 T_1"},
+    {"e_tyusan", "D_1 T_1"}, {"e_moa", "D_1 T_1"}, {"e_paid", "D_1 K_1 T_1 N_1"}, {"e_churant", "D_1 K_1 T_1 N_1"}, {"e_stonemet", "K_1 D_1"}, {"e_heiho_p", "Q_1 A_3 A_1"},
+    {"e_karon", "Q_1 K_1 N_1 A_3"}, {"e_dmnyan", "Q_1 K_1 T_2 N_1"}, {"e_ptnyan", "Q_1 K_1 T_2 N_1"}, {"e_flnyan", "Q_1 K_1 T_2 N_1"},
+    {"n_nasta", "O_8a O_7 O_6a T_2"}, {"n_machi_dearle", "P_3 M_1a O_1 T_2"}, {"n_machi_c_dearle", "P_3 M_1a O_1 T_2"}, {"n_machi_oryouri", "O_1 A_2A T_3 T_2"},
+    {"n_machi_c_oryouri", "O_1 A_2A T_3 T_2"}, {"n_machi_girl", "O_3b O_4b O_2b T_3"}, {"n_machi_shop", "O_1 G_1A G_1B T_1"}, {"n_machi_c_shop", "O_1 G_1A G_1B T_1"},
+    {"n_machi_mount", "S_3 T_2 T_3"}, {"n_stg2_mist", "O_1 M_1b T_2 TW_1_a"}, {"n_sundale", "O_1 M_1b T_2 TW_1_a"}, {"n_rebear", "O_1 M_1b T_2 TW_1_a"},
+    {"n_angel_", "D_1 O_1 Y_1B T_2"}, {"n_angeko", "H_2 T_7 T_6 T_2"}, {"n_kami", "O_4b T_2 O_6 O_1"}, {"n_dokan", "O_2a T_3 T_2"}, {"n_stg6_tono", "O_3b O_2b T_2"},
+    {"n_enma", "H_4 M_1d H_3"}, {"n_stg7_fate", "S_3 O_1 T_3 T_2"}, {"n_stg7_devil", "H_1 T_2 S_6 T_4"}, {"n_stg7_achrn", "O_2 O_1 T_1"}, {"n_stg1_chief", "P_3 T_1"},
+    {"n_stg1_monban", "T_2 S_5 S_4 T_1"}, {"n_stg1_dearle", "I_1b T_1"}, {"n_stg5_hiroshi", "O_1 S_2B T_2B T_3"}, {"n_stg5_genjin_", "O_1 T_3 D_2 T_1"},
+    {"n_stg5_taiin", "O_1 O_2 T_3 T_2"}, {"n_stg4_tamara", "K_1 T_2 S_2 T_3"}, {"n_starl", "H_1 T_4 T_3"}, {"n_nokonoko", "T_1 T_3 A_1"}, {"n_utyu", "H_2 H_3a T_1"},
+    {"n_noko_2", "Q_1 K_1 X_1 T_1"}, {"n_stg2_syuuzin", "K_1 T_2"}, {"n_G_ang", "H_1 Y_1B T_2 T_1"},
+    {"FRY_", "O_2 N_1 T_1"}, {"e_kmoon_g", "K_1 T_1 N_1"}, {"e_", "Q_1 K_1 T_1 N_1 X_1"}, {"n_", "H_1 O_1 O_3b O_2b O_2 T_3 T_2 T_1"},
+};
+constexpr std::string_view kFlights = "W_1 O_3c O_7a O_7b O_7c";  // as Flying has them
 // parts that the game shows only at times: an item's hat, and the sprout of its sixth chapter
 constexpr const char* kTakenOff[] = {"Sp_boushi", "Kinome"};
 
-std::unique_ptr<Walker> make(disc::Partition& disc, const std::string& name, const std::string& walk, const std::string& pose) {
+std::unique_ptr<Walker> make(disc::Partition& disc, const std::string& name, const std::string& prefix, const std::string& walk, const std::string& pose, std::string_view poses = {}, size_t most = 0) {
     std::vector<uint8_t> file, textures;
     if (!disc.file("a/" + name, file) || !disc.file("a/" + Figure::texture_file(Bytes(file)) + "-", textures)) return nullptr;
     auto w = std::make_unique<Walker>();
@@ -92,7 +115,15 @@ std::unique_ptr<Walker> make(disc::Partition& disc, const std::string& name, con
         to.from = m.from, to.frames = std::max(1.0f, m.to - m.from), to.loops = m.loops;
         return true;
     };
-    if (!clip(walk, w->walk) || !clip(pose, w->pose) || !w->figure->prepare(Bytes(textures), {w->walk.motion, w->pose.motion}, w->box, w->sheet)) return nullptr;
+    if (!clip(prefix + walk, w->walk) || !clip(prefix + pose, w->pose)) return nullptr;
+    std::vector<int> motions = {w->walk.motion, w->pose.motion};
+    for (const auto one_name : std::views::split(poses, ' ')) {
+        Clip one;
+        if (w->poses.size() == most || !clip(prefix + std::string(one_name.begin(), one_name.end()), one)) continue;
+        w->poses.push_back(one);
+        motions.push_back(one.motion);
+    }
+    if (!w->figure->prepare(Bytes(textures), motions, 2, w->box, w->sheet)) return nullptr;
     const float tall = w->box.top - w->box.bottom, wide = w->box.right - w->box.left;
     const float scale = std::min({std::max(kScale, kLeastTall / tall), kFigureTall / tall, kFigureWide / wide});
     w->wide = wide * scale, w->tall = tall * scale;
@@ -177,8 +208,13 @@ static std::string kept(const std::string& file) {
 
 std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number) {
     const Role& role = number == kFlying ? kFlyer : kCast[number];
-    auto w = make(disc, role.file, std::string(role.prefix) + role.walk, std::string(role.prefix) + role.pose);
-    if (w) w->pixl = number != kFlying && flies(number);
+    if (number == kFlying) {
+        auto w = make(disc, role.file, role.prefix, role.walk, role.pose, kFlights, std::string_view::npos);
+        return w && w->poses.size() == kLowers + 1 ? std::move(w) : nullptr;
+    }
+    const auto poses = std::ranges::find_if(kPoses, [&](const auto& p) { return std::string_view(role.file).starts_with(p.file); });
+    auto w = make(disc, role.file, role.prefix, role.walk, role.pose, poses->motions, kMostPoses);
+    if (w) w->pixl = flies(number);
     return w;
 }
 
@@ -264,7 +300,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
         b->lettering = lettering(Bytes(font), before);
         if (!folder.empty() && !b->lettering.empty() && b->lettering != before) keep(folder, file, b->lettering);
     }
-    b->dash = make(disc, "FRY_dash", "W_1", "W_1");
+    b->dash = make(disc, "FRY_dash", "", "W_1", "W_1");
     return b;
 }
 
@@ -351,10 +387,10 @@ void Studio::work_for_menu(std::shared_ptr<const Backdrop> b) {
         if (to == &guests_) w = make_walker(*disc_, next(enemies, enemy));
         else if (place == kStanding / 2) {
             const std::string pose = next(poses, mario);
-            w = make(*disc_, "p_mario", pose, pose);
+            w = make(*disc_, "p_mario", "", pose, pose);
         } else {
             const std::string name = next(pixls, pixl);
-            w = make(*disc_, name, "W_1", "W_1");
+            w = make(*disc_, name, "", "W_1", "W_1");
         }
         const bool good = w && stands(*w);
         lock.lock();
@@ -401,7 +437,7 @@ void Studio::work() {
             backdrop_ = b;  // now the first picture is complete
         } else if (pixls_wanted_ && pixl < std::size(kPixls)) {
             lock.unlock();
-            std::shared_ptr<Walker> w = make(*disc_, kPixls[pixl++], "W_1", "W_1");
+            std::shared_ptr<Walker> w = make(*disc_, kPixls[pixl++], "", "W_1", "W_1");
             lock.lock();
             if (!w) continue;
             w->sheet.id = ++last_id_;
