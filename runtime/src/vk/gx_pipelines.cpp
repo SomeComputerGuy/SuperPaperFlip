@@ -14,6 +14,8 @@
 #include <type_traits>
 #include <utility>
 
+#include <unistd.h>
+
 #include <spirv-tools/optimizer.hpp>
 #include <zstd.h>
 
@@ -224,7 +226,7 @@ std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
     return {vertex, fragment};
 }
 
-// Making a shader for one state takes a slow processor a third of a second, ten times as long as its driver. So the
+// Making a shader for one state takes a slow processor much longer than its driver takes to build it. So the
 // app brings those of the known states along: few are different, and they hold nothing of the game.
 class ShippedShaders {
 public:
@@ -451,7 +453,7 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         read_list();
     }
     queue_usual();
-    // Tegra X1: a picture with the general one takes up to 2 s, building the fast one a third of a second
+    // Tegra X1: every picture with the general one takes up to 2 s, the fast one is built once
     slow_general_ = R.props.vendorID == 0x10DE && R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
     const unsigned n = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
     for (unsigned i = 0; i < n; ++i) threads_.emplace_back([this] { work(false); });
@@ -873,7 +875,8 @@ void GxPipelines::write_list(std::vector<Key> keys) {
     if (!config::cache_dir.empty()) std::filesystem::create_directories(config::cache_dir, error);
     std::FILE* file = std::fopen(part.c_str(), "wb");
     if (!file) return;
-    bool ok = std::fwrite(&head, sizeof head, 1, file) == 1 && std::fwrite(keys.data(), sizeof(Key), keys.size(), file) == keys.size();
+    bool ok = std::fwrite(&head, sizeof head, 1, file) == 1 && std::fwrite(keys.data(), sizeof(Key), keys.size(), file) == keys.size() &&
+              std::fflush(file) == 0 && fsync(fileno(file)) == 0;
     ok = std::fclose(file) == 0 && ok;
     if (ok) std::filesystem::rename(part, path, error);
     if (!ok || error) std::remove(part.c_str());
