@@ -145,42 +145,26 @@ void list(const std::string& path) {
 // by which rules a picture was drawn, from the file and from its list; the later drawing counts
 void rules(const std::string& path) {
     const std::vector<uint8_t> levels(packed_bytes(4 * kTimes, 4 * kTimes, kLevels), 7), later(levels.size(), 9);
-    std::vector<uint8_t> holes = later;  // it takes less room, by more than the head of a record
-    std::fill(holes.begin(), holes.begin() + 64, uint8_t(0));
     std::error_code none;
-    const auto same = [&](const std::vector<uint8_t>& read) { return read.size() == later.size() && std::equal(read.begin() + 64, read.end(), later.begin() + 64); };
     const auto bytes = [&] { return std::filesystem::file_size(path, none); };
     auto right = [&] {
         const auto p = Pictures::open(path);
         const auto one = p->find(1), two = p->find(2);
-        return p->count() == 4 && one && two && one->rules == 0 && two->rules == 3 && two->h == 4 && p->read(*one) == levels && same(p->read(*two));
+        return p->count() == 3 && one && two && one->rules == 0 && two->rules == 3 && two->h == 4 && p->read(*one) == levels && p->read(*two) == later && p->deaths(5) == 1 && p->finished("all");
     };
     Pictures::remove(path);
     {
         const auto p = Pictures::make(path, Packing::BC7);
-        p->add(1, 4, 4, levels), p->add(2, 4, 4, levels), p->add(3, 4, 4, holes);
-    }
-    const auto before = bytes();
-    {
-        const auto p = Pictures::make(path, Packing::BC7);
-        p->add(2, 4, 4, later, 0, 2), p->add(2, 4, 4, holes, 0, 3);
-        check(!std::filesystem::exists(path + ".list"), "the list of what was there before is gone");
-        check(bytes() == before, "a picture that is drawn again takes the place of the old one");
-        p->add(3, 4, 4, holes, 0, 3);
-    }
-    check(bytes() == before, "also the last one");
-    {
-        const auto p = Pictures::make(path, Packing::BC7);
-        std::vector<uint8_t> small = holes;
-        std::fill(small.begin(), small.begin() + 128, uint8_t(0));
-        p->add(3, 4, 4, later, 0, 3), p->add(4, 4, 4, small);
-        const auto larger = bytes();
-        p->add(4, 4, 4, holes, 0, 3);
-        check(larger > before && bytes() == larger && same(p->read(*p->find(4))), "one that needs more room takes a place that became free");
+        p->add(1, 4, 4, levels), p->add(2, 4, 4, levels), p->add(3, 4, 4, levels), p->add(2, 4, 4, later, 0, 3), p->begin(5), p->finish("all");
     }
     check(std::filesystem::exists(path + ".list") && right(), "the list knows the rules");
     std::filesystem::remove(path + ".list");
     check(right(), "and so does the file");
+    const uint64_t before = bytes(), dead = Pictures::open(path)->dead();
+    check(!Pictures::tidy(path, [] { return true; }) && bytes() == before && !std::filesystem::exists(path + ".new") && right(), "a file that is not written again stays");
+    check(Pictures::tidy(path, [] { return false; }) && bytes() < before && dead > before - bytes() && right() && std::filesystem::exists(path + ".list"), "one that is has only what counts");
+    std::filesystem::remove(path + ".list");
+    check(right(), "also without its list");
     Pictures::remove(path);
     const Changed& c = kChanged[std::size(kChanged) / 2];
     check(kRules && c.rules && changed_by(c.texture) == c.rules && !changed_by(c.texture + 1), "a picture that changed is found");

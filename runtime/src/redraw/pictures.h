@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <map>
 #include <memory>
@@ -24,9 +25,9 @@ namespace redraw {
 constexpr uint32_t kVersion = 7;  // of the file. When pictures are drawn in another way, only those are drawn again: see changed.h
 constexpr uint32_t kLevels = 3;  // of each drawing; the last one is as large as the original. Smaller ones that the disc has follow as they are
 
-// The file: a head, then one record after the other, a picture or a note about the work, so what was made before the app was closed
-// stays. A picture that is drawn again takes the place of an old one that it fits in. Beside the file lies a list of the records, so
-// that a start does not have to look at each: it is written now and then, only what was added after it is looked at.
+// The file: a head, then one record after the other, a picture or a note about the work. It only grows, so what was made before the
+// app was closed stays; a picture that is drawn again counts instead of the one before, see tidy(). Beside it lies a list of the
+// records, so that a start does not have to look at each: it is written now and then, only what was added after it is looked at.
 class Pictures {
 public:
     struct Entry {
@@ -43,6 +44,8 @@ public:
     static std::shared_ptr<Pictures> make(const std::string& path, std::optional<Packing> packing);
 
     static void remove(const std::string& path);
+    // Writes the file again without what doesn't count any more, while nobody has it open. false: it stays as it is.
+    static bool tidy(const std::string& path, const std::function<bool()>& cancel);
     // the bytes of a file that open() doesn't take, as another version made it: make() replaces it
     static uint64_t outdated(const std::string& path);
 
@@ -50,6 +53,8 @@ public:
     // by gx::TextureName::texture
     std::optional<Entry> find(uint64_t texture) const;
     size_t count() const { return entries_.size(); }
+    uint64_t dead() const;  // bytes of records that don't count any more
+    uint64_t size() const { return end_; }
     std::vector<uint64_t> textures() const;
     std::vector<uint8_t> read(const Entry& e) const;  // empty: that fails
 
@@ -77,17 +82,15 @@ private:
     void take_list(uint64_t size);
     void write_list();
     bool write(Record kind, uint64_t name, uint32_t w = 0, uint32_t h = 0, const std::vector<uint8_t>& stored = {}, uint32_t smaller = 0, uint32_t rules = 0);
-    bool replace(uint64_t name, uint32_t w, uint32_t h, const std::vector<uint8_t>& stored, uint32_t smaller, uint32_t rules);
     void note(Record kind, uint64_t name);
     mutable std::mutex mutex_;
     FILE* file_ = nullptr;
     std::string path_;
     uint64_t end_ = 0, last_ = 0;  // of the last record, where it begins
     int unlisted_ = 0;  // so many records the list does not have; only counted when the file is written
-    bool writes_ = false, list_there_ = true;
+    bool writes_ = false;
     Packing packing_{};
     std::map<uint64_t, Entry> entries_;
-    std::multimap<uint32_t, uint64_t> free_;  // by the room in it: records that say nothing, where they begin
     std::map<uint64_t, int> begun_;
     std::set<uint64_t> finished_;
     std::map<uint64_t, int> unable_;
