@@ -66,9 +66,11 @@ public:
     // The game may have written there.
     void look_again(uint32_t address, uint32_t size);
 
-    // A new frame. Copies that nobody has used for a long time: they are to be written, then dropped with drop().
+    // A new frame. Copies that nobody has used for a long time and that memory does not have: they are to be written.
     std::vector<Made> next_frame();
-    void drop(const std::vector<Made>& copies, std::vector<uint32_t>& gone);
+    // A picture is finer than its bytes, so it stays as long as memory has these, even when it is long unused: games draw
+    // a crowd once and show it later. When there are too many, those that were not used for the longest time go.
+    void drop_old(std::vector<uint32_t>& gone);
 
     uint32_t frame() const { return frame_; }
     uint32_t version() const { return version_; }  // changes when the answers of find() can change
@@ -80,6 +82,7 @@ public:
 
 private:
     static constexpr uint32_t kKeepFrames = 300;
+    static constexpr uint32_t kMostTexels = 1 << 19;  // of the console's, in unused ones; 19 MB when drawn for 1440 lines, 42 for 2160
     uint64_t hash(const CopyShape& s) const;
     void drop_changed(uint32_t address, uint32_t size, std::vector<uint32_t>& gone);  // the game's bytes are newer
     void publish();

@@ -770,7 +770,7 @@ Stream& textured(Stream& s, uint32_t address, uint32_t width, uint32_t height, g
 
 // Commands in pieces, a processor that reads and writes in between, and a renderer that fills copies with a value.
 struct CopyRun {
-    Bytes mem = Bytes(0x10000);
+    Bytes mem;
     std::vector<gx::Frame> frames;
     std::vector<uint32_t> written;  // numbers
     uint8_t value = 1;              // of the bytes of the next copy that is written
@@ -779,7 +779,7 @@ struct CopyRun {
                            frames.push_back(x);
                        }};
     gx::Parser p{view(mem), f};
-    CopyRun() {
+    explicit CopyRun(size_t size = 0x10000) : mem(size) {
         f.set_copy_writer([this](const gx::Copies::Made& c) {
             for (uint32_t y = 0; y < c.shape.rows; ++y) std::fill_n(mem.begin() + c.shape.address + y * c.shape.stride, c.shape.row_bytes, value);
             ++value;
@@ -899,7 +899,26 @@ void test_copies() {
         r.run(copy(s = {}, 0x3000, 32, 32, 8, 0x80));
         const uint32_t n = r.last_copy();
         for (int i = 0; i < 310; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
-        CHECK(r.written.size() == 3 && r.written[2] == n && r.mem[0x3000] == 3 && r.f.copies().size() == 0);
+        CHECK(r.written.size() == 3 && r.written[2] == n && r.mem[0x3000] == 3 && r.f.copies().size() == 3);
+        // its picture is still there for the one who shows it later, until the game writes something else there
+        r.run(textured(s = {}, 0x3000, 32, 32, TextureFormat::I8));
+        CHECK(r.texture() == n && r.f.frame().new_textures.empty());
+        for (int i = 0; i < 700; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
+        CHECK(r.written.size() == 3 && r.f.copies().size() == 3);
+        r.write(0x3000, 7);
+        r.run(textured(s = {}, 0x3000, 32, 32, TextureFormat::I8));
+        CHECK(r.texture() != n && r.f.copies().size() == 2);
+    }
+    {  // too many that nobody uses: the one that was not used for the longest time goes
+        CopyRun r(0x100000);
+        Stream s;
+        for (uint32_t i = 0; i < 3; ++i) r.run(copy(s = {}, 0x40000 * i, 512, 512, 8, 0x800).bp(bp::kCopy, 0x4000));
+        for (int i = 0; i < 200; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
+        r.run(textured(s = {}, 0, 512, 512, TextureFormat::I8).bp(bp::kCopy, 0x4000));
+        for (int i = 0; i < 800; ++i) r.run(Stream().bp(bp::kCopy, 0x4000));
+        CHECK(r.written.size() == 3 && r.f.copies().size() == 2);
+        r.run(textured(s = {}, 0, 512, 512, TextureFormat::I8));
+        CHECK(r.f.frame().new_textures.empty());
     }
     {  // the game writes between the rows of a copy: the copy stays
         CopyRun r;
