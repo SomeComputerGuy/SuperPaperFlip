@@ -441,11 +441,31 @@ uint64_t GxPipelines::general_key(const Pipeline& p) {
     return (p.blend & ~4u) | cull_and_depth | uint64_t(shader_kind(p)) << 28 | uint64_t(has_alpha(p)) << 32 | uint64_t(p.flags & Pipeline::kDestinationAlpha ? 1 : 0) << 33;
 }
 
+const DepthPicture& depth_picture() {
+    static const DepthPicture kept = [] {
+        const auto has = [](VkFormat format) {
+            VkFormatProperties p;
+            vkGetPhysicalDeviceFormatProperties(R.pd, format, &p);
+            constexpr VkFormatFeatureFlags kBoth = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+            return (p.optimalTilingFeatures & kBoth) == kBoth;
+        };
+        // From a half to one a float has the console's steps, so the farther half has to lie there, with almost all of a
+        // picture; it holds each depth of the nearer half, too, but tells apart more than the console does.
+        DepthPicture d{VK_FORMAT_D32_SFLOAT, false};
+        const char* name = "32 bits, float";
+        if (has(VK_FORMAT_X8_D24_UNORM_PACK32)) d = {VK_FORMAT_X8_D24_UNORM_PACK32, true}, name = "24 bits";
+        else if (has(VK_FORMAT_D24_UNORM_S8_UINT)) d = {VK_FORMAT_D24_UNORM_S8_UINT, true}, name = "24 bits, with stencil";
+        LOG("[gx] depth: %s", name);
+        return d;
+    }();
+    return kept;
+}
+
 rec::CullAndDepth GxPipelines::cull_and_depth(const Pipeline& p) {
     constexpr VkCullModeFlags kCull[4] = {VK_CULL_MODE_NONE, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_FRONT_BIT, VK_CULL_MODE_FRONT_AND_BACK};
-    // the same numbers, but depth is turned round (gx.vert): less and greater change places
+    // the same numbers; when depth is turned round, less and greater change places
     const uint32_t how = bits(p.depth, 1, 3);
-    return {kCull[p.cull & 3], VkBool32(p.depth & 1), VkBool32(p.depth >> 4 & 1), VkCompareOp((how & 2) | (how & 1) << 2 | how >> 2)};
+    return {kCull[p.cull & 3], VkBool32(p.depth & 1), VkBool32(p.depth >> 4 & 1), VkCompareOp(depth_picture().turned ? (how & 2) | (how & 1) << 2 | how >> 2 : how)};
 }
 
 FixedState GxPipelines::fixed_state(const Pipeline& p) const {

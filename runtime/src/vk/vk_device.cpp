@@ -784,7 +784,7 @@ VkImageView make_view(Image& img, VkImageViewType type, uint32_t baseLayer, uint
 }
 
 VkImageView whole_view(Image& img) {
-    if (!img.view) img.view = make_view(img, img.viewType, 0, img.mips, {}, img.aspect);
+    if (!img.view) img.view = make_view(img, img.viewType, 0, img.mips, {}, img.aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT);  // read by shaders, one part only
     return img.view;
 }
 
