@@ -59,11 +59,11 @@ void controls() {
     const auto step = [&] { return c.read(time += kStep); };
     check(step() == Remote{}, "nothing is held at first");
     Pad pad;
-    pad.buttons = kSouth, c.pad(pad), pad.buttons = 0, c.pad(pad);
+    pad.buttons = kEast, c.pad(pad), pad.buttons = 0, c.pad(pad);
     check(step().buttons == kTwo && !step().buttons, "a press that is shorter than a step counts once");
     const auto held = [&](uint32_t buttons) { pad.buttons = buttons, c.pad(pad); const Remote r = step(); pad.buttons = 0, c.pad(pad), step(); return r; };
-    check(held(kEastA).buttons == kTwo && held(kEast).buttons == kOne, "the right button is \"yes\" where it says A, \"no\" elsewhere");
-    check(held(kWest | kSouth).buttons == (kOne | kTwo) && held(kNorth).buttons == (kOne | kTwo), "a Pixl is held while jumping, the quick menu has its button");
+    check(held(kEast).buttons == kTwo && held(kSouth).buttons == kOne, "the right button is \"yes\", the lower one \"no\"");
+    check(held(kWest | kEast).buttons == (kOne | kTwo) && held(kNorth).buttons == (kOne | kTwo), "a Pixl is held while jumping, the quick menu has its button");
     check(held(kShoulderRight).buttons == kA && held(kTriggerRight).shake && held(kTriggerLeft).shake, "the shoulders turn and shake");
     pad.lx = 1, pad.ly = -0.3f, c.pad(pad);
     check(step().buttons == kRight, "the left stick walks");

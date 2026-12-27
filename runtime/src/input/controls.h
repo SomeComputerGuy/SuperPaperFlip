@@ -16,8 +16,7 @@ enum PadButton : uint32_t {
     kPadUp = 1 << 4, kPadDown = 1 << 5, kPadLeft = 1 << 6, kPadRight = 1 << 7,
     kShoulderLeft = 1 << 8, kShoulderRight = 1 << 9, kTriggerLeft = 1 << 10, kTriggerRight = 1 << 11,
     kStart = 1 << 12, kSelect = 1 << 13,
-    kEastA = 1 << 14,        // in place of kEast where an A is printed on it
-    kPadButtons = 15
+    kPadButtons = 14
 };
 
 // What each button does.

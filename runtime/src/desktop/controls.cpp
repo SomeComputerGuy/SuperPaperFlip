@@ -45,8 +45,7 @@ void send_pads() {
         if (std::abs(v) > std::abs(to)) to = v;
     };
     for (SDL_Gamepad* p : g_pads) {
-        for (const auto& b : kButtons) if (SDL_GetGamepadButton(p, b.sdl))
-            pad.buttons |= b.button == input::kEast && SDL_GetGamepadButtonLabel(p, b.sdl) == SDL_GAMEPAD_BUTTON_LABEL_A ? input::kEastA : b.button;
+        for (const auto& b : kButtons) if (SDL_GetGamepadButton(p, b.sdl)) pad.buttons |= b.button;
         if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown) pad.buttons |= input::kTriggerLeft;
         if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerDown) pad.buttons |= input::kTriggerRight;
         further(pad.lx, p, SDL_GAMEPAD_AXIS_LEFTX), further(pad.ly, p, SDL_GAMEPAD_AXIS_LEFTY), further(pad.rx, p, SDL_GAMEPAD_AXIS_RIGHTX), further(pad.ry, p, SDL_GAMEPAD_AXIS_RIGHTY);
