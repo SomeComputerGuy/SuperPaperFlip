@@ -5,6 +5,7 @@
 // Worked out on the processor, at the console's size: the triangles as the chip cuts and fills them, with the alpha
 // test and without the depth test. So it needs no answer from the device's graphics chip.
 #pragma once
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -41,12 +42,18 @@ private:
     struct Picture {
         uint32_t width, height;
         std::vector<uint32_t> texels;
+        // the smallest and the largest value of each part in squares of kSquare texels, `across` in a row
+        uint32_t across;
+        std::vector<std::array<uint8_t, 4>> least, most;
     };
+    enum class Answer : uint8_t { Unknown, None, All, Mixed };  // which pixels of a block pass the alpha test
     struct Shading;
+    static void find_ranges(Picture& p);
     void triangle(const Registers& r, const uint32_t corners[3]);
     void fill(const Registers& r, const Corner* const t[3], const uint32_t corners[3]);
     bool passes(Shading& s, int px, int py);
     bool passes(const Shading& s);
+    Answer block(Shading& s, int px, int py, int w, int h);
     void prepare(const Registers& r);
     const Picture* picture(const Registers& r, unsigned unit);
     void add(int x, int y);
@@ -71,6 +78,7 @@ private:
     std::vector<double> coords_[8];    // three for each vertex
     std::vector<double> colors_[2];    // four for each vertex
     std::unique_ptr<Shading> shading_;
+    std::vector<Answer> blocks_[2];  // of the triangle: large ones, small ones
 };
 
 }  // namespace gx
