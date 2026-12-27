@@ -2,8 +2,10 @@ package io.github.somecomputerguy.superpaperflip;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -14,6 +16,7 @@ import android.graphics.drawable.Drawable;
 import android.hardware.input.InputManager;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.InputDevice;
@@ -36,6 +39,7 @@ import android.widget.ScrollView;
 import android.widget.Space;
 import android.widget.TextView;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -70,7 +74,11 @@ final class OptionsMenu extends Dialog {
     private static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 22, HEAD_SIZE_BIG = 24, ROW_GAP = 8, SECTION_GAP = 16;
     private static final int CARD_ALPHA = 0xF2, LOADING_MS = 500;
 
+    private static final float CLOSER = 1.02f;  // so much larger than the window is the background, which drifts
+
     private static int lastTab, slideSide = 1;
+    private static volatile Bitmap background;
+    private static volatile boolean backgroundRead;
 
     private final MainActivity a;
     private final float dp, s, tsBase, unit;
@@ -116,10 +124,32 @@ final class OptionsMenu extends Dialog {
 
     // ---- the page
 
-    /** The game's cast behind everything (Scene::place_menu). */
+    /** The picture behind everything, just large enough for this window; it is kept for the next time. */
+    private static void readBackground(MainActivity a, int w, int h) {
+        if (background != null) return;
+        new Thread(() -> {
+            Bitmap b = null;
+            try {
+                b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.getResources(), R.drawable.menu_background), (d, info, source) -> {
+                    float k = Math.min(1, CLOSER * Math.max((float) w / info.getSize().getWidth(), (float) h / info.getSize().getHeight()));
+                    d.setTargetSize(Math.round(k * info.getSize().getWidth()), Math.round(k * info.getSize().getHeight()));
+                });
+            } catch (IOException | OutOfMemoryError e) {
+                Log.w("superpaperflip", "the menu's background cannot be read", e);
+            }
+            background = b;
+            backgroundRead = true;
+        }, "menu-background").start();
+    }
+
+    private static boolean ready() { return backgroundRead && PageScene.there() || Native.sceneFailed(); }
+
+    /** The background, which drifts, and the game's cast before it, which does not move (Scene::place_menu). */
     private final class Cast extends View {
         private final float[] places = new float[9];
         private final Rect box = new Rect();
+        private final RectF at = new RectF();
+        private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
 
         Cast() { super(OptionsMenu.this.getContext()); }
 
@@ -145,6 +175,14 @@ final class OptionsMenu extends Dialog {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            Bitmap b = background;
+            if (b != null) {
+                float k = CLOSER * Math.max((float) getWidth() / b.getWidth(), (float) getHeight() / b.getHeight()), t = PageMotion.seconds();
+                float w = k * b.getWidth(), h = k * b.getHeight(), sway = (CLOSER - 1) / 2 / CLOSER;
+                float x = (getWidth() - w) / 2 + sway * w * (float) Math.sin(t * 2 * Math.PI / 23), y = (getHeight() - h) / 2 + sway * h * (float) Math.sin(t * 2 * Math.PI / 17);
+                at.set(x, y, x + w, y + h);
+                canvas.drawBitmap(b, null, at, smooth);
+            }
             if (!PageScene.there()) return;
             place();
             PageScene.draw(PageScene.PAGES, canvas, PageMotion.seconds());
@@ -185,12 +223,13 @@ final class OptionsMenu extends Dialog {
         addContentView(new PageMotion.Pacer(getContext()) {  // beside the page, which is not visible until it is loaded
             @Override
             void move() {
-                if (loading != null && (PageScene.there() || Native.sceneFailed())) loaded();
+                if (loading != null && ready()) loaded();
                 cast.invalidate();
                 mark.move();
             }
         }, new FrameLayout.LayoutParams(0, 0));
-        if (!PageScene.there() && !Native.sceneFailed()) {
+        readBackground(a, windowWidth(), a.getWindowManager().getCurrentWindowMetrics().getBounds().height());
+        if (!ready()) {
             root.setVisibility(View.INVISIBLE);
             loading = new ProgressBar(getContext());
             loading.setAlpha(0);

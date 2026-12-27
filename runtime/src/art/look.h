@@ -64,7 +64,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
 // Makes them on a thread of its own, always a few more than are asked for.
 class Studio {
 public:
-    // Menu: only the backdrop and as many figures as Scene::place_menu() shows, others each time
+    // Menu: only as many figures as Scene::place_menu() shows, others each time
     enum class For { Pages, Menu };
     Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages);
     ~Studio();

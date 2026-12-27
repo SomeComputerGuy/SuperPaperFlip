@@ -73,6 +73,7 @@ constexpr Role kCast[] = {
 constexpr int kCount = (int)std::size(kCast);
 bool flies(int who) { return std::string_view(kCast[who].file).starts_with("FRY_"); }  // a Pixl
 constexpr const char* kPixls[] = {"FRY_infom", "FRY_bakudan", "FRY_slit", "FRY_hummr", "FRY_throw", "FRY_mekri", "FRY_mini", "FRY_hipat", "FRY_count", "FRY_dash", "FRY_move", "FRY_pkyrn"};
+constexpr const char* kMarioPoses[] = {"mario_S_1", "mario_T_6", "mario_P_1", "mario_E_4", "mario_I_1", "mario_AC_1", "mario_AC_2", "mario_AC_5", "mario_AC_7"};  // in the menu
 constexpr Role kFlyer = {"e_jigen", "", "S_2", "W_2"};  // with his cape spread
 // parts that the game shows only at times: an item's hat, and the sprout of its sixth chapter
 constexpr const char* kTakenOff[] = {"Sp_boushi", "Kinome"};
@@ -315,27 +316,51 @@ static bool solid(const Picture& p) {
     return 2 * full > some;
 }
 
-// From those that everybody knows, others each time.
+// It stands still in the menu: something of it is to be seen in the first picture of its pose.
+static bool stands(Walker& w) { return solid(w.sheet) && w.figure->pose(w.pose.motion, w.pose.at(0)) && !w.figure->seen().empty(); }
+
+// For the row Mario between Pixls, for the sides enemies that everybody knows; others each time.
 void Studio::work_for_menu(std::shared_ptr<const Backdrop> b) {
-    std::vector<int> who;
+    std::vector<std::string> pixls(std::begin(kPixls), std::end(kPixls)), poses(std::begin(kMarioPoses), std::end(kMarioPoses));
+    std::vector<int> enemies;
     for (int i = 0; i < kKnown; i++)
-        if (!flies(i)) who.push_back(i);
-    std::shuffle(who.begin(), who.end(), std::mt19937(std::random_device()()));
-    size_t next = 0;
+        if (std::string_view(kCast[i].file).starts_with("e_")) enemies.push_back(i);
+    std::mt19937 chance{std::random_device()()};
+    size_t pixl = 0, mario = 0, enemy = 0;
+    const auto next = [&](auto& of, size_t& at) {  // each of them once, then again in another order, but never one twice in a row
+        if (at % of.size() == 0) {
+            const auto last = of.back();
+            std::shuffle(of.begin(), of.end(), chance);
+            if (of.front() == last) std::swap(of.front(), of.back());
+        }
+        return of[at++ % of.size()];
+    };
+    const size_t all = pixls.size() + poses.size() + enemies.size();
+    size_t place = 0, failed = 0;
     std::unique_lock lock(mutex_);
     while (!stop_) {
-        Queue* const to = row_.size() < 2 * kStanding ? &row_ : guests_.size() < kGuestsAhead * 2 ? &guests_ : nullptr;
-        if (!to || next == who.size() * 2) {
+        Queue* const to = row_.size() < 2 * kStanding ? &row_ : guests_.size() < 2 * kGuestsAhead ? &guests_ : nullptr;
+        if (!to || failed == all) {
             backdrop_ = b;
             wanted_.wait(lock);
-            next %= who.size();
+            failed = 0;
             continue;
         }
-        const int number = who[next++ % who.size()];
         lock.unlock();
-        std::shared_ptr<Walker> w = make_walker(*disc_, number);
+        std::shared_ptr<Walker> w;
+        if (to == &guests_) w = make_walker(*disc_, next(enemies, enemy));
+        else if (place == kStanding / 2) {
+            const std::string pose = next(poses, mario);
+            w = make(*disc_, "p_mario", pose, pose);
+        } else {
+            const std::string name = next(pixls, pixl);
+            w = make(*disc_, name, "W_1", "W_1");
+        }
+        const bool good = w && stands(*w);
         lock.lock();
-        if (!w || !solid(w->sheet)) continue;
+        failed = good ? 0 : failed + 1;
+        if (!good) continue;
+        if (to == &row_) place = (place + 1) % kStanding;
         w->sheet.id = ++last_id_;
         to->push_back(std::move(w));
     }

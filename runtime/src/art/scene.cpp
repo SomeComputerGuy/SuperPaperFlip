@@ -16,7 +16,7 @@ constexpr float kUpright = 1.15f, kUprightLogo = 0.95f, kLogoLeast = 0.92f, kUpr
 constexpr float kSpeed = 168, kStop = 1.6f, kStopEvery = 7.5f, kFirstStop = 3;
 constexpr float kPeekIn = 0.6f, kPeekHold = 2.6f, kPeek = 2 * kPeekIn + kPeekHold, kPeekEvery = 8, kPeekFirst = 2, kPeekGap = 14, kPeekScale = 1.49f, kPeekOut = 0.6f, kPeekRoom = 0.8f, kPeekLeastOut = 0.5f,
                 kTilt = 10, kPeekLeast = 0.6f, kFigure = 180, kLow = 90;
-constexpr float kMenuPeek = 225, kMenuPeekIn = 0.7f, kMenuPeekOut = 0.6f;  // how tall in the menu, at most
+constexpr float kMenuPeek = 225, kMenuPeekOut = 0.6f;  // how tall in the menu, at most
 constexpr float kLate = 0.4f;  // what was not ready with the page fades in
 // of the height, as on the game's title: a row of hills is 290 of 480 high and 344 wide, one of clouds 160 and 860
 constexpr float kHillsTall = 290 / 480.0f, kHillsWide = 344 / 480.0f, kCloudsTall = 160 / 480.0f, kCloudsWide = 860 / 480.0f;
@@ -355,9 +355,8 @@ void Scene::stand() {
         auto who = studio_->next_walker();
         if (!who) break;
         coming_.push_back({who, {}});
-        Standing& f = coming_.back();
-        if (who->figure->pose(who->pose.motion, who->pose.at(0))) f.box = who->figure->seen();
-        if (f.box.empty()) gone_.push_back(who->sheet.id), coming_.pop_back();
+        who->figure->pose(who->pose.motion, who->pose.at(0));
+        coming_.back().box = who->figure->seen();
     }
     if (coming_.size() == kStanding && (group_.empty() || others_)) {
         for (const Standing& f : group_) gone_.push_back(f.who->sheet.id);
@@ -387,12 +386,12 @@ void Scene::look_in() {
             if (!who && !f.who) return;
             if (who) {
                 if (f.who) gone_.push_back(f.who->sheet.id);
-                f = {who, now_, std::uniform_real_distribution<float>()(chance_), false};
+                f = {who, std::uniform_real_distribution<float>()(chance_), false};
             }
         }
         const float room = std::max(card_.x, w_ - card_.right()), k = std::min(room / (kMenuPeekOut * f.who->wide), kMenuPeek * k_ / f.who->tall);
-        const float wide = f.who->wide * k, tall = f.who->tall * k, a = std::min(1.0f, (now_ - f.since) / kMenuPeekIn), x = wide * (kMenuPeekOut * a * a * (3 - 2 * a) - 0.5f);
-        figure(*f.who, (now_ - f.since) * kFps, f.who->walk, s ? w_ - x : x, std::lerp(card_.y + tall, card_.bottom() - tall, f.height), wide, s ? -kTilt : kTilt, s == 0);
+        const float wide = f.who->wide * k, tall = f.who->tall * k, x = wide * (kMenuPeekOut - 0.5f);
+        figure(*f.who, 0, f.who->pose, s ? w_ - x : x, std::lerp(card_.y + tall, card_.bottom() - tall, f.height), wide, s ? -kTilt : kTilt, s == 0);
     }
 }
 
@@ -501,19 +500,18 @@ void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& c
     if (seconds_ >= 0) now_ += std::clamp(seconds - seconds_, 0.0f, 0.25f);
     seconds_ = seconds;
     if (!ready() || w_ <= 0 || h_ <= 0) return;
+    if (menu_) {
+        look_in();
+        return stand();
+    }
     const Backdrop& b = *backdrop_;
     out.push_back({&b.sky, w_ / 2, h_ / 2, w_, h_});
     const auto strip = [&](const Picture& p, float middle, float wide, float tall, float from, float alpha) {
         for (float x = -std::fmod(from, wide); x < w_; x += wide) out.push_back({&p, x + wide / 2, middle, wide, tall, 0, alpha});
     };
-    const float blown = menu_ ? 0 : now_;
-    strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (blown * 0.008f + 0.5f) * h_, 0.5f);
-    strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, blown * 0.016f * h_, 0.9f);
+    strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (now_ * 0.008f + 0.5f) * h_, 0.5f);
+    strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
     strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
-    if (menu_) {
-        look_in();
-        return stand();
-    }
     hearts();
     if (!alone_) peek();
     if (logo_wide_ > 0) {

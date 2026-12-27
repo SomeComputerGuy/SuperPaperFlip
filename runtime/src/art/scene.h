@@ -31,8 +31,8 @@ public:
     // Instead of place(), for the second screen of a device, which has no card: a row above and one below, the logo between them
     // with the Pixls and the Pure Hearts all around it. Both screens may take their figures from the same studio.
     void place_alone(float w, float h);
-    // Instead of place(), behind the menu in the game, which is calm: nothing but the backdrop, some who stand still in `below`
-    // (between the menu's buttons, at least `gap` apart), and one who looks in at each side of the card and stays.
+    // Instead of place(), in the menu in the game, over a background of its own: Mario between Pixls in `below` (between the
+    // menu's buttons, at least `gap` apart), and an enemy who looks in at each side of the card. None of them moves.
     void place_menu(float w, float h, Place card, Place below, float gap);
     void change_menu();  // others come in the menu
     void leave();  // it draws no more: gone() tells the pictures of its figures
@@ -101,7 +101,7 @@ private:
     bool others_ = false;
     struct {
         std::shared_ptr<const Walker> who;
-        float since = 0, height = 0;  // height: 0 at the card's top, 1 at its bottom
+        float height = 0;  // height: 0 at the card's top, 1 at its bottom
         bool leaves = false;
     } side_[2];
     std::mt19937 chance_{std::random_device()()};
