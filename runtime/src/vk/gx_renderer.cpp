@@ -469,15 +469,7 @@ bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, T
     }
     l.users++;
     to.sharp = &l;
-    // its edge is a curve between the texels: those beside a drawn one count as drawn
-    std::vector<uint32_t> wider(texels, texels + size_t(t.width) * t.height);
-    for (int y = 0; y < t.height; y++)
-        for (int x = 0; x < t.width; x++) {
-            if (!(texels[size_t(y) * t.width + x] >> 24)) continue;
-            for (int v = y - 1; v <= y + 1; v++)  // across its edges, too: it may repeat
-                for (int u = x - 1; u <= x + 1; u++) wider[size_t((v + t.height) % t.height) * t.width + (u + t.width) % t.width] |= 0xFF000000;
-        }
-    to.cells = gx::EmptyCells::of(wider.data(), t.width, t.height);
+    to.cells = gx::EmptyCells::of(texels, t.width, t.height, true);  // its edge is a curve between the texels
     return true;
 }
 

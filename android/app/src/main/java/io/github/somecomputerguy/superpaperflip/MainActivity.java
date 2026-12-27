@@ -72,7 +72,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final long SAVE_WAIT_MS = 15000, HOLD_MS = 600;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
-    private static final long COMPILE_SPACE = 800L << 20;
+    private static final long PICTURES_MUSIC_MS = 10 * 60_000;  // so long it plays while they are redrawn
+    private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
             ".zst", ".tar", ".tgz"};
 
@@ -199,12 +200,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
             if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart)) return;
         }
-        if (!ready) {
+        if (!ready || PrepareService.Job.goesOn(this)) {
             runCompile();
             return;
         }
         if (!complete) {
-            showPicturesLeft();
+            showPicturesLeft(null);
             return;
         }
         play();
@@ -257,7 +258,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void runCompile() {
-        String full = ready ? null : spaceText();  // the pictures leave out what has no room
+        String full = ready || PrepareService.Job.goesOn(this) ? null : spaceText();  // the pictures leave out what has no room
         if (full != null) {
             showCompileStopped(full);
             return;
@@ -265,11 +266,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         askNotifications();
         Context app = getApplicationContext();
         Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), apart);
-        if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> PrepareService.Job.run(app, what))) showWorkScreen(WorkService.Work.COMPILE);
+        if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> {
+            String err = PrepareService.Job.run(app, what);
+            ready = Native.isPrepared();  // also if it ended at the pictures
+            return err;
+        })) showWorkScreen(WorkService.Work.COMPILE);
     }
 
     private String spaceText() {
         long free = new StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
+        // without its code the game can't start; the pictures can be redrawn again
+        if (free < COMPILE_SPACE && new File(getNoBackupFilesDir(), "code-pictures").delete()) free = new StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
         if (free >= COMPILE_SPACE) return null;
         return getString(R.string.space_title) + "\n\n" + getString(R.string.space_text, COMPILE_SPACE >> 20, free >> 20, ((COMPILE_SPACE - free) >> 20) + 1);
     }
@@ -288,9 +295,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 showSetup(getString(Integer.parseInt(why[0]), why[1]));
             }
         } else if (err == null) {
-            ready = complete = true;
-            checkAndStart();
-        } else {
+            complete = true;
+            if (PrepareService.Job.draws() && !cancelled) showPicturesReady();
+            else checkAndStart();
+        } else if (ready && !cancelled) showPicturesLeft(err);
+        else {
             String full = cancelled ? null : spaceText();
             showCompileStopped(full != null ? full : cancelled || err.isEmpty() ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, err));
         }
@@ -716,6 +725,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 int done = PrepareService.Job.done();
                 if (PrepareService.Job.draws() && !drawing) {
                     drawing = true;
+                    keepScreenOn();
+                    handler.postDelayed(() -> { if (screenRoot == mine) SetupMusic.stop(MainActivity.this, true); }, PICTURES_MUSIC_MS);
                     words.setText(R.string.pictures_running);
                     if (stopDialog != null) stopDialog.dismiss();
                     if (!WorkService.Work.stopping()) {
@@ -738,17 +749,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showStopping();
     }
 
-    /** The game can start, but not all its pictures are redrawn. */
-    private void showPicturesLeft() {
+    /** The game can start, but not all its pictures are redrawn; `why`, if something went wrong. */
+    private void showPicturesLeft(String why) {
         setupMusic(null);
         LinearLayout box = card();
-        box.addView(cardText(getString(R.string.pictures_left)));
+        box.addView(cardText(why == null ? getString(R.string.pictures_left) : getString(R.string.pictures_failed, why)));
         box.addView(cardButton(R.string.pictures_go_on, v -> runCompile(), false));
         box.addView(cardButton(R.string.pictures_play, v -> {
             complete = true;
             checkAndStart();
         }, true));
         setContentView(corner(bannerScreen(box, null), R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.pictures_info)), false));
+        keepScreenOn();
+    }
+
+    /** Nobody may be there any more: the game doesn't start by itself. */
+    private void showPicturesReady() {
+        setupMusic(null);
+        LinearLayout box = card();
+        box.addView(cardText(getString(R.string.pictures_ready)));
+        box.addView(cardButton(R.string.pictures_play, v -> checkAndStart(), true));
+        setContentView(bannerScreen(box, null));
         keepScreenOn();
     }
 
@@ -1025,7 +1046,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void keepScreenOn() {
-        final boolean on = resumed && (playing || WorkService.Work.running() != 0);
+        final boolean on = resumed && (playing || WorkService.Work.running() != 0 && !(WorkService.Work.running() == WorkService.Work.COMPILE && PrepareService.Job.draws()));  // the pictures may take the night
         getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 

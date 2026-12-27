@@ -19,6 +19,10 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.channels.FileLock;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -88,7 +92,17 @@ public final class PrepareService extends Service {
             return done;
         }
 
-        /** It is at the pictures: the game could start. */
+        /** Whether a service works that an app before this one started. */
+        static boolean goesOn(Context c) {
+            try (FileOutputStream f = new FileOutputStream(mark(c)); FileLock l = f.getChannel().tryLock()) {
+                return l == null;
+            } catch (IOException e) {
+                Log.w("superpaperflip", "preparing: the mark", e);
+                return false;
+            }
+        }
+
+        /** It is at the pictures, or ended there: the game could start. */
         static boolean draws() { return draws; }
 
         static void stop() {
@@ -121,7 +135,10 @@ public final class PrepareService extends Service {
                 pid = b.getInt(PID);
                 draws = b.getBoolean(DRAWS);
                 WorkService.Work.goesOn(b.getLong(SINCE), m.arg2 != 0);
-            } else if (m.what == END) end.complete(b.getString(ERROR));
+            } else if (m.what == END) {
+                draws = b.getBoolean(DRAWS);
+                end.complete(b.getString(ERROR));
+            }
             return true;
         }
 
@@ -231,7 +248,18 @@ public final class PrepareService extends Service {
         }, "compile").start();
     }
 
+    /** Locked while the service works; the system unlocks it when the process ends in any way. */
+    private static File mark(Context c) { return new File(c.getNoBackupFilesDir(), "preparing"); }
+
     private String work(Bundle what) {
+        try (FileOutputStream f = new FileOutputStream(mark(this)); FileLock l = f.getChannel().lock()) {
+            return prepare(what);
+        } catch (IOException e) {
+            return String.valueOf(e);
+        }
+    }
+
+    private String prepare(Bundle what) {
         if (!loaded) MainActivity.loadLibrary(this, what.getBoolean(APART));
         Native.setCrashInfo("app", what.getString(INFO));
         loaded = true;
@@ -241,11 +269,13 @@ public final class PrepareService extends Service {
     }
 
     private void ended(String err) {
+        boolean drew = draws();
         works = false;
         awake.release();
         leave();
         Bundle b = new Bundle();
         b.putString(ERROR, err);
+        b.putBoolean(DRAWS, drew);
         send(app, END, 0, 0, b, null);
     }
 

@@ -9,9 +9,10 @@ namespace preparing {
 
 bool ready(const game::Game& game);     // the code
 bool complete(const game::Game& game);  // and the pictures, as far as this device can
-// Makes what is missing; takes minutes. "" or why there is no code.
+// Makes what is missing; takes minutes. "" or why not; if draws(), that is about the pictures, and the game can start.
+// "" as well if it was cancelled at the pictures.
 std::string run(const game::Game& game);
-bool draws();     // run() has come to the pictures: the game could start
+bool draws();     // run() has come to the pictures, or ended there
 unsigned done();  // of 10000, of the code or of the pictures
 // ends run(), until the next allow()
 void cancel();

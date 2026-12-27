@@ -5,6 +5,9 @@
 #include <fstream>
 #include <random>
 
+#include "../src/art/picture.h"
+#include "../src/redraw/enlarge.h"
+#include "../src/redraw/make_pictures.h"
 #include "../src/redraw/pictures.h"
 #include "../src/runtime.h"
 #include "recomp_table.h"
@@ -77,12 +80,95 @@ void notes(const std::string& path) {
     {
         const auto p = Pictures::make(path, std::nullopt);
         check(p->deaths(5) == 2 && p->packing() == Packing::ASTC && !p->gave_up(), "the notes stay");
-        p->add(5, 4, 4, levels_of(4, 4, 3)), p->finish("A"), p->give_up("chip 1");
+        p->add(5, 4, 4, levels_of(4, 4, 3)), p->finish("A"), p->failed("chip 1"), p->failed("chip 1"), p->failed("chip 2");
     }
     const auto p = Pictures::open(path);
     check(p && !p->deaths(5) && p->finished("A") && !p->finished("B") && p->gave_up("chip 1") && !p->gave_up("chip 2"), "what is done is known");
     const auto other = Pictures::make(path, Packing::BC7);
     check(other && !other->count() && !other->finished("A"), "another packing begins anew, for all versions of the game");
+}
+
+// a disc with files of two pictures each; `readable`: so many of them can be read
+class Disc : public disc::Partition {
+public:
+    static constexpr int kFiles = 5;
+    int readable = kFiles;
+    Disc() {
+        for (int n = 0; n < kFiles; n++) parts_[uint64_t(n) << 20] = {"f_" + std::to_string(n) + ".tpl", uint32_t(contents(n).size())};
+    }
+
+protected:
+    static std::vector<uint8_t> contents(int n) {
+        std::vector<uint8_t> f;
+        auto add = [&](uint32_t v, int bytes) {
+            while (bytes--) f.push_back(uint8_t(v >> 8 * bytes));
+        };
+        constexpr uint32_t kSide = 16, kHead = 12 + 2 * 8, kImage = 36;
+        for (const uint32_t v : {0x0020AF30u, 2u, 12u}) add(v, 4);
+        for (uint32_t i = 0; i < 2; i++) add(kHead + i * kImage, 4), add(0, 4);
+        for (uint32_t i = 0; i < 2; i++) {
+            add(kSide, 2), add(kSide, 2), add(5, 4), add(kHead + 2 * kImage + i * 2 * kSide * kSide, 4);  // RGB5A3
+            f.resize(f.size() + kImage - 12);
+        }
+        std::mt19937 random(unsigned(n + 1));
+        for (uint32_t i = 0; i < 2 * kSide * kSide; i++) add(0x8000 | (i / 64 % 2 ? 0x7C00 : random() & 0x1F), 2);
+        return f;
+    }
+    bool read_part(uint64_t start, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
+        const std::vector<uint8_t> f = contents(int(start >> 20));
+        std::copy_n(f.begin() + from, size, to);
+        return readable-- > 0;
+    }
+};
+
+// the whole work, stopped in all ways
+void work(const std::string& path) {
+    std::filesystem::remove(path);
+    std::atomic<unsigned> progress = 0;
+    const Limits limits{64 << 20, 2, 0};
+    const auto never = [] { return false; };
+    const std::string chip = Enlarger::chip();
+    auto count = [&] {
+        const auto p = Pictures::open(path);
+        return p ? p->count() : 0;
+    };
+    Disc disc;
+    if (chip.empty()) {
+        printf("no graphics chip here: only its absence is tried\n");
+        for (int n = 0; n < 2; n++) {
+            check(!Pictures::open(path) || !Pictures::open(path)->gave_up(chip), "it is asked a second time");
+            check(!make_pictures(disc, path, "A", limits, progress, never).empty(), "without a chip there is a reason");
+        }
+        check(Pictures::open(path)->gave_up(chip), "it is not asked a third time");
+        return;
+    }
+    disc.readable = 1;
+    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 && !Pictures::open(path)->finished("A"), "a disc that can't be read any more is no finished one");
+    disc.readable = Disc::kFiles;
+    check(!make_pictures(disc, path, "A", {limits.memory, limits.jobs, ~0ull}, progress, never).empty() && count() == 2, "it stops when the storage is full");
+    // cancelled at the n-th time that it asks
+    for (int stop = 1; stop < 40; stop += 3) {
+        std::atomic<int> asked = 0;
+        disc.readable = Disc::kFiles;
+        const size_t before = count();
+        const std::string why = make_pictures(disc, path, "B", limits, progress, [&] { return ++asked >= stop; });
+        check(count() >= before && !why.empty() == !Pictures::open(path)->finished("B"), "what is there when it is stopped stays");
+        if (why.empty()) break;
+    }
+    disc.readable = Disc::kFiles;
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 * Disc::kFiles && progress == 10000 && complete(path, "A"), "then it goes on to the end");
+    const auto p = Pictures::open(path);
+    Disc whole;
+    for (int n = 0; n < Disc::kFiles; n++) {
+        std::vector<uint8_t> f;
+        art::Picture picture;
+        check(whole.file("f_" + std::to_string(n) + ".tpl", f), "the made-up file is right");
+        for (uint32_t i = 0; i < 2; i++) {
+            check(art::picture(art::Bytes(f), i, picture), "the made-up file is right");
+            const Pictures::Entry* e = p->find(picture.texture);
+            check(e && !p->deaths(picture.texture) && p->read(*e).size() == packed_bytes(e->w * kTimes, e->h * kTimes, kLevels), "each picture is there");
+        }
+    }
 }
 
 // `specks` of 2 x 2 texels in another colour: no simple shape, however many
@@ -112,6 +198,7 @@ int main(int n, char** v) {
     const std::string path = std::string(v[1]) + "/pictures";
     half_files(path);
     notes(path);
+    work(path);
     for (const auto& [size, count] : {std::pair{64, 30}, {160, 38}, {160, 700}, {600, 700}, {600, 20000}}) specks(size, count);
     printf(g_wrong ? "%d WRONG\n" : "all right\n", g_wrong);
     log_flush();

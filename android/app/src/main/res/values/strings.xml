@@ -19,7 +19,9 @@
     <string name="pictures_running">Redrawing the game\'s pictures...</string>
     <string name="work_pictures">Redrawing the game\'s pictures</string>
     <string name="pictures_left">The game is ready to play, but not all of its pictures are redrawn yet.</string>
-    <string name="pictures_info">The app redraws the game\'s pictures sharper for big and high-resolution screens. On slower devices this can take an hour or longer, so you can also let it run overnight.\n\nYou can play at any time: pictures that are not redrawn yet look as they did on the Wii. What is done is kept, and the app offers to go on the next time you start it.</string>
+    <string name="pictures_info">The app redraws the game\'s pictures sharper for big and high-resolution screens. On slower devices this can take an hour or longer, so you can also let it run overnight.\n\nIt goes on while you use other apps or the display is off. All pictures together take about 2 GB of storage; it stops before the storage is full.\n\nYou can play at any time: pictures that are not redrawn yet look as they did on the Wii. What is done is kept, and the app offers to go on the next time you start it.</string>
+    <string name="pictures_failed">The game\'s pictures could not all be redrawn: %1$s\n\nYou can play all the same; the missing ones look as they did on the Wii.</string>
+    <string name="pictures_ready">The game\'s pictures are redrawn. Have fun!</string>
     <string name="pictures_play">Play now</string>
     <string name="pictures_go_on">Redraw the pictures</string>
     <string name="compile_stop_title">Stop preparing the game code?</string>

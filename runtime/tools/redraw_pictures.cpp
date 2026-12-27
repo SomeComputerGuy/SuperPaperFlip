@@ -1,6 +1,8 @@
-// redraw_pictures FILE OUT: the redrawn pictures of one of the game's files (a/*-, map/*.bin or a TPL file) into OUT, with the time it takes
+// redraw_pictures FILE OUT: the redrawn pictures of one of the game's files (a/*-, map/*.bin or a TPL file) into OUT, with the time it
+// takes; if FILE is a folder with an unpacked disc, those of the whole game
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
 
 #include "../src/redraw/make_pictures.h"
 #include "../src/runtime.h"
@@ -30,11 +32,13 @@ private:
 }  // namespace
 
 int main(int n, char** v) {
-    FILE* f = n > 2 ? fopen(v[1], "rb") : nullptr;
-    if (!f) return fprintf(stderr, "redraw_pictures FILE OUT\n"), 2;
-    OneFile file(f, v[1]);
+    std::unique_ptr<disc::Partition> disc;
+    std::string why = "redraw_pictures FILE OUT";
+    if (n > 2 && std::filesystem::is_directory(v[1])) disc = disc::open_folder(v[1], why);
+    else if (FILE* f = n > 2 ? fopen(v[1], "rb") : nullptr) disc = std::make_unique<OneFile>(f, v[1]);
+    if (!disc) return fprintf(stderr, "%s\n", why.c_str()), 2;
     std::atomic<unsigned> progress;
-    const std::string error = redraw::make_pictures(file, v[2], "test", {400u << 20, 2}, progress, [] { return false; });
+    const std::string error = redraw::make_pictures(*disc, v[2], "test", {400u << 20, 2}, progress, [] { return false; });
     if (!error.empty()) return fprintf(stderr, "%s\n", error.c_str()), 1;
     log_flush();
     return 0;

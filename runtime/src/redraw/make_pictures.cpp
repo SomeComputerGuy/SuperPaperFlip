@@ -16,8 +16,7 @@
 namespace redraw {
 namespace {
 
-constexpr uint64_t kReserve = 600ull << 20;    // of the storage: for saves, updates of the app and the system itself
-constexpr uint64_t kWorthIt = 200ull << 20;    // so much more has to be free before it goes on
+constexpr uint64_t kWorthIt = 200ull << 20;    // so much more storage than kReserve has to be free before it goes on
 constexpr uint64_t kBytesPerTexel = 600;       // that a picture in work takes, measured
 constexpr int kDeaths = 2;                     // so often the app may have died while a picture was drawn
 
@@ -156,16 +155,13 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     progress = 0;
     std::string error;
     const std::unique_ptr<Enlarger> enlarger = Enlarger::open(error);
-    const bool readable = enlarger && (enlarger->reads_bc7() || enlarger->reads_astc());
-    if (!readable && error.empty()) {
-        const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt);
-        if (pictures) pictures->give_up(Enlarger::chip());
-        return "this graphics chip can't do it";
+    if (!enlarger || !(enlarger->reads_bc7() || enlarger->reads_astc())) {
+        if (const auto pictures = Pictures::make(path, std::nullopt)) pictures->failed(Enlarger::chip());
+        return error.empty() ? "this graphics chip can't do it" : error;
     }
-    if (!enlarger) return error;
     const Packing packing = enlarger->reads_bc7() ? Packing::BC7 : Packing::ASTC;
     const std::shared_ptr<Pictures> pictures = Pictures::make(path, packing);
-    if (!pictures) return "can't write " + path;
+    if (!pictures) return "can't write their file";
 
     // the figures, the levels, then what lies alone: effects, maps, windows, icons
     std::vector<std::string> names = disc.names("a/", "-");
@@ -196,21 +192,25 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 const uint64_t bytes = j.bytes;
                 std::vector<uint8_t> levels;
                 if (!stopped()) levels = finish(j, packing);
-                if (!levels.empty() && !storage_has(path, kReserve)) full = true;
+                if (!levels.empty() && !storage_has(path, limits.reserve)) full = true;
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
-                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels)) fail("can't write " + path);
+                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels)) {
+                    pictures->give_back(j.texture);
+                    fail("can't write their file");
+                }
                 j = {};
                 room.give(bytes);
             }
         });
     std::set<uint64_t> seen;
-    size_t made = 0, left_out = 0;
+    size_t made = 0, left_out = 0, unread = 0;
     double texels = 0;
     for (const std::string& name : names) {
         if (stopped()) break;
         std::vector<uint8_t> file;
         if (!disc.file(name, file)) {
             LOG("[redraw] can't read %s", name.c_str());
+            unread++;  // the disc may be back the next time
             continue;
         }
         const size_t size = file.size();
@@ -243,13 +243,15 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 Job j{p.texture, with_sides(p, beside, above), beside, above, {}, {}, nullptr, 0};
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel);
                 if (!pictures->begin(j.texture)) {
-                    fail("can't write " + path);
+                    fail("can't write their file");
                     break;
                 }
                 if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
                 j.clean = cleaned(j.drawing);
                 j.large = enlarger->run(j.clean, j.drawing);
                 if (j.large.empty()) {
+                    pictures->give_back(j.texture);
+                    if (!made) pictures->failed(Enlarger::chip());
                     fail("the graphics chip failed");
                     break;
                 }
@@ -263,9 +265,10 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     LOG("[redraw] %zu pictures with %.1f million texels in %.1f s, %zu there now, %zu left out as the app closed%s", made, texels / 1e6,
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), pictures->count(), left_out, full ? ", the storage is nearly full" : cancel() ? ", stopped" : "");
     if (failed) return error;
-    if (full) return "";
     if (cancel()) return "stopped";
-    if (!pictures->finish(version)) return "can't write " + path;
+    if (full) return "the storage is nearly full";
+    if (unread) return std::to_string(unread) + " files of the game can't be read";
+    if (!pictures->finish(version)) return "can't write their file";
     progress = 10000;
     return "";
 }

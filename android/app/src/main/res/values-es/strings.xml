@@ -16,7 +16,9 @@
     <string name="pictures_running">Redibujando las imágenes del juego...</string>
     <string name="work_pictures">Redibujando las imágenes del juego</string>
     <string name="pictures_left">El juego está listo, pero aún no se han redibujado todas sus imágenes.</string>
-    <string name="pictures_info">La app redibuja las imágenes del juego con más nitidez para pantallas grandes y de alta resolución. En dispositivos más lentos puede tardar una hora o más, así que también puedes dejarlo durante la noche.\n\nPuedes jugar en cualquier momento: las imágenes que falten se verán como en la Wii. Lo que ya está hecho se conserva y la app te propondrá seguir la próxima vez que la abras.</string>
+    <string name="pictures_info">La app redibuja las imágenes del juego con más nitidez para pantallas grandes y de alta resolución. En dispositivos más lentos puede tardar una hora o más, así que también puedes dejarlo durante la noche.\n\nSigue mientras usas otras apps o con la pantalla apagada. Todas las imágenes juntas ocupan unos 2 GB; se detiene antes de llenar el almacenamiento.\n\nPuedes jugar en cualquier momento: las imágenes que falten se verán como en la Wii. Lo que ya está hecho se conserva y la app te propondrá seguir la próxima vez que la abras.</string>
+    <string name="pictures_failed">No se han podido redibujar todas las imágenes del juego: %1$s\n\nPuedes jugar igualmente; las que faltan se ven como en la Wii.</string>
+    <string name="pictures_ready">Las imágenes del juego ya están redibujadas. ¡Que te diviertas!</string>
     <string name="pictures_play">Jugar ahora</string>
     <string name="pictures_go_on">Redibujar imágenes</string>
     <string name="compile_stop_title">¿Detener la preparación del código del juego?</string>

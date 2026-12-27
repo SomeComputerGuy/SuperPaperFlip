@@ -55,8 +55,8 @@ public:
     // all that can be redrawn of this version of the game is; the versions share the file, as most of theirs are the same
     bool finish(const std::string& version);
     bool finished(const std::string& version) const;
-    // this graphics chip with this driver can't do it
-    bool give_up(const std::string& chip);
+    // This graphics chip with this driver could not redraw a single one. After the second time it is not asked again.
+    bool failed(const std::string& chip);
     bool gave_up(const std::string& chip) const;
     bool gave_up() const { return !unable_.empty(); }
 
@@ -71,7 +71,8 @@ private:
     Packing packing_{};
     std::map<uint64_t, Entry> entries_;
     std::map<uint64_t, int> begun_;
-    std::set<uint64_t> finished_, unable_;
+    std::set<uint64_t> finished_;
+    std::map<uint64_t, int> unable_;
 };
 
 // Reads drawings one after the other in a thread of its own.

@@ -93,7 +93,7 @@ set(REDRAW_LICENSES
 
 function(redraws_alone target)
   add_executable(${target} EXCLUDE_FROM_ALL runtime/tools/${target}.cpp ${REDRAW_SOURCES} runtime/src/art/picture.cpp runtime/src/gx/texture_decode.cpp
-                 runtime/src/disc/partition.cpp runtime/src/disc/crypto.cpp runtime/src/sha256.cpp runtime/src/recomp/program.cpp runtime/src/recomp/wii_program.cpp runtime/src/core.cpp runtime/src/crash_info.cpp)
+                 runtime/src/disc/partition.cpp runtime/src/disc/folder.cpp runtime/src/disc/crypto.cpp runtime/src/sha256.cpp runtime/src/recomp/program.cpp runtime/src/recomp/wii_program.cpp runtime/src/core.cpp runtime/src/crash_info.cpp)
   target_include_directories(${target} PRIVATE runtime/include runtime/src ${stb_truetype_SOURCE_DIR})
   target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter)
   target_link_libraries(${target} PRIVATE redraw_parts zstd_dec ${CMAKE_DL_LIBS})

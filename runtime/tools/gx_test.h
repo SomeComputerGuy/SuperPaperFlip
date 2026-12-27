@@ -54,3 +54,4 @@ void test_layers();
 void test_texture_formats();
 void test_texture_names();
 void test_texture_cache();
+void test_empty_cells();

@@ -272,6 +272,8 @@ int Stage::ask(ui::Dialog dialog) {
     return result;
 }
 
+constexpr Uint64 kMusicMs = 10 * 60 * 1000;  // so long it plays while the rest is made
+
 Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     using ui::Button;
     std::atomic<bool> finished{false};
@@ -284,12 +286,19 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     page.info = job.info;
     page.buttons = {{ui::text("opt_cancel"), Button::Red}};
     disc_ = job.disc;
+    Uint64 rest_since = 0;
     while (!finished) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
         if (job.optional() && page.status != job.rest && !page.stopping) {
             page.status = job.rest, page.info = job.rest_info;
+            rest_since = SDL_GetTicks();
+            SDL_EnableScreenSaver();  // it may take the night
             page.buttons = {{job.rest_button, Button::Main}};
             if (dialog_ && !told_) dialog_.reset();
+        }
+        if (rest_since && disc_ && SDL_GetTicks() - rest_since > kMusicMs) {
+            disc_ = nullptr;
+            menu_audio::setup_music(nullptr);
         }
         page.done = job.progress();
         page.detail = ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
@@ -319,6 +328,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         }
     }
     pthread_join(thread, nullptr);
+    SDL_DisableScreenSaver();
     disc_ = nullptr;
     menu_audio::setup_music(nullptr);
     dialog_.reset();

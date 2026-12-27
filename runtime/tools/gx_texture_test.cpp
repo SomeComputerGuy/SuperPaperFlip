@@ -6,6 +6,7 @@
 #include <random>
 #include <string>
 
+#include "gx/empty_cells.h"
 #include "gx/hash.h"
 #include "gx/texture_cache.h"
 #include "gx_test.h"
@@ -287,4 +288,20 @@ void test_texture_cache() {
     bad("palette");
     s.set(TextureFormat::I8, 8, 4, 0);
     CHECK(!c.cache.load_palette(0x20000 - 32, 2 << 10) && c.cache.load_palette(0x20000 - 32, 1 << 10) && c.cache.load_palette(0x20000, 0));
+}
+
+void test_empty_cells() {
+    std::mt19937 random(5);
+    for (const auto& [w, h] : {std::pair{64u, 64u}, {100u, 64u}, {128u, 200u}, {512u, 512u}})
+        for (int n = 0; n < 40; ++n) {
+            Texels small(size_t(w) * h);
+            for (int dots = n / 2; dots > 0; --dots) small[random() % small.size()] = 0xFF000000;
+            if (n == 39) std::fill(small.begin(), small.end(), 0xFF000000);
+            Texels wide = small;  // each drawn texel with the eight around it, across the edges, too
+            for (uint32_t y = 0; y < h; ++y)
+                for (uint32_t x = 0; x < w; ++x)
+                    for (uint32_t i = 0; i < 9 && small[size_t(y) * w + x]; ++i) wide[size_t((y + h + i / 3 - 1) % h) * w + (x + w + i % 3 - 1) % w] = 0xFF000000;
+            const auto a = gx::EmptyCells::of(small.data(), w, h, true), b = gx::EmptyCells::of(wide.data(), w, h);
+            CHECK(a.width == b.width && a.height == b.height && std::equal(a.empty, a.empty + gx::EmptyCells::kRows, b.empty));
+        }
 }

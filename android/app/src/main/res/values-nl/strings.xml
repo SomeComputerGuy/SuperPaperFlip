@@ -16,7 +16,9 @@
     <string name="pictures_running">De beelden van het spel worden opnieuw getekend...</string>
     <string name="work_pictures">De beelden van het spel worden opnieuw getekend</string>
     <string name="pictures_left">Het spel is klaar, maar nog niet alle beelden zijn opnieuw getekend.</string>
-    <string name="pictures_info">De app tekent de beelden van het spel scherper voor grote schermen en hoge resoluties. Op tragere apparaten kan dat een uur of langer duren, dus je kunt het ook \'s nachts laten lopen.\n\nJe kunt altijd spelen: beelden die nog niet opnieuw zijn getekend, zien eruit als op de Wii. Wat klaar is, blijft bewaard, en de volgende keer biedt de app aan om verder te gaan.</string>
+    <string name="pictures_info">De app tekent de beelden van het spel scherper voor grote schermen en hoge resoluties. Op tragere apparaten kan dat een uur of langer duren, dus je kunt het ook \'s nachts laten lopen.\n\nHet gaat door terwijl je andere apps gebruikt of als het scherm uit is. Alle beelden samen nemen ongeveer 2 GB in; de app stopt voordat de opslag vol is.\n\nJe kunt altijd spelen: beelden die nog niet opnieuw zijn getekend, zien eruit als op de Wii. Wat klaar is, blijft bewaard, en de volgende keer biedt de app aan om verder te gaan.</string>
+    <string name="pictures_failed">Niet alle beelden van het spel konden opnieuw worden getekend: %1$s\n\nJe kunt toch spelen; de ontbrekende zien eruit als op de Wii.</string>
+    <string name="pictures_ready">De beelden van het spel zijn opnieuw getekend. Veel plezier!</string>
     <string name="pictures_play">Nu spelen</string>
     <string name="pictures_go_on">Beelden tekenen</string>
     <string name="compile_stop_title">Spelcode voorbereiden stoppen?</string>

@@ -40,12 +40,14 @@ std::string run(const game::Game& game) {
             LOG("[setup] %s", error.c_str());
             return recomp::g_compile_cancel ? "cancelled" : error;
         }
-    g_draws = true;
+    if (cancelled()) return "cancelled";
     if (!redraw::complete(config::pictures_file(), game.version())) {
+        g_draws = true;
         // some of the memory that is free, as much of it is the system's to use
         const redraw::Limits limits{std::clamp<uint64_t>(recomp::available_memory_bytes() / 4, 160 << 20, 800 << 20), std::clamp(std::thread::hardware_concurrency(), 2u, 9u) - 1};
         const std::string error = redraw::make_pictures(*game.disc(), config::pictures_file(), game.version(), limits, g_pictures, [] { return recomp::g_compile_cancel.load(); });
         if (!error.empty()) LOG("[setup] the pictures: %s", error.c_str());
+        if (!cancelled()) return error;
     }
     return "";
 }

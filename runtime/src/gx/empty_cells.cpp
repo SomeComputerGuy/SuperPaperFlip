@@ -91,10 +91,20 @@ uint32_t cells_of(double from, double to, uint32_t size, uint32_t count, uint32_
 
 }  // namespace
 
-EmptyCells EmptyCells::of(const uint32_t* texels, uint32_t width, uint32_t height) {
+EmptyCells EmptyCells::of(const uint32_t* texels, uint32_t width, uint32_t height, bool around) {
     EmptyCells r;
     if (width < 64 || height < 64) return r;
     const uint32_t cell_width = (width + kColumns - 1) / kColumns, cell_height = (height + kRows - 1) / kRows;
+    auto drawn = [&](uint32_t x, uint32_t y) { return texels[size_t(y) * width + x] >> 24; };
+    // the texels beside a cell; at the texture's edges those of the other side, as it may repeat
+    auto drawn_beside = [&](uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1) {
+        const uint32_t left = (x0 + width - 1) % width, right = x1 % width, above = (y0 + height - 1) % height, below = y1 % height;
+        for (uint32_t x = x0; x < x1; ++x)
+            if (drawn(x, above) || drawn(x, below)) return true;
+        for (uint32_t y = y0; y < y1; ++y)
+            if (drawn(left, y) || drawn(right, y)) return true;
+        return drawn(left, above) || drawn(right, above) || drawn(left, below) || drawn(right, below);
+    };
     uint32_t any = 0;
     for (uint32_t row = 0; row * cell_height < height; ++row) {
         const uint32_t end = std::min((row + 1) * cell_height, height);
@@ -103,7 +113,7 @@ EmptyCells EmptyCells::of(const uint32_t* texels, uint32_t width, uint32_t heigh
             uint32_t alpha = 0;
             for (uint32_t y = row * cell_height; y < end && !(alpha >> 24); ++y)
                 for (uint32_t x = 0; x < count; ++x) alpha |= texels[size_t(y) * width + from + x];
-            if (!(alpha >> 24)) r.empty[row] |= 1u << column;
+            if (!(alpha >> 24) && !(around && drawn_beside(from, row * cell_height, from + count, end))) r.empty[row] |= 1u << column;
         }
         any |= r.empty[row];
     }

@@ -18,7 +18,8 @@ struct EmptyCells {
     uint32_t empty[kRows]{};           // a bit for each column
 
     // texels as in Frame::texels; stays unknown if nothing is empty or it is too small to matter
-    static EmptyCells of(const uint32_t* texels, uint32_t width, uint32_t height);
+    // `around`: a cell with a drawn texel beside it isn't empty either
+    static EmptyCells of(const uint32_t* texels, uint32_t width, uint32_t height, bool around = false);
 };
 
 struct ScreenPart {

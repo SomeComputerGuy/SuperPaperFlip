@@ -11,11 +11,14 @@ namespace redraw {
 // Whether `path` has all that this device can redraw of the game's version `version` with the storage it has.
 bool complete(const std::string& path, const std::string& version);
 
+constexpr uint64_t kReserve = 600ull << 20;  // of the storage: for the game's code, saves, updates of the app and the system itself
+
 struct Limits {
     uint64_t memory;  // bytes, for all pictures in work
     unsigned jobs;    // threads beside the one that feeds the graphics chip
+    uint64_t reserve = kReserve;  // bytes of the storage that stay free
 };
-// Adds those that are missing; takes minutes, on slow devices much longer. "" (also if the storage gets short) or why not.
+// Adds those that are missing; takes minutes, on slow devices much longer. "" or why some are still missing.
 // `progress`: of 10000. What is there when it is stopped stays.
 std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel);
 

@@ -72,7 +72,7 @@ void Pictures::note(Record kind, uint64_t name) {
             break;
         case Record::Picture: begun_.erase(name); break;
         case Record::Finished: finished_.insert(name); break;
-        case Record::Unable: unable_.insert(name); break;
+        case Record::Unable: unable_[name]++; break;
     }
 }
 
@@ -141,8 +141,11 @@ int Pictures::deaths(uint64_t texture) const {
 }
 bool Pictures::finish(const std::string& version) { return write(Record::Finished, name_of(version)); }
 bool Pictures::finished(const std::string& version) const { return finished_.contains(name_of(version)); }
-bool Pictures::give_up(const std::string& chip) { return write(Record::Unable, name_of(chip)); }
-bool Pictures::gave_up(const std::string& chip) const { return unable_.contains(name_of(chip)); }
+bool Pictures::failed(const std::string& chip) { return write(Record::Unable, name_of(chip)); }
+bool Pictures::gave_up(const std::string& chip) const {
+    const auto u = unable_.find(name_of(chip));
+    return u != unable_.end() && u->second > 1;
+}
 
 Reader::Reader(std::shared_ptr<const Pictures> pictures) : pictures_(std::move(pictures)), thread_([this] { work(); }) {}
 
