@@ -39,6 +39,7 @@ bool lies_on_ground(uint64_t texture) {
 }
 
 Fine too_fine_for_shapes(uint64_t texture) {
+    if (texture == 0xCDBA224115D77ECC || texture == 0xCC29AA3AFCD23EFE) return Fine::Other;  // wicon.tpl 330, a mask with a light on it, and 278, noodles
     // wicon.tpl 167 to 190: two sets of the counters' numbers, x and /
     static constexpr std::array<uint64_t, 24> all = {
         0xCE6A73A6A626F26A, 0x1D2F3E08AC1F2257, 0x7CA26F0E7555FCFB, 0xE9EB5BEA5D55F2AE, 0x03DACFFDAC7327A3, 0x6A36ACCFB22ACA72,

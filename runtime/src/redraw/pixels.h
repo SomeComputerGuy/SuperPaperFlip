@@ -26,8 +26,8 @@ void touch_up(uint64_t texture, Drawing& d);
 std::vector<Color> cleaned(const Drawing& d, bool on_ground = false);
 bool lies_on_ground(uint64_t texture);
 
-// small numbers and signs in two colours, whose parts are as fine as the texels: the network's picture keeps their holes, shapes don't
-enum class Fine { No, Sign, Number };
+// drawings whose parts are as fine as the texels: the network's picture keeps them, shapes don't. Signs and numbers have two colours
+enum class Fine { No, Sign, Number, Other };
 Fine too_fine_for_shapes(uint64_t texture);
 // Such a picture, light with a dark border: `large` gets nothing between the two colours but at the edge itself.
 // `even_border`: returns the edge of the whole as outline() does, following the light one as far away as on the disc; otherwise nothing.
