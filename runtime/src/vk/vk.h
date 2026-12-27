@@ -52,13 +52,13 @@ struct Image {
     Use writtenAs = Use::NONE;
     bool cube = false;  // created cube compatible
     std::vector<VkImageView> attachViews;  // per layer, for rendering
+    VkImageView view = VK_NULL_HANDLE;     // of all of it, for shaders (whole_view)
     VkImageUsageFlags usage = 0;
 };
 
 struct Screen {
-    Image img;                          // the last finished picture (show)
-    VkImageView view = VK_NULL_HANDLE;  // for presentation
-    VkImage viewed = VK_NULL_HANDLE;
+    Image img;  // the last finished picture (show)
+    VkRect2D part{};  // what is shown of it
     std::atomic<bool> srgb{false};      // linear values: presentation applies the encoding
 };
 
@@ -128,7 +128,9 @@ void retire_image(const Image& old);  // destroyed once the GPU is done with it
 
 // The seam for the graphics layer: it hands over the frame's finished picture (and, if the game has
 // one, the picture for a second screen), then ends the frame with swap (vk_window.h).
-void show(Image& picture, bool second, bool srgb, const VkRect2D* part = nullptr);  // `part` of it, else all
+void show(Image& picture, bool second, bool srgb, const VkRect2D* part = nullptr);  // a copy of `part` of it, else all
+// Without a copy: the main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.
+void show_own(Image& picture, bool srgb, const VkRect2D& part);
 
 void prof_cmd_begin();
 void prof_cmd_end();
@@ -157,6 +159,7 @@ bool create_image(Image& img, VkImageType type, VkImageViewType viewType, VkForm
                   uint32_t depth, uint32_t layers, uint32_t mips, VkImageUsageFlags usage, bool cube, bool isDepth, bool stencil,
                   bool dedicated = false);
 VkImageView attachment_view(Image& img, uint32_t layer);
+VkImageView whole_view(Image& img);  // lives as long as the picture
 VkImageView make_view(Image& img, VkImageViewType type, uint32_t baseLayer, uint32_t layers, VkComponentMapping sw,
                       VkImageAspectFlags aspect);
 

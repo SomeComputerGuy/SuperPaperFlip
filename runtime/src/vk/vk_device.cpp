@@ -783,6 +783,11 @@ VkImageView make_view(Image& img, VkImageViewType type, uint32_t baseLayer, uint
     return v;
 }
 
+VkImageView whole_view(Image& img) {
+    if (!img.view) img.view = make_view(img, img.viewType, 0, img.mips, {}, img.aspect);
+    return img.view;
+}
+
 VkImageView attachment_view(Image& img, uint32_t layer) {
     if (layer >= img.attachViews.size()) return VK_NULL_HANDLE;
     VkImageView& v = img.attachViews[layer];
@@ -1417,7 +1422,7 @@ void create_present_objects() {
     dl.bindingCount = 1;
     dl.pBindings = &b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g_present_dsl));
-    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48};
+    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 64};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1;
     pl.pSetLayouts = &g_present_dsl;
@@ -1816,7 +1821,7 @@ bool trim_covers(const std::vector<TrimRect>& opaque, const TrimRect& region) {
 }
 TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode, bool outer) {
     float pc[4];
-    fit(r, (float)scr.img.width / scr.img.height, pc, ext, mode);
+    fit(r, (float)scr.part.extent.width / scr.part.extent.height, pc, ext, mode);
     TrimRect scissor{0, 0, (int)ext.width, (int)ext.height};
     if (mode == 2 && r.w > 0 && r.h > 0) {
         int32_t x0 = std::max(0, (int32_t)r.x), y0 = std::max(0, (int32_t)r.y);
@@ -1832,8 +1837,8 @@ constexpr float kUpscaleSharpness = 0.5f;
 
 void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, int turn = 0) {
     if (!scr.img.image) return;
-    float pc[12] = {};
-    fit(r, (float)scr.img.width / scr.img.height, pc, ext, mode);
+    float pc[16] = {};
+    fit(r, (float)scr.part.extent.width / scr.part.extent.height, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
         if (r.w > 0 && r.h > 0) {
@@ -1848,13 +1853,10 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     pc[5] = kUpscaleSharpness;
     constexpr float kTurn[4] = {1, 0, -1, 0};
     pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
+    pc[12] = (float)scr.part.offset.x, pc[13] = (float)scr.part.offset.y;
+    pc[14] = (float)scr.part.extent.width, pc[15] = (float)scr.part.extent.height;
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
-    if (scr.viewed != scr.img.image) {
-        if (scr.view) on_complete([old = scr.view] { vkDestroyImageView(R.device, old, nullptr); });
-        scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        scr.viewed = scr.img.image;
-    }
-    VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorImageInfo ii{R.linearClamp, whole_view(scr.img), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     w.dstSet = set;
     w.descriptorCount = 1;
@@ -2293,7 +2295,7 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (VkPipeline pipe = noClear ? g_sc.pipelineNoClear : g_sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[12] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1};  // the whole window; already display encoded
+    float pc[16] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
@@ -2919,6 +2921,7 @@ void retire_image(const Image& old) {
     on_complete([old] {
         for (VkImageView v : old.attachViews)
             if (v) vkDestroyImageView(R.device, v, nullptr);
+        if (old.view) vkDestroyImageView(R.device, old.view, nullptr);
         vmaDestroyImage(R.vma, old.image, old.alloc);
     });
 }
@@ -2935,10 +2938,10 @@ void show(Image& from, bool second, bool srgb, const VkRect2D* part) {
     if (!scr.img.image || scr.img.width != r.extent.width || scr.img.height != r.extent.height || scr.img.format != from.format) {
         if (scr.img.image) retire_image(scr.img);
         scr.img = Image{};
-        scr.viewed = VK_NULL_HANDLE;
         constexpr VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, from.format, r.extent.width, r.extent.height, 1, 1, 1, usage, false, false, false)) return;
     }
+    scr.part = {{0, 0}, r.extent};
     prepare(from, Use::COPY_SRC);
     prepare(scr.img, Use::COPY_DST);
     VkImageCopy c{};
@@ -2947,6 +2950,13 @@ void show(Image& from, bool second, bool srgb, const VkRect2D* part) {
     c.extent = {r.extent.width, r.extent.height, 1};
     vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+}
+
+void show_own(Image& from, bool srgb, const VkRect2D& part) {
+    if (!from.image) return;
+    R.tv.srgb = srgb;
+    R.tv.part = part;
+    std::swap(R.tv.img, from);
 }
 
 // ---------------------------------------------------------------- debug image dumps (PNG)
@@ -3131,7 +3141,7 @@ static std::set<uint64_t> g_dump_frames = [] {
 static void dump_tv(uint64_t frame) {
     char name[64];
     snprintf(name, sizeof name, "frame_%llu.png", (unsigned long long)frame);
-    dump_texture(R.tv.img, name, true, R.tv.srgb);
+    dump_texture(R.tv.img, name, true, R.tv.srgb, &R.tv.part);
     if (R.drc.img.image) {
         snprintf(name, sizeof name, "frame_%llu_second.png", (unsigned long long)frame);
         dump_texture(R.drc.img, name, true, R.drc.srgb);
@@ -3258,7 +3268,7 @@ static void service_tv_dumps() {
     std::lock_guard<std::mutex> lk(g_tv_dump_mu);
     for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end();)
         if (it->first <= R.frame && R.tv.img.image) {
-            dump_texture(R.tv.img, it->second.c_str(), true, R.tv.srgb);
+            dump_texture(R.tv.img, it->second.c_str(), true, R.tv.srgb, &R.tv.part);
             it = g_tv_dumps.erase(it);
         } else {
             ++it;

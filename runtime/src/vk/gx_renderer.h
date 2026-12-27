@@ -44,6 +44,7 @@ public:
         Image& image;
         VkRect2D part;
     };
+    void show();  // that picture, on the main screen; without a copy if it is the picture memory: that goes on in another image
     Picture picture() { return {shown_memory_ ? color_ : picture_, shown_}; }
 
     // The bytes that the last copy to the texture `number` (gx::Copy::texture) has in the game's memory: rows of
@@ -79,6 +80,10 @@ private:
     struct Rect {
         int x0, y0, x1, y1;  // pixels of the game, x1 and y1 behind the last one
         bool empty() const { return x0 >= x1 || y0 >= y1; }
+        Rect with(const Rect& r) const {
+            if (empty() || r.empty()) return empty() ? r : *this;
+            return {std::min(x0, r.x0), std::min(y0, r.y0), std::max(x1, r.x1), std::max(y1, r.y1)};
+        }
         bool contains(const Rect& r) const { return r.empty() || (r.x0 >= x0 && r.y0 >= y0 && r.x1 <= x1 && r.y1 <= y1); }
     };
     // A copy clears the memory afterwards. It is done when the next draws begin, for free if it covers them all.
@@ -113,12 +118,18 @@ private:
     void copy_to_texture(const gx::Copy& copy);
     Rect scissor(const gx::View& view) const;
     VkRect2D scaled(const Rect& r) const;
+    void make_color();
     VkSampler sampler(uint32_t mode);
 
     Options options_;
     Image color_, depth_, picture_;
-    VkImageView color_view_ = VK_NULL_HANDLE, depth_view_ = VK_NULL_HANDLE;  // for the shaders of the copies
-    VkFramebuffer framebuffer_ = VK_NULL_HANDLE, picture_framebuffer_ = VK_NULL_HANDLE;
+    struct Framebuffer {
+        VkImage color;
+        VkFramebuffer framebuffer;
+    };
+    std::vector<Framebuffer> framebuffers_;  // of the one or two images that color_ is in turn (show)
+    Rect changed_{};                         // what may have changed in them since they were made
+    VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE;
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept
     VkRenderPass copy_pass_ = VK_NULL_HANDLE;
     bool shown_memory_ = false;

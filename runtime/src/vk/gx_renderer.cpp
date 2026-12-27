@@ -310,6 +310,7 @@ GxRenderer::~GxRenderer() {
     wait_idle();
     auto drop = [](Image& image) {
         for (VkImageView v : image.attachViews) vkDestroyImageView(R.device, v, nullptr);
+        vkDestroyImageView(R.device, image.view, nullptr);
         if (image.image) vmaDestroyImage(R.vma, image.image, image.alloc);
     };
     textures_.push_back(white_);
@@ -326,9 +327,7 @@ GxRenderer::~GxRenderer() {
     drop(color_);
     drop(depth_);
     drop(picture_);
-    vkDestroyImageView(R.device, color_view_, nullptr);
-    vkDestroyImageView(R.device, depth_view_, nullptr);
-    vkDestroyFramebuffer(R.device, framebuffer_, nullptr);
+    for (const Framebuffer& f : framebuffers_) vkDestroyFramebuffer(R.device, f.framebuffer, nullptr);
     vkDestroyFramebuffer(R.device, picture_framebuffer_, nullptr);
     if (vertices_) vmaDestroyBuffer(R.vma, vertices_, vertices_memory_);
     pipelines_.reset();
@@ -704,36 +703,80 @@ void GxRenderer::resize(const Options& o) {
     options_ = o;
     if (same) return;
     end_pass();
-    retire_framebuffer(framebuffer_);
-    on_complete([a = color_view_, b = depth_view_] {
-        vkDestroyImageView(R.device, a, nullptr);
-        vkDestroyImageView(R.device, b, nullptr);
-    });
+    for (Framebuffer& f : framebuffers_) retire_framebuffer(f.framebuffer);
+    framebuffers_.clear();
+    changed_ = {};
     for (Image* i : {&color_, &depth_}) {
         if (i->image) retire_image(*i);
         *i = {};
     }
     const VkRect2D size = scaled({0, 0, kWidth, kHeight});
-    make_image(color_, kColor, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     make_image(depth_, depth_picture().format, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
-    color_view_ = view_of(color_);
-    depth_view_ = view_of(depth_);
-    framebuffer_ = make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.extent.width, size.extent.height);
+    make_color();
     // what was there is lost; the game's display copies clear it anyway
-    clear_.color = clear_.alpha = clear_.depth = true;
+    clear_ = {};
+    clear_.depth = true;
     clear_.rect = {0, 0, kWidth, kHeight};
-    clear_.value = {{0, 0, 0, 1}};
     clear_.depth_value = depth_picture().at(kFarthest);
 }
 
+// a black picture memory for depth_
+void GxRenderer::make_color() {
+    const VkRect2D size = scaled({0, 0, kWidth, kHeight});
+    make_image(color_, kColor, size.extent.width, size.extent.height, 1,
+               VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.extent.width, size.extent.height)});
+    prepare(color_, Use::COPY_DST);
+    const VkClearColorValue black{{0, 0, 0, 1}};
+    const VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCmdClearColorImage(command_buffer(), color_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
+}
+
+void GxRenderer::show() {
+    if (!shown_memory_) return gfx::show(picture_, false, false, &shown_);
+    if (!color_.image) return;
+    end_pass();
+    const VkImage shown = color_.image;
+    show_own(color_, false, shown_);
+    if (std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) == framebuffers_.end()) {  // not one of ours: at first, and after another size
+        if (color_.image) retire_image(color_);
+        color_ = {};
+        std::erase_if(framebuffers_, [&](Framebuffer& f) {
+            if (f.color == shown) return false;
+            retire_framebuffer(f.framebuffer);
+            return true;
+        });
+        make_color();
+    }
+    // what the next draws do not clear goes on as it was
+    const Rect clears = clear_.color && clear_.alpha ? clear_.rect : Rect{};
+    if (clears.contains(changed_)) return;
+    std::vector<VkImageCopy> parts;
+    for (const Rect& r : {Rect{0, 0, kWidth, clears.y0}, Rect{0, clears.y1, kWidth, kHeight}, Rect{0, clears.y0, clears.x0, clears.y1}, Rect{clears.x1, clears.y0, kWidth, clears.y1}}) {
+        const VkRect2D at = scaled(r);
+        if (!at.extent.width || !at.extent.height) continue;
+        VkImageCopy c{};
+        c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        c.srcOffset = c.dstOffset = {at.offset.x, at.offset.y, 0};
+        c.extent = {at.extent.width, at.extent.height, 1};
+        parts.push_back(c);
+    }
+    if (parts.empty()) return;
+    prepare(R.tv.img, Use::COPY_SRC);
+    prepare(color_, Use::COPY_DST);
+    vkCmdCopyImage(command_buffer(), R.tv.img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, color_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(parts.size()), parts.data());
+}
+
 void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
+    changed_ = changed_.with(touched);
+    if (clear_.color || clear_.alpha) changed_ = changed_.with(clear_.rect);
     prepare(color_, Use::COLOR);
     prepare(depth_, Use::DEPTH);
     const bool color = clear_.color && clear_.alpha, half = clear_.color != clear_.alpha, free = clear_.rect.contains(touched) && !clear_.rect.empty() && (color || clear_.depth);
     VkRenderPassBeginInfo i{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     const Rect area = free ? clear_.rect : Rect{0, 0, kWidth, kHeight};
     i.renderPass = passes_[free && color][free && clear_.depth][!(next.depth && next.rect.contains(area))];
-    i.framebuffer = framebuffer_;
+    i.framebuffer = std::ranges::find(framebuffers_, color_.image, &Framebuffer::color)->framebuffer;
     i.renderArea = scaled(area);
     VkClearValue values[2];
     values[0].color = clear_.value;
@@ -854,7 +897,7 @@ void GxRenderer::copy_picture(const gx::CopyShape& s, const gx::Copy& c, uint32_
     if (!k.row_step) k.weights[1] += k.weights[0] + k.weights[2];
 
     const VkDescriptorSet set = alloc_descriptor_set(copy_set_layout_);
-    const VkDescriptorImageInfo image{sampler(0), s.depth ? depth_view_ : color_view_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    const VkDescriptorImageInfo image{sampler(0), whole_view(s.depth ? depth_ : color_), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     write.dstSet = set;
     write.descriptorCount = 1;

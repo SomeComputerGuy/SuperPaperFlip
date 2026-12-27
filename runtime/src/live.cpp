@@ -87,9 +87,8 @@ void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
     whole = frame.complete();
     g_renderer->draw(frame, builder.pipelines(), builder.vertex_cache().words(), options);
     if (whole) {
-        const gfx::GxRenderer::Picture p = g_renderer->picture();
         if (g_options.drawn) g_options.drawn(*g_renderer);
-        gfx::show(p.image, false, false, &p.part);
+        g_renderer->show();
         gfx::swap();
         g_drawn = true;
     }

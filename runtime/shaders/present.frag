@@ -1,5 +1,5 @@
 #version 450
-layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; } pc;
+layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; } pc;  // part: what is shown of the picture, in texels: offset, size
 layout(set = 0, binding = 0) uniform sampler2D tex;
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 color;
@@ -7,16 +7,15 @@ layout(location = 0) out vec4 color;
 // Catmull-Rom bicubic in 4 bilinear taps and the 2x2 texels in the middle, sharpened against the
 // bilinear picture and kept within those 2x2 source texels, so edges get crisper without halos.
 // Only where the picture is enlarged.
-vec3 upscale(vec2 uv, float sharp) {
+vec3 upscale(vec2 pos, vec2 first, vec2 last, float sharp) {
     vec2 size = vec2(textureSize(tex, 0));
-    vec2 pos = uv * size;
     vec2 tc = floor(pos - 0.5) + 0.5;
     vec2 f = pos - tc, r = 1.0 - f;
     vec2 w0 = -0.5 * f * r * r;
     vec2 w3 = -0.5 * r * f * f;
     vec2 w12 = 1.0 - w0 - w3;
     vec2 m = f * (0.5 + f * (2.0 - 1.5 * f)) / w12;
-    vec2 t0 = (tc - 1.0) / size, t3 = (tc + 2.0) / size, t12 = (tc + m) / size, mid = (tc + 0.5) / size;
+    vec2 t0 = max(tc - 1.0, first) / size, t3 = min(tc + 2.0, last) / size, t12 = (tc + m) / size, mid = (tc + 0.5) / size;
     vec4 red = textureGather(tex, mid, 0), green = textureGather(tex, mid, 1), blue = textureGather(tex, mid, 2);
     float all = (1.0 + sharp) / (w12.x + w12.y - w12.x * w12.y);
     vec4 k = vec4(vec2(1.0 - m.x, m.x) * m.y, vec2(m.x, 1.0 - m.x) * (1.0 - m.y)) * (w12.x * w12.y * all) -
@@ -29,10 +28,11 @@ vec3 upscale(vec2 uv, float sharp) {
     return clamp(c, low, high);
 }
 void main() {
-    vec2 size = vec2(textureSize(tex, 0));
-    vec2 d = max(fwidth(uv) * size, vec2(1e-4));  // source texels per screen pixel
+    vec2 first = pc.part.xy + 0.5, last = pc.part.xy + pc.part.zw - 0.5;  // the middle of the outermost texels: nothing beside the part is seen
+    vec2 pos = clamp(pc.part.xy + uv * pc.part.zw, first, last);
+    vec2 d = max(fwidth(uv) * pc.part.zw, vec2(1e-4));  // source texels per screen pixel
     bool enlarged = max(d.x, d.y) < 0.95;
-    vec3 c = enlarged && pc.opts.y > 0.0 ? upscale(uv, pc.opts.y) : texture(tex, uv).rgb;
+    vec3 c = enlarged && pc.opts.y > 0.0 ? upscale(pos, first, last, pc.opts.y) : textureLod(tex, pos / vec2(textureSize(tex, 0)), 0.0).rgb;
     c = clamp(c, 0.0, 1.0);
     // opts.x: the scan buffer is sRGB, i.e. the display encodes (the window surface is UNORM)
     if (pc.opts.x > 0.5) c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
