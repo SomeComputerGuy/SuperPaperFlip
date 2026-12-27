@@ -91,8 +91,8 @@ public:
     uint32_t take_number();
     void release(uint32_t number, std::vector<uint32_t>& gone);
     uint32_t owners(uint32_t number) const { return owners_[number]; }
-    // The texture `number` is made of bytes with this hash. When the game puts the same bytes somewhere else and uses
-    // them as a texture, find() answers with this number, which gets one more owner.
+    // The texture `number` is made of bytes with this hash. When the game puts the same bytes somewhere else, in
+    // memory or in texture memory, and uses them as a texture, find() answers with this number, which gets one more owner.
     void add_twin(uint32_t number, TextureFormat format, uint32_t width, uint32_t height, uint64_t content);
     void forget_twin(uint32_t number);
 

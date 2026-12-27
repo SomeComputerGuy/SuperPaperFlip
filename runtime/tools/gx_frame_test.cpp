@@ -877,6 +877,51 @@ void test_copies() {
         CHECK(r.texture() != n && r.f.frame().new_textures.size() == 1);
         CHECK(std::count(r.f.frame().old_textures.begin(), r.f.frame().old_textures.end(), n) == 1);
     }
+    for (const TextureFormat format : {TextureFormat::RGB5A3, TextureFormat::RGB565, TextureFormat::RGBA8}) {
+        // a crowd: small pictures are copied once, then each frame loads them to texture memory and draws from there
+        CopyRun r;
+        const bool wide = format == TextureFormat::RGBA8;  // its texels lie in two places
+        const uint32_t row = wide ? 0x200 : 0x100, bytes = row * 8;
+        const auto load = [&](Stream& s, uint32_t address, uint32_t line) -> Stream& {
+            return s.bp(bp::kPreloadSource, address >> 5).bp(bp::kPreloadSource + 1, line).bp(bp::kPreloadSource + 2, 0x4000 + line).bp(bp::kTexturePreload, (wide ? 3 : 2) << 15 | bytes / 32);
+        };
+        const auto drawn = [&](Stream& s, uint32_t address, uint32_t line) -> Stream& { return textured(s.bp(0x8C, 1 << 21 | line).bp(0x90, 0x4000 + line), address, 32, 32, format); };
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, uint32_t(format), row));
+        const uint32_t first = r.last_copy();
+        r.run(copy(s = {}, 0x3000, 32, 32, uint32_t(format), row).bp(bp::kCopy, 0x4000));
+        const uint32_t second = r.frames.back().copies[1].texture;
+        for (int i = 0; i < 700; ++i) {
+            r.run(load(load(s = {}, 0x1000, 0x100), 0x3000, 0x200));
+            r.run(drawn(s = {}, 0x1000, 0x100));
+            CHECK(r.texture() == first);
+            if (i > 600) {  // one that was not drawn for a long time
+                r.run(drawn(s = {}, 0x3000, 0x200));
+                CHECK(r.texture() == second);
+            }
+            CHECK(r.f.frame().new_textures.empty());
+            r.run(Stream().bp(bp::kCopy, 0x4000));
+        }
+        CHECK(r.written == (std::vector<uint32_t>{first, second}));  // read back once
+        // the game changes the memory: texture memory has the picture until the next load
+        r.write(0x1000, 99);
+        r.run(drawn(s = {}, 0x1000, 0x100));
+        CHECK(r.texture() == first);
+        r.run(drawn(load(s = {}, 0x1000, 0x100), 0x1000, 0x100));
+        CHECK(r.texture() != first && r.f.frame().new_textures.size() == 1);
+        r.run(drawn(s = {}, 0x3000, 0x200));
+        CHECK(r.texture() == second);
+    }
+    {  // copies whose bytes are loaded to texture memory are in use and do not count as old
+        CopyRun r(0x100000);
+        Stream s;
+        for (uint32_t i = 0; i < 3; ++i) r.run(copy(s = {}, 0x40000 * i, 512, 512, 8, 0x800).bp(bp::kCopy, 0x4000));
+        const uint32_t first = r.frames[0].copies[0].texture;
+        for (int i = 0; i < 1000; ++i) r.run(Stream().bp(bp::kPreloadSource, 0).bp(bp::kPreloadSource + 1, 0).bp(bp::kTexturePreload, 1 << 15 | 0x2000).bp(bp::kCopy, 0x4000));
+        for (int i = 0; i < 310; ++i) r.run(copy(s = {}, 0xC0000, 256, 256, 8, 0x400).bp(bp::kCopy, 0x4000));
+        r.run(textured(s = {}, 0, 512, 512, TextureFormat::I8));
+        CHECK(r.texture() == first);
+    }
     {  // two copies that share memory: the later one lies above; one inside a new one is gone
         CopyRun r;
         Stream s;

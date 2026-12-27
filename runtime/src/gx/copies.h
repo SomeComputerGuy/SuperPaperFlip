@@ -60,6 +60,7 @@ public:
     // that needed() finds must be written first.
     uint32_t find(uint32_t address, uint32_t size, TextureFormat format, uint32_t width, uint32_t height, uint32_t levels, std::vector<uint32_t>& gone);
     // Copies with bytes in this range that memory does not have, in the order they were made.
+    // Counts as a use of all copies in the range.
     std::vector<Made> needed(uint32_t address, uint32_t size, std::vector<uint32_t>& gone);
     // The bytes of these copies are in memory now.
     void written(const std::vector<Made>& copies);
