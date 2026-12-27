@@ -1,5 +1,6 @@
 // The redrawing of the game's pictures (runtime/src/redraw), tried out with pictures of its own.
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -10,6 +11,7 @@
 #include "../src/art/picture.h"
 #include "../src/redraw/enlarge.h"
 #include "../src/redraw/make_pictures.h"
+#include "../src/redraw/painted.h"
 #include "../src/redraw/pictures.h"
 #include "../src/runtime.h"
 #include "recomp_table.h"
@@ -360,6 +362,39 @@ void shapes() {
             green += c[1] > c[0] + 40 && c[1] > c[2] + 40;
         }
         check(green * 3 > int(stem.size()) * 2, "a small part in a colour of its own stays");
+    }
+    {
+        // a heart in borders of its own form, with a highlight at the side, as wicon.tpl 60 has it
+        constexpr int kSize = 40, kWide = kSize * kTimes;
+        Drawing d{kSize, kSize, std::vector<uint32_t>(kSize * kSize)};
+        auto heart = [](double x, double y, double size) {
+            x = (x - 19.5) / size, y = (17 - y) / size;
+            return std::pow(x * x + y * y - 1, 3) < x * x * y * y * y;
+        };
+        for (int y = 0; y < kSize; y++)
+            for (int x = 0; x < kSize; x++) {
+                const bool bar = x >= 29 && x < 32 && y >= 11 && y < 22, hole = heart((x - 14.5) * 4 + 19.5, (y - 15) * 4 + 17, 11);
+                if (heart(x, y, 16)) d.texels[size_t(y) * kSize + x] = 0xFF000000 | (bar ? 0xFFFFFF : !heart(x, y, 13.5) ? 0x208888 : !heart(x, y, 10.5) || hole ? 0x3090FF : 0x2020FF);
+            }
+        const std::vector<Color> clean = cleaned(d);
+        std::vector<Color> large(clean.size() * kTimes * kTimes);
+        for (size_t i = 0; i < large.size(); i++) large[i] = enlarged(clean, kSize, kSize, kTimes, int(i % kWide), int(i / kWide));
+        std::vector<uint8_t> edge;
+        int white = 0;
+        if (draw_shapes(d, clean, large, edge))
+            for (size_t i = 0; i < large.size(); i++) white += large[i][1] > 200 && large[i][2] > 200 && i % kWide < 26 * kTimes && d.texels[i / kWide / kTimes * kSize + i % kWide / kTimes] >> 31;
+        check(white < 5, "no colour is drawn where the drawing doesn't have it");
+    }
+    {
+        // the pause menu's button: white, a run of colours in it, a black line on the right and below
+        const Painting* const p = painting_of(0x455F20E1735F7961, 56, 56);
+        check(p && !painting_of(0x455F20E1735F7961, 56, 48) && !painting_of(1, 56, 56), "a picture made of shapes is known by its name and size");
+        if (p) {
+            const std::vector<uint32_t> made = paint(*p);
+            auto at = [&](int x, int y) { return made[size_t(y) * 56 * kTimes + x]; };
+            check(at(4, 4) == 0xFFFFFFFF && at(222, 100) == 0xFF000000 && at(100, 222) == 0xFF000000 && !(at(222, 1) >> 24), "it is painted");
+            check((at(100, 20) >> 8 & 255) < 120 && (at(100, 200) >> 8 & 255) > 220, "with its run of colours");
+        }
     }
     check(shapes(16, 16, 0x2080FF, [](int, int y) { return y % 4 == 0; }).second == 64, "stripes of one texel stay whole");
     check(shapes(32, 32, 0x2080FF, [](int x, int y) { return x % 8 && y % 8; }).second == 28 * 28, "tiles stay boxes");

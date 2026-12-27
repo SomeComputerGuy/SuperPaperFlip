@@ -11,6 +11,7 @@
 #include "../runtime.h"
 #include "emblems.h"
 #include "enlarge.h"
+#include "painted.h"
 #include "pictures.h"
 #include "pixels.h"
 
@@ -109,6 +110,7 @@ struct Job {
     const Emblem* emblem;
     uint64_t bytes;  // of memory, taken from Room
     std::vector<std::vector<uint32_t>> smaller;  // levels, from the disc
+    const Painting* painting = nullptr;          // made of simple shapes: nothing else is needed
 };
 
 // How opaque. The network makes every edge a sharp one, which is right for edges only: a soft shadow or glow is enlarged softly.
@@ -161,7 +163,9 @@ std::vector<uint8_t> opacity(Veil& v) {
     return out;
 }
 
-std::vector<uint8_t> finish(Job& j, Packing packing) {
+// The picture itself, or nothing.
+std::vector<uint32_t> draw(Job& j) {
+    if (j.painting) return paint(*j.painting);
     std::vector<uint8_t> edge;
     if (j.veil) edge = opacity(*j.veil);
     if (j.mask) {
@@ -172,7 +176,7 @@ std::vector<uint8_t> finish(Job& j, Packing packing) {
     if (edge.empty()) edge = outline(j.drawing);
     if (edge.empty()) return {};
     if (j.emblem) put_on(*j.emblem, j.drawing, j.large, edge);
-    int w = (j.drawing.w - 2 * j.beside) * kTimes, h = (j.drawing.h - 2 * j.above) * kTimes;
+    const int w = (j.drawing.w - 2 * j.beside) * kTimes, h = (j.drawing.h - 2 * j.above) * kTimes;
     std::vector<uint32_t> now(size_t(w) * h);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
@@ -181,6 +185,13 @@ std::vector<uint8_t> finish(Job& j, Packing packing) {
             to = uint32_t(edge[from]) << 24;
             for (int c = 0; c < 3; c++) to |= uint32_t(std::clamp(j.large[from][c], 0.0f, 255.0f) + 0.5f) << 8 * c;
         }
+    return now;
+}
+
+std::vector<uint8_t> finish(Job& j, Packing packing) {
+    std::vector<uint32_t> now = draw(j);
+    if (now.empty()) return {};
+    int w = (j.drawing.w - 2 * j.beside) * kTimes, h = (j.drawing.h - 2 * j.above) * kTimes;
     std::vector<uint8_t> out;
     out.reserve(packed_bytes(uint32_t(w), uint32_t(h), kLevels + uint32_t(j.smaller.size())));
     for (uint32_t l = 0; l < kLevels; l++) {
@@ -357,6 +368,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     std::map<uint64_t, size_t> seen;  // with so many smaller levels
     std::vector<uint64_t> failures;  // in a row
     size_t made = 0, left_out = 0;
+    size_t by_chip = 0;  // without those made of simple shapes
     std::vector<std::string> unread;
     double texels = 0;
     for (const std::string& name : names) {
@@ -390,34 +402,37 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 known->second = p.smaller.size();
                 if (const Pictures::Entry* e = pictures->find(p.texture); e && e->smaller >= p.smaller.size()) continue;
                 const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
-                if (soft && !has_edges(p)) continue;
+                const Painting* const painting = painting_of(p.texture, p.w, p.h);
+                if (soft && !painting && !has_edges(p)) continue;
                 // one that the app died of, maybe, is drawn alone; if it does again, it is left out
                 const int deaths = pictures->deaths(p.texture);
                 if (deaths >= kDeaths) {
                     left_out++;
                     continue;
                 }
-                const int beside = p.repeat_s ? kRepeated : 0, above = p.repeat_t ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller)};
+                const int beside = p.repeat_s && !painting ? kRepeated : 0, above = p.repeat_t && !painting ? kRepeated : 0;
+                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), painting};
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
                     fail("can't write their file");
                     break;
                 }
-                if (soft) {
+                if (painting) {
+                    // needs neither the chip nor the network
+                } else if (soft) {
                     j.veil = veil_of(j.drawing);
                     j.mask = is_mask(j.drawing);
                     j.veil->large = enlarger->run(j.veil->clean, j.veil->drawing);
                     for (uint32_t& t : j.drawing.texels)
                         if (t >> 24) t |= 0xFFu << 24;
                 } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
-                if (!j.mask) {
+                if (!painting && !j.mask) {
                     touch_up(j.texture, j.drawing);
                     j.clean = cleaned(j.drawing, lies_on_ground(j.texture));
                     j.large = enlarger->run(j.clean, j.drawing);
                 }
-                if ((!j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
+                if ((!painting && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
                     // The chip can't do it any more, or not this one, which is then left out like one that the app died of.
                     failures.push_back(j.texture);
                     if (failures.size() < kFailures) {
@@ -425,12 +440,15 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                         continue;
                     }
                     for (const uint64_t texture : failures) pictures->give_back(texture);
-                    if (!made) pictures->failed(chip);
+                    if (!by_chip) pictures->failed(chip);
                     fail("the graphics chip failed");
                     break;
                 }
-                failures.clear();
-                if (++made == kSteady) pictures->tried(starts[1].first);
+                made++;
+                if (!painting) {
+                    failures.clear();
+                    if (++by_chip == kSteady) pictures->tried(starts[1].first);
+                }
                 texels += double(p.w) * p.h;
                 queue.put(std::move(j));
             }

@@ -54,42 +54,79 @@ int most_together(std::vector<uint8_t> marked, int w, int h) {
     return int(most);
 }
 
-// `made` seen from as far as the drawing is the drawing: flat places have their colour, and a texel at an edge lies between the
-// colours around it, as the edge may move a little. One texel in `few` may differ, one in `very_few` plainly: faults of the packing. Many
-// that lie together inside of the figure are a part that is missing or wrong; at its rim the line may be a little thinner.
-bool same_picture(const Drawing& d, const std::vector<Color>& colors, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& made, int few, int very_few) {
-    constexpr float kSeen = 7, kPlain = 25, kMissing = 14, kMixed = 19, kExact = 0.1f;
-    constexpr int kRim = 2, kPart = 10;
-    std::vector<Color> small(cleaned.size());
+constexpr float kPlain = 25;
+
+// as large as the drawing
+std::vector<Color> from_afar(const Drawing& d, const std::vector<Color>& made) {
+    std::vector<Color> small(d.texels.size());
     for (size_t i = 0; i < made.size(); i++) {
         const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
         for (int k = 0; k < 3; k++) small[at][k] += made[i][k] / (kTimes * kTimes);
     }
+    return small;
+}
+
+// how far a colour is from all between those in and around a texel
+float off_from(const Color& c, const std::vector<Color>& in, const Drawing& d, int x, int y, int around) {
+    Color low = in[size_t(y) * d.w + x], high = low, nearest;
+    for (int v = std::max(y - around, 0); v <= std::min(y + around, d.h - 1); v++)
+        for (int u = std::max(x - around, 0); u <= std::min(x + around, d.w - 1); u++)
+            for (int k = 0; k < 3; k++) {
+                low[k] = std::min(low[k], in[size_t(v) * d.w + u][k]);
+                high[k] = std::max(high[k], in[size_t(v) * d.w + u][k]);
+            }
+    for (int k = 0; k < 3; k++) nearest[k] = std::clamp(c[k], low[k], high[k]);
+    return difference(nearest, c);
+}
+
+// The largest part inside of the figure, in texels, that is missing in `small` or that the drawing doesn't have. At the figure's rim the
+// line may be a little thinner.
+int wrong_part(const Drawing& d, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& small) {
+    constexpr int kRim = 2;
+    auto inside = [&](int x, int y) {
+        for (int v = std::max(y - kRim, 0); v <= std::min(y + kRim, d.h - 1); v++)
+            for (int u = std::max(x - kRim, 0); u <= std::min(x + kRim, d.w - 1); u++)
+                if (!(d.texels[size_t(v) * d.w + u] >> 31)) return false;
+        return true;
+    };
+    std::vector<uint8_t> missing(cleaned.size()), invented(cleaned.size());
+    for (int y = 0; y < d.h; y++)
+        for (int x = 0; x < d.w; x++) {
+            const size_t i = size_t(y) * d.w + x;
+            missing[i] = off_from(cleaned[i], small, d, x, y, whole[i] ? 0 : 1) > kPlain && inside(x, y);
+            invented[i] = off_from(small[i], cleaned, d, x, y, 1) > kPlain && inside(x, y);
+        }
+    return std::max(most_together(std::move(missing), d.w, d.h), most_together(std::move(invented), d.w, d.h));
+}
+
+// `made` seen from as far as the drawing is the drawing: flat places have their colour, and a texel at an edge lies between the
+// colours around it, as the edge may move a little. One texel in `few` may differ, one in `very_few` plainly: faults of the packing. Many
+// that lie together are a part that is wrong; for that alone `network`, the picture there would be instead, is only better if it isn't
+// plainly farther from the drawing as a whole.
+bool same_picture(const Drawing& d, const std::vector<Color>& colors, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& made, const std::vector<Color>& network, int few, int very_few) {
+    constexpr float kSeen = 7, kMissing = 14, kMixed = 19, kExact = 0.1f;
+    constexpr int kPart = 10;
+    const std::vector<Color> small = from_afar(d, made);
     int all = 0, seen = 0, plain = 0;
-    std::vector<uint8_t> wrong(cleaned.size()), part(cleaned.size());
+    std::vector<uint8_t> wrong(cleaned.size());
     for (int y = 0; y < d.h; y++)
         for (int x = 0; x < d.w; x++) {
             const size_t i = size_t(y) * d.w + x;
             if (!(d.texels[i] >> 31)) continue;
-            Color low = small[i], high = small[i], wanted = cleaned[i];
-            for (int v = std::max(y - 1, 0); v <= std::min(y + 1, d.h - 1) && !whole[i]; v++)
-                for (int u = std::max(x - 1, 0); u <= std::min(x + 1, d.w - 1); u++)
-                    for (int k = 0; k < 3; k++) {
-                        low[k] = std::min(low[k], small[size_t(v) * d.w + u][k]);
-                        high[k] = std::max(high[k], small[size_t(v) * d.w + u][k]);
-                    }
-            for (int k = 0; k < 3; k++) wanted[k] = std::clamp(wanted[k], low[k], high[k]);
-            const float off = difference(wanted, cleaned[i]);
+            const float off = off_from(cleaned[i], small, d, x, y, whole[i] ? 0 : 1);
             all++, seen += off > kSeen, plain += off > kPlain;
-            part[i] = off > kPlain;
-            for (int v = std::max(y - kRim, 0); v <= std::min(y + kRim, d.h - 1) && part[i]; v++)
-                for (int u = std::max(x - kRim, 0); u <= std::min(x + kRim, d.w - 1); u++) part[i] &= d.texels[size_t(v) * d.w + u] >> 31;
             // the packing leaves exact mixtures of two flat colours beside edges, which nobody drew: less is asked of them than of a shade
             wrong[i] = off > kMissing && (off > kMixed || from_mixtures(cleaned[i], colors) > kExact);
             // four alike beside each other are a detail that is missing
             if (x && y && std::ranges::all_of(std::array{i, i - 1, i - d.w, i - d.w - 1}, [&](size_t j) { return wrong[j] && difference(cleaned[j], cleaned[i]) < kSame / 2; })) return false;
         }
-    return seen * few < all && plain * very_few < all && most_together(std::move(part), d.w, d.h) <= kPart;
+    if (seen * few >= all || plain * very_few >= all) return false;
+    if (wrong_part(d, cleaned, whole, small) <= kPart) return true;
+    const std::vector<Color> other = from_afar(d, network);
+    float far = 0, others = 0;
+    for (size_t i = 0; i < small.size(); i++)
+        if (d.texels[i] >> 31) far += difference(small[i], cleaned[i]), others += difference(other[i], cleaned[i]);
+    return others > 1.5f * far;
 }
 
 // Whether the edge has what is drawn in it, and nothing else: only texels beside the edge may differ.
@@ -314,7 +351,7 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     if (!pieces.empty()) {
         std::vector<Color> made(large.size(), colors[size_t(order[0])]);
         for (const Piece& p : pieces) paint(made, p.cover, order[size_t(p.color)]);
-        if (same_picture(d, colors, cleaned, whole, made, 12, 15)) {
+        if (same_picture(d, colors, cleaned, whole, made, large, 12, 15)) {
             large = std::move(made);
             return true;
         }
@@ -326,7 +363,7 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
         if (cover.empty()) return false;
         paint(made, cover, order[size_t(n)]);
     }
-    if (!same_picture(d, colors, cleaned, whole, made, 16, 50)) return false;
+    if (!same_picture(d, colors, cleaned, whole, made, large, 16, 50)) return false;
     large = std::move(made);
     return true;
 }
