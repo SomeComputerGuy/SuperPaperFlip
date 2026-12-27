@@ -37,19 +37,32 @@ final class PageMotion {
         return now - next > period ? now + period : next + period;
     }
 
-    /** Calls `draw` for each picture while it runs. */
-    static final class Pacer implements Choreographer.FrameCallback {
-        private final Runnable draw;
+    /** move() is called for each picture while the view is on a screen: not behind other apps, whose dialogs are not stopped. */
+    abstract static class Pacer extends View implements Choreographer.FrameCallback {
         private long next;
         private boolean runs;
 
-        Pacer(Runnable draw) { this.draw = draw; }
+        Pacer(Context c) { super(c); }
 
-        void run(boolean on) {
+        abstract void move();
+
+        private void run(boolean on) {
             if (on == runs) return;
             runs = on;
             if (on) Choreographer.getInstance().postFrameCallback(this);
             else Choreographer.getInstance().removeFrameCallback(this);
+        }
+
+        @Override
+        public final void onVisibilityAggregated(boolean visible) {
+            super.onVisibilityAggregated(visible);
+            run(visible);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            run(false);
+            super.onDetachedFromWindow();
         }
 
         @Override
@@ -60,7 +73,7 @@ final class PageMotion {
             if (at < 0) return;
             next = at;
             picture = now;
-            draw.run();
+            move();
         }
     }
 
@@ -94,12 +107,11 @@ final class PageMotion {
     }
 
     /** The game's own picture on a page, above the banner, whose place it takes. It moves the page. */
-    static final class Stage extends View {
+    static final class Stage extends Pacer {
         private static int keptWide, keptTall, keptCard;  // the last page: the next one begins in its shape
         private static List<RectF> keptCorners = new ArrayList<>();
 
         private final View banner;
-        private final Pacer pacer = new Pacer(this::frame);
         private final List<RectF> before = keptCorners;
         private final int beforeWide = keptWide, beforeTall = keptTall, beforeCard = keptCard;
         private boolean shown, drawn;
@@ -116,7 +128,8 @@ final class PageMotion {
         /** How high the card is at least. */
         int leastCard() { return PageScene.there() && getWidth() == beforeWide && getHeight() == beforeTall ? beforeCard : 0; }
 
-        private void frame() {
+        @Override
+        void move() {
             if (!shown && PageScene.there()) begin();
             if (shown) {
                 place();
@@ -161,7 +174,7 @@ final class PageMotion {
         }
 
         private final ViewTreeObserver.OnPreDrawListener first = () -> {
-            if (!drawn) frame();
+            if (!drawn) move();
             return true;
         };
 
@@ -173,15 +186,8 @@ final class PageMotion {
 
         @Override
         protected void onDetachedFromWindow() {
-            pacer.run(false);
             getViewTreeObserver().removeOnPreDrawListener(first);
             super.onDetachedFromWindow();
-        }
-
-        @Override
-        public void onVisibilityAggregated(boolean visible) {
-            super.onVisibilityAggregated(visible);
-            pacer.run(visible);
         }
 
         @Override

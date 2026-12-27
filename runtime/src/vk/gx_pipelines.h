@@ -25,6 +25,15 @@
 
 namespace gfx {
 
+// Our picture of the console's depth, which has 24 whole bits, 0 the nearest. What is equal there is to be equal here.
+struct DepthPicture {
+    VkFormat format;
+    bool turned;  // the nearest is 1, the farthest 0; else the nearest 0
+    float steps() const { return turned ? -16777215.0f : 16777216.0f; }  // whole depths from 0 to 1, negative when turned round
+    float at(float depth) const { return turned ? (16777215.0f - depth) / 16777215.0f : depth / 16777216.0f; }
+};
+const DepthPicture& depth_picture();
+
 struct FixedState {
     VkShaderModule vertex, fragment;
     VkPipelineLayout layout;

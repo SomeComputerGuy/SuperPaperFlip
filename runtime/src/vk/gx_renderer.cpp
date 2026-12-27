@@ -34,24 +34,6 @@ const uint32_t kClearFragment[] = {
 constexpr int kWidth = 640, kHeight = 528;  // of the picture memory
 constexpr VkFormat kColor = VK_FORMAT_R8G8B8A8_UNORM;
 constexpr float kFarthest = 16777215.0f;
-
-// The chip keeps depth in 24 whole bits, and games need that: figures in one row differ by the rounding of their
-// matrices, far less than one step, and the later one covers the earlier one. A finer depth would tell them apart.
-struct DepthPicture {
-    VkFormat format;
-    float start;  // what the farthest depth is in it; the nearest is 1
-    float at(float depth) const { return start + (1 - start) * ((kFarthest - depth) / kFarthest); }
-};
-const DepthPicture& depth_picture() {
-    static const DepthPicture kept = [] {
-        VkFormatProperties p;
-        vkGetPhysicalDeviceFormatProperties(R.pd, VK_FORMAT_X8_D24_UNORM_PACK32, &p);
-        constexpr VkFormatFeatureFlags kBoth = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
-        if ((p.optimalTilingFeatures & kBoth) == kBoth) return DepthPicture{VK_FORMAT_X8_D24_UNORM_PACK32, 0};
-        return DepthPicture{VK_FORMAT_D32_SFLOAT, 0.5f};  // from a half to one a float has even steps, 2^23 of them
-    }();
-    return kept;
-}
 constexpr size_t kTableStep = 64;  // words, the largest step that Vulkan allows for the start of a storage buffer
 
 constexpr uint32_t bits(uint32_t v, unsigned low, unsigned n) { return (v >> low) & ((1u << n) - 1); }
@@ -91,13 +73,13 @@ struct CopyConstants {
     float weights[3], gamma, scale[2];
     int32_t size[2];
 };
-constexpr uint32_t kDisplay = 13, kCopyHalf = 1, kCopyDepth = 2, kCopyAlpha = 4, kCopyLuminance = 8, kCopySixBits = 16, kCopyDepthFromHalf = 32;
+constexpr uint32_t kDisplay = 13, kCopyHalf = 1, kCopyDepth = 2, kCopyAlpha = 4, kCopyLuminance = 8, kCopySixBits = 16, kCopyDepthTurned = 32;
 static_assert(sizeof(CopyConstants) == 64 && offsetof(CopyConstants, weights) == 32 && offsetof(CopyConstants, scale) == 48);
 
 CopyConstants copy_constants(const gx::CopyShape& s, const gx::Copy& c, bool six_bits) {
     CopyConstants k{};
     k.kind = s.kind;
-    k.options = (s.half ? kCopyHalf : 0) | (s.depth ? kCopyDepth | (depth_picture().start != 0 ? kCopyDepthFromHalf : 0) : 0) | (s.alpha ? kCopyAlpha : 0) | (s.luminance ? kCopyLuminance : 0) | (six_bits ? kCopySixBits : 0);
+    k.options = (s.half ? kCopyHalf : 0) | (s.depth ? kCopyDepth | (depth_picture().turned ? kCopyDepthTurned : 0) : 0) | (s.alpha ? kCopyAlpha : 0) | (s.luminance ? kCopyLuminance : 0) | (six_bits ? kCopySixBits : 0);
     // seven weights, two for the row above, three for this one and two for the one below
     uint32_t w[7];
     for (unsigned i = 0; i < 7; ++i) w[i] = i < 4 ? bits(c.filter[0], 6 * i, 6) : bits(c.filter[1], 6 * (i - 4), 6);
@@ -112,7 +94,7 @@ CopyConstants copy_constants(const gx::CopyShape& s, const gx::Copy& c, bool six
 VkImageView view_of(Image& image) { return make_view(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, image.aspect); }
 
 void make_image(Image& image, VkFormat format, uint32_t width, uint32_t height, uint32_t levels, VkImageUsageFlags usage) {
-    if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, format == depth_picture().format, false))
+    if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, format == depth_picture().format, format == VK_FORMAT_D24_UNORM_S8_UINT, false))
         fatal("no memory for a picture of %ux%u", width, height);
 }
 
@@ -646,7 +628,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         c.screen[3] = 1 / options_.scale_y;
         const Port port = port_of(view, options_);
         std::memcpy(c.fit, port.fit, sizeof c.fit);
-        c.frozen_depth[3] = depth_picture().start;
+        c.frozen_depth[3] = depth_picture().steps();
         if (p.flags & gx::Pipeline::kFlatDepth) {
             const std::array<float, 3> plane = last_plane(f, pipelines, cached, n, last_plane_);
             c.frozen_depth[0] = plane[0] / options_.scale_x;

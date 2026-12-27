@@ -2,6 +2,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <cstdio>
 #include <filesystem>
@@ -99,6 +100,7 @@ std::string unpack(int fd, const std::string& dest) {
             written = err.empty() && fwrite(buf, 1, (size_t)n, f) == (size_t)n;
             if (!written) break;
         }
+        if (err.empty() && n == 0 && written) written = fflush(f) == 0 && fsync(fileno(f)) == 0;
         if (fclose(f) != 0) written = false;
         if (!err.empty()) break;
         if (n < 0) {

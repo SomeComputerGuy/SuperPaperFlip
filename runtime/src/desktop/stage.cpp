@@ -17,6 +17,7 @@ extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
 namespace desktop {
 namespace {
 
+constexpr Uint64 kPicture = SDL_NS_PER_SECOND / 60, kSlack = SDL_NS_PER_MS;
 constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3;
 constexpr float kFade = 400;
 constexpr ui::Color kDim = 0x99203448;
@@ -41,7 +42,7 @@ bool Stage::open(const windows::Options& o) {
     }
     if (o.x != SDL_WINDOWPOS_CENTERED) SDL_SetWindowPosition(window_, o.x, o.y);
     if (o.fullscreen) SDL_SetWindowFullscreen(window_, true);
-    vsync_ = SDL_SetRenderVSync(renderer_, 1);
+    SDL_SetRenderVSync(renderer_, 1);
     painter_ = std::make_unique<SdlPainter>(renderer_);
     return true;
 }
@@ -105,6 +106,13 @@ void Stage::draw() {
         SDL_Delay(kFrame);
         painter_->paint(canvas_);
     }
+}
+
+// 60 pictures a second, also on a faster screen and where the driver does not wait for the screen.
+void Stage::rest() {
+    const Uint64 now = SDL_GetTicksNS();
+    if (now + kSlack < next_) SDL_DelayNS(next_ - kSlack - now);
+    next_ = now > next_ + kPicture ? now + kPicture : next_ + kPicture;
 }
 
 int Stage::event(const SDL_Event& e) {
@@ -243,9 +251,8 @@ int Stage::frame(const ui::SetupPage& page) {
     }
     draw();
     if (result != kNothing) return result;
-    if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) {
-        if (!vsync_) SDL_WaitEventTimeout(nullptr, kFrame);  // else the screen has kept the time
-    } else SDL_Delay(100);
+    if (SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) SDL_Delay(100);
+    else rest();
     return kNothing;
 }
 
@@ -313,6 +320,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
 void Stage::show(const ui::SetupPage& page) {
     turn_to(page);
     draw();
+    rest();
 }
 
 bool Stage::pass(const SDL_Event& e) { return !window_ || event(e) != kClosed; }

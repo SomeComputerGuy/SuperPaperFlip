@@ -59,7 +59,8 @@ vec3 view_position(Vertex v) {
     return r;
 }
 // The chip has depth from -w (near) to 0 (far). It is turned round, w near and 0 far, because floats are finest at 0:
-// most of a picture is near the far end, and pictures lie on each other in one plane.
+// most of a picture is near the far end, and pictures lie on each other in one plane. The viewport makes of it what our
+// picture of the depth has (DepthPicture in gx_pipelines.h).
 vec4 clip_position(vec3 p) {
     vec4 a = draw.projection[0], b = draw.projection[1];
     precise vec4 r;

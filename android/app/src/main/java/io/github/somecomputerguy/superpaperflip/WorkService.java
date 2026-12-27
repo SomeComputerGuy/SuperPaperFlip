@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
@@ -21,12 +23,12 @@ import java.util.concurrent.Callable;
 /**
  * Keeps the app running while the player's copy is opened, which takes minutes if it is packed: a foreground service with
  * a notification, so the work continues when the app is in the background. The work itself runs on a thread of
- * {@link Work}; the service only shows it. The game's code is prepared by {@link PrepareService}.
+ * {@link Work}; the service only shows it. The game's code is prepared by {@link PrepareService}, which is in the foreground
+ * from here on as well: Android 12 and newer would refuse it once the copy is open, if the app is in the background by then.
  */
 public final class WorkService extends Service {
     private static final String CHANNEL = "work";
     private static final int ID = 1;
-    static final int PREPARE_ID = 2;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable update = this::update;
 
@@ -65,7 +67,7 @@ public final class WorkService extends Service {
             finished = 0;
             startedAt = SystemClock.elapsedRealtime();
             Context app = ctx.getApplicationContext();
-            if (kind == OPEN) new Handler(Looper.getMainLooper()).postDelayed(() -> { if (running() == kind) show(app); }, SHOW_MS);
+            if (kind == OPEN) new Handler(Looper.getMainLooper()).postDelayed(() -> { if (running() == kind) show(app, WorkService.class); }, SHOW_MS);
             new Thread(() -> {
                 String err;
                 try {
@@ -88,10 +90,19 @@ public final class WorkService extends Service {
             return true;
         }
 
-        private static void show(Context app) {
+        private static boolean opensLong() { return running() == OPEN && SystemClock.elapsedRealtime() - startedAt >= SHOW_MS; }
+
+        /** The app is in front: what Android may have refused in the background is asked for again. */
+        static void showAgain(Context app) {
+            if (opensLong()) show(app, WorkService.class);
+            PrepareService.Job.showAgain();
+        }
+
+        /** Puts `service` in the foreground. */
+        static void show(Context app, Class<? extends Service> service) {
             try {
-                app.startForegroundService(new Intent(app, WorkService.class));
-            } catch (RuntimeException e) {  // e.g. not allowed from the background: the work still runs
+                app.startForegroundService(new Intent(app, service));
+            } catch (RuntimeException e) {  // not allowed from the background: the work still runs, see showAgain()
                 Log.w("superpaperflip", "work notification", e);
             }
         }
@@ -113,20 +124,32 @@ public final class WorkService extends Service {
         }
     }
 
-    static void show(Service s, int id, Notification n) {
+    /** Both services have the same notification: it stays until the last one leaves the foreground. */
+    static void show(Service s, Notification n) {
         NotificationManager nm = s.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, s.getString(R.string.work_channel), NotificationManager.IMPORTANCE_LOW));
-        if (Build.VERSION.SDK_INT >= 34) s.startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else s.startForeground(id, n);
+        if (Build.VERSION.SDK_INT >= 34) s.startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else s.startForeground(ID, n);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        show(this, ID, notification(this, R.string.check_running, "", 0));
+        started = startId;
+        show(this, opening(this));
+        if (!bound) bound = bindService(new Intent(this, PrepareService.class), prepare, BIND_AUTO_CREATE);
+        Work.show(this, PrepareService.class);
         handler.removeCallbacks(update);
         handler.postDelayed(update, 1000);
         return START_NOT_STICKY;
     }
+
+    /** As long as there is one, PrepareService waits for its work. */
+    private final ServiceConnection prepare = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {}
+        @Override public void onServiceDisconnected(ComponentName name) {}
+    };
+    private boolean bound;
+    private int started;
 
     private static boolean taskRemoved;
     private static MainActivity removedActivity;
@@ -140,9 +163,9 @@ public final class WorkService extends Service {
     }
 
     private void update() {
-        if (Work.running() != Work.OPEN) {
+        if (Work.running() != Work.OPEN && !PrepareService.Job.begins()) {
             stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
+            stopSelf(started);
             MainActivity a = MainActivity.instance;
             if (taskRemoved && Work.running() == 0 && Work.finished == 0 && (a == null || a == removedActivity)) Process.killProcess(Process.myPid());
             taskRemoved = false;
@@ -151,6 +174,10 @@ public final class WorkService extends Service {
         }
         handler.postDelayed(update, 1000);
     }
+
+    static void update(Service s, Notification n) { s.getSystemService(NotificationManager.class).notify(ID, n); }
+
+    static Notification opening(Context c) { return notification(c, R.string.check_running, "", 0); }
 
     static int percent(int done) { return Math.min(99, done / 100); }
 
@@ -175,6 +202,7 @@ public final class WorkService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(update);
+        if (bound) unbindService(prepare);
         super.onDestroy();
     }
 

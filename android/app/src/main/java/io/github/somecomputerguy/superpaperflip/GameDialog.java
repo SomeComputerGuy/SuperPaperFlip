@@ -41,14 +41,12 @@ final class GameDialog extends Dialog {
     @Override
     protected void onStart() {
         super.onStart();
-        if (pacer != null) pacer.run(true);
         MainActivity.dialogShown(this);
     }
 
     @Override
     protected void onStop() {
         MainActivity.dialogGone(this);
-        if (pacer != null) pacer.run(false);
         super.onStop();
     }
 
@@ -285,7 +283,9 @@ final class GameDialog extends Dialog {
         if (within == null) {
             PageMotion.Mark mark = new PageMotion.Mark(getContext());
             root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
-            pacer = new PageMotion.Pacer(mark::move);
+            root.addView(new PageMotion.Pacer(getContext()) {
+                @Override void move() { mark.move(); }
+            }, new FrameLayout.LayoutParams(0, 0));
         }
         setContentView(root);
         preselect(body, rows);
@@ -297,7 +297,6 @@ final class GameDialog extends Dialog {
     }
 
     private FrameLayout root;
-    private PageMotion.Pacer pacer;
     private LinearLayout body;
     private final List<View> rows = new ArrayList<>();
 

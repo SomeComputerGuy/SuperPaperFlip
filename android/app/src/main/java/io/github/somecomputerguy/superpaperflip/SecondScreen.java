@@ -157,9 +157,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         }
     }
 
-    private static final class Alive extends View {
+    private static final class Alive extends PageMotion.Pacer {
         private final View still;
-        private final PageMotion.Pacer pacer = new PageMotion.Pacer(this::move);
         private boolean there;
 
         Alive(Context c, View still) {
@@ -167,19 +166,14 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             this.still = still;
         }
 
-        private void move() {
+        @Override
+        void move() {
             if (!there && PageScene.there()) {
                 there = true;
                 setAlpha(0);
                 animate().alpha(1).setDuration(PageMotion.FADE_MS).withEndAction(() -> still.setVisibility(INVISIBLE));
             }
             if (there) invalidate();
-        }
-
-        @Override
-        public void onVisibilityAggregated(boolean visible) {
-            super.onVisibilityAggregated(visible);
-            pacer.run(visible);
         }
 
         @Override
@@ -191,7 +185,6 @@ final class SecondScreen implements DisplayManager.DisplayListener {
 
         @Override
         protected void onDetachedFromWindow() {
-            pacer.run(false);
             super.onDetachedFromWindow();
             PageScene.close(PageScene.SECOND);
         }
