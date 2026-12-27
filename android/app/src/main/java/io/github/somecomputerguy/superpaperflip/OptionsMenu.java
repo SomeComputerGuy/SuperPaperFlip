@@ -110,7 +110,7 @@ final class OptionsMenu extends Dialog {
         float[] page = MenuRules.pageArea(w, h, unit, cut.top, cut.bottom);
         pageArea = new RectF(cut.left + 64 * unit, page[0], w - cut.right - 64 * unit, page[1]);
         tabTop = Math.round(8 * unit);
-        tabH = Math.round(76 * unit);
+        tabH = Math.round(92 * unit);
         s = Math.max(0.75f, Math.min(1f, Math.min(pageArea.width() / dp * 1.25f / 1100f, pageArea.height() / dp * 1.25f / 600f)));
         tsBase = 1 - (1 - s) * 0.6f;
         scaleText();
@@ -353,10 +353,10 @@ final class OptionsMenu extends Dialog {
     }
 
     private void sizeTabs() {
-        float avail = pageArea.width() - (tabs.length - 1) * tabH * 0.12f - infoRoom.getLayoutParams().width, margin = tabH * 0.4f;
+        float avail = pageArea.width() - (tabs.length - 1) * tabH * 0.12f - infoRoom.getLayoutParams().width, margin = tabH * 0.3f;
         float[] w = new float[tabs.length];
         for (int i = 0; i < tabs.length; i++) w[i] = wide(tabs[i].view);
-        float cell = MenuRules.tabCell(w, avail, margin, tabH * 0.42f, CHOSEN_TEXT, CHOSEN_PLATE);
+        float cell = MenuRules.tabCell(w, avail, margin, tabH * 0.46f, CHOSEN_TEXT, CHOSEN_PLATE);
         for (int i = 0; i < tabs.length; i++) {
             boolean on = i == tab;
             TextView v = tabs[i].view;

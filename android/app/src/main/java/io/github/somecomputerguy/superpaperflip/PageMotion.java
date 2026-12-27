@@ -145,7 +145,8 @@ final class PageMotion {
             if (drawn) fade(page);
             shown = true;
             banner.setVisibility(INVISIBLE);
-            Lettering.on(page);  // the first page of a disc begins without it
+            Lettering.on(page);  // the first page of a disc begins without it, and so do the dialogs over it
+            MainActivity.letterDialogs();
         }
 
         private void place() {

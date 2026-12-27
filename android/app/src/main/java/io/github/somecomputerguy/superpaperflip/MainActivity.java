@@ -199,12 +199,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
             if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart)) return;
         }
-        if (!ready || PrepareService.Job.goesOn(this)) {
+        if (!complete || PrepareService.Job.goesOn(this)) {
             runCompile();
-            return;
-        }
-        if (!complete) {
-            showPicturesLeft(null);
             return;
         }
         play();
@@ -745,11 +741,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showStopping();
     }
 
-    /** The game can start, but not all its pictures are redrawn; `why`, if something went wrong. */
+    /** The game can start, but `why` tells what kept some of its pictures from being redrawn. */
     private void showPicturesLeft(String why) {
         setupMusic(null);
         LinearLayout box = card();
-        box.addView(cardText(why == null ? getString(R.string.pictures_left) : getString(R.string.pictures_failed, why)));
+        box.addView(cardText(getString(R.string.pictures_failed, why)));
         box.addView(cardButton(R.string.pictures_go_on, v -> runCompile(), false));
         box.addView(cardButton(R.string.pictures_play, v -> {
             complete = true;
@@ -798,6 +794,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static void dialogGone(Dialog d) { openDialogs.remove(d); }
+
+    /** The game's lettering is there now. */
+    static void letterDialogs() {
+        for (Dialog d : openDialogs) if (d instanceof GameDialog && d.isShowing()) Lettering.on(d.getWindow().getDecorView());
+    }
 
     private boolean openedHere(Dialog d) {
         Context c = d.getContext();

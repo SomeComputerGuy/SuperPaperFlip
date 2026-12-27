@@ -17,11 +17,11 @@ bool try_again(Stage& stage, const std::string& why) {
     return stage.ask(page) == 1;
 }
 
-// `why` they are missing, if something went wrong. 0: play now, 1: go on with the pictures, else the window was closed
-int ask_for_pictures(Stage& stage, const std::string& why = "") {
+// `why` some are missing. 0: play now, 1: go on with the pictures, else the window was closed
+int ask_for_pictures(Stage& stage, const std::string& why) {
     ui::SetupPage page;
-    page.words = why.empty() ? ui::text("pictures_left") : ui::text("pictures_failed", {why});
-    page.problem = !why.empty();
+    page.words = ui::text("pictures_failed", {why});
+    page.problem = true;
     page.info = ui::text("pictures_info");
     page.buttons = {{ui::text("pictures_play"), ui::Button::Main}, {ui::text("pictures_go_on"), ui::Button::Cancel}};
     return stage.ask(page);
@@ -35,8 +35,6 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
         fprintf(stderr, "superpaperflip: %s\n", SDL_GetError());
         return false;
     }
-    if (preparing::ready(game))
-        if (const int answer = ask_for_pictures(stage); answer != 1) return answer == 0;
     for (;;) {
         preparing::allow();
         std::string error;
