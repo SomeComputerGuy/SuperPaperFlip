@@ -1,0 +1,1015 @@
+package io.github.somecomputerguy.superpaperflip;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.hardware.input.InputManager;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.ViewPropertyAnimator;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Space;
+import android.widget.TextView;
+
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.function.IntConsumer;
+
+/** The options in the game: tabs above, a card with rows, below it "Quit" and "Back"; behind them the game's own cast (PageScene). */
+final class OptionsMenu extends Dialog {
+    private interface BoolSetter { void set(boolean on); }
+
+    /** What the menu consists of: another tab needs only its line here. */
+    private final class Tab {
+        final int name;
+        final Runnable fill;
+        TextView view;
+
+        Tab(int name, Runnable fill) {
+            this.name = name;
+            this.fill = fill;
+        }
+    }
+
+    private final Tab[] tabs = {new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game)};
+
+    private static final Random SIDES = new Random();
+    private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
+    private static final float CHOSEN_TEXT = 1.12f, CHOSEN_PLATE = 1.08f, CHOSEN_HEIGHT = 1.2f;
+    private static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 22, HEAD_SIZE_BIG = 24, ROW_GAP = 8, SECTION_GAP = 16;
+    private static final int CARD_ALPHA = 0xF2;
+
+    private static int lastTab, slideSide = 1;
+
+    private final MainActivity a;
+    private final float dp, s, tsBase, unit;
+    private final RectF pageArea;
+    private final int tabH, tabTop, languageAtOpen;
+    private float ts;
+    private int tab;
+
+    private FrameLayout root;
+    private View infoRoom;
+    private LinearLayout rows;
+    private ScrollView scroll;
+    private HorizontalScrollView tabScroll;
+    private final TextView[] feet = new TextView[2];
+
+    OptionsMenu(MainActivity a) {
+        super(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
+        this.a = a;
+        languageAtOpen = AppLanguage.now(a, a.prefs);
+        MenuSounds.prepare(a);
+        dp = a.getResources().getDisplayMetrics().density;
+        tab = MenuRules.pick(lastTab, tabs.length, 0);
+        Rect win = a.getWindowManager().getCurrentWindowMetrics().getBounds();
+        Insets cut = Insets.NONE;
+        WindowInsets wi = a.getWindow().getDecorView().getRootWindowInsets();
+        if (wi != null) cut = wi.getInsets(WindowInsets.Type.displayCutout());
+        float w = win.width(), h = win.height();
+        unit = Math.min(w / 1280f, h / 720f);
+        float[] page = MenuRules.pageArea(w, h, unit, cut.top, cut.bottom);
+        pageArea = new RectF(cut.left + 64 * unit, page[0], w - cut.right - 64 * unit, page[1]);
+        tabTop = Math.round(8 * unit);
+        tabH = Math.round(76 * unit);
+        s = Math.max(0.75f, Math.min(1f, Math.min(pageArea.width() / dp * 1.25f / 1100f, pageArea.height() / dp * 1.25f / 600f)));
+        tsBase = 1 - (1 - s) * 0.6f;
+        scaleText();
+    }
+
+    private int px(float v) { return Math.round(v * dp * s); }
+
+    private void scaleText() { ts = tsBase * AppDensity.textScale(a.prefs) / a.getResources().getConfiguration().fontScale; }
+
+    private void sp(TextView v, float size) { v.setTextSize(TypedValue.COMPLEX_UNIT_SP, size * ts); }
+
+    // ---- the page
+
+    /** The game's cast behind everything (Scene::place_menu). */
+    private final class Cast extends View {
+        Cast() { super(OptionsMenu.this.getContext()); }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float t = PageMotion.seconds(), shown = PageScene.shown(t);
+            if (shown > 0) {
+                Native.placeMenuScene(getWidth(), getHeight(), pageArea.left, pageArea.top + scroll.getTop(), pageArea.width(), scroll.getHeight());
+                PageScene.draw(PageScene.PAGES, canvas, t, shown);
+            }
+            postInvalidateDelayed(PageMotion.EVERY_MS);
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        Window w = getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        w.setWindowAnimations(0);
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        w.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        w.setDecorFitsSystemWindows(false);  // the page keeps clear of the camera hole itself
+
+        root = new FrameLayout(getContext());
+        root.setBackgroundColor(a.getColor(R.color.page));
+        root.setClipChildren(false);
+        root.addView(Fingers.rest(getContext()), new FrameLayout.LayoutParams(-1, -1));
+        root.addView(new Cast(), new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout panel = new LinearLayout(getContext());
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClipChildren(false);
+        panel.setClipToPadding(false);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(Math.round(pageArea.width()), Math.round(pageArea.height()));
+        plp.leftMargin = Math.round(pageArea.left);
+        plp.topMargin = Math.round(pageArea.top);
+        root.addView(panel, plp);
+        addTabs(panel);
+        addRows(panel);
+        addFeet(panel);
+        addInfo();
+        PageMotion.Mark mark = new PageMotion.Mark(getContext());
+        root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        fitToWindow(root);
+        WindowInsetsController ic = w.getInsetsController();
+        if (ic != null) {
+            ic.hide(WindowInsets.Type.systemBars());
+            ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        }
+        selectTab(tab);
+    }
+
+    private void addTabs(LinearLayout panel) {
+        LinearLayout top = new LinearLayout(getContext());
+        LinearLayout strip = new LinearLayout(getContext());
+        strip.setGravity(Gravity.CENTER_VERTICAL);
+        tabScroll = new HorizontalScrollView(getContext());
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        tabScroll.setFocusable(false);
+        tabScroll.addView(strip, new FrameLayout.LayoutParams(-2, -1));
+        for (int i = 0; i < tabs.length; i++) {
+            final int t = i;
+            TextView v = plate(a.getString(tabs[i].name), () -> changeTab(t, Integer.signum(t - tab)));
+            tabs[i].view = v;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, tabH);
+            lp.rightMargin = i < tabs.length - 1 ? Math.round(tabH * 0.12f) : 0;
+            strip.addView(v, lp);
+        }
+        top.addView(tabScroll, new LinearLayout.LayoutParams(0, -1, 1));
+        top.addView(infoRoom = new Space(getContext()), new LinearLayout.LayoutParams(0, 0));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.round(tabH * CHOSEN_HEIGHT));
+        lp.topMargin = tabTop;
+        lp.bottomMargin = Math.round(8 * unit);
+        panel.addView(top, lp);
+    }
+
+    private void addRows(LinearLayout panel) {
+        scroll = new ScrollView(getContext()) {
+            @Override public boolean requestChildRectangleOnScreen(View child, Rect r, boolean immediate) {
+                return !isLayoutRequested() && super.requestChildRectangleOnScreen(child, r, immediate);
+            }
+
+            @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect r) {
+                return super.computeScrollDeltaToGetChildRectOnScreen(new Rect(r.left, r.top - getPaddingTop(), r.right, r.bottom + getPaddingBottom()));
+            }
+        };
+        rows = new LinearLayout(getContext());
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (anchor != null) scroll.scrollBy(0, anchor.getTop() - anchorTop);
+            anchor = null;
+        });
+        scroll.setFocusable(false);
+        scroll.addView(Fingers.over(rows), new FrameLayout.LayoutParams(-1, -2));
+        GameUi.themeScroll(scroll);
+        Drawable box = GameUi.Plate.box(getContext());
+        Rect edge = new Rect();
+        box.getPadding(edge);
+        box.setAlpha(CARD_ALPHA);
+        scroll.setBackground(box);
+        scroll.setPadding(edge.left, edge.top, edge.right, edge.bottom);
+        scroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        int gutter = GameUi.scrollGutter(getContext());
+        rows.setPadding(gutter / 2, px(4), gutter, px(4));
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private void addFeet(LinearLayout panel) {
+        LinearLayout bottom = new LinearLayout(getContext());
+        feet[0] = GameUi.redButton(plate(a.getString(R.string.opt_quit), this::askQuit));
+        feet[1] = plate(a.getString(R.string.opt_back), this::onBackPressed);
+        for (TextView f : feet) f.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        bottom.addView(feet[0], new LinearLayout.LayoutParams(-2, tabH));
+        bottom.addView(new Space(getContext()), new LinearLayout.LayoutParams(0, 0, 1));
+        bottom.addView(feet[1], new LinearLayout.LayoutParams(-2, tabH));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = lp.bottomMargin = Math.round(10 * unit);
+        panel.addView(bottom, lp);
+    }
+
+    private void addInfo() {
+        ImageView info = new ImageView(getContext());
+        GameUi.pictureButton(info, R.drawable.setup_help);
+        info.setContentDescription(a.getString(R.string.menu_about));
+        info.setOnClickListener(v -> {
+            sound(MenuSounds.DECIDE);
+            a.showLicenses();
+        });
+        int size = tabH;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.RIGHT);
+        root.addView(info, lp);
+        info.setOnApplyWindowInsetsListener((v, in) -> {
+            infoAt(a.placeCorner(v, lp, in, false));
+            return in;
+        });
+    }
+
+    /** the tabs end where the button in the corner begins */
+    private void infoAt(int x) {
+        ViewGroup.LayoutParams lp = infoRoom.getLayoutParams();
+        int room = Math.max(0, Math.round(pageArea.right - x + tabH * 0.12f));
+        if (lp.width == room) return;
+        lp.width = room;
+        infoRoom.setLayoutParams(lp);
+        sizeTabs();
+    }
+
+    private TextView plate(String text, Runnable run) {
+        TextView t = GameUi.artButton(getContext(), text, v -> run.run(), false);
+        t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        t.setPadding(0, 0, 0, 0);
+        Lettering.on(t);
+        return t;
+    }
+
+    private void sizeTabs() {
+        float avail = pageArea.width() - (tabs.length - 1) * tabH * 0.12f - infoRoom.getLayoutParams().width, margin = tabH * 0.4f;
+        float[] w = new float[tabs.length];
+        for (int i = 0; i < tabs.length; i++) w[i] = wide(tabs[i].view);
+        float cell = MenuRules.tabCell(w, avail, margin, tabH * 0.42f, CHOSEN_TEXT, CHOSEN_PLATE);
+        for (int i = 0; i < tabs.length; i++) {
+            boolean on = i == tab;
+            TextView v = tabs[i].view;
+            float c = cell * (on ? CHOSEN_TEXT : 1);
+            v.setTextSize(TypedValue.COMPLEX_UNIT_PX, c);
+            ViewGroup.LayoutParams lp = v.getLayoutParams();
+            lp.height = Math.round(tabH * (on ? CHOSEN_HEIGHT : 1));
+            lp.width = Math.round((w[i] * c + 2 * margin) * (on ? CHOSEN_PLATE : 1));
+            v.setLayoutParams(lp);
+        }
+        for (TextView f : feet) {
+            f.setTextSize(TypedValue.COMPLEX_UNIT_PX, cell);
+            ViewGroup.LayoutParams lp = f.getLayoutParams();
+            lp.width = Math.round(wide(f) * cell + 2 * margin);
+            f.setLayoutParams(lp);
+        }
+    }
+
+    /** the width of a text for the size of its letters */
+    private static float wide(TextView v) {
+        Paint p = new Paint(v.getPaint());
+        p.setTextSize(100);
+        return p.measureText(v.getText().toString()) / 100;
+    }
+
+    // ---- keys and fingers
+
+    private boolean closing;
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && lostFocus) fill();
+        if (!hasFocus) lostFocus = true;
+        if (hasFocus) fitShape();
+    }
+
+    private boolean lostFocus;
+
+    @Override
+    public boolean onKeyDown(int code, KeyEvent e) {
+        boolean again = e.getRepeatCount() > 0;
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_L1: changeTab((tab + tabs.length - 1) % tabs.length, -1); return true;
+            case KeyEvent.KEYCODE_BUTTON_R1: changeTab((tab + 1) % tabs.length, 1); return true;
+            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B:
+                if (again) return true;
+                if (code == Pads.menuBack(e.getDevice())) onBackPressed();
+                else if (getCurrentFocus() != null) getCurrentFocus().performClick();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_START:
+                if (!again) closeToGame();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_SELECT: return true;
+            default: return super.onKeyDown(code, e);
+        }
+    }
+
+    @Override
+    public boolean onKeyUp(int code, KeyEvent e) {
+        if (code != KeyEvent.KEYCODE_BUTTON_MODE) return super.onKeyUp(code, e);
+        closeToGame();
+        return true;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime()) || closing) return true;
+        int code = e.getKeyCode();
+        boolean dpad = e.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || padDx(code) != 0);
+        View before = dpad ? getCurrentFocus() : null;
+        if (before != null && e.getRepeatCount() == 0) {
+            int row = subRows.contains(before) ? MenuRules.ROW_SUBMENU : before.getTag() == TITLE ? MenuRules.ROW_TITLE : -1;
+            int act = row < 0 ? MenuRules.PAD_NONE : MenuRules.padKey(row, padDx(code));
+            if (act == MenuRules.PAD_OPEN) {
+                before.performClick();
+                return true;
+            }
+            if (act == MenuRules.PAD_BACK) {
+                onBackPressed();
+                return true;
+            }
+        }
+        boolean r = super.dispatchKeyEvent(e);
+        if (before != null && getCurrentFocus() != before) sound(MenuSounds.CURSOR);
+        else if (before != null && !r) before.post(() -> { if (!closing && getCurrentFocus() != before) sound(MenuSounds.CURSOR); });
+        return r;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) late(e.getEventTime(), e.getDownTime());
+        return closing || e.getDownTime() <= unanswered || super.dispatchTouchEvent(e);
+    }
+
+    private long unanswered = -1;
+
+    private boolean late(long pressed, long since) {
+        unanswered = MenuRules.unanswered(pressed, SystemClock.uptimeMillis(), unanswered);
+        return since <= unanswered;
+    }
+
+    private static int padDx(int code) { return code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0; }
+
+    private void sound(int which) { MenuSounds.play(a, which); }
+
+    private void askQuit() {
+        sound(MenuSounds.DECIDE);
+        new GameDialog(getContext()).title(R.string.opt_quit).message(R.string.quit_confirm)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.opt_quit, a::quitApp).destructive().show();
+    }
+
+    // ---- it slides in and out, and so do the tabs
+
+    private static void slide(View v, float from, float to, int frames, Runnable end) {
+        v.animate().cancel();
+        v.setTranslationX(from);
+        ViewPropertyAnimator an = v.animate().translationX(to).setDuration(MenuRules.frames(frames)).setInterpolator(MenuRules::ease);
+        an.withEndAction(end);
+        an.start();
+    }
+
+    private int windowWidth() { return a.getWindowManager().getCurrentWindowMetrics().getBounds().width(); }
+
+    private void changeTab(int t, int dir) {
+        if (t == tab && page == null) return;
+        boolean move = t != tab;
+        if (move) sound(MenuSounds.TAB);
+        selectTab(t);
+        if (move) slide(rows, dir * scroll.getWidth(), 0, MenuRules.TAB_FRAMES, null);
+    }
+
+    private void selectTab(int t) {
+        page = null;
+        pageStack.clear();
+        openers.clear();
+        tab = lastTab = t;
+        for (int i = 0; i < tabs.length; i++) {
+            GameUi.artButton(tabs[i].view, i == t);
+            tabs[i].view.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            tabs[i].view.setPadding(0, 0, 0, 0);
+            Lettering.on(tabs[i].view);
+            tabs[i].view.setFocusedByDefault(i == t);
+        }
+        sizeTabs();
+        View v = tabs[t].view;
+        if (getCurrentFocus() != null) v.requestFocus();
+        tabScroll.post(() -> tabScroll.smoothScrollTo(v.getLeft() - (tabScroll.getWidth() - v.getWidth()) / 2, 0));
+        fill();
+        scroll.scrollTo(0, 0);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (page == null) {
+            closeToGame();
+            return;
+        }
+        sound(MenuSounds.CANCEL);
+        popPage();
+    }
+
+    void closeToGame() {
+        if (closing) return;
+        closing = true;
+        if (!a.inFront()) {
+            dismiss();
+            return;
+        }
+        sound(MenuSounds.CLOSE);
+        MenuMusic.fadeOut(MenuRules.frames(MenuRules.CLOSE_FRAMES));
+        slideSide = MenuRules.side(SIDES);
+        slide(root, root.getTranslationX(), slideSide * windowWidth(), MenuRules.CLOSE_FRAMES, () -> { if (isShowing() && !a.isDestroyed()) dismiss(); });
+    }
+
+    @Override
+    public void dismiss() {
+        if (isShowing() && !a.isDestroyed() && AppLanguage.now(a, a.prefs) != languageAtOpen) a.askRestartForLanguage();
+        super.dismiss();
+    }
+
+    // ---- the window
+
+    private boolean otherShape;
+    private OptionsMenu before;
+
+    OptionsMenu inPlaceOf(OptionsMenu m) {
+        before = m;
+        return this;
+    }
+
+    private void dropBefore() {
+        if (before != null) before.dismiss();
+        before = null;
+    }
+
+    private void fitShape() { if (otherShape && !closing && getWindow().getDecorView().hasWindowFocus()) a.menuAgain(this); }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        MainActivity.dialogShown(this);
+        a.menuShown(true);
+        if (a.inFront() && before == null) {
+            slideSide = MenuRules.side(SIDES);
+            sound(MenuSounds.OPEN);
+            slide(root, slideSide * windowWidth(), 0, MenuRules.OPEN_FRAMES, null);
+        }
+        if (before != null) {
+            root.getViewTreeObserver().registerFrameCommitCallback(() -> root.post(this::dropBefore));
+            root.invalidate();
+        }
+        a.getSystemService(InputManager.class).registerInputDeviceListener(devices, null);
+    }
+
+    @Override
+    protected void onStop() {
+        dropBefore();
+        rows.removeCallbacks(reloadSounds);
+        MainActivity.dialogGone(this);
+        a.menuShown(false);
+        a.getSystemService(InputManager.class).unregisterInputDeviceListener(devices);
+        super.onStop();
+    }
+
+    /** The window may be smaller than what it was laid out for (split screen, pop-up): then all of it is shown smaller. */
+    private void fitToWindow(View content) {
+        Rect win = a.getWindowManager().getCurrentWindowMetrics().getBounds();
+        View parent = (View) content.getParent();
+        if (parent == null || win.width() <= 0 || win.height() <= 0) return;
+        parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l <= 0 || b - t <= 0) return;
+            float fx = (r - l) / (float) win.width(), fy = (b - t) / (float) win.height();
+            otherShape = Math.abs(fx - fy) > 0.01f && !win.equals(a.getWindowManager().getCurrentWindowMetrics().getBounds());
+            if (otherShape) v.post(this::fitShape);
+            boolean same = Math.abs(fx - 1) < 0.01f && Math.abs(fy - 1) < 0.01f || Math.abs(fx - fy) > 0.01f;
+            float sx = same ? 1 : fx, sy = same ? 1 : fy;
+            if (Math.abs(sx - content.getScaleX()) < 0.005f && Math.abs(sy - content.getScaleY()) < 0.005f) return;
+            v.post(() -> {
+                content.setLayoutParams(same ? new FrameLayout.LayoutParams(-1, -1) : new FrameLayout.LayoutParams(win.width(), win.height()));
+                content.setPivotX(0);
+                content.setPivotY(0);
+                content.setScaleX(sx);
+                content.setScaleY(sy);
+            });
+        });
+    }
+
+    private final InputManager.InputDeviceListener devices = new InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) { changed(); }
+        @Override public void onInputDeviceRemoved(int id) { changed(); }
+        @Override public void onInputDeviceChanged(int id) {}
+
+        private void changed() { if (tabs[tab].name == R.string.opt_controls) fill(); }
+    };
+
+    // ---- pages of a tab, and where the selection stays
+
+    private Runnable page;
+    private final ArrayDeque<Runnable> pageStack = new ArrayDeque<>();
+    private final ArrayDeque<Integer> openers = new ArrayDeque<>();
+    private Runnable filledPage;
+    private int filledTab = -1;
+    private View anchor;  // the row that keeps its place on the screen when the rows are made again
+    private int anchorTop;
+
+    private void openPage(Runnable p) {
+        int[] at = focusPath(getCurrentFocus());
+        openers.push(at == null ? -1 : at[0]);
+        if (page != null) pageStack.push(page);
+        page = p;
+        fill();
+        scroll.scrollTo(0, 0);
+        boolean[][] f = focusables();
+        int first = MenuRules.firstFocus(f[0], f[1]);
+        if (first >= 0) rows.getChildAt(first).requestFocus();
+        else rows.getChildAt(0).requestFocus();
+    }
+
+    private void popPage() {
+        page = pageStack.poll();
+        Integer at = openers.poll();
+        fill();
+        if (at != null && at >= 0 && at < rows.getChildCount()) rows.getChildAt(at).requestFocus();
+    }
+
+    private boolean[][] focusables() {
+        int n = rows.getChildCount();
+        boolean[] can = new boolean[n], delete = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            View v = rows.getChildAt(i);
+            can[i] = v.getTag() != TITLE && v.isEnabled() && v.isFocusable();
+            delete[i] = v.getTag() == DELETE;
+        }
+        return new boolean[][] {can, delete};
+    }
+
+    private static String firstText(View v) {
+        if (v instanceof TextView) return String.valueOf(((TextView) v).getText());
+        if (v instanceof ViewGroup)
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+                String t = firstText(((ViewGroup) v).getChildAt(i));
+                if (t != null) return t;
+            }
+        return null;
+    }
+
+    /** the row with this text that is nearest to where it was */
+    private int rowLike(String label, int at) {
+        for (int d = 0; d < rows.getChildCount() + at; d++)
+            for (int i = at - d; i <= at + d; i += Math.max(1, 2 * d)) {
+                View v = rows.getChildAt(i);
+                if (v != null && v.getTag() != HEADING && label.equals(firstText(v))) return i;
+            }
+        return at;
+    }
+
+    private int[] focusPath(View f) {
+        if (f == null) return null;
+        if (f.getParent() == rows) return new int[] {rows.indexOfChild(f), -1};
+        if (!(f.getParent() instanceof ViewGroup) || ((View) f.getParent()).getParent() != rows) return null;
+        ViewGroup row = (ViewGroup) f.getParent();
+        return new int[] {rows.indexOfChild(row), row.indexOfChild(f)};
+    }
+
+    private void fill() {
+        boolean same = page == filledPage && tab == filledTab;
+        int[] focusAt = same ? focusPath(getCurrentFocus()) : null;
+        View row = focusAt != null ? rows.getChildAt(focusAt[0]) : same ? anchor : null;
+        int rowAt = rows.indexOfChild(row);
+        if (row != null && row.getHeight() > 0) anchorTop = row.getTop();
+        rows.removeAllViews();
+        values.clear();
+        if (page != null) page.run();
+        else tabs[tab].fill.run();
+        Lettering.on(rows);
+        sizeValues();
+        filledPage = page;
+        filledTab = tab;
+        if (row != null) rowAt = rowLike(firstText(row), rowAt);
+        anchor = rows.getChildAt(rowAt);
+        if (focusAt == null || rows.getChildCount() == 0) return;
+        View r = rows.getChildAt(Math.min(rowAt, rows.getChildCount() - 1));
+        if (focusAt[1] >= 0 && r instanceof ViewGroup && focusAt[1] < ((ViewGroup) r).getChildCount() && ((ViewGroup) r).getChildAt(focusAt[1]).requestFocus()
+                || r.requestFocus()) return;
+        boolean[][] f = focusables();
+        int next = MenuRules.focusFrom(f[0], f[1], rowAt);
+        if (next >= 0) rows.getChildAt(next).requestFocus();
+    }
+
+    // ---- what there is to set
+
+    private void graphics() {
+        group(R.string.opt_group_picture);
+        int saved = a.prefs.getInt("res_lines", 0);
+        int[] shown = MenuRules.resolutions(a.pictureLines(), saved);
+        String[] names = new String[shown.length];
+        int cur = 0;
+        for (int i = 0; i < shown.length; i++) {
+            int lines = MenuRules.LINES[shown[i]];
+            names[i] = lines == 0 ? a.getString(R.string.res_auto) : lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
+            if (lines == saved) cur = i;
+        }
+        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, i -> a.setLines(MenuRules.LINES[shown[i]]));
+        if (a.aspectMatters())
+            choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), i -> {
+                a.prefs.edit().putInt("tv_aspect", i).apply();
+                a.applyAspect();
+            });
+        group(R.string.opt_group_more);
+        pageRow(R.string.opt_page_advanced, R.string.opt_page_advanced_hint, this::advancedPage);
+    }
+
+    private void advancedPage() {
+        pageTitle(R.string.opt_page_advanced);
+        if (Native.vsyncMatters()) toggle(R.string.opt_vsync, R.string.opt_vsync_hint, a.prefs.getBoolean("vsync", false), on -> set("vsync", on));
+        toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, a.prefs.getBoolean("detailed_log", false), on -> set("detailed_log", on));
+        group(R.string.opt_group_delete);
+        deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);
+    }
+
+    private void set(String key, boolean on) {
+        a.prefs.edit().putBoolean(key, on).apply();
+        Native.setOption(key, on ? 1 : 0);
+    }
+
+    private void controls() {
+        group(R.string.opt_group_controller);
+        InputMapper m = a.pads().map();
+        pageRow(R.string.opt_buttons, R.string.opt_buttons_hint, this::buttonsPage);
+        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, m.mark(InputMapper.PLUS), m.mark(InputMapper.MINUS))),
+                Pads.easy(a.prefs), on -> a.prefs.edit().putBoolean("easy_buttons", on).apply());
+        if (a.tv) return;
+        group(R.string.opt_group_touch);
+        int mode = OnscreenControls.mode(a.prefs, false);
+        choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes), mode, i -> {
+            a.prefs.edit().putInt("onscreen_mode", i).apply();
+            a.applyControlsLook();
+        });
+        String[] sizes = new String[OnscreenControls.SIZES.length];
+        for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, OnscreenControls.SIZES[i]);
+        choice(R.string.opt_onscreen_size, R.string.opt_onscreen_size_hint, sizes, OnscreenControls.size(a.prefs), i -> {
+            a.prefs.edit().putInt("onscreen_size", i).apply();
+            a.applyControlsLook();
+        });
+        if (mode == OnscreenControls.NEVER) dimLast();
+    }
+
+    private void buttonsPage() {
+        pageTitle(R.string.opt_buttons);
+        InputDevice d = a.pads().device();
+        note((d != null ? a.getString(R.string.cs_buttons_for, d.getName()) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
+        InputMapper m = a.pads().map();
+        String[] names = InputMapper.names(a, Pads.easy(a.prefs), m.secondJumps());
+        for (int i = 0; i < InputMapper.FUNCTIONS; i++) {
+            final int n = i;
+            LinearLayout r = rowText(names[i], null);
+            TextView b = valueButton(m.mark(i), false, true);
+            values.put(b, new String[] {m.mark(i)});
+            r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
+            r.setOnClickListener(x -> {
+                sound(MenuSounds.DECIDE);
+                pickButton(m, n, names[n]);
+            });
+        }
+        if (!m.isDefault())
+            submenu(row(R.string.opt_buttons_reset, 0), () -> {
+                m.reset(a.prefs);
+                a.pads().changed();
+                fill();
+            });
+    }
+
+    private void pickButton(InputMapper m, int i, String name) {
+        new GameDialog(getContext()).title(name).message(a.getString(R.string.opt_buttons_press, name, m.mark(i)))
+                .button(R.string.opt_cancel, null)
+                .captureButton(code -> {
+                    m.assign(a.prefs, i, code);
+                    a.pads().changed();
+                    sound(MenuSounds.DECIDE);
+                    fill();
+                }).show();
+    }
+
+    private final Runnable reloadSounds = this::reloadSoundsNow;
+
+    private void reloadSoundsNow() {
+        if (a.isDestroyed()) return;
+        MenuSounds.release();
+        MenuSounds.prepare(a);
+    }
+
+    private void game() {
+        group(R.string.opt_group_sound);
+        volume();
+        String[] boosts = new String[MenuRules.BOOST_MAX + 1];
+        for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.opt_audio_boost_db, i);
+        choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), false, i -> {
+            a.prefs.edit().putInt("audio_boost_db", i).apply();
+            a.applySound();
+            rows.removeCallbacks(reloadSounds);
+            rows.postDelayed(reloadSounds, 400);
+        });
+        toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
+                on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
+        group(R.string.opt_group_text);
+        choice(R.string.opt_language, R.string.opt_language_hint, AppLanguage.NAMES, AppLanguage.now(a, a.prefs),
+                i -> a.prefs.edit().putString("language", AppLanguage.LANGUAGES[i]).commit());
+        String[] sizes = new String[AppDensity.TEXT_SIZES.length];
+        for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, AppDensity.TEXT_SIZES[i]);
+        choice(R.string.opt_text_size, R.string.opt_text_size_hint, sizes, AppDensity.textSize(a.prefs), i -> {
+            a.prefs.edit().putInt("text_size", i).apply();
+            scaleText();
+        });
+        group(R.string.opt_group_files);
+        submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
+        group(R.string.opt_group_trouble);
+        deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
+        group(R.string.opt_group_delete);
+        deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
+    }
+
+    // ---- rows
+
+    private void group(int label) { band(label, HEAD_SIZE).setTag(HEADING); }
+
+    private TextView band(int text, float size) {
+        TextView t = new GameUi.OutlinedText(getContext());
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        sp(t, size);
+        t.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+        t.setPadding(px(28), px(4), px(30), px(8));
+        t.setBackground(new GameUi.TabPlate(getContext()));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = rows.getChildCount() == 0 ? 0 : px(SECTION_GAP);
+        lp.bottomMargin = px(ROW_GAP);
+        rows.addView(t, lp);
+        return t;
+    }
+
+    private void pageTitle(int title) {
+        TextView t = band(title, HEAD_SIZE_BIG);
+        Drawable back = new GameUi.Arrow(true);
+        int size = Math.round(t.getTextSize());
+        back.setBounds(0, 0, size, size);
+        t.setCompoundDrawables(back, null, null, null);
+        t.setCompoundDrawablePadding(px(6));
+        t.setFocusable(true);
+        t.setDefaultFocusHighlightEnabled(false);
+        t.setOnClickListener(v -> onBackPressed());
+        t.setTag(TITLE);
+    }
+
+    private void note(String text) {
+        TextView t = new TextView(getContext());
+        t.setText(text);
+        t.setTextColor(GameUi.INK);
+        sp(t, ROW_HINT);
+        t.setPadding(px(12), px(4), px(12), px(14));
+        rows.addView(t, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private LinearLayout row(int label, int hint) { return rowText(a.getString(label), hint != 0 ? a.getString(hint) : null); }
+
+    private LinearLayout rowText(String label, String hint) {
+        LinearLayout r = new OptionRow(getContext(), px(ROW_GAP));
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(px(16), px(8), px(16), px(8));
+        r.setMinimumHeight(px(58));
+        r.setFocusable(true);
+        r.setDefaultFocusHighlightEnabled(false);
+        r.setBackground(GameUi.states(new ColorDrawable(0), GameUi.slot(getContext(), GameUi.GLOW, 0)));
+        LinearLayout text = new LinearLayout(getContext());
+        text.setOrientation(LinearLayout.VERTICAL);
+        TextView t = new TextView(getContext());
+        t.setText(label);
+        t.setTextColor(GameUi.INK);
+        sp(t, ROW_TITLE);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.addView(t, new LinearLayout.LayoutParams(-2, -2));
+        if (hint != null) {
+            TextView h = new TextView(getContext());
+            h.setText(hint);
+            h.setTextColor(HINT);
+            sp(h, ROW_HINT);
+            text.addView(h, new LinearLayout.LayoutParams(-2, -2));
+        }
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1);
+        tlp.rightMargin = px(12);
+        r.addView(text, tlp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = px(ROW_GAP);
+        rows.addView(r, lp);
+        return r;
+    }
+
+    private static final int HINT = 0xFF51626E;
+
+    /** The last row has no effect now. */
+    private void dimLast() {
+        View r = rows.getChildAt(rows.getChildCount() - 1);
+        r.setEnabled(false);
+        r.setFocusable(false);
+        r.setClickable(false);
+        r.setAlpha(0.4f);
+        r.setTag(DISABLED);
+    }
+
+    private void toggle(int label, int hint, boolean on, BoolSetter set) { toggle(row(label, hint), on, set); }
+
+    private void toggle(LinearLayout r, boolean on, BoolSetter set) {
+        TextView pill = valueButton(a.getString(on ? R.string.opt_on : R.string.opt_off), false, false);
+        if (!on) pill.setAlpha(0.7f);
+        values.put(pill, new String[] {a.getString(R.string.opt_on), a.getString(R.string.opt_off)});
+        r.addView(pill, new LinearLayout.LayoutParams(-2, valueH()));
+        r.setOnClickListener(v -> change(r, () -> set.set(!on)));
+    }
+
+    private void change(View row, Runnable set) {
+        sound(MenuSounds.DECIDE);
+        anchor = row;
+        set.run();
+        fill();
+    }
+
+    private void choice(int label, int hint, String[] all, int cur, IntConsumer set) { choice(row(label, hint), all, cur, true, set); }
+
+    private void choice(LinearLayout r, String[] all, int cur, boolean wrap, IntConsumer set) {
+        int idx = Math.max(0, Math.min(all.length - 1, cur));
+        IntConsumer go = to -> { if (to != idx) change(r, () -> set.accept(to)); };
+        TextView value = valueButton(all[idx], true, true);
+        values.put(value, all);
+        float[] at = {-1};  // a finger on the left half of the value goes back
+        r.setOnTouchListener((v, e) -> {
+            at[0] = e.getX() - value.getLeft();
+            return false;
+        });
+        r.addView(value, new LinearLayout.LayoutParams(-2, valueH()));
+        r.setOnClickListener(v -> {
+            boolean back = at[0] >= 0 && at[0] < value.getWidth() / 2f;
+            at[0] = -1;
+            go.accept(MenuRules.step(idx, all.length, back ? -1 : 1, wrap));
+        });
+        r.setOnKeyListener((v, code, e) -> {
+            if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+            int act = MenuRules.padKey(MenuRules.ROW_VALUE, padDx(code));
+            if (act != MenuRules.PAD_NONE) go.accept(MenuRules.step(idx, all.length, act == MenuRules.PAD_DEC ? -1 : 1, false));
+            return act != MenuRules.PAD_NONE;
+        });
+    }
+
+    private void volume() {
+        LinearLayout r = row(R.string.opt_volume, R.string.opt_volume_hint);
+        TextView value = valueButton(a.getString(R.string.opt_volume_percent, 100), false, false);
+        GameUi.SliderPill pill = new GameUi.SliderPill(getContext());
+        value.setBackground(pill);
+        value.setShadowLayer(px(3), 0, px(1), 0xFF0B1A0B);
+        value.setTextColor(Color.WHITE);
+        values.put(value, new String[] {value.getText().toString()});
+        int[] now = {MenuRules.volume(a.prefs.getInt("volume", 100))};
+        Runnable show = () -> {
+            value.setText(a.getString(R.string.opt_volume_percent, now[0]));
+            pill.level(now[0]);
+        };
+        show.run();
+        IntConsumer go = to -> {
+            if (to == now[0]) return;
+            now[0] = to;
+            a.prefs.edit().putInt("volume", to).apply();
+            a.applySound();
+            show.run();
+            sound(MenuSounds.CURSOR);
+        };
+        r.addView(value, new LinearLayout.LayoutParams(-2, valueH()));
+        value.setOnTouchListener(new View.OnTouchListener() {
+            private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            private float from;
+            private boolean held;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                int what = e.getActionMasked();
+                if (what == MotionEvent.ACTION_DOWN) {
+                    from = e.getX();
+                    held = false;
+                } else if (what == MotionEvent.ACTION_MOVE && !held && Math.abs(e.getX() - from) > slop) {
+                    held = true;
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (held && what == MotionEvent.ACTION_MOVE || what == MotionEvent.ACTION_UP) go.accept(MenuRules.volumeAt(e.getX() / v.getWidth()));
+                return true;
+            }
+        });
+        r.setClickable(true);  // the marks of the selection are for what can be clicked
+        r.setOnKeyListener((v, code, e) -> {
+            int dx = padDx(code);
+            if (dx == 0) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) go.accept(MenuRules.volume(now[0] + dx * MenuRules.VOLUME_STEP));
+            return true;
+        });
+    }
+
+    private void deleteRow(int label, int hint, int go, Runnable ask) {
+        LinearLayout r = row(label, hint);
+        TextView b = GameUi.redButton(valueButton(a.getString(go), false, false));
+        look(b);
+        b.setContentDescription(a.getString(label));
+        values.put(b, new String[] {b.getText().toString()});
+        r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
+        r.setTag(DELETE);
+        r.setOnClickListener(x -> {
+            sound(MenuSounds.DECIDE);
+            ask.run();
+        });
+    }
+
+    private final Set<View> subRows = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private void pageRow(int label, int hint, Runnable p) { submenu(row(label, hint), () -> openPage(p)); }
+
+    private void submenu(LinearLayout r, Runnable open) {
+        subRows.add(r);
+        TextView b = valueButton("", false, true);
+        r.addView(b, new LinearLayout.LayoutParams(Math.round(valueH() * 1.6f), valueH()));
+        r.setOnClickListener(x -> {
+            sound(MenuSounds.DECIDE);
+            b.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
+                    b.animate().translationX(0).setDuration(90).withEndAction(open).start()).start();
+        });
+    }
+
+    // ---- values
+
+    private final Map<TextView, String[]> values = new LinkedHashMap<>();  // of the shown rows, with all texts they can have
+
+    private int valueH() { return px(48); }
+
+    private TextView valueButton(String text, boolean left, boolean right) {
+        int h = valueH(), arrow = Math.round(h * 0.55f);
+        TextView v = GameUi.artButton(getContext(), text, null, false);
+        look(v);
+        Drawable[] d = {left ? new GameUi.Arrow(true) : null, right ? new GameUi.Arrow(false) : null};
+        for (Drawable x : d) if (x != null) x.setBounds(0, 0, arrow, arrow);
+        v.setCompoundDrawables(d[0], null, d[1], null);
+        if (text.isEmpty()) v.setPadding(0, 0, Math.round((h * 1.6f - arrow) / 2), 0);
+        return v;
+    }
+
+    /** a value belongs to its row: that is what is selected and pressed */
+    private void look(TextView v) {
+        int h = valueH();
+        v.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, h * 0.42f);
+        v.setPadding(Math.round(h * 0.4f), 0, Math.round(h * 0.4f), 0);
+        v.setFocusable(false);
+        v.setClickable(false);
+        v.setDuplicateParentStateEnabled(true);
+    }
+
+    /** All values of a page are as wide as the widest needs. */
+    private void sizeValues() {
+        float need = px(150);
+        for (Map.Entry<TextView, String[]> e : values.entrySet())
+            for (String text : e.getValue())
+                need = Math.max(need, e.getKey().getCompoundPaddingLeft() + e.getKey().getCompoundPaddingRight() + e.getKey().getPaint().measureText(text) + 2);
+        int w = Math.min(Math.round(need), px(300));
+        for (TextView b : values.keySet()) {
+            b.getLayoutParams().width = w;
+            float avail = w - b.getCompoundPaddingLeft() - b.getCompoundPaddingRight(), text = b.getPaint().measureText(b.getText().toString());
+            if (text > avail) b.setTextSize(TypedValue.COMPLEX_UNIT_PX, b.getTextSize() * Math.max(0.6f, avail / text));
+        }
+    }
+}

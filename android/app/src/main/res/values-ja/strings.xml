@@ -70,4 +70,102 @@
     <string name="game_log_share_button">送る</string>
     <string name="game_log_github_info">クラッシュ以外の不具合用に、ブラウザでSuperPaperFlipの新しいissueを開きます（タイトルと要約は入力済みです）。下のゲームログがクリップボードにコピーされるので、GitHubのテキストボックスを長押しして「貼り付け」を選び、起きた状況を書いてください。送信ボタンを押すまで何も送られません。\n\n個人情報は一切含まれません（端末ID、名前、アカウント、フォルダパス、セーブデータなど）。</string>
     <string name="game_log_github_paste">ゲームログをクリップボードにコピーしました。この行の下を長押しして「貼り付け」を選び、何が起きたか、本来どうなるはずだったかも書いてください。</string>
+    <string name="opt_graphics">グラフィック</string>
+    <string name="opt_controls">操作</string>
+    <string name="opt_game">ゲーム</string>
+    <string name="opt_group_picture">映像</string>
+    <string name="opt_resolution">描画解像度</string>
+    <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
+    <string name="res_auto">自動</string>
+    <string name="res_original">オリジナル（%1$s）</string>
+    <string name="opt_aspect">画面比率</string>
+    <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「ズーム」は端を切って表示します。</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>引き伸ばし</item>
+        <item>ズーム</item>
+    </string-array>
+    <string name="opt_group_more">その他</string>
+    <string name="opt_page_advanced">詳細</string>
+    <string name="opt_page_advanced_hint">VSync、ログ、シェーダーキャッシュ</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">一部の端末で起きる強いカクつきをおさえますが、反応が少しおくれます。</string>
+    <string name="opt_detailed_log">詳細ログ</string>
+    <string name="opt_detailed_log_hint">パフォーマンスのデータをログに追加します。問題を報告するときだけ必要です。</string>
+    <string name="opt_group_delete">データの削除</string>
+    <string name="opt_shaders">シェーダーキャッシュ削除</string>
+    <string name="opt_shaders_hint">ゲームを再起動します。キャッシュを作り直すまで、場面の読み込みがおそくなったりカクついたりします。</string>
+    <string name="clear_shaders_text">シェーダーキャッシュを消してゲームを再起動します。初回と同じように、各場面の最初の読み込みがおそくなったりカクついたりします。セーブデータと設定は残りますが、セーブ前の進行状況は失われます。</string>
+    <string name="clear_shaders_restart">削除して再起動</string>
+    <string name="opt_group_controller">コントローラー</string>
+    <string name="opt_buttons">ボタン割り当て</string>
+    <string name="opt_buttons_hint">コントローラーの各ボタンの働き</string>
+    <string name="opt_buttons_note">操作を選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わるため、すべての操作にボタンが残ります。Home / Guideボタンは常にメニューを開きます。</string>
+    <string name="opt_buttons_press">%1$sに割り当てるボタンを押してください（現在：%2$s）。\n\nHome / Guideボタンかキャンセルでそのままにします。</string>
+    <string name="opt_buttons_reset">標準に戻す</string>
+    <string name="cs_buttons_for">対象：%1$s</string>
+    <string-array name="pad_functions">
+        <item>ジャンプ・決定（2）</item>
+        <item>フェアリン・キャンセル（1）</item>
+        <item></item>
+        <item>クイックメニュー（1+2）</item>
+        <item>2Dと3Dの切りかえ（A）</item>
+        <item>Wiiリモコンを振る</item>
+        <item></item>
+        <item>ポインターのオン／オフ</item>
+        <item>－ボタン</item>
+        <item>＋ボタン</item>
+        <item></item>
+        <item>十字ボタン上</item>
+        <item>十字ボタン下</item>
+        <item>十字ボタン左</item>
+        <item>十字ボタン右</item>
+    </string-array>
+    <string name="pad_second">%1$s（2つ目のボタン）</string>
+    <string name="opt_easy_buttons">かんたんボタン</string>
+    <string name="opt_easy_buttons_hint">%1$sで設定を開き、%2$sがゲームの＋ボタンになります。オフのときは%1$sが＋、%2$sが－になり、%1$sの長押しで設定を開きます。</string>
+    <string name="opt_group_touch">タッチ画面</string>
+    <string name="opt_onscreen">タッチボタン</string>
+    <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーで設定を開きます。</string>
+    <string-array name="onscreen_modes">
+        <item>常に表示</item>
+        <item>タッチで表示</item>
+        <item>表示しない</item>
+    </string-array>
+    <string name="opt_onscreen_size">タッチボタンの大きさ</string>
+    <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
+    <string name="menu_button_settings">設定</string>
+    <string name="opt_group_sound">サウンド</string>
+    <string name="opt_volume">音量</string>
+    <string name="opt_volume_hint">音楽や効果音など、すべての音です。</string>
+    <string name="opt_volume_percent">%1$d%%</string>
+    <string name="opt_audio_boost">音量ブースト</string>
+    <string name="opt_audio_boost_hint">ゲームの音を大きくします。大きな音は、ノイズが出ないようにおさえます。</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_low_latency_audio">音のおくれを減らす</string>
+    <string name="opt_low_latency_audio_hint">音のズレを減らしますが、機種によってはノイズが出ることがあります。再起動後に有効になります。</string>
+    <string name="opt_group_text">文字とメニュー</string>
+    <string name="opt_language">言語</string>
+    <string name="opt_language_hint">アプリの言語です。ディスクに入っていればゲームにも使います。再起動後に有効になります。</string>
+    <string name="language_restart">言語は再起動後に切り替わります。セーブしていない進行状況は失われます。</string>
+    <string name="opt_later">あとで</string>
+    <string name="res_restart_now">今すぐ再起動</string>
+    <string name="opt_text_size">文字の大きさ</string>
+    <string name="opt_text_size_hint">アプリの文字の大きさです（ゲーム内の文字は変わりません）。メニューはすぐ、ほかのページは次回起動から反映されます。</string>
+    <string name="opt_group_files">ゲームファイル</string>
+    <string name="opt_other_game">別のディスクイメージを選ぶ</string>
+    <string name="opt_other_game_hint">別のバージョンのゲームを使うときや、ファイルを移動したときに選びます。アプリを再起動します。</string>
+    <string name="other_game_text">アプリを再起動し、ゲームのディスクイメージを選び直します。セーブデータと設定は残りますが、セーブしていない進行状況は失われます。</string>
+    <string name="opt_group_trouble">困ったときは</string>
+    <string name="opt_reset_settings">すべての設定をリセット</string>
+    <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータとゲームファイルは残ります。</string>
+    <string name="reset_settings_title">すべての設定をリセットしますか？</string>
+    <string name="reset_settings_text">操作とグラフィックを含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータとゲームファイルは残ります。セーブしていない進行状況は失われます。</string>
+    <string name="reset_settings_go">リセット</string>
+    <string name="opt_delete_save">セーブデータを削除</string>
+    <string name="opt_delete_save_hint">ゲームのセーブデータ（進行状況）を削除します。設定とゲームファイルは残ります。</string>
+    <string name="delete_save_title">セーブデータを削除</string>
+    <string name="delete_save_text">ゲームのセーブデータ（進行状況）をすべて削除します。元には戻せません。\n\n残るもの：設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
+    <string name="delete_save_go">削除</string>
+    <string name="quit_confirm">ゲームを終わりますか？</string>
 </resources>

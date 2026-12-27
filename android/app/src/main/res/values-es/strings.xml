@@ -70,4 +70,102 @@
     <string name="game_log_share_button">Compartir</string>
     <string name="game_log_github_info">Esto abre en el navegador una nueva issue de SuperPaperFlip en GitHub, con el título y un breve resumen ya rellenados, para un problema que no fue un fallo. El registro del juego de esta sesión que ves abajo se copia al portapapeles: en GitHub, mantén pulsado el cuadro de texto bajo el resumen, elige Pegar y describe lo que pasó. No se envía nada hasta que publiques la issue allí.\n\nEl registro no contiene datos personales: ni ID del dispositivo, ni nombres o cuentas, ni rutas de carpetas, ni partidas guardadas.</string>
     <string name="game_log_github_paste">El registro del juego está en el portapapeles. Mantén pulsado el cuadro de texto bajo esta línea y elige Pegar. Describe también lo que pasó y lo que esperabas.</string>
+    <string name="opt_graphics">Gráficos</string>
+    <string name="opt_controls">Controles</string>
+    <string name="opt_game">Juego</string>
+    <string name="opt_group_picture">Imagen</string>
+    <string name="opt_resolution">Resolución de renderizado</string>
+    <string name="opt_resolution_hint">Automático se ajusta a la pantalla. Más alto es más nítido y más exigente.</string>
+    <string name="res_auto">Automático</string>
+    <string name="res_original">Original %1$s</string>
+    <string name="opt_aspect">Relación de aspecto</string>
+    <string name="opt_aspect_hint">16:9 mantiene la forma con bandas. Estirar llena la pantalla. Llenar corta los bordes.</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>Estirar</item>
+        <item>Llenar</item>
+    </string-array>
+    <string name="opt_group_more">Más</string>
+    <string name="opt_page_advanced">Avanzado</string>
+    <string name="opt_page_advanced_hint">VSync, registro, caché de shaders</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles.</string>
+    <string name="opt_detailed_log">Registro detallado</string>
+    <string name="opt_detailed_log_hint">Añade estadísticas de rendimiento al registro. Solo hace falta si informas de un problema.</string>
+    <string name="opt_group_delete">Borrar datos</string>
+    <string name="opt_shaders">Borrar la caché de shaders</string>
+    <string name="opt_shaders_hint">Reinicia el juego. Las escenas cargan más lento y pueden dar tirones hasta que se rehaga la caché.</string>
+    <string name="clear_shaders_text">El juego se reinicia sin su caché de shaders, como en el primer inicio: la primera visita a cada escena carga más lento y puede dar tirones. Las partidas y los ajustes se mantienen. Se pierde el progreso no guardado.</string>
+    <string name="clear_shaders_restart">Borrar y reiniciar</string>
+    <string name="opt_group_controller">Mando</string>
+    <string name="opt_buttons">Botones del mando</string>
+    <string name="opt_buttons_hint">Qué hace cada botón del mando en el juego</string>
+    <string name="opt_buttons_note">Elige una acción y luego pulsa el botón del mando para ella. Si ese botón del mando ya está en uso, los dos se intercambian, así cada acción conserva un botón. Home / Guide siempre abre el menú.</string>
+    <string name="opt_buttons_press">Pulsa el botón del mando para %1$s (ahora: %2$s).\n\nHome / Guide o Cancelar lo deja como está.</string>
+    <string name="opt_buttons_reset">Restablecer predeterminados</string>
+    <string name="cs_buttons_for">Para: %1$s</string>
+    <string-array name="pad_functions">
+        <item>Saltar, confirmar (2)</item>
+        <item>Pixl, cancelar (1)</item>
+        <item></item>
+        <item>Menú rápido (1+2)</item>
+        <item>Cambiar entre 2D y 3D (A)</item>
+        <item>Agitar el mando de Wii</item>
+        <item></item>
+        <item>Puntero sí o no</item>
+        <item>Botón −</item>
+        <item>Botón +</item>
+        <item></item>
+        <item>Cruceta arriba</item>
+        <item>Cruceta abajo</item>
+        <item>Cruceta izquierda</item>
+        <item>Cruceta derecha</item>
+    </string-array>
+    <string name="pad_second">%1$s, segundo botón</string>
+    <string name="opt_easy_buttons">Botones fáciles</string>
+    <string name="opt_easy_buttons_hint">%1$s abre los ajustes y %2$s es el botón + del juego. Desactivado: %1$s es +, %2$s es − y mantener pulsado %1$s abre los ajustes.</string>
+    <string name="opt_group_touch">Pantalla táctil</string>
+    <string name="opt_onscreen">Controles en pantalla</string>
+    <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver.</string>
+    <string-array name="onscreen_modes">
+        <item>Siempre</item>
+        <item>Hasta tocar</item>
+        <item>Nunca</item>
+    </string-array>
+    <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
+    <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
+    <string name="menu_button_settings">Ajustes</string>
+    <string name="opt_group_sound">Sonido</string>
+    <string name="opt_volume">Volumen</string>
+    <string name="opt_volume_hint">Música, efectos y todo lo demás.</string>
+    <string name="opt_volume_percent">%1$d&#160;%%</string>
+    <string name="opt_audio_boost">Refuerzo de volumen</string>
+    <string name="opt_audio_boost_hint">Sube el volumen del juego. Los momentos fuertes se contienen para que no crepiten.</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_low_latency_audio">Audio de baja latencia</string>
+    <string name="opt_low_latency_audio_hint">Reduce el retardo del sonido, pero puede crepitar en algunos dispositivos. Se aplica tras reiniciar.</string>
+    <string name="opt_group_text">Texto y menú</string>
+    <string name="opt_language">Idioma</string>
+    <string name="opt_language_hint">Para la app y, si tu disco lo tiene, también para el juego; se aplica tras reiniciar</string>
+    <string name="language_restart">El nuevo idioma se usa tras reiniciar. Se pierde el progreso no guardado.</string>
+    <string name="opt_later">Más tarde</string>
+    <string name="res_restart_now">Reiniciar ahora</string>
+    <string name="opt_text_size">Tamaño del texto</string>
+    <string name="opt_text_size_hint">Tamaño de los textos de la app, no los del juego. El menú cambia al momento; las demás páginas, en el próximo inicio.</string>
+    <string name="opt_group_files">Archivos del juego</string>
+    <string name="opt_other_game">Elegir otra imagen de disco</string>
+    <string name="opt_other_game_hint">Para otra versión del juego o si se movió el archivo. Reinicia la app.</string>
+    <string name="other_game_text">La app se reinicia y pide la imagen de disco de tu juego. Las partidas y los ajustes se mantienen. Se pierde el progreso no guardado.</string>
+    <string name="opt_group_trouble">Si algo va mal</string>
+    <string name="opt_reset_settings">Restablecer todos los ajustes</string>
+    <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas y los archivos del juego.</string>
+    <string name="reset_settings_title">¿Restablecer todos los ajustes?</string>
+    <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles y los gráficos, y la app se reinicia. Se conservan tus partidas y los archivos del juego. Se pierde el progreso no guardado.</string>
+    <string name="reset_settings_go">Restablecer</string>
+    <string name="opt_delete_save">Borrar partida</string>
+    <string name="opt_delete_save_hint">Borra tus partidas (tu progreso). Los ajustes y los archivos del juego se quedan.</string>
+    <string name="delete_save_title">Borrar partida</string>
+    <string name="delete_save_text">Esto borra todas tus partidas (tu progreso). No se puede deshacer.\n\nSe quedan: los ajustes y los archivos del juego.\n\nEl juego se reinicia sin partida.</string>
+    <string name="delete_save_go">Borrar</string>
+    <string name="quit_confirm">¿Salir del juego ahora?</string>
 </resources>

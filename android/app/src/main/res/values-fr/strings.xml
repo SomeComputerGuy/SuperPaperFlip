@@ -70,4 +70,102 @@
     <string name="game_log_share_button">Partager</string>
     <string name="game_log_github_info">Cela ouvre dans le navigateur une nouvelle issue pour SuperPaperFlip sur GitHub, avec un titre et un court résumé déjà remplis, pour un problème qui n’était pas un plantage. Le journal du jeu de cette session affiché ci-dessous est copié dans le presse-papiers : sur GitHub, appuyez longuement sur la zone de texte sous le résumé, choisissez Coller, puis décrivez ce qui s’est passé. Rien n’est envoyé tant que vous ne publiez pas l’issue.\n\nLe journal ne contient aucune donnée personnelle : ni identifiant de l’appareil, ni noms ou comptes, ni chemins de dossiers, ni sauvegardes.</string>
     <string name="game_log_github_paste">Le journal du jeu est dans le presse-papiers. Appuyez longuement sur la zone de texte sous cette ligne et choisissez Coller. Décrivez aussi ce qui s’est passé et ce que vous attendiez.</string>
+    <string name="opt_graphics">Graphismes</string>
+    <string name="opt_controls">Commandes</string>
+    <string name="opt_game">Jeu</string>
+    <string name="opt_group_picture">Image</string>
+    <string name="opt_resolution">Résolution de rendu</string>
+    <string name="opt_resolution_hint">Automatique s\'adapte à l\'écran. Plus haut est plus net et plus exigeant.</string>
+    <string name="res_auto">Automatique</string>
+    <string name="res_original">Original %1$s</string>
+    <string name="opt_aspect">Format d\'image</string>
+    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>Étirer</item>
+        <item>Remplir</item>
+    </string-array>
+    <string name="opt_group_more">Plus</string>
+    <string name="opt_page_advanced">Avancé</string>
+    <string name="opt_page_advanced_hint">VSync, journal, cache des shaders</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes.</string>
+    <string name="opt_detailed_log">Journal détaillé</string>
+    <string name="opt_detailed_log_hint">Ajoute des statistiques de performances au journal. Utile uniquement pour signaler un problème.</string>
+    <string name="opt_group_delete">Supprimer des données</string>
+    <string name="opt_shaders">Supprimer le cache des shaders</string>
+    <string name="opt_shaders_hint">Redémarre le jeu. Les scènes chargent plus lentement et peuvent saccader jusqu\'à ce que le cache soit reconstruit.</string>
+    <string name="clear_shaders_text">Le jeu redémarre sans son cache de shaders, comme au premier démarrage : la première visite de chaque scène charge plus lentement et peut saccader. Les sauvegardes du jeu et les réglages restent. La progression non sauvegardée est perdue.</string>
+    <string name="clear_shaders_restart">Supprimer et redémarrer</string>
+    <string name="opt_group_controller">Manette</string>
+    <string name="opt_buttons">Boutons de la manette</string>
+    <string name="opt_buttons_hint">Ce que fait chaque bouton de la manette dans le jeu</string>
+    <string name="opt_buttons_note">Choisissez une action, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque action garde un bouton. Home / Guide ouvre toujours le menu.</string>
+    <string name="opt_buttons_press">Appuyez sur le bouton de la manette pour %1$s (actuellement : %2$s).\n\nHome / Guide ou Annuler le laisse tel quel.</string>
+    <string name="opt_buttons_reset">Rétablir les réglages par défaut</string>
+    <string name="cs_buttons_for">Pour : %1$s</string>
+    <string-array name="pad_functions">
+        <item>Sauter, valider (2)</item>
+        <item>Pixl, annuler (1)</item>
+        <item></item>
+        <item>Menu rapide (1+2)</item>
+        <item>Passer de la 2D à la 3D (A)</item>
+        <item>Secouer la télécommande Wii</item>
+        <item></item>
+        <item>Pointeur oui ou non</item>
+        <item>Bouton −</item>
+        <item>Bouton +</item>
+        <item></item>
+        <item>Croix haut</item>
+        <item>Croix bas</item>
+        <item>Croix gauche</item>
+        <item>Croix droite</item>
+    </string-array>
+    <string name="pad_second">%1$s, deuxième bouton</string>
+    <string name="opt_easy_buttons">Boutons simplifiés</string>
+    <string name="opt_easy_buttons_hint">%1$s ouvre les réglages et %2$s est le bouton + du jeu. Désactivé : %1$s est +, %2$s est −, et maintenir %1$s ouvre les réglages.</string>
+    <string name="opt_group_touch">Écran tactile</string>
+    <string name="opt_onscreen">Commandes à l\'écran</string>
+    <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour.</string>
+    <string-array name="onscreen_modes">
+        <item>Toujours</item>
+        <item>Jusqu\'au toucher</item>
+        <item>Jamais</item>
+    </string-array>
+    <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
+    <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
+    <string name="menu_button_settings">Réglages</string>
+    <string name="opt_group_sound">Son</string>
+    <string name="opt_volume">Volume</string>
+    <string name="opt_volume_hint">Musique, effets et tout le reste.</string>
+    <string name="opt_volume_percent">%1$d&#160;%%</string>
+    <string name="opt_audio_boost">Amplification du volume</string>
+    <string name="opt_audio_boost_hint">Augmente le volume du jeu. Les passages forts sont limités pour éviter les grésillements.</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_low_latency_audio">Audio à faible latence</string>
+    <string name="opt_low_latency_audio_hint">Réduit le délai du son, mais peut grésiller sur certains appareils. Pris en compte après un redémarrage.</string>
+    <string name="opt_group_text">Texte et menu</string>
+    <string name="opt_language">Langue</string>
+    <string name="opt_language_hint">Pour l\'application et, si votre disque l\'a, pour le jeu ; s\'applique après un redémarrage</string>
+    <string name="language_restart">La nouvelle langue est utilisée après un redémarrage. La progression non sauvegardée est perdue.</string>
+    <string name="opt_later">Plus tard</string>
+    <string name="res_restart_now">Redémarrer maintenant</string>
+    <string name="opt_text_size">Taille du texte</string>
+    <string name="opt_text_size_hint">Taille des textes de l\'application, pas de ceux du jeu. Le menu change tout de suite, les autres pages au prochain démarrage.</string>
+    <string name="opt_group_files">Fichiers du jeu</string>
+    <string name="opt_other_game">Choisir une autre image disque</string>
+    <string name="opt_other_game_hint">Pour une autre version du jeu ou si le fichier a été déplacé. Redémarre l\'application.</string>
+    <string name="other_game_text">L\'application redémarre et demande l\'image disque de votre jeu. Les sauvegardes et les réglages restent. La progression non sauvegardée est perdue.</string>
+    <string name="opt_group_trouble">En cas de problème</string>
+    <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
+    <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'application. Vos sauvegardes et les fichiers du jeu sont conservés.</string>
+    <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>
+    <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes et les graphismes, et l\'application redémarre. Vos sauvegardes et les fichiers du jeu sont conservés. La progression non sauvegardée est perdue.</string>
+    <string name="reset_settings_go">Réinitialiser</string>
+    <string name="opt_delete_save">Supprimer la partie</string>
+    <string name="opt_delete_save_hint">Supprime vos sauvegardes du jeu (votre progression). Les réglages et les fichiers du jeu restent.</string>
+    <string name="delete_save_title">Supprimer la partie</string>
+    <string name="delete_save_text">Cela supprime toutes vos sauvegardes du jeu (votre progression). C\'est définitif.\n\nRestent : les réglages et les fichiers du jeu.\n\nLe jeu redémarre sans sauvegarde.</string>
+    <string name="delete_save_go">Supprimer</string>
+    <string name="quit_confirm">Quitter le jeu maintenant ?</string>
 </resources>

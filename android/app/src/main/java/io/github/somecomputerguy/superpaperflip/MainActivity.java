@@ -57,6 +57,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -64,6 +65,8 @@ import java.util.function.Consumer;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2;
     private static final String TAG = "superpaperflip", GAME = "game";
+    private static final long SAVE_WAIT_MS = 15000, HOLD_MS = 600;
+    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
@@ -75,13 +78,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static boolean prepared;       // just now, and a fresh process has to play it
     private static boolean crashOffered;   // once per process
 
-    private final Pads pads = new Pads();
+    private Pads pads;
     private final Handler handler = new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
     private Motion motion;
     private TouchView touch;
     private SecondScreen second;
-    private boolean resumed, tv;
+    private boolean resumed;
+    boolean tv;
     private int dpi;
 
     @Override
@@ -96,6 +100,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
+        pads = new Pads(prefs);
         getWindow().setDecorFitsSystemWindows(false);
         load();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
@@ -109,6 +114,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         loaded = true;
         setenv("SUPERPAPERFLIP_APP_VERSION", BuildConfig.VERSION_NAME);
         if (BuildConfig.DEBUG) setenv("SUPERPAPERFLIP_PERF_LOG", "1");
+        setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
         CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
         System.loadLibrary("superpaperflip");
         File work = CrashLogs.work(this);
@@ -120,6 +126,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(getCacheDir(), "shaders").getAbsolutePath(),
                 code.getAbsolutePath());
         CrashLogs.updateInfo(this, prefs);
+        applySettings();
+    }
+
+    private void applySettings() {
+        Native.setOption("lines", prefs.getInt("res_lines", 0));
+        applyAspect();
+        if (prefs.contains("vsync")) Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
+        Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
+        applySound();
+    }
+
+    void applySound() {
+        int volume = MenuRules.volume(prefs.getInt("volume", 100)), db = MenuRules.boost(prefs.getInt("audio_boost_db", 0));
+        Native.setOption("volume", volume);
+        Native.setOption("audio_boost_db", db);
+        MenuMusic.volume = MenuRules.volumeGain(volume);
+        MenuMusic.gain = MenuRules.boostGain(db);
     }
 
     private static void setenv(String k, String v) {
@@ -573,7 +596,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         musicButton.setContentDescription(getString(R.string.setup_music, getString(on ? R.string.opt_on : R.string.opt_off)));
     }
 
-    private void placeCorner(View v, FrameLayout.LayoutParams lp, WindowInsets in, boolean left) {
+    /** Returns where it begins. */
+    int placeCorner(View v, FrameLayout.LayoutParams lp, WindowInsets in, boolean left) {
         Insets bars = in.getInsets(WindowInsets.Type.systemBars());
         List<float[]> cuts = new ArrayList<>();
         if (in.getDisplayCutout() != null)
@@ -584,6 +608,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (left) lp.leftMargin = p[2];
         else lp.rightMargin = p[2];
         v.setLayoutParams(lp);
+        return p[0];
     }
 
     /** The first page: the player's copy is chosen here. `problem`: why the last one cannot be played, or null. */
@@ -618,7 +643,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
     }
 
-    private void showLicenses() {
+    void showLicenses() {
         TextView t = new TextView(this);
         t.setTextSize(13);
         t.setTextColor(GameUi.INK);
@@ -712,6 +737,142 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return c == this;
     }
 
+    // ---- the options menu
+
+    private OptionsMenu openMenu;
+    private boolean menuWaiting;
+    private int menusOpen, menusPausing;
+
+    boolean inFront() { return resumed; }
+
+    /** The options open, or close again; while the game writes a save, once it has done so. */
+    void onMenu() {
+        if (openMenu != null && openMenu.isShowing()) {
+            openMenu.closeToGame();
+            return;
+        }
+        if (menuWaiting || !playing || !Native.gameShown()) return;
+        menuWaiting = true;
+        afterGameSave(() -> {
+            menuWaiting = false;
+            if (!isFinishing() && !isDestroyed() && (openMenu == null || !openMenu.isShowing())) showMenu(new OptionsMenu(this));
+        });
+    }
+
+    void openOptions() { if (openDialogs.isEmpty()) onMenu(); }
+
+    private void afterGameSave(Runnable then) {
+        final long until = SystemClock.uptimeMillis() + SAVE_WAIT_MS;
+        new Runnable() {
+            @Override
+            public void run() {
+                if (resumed && Native.saving() && SystemClock.uptimeMillis() < until) handler.postDelayed(this, 100);
+                else then.run();
+            }
+        }.run();
+    }
+
+    private void showMenu(OptionsMenu m) {
+        m.setOnDismissListener(x -> { if (openMenu == m) openMenu = null; });
+        openMenu = m;
+        m.show();
+    }
+
+    /** The window has another shape: the menu is built again in the place of `m`. */
+    void menuAgain(OptionsMenu m) {
+        if (openMenu != m || !m.isShowing() || isFinishing() || isDestroyed()) return;
+        showMenu(new OptionsMenu(this).inPlaceOf(m));
+    }
+
+    void menuShown(boolean open) {
+        menusOpen += open ? 1 : -1;
+        holdGame(open);
+        if (open) {
+            pads.release();
+            touch.release();
+        }
+        MenuMusic.play(menusOpen > 0 && resumed);
+        if (menusOpen == 0) PageScene.close(PageScene.PAGES);
+    }
+
+    private void holdGame(boolean on) {
+        menusPausing += on ? 1 : -1;
+        pauseGame();
+    }
+
+    private void pauseGame() {
+        if (playing) Native.setPaused(!resumed || menusPausing > 0);
+    }
+
+    // who leaves the app comes back to the menu, not into the middle of a fight
+    private void menuForReturn() { if (playing && openDialogs.isEmpty() && !isFinishing() && !isChangingConfigurations()) onMenu(); }
+
+    void quitApp() { finishAndRemoveTask(); }  // onDestroy() ends the game
+
+    private void restart(File clear, boolean all) {
+        holdGame(false);  // a save that is being written needs the game to go on
+        afterGameSave(() -> startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid())
+                .putExtra(RestartActivity.EXTRA_CLEAR, clear == null ? null : clear.getAbsolutePath()).putExtra(RestartActivity.EXTRA_ALL, all)));
+    }
+
+    private void askRestart(int title, int text, int go, Runnable first, File clear, boolean all) {
+        new GameDialog(this).title(title).message(text).button(R.string.opt_cancel, null).button(go, () -> {
+            first.run();
+            restart(clear, all);
+        }).destructive().show();
+    }
+
+    void askClearShaders() { askRestart(R.string.opt_shaders, R.string.clear_shaders_text, R.string.clear_shaders_restart, () -> {}, new File(getCacheDir(), "shaders"), false); }
+
+    void askDeleteSave() {
+        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> {}, new File(CrashLogs.work(this), "save"), true);
+    }
+
+    void askOtherGame() {
+        askRestart(R.string.opt_other_game, R.string.other_game_text, R.string.res_restart_now, () -> prefs.edit().remove(GAME).commit(), null, false);
+    }
+
+    void askResetSettings() {
+        askRestart(R.string.reset_settings_title, R.string.reset_settings_text, R.string.reset_settings_go, () -> {
+            SharedPreferences.Editor e = prefs.edit();
+            for (String k : prefs.getAll().keySet()) if (!KEPT_ON_RESET.contains(k)) e.remove(k);
+            e.commit();
+        }, null, false);
+    }
+
+    void askRestartForLanguage() {
+        holdGame(true);
+        GameDialog d = new GameDialog(this).title(R.string.opt_language).message(R.string.language_restart)
+                .button(R.string.opt_later, null).button(R.string.res_restart_now, () -> restart(null, false));
+        d.setOnDismissListener(x -> holdGame(false));
+        d.show();
+    }
+
+    Pads pads() { return pads; }
+
+    void applyControlsLook() { touch.look(prefs, tv); }
+
+    void setLines(int lines) {
+        prefs.edit().putInt("res_lines", lines).apply();
+        Native.setOption("lines", lines);
+    }
+
+    /** the height of the 16:9 picture on this screen, in points */
+    int pictureLines() {
+        Display.Mode m = getDisplay().getMode();
+        int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
+        return Math.min(h, w * 9 / 16);
+    }
+
+    /** whether the screen has another shape than the game's picture */
+    boolean aspectMatters() {
+        Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
+        return Math.abs(r.width() * 9 - r.height() * 16) > r.height() * 16 / 100;
+    }
+
+    // without its row in the options the choice changes nothing: it may have been made on the other side of a foldable
+    void applyAspect() { Native.setOption("tv_aspect", aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
+
     // ---- the game
 
     private void play() {
@@ -739,7 +900,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (resumed) motion.start();
         keepScreenOn();
         markFront();
-        Native.setPaused(!resumed);
+        pauseGame();
         Native.start();
     }
 
@@ -808,6 +969,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onStop() {
         second.hide();
         super.onStop();
+        menuForReturn();
     }
 
     @Override
@@ -819,7 +981,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         if (playing) {
             motion.start();
-            Native.setPaused(false);
+            pauseGame();
+            MenuMusic.play(menusOpen > 0);
         } else {
             setupMusicGoesOn();
             if (prepared) checkAndStart();
@@ -835,7 +998,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             motion.stop();
             pads.release();
             touch.release();
-            Native.setPaused(true);
+            pauseGame();
+            MenuMusic.play(false);
         }
         super.onPause();
     }
@@ -845,7 +1009,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         handler.removeCallbacks(startNow);
         for (Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
-        if (instance == this) instance = null;
+        if (instance == this) {
+            MenuSounds.release();
+            instance = null;
+        }
         super.onDestroy();
         if (!playing || !isFinishing()) return;
         // the game cannot start twice in a process
@@ -856,6 +1023,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        applyAspect();
         if (AppDensity.dpi(this) != dpi) recreate();
     }
 
@@ -871,11 +1039,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (playing) {
-            if (!pads.key(e)) return super.dispatchKeyEvent(e);
-            touch.show(false);
-            return true;
-        }
+        if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
         // while the code is prepared, Back asks whether to stop
         final boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
         final KeyEvent k = Pads.pageKey(e, work);
@@ -885,6 +1049,50 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return true;
         }
         return k == null || super.dispatchKeyEvent(k);
+    }
+
+    private boolean backDown;  // the remote's or the phone's, pressed here
+
+    private boolean gameKey(KeyEvent e) {
+        final int code = e.getKeyCode();
+        final boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0, up = e.getAction() == KeyEvent.ACTION_UP;
+        if (code == KeyEvent.KEYCODE_BUTTON_MODE) {  // Home / Guide, where the system passes it on
+            if (up) onMenu();
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_BACK && !Pads.isPad(e.getDevice())) {
+            if (!Native.gameShown()) return false;
+            if (up && backDown && !e.isCanceled()) onMenu();
+            backDown = first || down && backDown;
+            return true;
+        }
+        if (pads.function(e) == InputMapper.PLUS) {
+            touch.show(false);
+            if (!Pads.easy(prefs)) plusButton(first, up);
+            else if (first) openOptions();
+            return true;
+        }
+        if (!pads.key(e)) return false;
+        touch.show(false);
+        return true;
+    }
+
+    // without easy buttons: a tap is the game's "+", holding it opens the options
+    private boolean plusDown;
+    private final Runnable plusHeld = () -> {
+        plusDown = false;
+        openOptions();
+    };
+
+    private void plusButton(boolean down, boolean up) {
+        if (down) {
+            plusDown = true;
+            handler.postDelayed(plusHeld, HOLD_MS);
+        } else if (up && plusDown) {
+            plusDown = false;
+            handler.removeCallbacks(plusHeld);
+            pads.tap(InputMapper.PLUS, handler);
+        }
     }
 
     @Override

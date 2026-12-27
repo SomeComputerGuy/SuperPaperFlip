@@ -235,6 +235,100 @@ final class GameUi {
         return b;
     }
 
+    static void drawFit(Canvas canvas, android.graphics.Bitmap b, float cx, float cy, float size, Paint p) {
+        float k = size / Math.max(b.getWidth(), b.getHeight()), w = b.getWidth() * k / 2, h = b.getHeight() * k / 2;
+        canvas.drawBitmap(b, null, new RectF(cx - w, cy - h, cx + w, cy + h), p);
+    }
+
+    /** The arrow of a value that can be changed; dark on the yellow plate of the selected row. */
+    static final class Arrow extends Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final boolean left;
+
+        Arrow(boolean left) {
+            this.left = left;
+            p.setColor(Color.WHITE);
+        }
+
+        @Override
+        protected boolean onStateChange(int[] state) {
+            boolean held = false, chosen = false;
+            for (int s : state) {
+                held |= s == android.R.attr.state_pressed;
+                chosen |= s == android.R.attr.state_focused;
+            }
+            p.setColor(chosen && !held ? ON_ART : Color.WHITE);
+            invalidateSelf();
+            return true;
+        }
+
+        @Override public boolean isStateful() { return true; }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            float w = b.width() * 0.42f, h = b.height() * 0.36f, x = b.exactCenterX(), y = b.exactCenterY(), way = left ? -1 : 1;
+            path.rewind();
+            path.moveTo(x - way * w / 2, y - h);
+            path.lineTo(x + way * w / 2, y);
+            path.lineTo(x - way * w / 2, y + h);
+            path.close();
+            canvas.drawPath(path, p);
+        }
+
+        @Override public void setAlpha(int alpha) { p.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { p.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /** A volume: the plate is blue, or yellow in the selected row, as far as it is loud, and dark beyond that. */
+    static final class SliderPill extends Drawable {
+        private final Plate empty, full, chosen;
+        private boolean lit;
+        private int level;
+
+        SliderPill(Context c) {
+            empty = new Plate(c, R.drawable.setup_btn_pressed, 0);
+            full = new Plate(c, R.drawable.setup_btn_normal, 0);
+            chosen = new Plate(c, R.drawable.setup_btn_selected, 0);
+        }
+
+        void level(int percent) {
+            level = percent;
+            invalidateSelf();
+        }
+
+        @Override
+        protected boolean onStateChange(int[] state) {
+            boolean now = false;
+            for (int s : state) now |= s == android.R.attr.state_focused;
+            if (now == lit) return false;
+            lit = now;
+            invalidateSelf();
+            return true;
+        }
+
+        @Override public boolean isStateful() { return true; }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            empty.setBounds(b);
+            empty.draw(canvas);
+            Plate top = lit ? chosen : full;
+            top.setBounds(b);
+            canvas.save();
+            canvas.clipRect(b.left, b.top, b.left + b.width() * level / 100f, b.bottom);
+            top.draw(canvas);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     static final class TabPlate extends Drawable {
         private final Context c;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
