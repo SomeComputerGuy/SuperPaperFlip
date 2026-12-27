@@ -165,7 +165,12 @@ std::vector<uint8_t> opacity(Veil& v) {
 
 // The picture itself, or nothing.
 std::vector<uint32_t> draw(Job& j) {
-    if (j.painting) return paint(*j.painting);
+    if (j.painting) {
+        std::vector<uint32_t> now = paint(*j.painting);
+        if (is_mask(j.drawing))
+            for (uint32_t& t : now) t = (t >> 24) * 0x01010101u;
+        return now;
+    }
     std::vector<uint8_t> edge;
     if (j.veil) edge = opacity(*j.veil);
     if (j.mask) {
@@ -364,7 +369,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()))) {
                     pictures->give_back(j.texture);
                     fail("can't write their file");
-                } else if (!added.exchange(true)) pictures->tried(starts[0].first);
+                } else if (!j.painting && !added.exchange(true)) pictures->tried(starts[0].first);
                 j = {};
                 room.give(bytes);
             }
