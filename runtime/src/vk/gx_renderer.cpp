@@ -10,6 +10,7 @@
 
 #include "gx/same_layers.h"
 #include "letters.h"
+#include "shapes.h"
 #include "runtime.h"
 #include "vk_window.h"
 
@@ -318,7 +319,7 @@ GxRenderer::~GxRenderer() {
         if (t.bytes) vmaDestroyBuffer(R.vma, t.bytes, t.bytes_memory);
         drop(t.image);
     }
-    for (auto& [hash, l] : letters_) {
+    for (auto& [hash, l] : sharp_) {
         vkDestroyImageView(R.device, l.view, nullptr);
         drop(l.image);
     }
@@ -442,39 +443,55 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         vkCmdCopyBufferToImage(command_buffer(), u.buf, to.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, t.levels, regions.data());
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
-        if (t.letters) {
-            to.letters = &letters_[t.name.texture];
-            if (!to.letters->width) {
-                to.letters->width = 2u * t.width, to.letters->height = 2u * t.height;
-                std::vector<uint8_t> small(size_t(t.width) * t.height);
-                for (size_t i = 0; i < small.size(); ++i) small[i] = uint8_t(f.texels[t.first_texel + i]);
-                to.letters->made = std::async(std::launch::async, [small = std::move(small), w = int(t.width), h = int(t.height)] {
-                    std::vector<uint8_t> large(4 * small.size());
-                    letters::enlarge(small.data(), w, h, large.data());
-                    return large;
+        const bool shape = t.levels == 1 && shapes::known(t.name.texture);
+        if (t.letters || shape) {
+            to.sharp = &sharp_[t.name.texture];
+            if (Sharp& l = *to.sharp; !l.width) {
+                l.steps = shape ? shapes::kSteps : 1;
+                l.width = uint32_t(t.width) << l.steps, l.height = uint32_t(t.height) << l.steps;
+                l.format = shape ? kColor : VK_FORMAT_R8_UNORM;
+                std::vector<uint32_t> small(&f.texels[t.first_texel], &f.texels[t.first_texel] + size_t(t.width) * t.height);
+                l.made = std::async(std::launch::async, [small = std::move(small), w = int(t.width), h = int(t.height), shape, hash = t.name.texture] {
+                    if (shape) return shapes::levels(hash, small.data(), w, h);
+                    std::vector<uint8_t> grey(small.begin(), small.end()), all(5 * small.size());  // red, as all are the same
+                    letters::enlarge(grey.data(), w, h, all.data());
+                    std::copy(grey.begin(), grey.end(), all.begin() + ptrdiff_t(4 * grey.size()));
+                    return all;
                 });
             }
+            continue;  // where the original is empty the larger one may not be
         }
         if (t.levels == 1) to.cells = gx::EmptyCells::of(&f.texels[t.first_texel], t.width, t.height);
     }
 }
 
-void GxRenderer::take_letters() {
-    for (auto& [hash, l] : letters_) {
+void GxRenderer::take_sharp() {
+    for (auto& [hash, l] : sharp_) {
         if (!l.made.valid() || l.made.wait_for(std::chrono::seconds(0)) != std::future_status::ready) continue;
-        const std::vector<uint8_t> large = l.made.get();
-        const Upload u = upload(large.data(), large.size());
-        make_image(l.image, VK_FORMAT_R8_UNORM, l.width, l.height, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+        const std::vector<uint8_t> all = l.made.get();
+        if (all.empty()) continue;  // the original stays
+        const Upload u = upload(all.data(), all.size());
+        make_image(l.image, l.format, l.width, l.height, l.steps + 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         prepare(l.image, Use::COPY_DST);
-        VkBufferImageCopy region{};
-        region.bufferOffset = u.offset;
-        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        region.imageExtent = {l.width, l.height, 1};
-        vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        std::vector<VkBufferImageCopy> regions(l.steps + 1);
+        VkDeviceSize at = u.offset;
+        for (uint32_t n = 0; n <= l.steps; ++n) {
+            regions[n].bufferOffset = at;
+            regions[n].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, n, 0, 1};
+            regions[n].imageExtent = {l.width >> n, l.height >> n, 1};
+            at += VkDeviceSize(l.width >> n) * (l.height >> n) * (l.format == kColor ? 4 : 1);
+        }
+        vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(regions.size()), regions.data());
         prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
-        l.view = make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
+        l.view = l.format == kColor ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
     }
+}
+
+uint32_t GxRenderer::sharp_steps(const gx::TextureSet& s, uint32_t slot) const {
+    if (!(s.used >> slot & 1)) return 0;
+    const Sharp* l = sharp_of(textures_[s.slot[slot].texture], s.slot[slot].mode0);
+    return l ? l->steps : 0;
 }
 
 void GxRenderer::retire(Texture& t) {
@@ -498,7 +515,9 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
     VkDescriptorImageInfo images[8];
     for (int i = 0; i < 8; ++i) {
         const bool used = s.used >> i & 1;
-        images[i] = {sampler(s.slot[i].mode0), used ? seen(textures_[s.slot[i].texture]) : white_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        const Texture& t = used ? textures_[s.slot[i].texture] : white_;
+        const Sharp* l = sharp_of(t, s.slot[i].mode0);
+        images[i] = {sampler(s.slot[i].mode0), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     }
     const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
@@ -538,9 +557,13 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
         uint32_t count = gx::same_layers(f, pipelines, cached, n, copy < f.copies.size() ? f.copies[copy].draws : uint32_t(f.draws.size()));
         const gx::Pipeline& p = pipelines[f.draws[n].pipeline];
+        auto sharp_layer = [&](uint32_t draw) {
+            const gx::TextureSet& s = f.textures[f.draws[draw].textures];
+            return sharp_steps(s, uint32_t(std::countr_zero(s.used)));
+        };
         // a layer with large holes costs less on its own
         for (uint32_t i = 0; count > 1 && i < count; ++i)
-            if (parts_of_layer(f, f.draws[n + i], p)) count = std::max(i, 1u);
+            if (parts_of_layer(f, f.draws[n + i], p) || sharp_layer(n + i) != sharp_layer(n)) count = std::max(i, 1u);
         if (count > 1) {
             const gx::TextureSet textures = gx::textures_of_layers(f, n, count);
             bool general;
@@ -564,7 +587,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         std::memcpy(c.pipeline, &p, sizeof p);
         for (int i = 0; i < 8; ++i) {
             const gx::TextureUse& use = f.textures[d.textures].slot[i];
-            c.textures[i][0] = use.mode0;
+            c.textures[i][0] = (use.mode0 & 0xFFFFFF) | sharp_steps(f.textures[d.textures], uint32_t(i)) << 24;
             c.textures[i][1] = use.mode1;
             const float width = float(bits(use.image, 0, 10) + 1) * 128, height = float(bits(use.image, 10, 10) + 1) * 128;
             std::memcpy(&c.textures[i][2], &width, 4);
@@ -577,6 +600,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         c.screen[3] = 1 / options_.scale_y;
         const Port port = port_of(view, options_);
         std::memcpy(c.fit, port.fit, sizeof c.fit);
+        c.frozen_depth[3] = depth_picture().start;
         if (p.flags & gx::Pipeline::kFlatDepth) {
             const std::array<float, 3> plane = last_plane(f, pipelines, cached, n, last_plane_);
             c.frozen_depth[0] = plane[0] / options_.scale_x;
@@ -600,7 +624,6 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
                 std::memcpy(c.textures[i], use.data(), sizeof use);
                 c.state[offsetof(gx::State, second_rows) / 4 + i] = f.states[f.draws[n + i].state].material[0];
             }
-        c.frozen_depth[3] = depth_picture().start;
             ++layers;
         }
         if (p.fog) {
@@ -995,7 +1018,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
     cached_ = &cached;
     take_vertices(f, cached);
     take_textures(f);
-    take_letters();
+    take_sharp();
     prepare_copies(f);
 
     // what a copy clears: only what draws may change, and alpha only if the memory has it

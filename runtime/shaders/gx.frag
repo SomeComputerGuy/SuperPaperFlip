@@ -80,6 +80,13 @@ vec4 texel(uint n, vec2 at, vec2 from) {
         if (smaller) level = max(level, 1.0 / 512.0);
         linear = (use.x >> (smaller ? 7 : 4) & 1u) != 0u;
     }
+    // a picture of ours in place of the game's: that many of its levels are larger
+    uint larger = bits(use.x, 24, 2);
+    if (larger != 0u) {
+        vec4 change = abs(vec4(dFdx(from), dFdy(from)));
+        float most = max(max(change.x, change.z), max(change.y, change.w));
+        level = most > 0.0 ? clamp(log2(most) + float(larger), 0.0, float(larger)) : 0.0;
+    }
     // nearest: not on the border of two texels
     vec2 p = (at + (linear ? 0.0 : 0.5)) / uintBitsToFloat(use.zw);
     return floor(read_texture(n, p, level) * 255.0 + 0.5);

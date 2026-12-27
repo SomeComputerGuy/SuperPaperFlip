@@ -8,7 +8,7 @@
 // ---- one draw call
 layout(std140, set = 0, binding = 0) uniform DrawCall {
     uvec4 pipeline[22];  // gx::Pipeline
-    uvec4 texture_use[8];  // of each texture: filter and wrap, levels, width and height in 1/128 texels (floats)
+    uvec4 texture_use[8];  // of each texture: filter and wrap (from bit 24 on: levels of ours, larger than the game's), levels, width and height in 1/128 texels (floats)
     vec4 projection[2];  // six numbers, then 1 for orthographic
     vec4 screen;         // pixels of the game: from clip space to the middle of the viewport, x and y; size of one of
                          // our pixels, x and y
