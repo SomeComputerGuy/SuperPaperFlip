@@ -334,7 +334,8 @@ final class OptionsMenu extends Dialog {
             case KeyEvent.KEYCODE_BUTTON_START:
                 if (!again) closeToGame();
                 return true;
-            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_SELECT: return true;
+            // (Android would make other keys of X and Y)
+            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: return true;
             default: return super.onKeyDown(code, e);
         }
     }
@@ -1012,7 +1013,7 @@ final class OptionsMenu extends Dialog {
         for (TextView b : values.keySet()) {
             b.getLayoutParams().width = w;
             float avail = w - b.getCompoundPaddingLeft() - b.getCompoundPaddingRight() - 2, text = b.getPaint().measureText(b.getText().toString());
-            if (text > avail) b.setTextSize(TypedValue.COMPLEX_UNIT_PX, b.getTextSize() * Math.max(0.6f, avail / text));
+            if (text > avail) b.setTextSize(TypedValue.COMPLEX_UNIT_PX, b.getTextSize() * Math.max(0.6f, 0.96f * avail / text));
         }
     }
 }
