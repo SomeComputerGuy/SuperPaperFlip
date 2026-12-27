@@ -46,6 +46,7 @@ private:
     void toggle_fullscreen();
     void tell(ui::Dialog dialog);
     void draw();
+    void rest();
     void take_scene();
     void turn_to(const ui::SetupPage& page);
     float seconds() const { return (float)(SDL_GetTicks() - started_) / 1000; }
@@ -62,8 +63,9 @@ private:
     std::shared_ptr<disc::Partition> disc_;
     std::unique_ptr<art::Scene> coming_;  // until it is ready
     Uint64 fades_ = 0;  // since when the page before does
+    Uint64 next_ = 0;   // when the next picture is due, in nanoseconds
     const Uint64 started_ = SDL_GetTicks();
-    bool visible_ = false, axis_ = false, told_ = false, vsync_ = false;
+    bool visible_ = false, axis_ = false, told_ = false;
 };
 
 void use_texts();
