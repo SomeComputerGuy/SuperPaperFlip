@@ -14,6 +14,7 @@ namespace {
 constexpr int kUnits = 64, kFiner = 3, kRim = 2;  // of the font for one of the picture's points; steps of an outline in one; empty points around
 constexpr int kEm = 21 * kUnits;                  // so its letters are about as large as those of other fonts
 constexpr float kInk = 0.45f;                     // where a letter's edge is
+constexpr int kVersion = 1;                       // of the way from the pictures to the font file
 constexpr uint32_t kMostCell = 64, kMostLetters = 1024, kNone = 0xFFFF;
 
 struct Letter {
@@ -131,7 +132,13 @@ std::string outline(const Letter& l) {
     return s;
 }
 
-std::string font_file(const std::map<uint32_t, Letter>& letters, int up, int down) {
+std::string wide(const std::string& s) {
+    std::string all;
+    for (const char c : s) u16(all, c);
+    return all;
+}
+
+std::string font_file(const std::map<uint32_t, Letter>& letters, int up, int down, const std::string& unique) {
     constexpr int kFirst = 0x20;
     const int count = (int)letters.size() + 1;
     std::string glyf, loca, hmtx, cmap, head, hhea, maxp, name, post, os2;
@@ -158,11 +165,11 @@ std::string font_file(const std::map<uint32_t, Letter>& letters, int up, int dow
     for (const int v : {up, -down, 0, widest, 0, 0, widest, 1, 0, 0, 0, 0, 0, 0, 0, count}) u16(hhea, v);
     u32(maxp, 0x10000);
     for (const int v : {count, points, lines, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0}) u16(maxp, v);
-    const std::string called = "Lettering";
-    for (const int v : {0, 4, 6 + 4 * 12}) u16(name, v);
-    for (const int id : {1, 2, 4, 6})
-        for (const int v : {3, 1, 0x409, id, 2 * (int)called.size(), 0}) u16(name, v);
-    for (const char c : called) u16(name, c);
+    const std::string called = wide("Lettering");
+    for (const int v : {0, 5, 6 + 5 * 12}) u16(name, v);
+    for (const int id : {1, 2, 3, 4, 6})
+        for (const int v : {3, 1, 0x409, id, (int)(id == 3 ? unique : called).size(), id == 3 ? (int)called.size() : 0}) u16(name, v);
+    name += called + unique;
     u32(post, 0x30000);
     for (int i = 0; i < 7; i++) u32(post, 0);
     for (const int v : {0, kEm / 2, 400, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}) u16(os2, v);
@@ -188,8 +195,10 @@ std::string font_file(const std::map<uint32_t, Letter>& letters, int up, int dow
 
 }  // namespace
 
-std::string lettering(const Bytes& file) {
+std::string lettering(const Bytes& file, const std::string& kept) {
     if (file.u32(0) != 0x464F4E54 || file.u32(4) != 0x62666E31) return "";  // FONT bfn1
+    const std::string unique = wide("SuperPaperFlip " + std::to_string(kVersion) + " " + std::to_string(key_of(file.range(0, file.size()), file.size())));
+    if (kept.find(unique) != std::string::npos) return kept;
     int up = 0, down = 0;
     std::map<uint32_t, std::pair<int, int>> spaces;  // of each picture: what is empty at its left, and how wide it is
     std::map<uint32_t, uint32_t> codes;              // characters and their pictures
@@ -270,7 +279,7 @@ std::string lettering(const Bytes& file) {
             l.add(sign, (l.wide - sign.wide) / 2, top(l) + kUnits - low(sign));
             letters[code] = std::move(l);
         }
-    return font_file(letters, up * kUnits, down * kUnits);
+    return font_file(letters, up * kUnits, down * kUnits, unique);
 }
 
 }  // namespace art

@@ -7,6 +7,12 @@
 
 namespace art {
 
+inline uint64_t key_of(const void* data, size_t size) {  // FNV-1a
+    uint64_t key = 0xCBF29CE484222325;
+    for (size_t i = 0; i < size; i++) key = (key ^ ((const uint8_t*)data)[i]) * 0x100000001B3;
+    return key;
+}
+
 class Bytes {
 public:
     Bytes(const uint8_t* data, size_t size) : data_(data), size_(size) {}

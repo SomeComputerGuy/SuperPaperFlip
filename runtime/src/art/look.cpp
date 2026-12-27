@@ -258,8 +258,7 @@ std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std
     if (!disc.read(0, sizeof id, id) || !disc.find(std::string("a/") + role.file, start, size)) return nullptr;
     std::string all(id, id + sizeof id);
     all += "\n" + std::to_string(start) + "\n" + std::to_string(size) + "\n" + role.walk + "\n" + role.pose;
-    uint64_t key = 0xCBF29CE484222325;
-    for (const char c : all) key = (key ^ (uint8_t)c) * 0x100000001B3;
+    const uint64_t key = key_of(all.data(), all.size());
     if (folder.empty()) return draw_walker(disc, role, stop);
 
     const std::string to = folder + "/" + role.file;
@@ -273,7 +272,7 @@ std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std
     return w;
 }
 
-std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::atomic<bool>& stop) {
+std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder, const std::atomic<bool>& stop) {
     uint8_t id[4];
     std::vector<uint8_t> packed, title;
     std::string error;
@@ -292,7 +291,13 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::atomic
         for (uint32_t i = 0; i < b->hearts.size(); i++)
             if (picture(Bytes(icons), kHeart + i, b->hearts[i])) b->hearts[i] = enlarged(b->hearts[i], 3);
     }
-    if (std::vector<uint8_t> font; disc.file("font/papermarioset_EU.bfn", font)) b->lettering = lettering(Bytes(font));
+    if (std::vector<uint8_t> font; disc.file("font/papermarioset_EU.bfn", font)) {
+        const std::string file = folder + "/lettering.ttf";  // also for the first page of the next start, and for Android
+        std::string kept;
+        if (std::ifstream in(path_of(file), std::ios::binary); in && !folder.empty()) kept.assign(std::istreambuf_iterator<char>(in), {});
+        b->lettering = lettering(Bytes(font), kept);
+        if (!folder.empty() && !b->lettering.empty() && b->lettering != kept) keep(folder, file, b->lettering);
+    }
     b->dash = fly(disc, "FRY_dash", kDashWide, stop);
     return b;
 }
@@ -361,12 +366,11 @@ bool add_hearts(disc::Partition& disc, const Backdrop& b, std::unique_ptr<HeartA
 void Studio::work() {
     platform::set_thread_name("pages");
     const platform::LowPriority low;
-    std::shared_ptr<Backdrop> b = make_backdrop(*disc_, stop_);
+    std::shared_ptr<Backdrop> b = make_backdrop(*disc_, folder_, stop_);
     if (!b) {
         LOG("[setup] the title's pictures cannot be read");
         return;
     }
-    if (!folder_.empty() && !b->lettering.empty()) keep(folder_, folder_ + "/lettering.ttf", b->lettering);  // for the first page of the next start, and for Android
     for (Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross}) number(*p);
     for (Picture& p : b->hearts) number(p);
     for (Picture& p : b->dash.pictures) number(p);
