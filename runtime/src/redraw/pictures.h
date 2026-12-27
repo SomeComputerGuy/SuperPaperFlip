@@ -61,6 +61,11 @@ public:
     bool failed(const std::string& with, bool certain = false);
     bool gave_up(const std::string& with) const;
     bool gave_up() const { return !unable_.empty(); }
+    // The same as begin(), give_back() and deaths() for what may end the app before any picture is there, such as that driver.
+    bool trying(const std::string& with);
+    void tried(const std::string& with);
+    int ended_by(const std::string& with) const;
+    bool try_again();  // forgets all failures and deaths
 
 private:
     enum class Record : uint32_t;

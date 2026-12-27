@@ -16,7 +16,7 @@ namespace preparing {
 namespace {
 
 std::atomic<unsigned> g_pictures = 0;
-std::atomic<bool> g_draws = false;
+std::atomic<bool> g_draws = false, g_wanted = true;
 
 std::string make_code(const game::Game& game) {
     const std::string key = recomp::code_cache_key(game.source(), config::code_dir);
@@ -27,10 +27,14 @@ std::string make_code(const game::Game& game) {
     return error;
 }
 
+bool pictures_missing(const game::Game& game) { return g_wanted && !redraw::done(config::pictures_file(), game.version()); }
+
 }  // namespace
 
 bool ready(const game::Game& game) { return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(game.source(), config::code_dir)); }
-bool complete(const game::Game& game) { return ready(game) && (redraw::done(config::pictures_file(), game.version()) || !redraw::room(config::pictures_file())); }
+bool complete(const game::Game& game) { return ready(game) && (!pictures_missing(game) || !redraw::room(config::pictures_file())); }
+void want_pictures(bool on) { g_wanted = on; }
+void try_pictures_again() { redraw::try_again(config::pictures_file()); }
 
 std::string run(const game::Game& game) {
     g_draws = false;
@@ -41,7 +45,7 @@ std::string run(const game::Game& game) {
             return recomp::g_compile_cancel ? "cancelled" : error;
         }
     if (cancelled()) return "cancelled";
-    if (!redraw::done(config::pictures_file(), game.version())) {
+    if (pictures_missing(game)) {
         g_draws = true;
         if (!redraw::room(config::pictures_file())) return "they need about 2 GB of free storage";
         // some of the memory that is free, as much of it is the system's to use

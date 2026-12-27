@@ -91,7 +91,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
   - On the Shield TV Pro this took between 12 and 22 minutes in our tests.
   - You can stop it and go on later.
 - **Sharper pictures:** then the app redraws the game's pictures for large screens. You can play at any time and let it go on later.
-  - On the Shield TV Pro this took 19 minutes. It needs about 2 GB of storage.
+  - On the Shield TV Pro this took about 23 minutes. It needs about 2 GB of storage.
 
 </details>
 

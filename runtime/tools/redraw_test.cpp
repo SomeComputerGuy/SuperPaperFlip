@@ -129,7 +129,7 @@ void list(const std::string& path) {
 class Disc : public disc::Partition {
 public:
     static constexpr int kFiles = 5, kSmaller = 2;  // the last picture has so many smaller levels
-    int readable = kFiles;
+    int readable = kFiles, damaged = -1;
     Disc() {
         for (int n = 0; n < kFiles; n++) parts_[uint64_t(n) << 20] = {"f_" + std::to_string(n) + ".tpl", uint32_t(contents(n).size())};
     }
@@ -158,7 +158,7 @@ protected:
     bool read_part(uint64_t start, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
         const std::vector<uint8_t> f = contents(int(start >> 20));
         std::copy_n(f.begin() + from, size, to);
-        return readable-- > 0;
+        return int(start >> 20) != damaged && readable-- > 0;
     }
 };
 
@@ -182,6 +182,8 @@ void work(const std::string& path) {
     }
     disc.readable = 1;
     check(!make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 && !done(path, "A"), "a disc that can't be read any more is no finished one");
+    disc.readable = 0;
+    for (int n = 0; n < 3; n++) check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "however often, as it may come back");
     disc.readable = Disc::kFiles;
     check(!make_pictures(disc, path, "A", {limits.memory, limits.jobs, ~0ull}, progress, never).empty() && count() == 2, "it stops when the storage is full");
     // cancelled at the n-th time that it asks
@@ -209,6 +211,33 @@ void work(const std::string& path) {
             check(e && !p->deaths(picture.texture) && e->smaller == smaller && p->read(*e).size() == packed_bytes(e->w * kTimes, e->h * kTimes, kLevels + smaller), "each picture is there");
         }
     }
+}
+
+// a damaged file, and a driver that ends the app
+void faults(const std::string& path) {
+    const std::string chip = Enlarger::chip();
+    if (chip.empty()) return;
+    std::atomic<unsigned> progress = 0;
+    const Limits limits{64 << 20, 2, 0};
+    const auto never = [] { return false; };
+    Pictures::remove(path);
+    Disc disc;
+    disc.damaged = 2, disc.readable = 1000;
+    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "a damaged file is told");
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "the second time it is left out");
+    check(Pictures::open(path)->count() == 2 * (Disc::kFiles - 1), "the others are there");
+    Pictures::remove(path);
+    disc.damaged = -1;
+    for (int n = 0; n < 3; n++) {
+        check(!done(path, "A"), "it may have been something else");
+        const auto p = Pictures::make(path, std::nullopt);
+        check(p->ended_by(chip) == n, "each end is counted");
+        p->trying(chip);
+    }
+    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "a driver that ends the app is given up");
+    try_again(path);
+    check(!done(path, "A") && make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "unless the player wants it tried again");
+    check(!Pictures::open(path)->ended_by(chip), "a whole run leaves no note");
 }
 
 // `specks` of 2 x 2 texels in another colour: no simple shape, however many
@@ -240,6 +269,7 @@ int main(int n, char** v) {
     notes(path);
     list(path);
     work(path);
+    faults(path);
     for (const auto& [size, count] : {std::pair{64, 30}, {160, 38}, {160, 700}, {600, 700}, {600, 20000}}) specks(size, count);
     printf(g_wrong ? "%d WRONG\n" : "all right\n", g_wrong);
     log_flush();

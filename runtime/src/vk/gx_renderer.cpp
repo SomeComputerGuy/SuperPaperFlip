@@ -466,7 +466,7 @@ bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, T
         l.smaller = e->smaller;
         l.width = e->w * redraw::kTimes, l.height = e->h * redraw::kTimes;
         l.format = pictures_->packing() == redraw::Packing::BC7 ? VK_FORMAT_BC7_UNORM_BLOCK : VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
-        l.made = reader_->read(*e);
+        l.unread = e;
     }
     l.users++;
     to.sharp = &l;
@@ -478,6 +478,7 @@ void GxRenderer::take_sharp() {
     size_t taken = 0;
     for (auto i = sharp_.begin(); i != sharp_.end();) {
         auto& [hash, l] = *i;
+        if (l.unread && options_.redrawn) l.made = reader_->read(*std::exchange(l.unread, nullptr));
         const bool ready = l.made.valid() && l.made.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
         if (l.drawing && !l.users && (ready || !l.made.valid())) {
             if (l.image.image) {

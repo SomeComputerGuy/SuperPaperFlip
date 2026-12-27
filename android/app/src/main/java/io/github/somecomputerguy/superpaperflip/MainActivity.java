@@ -261,7 +261,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         askNotifications();
         Context app = getApplicationContext();
-        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), apart);
+        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), prefs.getBoolean("redrawn", true), apart);
         if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> {
             String err = PrepareService.Job.run(app, what);
             ready = Native.isPrepared();  // also if it ended at the pictures
@@ -728,7 +728,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     }
                 }
                 bar.setProgress(done);
-                detail.setText(WorkService.detail(MainActivity.this, done, WorkService.Work.elapsedSeconds()));
+                detail.setText(WorkService.detail(MainActivity.this, done, PrepareService.Job.draws(), WorkService.Work.elapsedSeconds()));
                 if (WorkService.Work.stopping() && workCancel.isEnabled()) showStopping();
                 musicShown();
                 handler.postDelayed(this, 500);
@@ -747,7 +747,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setupMusic(null);
         LinearLayout box = card();
         box.addView(cardText(getString(R.string.pictures_failed, why)));
-        box.addView(cardButton(R.string.pictures_go_on, v -> runCompile(), false));
+        box.addView(cardButton(R.string.pictures_go_on, v -> {
+            Native.tryPicturesAgain();
+            runCompile();
+        }, false));
         box.addView(cardButton(R.string.pictures_play, v -> {
             complete = true;
             checkAndStart();

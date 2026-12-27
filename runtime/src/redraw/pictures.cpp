@@ -48,7 +48,7 @@ uint64_t name_of(const std::string& s) {
 
 }  // namespace
 
-enum class Pictures::Record : uint32_t { Picture = 0x31434950, Begun, GivenBack, Finished, Unable };
+enum class Pictures::Record : uint32_t { Picture = 0x31434950, Begun, GivenBack, Finished, Unable, Again };
 
 std::filesystem::path path_of(const std::string& s) { return std::filesystem::path(std::u8string(s.begin(), s.end())); }
 
@@ -74,7 +74,7 @@ bool Pictures::take_over(uint64_t size) {
     for (RecordHead r; end_ + sizeof r <= size;) {
         if (fseeko(file_, (long long)end_, SEEK_SET) || fread(&r, sizeof r, 1, file_) != 1) break;
         const auto kind = Record(r.kind);
-        if (kind < Record::Picture || kind > Record::Unable || r.w > 4096 || r.h > 4096 || r.smaller > 16) break;
+        if (kind < Record::Picture || kind > Record::Again || r.w > 4096 || r.h > 4096 || r.smaller > 16) break;
         const uint64_t next = end_ + sizeof r + r.size;
         if (next > size) break;  // the app was closed while it was written
         if (kind == Record::Picture) entries_[r.name] = {end_ + sizeof r, r.size, r.w, r.h, r.smaller};
@@ -133,6 +133,7 @@ void Pictures::note(Record kind, uint64_t name) {
         case Record::Picture: begun_.erase(name); break;
         case Record::Finished: finished_.insert(name); break;
         case Record::Unable: unable_[name]++; break;
+        case Record::Again: unable_.clear(), begun_.clear(); break;
     }
 }
 
@@ -213,6 +214,13 @@ bool Pictures::gave_up(const std::string& with) const {
     const auto u = unable_.find(name_of(with));
     return u != unable_.end() && u->second > 1;
 }
+
+bool Pictures::trying(const std::string& with) { return begin(name_of(with)); }
+void Pictures::tried(const std::string& with) {
+    while (ended_by(with) && give_back(name_of(with))) {}
+}
+int Pictures::ended_by(const std::string& with) const { return deaths(name_of(with)); }
+bool Pictures::try_again() { return write(Record::Again, 0); }
 
 Reader::Reader(std::shared_ptr<const Pictures> pictures) : pictures_(std::move(pictures)), thread_([this] { work(); }) {}
 

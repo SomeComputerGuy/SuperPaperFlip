@@ -4,15 +4,20 @@
 // software one, too. The argument is the form of the depth: 24, 24s or float.
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "fifo_recording.h"
 #include "gx/frame_builder.h"
 #include "gx_test.h"
+#include "gx/hash.h"
 #include "platform.h"
 #include "recomp_table.h"
+#include "redraw/pictures.h"
 #include "runtime.h"
 #include "vk/gx_renderer.h"
 #include "vk/vk_window.h"
@@ -111,6 +116,7 @@ public:
             for (uint32_t y = 0; y < c.shape.rows; ++y) memory_.write(c.shape.address + y * c.shape.stride, {bytes + size_t(y) * c.shape.row_bytes, c.shape.row_bytes});
         });
     }
+    gfx::GxRenderer::Options& options() { return options_; }
     void run(const Stream& s) {
         if (!parser_.feed(s.data(), s.size())) failed(parser_.error());
     }
@@ -301,6 +307,44 @@ void test_blending(Console& c) {
     for (const auto& t : cases) check_color(t.name, c.texel(0x10000, 8 * x++ + 3, 3), t.wanted, 1);
 }
 
+// A file with a redrawn picture for an empty texture: each of its levels has one colour, and the last two are the disc's.
+constexpr uint32_t kLevelColors[] = {0xFF0000FF, 0x00FF00FF, 0x0000FFFF, 0xFFFFFFFF, 0xFFFF00FF};
+constexpr uint32_t kSmaller = 2;
+
+void write_picture() {
+    std::vector<uint8_t> levels;
+    const auto packing = gfx::R.features.textureCompressionBC ? redraw::Packing::BC7 : redraw::Packing::ASTC;
+    for (uint32_t l = 0; l < std::size(kLevelColors); ++l) {
+        const uint32_t side = kSize * redraw::kTimes >> l;
+        redraw::pack(std::vector<uint32_t>(size_t(side) * side, __builtin_bswap32(kLevelColors[l])), int(side), int(side), packing, levels);
+    }
+    const std::vector<uint8_t> empty(kSize * kSize * 4);
+    const auto file = redraw::Pictures::make(config::pictures_file(), packing);
+    if (!file || !file->add(gx::hash64(empty.data(), empty.size()), kSize, kSize, levels, kSmaller)) failed("can't write the pictures");
+}
+
+void test_redrawn(Console& c) {
+    // the texture on a square with so many pixels: how large its picture is shown decides which level is seen
+    auto shown = [&](uint32_t side) {
+        Commands s;
+        s.clear(kFarthest);
+        s.texture(0x60000);
+        s.bp(bp::kTexture, 1 << 4 | 2 << 5 | 1 << 7).bp(bp::kTexture + 4, kSmaller * 16 << 8);
+        s.quad(0, 0, side, side, 0, 0);
+        s.copy(0x10000);
+        c.run(s);
+        return c.texel(0x10000, 5, 5);
+    };
+    c.options().redrawn = false;
+    check_color("redrawn pictures off", shown(kSize), kBlack);
+    c.options().redrawn = true;
+    for (int n = 0; n < 500 && shown(kSize) == kBlack; ++n) std::this_thread::sleep_for(std::chrono::milliseconds(10));  // it is read meanwhile
+    for (uint32_t l = 0; l < std::size(kLevelColors); ++l) check_color("level " + std::to_string(l), shown(kSize * 4 >> l), kLevelColors[l], 2);
+    c.options().redrawn = false;
+    check_color("off again", shown(kSize), kBlack);
+    c.options().redrawn = true;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -314,10 +358,12 @@ int main(int argc, char** argv) {
     const gfx::DepthForm wanted = form == "24" ? Bits24 : form == "24s" ? Bits24Stencil : Float;
     gfx::choose_depth(wanted);
     gfx::init();
+    config::code_dir = (std::filesystem::temp_directory_path() / ("gx_picture_test-" + form)).string();
+    write_picture();
     if (gfx::depth_picture().format != (wanted == Bits24 ? VK_FORMAT_X8_D24_UNORM_PACK32 : wanted == Bits24Stencil ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT)) failed("this driver lacks that form of the depth");
     const struct { const char* name; void (*run)(Console&); } tests[] = {
         {"depth compare", test_depth_compare}, {"same plane", test_same_plane}, {"dropped pixels", test_dropped_pixels}, {"depth read back", test_depth_read_back}, {"depth texture", test_depth_texture},
-        {"copy to a texture", test_copy}, {"blending", test_blending}};
+        {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}};
     for (const bool fast : {false, true}) {
         Console c(fast ? gfx::GxPipelines::Shaders::Fast : gfx::GxPipelines::Shaders::General);
         for (const auto& t : tests) {
@@ -326,5 +372,6 @@ int main(int argc, char** argv) {
             std::fflush(stdout);
         }
     }
+    redraw::Pictures::remove(config::pictures_file());
     end_process(0);
 }

@@ -20,6 +20,9 @@ constexpr uint64_t kWorthIt = 200ull << 20;    // so much more storage than kRes
 constexpr uint64_t kBytesPerTexel = 600;       // that a picture in work takes, measured
 constexpr int kDeaths = 2;                     // so often the app may have died while a picture was drawn
 constexpr size_t kFailures = 3;                // in a row: then it is the graphics chip, not the picture
+constexpr int kEnded = 3;                      // so many runs in a row the driver may have ended the app before kSteady pictures
+constexpr size_t kSteady = 100;
+constexpr size_t kGone = 3;                    // files in a row that can't be read: then the disc is gone, they are not damaged
 
 bool storage_has(const std::string& path, uint64_t bytes) {
     std::error_code none;
@@ -250,11 +253,15 @@ private:
 // What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays.
 static std::string all_of(const std::string& version) { return version + ", 3"; }
 
-static std::string unread_of(const std::string& version) { return "files of " + all_of(version); }
+static std::string damaged(const std::string& file, const std::string& version) { return "file " + file + " of " + version; }
 
 bool done(const std::string& path, const std::string& version) {
     const std::shared_ptr<Pictures> pictures = Pictures::open(path);
-    return pictures && (pictures->finished(all_of(version)) || (pictures->gave_up() && (pictures->gave_up(unread_of(version)) || pictures->gave_up(Enlarger::chip()))));
+    return pictures && (pictures->finished(all_of(version)) || (pictures->gave_up() && pictures->gave_up(Enlarger::chip())));
+}
+
+void try_again(const std::string& path) {
+    if (const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt)) pictures->try_again();
 }
 
 bool room(const std::string& path) { return storage_has(path, kReserve + kWorthIt); }
@@ -262,15 +269,30 @@ bool room(const std::string& path) { return storage_has(path, kReserve + kWorthI
 std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel) {
     const auto start = std::chrono::steady_clock::now();
     progress = 0;
+    std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt);
+    if (!pictures) return "can't write their file";
+    // a driver that crashes would end the app at each start
+    const std::string chip = Enlarger::chip();
+    const int ended = pictures->ended_by(chip);
+    if (ended >= kEnded) {
+        pictures->failed(chip, true);
+        return "the graphics chip's driver ended it " + std::to_string(ended) + " times";
+    }
+    pictures->trying(chip);
     std::string error;
     const std::unique_ptr<Enlarger> enlarger = Enlarger::open(error);
     if (!enlarger || !(enlarger->reads_bc7() || enlarger->reads_astc())) {
-        if (const auto pictures = Pictures::make(path, std::nullopt)) pictures->failed(Enlarger::chip(), error.empty());
+        pictures->tried(chip);
+        pictures->failed(chip, error.empty());
         return error.empty() ? "this graphics chip can't do it" : error;
     }
     const Packing packing = enlarger->reads_bc7() ? Packing::BC7 : Packing::ASTC;
-    const std::shared_ptr<Pictures> pictures = Pictures::make(path, packing);
-    if (!pictures) return "can't write their file";
+    if (pictures->packing() != packing) {
+        pictures.reset();  // the file begins anew
+        pictures = Pictures::make(path, packing);
+        if (!pictures) return "can't write their file";
+        for (int n = 0; n <= ended; n++) pictures->trying(chip);
+    }
 
     // the title, the figures, the levels, what lies alone (effects, maps, windows, icons), the HOME menu
     std::vector<std::string> names = disc.names("lyt/", "");
@@ -313,16 +335,19 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         });
     std::map<uint64_t, size_t> seen;  // with so many smaller levels
     std::vector<uint64_t> failures;  // in a row
-    size_t made = 0, left_out = 0, unread = 0;
+    size_t made = 0, left_out = 0, gone = 0;  // gone: files in a row
+    std::vector<std::string> unread;
     double texels = 0;
     for (const std::string& name : names) {
         if (stopped()) break;
         std::vector<uint8_t> file;
         if (!disc.file(name, file)) {
             LOG("[redraw] can't read %s", name.c_str());
-            unread++;  // the disc may be back the next time
+            unread.push_back(name);
+            if (++gone == kGone) break;
             continue;
         }
+        gone = 0;
         const size_t size = file.size();
         std::vector<art::Bytes> all_pictures;
         if (name.starts_with("lyt/") || name.starts_with("map/") || name.starts_with("hbm/")) {
@@ -381,27 +406,33 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                         continue;
                     }
                     for (const uint64_t texture : failures) pictures->give_back(texture);
-                    if (!made) pictures->failed(Enlarger::chip());
+                    if (!made) pictures->failed(chip);
                     fail("the graphics chip failed");
                     break;
                 }
                 failures.clear();
-                made++, texels += double(p.w) * p.h;
+                if (++made == kSteady) pictures->tried(chip);
+                texels += double(p.w) * p.h;
                 queue.put(std::move(j));
             }
         read += size;
     }
     queue.end();
     for (std::thread& w : workers) w.join();
+    pictures->tried(chip);
     LOG("[redraw] %zu pictures with %.1f million texels in %.1f s, %zu there now, %zu left out as the app closed%s", made, texels / 1e6,
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), pictures->count(), left_out, full ? ", the storage is nearly full" : cancel() ? ", stopped" : "");
     if (failed) return error;
     if (cancel()) return "stopped";
     if (full) return "the storage is nearly full";
-    if (unread) {
-        pictures->failed(unread_of(version));
-        return std::to_string(unread) + " files of the game can't be read";
+    if (gone == kGone) return "the game's file can't be read";
+    // a damaged file is left out after the second time
+    bool all_damaged = true;
+    for (const std::string& name : unread) {
+        pictures->failed(damaged(name, version));
+        all_damaged &= pictures->gave_up(damaged(name, version));
     }
+    if (!all_damaged) return std::to_string(unread.size()) + " files of the game can't be read";
     if (!pictures->finish(all_of(version))) return "can't write their file";
     progress = 10000;
     return "";

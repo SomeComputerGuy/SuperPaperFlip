@@ -149,6 +149,7 @@ JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
 }
 JNI_FN(jint, prepared)(JNIEnv*, jclass) { return (jint)preparing::done(); }  // of 10000
 JNI_FN(jboolean, drawsPictures)(JNIEnv*, jclass) { return preparing::draws(); }  // that is what it is at
+JNI_FN(void, tryPicturesAgain)(JNIEnv*, jclass) { preparing::try_pictures_again(); }  // the next prepare() does
 JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { preparing::cancel(); }
 
 // ---- the pages' music (setup_songs.h)
@@ -304,7 +305,7 @@ JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); 
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     const std::string n = jstr(env, name);
     if (n == "lines") live::set_lines(value);
-    else if (n == "redrawn") live::set_redrawn(value != 0);
+    else if (n == "redrawn") live::set_redrawn(value != 0), preparing::want_pictures(value != 0);
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);

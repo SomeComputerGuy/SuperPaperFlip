@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 public final class PrepareService extends Service {
     private static final int START = 1, ASK = 2, STOP = 3;  // from the app
     private static final int STATE = 4, END = 5;            // the answers
-    private static final String GAME = "game", IMAGE = "image", INFO = "info", APART = "apart", SINCE = "since", PID = "pid", ERROR = "error", DRAWS = "draws";
+    private static final String GAME = "game", IMAGE = "image", INFO = "info", APART = "apart", REDRAWN = "redrawn", SINCE = "since", PID = "pid", ERROR = "error", DRAWS = "draws";
 
     // ---- the app's side
 
@@ -59,11 +59,12 @@ public final class PrepareService extends Service {
         }
 
         /** `image`: the opened copy, if that is another file than `game`; `info`: for a crash log. */
-        static Bundle of(Uri game, String image, String info, boolean apart) {
+        static Bundle of(Uri game, String image, String info, boolean redrawn, boolean apart) {
             Bundle b = new Bundle();
             b.putParcelable(GAME, game);
             b.putString(IMAGE, image);
             b.putString(INFO, info);
+            b.putBoolean(REDRAWN, redrawn);
             b.putBoolean(APART, apart);
             return b;
         }
@@ -275,6 +276,7 @@ public final class PrepareService extends Service {
         if (!loaded) MainActivity.loadLibrary(this, what.getBoolean(APART));
         Native.setCrashInfo("app", what.getString(INFO));
         loaded = true;
+        Native.setOption("redrawn", what.getBoolean(REDRAWN) ? 1 : 0);
         String image = what.getString(IMAGE);
         if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != 0 : Native.openGame(image, "") != null) return "the game cannot be read";
         return stopping ? "" : Native.prepare();
@@ -311,7 +313,7 @@ public final class PrepareService extends Service {
     private Notification notification() {
         if (!works) return WorkService.opening(this);
         int done = done();
-        return WorkService.notification(this, draws() ? R.string.work_pictures : R.string.work_compiling, WorkService.detail(this, done, (SystemClock.elapsedRealtime() - since) / 1000), done);
+        return WorkService.notification(this, draws() ? R.string.work_pictures : R.string.work_compiling, WorkService.detail(this, done, draws(), (SystemClock.elapsedRealtime() - since) / 1000), done);
     }
 
     @Override

@@ -2,6 +2,7 @@
 
 #include "../prepare.h"
 #include "../ui/texts.h"
+#include "options.h"
 #include "stage.h"
 
 namespace desktop {
@@ -30,6 +31,7 @@ int ask_for_pictures(Stage& stage, const std::string& why) {
 }  // namespace
 
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game) {
+    preparing::want_pictures(options::number("redrawn", 1));
     if (preparing::complete(game)) return true;
     if (!stage.open(options)) {
         fprintf(stderr, "superpaperflip: %s\n", SDL_GetError());
@@ -51,6 +53,7 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
         if (preparing::draws() && !preparing::cancelled()) {
             if (finished) return true;
             if (const int answer = ask_for_pictures(stage, error); answer != 1) return answer == 0;
+            preparing::try_pictures_again();
             continue;
         }
         if (finished) return true;

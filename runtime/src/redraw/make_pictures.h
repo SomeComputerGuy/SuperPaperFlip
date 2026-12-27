@@ -10,6 +10,8 @@ namespace redraw {
 
 // Whether `path` has all that this device can redraw of the game's version `version`.
 bool done(const std::string& path, const std::string& version);
+// Forgets what failed: the next make_pictures() tries all of it again.
+void try_again(const std::string& path);
 // Whether there is storage for a good part of them.
 bool room(const std::string& path);
 

@@ -181,8 +181,8 @@ public final class WorkService extends Service {
 
     static int percent(int done) { return Math.min(99, done / 100); }
 
-    static String detail(Context c, int done, long s) {
-        return done > 0 ? c.getString(R.string.work_detail, percent(done), s / 60, s % 60) : c.getString(R.string.compile_detail_split, s / 60, s % 60);
+    static String detail(Context c, int done, boolean pictures, long s) {
+        return done > 0 || pictures ? c.getString(R.string.work_detail, percent(done), s / 60, s % 60) : c.getString(R.string.compile_detail_split, s / 60, s % 60);
     }
 
     static Notification notification(Context c, int title, String text, int done) {
