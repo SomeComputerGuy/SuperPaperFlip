@@ -50,7 +50,7 @@ private:
     Spot spot(Place card, float row_top, const std::vector<Place>& taken) const;
     float peek_scale(const Spot& s, const Walker& f) const;
     void lay_hearts(float low, float middle, bool upright, const std::vector<Place> (&taken)[2]);
-    void hearts(std::vector<Sprite>& out) const;
+    void hearts(std::vector<Sprite>& out);
     void peek(std::vector<Sprite>& out);
     void flight(std::vector<Sprite>& out) const;
     void row(std::vector<Sprite>& out);
@@ -66,6 +66,8 @@ private:
     struct Way {
         std::vector<std::pair<float, float>> points;  // evenly apart; the right one is mirrored
     } way_[2];
+    std::shared_ptr<const Hearts> turning_;
+    float hearts_since_ = 0;
     float heart_ = 0, apart_ = 0;  // how large a heart is, from one to the next
     float seconds_ = -1, now_ = 0;  // the page's clock, and the scene's own one, which stands still while nobody looks
     int visit_ = 0;

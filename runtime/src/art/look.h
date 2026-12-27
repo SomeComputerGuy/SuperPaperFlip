@@ -32,11 +32,13 @@ struct Walker {
 
 struct Backdrop {
     Picture sky, hills, clouds, logo;
-    std::array<Picture, 8> hearts;  // the Pure Hearts; may be empty
+    std::array<Picture, 8> hearts;  // the Pure Hearts as the game's menu has them; may be empty
     std::string lettering;  // a font file (lettering.h); empty: the Korean disc has another kind
     Clip dash;      // Dashell as it flies, the head of the progress bar; may be empty
     Picture cross;  // the game's red X, over the music button when it is off; may be empty
 };
+
+using Hearts = std::array<Clip, 8>;  // the Pure Hearts as they turn (heart.h)
 
 std::string pack(const Walker& walker, uint64_t key);
 std::unique_ptr<Walker> unpack(const Bytes& file, uint64_t key);  // nullptr: another key, or damaged
@@ -57,6 +59,7 @@ public:
     std::shared_ptr<const Walker> next_walker() { return next(row_); }
     std::shared_ptr<const Walker> next_guest() { return next(guests_); }
     std::shared_ptr<const Walker> flyer();
+    std::shared_ptr<const Hearts> hearts();  // the same; if the disc has other files, each is the menu's picture
 
 private:
     using Queue = std::deque<std::shared_ptr<const Walker>>;
@@ -70,6 +73,7 @@ private:
     std::condition_variable wanted_;
     std::shared_ptr<const Backdrop> backdrop_;
     std::shared_ptr<const Walker> flyer_;
+    std::shared_ptr<const Hearts> hearts_;
     Queue row_, guests_;
     int last_id_ = 0;
     std::atomic<bool> stop_ = false;

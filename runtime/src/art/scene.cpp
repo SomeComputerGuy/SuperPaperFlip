@@ -129,20 +129,23 @@ void Scene::lay_hearts(float low, float middle, bool upright, const std::vector<
     apart_ = kHeartsApart * heart_;
 }
 
-void Scene::hearts(std::vector<Sprite>& out) const {
-    if (apart_ <= 0) return;
+void Scene::hearts(std::vector<Sprite>& out) {
+    if (!turning_ && (turning_ = studio_->hearts())) hearts_since_ = now_;
+    if (apart_ <= 0 || !turning_) return;
     const float moved = now_ * kHeartSpeed * k_, step = kStep * k_;
-    const auto count = (int)backdrop_->hearts.size();
+    const auto count = (int)turning_->size();
+    const float alpha = std::min(1.0f, (now_ - hearts_since_) / kAppear);
     for (int s = 0; s < 2; s++) {
         const auto& points = way_[s].points;
         const float all = (float)((int)points.size() - 1) * step;
         for (int i = (int)std::ceil((moved - all) / apart_); (float)i * apart_ < moved; i++) {
             const float at = (moved - (float)i * apart_) / step;
             const auto from = (size_t)std::max(0.0f, at);
-            const Picture& p = backdrop_->hearts[(size_t)(((i % count) + count) % count)];
+            const Clip& c = (*turning_)[(size_t)(((i % count) + count) % count)];
+            const Picture& p = c.at(now_ * kFps + (float)((i % 90 + 90) % 90 * 11));
             if (from + 1 >= points.size() || !p.w) continue;
             const float part = at - (float)from, x = std::lerp(points[from].first, points[from + 1].first, part), y = std::lerp(points[from].second, points[from + 1].second, part);
-            out.push_back({&p, s ? w_ - x : x, y, heart_, heart_, (s ? -8.0f : 8.0f) * std::sin(now_ * 2 * kPi / 4 + (float)i * 0.7f)});
+            out.push_back({&p, s ? w_ - x : x, y, heart_, heart_ * (float)p.h / (float)p.w, 0, alpha});
         }
     }
 }

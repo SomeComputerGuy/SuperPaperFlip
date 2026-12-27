@@ -13,6 +13,7 @@
 #include "../recomp/wii_program.h"
 #include "../runtime.h"
 #include "figure.h"
+#include "heart.h"
 #include "lettering.h"
 
 namespace art {
@@ -23,6 +24,7 @@ constexpr float kScale = 6;                                                  // 
 constexpr float kLeastTall = 125;                                            // small ones are drawn larger
 constexpr float kWalkStep = 4, kPoseStep = 10, kWalkLong = 120, kPoseLong = 96;  // frames
 constexpr float kDashWide = 200, kDashStep = 2, kDashLong = 60;                // pixels; frames: 30 pictures a second, as the pages have
+constexpr int kHeartWide = 120, kHeartTall = 105, kHeartPictures = 45;             // pixels; also 30 a second
 constexpr size_t kRowAhead = 3, kGuestsAhead = 1;
 constexpr int kKept = 32;     // so many of the row are kept in files: a page may only be there for a few seconds
 constexpr int kAtOnce = 24;   // so many are drawn without a rest: enough that nobody is on the page twice
@@ -72,6 +74,7 @@ constexpr Role kCast[] = {
 constexpr int kCount = (int)std::size(kCast);
 constexpr Role kFlyer = {"e_jigen", "", "S_2", "W_2"};  // with his cape spread
 constexpr int kFlyerAfter = 6;                                 // so many of the row come first
+constexpr int kHeartsAfter = 4;   // so many figures come before the hearts
 // parts that the game shows only at times: an item's hat, and the sprout of its sixth chapter
 constexpr const char* kTakenOff[] = {"Sp_boushi", "Kinome"};
 
@@ -284,6 +287,20 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc) {
     return b;
 }
 
+std::shared_ptr<Hearts> make_hearts(disc::Partition& disc, const Backdrop& b) {
+    auto h = std::make_shared<Hearts>();
+    std::array<std::vector<Picture>, kPureHearts> turning;
+    if (std::vector<uint8_t> models, textures; disc.file("eff/effdata.dat", models) && disc.file("eff/effdata.tpl", textures))
+        turning = pure_hearts(Bytes(models), Bytes(textures), kHeartPictures, kHeartWide, kHeartTall);
+    for (size_t i = 0; i < h->size(); i++) {
+        Clip& c = (*h)[i];
+        c.frames = kHeartTurn, c.loops = true;
+        if (turning[i].empty()) c.pictures.push_back(b.hearts[i]);
+        else c.pictures = std::move(turning[i]);
+    }
+    return h;
+}
+
 Studio::Studio(std::shared_ptr<disc::Partition> disc, std::string folder) : disc_(std::move(disc)), folder_(std::move(folder)), thread_([this] { work(); }) {}
 
 Studio::~Studio() {
@@ -303,6 +320,11 @@ std::shared_ptr<const Backdrop> Studio::backdrop() {
 std::shared_ptr<const Walker> Studio::flyer() {
     const std::scoped_lock lock(mutex_);
     return flyer_;
+}
+
+std::shared_ptr<const Hearts> Studio::hearts() {
+    const std::scoped_lock lock(mutex_);
+    return hearts_;
 }
 
 std::shared_ptr<const Walker> Studio::next(Queue& from) {
@@ -337,6 +359,15 @@ void Studio::work() {
         const bool flying = made == kFlyerAfter;
         if (!to && !flying) {
             wanted_.wait(lock);
+            continue;
+        }
+        if (made == kHeartsAfter && !hearts_) {
+            lock.unlock();
+            const auto h = make_hearts(*disc_, *b);
+            for (Clip& c : *h)
+                for (Picture& p : c.pictures) number(p);
+            lock.lock();
+            hearts_ = h;
             continue;
         }
         made++;
