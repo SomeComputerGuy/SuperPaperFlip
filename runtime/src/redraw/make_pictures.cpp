@@ -429,7 +429,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 const auto [known, first] = seen.try_emplace(p.texture, p.smaller.size());
                 if (!first && known->second >= p.smaller.size()) continue;
                 known->second = p.smaller.size();
-                if (const Pictures::Entry* e = pictures->find(p.texture); e && e->smaller >= p.smaller.size() && e->rules >= changed_by(p.texture)) continue;
+                if (const auto e = pictures->find(p.texture); e && e->smaller >= p.smaller.size() && e->rules >= changed_by(p.texture)) continue;
                 const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
                 const Painting* const painting = painting_of(p.texture, p.w, p.h);
                 if (soft && !painting && !has_edges(p)) continue;

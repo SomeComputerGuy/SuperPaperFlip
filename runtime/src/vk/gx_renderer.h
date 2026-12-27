@@ -69,7 +69,7 @@ private:
         VkImageView view = VK_NULL_HANDLE;
         uint32_t users = 0;   // textures that have it
         bool drawing = false;  // of a figure: there are thousands, so it goes with its last user
-        const redraw::Pictures::Entry* unread = nullptr;  // it is read once such pictures are wanted
+        std::optional<redraw::Pictures::Entry> unread;  // it is read once such pictures are wanted
     };
     struct Texture {
         Image image;

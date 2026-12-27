@@ -268,7 +268,8 @@ GxPipelines::Key read_part(const GxPipelines::Key& key, bool vertex) {
 
 // `part`: from read_part(). The same whoever compiled the shaders of the app: compilers differ in their words.
 uint64_t shader_id(Code shader, const GxPipelines::Key& part) {
-    const auto place = std::ranges::find(kSources, shader.data(), &Code::data) - std::begin(kSources);
+    const auto place = std::ranges::find_if(kSources, [&](Code s) { return s.data() == shader.data(); }) - std::begin(kSources);
+    if (place == std::ssize(kSources)) fatal("a shader is not in the list of those for one state");
     const uint64_t both[2] = {uint64_t(place), gx::hash64(&part, sizeof part)};
     return gx::hash64(both, sizeof both);
 }

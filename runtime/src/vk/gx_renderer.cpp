@@ -477,7 +477,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
 }
 
 bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to) {
-    const redraw::Pictures::Entry* e = pictures_ ? pictures_->find(t.name.texture) : nullptr;
+    const std::optional<redraw::Pictures::Entry> e = pictures_ ? pictures_->find(t.name.texture) : std::nullopt;
     if (!e || e->w != t.width || e->h != t.height || e->smaller + 1 < t.levels) return false;
     Sharp& l = sharp_[t.name.texture];
     if (!l.width) {
@@ -498,7 +498,7 @@ void GxRenderer::take_sharp() {
     size_t taken = 0;
     for (auto i = sharp_.begin(); i != sharp_.end();) {
         auto& [hash, l] = *i;
-        if (l.unread && options_.redrawn) l.made = reader_->read(*std::exchange(l.unread, nullptr));
+        if (l.unread && options_.redrawn) l.made = reader_->read(*std::exchange(l.unread, std::nullopt));
         const bool ready = l.made.valid() && l.made.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
         if (l.drawing && !l.users && (ready || !l.made.valid())) {
             drop_sharp(l);
@@ -631,6 +631,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
         uint32_t count = gx::same_layers(f, pipelines, cached, n, copy < f.copies.size() ? f.copies[copy].draws : uint32_t(f.draws.size()));
         const gx::Pipeline& p = pipelines[f.draws[n].pipeline];
+        if (!can_be_seen(f.views[f.draws[n].view]) || culls_all(p)) count = 1;
         auto sharp_layer = [&](uint32_t draw) {
             const gx::TextureSet& s = f.textures[f.draws[draw].textures];
             return sharp_steps(s, uint32_t(std::countr_zero(s.used)));
@@ -642,20 +643,27 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         n += count;
     }
     // every state of the frame, before the first one is waited for
-    auto join = joins.begin();
-    for (uint32_t n = 0; n < f.draws.size(); ++n) {
+    const auto expect = [&](uint32_t n) {
         const gx::DrawCall& d = f.draws[n];
         const gx::Pipeline& p = pipelines[d.pipeline];
+        if (can_be_seen(f.views[d.view]) && !culls_all(p)) pipelines_->expect(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders);
+    };
+    const bool waits = pipelines_->waits(options_.shaders);
+    auto join = joins.begin();
+    for (uint32_t n = 0; waits && n < f.draws.size(); ++n) {
         if (join != joins.end() && join->first == n) {
-            pipelines_->expect(d.pipeline, p, join->textures, has_six_bits(p), options_.shaders, join->count);
+            const uint32_t number = f.draws[n].pipeline;
+            pipelines_->expect(number, pipelines[number], join->textures, has_six_bits(pipelines[number]), options_.shaders, join->count);
             n += join++->count - 1;
-        } else if (can_be_seen(f.views[d.view]) && !culls_all(p)) pipelines_->expect(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders);
+        } else expect(n);
     }
     for (const Join& j : joins) {
         const gx::Pipeline& p = pipelines[f.draws[j.first].pipeline];
         bool general;
         if (const VkPipeline ready = pipelines_->find(f.draws[j.first].pipeline, p, j.textures, has_six_bits(p), options_.shaders, general, j.count))
             t.layers.push_back({j.first, j.count, ready, texture_set(j.textures)});
+        else
+            for (uint32_t i = 0; waits && i < j.count; ++i) expect(j.first + i);
     }
 
     const uint32_t step = uint32_t(R.props.limits.minUniformBufferOffsetAlignment);
