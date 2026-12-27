@@ -28,6 +28,7 @@
     <string name="setup_choose">Выбрать образ диска</string>
     <string name="game_wrong">Это не Super Paper Mario для Wii.</string>
     <string name="game_unreadable">Не удаётся прочитать игру из этого файла. Возможно, он повреждён, неполон или не является образом диска.</string>
+    <string name="game_gone">Файл «%1$s» больше не найден. Он перемещён или удалён, либо его накопитель не подключён. Выберите игру ещё раз.</string>
     <string name="game_unknown">SuperPaperFlip не знает эту версию игры.</string>
     <string name="work_channel">Установка игры</string>
     <string name="work_compiling">Подготовка кода игры</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Этому шагу нужно около %1$d МБ свободного места, а свободно %2$d МБ. Освободите ещё %3$d МБ и попробуйте снова.</string>
     <string name="setup_details">Подробности</string>
     <string name="folder_allow_title">Нужно разрешение Android</string>
-    <string name="files_allow_text">Чтобы показать файлы на этом устройстве и на USB-накопителях, SuperPaperFlip нужен доступ ко всем файлам. Включите его в настройках Android, которые сейчас откроются, и вернитесь.\n\nБез него доступна только папка приложения.</string>
+    <string name="files_allow_text">Чтобы показать файлы на этом устройстве и на USB-накопителях, SuperPaperFlip нужен доступ ко всем файлам. Включите его в настройках Android, которые сейчас откроются, и вернитесь.\n\nБез него доступны только «Файлы для SuperPaperFlip».</string>
     <string name="folder_allow">Разрешить</string>
-    <string name="tv_import_title">Файлы в папке приложения</string>
-    <string name="tv_import_button">Использовать файлы в папке приложения</string>
-    <string name="tv_import_empty">Папка пуста. Скопируйте образ диска вашей игры в:\n%1$s\n\nНапример с компьютера: adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">Файлы для SuperPaperFlip</string>
+    <string name="tv_open_one">Открыть %1$s</string>
+    <string name="tv_open_several">Открыть файл игры с этого устройства</string>
     <string name="tv_setup_text">На телевизоре играют геймпадом (Bluetooth или USB), пульт работает в меню.\n\nПоложите образ диска на USB-накопитель или скопируйте его в эту папку на телевизоре (например, через adb push):\n%1$s</string>
     <string name="opt_back">Назад</string>
     <string name="opt_slot_empty">Пусто</string>
@@ -113,7 +114,7 @@
         <item>Встряхнуть пульт</item>
         <item></item>
         <item>Указатель вкл. или выкл.</item>
-        <item>Кнопка −</item>
+        <item>Кнопка –</item>
         <item>Кнопка +</item>
         <item></item>
         <item>Крестовина вверх</item>
@@ -123,7 +124,7 @@
     </string-array>
     <string name="pad_second">%1$s, вторая кнопка</string>
     <string name="opt_easy_buttons">Простые кнопки</string>
-    <string name="opt_easy_buttons_hint">%1$s открывает настройки, а %2$s — это кнопка + игры. Выключено: %1$s — это +, %2$s — это −, а удержание %1$s открывает настройки.</string>
+    <string name="opt_easy_buttons_hint">%1$s открывает настройки, а %2$s — это кнопка + игры. Выключено: %1$s — это +, %2$s — это –, а удержание %1$s открывает настройки.</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад».</string>

@@ -146,7 +146,7 @@ final class InputMapper {
             case KeyEvent.KEYCODE_BUTTON_R1: return nintendo ? "R" : sony ? "R1" : "RB";
             case KeyEvent.KEYCODE_BUTTON_L2: return nintendo ? "ZL" : sony ? "L2" : "LT";
             case KeyEvent.KEYCODE_BUTTON_R2: return nintendo ? "ZR" : sony ? "R2" : "RT";
-            case KeyEvent.KEYCODE_BUTTON_SELECT: return nintendo ? "\u2212" : sony ? "Create" : "Select";
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return nintendo ? "\u2013" : sony ? "Create" : "Select";
             case KeyEvent.KEYCODE_BUTTON_START: return nintendo ? "+" : sony ? "Options" : "Start";
             case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
             case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";

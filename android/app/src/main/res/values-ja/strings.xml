@@ -28,6 +28,7 @@
     <string name="setup_choose">ディスクイメージを選ぶ</string>
     <string name="game_wrong">これはWii用「スーパーペーパーマリオ」ではありません。</string>
     <string name="game_unreadable">このファイルからゲームを読み込めません。壊れているか、不完全か、ディスクイメージではない可能性があります。</string>
+    <string name="game_gone">「%1$s」が見つかりません。移動または削除されたか、USBメモリなどが接続されていません。もう一度ゲームを選んでください。</string>
     <string name="game_unknown">SuperPaperFlipはこのバージョンのゲームに対応していません。</string>
     <string name="work_channel">ゲームの準備</string>
     <string name="work_compiling">ゲームコードを準備中</string>
@@ -37,11 +38,11 @@
     <string name="space_text">この作業には約%1$d MBの空き容量が必要です（現在の空き：%2$d MB）。あと%3$d MB空けてもう一度お試しください。</string>
     <string name="setup_details">詳細</string>
     <string name="folder_allow_title">Androidの許可が必要です</string>
-    <string name="files_allow_text">この端末やUSBメモリのファイルを表示するには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。\n\n許可しない場合は、アプリのフォルダだけが使えます。</string>
+    <string name="files_allow_text">この端末やUSBメモリのファイルを表示するには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。\n\n許可しない場合は、「SuperPaperFlip用のファイル」だけが使えます。</string>
     <string name="folder_allow">許可する</string>
-    <string name="tv_import_title">アプリ内のファイル</string>
-    <string name="tv_import_button">アプリ内のファイルを使う</string>
-    <string name="tv_import_empty">フォルダが空です。ゲームのディスクイメージを次の場所へコピーしてください。\n%1$s\n\nパソコンからの例：adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">SuperPaperFlip用のファイル</string>
+    <string name="tv_open_one">%1$sを開く</string>
+    <string name="tv_open_several">この端末のゲームファイルを開く</string>
     <string name="tv_setup_text">テレビではBluetoothまたはUSBのコントローラーで遊びます（メニューはリモコン操作にも対応）。\n\nディスクイメージをUSBメモリに入れるか、テレビの次のフォルダへコピーしてください（adb pushなど）。\n%1$s</string>
     <string name="opt_back">戻る</string>
     <string name="opt_slot_empty">空き</string>

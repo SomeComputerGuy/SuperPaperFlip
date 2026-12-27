@@ -314,13 +314,17 @@ final class GameUi {
         @Override
         public void draw(Canvas canvas) {
             Rect b = getBounds();
-            empty.setBounds(b);
-            empty.draw(canvas);
-            Plate top = lit ? chosen : full;
-            top.setBounds(b);
+            float end = b.left + b.width() * level / 100f;
+            draw(canvas, empty, b, end, b.right);
+            draw(canvas, lit ? chosen : full, b, b.left, end);
+        }
+
+        private static void draw(Canvas canvas, Plate plate, Rect b, float from, float to) {
+            if (to <= from) return;
             canvas.save();
-            canvas.clipRect(b.left, b.top, b.left + b.width() * level / 100f, b.bottom);
-            top.draw(canvas);
+            canvas.clipRect(from, b.top, to, b.bottom);
+            plate.setBounds(b);
+            plate.draw(canvas);
             canvas.restore();
         }
 
@@ -559,6 +563,12 @@ final class GameUi {
             tp.setStyle(Paint.Style.FILL);
             tp.setColor(getCurrentTextColor());
             layout.draw(canvas);
+            canvas.restore();
+            Drawable left = getCompoundDrawables()[0];
+            if (left == null) return;
+            canvas.save();
+            canvas.translate(getPaddingLeft(), (getHeight() + getPaddingTop() - getPaddingBottom() - left.getBounds().height()) / 2f);
+            left.draw(canvas);
             canvas.restore();
         }
     }

@@ -41,7 +41,7 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | --- | --- |
 | Higher resolution than on the Wii | Now |
 | Turnip driver for Adreno | Now |
-| Choose the resolution, up to 4K | Planned |
+| Choose the resolution, up to 4K | Now, on Android |
 | HD texture packs | Planned |
 | Your own Adreno driver package | Planned |
 | Profiles for each device | Planned |
@@ -61,11 +61,11 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | Nintendo, Xbox and PlayStation controllers | Now, not tried yet |
 | Keyboard and mouse | Now |
 | Touch | Now, not tried yet |
-| TV remote in the app's pages | Now |
+| TV remote in the app's pages and the options menu | Now |
 | Pointing with the right stick, a finger or the mouse | Now |
 | Motion sensors | Now, not tried yet |
 | Button pictures that match your controller | Planned |
-| Change any button | Planned |
+| Change any button | Now, on Android |
 | Layout editor for the touch controls | Planned |
 | Rumble | Planned |
 | Fast-forward cutscenes | Planned |
@@ -98,5 +98,6 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | Feature | State |
 | --- | --- |
 | The game's music and sound effects | Now |
-| Volume settings | Planned |
+| Volume | Now, on Android |
+| Separate volumes for music and effects | Planned |
 | Sounds of the Wii Remote's speaker | Planned |

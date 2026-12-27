@@ -31,6 +31,7 @@
     <string name="setup_choose">Choose your disc image</string>
     <string name="game_wrong">This is not Super Paper Mario for the Wii.</string>
     <string name="game_unreadable">The game can\'t be read from this file. It may be damaged or incomplete, or not a disc image.</string>
+    <string name="game_gone">“%1$s” can\'t be found any more. It was moved or deleted, or its drive is not connected. Please choose your game again.</string>
     <string name="game_unknown">SuperPaperFlip does not know this version of the game.</string>
     <string name="work_channel">Game setup</string>
     <string name="work_compiling">Preparing the game code</string>
@@ -40,11 +41,11 @@
     <string name="space_text">This step needs about %1$d MB of free storage; %2$d MB are free. Free up %3$d MB more and try again.</string>
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android must allow this</string>
-    <string name="files_allow_text">To show the files on this device and on USB drives, SuperPaperFlip needs access to all files. Turn it on in Android\'s settings, which open next, and come back.\n\nWithout it, only the app\'s own folder can be used.</string>
+    <string name="files_allow_text">To show the files on this device and on USB drives, SuperPaperFlip needs access to all files. Turn it on in Android\'s settings, which open next, and come back.\n\nWithout it, only “Files for SuperPaperFlip” can be used.</string>
     <string name="folder_allow">Allow</string>
-    <string name="tv_import_title">Files in the app\'s folder</string>
-    <string name="tv_import_button">Use the files in the app\'s folder</string>
-    <string name="tv_import_empty">The folder is empty. Copy the disc image of your game into:\n%1$s\n\nFor example from a computer: adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">Files for SuperPaperFlip</string>
+    <string name="tv_open_one">Open %1$s</string>
+    <string name="tv_open_several">Open a game file from this device</string>
     <string name="tv_setup_text">On a TV you play with a game controller (Bluetooth or USB); the remote works in the menus.\n\nPut your disc image on a USB drive, or copy it into this folder on the TV (for example with adb push):\n%1$s</string>
     <string name="opt_back">Back</string>
     <string name="opt_slot_empty">Empty</string>
@@ -116,7 +117,7 @@
         <item>Shake the Remote</item>
         <item></item>
         <item>Pointer on or off</item>
-        <item>− button</item>
+        <item>– button</item>
         <item>+ button</item>
         <item></item>
         <item>D-pad up</item>
@@ -126,7 +127,7 @@
     </string-array>
     <string name="pad_second">%1$s, second button</string>
     <string name="opt_easy_buttons">Easy buttons</string>
-    <string name="opt_easy_buttons_hint">%1$s opens the settings and %2$s is the game\'s + button. Off: %1$s is +, %2$s is −, and holding %1$s opens the settings.</string>
+    <string name="opt_easy_buttons_hint">%1$s opens the settings and %2$s is the game\'s + button. Off: %1$s is +, %2$s is –, and holding %1$s opens the settings.</string>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture.</string>

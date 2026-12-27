@@ -28,6 +28,7 @@
     <string name="setup_choose">Scegli l\'immagine del disco</string>
     <string name="game_wrong">Questo non è Super Paper Mario per Wii.</string>
     <string name="game_unreadable">Non è possibile leggere il gioco da questo file. Potrebbe essere danneggiato o incompleto, oppure non essere un\'immagine del disco.</string>
+    <string name="game_gone">“%1$s” non si trova più. È stato spostato o eliminato, oppure la sua unità non è collegata. Scegli di nuovo il tuo gioco.</string>
     <string name="game_unknown">SuperPaperFlip non conosce questa versione del gioco.</string>
     <string name="work_channel">Preparazione del gioco</string>
     <string name="work_compiling">Preparazione del codice del gioco</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Questo passo richiede circa %1$d MB di spazio libero; ne sono liberi %2$d MB. Libera altri %3$d MB e riprova.</string>
     <string name="setup_details">Dettagli</string>
     <string name="folder_allow_title">Android deve consentirlo</string>
-    <string name="files_allow_text">Per mostrare i file di questo dispositivo e delle unità USB, SuperPaperFlip deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.\n\nSenza, si può usare solo la cartella dell\'app.</string>
+    <string name="files_allow_text">Per mostrare i file di questo dispositivo e delle unità USB, SuperPaperFlip deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.\n\nSenza, si può usare solo “File per SuperPaperFlip”.</string>
     <string name="folder_allow">Consenti</string>
-    <string name="tv_import_title">File nella cartella dell\'app</string>
-    <string name="tv_import_button">Usa i file nella cartella dell\'app</string>
-    <string name="tv_import_empty">La cartella è vuota. Copia l\'immagine del disco del tuo gioco in:\n%1$s\n\nAd esempio da un computer: adb push MioGioco.rvz %1$s/</string>
+    <string name="tv_import_title">File per SuperPaperFlip</string>
+    <string name="tv_open_one">Apri %1$s</string>
+    <string name="tv_open_several">Apri un file di gioco da questo dispositivo</string>
     <string name="tv_setup_text">Su una TV si gioca con un controller (Bluetooth o USB); il telecomando funziona nei menu.\n\nMetti la tua immagine del disco su un\'unità USB o copiala in questa cartella della TV (ad esempio con adb push):\n%1$s</string>
     <string name="opt_back">Indietro</string>
     <string name="opt_slot_empty">Vuoto</string>
@@ -113,7 +114,7 @@
         <item>Scuoti il telecomando Wii</item>
         <item></item>
         <item>Puntatore sì o no</item>
-        <item>Tasto −</item>
+        <item>Tasto –</item>
         <item>Tasto +</item>
         <item></item>
         <item>Croce su</item>
@@ -123,7 +124,7 @@
     </string-array>
     <string name="pad_second">%1$s, secondo tasto</string>
     <string name="opt_easy_buttons">Tasti facili</string>
-    <string name="opt_easy_buttons_hint">%1$s apre le impostazioni e %2$s è il tasto + del gioco. Disattivato: %1$s è +, %2$s è − e tenere premuto %1$s apre le impostazioni.</string>
+    <string name="opt_easy_buttons_hint">%1$s apre le impostazioni e %2$s è il tasto + del gioco. Disattivato: %1$s è +, %2$s è – e tenere premuto %1$s apre le impostazioni.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro.</string>

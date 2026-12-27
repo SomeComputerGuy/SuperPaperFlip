@@ -28,6 +28,7 @@
     <string name="setup_choose">Elegir la imagen de disco</string>
     <string name="game_wrong">Esto no es Super Paper Mario para Wii.</string>
     <string name="game_unreadable">No se puede leer el juego de este archivo. Puede que esté dañado o incompleto, o que no sea una imagen de disco.</string>
+    <string name="game_gone">Ya no se encuentra «%1$s». Se movió o se borró, o su unidad no está conectada. Vuelve a elegir tu juego.</string>
     <string name="game_unknown">SuperPaperFlip no conoce esta versión del juego.</string>
     <string name="work_channel">Preparación del juego</string>
     <string name="work_compiling">Preparando el código del juego</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Este paso necesita unos %1$d MB de espacio libre; hay %2$d MB libres. Libera %3$d MB más e inténtalo de nuevo.</string>
     <string name="setup_details">Detalles</string>
     <string name="folder_allow_title">Android tiene que permitirlo</string>
-    <string name="files_allow_text">Para mostrar los archivos de este dispositivo y de las unidades USB, SuperPaperFlip necesita acceso a todos los archivos. Actívalo en los ajustes de Android, que se abren ahora, y vuelve.\n\nSin él solo se puede usar la carpeta de la app.</string>
+    <string name="files_allow_text">Para mostrar los archivos de este dispositivo y de las unidades USB, SuperPaperFlip necesita acceso a todos los archivos. Actívalo en los ajustes de Android, que se abren ahora, y vuelve.\n\nSin él solo se puede usar «Archivos para SuperPaperFlip».</string>
     <string name="folder_allow">Permitir</string>
-    <string name="tv_import_title">Archivos de la carpeta de la app</string>
-    <string name="tv_import_button">Usar los archivos de la carpeta de la app</string>
-    <string name="tv_import_empty">La carpeta está vacía. Copia la imagen de disco de tu juego en:\n%1$s\n\nPor ejemplo desde un ordenador: adb push MiJuego.rvz %1$s/</string>
+    <string name="tv_import_title">Archivos para SuperPaperFlip</string>
+    <string name="tv_open_one">Abrir %1$s</string>
+    <string name="tv_open_several">Abrir un archivo de juego de este dispositivo</string>
     <string name="tv_setup_text">En un televisor se juega con un mando (Bluetooth o USB); el mando a distancia funciona en los menús.\n\nPon tu imagen de disco en una unidad USB o cópiala en esta carpeta del televisor (por ejemplo con adb push):\n%1$s</string>
     <string name="opt_back">Atrás</string>
     <string name="opt_slot_empty">Vacío</string>
@@ -113,7 +114,7 @@
         <item>Agitar el mando de Wii</item>
         <item></item>
         <item>Puntero sí o no</item>
-        <item>Botón −</item>
+        <item>Botón –</item>
         <item>Botón +</item>
         <item></item>
         <item>Cruceta arriba</item>
@@ -123,7 +124,7 @@
     </string-array>
     <string name="pad_second">%1$s, segundo botón</string>
     <string name="opt_easy_buttons">Botones fáciles</string>
-    <string name="opt_easy_buttons_hint">%1$s abre los ajustes y %2$s es el botón + del juego. Desactivado: %1$s es +, %2$s es − y mantener pulsado %1$s abre los ajustes.</string>
+    <string name="opt_easy_buttons_hint">%1$s abre los ajustes y %2$s es el botón + del juego. Desactivado: %1$s es +, %2$s es – y mantener pulsado %1$s abre los ajustes.</string>
     <string name="opt_group_touch">Pantalla táctil</string>
     <string name="opt_onscreen">Controles en pantalla</string>
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver.</string>

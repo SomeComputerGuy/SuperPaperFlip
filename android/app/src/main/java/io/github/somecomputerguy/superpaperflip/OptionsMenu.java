@@ -229,7 +229,10 @@ final class OptionsMenu extends Dialog {
         LinearLayout bottom = new LinearLayout(getContext());
         feet[0] = GameUi.redButton(plate(a.getString(R.string.opt_quit), this::askQuit));
         feet[1] = plate(a.getString(R.string.opt_back), this::onBackPressed);
-        for (TextView f : feet) f.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        for (TextView f : feet) {
+            f.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            Lettering.on(f);  // a red button gets its letters anew
+        }
         bottom.addView(feet[0], new LinearLayout.LayoutParams(-2, tabH));
         bottom.addView(new Space(getContext()), new LinearLayout.LayoutParams(0, 0, 1));
         bottom.addView(feet[1], new LinearLayout.LayoutParams(-2, tabH));
@@ -1008,7 +1011,7 @@ final class OptionsMenu extends Dialog {
         int w = Math.min(Math.round(need), px(300));
         for (TextView b : values.keySet()) {
             b.getLayoutParams().width = w;
-            float avail = w - b.getCompoundPaddingLeft() - b.getCompoundPaddingRight(), text = b.getPaint().measureText(b.getText().toString());
+            float avail = w - b.getCompoundPaddingLeft() - b.getCompoundPaddingRight() - 2, text = b.getPaint().measureText(b.getText().toString());
             if (text > avail) b.setTextSize(TypedValue.COMPLEX_UNIT_PX, b.getTextSize() * Math.max(0.6f, avail / text));
         }
     }

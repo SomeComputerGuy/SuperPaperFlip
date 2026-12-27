@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -27,6 +28,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.StatFs;
 import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.text.TextUtils;
@@ -51,6 +53,7 @@ import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -64,9 +67,9 @@ import java.util.function.Consumer;
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2;
-    private static final String TAG = "superpaperflip", GAME = "game";
+    private static final String TAG = "superpaperflip", GAME = "game", GAME_NAME = "game_name";
     private static final long SAVE_WAIT_MS = 15000, HOLD_MS = 600;
-    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, "crash_seen_ms", "exit_seen_ms");
+    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
@@ -211,13 +214,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Context app = getApplicationContext();
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (WorkService.Work.start(this, WorkService.Work.OPEN, () -> {
+            SharedPreferences p = app.getSharedPreferences("settings", MODE_PRIVATE);
             int why = openGame(app, file, language);
             if (why == 0) {
                 ready = Native.isPrepared();
-                app.getSharedPreferences("settings", MODE_PRIVATE).edit().putString(GAME, file.toString()).commit();
+                p.edit().putString(GAME, file.toString()).putString(GAME_NAME, fileName(app, file)).commit();
             }
-            return why == 0 ? null : String.valueOf(why);
+            return why == 0 ? null : why + " " + (file.toString().equals(p.getString(GAME, "")) && p.contains(GAME_NAME) ? p.getString(GAME_NAME, "") : fileName(app, file));
         })) showWorkScreen(WorkService.Work.OPEN);
+    }
+
+    private static String fileName(Context c, Uri file) {
+        if (!"file".equals(file.getScheme()))
+            try (Cursor q = c.getContentResolver().query(file, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (q != null && q.moveToFirst() && q.getString(0) != null) return q.getString(0);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "the name of the game's file: " + e);
+            }
+        String s = file.getLastPathSegment();
+        return s == null ? "" : s.substring(Math.max(s.lastIndexOf('/'), s.lastIndexOf(':')) + 1);
     }
 
     /** 0: it is open; else the text that tells the player why not */
@@ -231,7 +246,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 case "game_unknown": return R.string.game_unknown;
                 default: return R.string.game_unreadable;
             }
-        } catch (IOException | SecurityException e) {
+        } catch (FileNotFoundException | SecurityException e) {
+            Log.w(TAG, "the game's file", e);
+            return R.string.game_gone;
+        } catch (IOException e) {
             Log.w(TAG, "the game's file", e);
             return R.string.game_unreadable;
         }
@@ -262,7 +280,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (kind == WorkService.Work.OPEN) {
             opened = err == null;
             if (opened) checkAndStart();
-            else showSetup(getString(Integer.parseInt(err)));
+            else {
+                String[] why = err.split(" ", 2);  // the text, and the file's name
+                showSetup(getString(Integer.parseInt(why[0]), why[1]));
+            }
         } else if (err == null) {
             ready = true;
             prepared = CrashLogs.memory(this).totalMem >> 20 < LOW_MEMORY_MB;
@@ -306,13 +327,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return filePage = new FilePage(this, R.string.setup_choose, GAME_FILES, true, f -> { if (f != null) open(Uri.fromFile(f)); });
     }
 
-    private void chooseFromImportDir() {
-        File dir = importDir();
-        File[] files = dir.listFiles((d, n) -> FilePage.fits(n, GAME_FILES));
-        if (files == null || files.length == 0)
-            new GameDialog(this).title(R.string.tv_import_title).message(getString(R.string.tv_import_empty, dir.getAbsolutePath())).button(R.string.opt_ok, null).show();
-        else if (files.length == 1) open(Uri.fromFile(files[0]));
-        else gamePage().show(dir);
+    /** the player's files in importDir() that may be a game */
+    File[] importedGames() {
+        File[] files = importDir().listFiles(f -> f.isFile() && !f.isHidden() && FilePage.fits(f.getName(), GAME_FILES));
+        return files == null ? new File[0] : files;
     }
 
     static boolean stub(Context c, Intent i) {
@@ -534,8 +552,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return t;
     }
 
-    private TextView cardButton(int text, View.OnClickListener click, boolean main) {
-        TextView b = GameUi.artButton(this, getString(text), click, main);
+    private TextView cardButton(int text, View.OnClickListener click, boolean main) { return cardButton(getString(text), click, main); }
+
+    private TextView cardButton(String text, View.OnClickListener click, boolean main) {
+        TextView b = GameUi.artButton(this, text, click, main);
         b.setFocusedByDefault(main);
         return b;
     }
@@ -625,7 +645,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (tv || !picker) importDir().mkdirs();  // (there for adb push to copy into)
         box.addView(cardButton(R.string.setup_choose, v -> choose(), true));
-        if (tv && picker) box.addView(cardButton(R.string.tv_import_button, v -> chooseFromImportDir(), false));
+        File[] here = tv ? importedGames() : new File[0];
+        if (here.length == 1) box.addView(cardButton(getString(R.string.tv_open_one, here[0].getName()), v -> open(Uri.fromFile(here[0])), false));
+        else if (here.length > 1) box.addView(cardButton(getString(R.string.tv_open_several), v -> gamePage().show(importDir()), false));
         View screen = bannerScreen(box, null);
         corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showSetupDetails(problem), true);
         setContentView(corner(screen, R.drawable.setup_help, R.string.menu_about, this::showLicenses, false));
@@ -829,7 +851,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void askOtherGame() {
-        askRestart(R.string.opt_other_game, R.string.other_game_text, R.string.res_restart_now, () -> prefs.edit().remove(GAME).commit(), null, false);
+        askRestart(R.string.opt_other_game, R.string.other_game_text, R.string.res_restart_now, () -> prefs.edit().remove(GAME).remove(GAME_NAME).commit(), null, false);
     }
 
     void askResetSettings() {
@@ -930,7 +952,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 getWindow().setBackgroundDrawableResource(android.R.color.black);
                 page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {
                     all.removeView(page.view);
-                    PageScene.close(PageScene.PAGES);
+                    if (menusOpen == 0) PageScene.close(PageScene.PAGES);  // else it is the menu's now
                 });
             }
         });

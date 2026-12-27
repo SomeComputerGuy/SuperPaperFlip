@@ -28,6 +28,7 @@
     <string name="setup_choose">Escolher a imagem de disco</string>
     <string name="game_wrong">Isto não é o Super Paper Mario para a Wii.</string>
     <string name="game_unreadable">Não é possível ler o jogo deste ficheiro. Pode estar danificado ou incompleto, ou não ser uma imagem de disco.</string>
+    <string name="game_gone">Já não é possível encontrar “%1$s”. Foi movido ou apagado, ou a unidade não está ligada. Escolha o seu jogo novamente.</string>
     <string name="game_unknown">O SuperPaperFlip não conhece esta versão do jogo.</string>
     <string name="work_channel">Configuração do jogo</string>
     <string name="work_compiling">A preparar o código do jogo</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Este passo precisa de cerca de %1$d MB de armazenamento livre; %2$d MB estão livres. Liberte mais %3$d MB e tente outra vez.</string>
     <string name="setup_details">Detalhes</string>
     <string name="folder_allow_title">O Android tem de permitir</string>
-    <string name="files_allow_text">Para mostrar os ficheiros deste dispositivo e de unidades USB, o SuperPaperFlip precisa de acesso a todos os ficheiros. Ative-o nas definições do Android, que vão abrir, e volte.\n\nSem ele, só dá para usar a pasta da aplicação.</string>
+    <string name="files_allow_text">Para mostrar os ficheiros deste dispositivo e de unidades USB, o SuperPaperFlip precisa de acesso a todos os ficheiros. Ative-o nas definições do Android, que vão abrir, e volte.\n\nSem ele, só dá para usar “Ficheiros para o SuperPaperFlip”.</string>
     <string name="folder_allow">Permitir</string>
-    <string name="tv_import_title">Ficheiros na pasta da aplicação</string>
-    <string name="tv_import_button">Usar os ficheiros na pasta da aplicação</string>
-    <string name="tv_import_empty">A pasta está vazia. Copie a imagem de disco do seu jogo para:\n%1$s\n\nPor exemplo de um computador: adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">Ficheiros para o SuperPaperFlip</string>
+    <string name="tv_open_one">Abrir %1$s</string>
+    <string name="tv_open_several">Abrir um ficheiro de jogo deste dispositivo</string>
     <string name="tv_setup_text">Numa TV joga com um comando (Bluetooth ou USB); o telecomando funciona nos menus.\n\nColoque a sua imagem de disco numa unidade USB ou copie-a para esta pasta da TV (por exemplo com adb push):\n%1$s</string>
     <string name="opt_back">Voltar</string>
     <string name="opt_slot_empty">Vazio</string>
@@ -113,7 +114,7 @@
         <item>Agitar o comando Wii</item>
         <item></item>
         <item>Ponteiro ligado ou não</item>
-        <item>Botão −</item>
+        <item>Botão –</item>
         <item>Botão +</item>
         <item></item>
         <item>D-pad para cima</item>
@@ -123,7 +124,7 @@
     </string-array>
     <string name="pad_second">%1$s, segundo botão</string>
     <string name="opt_easy_buttons">Botões fáceis</string>
-    <string name="opt_easy_buttons_hint">%1$s abre as definições e %2$s é o botão + do jogo. Desligado: %1$s é +, %2$s é − e manter %1$s premido abre as definições.</string>
+    <string name="opt_easy_buttons_hint">%1$s abre as definições e %2$s é o botão + do jogo. Desligado: %1$s é +, %2$s é – e manter %1$s premido abre as definições.</string>
     <string name="opt_group_touch">Ecrã tátil</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder.</string>

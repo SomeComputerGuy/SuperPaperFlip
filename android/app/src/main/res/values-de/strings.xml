@@ -28,6 +28,7 @@
     <string name="setup_choose">Disc-Abbild auswählen</string>
     <string name="game_wrong">Das ist nicht Super Paper Mario für die Wii.</string>
     <string name="game_unreadable">Das Spiel kann aus dieser Datei nicht gelesen werden. Vielleicht ist sie beschädigt oder unvollständig oder kein Disc-Abbild.</string>
+    <string name="game_gone">„%1$s“ ist nicht mehr zu finden. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht verbunden. Bitte wähle dein Spiel noch einmal.</string>
     <string name="game_unknown">SuperPaperFlip kennt diese Version des Spiels nicht.</string>
     <string name="work_channel">Spiel einrichten</string>
     <string name="work_compiling">Spielcode wird vorbereitet</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Dieser Schritt braucht etwa %1$d MB freien Speicher; %2$d MB sind frei. Schaffe noch %3$d MB Platz und versuche es erneut.</string>
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android muss das erlauben</string>
-    <string name="files_allow_text">Um die Dateien auf diesem Gerät und auf USB-Laufwerken zu zeigen, braucht SuperPaperFlip Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.\n\nOhne ihn geht nur der Ordner der App.</string>
+    <string name="files_allow_text">Um die Dateien auf diesem Gerät und auf USB-Laufwerken zu zeigen, braucht SuperPaperFlip Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.\n\nOhne ihn geht nur „Dateien für SuperPaperFlip“.</string>
     <string name="folder_allow">Erlauben</string>
-    <string name="tv_import_title">Dateien im App-Ordner</string>
-    <string name="tv_import_button">Dateien im App-Ordner verwenden</string>
-    <string name="tv_import_empty">Der Ordner ist leer. Kopiere das Disc-Abbild deines Spiels hierhin:\n%1$s\n\nZum Beispiel von einem Computer: adb push MeinSpiel.rvz %1$s/</string>
+    <string name="tv_import_title">Dateien für SuperPaperFlip</string>
+    <string name="tv_open_one">%1$s öffnen</string>
+    <string name="tv_open_several">Spieldatei von diesem Gerät öffnen</string>
     <string name="tv_setup_text">Auf einem Fernseher spielst du mit einem Controller (Bluetooth oder USB); die Fernbedienung geht in den Menüs.\n\nLege dein Disc-Abbild auf ein USB-Laufwerk oder kopiere es in diesen Ordner auf dem Fernseher (zum Beispiel mit adb push):\n%1$s</string>
     <string name="opt_back">Zurück</string>
     <string name="opt_slot_empty">Leer</string>
@@ -113,7 +114,7 @@
         <item>Fernbedienung schütteln</item>
         <item></item>
         <item>Zeiger an oder aus</item>
-        <item>Taste −</item>
+        <item>Taste –</item>
         <item>Taste +</item>
         <item></item>
         <item>Steuerkreuz oben</item>
@@ -123,7 +124,7 @@
     </string-array>
     <string name="pad_second">%1$s, zweite Taste</string>
     <string name="opt_easy_buttons">Einfache Tasten</string>
-    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen und %2$s ist die Taste + des Spiels. Aus: %1$s ist +, %2$s ist −, und langer Druck auf %1$s öffnet die Einstellungen.</string>
+    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen und %2$s ist die Taste + des Spiels. Aus: %1$s ist +, %2$s ist –, und langer Druck auf %1$s öffnet die Einstellungen.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste.</string>
@@ -153,9 +154,9 @@
     <string name="opt_text_size">Textgröße</string>
     <string name="opt_text_size_hint">Größe der Texte der App, nicht der des Spiels. Das Menü ändert sich sofort, andere Seiten beim nächsten Start.</string>
     <string name="opt_group_files">Spieldateien</string>
-    <string name="opt_other_game">Anderes Disc-Image wählen</string>
+    <string name="opt_other_game">Anderes Disc-Abbild wählen</string>
     <string name="opt_other_game_hint">Für eine andere Version des Spiels oder wenn die Datei verschoben wurde. Startet die App neu.</string>
-    <string name="other_game_text">Die App startet neu und fragt nach dem Disc-Image deines Spiels. Spielstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="other_game_text">Die App startet neu und fragt nach dem Disc-Abbild deines Spiels. Spielstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="opt_group_trouble">Bei Problemen</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände und Spieldateien bleiben.</string>

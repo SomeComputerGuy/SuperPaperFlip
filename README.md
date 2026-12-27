@@ -142,6 +142,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 
 - **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
 - **Controls:** play with a controller, by touch, or with keyboard and mouse
+- **Options (Android):** a menu in the game for the resolution, the volume, the language and the buttons, which you can change
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display
@@ -156,7 +157,6 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 - **Two screens:** a map and the HUD on the lower one
 - **Button pictures:** the game shows the buttons of your controller
 - **Saves:** save states, picking up right where you left off, backups, and saves from a Wii or Dolphin
-- **Menus:** settings for everything, and buttons you can change
 - **Cheats and mods:** cheats such as unlimited HP, HD textures, and your own mods
 - **Rumble**
 
@@ -181,6 +181,8 @@ This is the current button layout. It is new, has not been tried with a real con
 | Right stick | Point | Move the pointer |
 | + | + | The game's menu |
 | − | − | Show the controls |
+
+On Android, **+** opens the options and **−** is the game's **+**. "Easy buttons" in the options turns that off; then holding **+** opens them. Every button can be changed there.
 
 **Xbox and PlayStation:** the buttons follow their place on the controller, except that the right button is **1**.
 
@@ -220,7 +222,7 @@ This is the current button layout. It is new, has not been tried with a real con
 ## Known problems
 
 - **Shield TV Pro:** the picture sometimes stops for a moment, and the sound can drop out briefly.
-- **Android TV:** Back on the remote closes the game without asking. Save in the game first.
+- **Android TV:** Back on the remote closes the app without asking while the game is still starting. In the game, it opens the options.
 - Nobody has played the game through to the end with it yet.
 
 ## Help

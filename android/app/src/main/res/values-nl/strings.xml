@@ -28,6 +28,7 @@
     <string name="setup_choose">Kies je schijfkopie</string>
     <string name="game_wrong">Dit is niet Super Paper Mario voor de Wii.</string>
     <string name="game_unreadable">Het spel kan niet uit dit bestand worden gelezen. Misschien is het beschadigd of onvolledig, of geen schijfkopie.</string>
+    <string name="game_gone">“%1$s” is niet meer te vinden. Het bestand is verplaatst of verwijderd, of de schijf is niet verbonden. Kies je spel opnieuw.</string>
     <string name="game_unknown">SuperPaperFlip kent deze versie van het spel niet.</string>
     <string name="work_channel">Spelinstallatie</string>
     <string name="work_compiling">Spelcode voorbereiden</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Deze stap heeft ongeveer %1$d MB vrije opslag nodig; %2$d MB is vrij. Maak nog %3$d MB vrij en probeer het opnieuw.</string>
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android moet dit toestaan</string>
-    <string name="files_allow_text">Om de bestanden op dit apparaat en op USB-schijven te tonen, heeft SuperPaperFlip toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.\n\nZonder toegang werkt alleen de map van de app.</string>
+    <string name="files_allow_text">Om de bestanden op dit apparaat en op USB-schijven te tonen, heeft SuperPaperFlip toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.\n\nZonder toegang werkt alleen “Bestanden voor SuperPaperFlip”.</string>
     <string name="folder_allow">Toestaan</string>
-    <string name="tv_import_title">Bestanden in de map van de app</string>
-    <string name="tv_import_button">Gebruik de bestanden in de map van de app</string>
-    <string name="tv_import_empty">De map is leeg. Kopieer de schijfkopie van je spel naar:\n%1$s\n\nBijvoorbeeld vanaf een computer: adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">Bestanden voor SuperPaperFlip</string>
+    <string name="tv_open_one">%1$s openen</string>
+    <string name="tv_open_several">Een spelbestand van dit apparaat openen</string>
     <string name="tv_setup_text">Op een tv speel je met een gamecontroller (Bluetooth of USB); de afstandsbediening werkt in de menu\'s.\n\nZet je schijfkopie op een USB-schijf of kopieer die naar deze map op de tv (bijvoorbeeld met adb push):\n%1$s</string>
     <string name="opt_back">Terug</string>
     <string name="opt_slot_empty">Leeg</string>
@@ -113,7 +114,7 @@
         <item>Afstandsbediening schudden</item>
         <item></item>
         <item>Aanwijzer aan of uit</item>
-        <item>Knop −</item>
+        <item>Knop –</item>
         <item>Knop +</item>
         <item></item>
         <item>D-pad omhoog</item>
@@ -123,7 +124,7 @@
     </string-array>
     <string name="pad_second">%1$s, tweede knop</string>
     <string name="opt_easy_buttons">Makkelijke knoppen</string>
-    <string name="opt_easy_buttons_hint">%1$s opent de instellingen en %2$s is de knop + van het spel. Uit: %1$s is +, %2$s is − en %1$s ingedrukt houden opent de instellingen.</string>
+    <string name="opt_easy_buttons_hint">%1$s opent de instellingen en %2$s is de knop + van het spel. Uit: %1$s is +, %2$s is – en %1$s ingedrukt houden opent de instellingen.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar.</string>
