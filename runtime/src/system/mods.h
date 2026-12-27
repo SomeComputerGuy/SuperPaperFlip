@@ -19,6 +19,7 @@ struct Place {
     uint32_t offset, code, mask;
     PpcFunc run;
     uint32_t other = 0;
+    PpcFunc run_other = nullptr;  // there, if it isn't the same
 };
 extern const std::vector<Place> kPlaces;
 

@@ -42,7 +42,7 @@ void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& si
         strcpy((char*)ppc_ptr(kText), text);
         c.r[0] = cancel, c.r[15] = korean ? 0 : kText;
         st32(kStack + 0x70, korean ? kText : 0);
-        run("msgReadTags", 0xE5C);
+        run("msgReadTags", korean ? 0x11C8 : 0xE5C);
         return (int)c.r[0];
     };
     check(one("\nYes\nNo", -1u) == -1, "button 1 does what the game says");
@@ -96,10 +96,10 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 void mods_tests() {
     console::Map map = {{"pouch", kPouch}, {"story", kStory}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
-    const auto program = [&](uint32_t wrong) {
+    const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};
         for (const mods::Place& k : mods::kPlaces) {
-            const uint32_t a = at(map, k.function, k.offset), code = a == wrong ? 0 : k.code;
+            const uint32_t a = at(map, k.function, other && k.other ? k.other : k.offset), code = a == wrong ? 0 : k.code;
             for (int i = 0; i < 4; i++) text.bytes[a - kCode + i] = (uint8_t)(code >> (24 - 8 * i));
         }
         recomp::Program p;
@@ -129,6 +129,8 @@ void mods_tests() {
     check(!mods::set_option("no such switch", 1), "an unknown switch is refused");
 
     std::map<uint32_t, PpcFunc> sites;
+    for (const recomp::Site& s : found) sites[s.address] = s.run;
+    check(mods::find_sites(program(0, true), map, found, err), "they are found where other versions have them " + err);
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     game_changes(map, sites);
     cheats(map, sites);
