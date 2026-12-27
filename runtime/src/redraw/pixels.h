@@ -34,6 +34,9 @@ Fine too_fine_for_shapes(uint64_t texture);
 // `opaque`: the drawing's texels, 0 to 255.
 std::vector<uint8_t> part_in_two(const Drawing& d, const std::vector<uint8_t>& opaque, const std::vector<Color>& cleaned, std::vector<Color>& large, bool even_border);
 
+// How far each place of a picture is from a shape; `part`: how much of the shape each place has.
+std::vector<float> away_from(const std::vector<float>& part, int w, int h);
+
 // How much of each texel is drawn, 0 to 255, for the drawing kTimes as large: its cut-out edge as smooth curves.
 std::vector<uint8_t> outline(const Drawing& d);
 

@@ -10,6 +10,7 @@
 
 #include "../src/art/picture.h"
 #include "../src/redraw/enlarge.h"
+#include "../src/redraw/heads.h"
 #include "../src/redraw/make_pictures.h"
 #include "../src/redraw/painted.h"
 #include "../src/redraw/pictures.h"
@@ -394,6 +395,23 @@ void shapes() {
             auto at = [&](int x, int y) { return made[size_t(y) * 56 * kTimes + x]; };
             check(at(4, 4) == 0xFFFFFFFF && at(222, 100) == 0xFF000000 && at(100, 222) == 0xFF000000 && !(at(222, 1) >> 24), "it is painted");
             check((at(100, 20) >> 8 & 255) < 120 && (at(100, 200) >> 8 & 255) > 220, "with its run of colours");
+        }
+    }
+    {
+        // an icon from a larger picture, here a green disc: with a rim of its own colour
+        const Head* const head = head_of(0xEEA6463EEF60D231, 40, 40);
+        check(head && !head_of(0xEEA6463EEF60D231, 40, 48) && !head_of(1, 40, 40), "an icon with a head is known by its name and size");
+        art::Picture from;
+        from.w = 168, from.h = 156;
+        for (int y = 0; y < from.h; y++)
+            for (int x = 0; x < from.w; x++) from.pixels.push_back(std::hypot(x - 84, y - 78) < 60 ? 0xFF00FF00 : 0);
+        if (head) {
+            const std::vector<uint32_t> made = icon(*head, from);
+            auto at = [&](int x) { return made[size_t(78) * 40 * kTimes + x]; };
+            check(made.size() == size_t(160 * 160) && at(85) == 0xFF00FF00 && at(85 + 39) == 0xFF00FF00, "the head is in its place");
+            check(at(85 + 45) == 0xFF102131 && at(85 - 45) == 0xFF102131 && !(at(85 + 52) >> 24), "the rim is around it");
+            from.w = 156, from.h = 168;
+            check(icon(*head, from).empty(), "another picture is refused");
         }
     }
     check(shapes(16, 16, 0x2080FF, [](int, int y) { return y % 4 == 0; }).second == 64, "stripes of one texel stay whole");

@@ -11,6 +11,7 @@
 #include "../runtime.h"
 #include "emblems.h"
 #include "enlarge.h"
+#include "heads.h"
 #include "painted.h"
 #include "pictures.h"
 #include "pixels.h"
@@ -110,7 +111,9 @@ struct Job {
     const Emblem* emblem;
     uint64_t bytes;  // of memory, taken from Room
     std::vector<std::vector<uint32_t>> smaller;  // levels, from the disc
-    const Painting* painting = nullptr;          // made of simple shapes: nothing else is needed
+    const Painting* painting = nullptr;          // made of simple shapes
+    std::vector<uint32_t> icon;                  // made from a larger picture (heads.h)
+    bool ready() const { return painting || !icon.empty(); }  // needs neither the chip nor the network
 };
 
 // How opaque. The network makes every edge a sharp one, which is right for edges only: a soft shadow or glow is enlarged softly.
@@ -163,8 +166,20 @@ std::vector<uint8_t> opacity(Veil& v) {
     return out;
 }
 
+// Empty: the large picture isn't there, or can't be read.
+std::vector<uint32_t> icon_of(disc::Partition& disc, const Head& head) {
+    std::vector<uint8_t> file;
+    if (!disc.file(file_of(head), file)) return {};
+    const art::Bytes tpl(file);
+    art::Picture p;
+    for (uint32_t i = 0; i < art::pictures(tpl); i++)
+        if (art::picture(tpl, i, p) && p.texture == picture_of(head)) return icon(head, p);
+    return {};
+}
+
 // The picture itself, or nothing.
 std::vector<uint32_t> draw(Job& j) {
+    if (!j.icon.empty()) return j.icon;
     if (j.painting) {
         std::vector<uint32_t> now = paint(*j.painting);
         if (is_mask(j.drawing))
@@ -369,7 +384,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()))) {
                     pictures->give_back(j.texture);
                     fail("can't write their file");
-                } else if (!j.painting && !added.exchange(true)) pictures->tried(starts[0].first);
+                } else if (!j.ready() && !added.exchange(true)) pictures->tried(starts[0].first);
                 j = {};
                 room.give(bytes);
             }
@@ -427,8 +442,9 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     fail("can't write their file");
                     break;
                 }
-                if (painting) {
-                    // needs neither the chip nor the network
+                if (const Head* const head = head_of(p.texture, p.w, p.h)) j.icon = icon_of(disc, *head);
+                if (j.ready()) {
+                    // there is nothing to enlarge
                 } else if (soft) {
                     j.veil = veil_of(j.drawing);
                     j.mask = is_mask(j.drawing);
@@ -436,12 +452,12 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     for (uint32_t& t : j.drawing.texels)
                         if (t >> 24) t |= 0xFFu << 24;
                 } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
-                if (!painting && !j.mask) {
+                if (!j.ready() && !j.mask) {
                     touch_up(j.texture, j.drawing);
                     j.clean = cleaned(j.drawing, lies_on_ground(j.texture));
                     j.large = enlarger->run(j.clean, j.drawing);
                 }
-                if ((!painting && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
+                if ((!j.ready() && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
                     // The chip can't do it any more, or not this one, which is then left out like one that the app died of.
                     failures.push_back(j.texture);
                     if (failures.size() < kFailures) {
@@ -454,7 +470,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     break;
                 }
                 made++;
-                if (!painting) {
+                if (!j.ready()) {
                     failures.clear();
                     if (++by_chip == kSteady) pictures->tried(starts[1].first);
                 }

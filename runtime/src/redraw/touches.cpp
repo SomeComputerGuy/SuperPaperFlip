@@ -1,6 +1,7 @@
 #include <algorithm>
-#include <cmath>
 #include <array>
+#include <cmath>
+#include <utility>
 
 #include "pixels.h"
 
@@ -31,6 +32,26 @@ const std::vector<Touch>& touches() {
 }
 
 }  // namespace
+
+std::vector<float> away_from(const std::vector<float>& part, int w, int h) {
+    std::vector<std::array<float, 3>> rim;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            const size_t i = size_t(y) * w + x;
+            // (an edge can lie just between two places, too)
+            const bool inside = (!x || part[i - 1] >= 1) && (x + 1 == w || part[i + 1] >= 1) && (!y || part[i - w] >= 1) && (y + 1 == h || part[i + w] >= 1);
+            if (part[i] > 0 && !inside) rim.push_back({float(x), float(y), part[i]});
+        }
+    std::vector<float> away(part.size(), 1e9f);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            float& to = away[size_t(y) * w + x];
+            if (part[size_t(y) * w + x] >= 1) to = -0.5f;
+            else
+                for (const auto& [u, v, t] : rim) to = std::min(to, std::sqrt((float(x) - u) * (float(x) - u) + (float(y) - v) * (float(y) - v)) + 0.5f - t);
+        }
+    return away;
+}
 
 bool lies_on_ground(uint64_t texture) {
     // mouths with skin around them: a/p_wii_peach- 99, 100, 117, a/p_wii_luigi- 73
@@ -84,27 +105,16 @@ std::vector<uint8_t> part_in_two(const Drawing& d, const std::vector<uint8_t>& o
     struct Border {
         float wide, x, y;  // x, y: how far it is moved
     };
-    std::vector<std::array<float, 3>> rim;  // the light one's edge, and how much of each place it has
-    std::vector<float> away(large.size()), part_light(large.size());  // how far each place is from the light one, how much of it is light
+    std::vector<float> part_light(large.size());  // how much of each place is light
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
             const float steep = std::hypot(at(part, x + 1, y) - at(part, x - 1, y), at(part, x, y + 1) - at(part, x, y - 1)) / 2;
             const float t = std::clamp(0.5f + (at(part, x, y) - kLight) / std::max(steep, 0.02f), 0.0f, 1.0f);
             for (int k = 0; k < 3; k++) large[size_t(y) * w + x][k] = dark[k] + (light[k] - dark[k]) * t;
-            away[size_t(y) * w + x] = t >= 1 ? -0.5f : 1e9f;
             part_light[size_t(y) * w + x] = t;
         }
     if (!even_border) return {};
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            const float t = at(part_light, x, y);
-            // (an edge can lie just between two places, too)
-            if (t > 0 && std::min({at(part_light, x - 1, y), at(part_light, x + 1, y), at(part_light, x, y - 1), at(part_light, x, y + 1)}) < 1) rim.push_back({float(x), float(y), t});
-        }
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
-            if (float& to = away[size_t(y) * w + x]; to > 0)
-                for (const auto& [u, v, t] : rim) to = std::min(to, std::sqrt((float(x) - u) * (float(x) - u) + (float(y) - v) * (float(y) - v)) + 0.5f - t);
+    const std::vector<float> away = away_from(part_light, w, h);
     auto edge_at = [&](int x, int y, const Border& b) {
         const float px = std::clamp(float(x) - b.x, 0.0f, float(w - 1)), py = std::clamp(float(y) - b.y, 0.0f, float(h - 1));
         const int x0 = std::min(int(px), w - 2), y0 = std::min(int(py), h - 2);
