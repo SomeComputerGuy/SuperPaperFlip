@@ -72,7 +72,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final long SAVE_WAIT_MS = 15000, HOLD_MS = 600;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
-    private static final long PICTURES_MUSIC_MS = 10 * 60_000;  // so long it plays while they are redrawn
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
             ".zst", ".tar", ".tgz"};
@@ -725,8 +724,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 int done = PrepareService.Job.done();
                 if (PrepareService.Job.draws() && !drawing) {
                     drawing = true;
-                    keepScreenOn();
-                    handler.postDelayed(() -> { if (screenRoot == mine) SetupMusic.stop(MainActivity.this, true); }, PICTURES_MUSIC_MS);
                     words.setText(R.string.pictures_running);
                     if (stopDialog != null) stopDialog.dismiss();
                     if (!WorkService.Work.stopping()) {
@@ -1046,7 +1043,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void keepScreenOn() {
-        final boolean on = resumed && (playing || WorkService.Work.running() != 0 && !(WorkService.Work.running() == WorkService.Work.COMPILE && PrepareService.Job.draws()));  // the pictures may take the night
+        final boolean on = resumed && (playing || WorkService.Work.running() != 0);
         getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
