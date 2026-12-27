@@ -51,6 +51,9 @@ const uint32_t kSmallAll[] = {
 const uint32_t kSmall[] = {
 #include "gx_fast_small.frag.inc"
 };
+const uint32_t kSmallDepth[] = {
+#include "gx_fast_small_depth.frag.inc"
+};
 const uint32_t kSmallEarly[] = {
 #include "gx_fast_small_early.frag.inc"
 };
@@ -77,10 +80,17 @@ static_assert(std::has_unique_object_representations_v<GxPipelines::Key>);
 static_assert(GxPipelines::kWords == 87);  // k0 to k86 in gx_state.glsl
 
 enum ShaderKind : uint32_t { kPlain, kEarly, kDepth };
-uint32_t shader_kind(const Pipeline& p) {
+uint32_t shader_kind(const Pipeline& p, bool rounds) {
     // a frozen depth has to be written, so the test cannot come first
-    return p.flags & Pipeline::kFlatDepth ? kDepth : bits(p.pixel_format, 6, 1) ? kEarly : p.depth_texture >> 2 ? kDepth : kPlain;
+    return p.flags & Pipeline::kFlatDepth || rounds ? kDepth : bits(p.pixel_format, 6, 1) ? kEarly : p.depth_texture >> 2 ? kDepth : kPlain;
 }
+// Whether the shader has to round the depth of such draws if the picture of the depth is a float. One case stays as it
+// is: pixels that write their depth although the alpha test drops them. A shader that drops a pixel writes no depth.
+bool finer_as_float(const Pipeline& p) {
+    const bool dropped_ones_write = bits(p.pixel_format, 6, 1) && p.alpha_test != 0x3F && p.depth & 16;
+    return p.depth & 1 && shader_kind(p, false) != kDepth && !dropped_ones_write;
+}
+bool rounds_depth(const Pipeline& p) { return depth_picture().shader_rounds() && finer_as_float(p); }
 uint32_t texture_kinds(const gx::TextureSet& textures) {
     uint32_t kinds = 0;
     for (unsigned i = 0; i < 8; ++i) {
@@ -117,7 +127,7 @@ bool lists_on() {
 bool sane(const GxPipelines::Key& k) {
     using Key = GxPipelines::Key;
     const Pipeline& p = k.state;
-    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && !(k.options & ~(Key::kSixBits | 15 * Key::kLayers));
+    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && !(k.options & ~(Key::kSixBits | Key::kRoundsDepth | 15 * Key::kLayers));
 }
 
 // what the driver says about the program that it made: instructions, registers, memory for what does not fit in them
@@ -178,11 +188,11 @@ std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
     const Pipeline& p = key.state;
     bool moves = p.indirect_stages != 0;
     for (uint32_t i : p.indirect) moves |= i != 0;
-    const uint32_t kind = shader_kind(p);
+    const uint32_t kind = shader_kind(p, key.options & Key::kRoundsDepth);
     Code vertex, fragment;
-    if (p.stages <= 4 && p.coords <= 2 && !moves && kind != kDepth && !(p.flags & Pipeline::kDestinationAlpha)) {
+    if (p.stages <= 4 && p.coords <= 2 && !moves && shader_kind(p, false) != kDepth && !(p.flags & Pipeline::kDestinationAlpha)) {
         vertex = kVertexSmall;
-        fragment = p.alpha_test == 0x3F ? Code(kSmallAll) : kind == kEarly ? Code(kSmallEarly) : Code(kSmall);
+        fragment = kind == kDepth ? Code(kSmallDepth) : p.alpha_test == 0x3F ? Code(kSmallAll) : kind == kEarly ? Code(kSmallEarly) : Code(kSmall);
     } else {
         vertex = kVertexLarge;
         fragment = kind == kPlain ? Code(kLarge) : kind == kEarly ? Code(kLargeEarly) : Code(kLargeDepth);
@@ -253,18 +263,25 @@ const ShippedShaders& shipped() {
 }  // namespace
 
 bool GxPipelines::write_known(const char* path) {
-    constexpr size_t count = std::size(kKnown);
+    std::vector<Key> keys;
+    for (const auto& words : kKnown) {
+        Key& key = keys.emplace_back();
+        std::memcpy(static_cast<void*>(&key), words, sizeof key);
+        if (!finer_as_float(key.state)) continue;
+        Key rounds = key;
+        rounds.options |= Key::kRoundsDepth;
+        keys.push_back(rounds);
+    }
+    const size_t count = keys.size();
     std::vector<Words> made(count * 2);
     std::atomic<size_t> next = 0;
     std::vector<std::thread> threads;
     for (unsigned n = std::max(std::thread::hardware_concurrency(), 1u); threads.size() < n;) {
         threads.emplace_back([&] {
             for (size_t i; (i = next++) < count;) {
-                Key key;
-                std::memcpy(static_cast<void*>(&key), kKnown[i], sizeof key);
-                const auto [vertex, fragment] = shaders_for(key);
-                made[2 * i] = made_for(vertex, key);
-                made[2 * i + 1] = made_for(fragment, key);
+                const auto [vertex, fragment] = shaders_for(keys[i]);
+                made[2 * i] = made_for(vertex, keys[i]);
+                made[2 * i + 1] = made_for(fragment, keys[i]);
             }
         });
     }
@@ -278,7 +295,7 @@ bool GxPipelines::write_known(const char* path) {
     std::vector<uint32_t> sizes;
     for (auto& [words, number] : numbers) number = n++, sizes.push_back(uint32_t(words.size()));
     std::vector<ShippedShaders::State> states(count);
-    for (size_t i = 0; i < count; ++i) states[i] = {gx::hash64(kKnown[i], sizeof kKnown[i]), {numbers[made[2 * i]], numbers[made[2 * i + 1]]}};
+    for (size_t i = 0; i < count; ++i) states[i] = {gx::hash64(&keys[i], sizeof keys[i]), {numbers[made[2 * i]], numbers[made[2 * i + 1]]}};
     const ShippedShaders::Head head{SUPERPAPERFLIP_SHADER_SOURCE, uint32_t(count), n};
     std::FILE* f = std::fopen(path, "wb");
     if (!f) return false;
@@ -406,7 +423,7 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         // start on. Other shaders or another driver: everything is tried again.
         std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
         using Code = std::span<const uint32_t>;
-        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallEarly), Code(kLarge), Code(kLargeEarly), Code(kLargeDepth), Code(kLayers), Code(kStub)})
+        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallDepth), Code(kSmallEarly), Code(kLarge), Code(kLargeEarly), Code(kLargeDepth), Code(kLayers), Code(kStub)})
             build += "/" + std::to_string(gx::hash64(code.data(), code.size_bytes()));
         no_fast_ = compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, build) >= 3;
         shaders_.open(cache_file("gx-shaders.bin"), gx::hash64(build.data(), build.size()));
@@ -438,7 +455,7 @@ GxPipelines::~GxPipelines() {
 uint64_t GxPipelines::general_key(const Pipeline& p) {
     // everything that is fixed in a general pipeline; not dithering, which the shader does
     const uint64_t cull_and_depth = R.dynamicState ? 0 : uint64_t(p.depth) << 16 | uint64_t(p.cull) << 24;
-    return (p.blend & ~4u) | cull_and_depth | uint64_t(shader_kind(p)) << 28 | uint64_t(has_alpha(p)) << 32 | uint64_t(p.flags & Pipeline::kDestinationAlpha ? 1 : 0) << 33;
+    return (p.blend & ~4u) | cull_and_depth | uint64_t(shader_kind(p, rounds_depth(p))) << 28 | uint64_t(has_alpha(p)) << 32 | uint64_t(p.flags & Pipeline::kDestinationAlpha ? 1 : 0) << 33;
 }
 
 static DepthForm g_depth_form = DepthForm::Best;
@@ -453,12 +470,10 @@ const DepthPicture& depth_picture() {
             constexpr VkFormatFeatureFlags kBoth = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
             return (p.optimalTilingFeatures & kBoth) == kBoth;
         };
-        // From a half to one a float has the console's steps, so the farther half has to lie there, with almost all of a
-        // picture; it holds each depth of the nearer half, too, but tells apart more than the console does.
-        DepthPicture d{VK_FORMAT_D32_SFLOAT, false};
+        DepthPicture d{VK_FORMAT_D32_SFLOAT, 16777216};  // each whole depth is a float
         const char* name = "32 bits, float";
-        if (has(DepthForm::Bits24, VK_FORMAT_X8_D24_UNORM_PACK32)) d = {VK_FORMAT_X8_D24_UNORM_PACK32, true}, name = "24 bits";
-        else if (has(DepthForm::Bits24Stencil, VK_FORMAT_D24_UNORM_S8_UINT)) d = {VK_FORMAT_D24_UNORM_S8_UINT, true}, name = "24 bits, with stencil";
+        if (has(DepthForm::Bits24, VK_FORMAT_X8_D24_UNORM_PACK32)) d = {VK_FORMAT_X8_D24_UNORM_PACK32, 16777215}, name = "24 bits";
+        else if (has(DepthForm::Bits24Stencil, VK_FORMAT_D24_UNORM_S8_UINT)) d = {VK_FORMAT_D24_UNORM_S8_UINT, 16777215}, name = "24 bits, with stencil";
         LOG("[gx] depth: %s", name);
         return d;
     }();
@@ -467,15 +482,15 @@ const DepthPicture& depth_picture() {
 
 rec::CullAndDepth GxPipelines::cull_and_depth(const Pipeline& p) {
     constexpr VkCullModeFlags kCull[4] = {VK_CULL_MODE_NONE, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_FRONT_BIT, VK_CULL_MODE_FRONT_AND_BACK};
-    // the same numbers; when depth is turned round, less and greater change places
+    // the same numbers, but depth is turned round: less and greater change places
     const uint32_t how = bits(p.depth, 1, 3);
-    return {kCull[p.cull & 3], VkBool32(p.depth & 1), VkBool32(p.depth >> 4 & 1), VkCompareOp(depth_picture().turned ? (how & 2) | (how & 1) << 2 | how >> 2 : how)};
+    return {kCull[p.cull & 3], VkBool32(p.depth & 1), VkBool32(p.depth >> 4 & 1), VkCompareOp((how & 2) | (how & 1) << 2 | how >> 2)};
 }
 
 FixedState GxPipelines::fixed_state(const Pipeline& p) const {
     const bool alpha = has_alpha(p), own_alpha = p.flags & Pipeline::kDestinationAlpha;
     const bool two_alphas = own_alpha && R.features.dualSrcBlend;  // one to blend with, one to write
-    FixedState s{vertex_, general_[shader_kind(p)], layout_, pass_};
+    FixedState s{vertex_, general_[shader_kind(p, rounds_depth(p))], layout_, pass_};
     const rec::CullAndDepth c = cull_and_depth(p);
     s.cull = c.cull;
     s.depth.depthTestEnable = c.test;
@@ -654,7 +669,7 @@ GxPipelines::Key GxPipelines::key_of(const Pipeline& state, const gx::TextureSet
     key.state = state;
     if (!six_bits) key.state.blend &= ~4;  // dithering
     key.textures = texture_kinds(textures);
-    key.options = six_bits ? Key::kSixBits : 0;
+    key.options = (six_bits ? Key::kSixBits : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0);
     return key;
 }
 
@@ -668,7 +683,7 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
     is_general = shaders == Shaders::General;
     if (is_general) return layers ? VK_NULL_HANDLE : general(state);
     const uint32_t kinds = texture_kinds(textures);
-    const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0) | layers * Key::kLayers;
+    const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0) | layers * Key::kLayers;
     if (number >= by_number_.size()) by_number_.resize(number + 1);
     std::vector<Used>& used = by_number_[number];
     auto u = std::find_if(used.begin(), used.end(), [&](const Used& x) { return x.textures == kinds && x.options == options; });
@@ -789,8 +804,10 @@ void GxPipelines::queue_usual() {
     add(0x6E9, kTest, 1, 1);        // a colour times the picture's alpha
 }
 
-void GxPipelines::add_known(const Key& key) {
+void GxPipelines::add_known(Key key) {
     if (!sane(key)) return;
+    key.options &= ~Key::kRoundsDepth;  // the list may come from another graphics chip
+    if (rounds_depth(key.state)) key.options |= Key::kRoundsDepth;
     queue_general(key.state);
     fast(key, false);
 }

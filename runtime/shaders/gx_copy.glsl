@@ -15,7 +15,7 @@ layout(push_constant) uniform Copy {
 } copy;
 
 const uint kR4 = 0u, kRA4 = 2u, kRA8 = 3u, kRGB565 = 4u, kRGB5A3 = 5u, kRGBA8 = 6u, kA8 = 7u, kG8 = 9u, kB8 = 10u, kRG8 = 11u, kGB8 = 12u, kDisplay = 13u;  // the others are R8
-const uint kHalf = 1u, kDepth = 2u, kAlpha = 4u, kLuminance = 8u, kSixBits = 16u, kDepthTurned = 32u;
+const uint kHalf = 1u, kDepth = 2u, kAlpha = 4u, kLuminance = 8u, kSixBits = 16u, kDepthFloat = 32u;
 bool option(uint o) { return (copy.options & o) != 0u; }
 
 // n bits made into 8, as when a texture is read
@@ -29,8 +29,7 @@ vec4 pixel(ivec2 at) {
     vec4 p = texelFetch(picture, at, 0);
     if (option(kDepth)) {  // see DepthPicture in gx_pipelines.h
         // not by adding a half: from 2^23 on a float has none
-        int d = option(kDepthTurned) ? 16777215 - int(roundEven(p.r * 16777215.0)) : int(roundEven(p.r * 16777216.0));
-        d = clamp(d, 0, 16777215);
+        int d = clamp(16777215 - int(roundEven(p.r * (option(kDepthFloat) ? 16777216.0 : 16777215.0))), 0, 16777215);
         return vec4(d >> 16, d >> 8 & 255, d & 255, 255);
     }
     p = floor(p * 255.0 + 0.5);

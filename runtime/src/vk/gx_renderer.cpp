@@ -73,13 +73,13 @@ struct CopyConstants {
     float weights[3], gamma, scale[2];
     int32_t size[2];
 };
-constexpr uint32_t kDisplay = 13, kCopyHalf = 1, kCopyDepth = 2, kCopyAlpha = 4, kCopyLuminance = 8, kCopySixBits = 16, kCopyDepthTurned = 32;
+constexpr uint32_t kDisplay = 13, kCopyHalf = 1, kCopyDepth = 2, kCopyAlpha = 4, kCopyLuminance = 8, kCopySixBits = 16, kCopyDepthFloat = 32;
 static_assert(sizeof(CopyConstants) == 64 && offsetof(CopyConstants, weights) == 32 && offsetof(CopyConstants, scale) == 48);
 
 CopyConstants copy_constants(const gx::CopyShape& s, const gx::Copy& c, bool six_bits) {
     CopyConstants k{};
     k.kind = s.kind;
-    k.options = (s.half ? kCopyHalf : 0) | (s.depth ? kCopyDepth | (depth_picture().turned ? kCopyDepthTurned : 0) : 0) | (s.alpha ? kCopyAlpha : 0) | (s.luminance ? kCopyLuminance : 0) | (six_bits ? kCopySixBits : 0);
+    k.options = (s.half ? kCopyHalf : 0) | (s.depth ? kCopyDepth | (depth_picture().shader_rounds() ? kCopyDepthFloat : 0) : 0) | (s.alpha ? kCopyAlpha : 0) | (s.luminance ? kCopyLuminance : 0) | (six_bits ? kCopySixBits : 0);
     // seven weights, two for the row above, three for this one and two for the one below
     uint32_t w[7];
     for (unsigned i = 0; i < 7; ++i) w[i] = i < 4 ? bits(c.filter[0], 6 * i, 6) : bits(c.filter[1], 6 * (i - 4), 6);
@@ -581,7 +581,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         c.screen[3] = 1 / options_.scale_y;
         const Port port = port_of(view, options_);
         std::memcpy(c.fit, port.fit, sizeof c.fit);
-        c.frozen_depth[3] = depth_picture().steps();
+        c.frozen_depth[3] = depth_picture().steps;
         if (p.flags & gx::Pipeline::kFlatDepth) {
             const std::array<float, 3> plane = last_plane(f, pipelines, cached, n, last_plane_);
             c.frozen_depth[0] = plane[0] / options_.scale_x;
