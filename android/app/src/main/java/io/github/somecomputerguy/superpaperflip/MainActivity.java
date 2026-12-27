@@ -907,6 +907,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         all.addView(touch);
         if (Native.gameShown()) {
             getWindow().setBackgroundDrawableResource(android.R.color.black);
+            second.rest();
             PageScene.close(PageScene.PAGES);
         } else showLoading(all);
         setContentView(all);
@@ -945,6 +946,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }
                 getWindow().setBackgroundDrawableResource(android.R.color.black);
                 setupMusic(null);
+                second.rest();
                 page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {
                     all.removeView(page.view);
                     if (menusOpen == 0) PageScene.close(PageScene.PAGES);  // else it is the menu's now
