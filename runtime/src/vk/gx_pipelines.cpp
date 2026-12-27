@@ -657,6 +657,7 @@ void GxPipelines::finished(Fast& f, VkPipeline made, double ms) {
     counts_.slowest_ms = std::max(counts_.slowest_ms, ms);
     --building_;
     built_.notify_all();
+    wake_.notify_one();  // the caches have to be saved
 }
 
 void GxPipelines::build_known(const std::function<void(float)>& progress) {
@@ -723,7 +724,7 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
     if (!f.pipeline && waits) {
         std::unique_lock lock(mutex_);
         if (!f.done && shaders == Shaders::Game) ++counts_.waits;
-        if (!f.taken) {  // here and at once: the threads have less of the processor than the game, and may be busy with something else
+        if (!f.taken) {  // here and at once: the only thread of a small device may be saving the caches
             f.taken = true;
             ++building_;
             lock.unlock();
