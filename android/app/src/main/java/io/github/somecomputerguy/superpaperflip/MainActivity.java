@@ -1016,6 +1016,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             pads.release();
             touch.release();
             pauseGame();
+            Native.saveCaches();
             MenuMusic.play(false);
         }
         super.onPause();

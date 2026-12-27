@@ -265,7 +265,9 @@ JNI_FN(void, setSurface)(JNIEnv* env, jclass, jobject surface) {
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
     live::pause(on);
     audio::set_paused(on);
-    if (on && g_started) gfx::save_caches();
+}
+JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
+    if (g_started) gfx::save_caches();
 }
 // the game writes a file now
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }

@@ -45,6 +45,7 @@ final class Native {
     static native boolean gameShown();
     static native void setSurface(Surface surface);
     static native void setPaused(boolean on);
+    static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();
     static native void setOption(String name, int value);
     static native boolean vsyncMatters();
