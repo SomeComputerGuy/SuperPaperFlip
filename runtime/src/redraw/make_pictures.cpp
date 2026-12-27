@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 
+#include "../sha256.h"
 #include "../art/picture.h"
 #include "../recomp/wii_program.h"
 #include "../runtime.h"
@@ -254,7 +255,15 @@ private:
 // What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays.
 static std::string all_of(const std::string& version) { return version + ", 3"; }
 
-static std::string damaged(const std::string& file, const std::string& version) { return "file " + file + " of " + version; }
+static std::string damaged(const std::vector<std::string>& files, const std::string& version) {
+    shasum::Sha256 sum;
+    for (const std::string& name : files) sum.update(name.c_str(), name.size() + 1);
+    uint8_t out[32];
+    sum.final(out);
+    std::string s = "damaged in " + version + ", ";
+    for (const uint8_t b : out) s += "0123456789abcdef"[b >> 4], s += "0123456789abcdef"[b & 15];
+    return s;
+}
 
 bool done(const std::string& path, const std::string& version) {
     const std::shared_ptr<Pictures> pictures = Pictures::open(path);
@@ -346,7 +355,6 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     std::vector<uint64_t> failures;  // in a row
     size_t made = 0, left_out = 0;
     std::vector<std::string> unread;
-    size_t last = 0;  // so many of them came after the last one that could be read
     double texels = 0;
     for (const std::string& name : names) {
         if (stopped()) break;
@@ -354,10 +362,8 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         if (!disc.file(name, file)) {
             LOG("[redraw] can't read %s", name.c_str());
             unread.push_back(name);
-            last++;
             continue;
         }
-        last = 0;
         const size_t size = file.size();
         std::vector<art::Bytes> all_pictures;
         if (name.starts_with("lyt/") || name.starts_with("map/") || name.starts_with("hbm/")) {
@@ -435,16 +441,13 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     if (failed) return error;
     if (cancel()) return "stopped";
     if (full) return "the storage is nearly full";
-    if (!names.empty() && last == names.size()) return "the game's file can't be read";
-    // A damaged file is left out after the second time. If nothing could be read any more up to the end, the disc may be gone, or the
-    // image is cut off: that happens at the same file again.
-    if (last) unread.resize(unread.size() - last + 1), unread.back() += " and all after it";
-    bool all_damaged = true;
-    for (const std::string& name : unread) {
-        pictures->failed(damaged(name, version));
-        all_damaged &= pictures->gave_up(damaged(name, version));
+    if (!unread.empty()) {
+        // A disc that is gone looks the same as a damaged one, as the system still has some of its files. But it isn't lost at the same
+        // place again, while damaged files stay the same ones: they are left out after the second time.
+        const std::string note = damaged(unread, version);
+        if (unread.size() < names.size()) pictures->failed(note);
+        if (!pictures->gave_up(note)) return std::to_string(unread.size()) + " files of the game can't be read";
     }
-    if (!all_damaged) return last ? "the game's file can't be read" : std::to_string(unread.size()) + " files of the game can't be read";
     if (!pictures->finish(all_of(version))) return "can't write their file";
     progress = 10000;
     return "";

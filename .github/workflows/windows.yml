@@ -127,7 +127,7 @@ jobs:
           build/windows/gx_test.exe
           build/windows/redraw_test.exe build/redraw-none without-chip
           # Mesa's Vulkan driver without a graphics chip
-          case $WINDOWS_ARCH in aarch64) place=clangarm64 package=mingw-w64-clang-aarch64-mesa;; *) place=mingw64 package=mingw-w64-x86_64-mesa;; esac
+          case $WINDOWS_ARCH in aarch64) place=clangarm64 package=mingw-w64-clang-aarch64-mesa;; *) place=ucrt64 package=mingw-w64-ucrt-x86_64-mesa;; esac
           pacman -S --noconfirm --needed $package
           PATH="$PATH:/$place/bin" NCNN_VULKAN_DRIVER="$(cygpath -m /$place/bin/vulkan_lvp.dll)" build/windows/redraw_test.exe build/redraw-test
 

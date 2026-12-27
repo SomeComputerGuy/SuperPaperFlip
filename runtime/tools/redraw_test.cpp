@@ -235,6 +235,14 @@ void faults(const std::string& path) {
     check(make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "the second time they are left out");
     check(Pictures::open(path)->count() == 2 * 2, "the others are there");
     Pictures::remove(path);
+    for (const int n : {1, 3, 2, 0}) {
+        disc.damaged = n;
+        check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "lost at another place each time, with its last file still in memory, it is a disc that is gone");
+    }
+    disc.damaged = Disc::kFiles;
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && Pictures::open(path)->count() == 2 * Disc::kFiles, "when it is back, nothing is left out");
+    Pictures::remove(path);
+    disc.damaged = 1;
     disc.sound = -1;
     check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "an image that is cut off may be a disc that is gone");
     check(make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A") && Pictures::open(path)->count() == 2, "but not twice at the same file");
