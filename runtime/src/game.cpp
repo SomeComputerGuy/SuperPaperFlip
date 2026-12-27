@@ -48,12 +48,22 @@ public:
         }
         why = "game_unreadable";
         if (game->disc_ && !game->load(found, error, why)) game->disc_ = nullptr;
-        if (game->disc_) return game;
+        if (game->disc_) {
+            crash_info::set("game", "game files: " + game->version());
+            return game;
+        }
         LOG("[game] %s: %s", path.c_str(), error.c_str());
         return nullptr;
     }
 
     const recomp::Source& source() const override { return source_; }
+    std::string version() const override {
+        uint8_t head[8] = {};
+        disc_->read(0, sizeof head, head);
+        for (int i = 0; i < 6; i++)
+            if (head[i] <= ' ' || head[i] > '~') head[i] = '?';
+        return std::string(head, head + 6) + ", revision " + std::to_string(head[7]);
+    }
     std::shared_ptr<disc::Partition> disc() const override { return disc_; }
 
     void prepare() override {

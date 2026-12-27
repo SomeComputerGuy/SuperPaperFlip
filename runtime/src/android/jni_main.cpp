@@ -128,6 +128,8 @@ JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     return g_game ? nullptr : env->NewStringUTF(why.c_str());
 }
 
+JNI_FN(jstring, gameVersion)(JNIEnv* env, jclass) { return env->NewStringUTF(g_game ? g_game->version().c_str() : ""); }
+
 // the image that openGame() took out of an archive; null: the file was one itself
 JNI_FN(jstring, unpackedGame)(JNIEnv* env, jclass) {
     const std::string& path = g_game->source().path;

@@ -273,10 +273,15 @@ final class CrashLogs {
         }
     }
 
+    private static String game() {
+        String version = Native.gameVersion();
+        return version.isEmpty() ? "" : "  [game]\n    game files: " + version + "\n";
+    }
+
     private static void writeExitLog(Activity a, SharedPreferences prefs, android.app.ApplicationExitInfo e) {
         StringBuilder s = new StringBuilder();
         if (e == null) {
-            s.append("EXIT: ended in front, no record of it\n  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n');
+            s.append("EXIT: ended in front, no record of it\n  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n').append(game());
             s.append("  [log]\n").append(logcat("-b main", RUN_LINES));
             writeLog(a, System.currentTimeMillis(), s);
             return;
@@ -287,7 +292,7 @@ final class CrashLogs {
         s.append("  when: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date(e.getTimestamp())))
                 .append(", importance ").append(e.getImportance()).append(", PSS ").append(e.getPss() / 1024).append(" MB, RSS ")
                 .append(e.getRss() / 1024).append(" MB\n");
-        s.append("  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n');
+        s.append("  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n').append(game());
         if (r == android.app.ApplicationExitInfo.REASON_ANR) {
             s.append("  [trace]\n");
             try (java.io.InputStream in = e.getTraceInputStream()) {

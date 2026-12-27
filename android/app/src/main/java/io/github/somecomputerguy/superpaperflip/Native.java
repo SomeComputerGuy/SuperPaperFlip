@@ -12,6 +12,7 @@ final class Native {
     static native String licenses();
 
     static native String openGame(String path, String language);
+    static native String gameVersion();
     static native String unpackedGame();
     static native boolean isPrepared();
     static native String prepare();
