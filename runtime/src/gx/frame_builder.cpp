@@ -98,8 +98,8 @@ void FrameBuilder::end_frame() {
     textures_.next_frame(frame_.old_textures);
     if (const std::vector<Copies::Made> old = copies_.next_frame(); !old.empty() && (!quiet_ || quiet_())) {
         for (const Copies::Made& c : old) write_copies(c.shape.address, c.shape.size());
+        copies_.drop(old, frame_.old_textures);
     }
-    copies_.drop_old(frame_.old_textures);
 }
 
 bool FrameBuilder::write_copies(uint32_t address, uint32_t size) {

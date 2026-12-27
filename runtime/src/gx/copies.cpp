@@ -179,26 +179,19 @@ std::vector<Copies::Made> Copies::next_frame() {
     std::vector<Made> old;
     for (Made& m : made_) {
         m.look = true;  // writes that nobody has announced are found once per frame
-        if (!m.written && frame_ - m.used > kKeepFrames) old.push_back(m);
+        if (frame_ - m.used > kKeepFrames) old.push_back(m);
     }
     if (!made_.empty()) ++version_;
     return old;
 }
 
-void Copies::drop_old(std::vector<uint32_t>& gone) {
-    auto unused = [&](const Made& m) { return m.written && frame_ - m.used > kKeepFrames; };
-    uint64_t texels = 0;
-    for (const Made& m : made_)
-        if (unused(m)) texels += uint64_t(m.shape.width) * m.shape.height;
-    bool dropped = false;
-    while (texels > kMostTexels) {
-        const auto i = std::ranges::max_element(made_, {}, [&](const Made& m) { return unused(m) ? frame_ - m.used : 0; });
-        texels -= uint64_t(i->shape.width) * i->shape.height;
+void Copies::drop(const std::vector<Made>& copies, std::vector<uint32_t>& gone) {
+    for (const Made& c : copies) {
+        const auto i = std::find_if(made_.begin(), made_.end(), [&](const Made& m) { return m.number == c.number; });
+        if (i == made_.end()) continue;
         textures_.release(i->number, gone);
         made_.erase(i);
-        dropped = true;
     }
-    if (!dropped) return;
     ++version_;
     publish();
 }
