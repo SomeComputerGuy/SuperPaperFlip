@@ -104,7 +104,7 @@ public:
     VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers = 0);
     // Before the first find() of a frame, for each of its draws: where draws wait for their fast pipeline, the threads begin
     // with all the unknown ones at once.
-    void expect(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders);
+    void expect(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers = 0);
     static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
     // Builds what is known from the start, with more threads than later; `progress` gets the share that is done. Without

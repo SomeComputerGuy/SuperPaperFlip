@@ -141,6 +141,8 @@ struct Port {
     VkViewport port;
     float fit[4];  // times x and y, then plus w times x and y
 };
+bool culls_all(const gx::Pipeline& p) { return p.topology == gx::Topology::Triangles && p.cull == 3; }
+
 Port port_of(const gx::View& v, const GxRenderer::Options& o) {
     float p[6];
     std::memcpy(p, v.viewport, sizeof p);
@@ -619,6 +621,11 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     t.buffer = u.buf;
     t.indices = u.offset;
 
+    struct Join {
+        uint32_t first, count;
+        gx::TextureSet textures;
+    };
+    std::vector<Join> joins;
     // the clear or the copy between two draws keeps them apart
     for (uint32_t n = 0, copy = 0; options_.join_layers && n < f.draws.size();) {
         while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
@@ -631,13 +638,24 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         // a layer with large holes costs less on its own
         for (uint32_t i = 0; count > 1 && i < count; ++i)
             if (parts_of_layer(f, f.draws[n + i], p) || sharp_layer(n + i) != sharp_layer(n)) count = std::max(i, 1u);
-        if (count > 1) {
-            const gx::TextureSet textures = gx::textures_of_layers(f, n, count);
-            bool general;
-            if (const VkPipeline ready = pipelines_->find(f.draws[n].pipeline, p, textures, has_six_bits(p), options_.shaders, general, count))
-                t.layers.push_back({n, count, ready, texture_set(textures)});
-        }
+        if (count > 1) joins.push_back({n, count, gx::textures_of_layers(f, n, count)});
         n += count;
+    }
+    // every state of the frame, before the first one is waited for
+    auto join = joins.begin();
+    for (uint32_t n = 0; n < f.draws.size(); ++n) {
+        const gx::DrawCall& d = f.draws[n];
+        const gx::Pipeline& p = pipelines[d.pipeline];
+        if (join != joins.end() && join->first == n) {
+            pipelines_->expect(d.pipeline, p, join->textures, has_six_bits(p), options_.shaders, join->count);
+            n += join++->count - 1;
+        } else if (can_be_seen(f.views[d.view]) && !culls_all(p)) pipelines_->expect(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders);
+    }
+    for (const Join& j : joins) {
+        const gx::Pipeline& p = pipelines[f.draws[j.first].pipeline];
+        bool general;
+        if (const VkPipeline ready = pipelines_->find(f.draws[j.first].pipeline, p, j.textures, has_six_bits(p), options_.shaders, general, j.count))
+            t.layers.push_back({j.first, j.count, ready, texture_set(j.textures)});
     }
 
     const uint32_t step = uint32_t(R.props.limits.minUniformBufferOffsetAlignment);
@@ -753,8 +771,6 @@ VkSampler GxRenderer::sampler(uint32_t mode) {
 }
 
 // ---------------------------------------------------------------- drawing
-
-static bool culls_all(const gx::Pipeline& p) { return p.topology == gx::Topology::Triangles && p.cull == 3; }
 
 bool GxRenderer::has_six_bits(const gx::Pipeline& p) const { return options_.six_bits && bits(p.pixel_format, 0, 3) == 1; }
 
@@ -1178,16 +1194,6 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
     // So nothing may be submitted before the last one: draws_since_commit() is not counted up.
     pipelines_->next_frame();
     const Tables tables = upload_tables(f, pipelines, cached);
-    auto layers = tables.layers.begin();
-    for (uint32_t n = 0; n < f.draws.size(); ++n) {
-        if (layers != tables.layers.end() && layers->first == n) {
-            n += layers++->count - 1;
-            continue;
-        }
-        const gx::DrawCall& d = f.draws[n];
-        const gx::Pipeline& p = pipelines[d.pipeline];
-        if (can_be_seen(f.views[d.view]) && !culls_all(p)) pipelines_->expect(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders);
-    }
     uint32_t from = 0;
     for (size_t n = 0; n <= f.copies.size(); ++n) {
         const gx::Copy* c = n < f.copies.size() ? &f.copies[n] : nullptr;

@@ -157,7 +157,6 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 
 - **Frame rate:** up to 120 fps, at up to 4K if your device can keep up
 - **Two screens:** a map and the HUD on the lower one
-- **Button pictures:** the game shows the buttons of your controller
 - **Saves:** save states, picking up right where you left off, backups, and saves from a Wii or Dolphin
 - **Cheats and mods:** cheats such as unlimited HP, HD textures, and your own mods
 - **Rumble**

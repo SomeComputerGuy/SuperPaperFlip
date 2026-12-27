@@ -203,6 +203,10 @@ Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
 
 using Code = std::span<const uint32_t>;
 
+// All that are made into those for one state. shader_id() counts on the order: new ones go to the end.
+constexpr Code kSources[] = {kVertexSmall, kVertexLarge, kSmall, kSmallAll, kSmallDepth, kSmallEarly, kLarge4, kLarge4Early, kLarge4Depth,
+                             kLarge8, kLarge8Early, kLarge8Depth, kLarge16, kLarge16Early, kLarge16Depth, kLayers, kStub};
+
 // the shaders that are made into those for one state
 std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
     using Key = GxPipelines::Key;
@@ -262,18 +266,10 @@ GxPipelines::Key read_part(const GxPipelines::Key& key, bool vertex) {
     return part;
 }
 
-// `part`: from read_part()
+// `part`: from read_part(). The same whoever compiled the shaders of the app: compilers differ in their words.
 uint64_t shader_id(Code shader, const GxPipelines::Key& part) {
-    static std::mutex mutex;
-    static std::unordered_map<const uint32_t*, uint64_t> hashes;
-    uint64_t both[2];
-    {
-        std::lock_guard lock(mutex);
-        uint64_t& hash = hashes[shader.data()];
-        if (!hash) hash = gx::hash64(shader.data(), shader.size_bytes());
-        both[0] = hash;
-    }
-    both[1] = gx::hash64(&part, sizeof part);
+    const auto place = std::ranges::find(kSources, shader.data(), &Code::data) - std::begin(kSources);
+    const uint64_t both[2] = {uint64_t(place), gx::hash64(&part, sizeof part)};
     return gx::hash64(both, sizeof both);
 }
 
@@ -289,7 +285,7 @@ std::map<uint32_t, uint32_t> instructions(const Words& shader) {
 // app brings those of the known states along: few are different, and they hold nothing of the game.
 class ShippedShaders {
 public:
-    static constexpr uint64_t kSource = uint64_t(SUPERPAPERFLIP_SHADER_SOURCE) + 1;  // + another number when the layout of this changes
+    static constexpr uint64_t kSource = uint64_t(SUPERPAPERFLIP_SHADER_SOURCE) + 2;  // + another number when the layout of this changes
     struct Head {
         uint64_t source;
         uint32_t ids, shaders;
@@ -510,9 +506,7 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         // Notes what is being built, so that a state that kills the driver is left to the general shader from the next
         // start on. Other shaders or another driver: everything is tried again.
         std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
-        using Code = std::span<const uint32_t>;
-        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallDepth), Code(kSmallEarly), Code(kLarge4), Code(kLarge4Early), Code(kLarge4Depth),
-                          Code(kLarge8), Code(kLarge8Early), Code(kLarge8Depth), Code(kLarge16), Code(kLarge16Early), Code(kLarge16Depth), Code(kLayers), Code(kStub)})
+        for (const Code code : kSources)
             build += "/" + std::to_string(gx::hash64(code.data(), code.size_bytes()));
         no_fast_ = compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, build) >= 3;
         shaders_.open(cache_file("gx-shaders.bin"), gx::hash64(build.data(), build.size()));
@@ -796,8 +790,8 @@ GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, con
     return *u->fast;
 }
 
-void GxPipelines::expect(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders) {
-    if (shaders != Shaders::General && waits(shaders)) used(number, state, textures, six_bits, shaders, 0, true);
+void GxPipelines::expect(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers) {
+    if (shaders != Shaders::General && waits(shaders)) used(number, state, textures, six_bits, shaders, layers, true);
 }
 
 VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers) {

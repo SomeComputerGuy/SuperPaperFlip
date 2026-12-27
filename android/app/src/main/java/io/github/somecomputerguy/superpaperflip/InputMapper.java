@@ -30,7 +30,7 @@ final class InputMapper {
     static final String SETTING = "buttons";
 
     final int[] map = new int[FUNCTIONS];
-    private final boolean letters, nintendo, sony, xbox, rightStick;
+    private final boolean letters, nintendo, sony, xbox, shield, rightStick;
     private final String key;  // of the setting
 
     /** `d`: the controller, or null */
@@ -39,6 +39,7 @@ final class InputMapper {
         nintendo = nintendo(d);
         sony = sony(d);
         xbox = xbox(d);
+        shield = d != null && d.getVendorId() == 0x0955;  // NVIDIA's own
         rightStick = d != null && rightStick(d);
         key = d == null ? SETTING : SETTING + "@" + d.getDescriptor();
         load(p.getString(key, d == null || letters ? "" : p.getString(SETTING, "")));
@@ -57,7 +58,7 @@ final class InputMapper {
 
     /** Has the game show this controller's buttons, or its own for one whose letters are not known. */
     void show() {
-        if (!nintendo && !sony && !xbox && !letters) {
+        if (!nintendo && !sony && !xbox && !shield && !letters) {
             hide();
             return;
         }

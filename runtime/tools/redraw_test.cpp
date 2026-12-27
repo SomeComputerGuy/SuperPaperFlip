@@ -461,6 +461,11 @@ void drawn_rules() {
     for (size_t i = 64; i < disc.texels.size(); i++) changed += disc.texels[i] != before.texels[i];
     check(!changed, "only its first line is drawn");
 
+    Drawing soft = cut_disc(27.6, 4);
+    const Drawing right = soft;
+    round_off(soft);
+    check(soft.texels == right.texels, "a disc whose first line is still soft stays as it is");
+
     Drawing sky{64, 64, std::vector<uint32_t>(64 * 64, 0xFF804020)};
     for (const int x : {30, 34}) sky.texels[size_t(x)] = 0;  // the points of a star that is cut out of it
     const Drawing whole = sky;

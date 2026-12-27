@@ -26,6 +26,7 @@ struct Picture {
     float top, face, bottom;   // face 0: a disc
     float ring;                // width of the dark edge
     bool bubble = false;
+    float around = 0;  // half the width of a black disc behind it
 };
 constexpr Picture kPictures[] = {
     {0x42BCA1C8AB4B3DFB, 48, 48, Does::Flip, 24.5f, 20.2f, 4.3f, 0, 44.7f, 3.0f},
@@ -38,6 +39,7 @@ constexpr Picture kPictures[] = {
     {0xFF3270A64A8B87B2, 56, 56, Does::Flip, 28.5f, 23.2f, 5.0f, 39.2f, 50.0f, 3.6f},
     {0x4986DA0FFF2E544E, 56, 56, Does::Flip, 28.0f, 23.0f, 10.5f, 45.2f, 50.0f, 3.6f},
     {0x38DCF921A993679A, 56, 72, Does::Two, 28.2f, 18.9f, 10.0f, 38.2f, 46.8f, 2.6f, true},
+    {0x169F2321518EAFA5, 48, 48, Does::Two, 23.5f, 18.4f, 5.1f, 32.2f, 41.8f, 2.9f, false, 20.5f},  // "Press 2" on the title
 };
 
 std::mutex g_mutex;
@@ -133,6 +135,7 @@ std::string layers(const Picture& p, const Sign& s) {
             t.oval(28, 28, 26 - in, 26 - in, color);
             t.add(" P 0 3 %.3f 48 %.3f 48 28 %.3f f %06xff", 19.0f + in * 0.9f, 37.0f - in * 0.9f, 69.5f - in * 3.2f, color);
         }
+    if (p.around > 0) t.oval(p.x, p.top + p.half, p.around, p.around, 0), t.oval(p.x, p.top + p.half, p.half, p.half, 0x313131);
     const bool disc = p.face == 0;
     const float dark = p.bubble || !disc ? 1 : 0;
     const uint32_t edge = dark ? 0x313131 : 0x393939;

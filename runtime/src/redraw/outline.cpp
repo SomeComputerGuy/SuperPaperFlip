@@ -197,6 +197,13 @@ void round_off(Drawing& d) {
             if (!touched[size_t(from)]) continue;
             int to = from;
             while (touched[size_t(to)]) to++;  // it never ends at a corner
+            // still soft there: nothing is missing
+            uint32_t most = 0;
+            for (int i = from; i < to; i++) most = std::max(most, at(i, 0) >> 24);
+            if (most < 240) {
+                from = to;
+                continue;
+            }
             struct Chord {
                 float length = 0, middle = 0;
             };
