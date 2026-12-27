@@ -224,7 +224,6 @@ struct GxRenderer::Tables {
 };
 
 GxRenderer::GxRenderer() {
-    if (!R.features.fullDrawIndexUint32) fatal("this graphics chip cannot draw with indices of 32 bits");
     copy_vertex_ = create_module(kCopyVertex, sizeof kCopyVertex);
     copy_fragment_ = create_module(kCopyFragment, sizeof kCopyFragment);
     copy_compute_ = create_module(kCopyCompute, sizeof kCopyCompute);

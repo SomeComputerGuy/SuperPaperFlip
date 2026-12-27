@@ -3,6 +3,7 @@
 // neighbouring draws that differ only in what an object holds. The order of the draws never changes.
 // For the graphics thread only.
 #pragma once
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -49,6 +50,10 @@ public:
     // For any thread, so that the game waits for the graphics thread only when it must: false if cpu_will_read()
     // would do nothing. The commands before it have to be read already; a game waits for them before it reads a copy.
     bool copy_waits(uint32_t address, uint32_t size) const { return copies_.waiting(address, size); }
+
+    // An index holds the object's number in its draw call above the vertex's 16 bits. Every device takes indices of 24 bits;
+    // `largest`: the one that this device takes.
+    void set_largest_index(uint32_t largest) { objects_in_one_ = std::min((uint64_t(largest) + 1) >> 16, uint64_t(0x10000)); }
 
     // The frame so far; end_frame() finishes it without a copy to the display.
     const Frame& frame() const { return frame_; }
@@ -118,6 +123,7 @@ private:
 
     uint32_t draws_ = 0;   // commands of this frame
     bool joined_ = false;  // the next draw may continue the last draw call
+    uint32_t objects_in_one_ = 256;  // draw call
     std::string why_;
 };
 

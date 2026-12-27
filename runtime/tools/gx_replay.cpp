@@ -209,6 +209,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
         ++number;
     });
     builder_place = &builder;
+    builder.set_largest_index(gfx::R.props.limits.maxDrawIndexedIndexValue);
     builder.set_copy_writer([&](const gx::Copies::Made& c) {
         const uint8_t* bytes = renderer.copy_bytes(c.number);
         for (uint32_t y = 0; y < c.shape.rows; ++y) memory.write(c.shape.address + y * c.shape.stride, {bytes + size_t(y) * c.shape.row_bytes, c.shape.row_bytes});

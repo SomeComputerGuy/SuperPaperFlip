@@ -316,9 +316,10 @@ struct Built {
     std::vector<uint32_t> cached;
     std::string error;
 };
-Built build(const Bytes& mem, const Bytes& stream) {
+Built build(const Bytes& mem, const Bytes& stream, uint32_t largest_index = 0xFFFFFFFF) {
     Built b;
     gx::FrameBuilder f(view(mem), [&](gx::Frame& x) { b.frames.push_back(x); });
+    f.set_largest_index(largest_index);
     gx::Parser p(view(mem), f);
     p.feed(stream.data(), stream.size());
     b.error = p.error();
@@ -542,6 +543,16 @@ void test_frames() {
     b = build(mem, start().cp(cp::kVertexParts0, 2 << 9).cp(cp::kFormatA, 7 << 1).draw(0x90, 3, 3));
     CHECK(b.error.find("unknown kind") != std::string::npos);
     CHECK(build(mem, start().cp(cp::kVertexParts0, 0).draw(0x90, 3, 0)).error.find("no position") != std::string::npos);
+
+    // many objects of one kind are one draw call, and as few as the device's indices allow
+    Stream many = start();
+    for (int i = 0; i < 600; ++i) many.draw(0x90, 3, 9);
+    b = build(mem, many);
+    check_frame(b.rest, b.pipelines, b.cached);
+    CHECK(b.error.empty() && b.rest.draws.size() == 1 && b.rest.draws[0].object_count == 600);
+    b = build(mem, many, 0xFFFFFF);
+    check_frame(b.rest, b.pipelines, b.cached);
+    CHECK(b.rest.draws.size() == 3 && b.rest.draws[2].object_count == 88 && std::ranges::max(b.rest.indices) <= 0xFFFFFF);
 }
 
 void test_frames_from_ring() {

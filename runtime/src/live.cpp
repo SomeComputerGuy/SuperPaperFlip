@@ -20,6 +20,7 @@
 #include "runtime.h"
 #include "system/devices.h"
 #include "system/machine.h"
+#include "vk/vk.h"
 #include "vk/vk_window.h"
 
 namespace live {
@@ -195,6 +196,7 @@ void connect(const Options& options) {
 void run_graphics() {
     platform::set_thread_name("graphics");
     g_renderer = std::make_unique<gfx::GxRenderer>();
+    g_graphics->set_largest_index(gfx::R.props.limits.maxDrawIndexedIndexValue);
     const auto began = Clock::now();
     if (g_options.shaders == gfx::GxPipelines::Shaders::Game) g_renderer->pipelines().build_known([](float done) { g_started = done; });
     LOG("[live] the known shaders took %.1f s", std::chrono::duration<double>(Clock::now() - began).count());

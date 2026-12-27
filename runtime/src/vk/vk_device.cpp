@@ -1196,7 +1196,7 @@ static bool open_device() {
     en.depthBiasClamp = avail.depthBiasClamp;
     en.imageCubeArray = avail.imageCubeArray;
     en.independentBlend = avail.independentBlend;
-    en.fullDrawIndexUint32 = avail.fullDrawIndexUint32;  // the graphics chip's indices hold two numbers
+    en.fullDrawIndexUint32 = avail.fullDrawIndexUint32;  // more objects in a draw call
     en.dualSrcBlend = avail.dualSrcBlend;
     en.logicOp = avail.logicOp;
     en.geometryShader = avail.geometryShader;

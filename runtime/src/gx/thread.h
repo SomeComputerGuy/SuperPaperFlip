@@ -32,6 +32,7 @@ public:
     GraphicsThread(const Memory& memory, Host host);
 
     // ---- graphics thread
+    void set_largest_index(uint32_t largest) { builder_.set_largest_index(largest); }  // before run()
     bool run();  // until stop(); false: the stream is bad, see error()
 
     // ---- the game's thread
