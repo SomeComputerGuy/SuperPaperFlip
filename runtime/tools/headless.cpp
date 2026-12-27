@@ -357,6 +357,7 @@ int run(int argc, char** argv) {
         else usage();
     }
     if (start.pictures != 60 && start.pictures != 120) usage();
+    if (!g_options.empty() && !changed) usage();
     set_options(0);
 
     std::unique_ptr<disc::Partition> disc;

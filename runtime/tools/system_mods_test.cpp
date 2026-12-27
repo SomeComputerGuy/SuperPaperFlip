@@ -47,7 +47,7 @@ void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& si
     };
     check(one("\nYes\nNo", -1u) == -1, "button 1 does what the game says");
     mods::set_option("one_is_no", 1);
-    check(one("\nYes\nNo", -1u) == 1 && one("\nJa\nNein", -1u) == 1 && one("\nYes\nNo", -1u, true) == 1, "button 1 answers No");
+    check(one("\nYes\nNo", -1u) == 1 && one("\nJa\nNein", -1u) == 1 && one("\n\xEC\x98\x88\n\xEC\x95\x84\xEB\x8B\x88\xEC\x9A\x94", -1u, true) == 1, "button 1 answers No");
     check(one("\nTrue\nFalse", -1u) == -1 && one("\nYes\nNo\nMaybe", -1u) == -1 && one("\nYes\nNo", 3) == 3, "but only to Yes and No");
 }
 
@@ -134,4 +134,6 @@ void mods_tests() {
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     game_changes(map, sites);
     cheats(map, sites);
+    for (const char* name : {"cheats", "intro_skip", "instant_text", "one_is_no"}) mods::set_option(name, 0);
+    mods::set_option("skip_fade", 1);
 }
