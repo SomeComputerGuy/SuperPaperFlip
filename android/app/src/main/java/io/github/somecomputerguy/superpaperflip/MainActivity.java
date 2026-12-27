@@ -460,6 +460,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         mark.setElevation(1);  // above the corner buttons, which come later
         root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
         stage.mark = mark;
+        View front = PageMotion.front(this, stage);
+        front.setElevation(1.5f);  // above the mark
+        root.addView(front, new FrameLayout.LayoutParams(-1, -1));
         if (oneRow) card.setMinimumWidth((int) (360 * d));
         slot.addView(card, new FrameLayout.LayoutParams(oneRow ? -2 : -1, -2, oneRow ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {

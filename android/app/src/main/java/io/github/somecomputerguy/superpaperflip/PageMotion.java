@@ -101,7 +101,7 @@ final class PageMotion {
         View over = new View(page.getContext()) {
             @Override protected void onDraw(Canvas canvas) { canvas.drawPicture(was); }
         };
-        over.setElevation(2);  // above the mark
+        over.setElevation(2);  // above the mark and what flies in front
         page.addView(over, new ViewGroup.LayoutParams(-1, -1));
         over.animate().alpha(0).setDuration(FADE_MS).withEndAction(() -> page.removeView(over));
     }
@@ -117,6 +117,7 @@ final class PageMotion {
         private boolean shown, drawn;
         View slot, card;  // the card's room below the banner's title
         Mark mark;
+        View front;
         ArtProgressBar bar;
         final View[] buttons = new View[2];  // in the corners, at the left and at the right; null: none
 
@@ -134,6 +135,7 @@ final class PageMotion {
             if (shown) {
                 place();
                 invalidate();
+                front.invalidate();
             }
             if (mark != null) mark.move();
             if (bar != null) bar.move();
@@ -196,6 +198,15 @@ final class PageMotion {
             drawn = true;
             if (shown) PageScene.draw(PageScene.PAGES, canvas, seconds());
         }
+    }
+
+    /** What of the game's own picture flies in front of everything on a page. */
+    static View front(Context c, Stage stage) {
+        View v = new View(c) {
+            @Override protected void onDraw(Canvas canvas) { if (stage.shown) PageScene.front(canvas); }
+        };
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return stage.front = v;
     }
 
     /** Four corners round the button that is selected, above everything on the page. */

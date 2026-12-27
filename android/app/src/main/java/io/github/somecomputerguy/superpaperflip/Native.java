@@ -38,6 +38,7 @@ final class Native {
     static native void placeMenuScene(float w, float h, float[] places);
     static native void changeMenuScene();
     static native int drawScene(int at, float seconds, float[] sprites);
+    static native int drawFront(float[] sprites);
     static native int drawDash(float seconds, float x, float y, float wide, float[] sprites);
     static native void sceneCorners(int at, float[] places, float[] parts, int[] colours);
     static native int[] scenePicture(int at, int sprite);

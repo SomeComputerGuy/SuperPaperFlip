@@ -14,7 +14,7 @@ import java.util.Map;
 /** The opened game's own picture behind the pages: its title, its logo and its cast (runtime/src/art/scene.h). It goes on from page to page. */
 final class PageScene {
     static final int PAGES = 0, SECOND = 1;  // who shows it: the pages, the device's second screen
-    private static final int BAR = 2, OF = 10, MOST = 128;  // numbers for each sprite, see jni_main.cpp; sprites
+    private static final int BAR = 2, FRONT = 3, OF = 10, MOST = 128;  // numbers for each sprite, see jni_main.cpp; sprites
 
     private static final Map<Integer, Bitmap> pictures = new HashMap<>();
     private static final Map<Integer, Paint> sheets = new HashMap<>();
@@ -77,6 +77,9 @@ final class PageScene {
         draw(BAR, canvas, n);
         return n > 0;
     }
+
+    /** What flies in front of the pages, after draw(). */
+    static void front(Canvas canvas) { draw(FRONT, canvas, number == 0 ? 0 : Native.drawFront(sprites)); }
 
     static void draw(int at, Canvas canvas, float t) {
         int n = Native.drawScene(at, t, sprites);

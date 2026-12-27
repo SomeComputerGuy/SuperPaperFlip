@@ -414,7 +414,7 @@ void Scene::peek() {
 }
 
 // Count Bleck crosses the page, as Kamek does in Paint Splash: each time at another height, from the other side. On the pages
-// he has all of it above the row, behind the box as well; on the second screen Kamek's part between the rows.
+// he has all of it above the row, in front of everything (front()); on the second screen Kamek's part between the rows.
 void Scene::flight() {
     const auto who = studio_->flyer();
     if (!who || sky_tall_ <= 0) return;
@@ -520,10 +520,16 @@ void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& c
         const float wide = logo_wide_ * (1 + 0.01f * std::sin(now_ * 2 * kPi / 11));
         out.push_back({&b.logo, w_ / 2, logo_middle_ + kBob * k_ * std::sin(now_ * 2 * kPi / 7), wide, wide * (float)b.logo.h / (float)b.logo.w});
     }
-    if (!alone_) flight();
     row(above_);
     row(below_);
     if (alone_) flight();
+}
+
+void Scene::front(std::vector<Sprite>& out, std::vector<Corner>& corners) {
+    out.clear();
+    corners.clear();
+    out_ = &out, corners_ = &corners;
+    if (ready() && w_ > 0 && h_ > 0 && !alone_ && !menu_) flight();
 }
 
 }  // namespace art

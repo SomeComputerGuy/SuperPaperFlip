@@ -43,6 +43,8 @@ public:
     void dash(float seconds, float x, float y, float wide, std::vector<Sprite>& out, std::vector<Corner>& corners);
     float card_top() const { return card_top_; }
     void draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& corners);
+    // On the pages Count Bleck flies in front of everything: to be drawn last, after draw() and the card.
+    void front(std::vector<Sprite>& out, std::vector<Corner>& corners);
     // the numbers of the pictures that are not needed any more, since the last call
     std::vector<int> gone() { return std::exchange(gone_, {}); }
 
