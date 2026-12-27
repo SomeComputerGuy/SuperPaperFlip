@@ -227,7 +227,10 @@ bool read_functions(const std::string& path, const std::string& key, Program& pr
     return true;
 }
 
-void write_functions(const std::string& path, const std::string& key, const Program& prog) {
+}  // namespace
+
+void keep_functions(const std::string& dir, const std::string& key, const Program& prog) {
+    const std::string path = functions_path(manifest_path(dir, key));
     std::ostringstream out;
     out << std::hex << prog.sha256 << ' ' << prog.entry << ' ' << prog.imports.size() << ' ' << prog.entries.size();
     for (auto& [slot, im] : prog.imports) out << '\n' << slot << ' ' << im.lib << ' ' << im.name << ' ' << im.function << ' ' << im.dataAddr;
@@ -236,6 +239,7 @@ void write_functions(const std::string& path, const std::string& key, const Prog
     if (!write_file(path + ".tmp", out.str()) || rename((path + ".tmp").c_str(), path.c_str()) != 0) unlink((path + ".tmp").c_str());
 }
 
+namespace {
 // the object files of `key` ("" key or a missing / foreign manifest: none)
 bool manifest_objects(const std::string& dir, const std::string& key, std::vector<std::string>& out) {
     if (key.empty()) return false;
@@ -392,8 +396,8 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     auto t0 = std::chrono::steady_clock::now();
     auto ms = [&] { return (long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
     static Program prog;  // the tables point into it
-    const std::string key = code_cache_key(source, dir), kept = functions_path(manifest_path(dir, key));
-    const bool known = read_functions(kept, key, prog);
+    const std::string key = code_cache_key(source, dir);
+    const bool known = read_functions(functions_path(manifest_path(dir, key)), key, prog);
     if (!known && !source.load(prog, err)) return false;
     crash_info::set("code", std::string("compiled on the device: recompiler ") + SUPERPAPERFLIP_RECOMP_VERSION + ", -O" +
                                 std::to_string(kDefaultOptLevel) + ", CPU features " + host_features());
@@ -557,7 +561,7 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     g_recomp_imports = imports.data();
     g_recomp_import_count = (unsigned)imports.size();
     g_recomp_entry_point = prog.entry;
-    if (!known) write_functions(kept, key, prog);
+    if (!known) keep_functions(dir, key, prog);
     prog.forget_code();
     platform::trim_heap();
     log_msg("[recomp] loaded %zu objects: %zu functions, %zu imports (%zu unimplemented); analysis %ld ms, total %ld ms", objects,
