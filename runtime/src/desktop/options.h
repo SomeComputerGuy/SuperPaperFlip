@@ -4,6 +4,7 @@
 namespace desktop::options {
 
 void load(const std::string& file);
+bool empty();
 int number(const std::string& name, int otherwise);
 std::string word(const std::string& name, const std::string& otherwise = "");
 void set(const std::string& name, const std::string& value);

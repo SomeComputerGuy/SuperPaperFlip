@@ -39,6 +39,7 @@
 #include "menu_audio.h"
 #include "options.h"
 #include "places.h"
+#include "profiles.h"
 #include "stage.h"
 
 namespace fs = std::filesystem;
@@ -206,6 +207,7 @@ int run(int argc, char** argv) {
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
     options::load((data / "settings").string());
+    profiles::first_start();
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     config::save_dir = (data / "save").generic_string();
     config::cache_dir = (cache / "shaders").generic_string();

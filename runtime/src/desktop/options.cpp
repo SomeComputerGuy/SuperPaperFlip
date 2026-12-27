@@ -58,6 +58,8 @@ void load(const std::string& file) {
         if (const size_t at = line.find('='); at != line.npos) g_values[line.substr(0, at)] = line.substr(at + 1);
 }
 
+bool empty() { return g_values.empty(); }
+
 int number(const std::string& name, int otherwise) {
     const auto it = g_values.find(name);
     return it == g_values.end() ? otherwise : atoi(it->second.c_str());
