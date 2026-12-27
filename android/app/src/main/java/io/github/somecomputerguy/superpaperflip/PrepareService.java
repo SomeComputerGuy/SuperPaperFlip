@@ -14,6 +14,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
+import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.SystemClock;
@@ -142,14 +143,16 @@ public final class PrepareService extends Service {
 
     // ---- the service's side, all on its main thread but work()
 
-    private static final int EVERY_MS = 1000;
+    private static final int EVERY_MS = 1000, AWAKE_MS = 10 * 60_000;
 
     private final Handler handler = new Handler(Looper.getMainLooper(), this::asked);
     private final Messenger messenger = new Messenger(handler);
     private final Runnable update = this::update;
     private Messenger app;
-    private boolean works;
+    private boolean works, noted;  // noted: with a notification
     private long since;
+    private PowerManager.WakeLock awake;  // the display may go off; as long as the work gets on
+    private int before;
     private volatile boolean loaded, stopping;
 
     @Override
@@ -158,10 +161,8 @@ public final class PrepareService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         WorkService.show(this, WorkService.PREPARE_ID, notification());
-        if (works) {
-            handler.removeCallbacks(update);
-            handler.postDelayed(update, EVERY_MS);
-        } else leave();
+        noted = true;
+        if (!works) leave();
         return START_NOT_STICKY;
     }
 
@@ -183,6 +184,12 @@ public final class PrepareService extends Service {
         works = true;
         stopping = false;
         since = SystemClock.elapsedRealtime();
+        before = 0;
+        awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "superpaperflip:prepare");
+        awake.setReferenceCounted(false);
+        awake.acquire(AWAKE_MS);
+        handler.removeCallbacks(update);
+        handler.postDelayed(update, EVERY_MS);
         new Thread(() -> {
             String err;
             try {
@@ -206,6 +213,7 @@ public final class PrepareService extends Service {
 
     private void ended(String err) {
         works = false;
+        awake.release();
         leave();
         Bundle b = new Bundle();
         b.putString(ERROR, err);
@@ -221,7 +229,9 @@ public final class PrepareService extends Service {
 
     private void update() {
         if (!works) return;
-        getSystemService(NotificationManager.class).notify(WorkService.PREPARE_ID, notification());
+        if (done() > before) awake.acquire(AWAKE_MS);
+        before = done();
+        if (noted) getSystemService(NotificationManager.class).notify(WorkService.PREPARE_ID, notification());
         handler.postDelayed(update, EVERY_MS);
     }
 
