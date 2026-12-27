@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "pixels.h"
+
 namespace redraw {
 
 struct Painting;
@@ -16,5 +18,7 @@ std::vector<uint32_t> paint(const Painting& p);
 
 // How opaque one of the Pure Hearts is, kTimes as large; empty: it is none of them.
 std::vector<uint8_t> heart_outline(uint64_t texture, int w, int h);
+// Gives a Pure Heart, drawn kTimes as large, a glare along its edge in place of the white bar and dot.
+void heart_glare(uint64_t texture, int w, int h, std::vector<Color>& large);
 
 }  // namespace redraw
