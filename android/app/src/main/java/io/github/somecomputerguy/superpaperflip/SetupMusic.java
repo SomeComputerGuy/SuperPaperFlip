@@ -4,7 +4,6 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 
 /** The game's music while its code is prepared. */
 final class SetupMusic {
@@ -15,7 +14,7 @@ final class SetupMusic {
 
     private static MenuMusic.Player player;
     private static AudioFocusRequest focus;
-    private static long at, silentAt;
+    private static long at;
     private static volatile int song = -1;  // the first one
 
     /** whether the opened disc has any */
@@ -53,12 +52,8 @@ final class SetupMusic {
             return;
         }
         p.fadeOut(FADE_MS);
-        silentAt = SystemClock.uptimeMillis() + FADE_MS + TAIL_MS;
         new Handler(Looper.getMainLooper()).postDelayed(p::halt, FADE_MS + TAIL_MS);
     }
-
-    /** how long a song that fades out can still be heard */
-    static long fading() { return Math.max(0, silentAt - SystemClock.uptimeMillis()); }
 
     static void stop(MainActivity a, boolean fade) {
         halt(fade);

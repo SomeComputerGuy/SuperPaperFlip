@@ -78,7 +78,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static MainActivity instance;
     private static boolean loaded, playing;
     private static boolean opened, ready;  // the player's copy; whether its code is prepared
-    private static boolean prepared;       // just now, and a fresh process has to play it
+    private static boolean apart;          // see load()
     private static boolean crashOffered;   // once per process
 
     private Pads pads;
@@ -115,24 +115,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void load() {
         if (loaded) return;
         loaded = true;
-        setenv("SUPERPAPERFLIP_APP_VERSION", BuildConfig.VERSION_NAME);
-        if (BuildConfig.DEBUG) setenv("SUPERPAPERFLIP_PERF_LOG", "1");
         setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
-        // the library reads these once (recomp/build_code.cpp, vk/vk_dynres.cpp)
-        if (tv) setenv("SUPERPAPERFLIP_TV", "1");
-        if (CrashLogs.memory(this).totalMem >> 20 < LOW_MEMORY_MB) setenv("SUPERPAPERFLIP_LOW_MEMORY", "1");
         CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
-        System.loadLibrary("superpaperflip");
-        File work = CrashLogs.work(this);
-        // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
-        File code = new File(getNoBackupFilesDir(), "code"), before = new File(getCacheDir(), "code");
-        if (!code.exists() && before.exists() && !before.renameTo(code)) Log.w(TAG, "the prepared code stays behind");
         // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
-        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false)) code = new File(getCacheDir(), "code-apart");
-        Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(getCacheDir(), "shaders").getAbsolutePath(),
-                code.getAbsolutePath());
+        apart = BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false);
+        loadLibrary(this, apart);
         CrashLogs.updateInfo(this, prefs);
         applySettings();
+    }
+
+    /** For this process: the one with the pages and the game, or the one of PrepareService. */
+    static void loadLibrary(Context c, boolean apart) {
+        setenv("SUPERPAPERFLIP_APP_VERSION", BuildConfig.VERSION_NAME);
+        if (BuildConfig.DEBUG) setenv("SUPERPAPERFLIP_PERF_LOG", "1");
+        // the library reads these once (recomp/build_code.cpp, vk/vk_dynres.cpp)
+        if (isTv(c)) setenv("SUPERPAPERFLIP_TV", "1");
+        if (CrashLogs.memory(c).totalMem >> 20 < LOW_MEMORY_MB) setenv("SUPERPAPERFLIP_LOW_MEMORY", "1");
+        System.loadLibrary("superpaperflip");
+        File work = CrashLogs.work(c);
+        // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
+        File code = new File(c.getNoBackupFilesDir(), "code"), before = new File(c.getCacheDir(), "code");
+        if (!code.exists() && before.exists() && !before.renameTo(code)) Log.w(TAG, "the prepared code stays behind");
+        if (apart) code = new File(c.getCacheDir(), "code-apart");
+        Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(c.getCacheDir(), "shaders").getAbsolutePath(),
+                code.getAbsolutePath());
     }
 
     private void applySettings() {
@@ -170,8 +176,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- from the player's copy to the running game
 
-    private final Runnable startNow = this::checkAndStart;
-
     void checkAndStart() {
         if (WorkService.Work.running() != 0) {  // opened again while it works
             showWorkScreen(WorkService.Work.running());
@@ -186,21 +190,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (!ready) {
             runCompile();
-            return;
-        }
-        // the game's own sound begins when the pages' music has ended
-        setupMusic(null);
-        handler.removeCallbacks(startNow);
-        if (SetupMusic.fading() > 0) {
-            handler.postDelayed(startNow, SetupMusic.fading());
-            return;
-        }
-        // Preparing the code leaves little memory behind for the game on a small device: a fresh process plays it.
-        if (prepared) {
-            if (resumed) {
-                prepared = false;
-                startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid()));
-            }
             return;
         }
         // the last run ended unexpectedly: offer its log before the game starts (a game that closes
@@ -239,7 +228,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** 0: it is open; else the text that tells the player why not */
-    private static int openGame(Context c, Uri file, String language) {
+    static int openGame(Context c, Uri file, String language) {
         try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(file, "r")) {
             if (f == null) return R.string.game_unreadable;
             final String why = Native.openGame("fd:" + f.getFd(), language);
@@ -265,7 +254,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         askNotifications();
-        if (WorkService.Work.start(this, WorkService.Work.COMPILE, Native::prepare)) showWorkScreen(WorkService.Work.COMPILE);
+        Context app = getApplicationContext();
+        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), apart);
+        if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> PrepareService.Job.run(app, what))) showWorkScreen(WorkService.Work.COMPILE);
     }
 
     private String spaceText() {
@@ -289,7 +280,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         } else if (err == null) {
             ready = true;
-            prepared = CrashLogs.memory(this).totalMem >> 20 < LOW_MEMORY_MB;
             checkAndStart();
         } else {
             String full = cancelled ? null : spaceText();
@@ -706,10 +696,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override
             public void run() {
                 if (!compile || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
-                int done = Native.prepared();
-                long s = WorkService.Work.elapsedSeconds();
+                int done = PrepareService.Job.done();
                 bar.setProgress(done, true);
-                detail.setText(done > 0 ? getString(R.string.work_detail, WorkService.percent(done), s / 60, s % 60) : getString(R.string.compile_detail_split, s / 60, s % 60));
+                detail.setText(WorkService.detail(MainActivity.this, done, WorkService.Work.elapsedSeconds()));
+                if (WorkService.Work.stopping() && workCancel.isEnabled()) showStopping();
                 musicShown();
                 handler.postDelayed(this, 500);
             }
@@ -722,7 +712,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.work_keep_going, null)
                 .button(R.string.work_stop, () -> {
                     WorkService.Work.markCancelled();
-                    Native.cancelPreparing();
+                    PrepareService.Job.stop();
                     showStopping();
                 }).destructive();
         stopDialog.show();
@@ -935,6 +925,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.addView(statusLine(cardText(getString(R.string.game_starting)), detail));
         ArtProgressBar bar = new ArtProgressBar(this);
         LoadingPage page = new LoadingPage(bannerScreen(box, workFooter(bar, null)), detail, bar);
+        setupMusic(musicButton != null ? page.view : null);  // that of the page before goes on
         screenRoot = null;
         all.addView(page.view);
         all.post(new Runnable() {
@@ -953,6 +944,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     return;
                 }
                 getWindow().setBackgroundDrawableResource(android.R.color.black);
+                setupMusic(null);
                 page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {
                     all.removeView(page.view);
                     if (menusOpen == 0) PageScene.close(PageScene.PAGES);  // else it is the menu's now
@@ -1008,10 +1000,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             motion.start();
             pauseGame();
             MenuMusic.play(menusOpen > 0);
-        } else {
-            setupMusicGoesOn();
-            if (prepared) checkAndStart();
         }
+        setupMusicGoesOn();
     }
 
     @Override
@@ -1031,7 +1021,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     protected void onDestroy() {
-        handler.removeCallbacks(startNow);
         for (Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         if (instance == this) {

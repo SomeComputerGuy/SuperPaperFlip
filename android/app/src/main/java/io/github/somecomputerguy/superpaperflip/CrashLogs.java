@@ -448,6 +448,15 @@ final class CrashLogs {
         }, "game-log").start();
     }
 
+    private static void addLog(java.io.Writer w, int pid) throws java.io.IOException {
+        Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "--pid=" + pid).redirectErrorStream(true).start();
+        try (java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
+                java.nio.charset.StandardCharsets.UTF_8))) {
+            for (String l; (l = rd.readLine()) != null; )
+                w.write(CrashReport.scrub(l) + "\n");
+        }
+    }
+
     private static File writeGameLog(Context c, String head, boolean saves) {
         File d = dir(c);
         //noinspection ResultOfMethodCallIgnored
@@ -463,14 +472,12 @@ final class CrashLogs {
             out.putNextEntry(new java.util.zip.ZipEntry(name + ".log"));
             java.io.Writer w = new java.io.OutputStreamWriter(out, java.nio.charset.StandardCharsets.UTF_8);
             for (String l : head.split("\n")) w.write(CrashReport.scrub(l) + "\n");
-            w.write("  [log]\n");
-            Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "--pid=" + android.os.Process.myPid())
-                    .redirectErrorStream(true).start();
-            try (java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
-                    java.nio.charset.StandardCharsets.UTF_8))) {
-                for (String l; (l = rd.readLine()) != null; )
-                    w.write(CrashReport.scrub(l) + "\n");
+            if (PrepareService.Job.pid() > 0) {
+                w.write("  [log of the preparation]\n");
+                addLog(w, PrepareService.Job.pid());
             }
+            w.write("  [log]\n");
+            addLog(w, android.os.Process.myPid());
             w.flush();
             out.closeEntry();
             if (saves) addSaves(out, new File(work(c), "save"), "save/");

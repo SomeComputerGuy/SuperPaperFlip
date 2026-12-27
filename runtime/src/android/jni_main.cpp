@@ -118,6 +118,7 @@ JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {
 // A path, or "fd:" and the number of an open file, which stays open. null: it can be played; else the name of a text.
 JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     config::language = jstr(env, language);
+    recomp::g_compile_cancel = false;
     std::string why;
     g_game = game::open(jstr(env, path), why);
     {
@@ -127,16 +128,21 @@ JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     return g_game ? nullptr : env->NewStringUTF(why.c_str());
 }
 
+// the image that openGame() took out of an archive; null: the file was one itself
+JNI_FN(jstring, unpackedGame)(JNIEnv* env, jclass) {
+    const std::string& path = g_game->source().path;
+    return path.starts_with("fd:") ? nullptr : env->NewStringUTF(path.c_str());
+}
+
 // Is its code compiled for this device?
 JNI_FN(jboolean, isPrepared)(JNIEnv*, jclass) {
     return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(g_game->source(), config::code_dir));
 }
 
-// Compiles it; takes minutes. null: done; "": cancelled; else what went wrong.
+// Compiles it; takes minutes. null: done; "": cancelled since openGame(); else what went wrong.
 JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
     const std::string key = recomp::code_cache_key(g_game->source(), config::code_dir);
     recomp::begin_code_cache(config::code_dir);
-    recomp::g_compile_cancel = false;
     std::vector<std::string> objects;
     std::string error = recomp::compile_code(g_game->source(), config::code_dir, objects);
     if (error.empty() && recomp::finish_code_cache(config::code_dir, key, objects, error)) return nullptr;
