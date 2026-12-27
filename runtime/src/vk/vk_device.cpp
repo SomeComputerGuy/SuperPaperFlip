@@ -3349,40 +3349,83 @@ bool picture_wanted() { return g_unshown.load() && g_show_tries.load() > 0; }
 
 // The game's first pictures are black. The page over the game stays until there is something to see, but not for ever.
 static std::atomic<bool> g_game_drawn{false};
+
+// The picture made small by the GPU, half as large each time, so that all of it counts; then the last one is read.
+struct Glance {
+    static constexpr uint32_t kWide = 96;  // at most
+    std::vector<Image> smaller;
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VmaAllocation memory = nullptr;
+    const uint8_t* points = nullptr;
+    bool waits = false;
+
+    bool make(const Image& of) {
+        drop();
+        uint32_t w = of.width, h = of.height;
+        do {
+            w = std::max(1u, w / 2), h = std::max(1u, h / 2);
+            if (!create_image(smaller.emplace_back(), VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, of.format, w, h, 1, 1, 1,
+                              VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false)) return false;
+        } while (w > kWide);
+        VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+        bi.size = (VkDeviceSize)w * h * 4;
+        bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        VmaAllocationCreateInfo ai{};
+        ai.usage = VMA_MEMORY_USAGE_AUTO;
+        ai.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+        VmaAllocationInfo info{};
+        if (vmaCreateBuffer(R.vma, &bi, &ai, &buffer, &memory, &info) != VK_SUCCESS) return false;
+        points = (const uint8_t*)info.pMappedData;
+        return true;
+    }
+    void drop() {
+        for (const Image& i : smaller)
+            if (i.image) retire_image(i);
+        smaller.clear();
+        if (buffer) vmaDestroyBuffer(R.vma, buffer, memory);
+        buffer = VK_NULL_HANDLE;
+    }
+};
+
 static void look_for_light() {
-    constexpr int kLongest = 600, kDark = 24, kLit = 200;  // pictures; a channel's value; pixels
+    constexpr int kLongest = 600, kEach = 4, kDark = 24, kLit = 4;  // pictures; a channel's value; points of the small picture
     static int looked = 0;
-    if (g_game_drawn) return;
+    static Glance glance;
+    if (glance.waits || (g_game_drawn && glance.smaller.empty())) return;
+    if (g_game_drawn) return glance.drop();
     Image& picture = R.tv.img;
     if (++looked > kLongest || (picture.image && picture.format != VK_FORMAT_R8G8B8A8_UNORM && picture.format != VK_FORMAT_R8G8B8A8_SRGB)) {
         g_game_drawn = true;
         return;
     }
-    if (!picture.image) return;
-    VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = (VkDeviceSize)picture.width * picture.height * 4;
-    bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    VmaAllocationCreateInfo ai{};
-    ai.usage = VMA_MEMORY_USAGE_AUTO;
-    ai.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-    VkBuffer buffer;
-    VmaAllocation memory;
-    VmaAllocationInfo info{};
-    if (vmaCreateBuffer(R.vma, &bi, &ai, &buffer, &memory, &info) != VK_SUCCESS) {
+    if (!picture.image || looked % kEach) return;
+    if ((glance.smaller.empty() || glance.smaller[0].width != picture.width / 2 || glance.smaller[0].height != picture.height / 2) && !glance.make(picture)) {
         g_game_drawn = true;
         return;
     }
-    prepare(picture, Use::COPY_SRC);
+    Image* from = &picture;
+    for (Image& to : glance.smaller) {
+        prepare(*from, Use::COPY_SRC);
+        prepare(to, Use::COPY_DST);
+        VkImageBlit whole{};
+        whole.srcSubresource = whole.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        whole.srcOffsets[1] = {(int)from->width, (int)from->height, 1};
+        whole.dstOffsets[1] = {(int)to.width, (int)to.height, 1};
+        vkCmdBlitImage(command_buffer(), from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole, VK_FILTER_LINEAR);
+        from = &to;
+    }
+    prepare(*from, Use::COPY_SRC);
     VkBufferImageCopy all{};
     all.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    all.imageExtent = {picture.width, picture.height, 1};
-    vkCmdCopyImageToBuffer(command_buffer(), picture.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &all);
-    on_complete([buffer, memory, at = (const uint8_t*)info.pMappedData, size = (size_t)bi.size] {
-        vmaInvalidateAllocation(R.vma, memory, 0, VK_WHOLE_SIZE);
+    all.imageExtent = {from->width, from->height, 1};
+    vkCmdCopyImageToBuffer(command_buffer(), from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, glance.buffer, 1, &all);
+    glance.waits = true;
+    on_complete([size = (size_t)from->width * from->height * 4] {
+        vmaInvalidateAllocation(R.vma, glance.memory, 0, VK_WHOLE_SIZE);
         int lit = 0;
-        for (size_t i = 0; i < size && lit < kLit; i += 4) lit += std::max({at[i], at[i + 1], at[i + 2]}) > kDark;
+        for (size_t i = 0; i < size; i += 4) lit += std::max({glance.points[i], glance.points[i + 1], glance.points[i + 2]}) > kDark;
         if (lit >= kLit) g_game_drawn = true;
-        vmaDestroyBuffer(R.vma, buffer, memory);
+        glance.waits = false;
     });
 }
 
