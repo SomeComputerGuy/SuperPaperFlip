@@ -42,7 +42,7 @@ public:
         if (std::filesystem::exists(path + "/sys/boot.bin", e)) {
             game->disc_ = disc::open_folder(path, error);
         } else {
-            const auto image = disc::open_any(found, config::cache_dir + "/disc", error);
+            const auto image = disc::open_any(found, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error);
             if (image && image->game_id().compare(0, 3, "R8P")) return why = "game_wrong", nullptr;
             if (image) game->disc_ = image->partition(error);
         }

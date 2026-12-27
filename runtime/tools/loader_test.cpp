@@ -1,5 +1,6 @@
 // Tests of the disc reader and the program loader with a small program and disc made here.
 #include <algorithm>
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -352,6 +353,32 @@ Bytes make_zip(const std::string& name, const Bytes& data) {
     return b;
 }
 
+void kept_tests(const std::string& folder, const std::string& packed, const std::string& other, const std::string& plain) {
+    const std::string work = folder + "/work";
+    std::string err, first = packed, second = packed, third = packed;
+    const auto folders = [&] { return std::distance(fs::directory_iterator(work), {}); };
+    const auto image = disc::open_any(first, work, err);
+    check("a packed image is unpacked", image && first.starts_with(work + "/") && folders() == 1);
+    if (!image) return;
+    const auto written = fs::file_time_type::clock::now() - std::chrono::hours(1);
+    fs::last_write_time(first, written);
+    const auto again = disc::open_any(second, work, err);
+    check("and not again while it is used", again && second == first && fs::last_write_time(first) == written);
+    std::vector<uint8_t> a, b;
+    check("both can read it", image->file("rel/relF.bin", a, err) && again && again->file("rel/relF.bin", b, err) && a == b && !a.empty());
+    fs::create_directories(work + "/unfinished/0");  // left over from a process that was ended meanwhile
+    fs::copy_file(first, work + "/unfinished/0/game.iso");
+    fs::resize_file(first, fs::file_size(first) - 1);
+    const auto whole = disc::open_any(third, work, err);
+    check("one that is not whole any more is unpacked again", whole && third == first && fs::last_write_time(first) != written && folders() == 1);
+    std::string next = other;
+    check("another archive takes its place", disc::open_any(next, work, err) && next != first && !fs::exists(first) && folders() == 1);
+    std::string inside = next;
+    check("the unpacked image can be opened itself", disc::open_any(inside, work, err) && fs::exists(next));
+    std::string alone = plain;
+    check("an image that is not packed gives the space back", disc::open_any(alone, work, err) && alone == plain && !fs::exists(work));
+}
+
 void disc_tests(const std::string& folder) {
     const Bytes module = pack(make_module(kOwn)), disc = make_disc(kMain, module);
     const auto save = [&](const std::string& name, const Bytes& b) {
@@ -379,7 +406,8 @@ void disc_tests(const std::string& folder) {
     cut.resize(cut.size() / 2);
     std::string half = save("cut.zip", cut);
     check("an archive that ends too early is refused", !disc::open_any(half, folder + "/work", err) && !err.empty());
-    check("nothing unpacked stays when no disc image is found", fs::is_empty(folder + "/work"));
+    check("nothing unpacked stays when no disc image is found", !fs::exists(folder + "/work"));
+    kept_tests(folder, save("again.zip", kinds[3].second), save("other.zip", make_zip("game.iso", disc)), save("plain.iso", disc));
     std::string lost = folder + "/missing.iso";
     check("a missing file is refused", !disc::open_any(lost, folder + "/work", err) && !err.empty());
     recomp::Source source;

@@ -853,7 +853,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void askOtherGame() {
-        askRestart(R.string.opt_other_game, R.string.other_game_text, R.string.res_restart_now, () -> prefs.edit().remove(GAME).remove(GAME_NAME).commit(), null, false);
+        askRestart(R.string.opt_other_game, R.string.other_game_text, R.string.res_restart_now, () -> prefs.edit().remove(GAME).remove(GAME_NAME).commit(),
+                new File(getCacheDir(), "shaders/disc"), true);
     }
 
     void askResetSettings() {
