@@ -193,10 +193,26 @@ std::vector<Color> without_spots(const Drawing& d, const std::vector<Color>& cle
         for (const auto& [u, v] : {std::pair{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}})
             if (drawn(u, v) && spot[size_t(v) * d.w + u] && difference(color(x, y), color(u, v)) < kFlat) spot[size_t(v) * d.w + u] = 0, drawing.push_back(v * d.w + u);
     }
+    // and so is what is longer than a block, as a line of a shade
+    std::vector<uint8_t> seen(spot.size());
+    for (int first = 0; first < int(spot.size()); first++) {
+        if (!spot[size_t(first)] || seen[size_t(first)]) continue;
+        seen[size_t(first)] = 1;
+        std::vector<int> area{first};
+        int left = d.w, right = 0, top = d.h, bottom = 0;
+        for (size_t n = 0; n < area.size(); n++) {
+            const int x = area[n] % d.w, y = area[n] / d.w;
+            left = std::min(left, x), right = std::max(right, x), top = std::min(top, y), bottom = std::max(bottom, y);
+            for (const auto& [u, v] : {std::pair{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}})
+                if (const int i = v * d.w + u; drawn(u, v) && spot[size_t(i)] && !seen[size_t(i)] && difference(color(x, y), color(u, v)) < kFlat) seen[size_t(i)] = 1, area.push_back(i);
+        }
+        if (std::max(right - left, bottom - top) >= kBlock)
+            for (const int i : area) spot[size_t(i)] = 0;
+    }
     const auto spots = std::ranges::count(spot, 1);
     if (!spots || spots * kSpots > int(cleaned.size())) return {};
     std::vector<Color> now = cleaned;
-    std::vector<std::vector<Color>> open(cleaned.size());  // what a texel may be of which as many sides say one as another
+    std::vector<std::vector<Color>> open(cleaned.size());  // what a texel may be of which the sides say several, those of most first
     for (size_t i = 0; i < cleaned.size(); i++) {
         if (!spot[i]) continue;
         std::vector<Color> sides;
@@ -207,14 +223,15 @@ std::vector<Color> without_spots(const Drawing& d, const std::vector<Color>& cle
         }
         auto agree = [&](const Color& c) { return std::ranges::count_if(sides, [&](const Color& o) { return difference(c, o) < kFlat; }); };
         if (sides.empty()) return {};
-        const auto most = agree(*std::ranges::max_element(sides, {}, agree));
+        std::ranges::stable_sort(sides, std::greater{}, agree);
         std::vector<Color> either;
         for (const Color& c : sides)
-            if (agree(c) == most && std::ranges::none_of(either, [&](const Color& o) { return difference(c, o) < kFlat; })) either.push_back(c);
+            if (std::ranges::none_of(either, [&](const Color& o) { return difference(c, o) < kFlat; })) either.push_back(c);
         now[i] = either[0];
         if (either.size() > 1) open[i] = std::move(either);
     }
-    // those get the colour with which the edges have fewer corners, all of a spot together
+    // those get the colour with which the edges have fewer corners, all of a spot together. If that says nothing: with which fewer of them
+    // are a box's own, and not an edge that ends at another box
     auto corners = [&](const std::vector<int>& area) {
         std::vector<int> places;  // of 2 x 2 texels
         for (const int i : area)
@@ -222,10 +239,14 @@ std::vector<Color> without_spots(const Drawing& d, const std::vector<Color>& cle
                 if (at >= 0 && at / d.w + 1 < d.h && at % d.w + 1 < d.w) places.push_back(at);
         std::ranges::sort(places);
         places.erase(std::ranges::unique(places).begin(), places.end());
-        return std::ranges::count_if(places, [&](int i) {
+        std::pair<int, int> count;
+        for (const int i : places) {
             auto same = [&](int a, int b) { return difference(now[size_t(i + a)], now[size_t(i + b)]) < kFlat; };
-            return !(same(0, 1) && same(d.w, d.w + 1)) && !(same(0, d.w) && same(1, d.w + 1));
-        });
+            const int sides = same(0, 1) + same(d.w, d.w + 1) + same(0, d.w) + same(1, d.w + 1);
+            if ((same(0, 1) && same(d.w, d.w + 1)) || (same(0, d.w) && same(1, d.w + 1))) continue;
+            count.first++, count.second += sides == 2;
+        }
+        return count;
     };
     for (size_t first = 0; first < open.size(); first++) {
         if (open[first].empty()) continue;
@@ -243,7 +264,7 @@ std::vector<Color> without_spots(const Drawing& d, const std::vector<Color>& cle
         }
         // at the rim of the drawing nothing may tell, and either is as good
         const bool at_rim = std::ranges::any_of(area, [&](int i) { return i % d.w == 0 || i % d.w == d.w - 1 || i / d.w == 0 || i / d.w == d.h - 1; });
-        std::vector<std::ptrdiff_t> counts;
+        std::vector<std::pair<int, int>> counts;
         auto fill = [&](const Color& c) { for (const int i : area) now[size_t(i)] = c; };
         for (const Color& c : either) fill(c), counts.push_back(corners(area));
         const auto best = std::ranges::min_element(counts);

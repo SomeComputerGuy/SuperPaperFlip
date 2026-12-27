@@ -185,4 +185,47 @@ std::vector<uint8_t> outline(int w, int h, int steps, const std::function<bool(i
     return filled(lines, w, h, kAround);
 }
 
+void round_off(Drawing& d) {
+    for (int side = 0; side < 4; side++) {
+        const int n = side < 2 ? d.h : d.w, across = side < 2 ? d.w : d.h;
+        const auto at = [&](int along, int in) -> uint32_t& {
+            const int deep = side % 2 ? across - 1 - in : in;
+            return side < 2 ? d.texels[size_t(along) * d.w + deep] : d.texels[size_t(deep) * d.w + along];
+        };
+        const auto touched = touches(d.w, d.h, 1, side, [&](int x, int y) { return bool(d.texels[size_t(y) * d.w + x] >> 31); });
+        for (int from = 0; from < n; from++) {
+            if (!touched[size_t(from)]) continue;
+            int to = from;
+            while (touched[size_t(to)]) to++;  // it never ends at a corner
+            struct Chord {
+                float length = 0, middle = 0;
+            };
+            const auto chord = [&](int in) {
+                Chord c;
+                int first = from, last = to - 1;
+                while (first > 0 && at(first - 1, in) >> 24) first--;
+                while (last + 1 < n && at(last + 1, in) >> 24) last++;
+                for (int i = first; i <= last; i++) {
+                    const float a = float(at(i, in) >> 24) / 255;
+                    c.length += a, c.middle += a * float(i);
+                }
+                c.middle /= c.length;
+                return c;
+            };
+            // a circle's chords grow by less from line to line: longer ones belong to more than what touches the edge
+            const Chord one = chord(1), two = chord(2);
+            const float touching = float(to - from), growth = two.length * two.length - one.length * one.length;
+            if (growth > 0 && one.length * one.length - touching * touching < 2 * growth) {
+                const float high = std::min(one.length * one.length / growth, 1.0f);
+                for (int i = std::max(0, int(one.middle - one.length / 2)); i <= std::min(n - 1, int(one.middle + one.length / 2 + 1)); i++) {
+                    const float away = 2 * (float(i) - one.middle) / one.length;
+                    uint32_t& t = at(i, 0);
+                    t = (t & 0xFFFFFF) | uint32_t(255 * high * std::max(0.0f, 1 - away * away) + 0.5f) << 24;
+                }
+            }
+            from = to;
+        }
+    }
+}
+
 }  // namespace redraw

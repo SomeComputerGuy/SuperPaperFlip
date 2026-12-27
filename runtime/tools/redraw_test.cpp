@@ -419,6 +419,54 @@ void shapes() {
     check(shapes(32, 32, 0x2080FF, [](int x, int y) { return x % 8 && y % 8; }).second == 28 * 28, "tiles stay boxes");
 }
 
+// what a picture's form is told from
+void drawn_rules() {
+    auto cut_disc = [](double far, int in) {  // a soft disc whose first line is cut away
+        Drawing d{64, 64, std::vector<uint32_t>(64 * 64)};
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++) {
+                const double a = std::clamp(far - std::hypot(x - 31.5, y + in - 31.5) + 0.5, 0.0, 1.0);
+                d.texels[size_t(y) * 64 + x] = uint32_t(255 * a) << 24;
+            }
+        return d;
+    };
+    Drawing disc = cut_disc(28, 4);
+    const Drawing before = disc;
+    round_off(disc);
+    const auto top = [&](int i) { return int(disc.texels[size_t(i)] >> 24); };
+    check(top(31) > top(27) && top(27) > top(24) && std::abs(top(31) - top(32)) < 3, "a cut disc has its bow");
+    int changed = 0;
+    for (size_t i = 64; i < disc.texels.size(); i++) changed += disc.texels[i] != before.texels[i];
+    check(!changed, "only its first line is drawn");
+
+    Drawing sky{64, 64, std::vector<uint32_t>(64 * 64, 0xFF804020)};
+    for (const int x : {30, 34}) sky.texels[size_t(x)] = 0;  // the points of a star that is cut out of it
+    const Drawing whole = sky;
+    round_off(sky);
+    check(sky.texels == whole.texels, "a short piece between two holes does not bend a whole edge");
+
+    // boxes whose blocks have a mixture of the colours around it
+    auto boxes = [](const std::function<uint32_t(int, int)>& color, int x, int y) {
+        Drawing d{32, 32, std::vector<uint32_t>(32 * 32)};
+        for (int i = 0; i < 32 * 32; i++) d.texels[size_t(i)] = 0xFF000000 | color(i % 32, i / 32);
+        std::vector<Color> clean;
+        for (const uint32_t t : d.texels) clean.push_back({float(t & 255), float(t >> 8 & 255), float(t >> 16 & 255)});
+        std::vector<Color> large(clean.size() * kTimes * kTimes);
+        std::vector<uint8_t> edge;
+        if (!draw_shapes(d, clean, large, edge)) return Color{-1, -1, -1};
+        return large[size_t(y * kTimes + 1) * 32 * kTimes + size_t(x) * kTimes + 1];
+    };
+    constexpr uint32_t kGround = 0x5040D0, kLine = 0x9070F0, kBand = 0x502AAE, kSpot = 0x7058E0;
+    // two lines run up to a band, the spot lies between them beside it
+    const auto tartan = [](int x, int y) -> uint32_t { return x >= 16 ? kBand : (y >= 9 && y < 12) || (y >= 14 && y < 17) ? kLine : x == 15 && (y == 12 || y == 13) ? kSpot : kGround; };
+    const Color between = boxes(tartan, 15, 12);
+    check(difference(between, {0xD0, 0x40, 0x50}) < 3, "a spot between two lines becomes ground, not a bar");
+    // a line of a shade along a whole box
+    const auto shade = [](int x, int y) -> uint32_t { return x < 4 || x >= 28 || y < 7 || y >= 24 ? 0 : y == 7 ? 0x1E009F : 0x3000FF; };
+    const Color line = boxes(shade, 16, 7);
+    check(line[0] < 0 || (line[0] > 140 && line[0] < 215), "a line of a shade stays");
+}
+
 void button_pictures() {
     using namespace redraw::buttons;
     constexpr uint64_t kA = 0x42BCA1C8AB4B3DFB;  // 48 x 48
@@ -442,6 +490,7 @@ int main(int n, char** v) {
     check(Enlarger::chip().empty() == (n > 2), n > 2 ? "there is no graphics chip" : "there is a graphics chip to try");
     const std::string path = std::string(v[1]) + "/pictures";
     shapes();
+    drawn_rules();
     button_pictures();
     half_files(path);
     outdated(path);

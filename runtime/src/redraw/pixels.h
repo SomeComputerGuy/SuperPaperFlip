@@ -66,4 +66,8 @@ Color enlarged(const std::vector<Color>& from, int w, int h, int times, int x, i
 // The enlarging shifts flat colours a little: brings `large`, kTimes as large, back to those of `original`.
 void correct_colors(std::vector<Color>& large, const std::vector<Color>& original, const Drawing& d);
 
+// A round shape with a soft edge that only just reaches the edge of its picture is cut straight there, as nothing of the
+// softness is left. It gets the bow back that the next two lines of texels tell.
+void round_off(Drawing& d);
+
 }  // namespace redraw
