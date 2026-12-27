@@ -416,7 +416,9 @@ void main() {
     if (!colored(result)) discard;
 #endif
 
-    int depth = clamp(16777216 - int(ceil(gl_FragCoord.z * 16777216.0)), 0, 16777215);  // turned round, see gx.vert
+    // turned round, see gx.vert; some chips keep it from a half to one
+    float start = draw.frozen_depth.w;
+    int depth = 16777215 - int(clamp(floor((gl_FragCoord.z - start) / (1.0 - start) * 16777215.0 + 0.5), 0.0, 16777215.0));
 #ifdef WRITES_DEPTH
     if (frozen()) depth = int(clamp(dot(vec3(gl_FragCoord.xy, 1.0), draw.frozen_depth.xyz), 0.0, 16777215.0));
     if (depth_texture() >> 2 != 0u) {
@@ -426,7 +428,7 @@ void main() {
         if (depth_texture() >> 2 == 1u) z += depth;
         depth = z & 0xFFFFFF;
     }
-    gl_FragDepth = float(16777216 - depth) / 16777216.0;
+    gl_FragDepth = start + (1.0 - start) * (float(16777215 - depth) / 16777215.0);
 #endif
 
     if (fog_mode() != 0u) {

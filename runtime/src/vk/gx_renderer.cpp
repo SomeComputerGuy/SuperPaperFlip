@@ -31,8 +31,26 @@ const uint32_t kClearFragment[] = {
 };
 
 constexpr int kWidth = 640, kHeight = 528;  // of the picture memory
-constexpr VkFormat kColor = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT;
-constexpr float kDepthOne = 16777216.0f;
+constexpr VkFormat kColor = VK_FORMAT_R8G8B8A8_UNORM;
+constexpr float kFarthest = 16777215.0f;
+
+// The chip keeps depth in 24 whole bits, and games need that: figures in one row differ by the rounding of their
+// matrices, far less than one step, and the later one covers the earlier one. A finer depth would tell them apart.
+struct DepthPicture {
+    VkFormat format;
+    float start;  // what the farthest depth is in it; the nearest is 1
+    float at(float depth) const { return start + (1 - start) * ((kFarthest - depth) / kFarthest); }
+};
+const DepthPicture& depth_picture() {
+    static const DepthPicture kept = [] {
+        VkFormatProperties p;
+        vkGetPhysicalDeviceFormatProperties(R.pd, VK_FORMAT_X8_D24_UNORM_PACK32, &p);
+        constexpr VkFormatFeatureFlags kBoth = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+        if ((p.optimalTilingFeatures & kBoth) == kBoth) return DepthPicture{VK_FORMAT_X8_D24_UNORM_PACK32, 0};
+        return DepthPicture{VK_FORMAT_D32_SFLOAT, 0.5f};  // from a half to one a float has even steps, 2^23 of them
+    }();
+    return kept;
+}
 constexpr size_t kTableStep = 64;  // words, the largest step that Vulkan allows for the start of a storage buffer
 
 constexpr uint32_t bits(uint32_t v, unsigned low, unsigned n) { return (v >> low) & ((1u << n) - 1); }
@@ -72,13 +90,13 @@ struct CopyConstants {
     float weights[3], gamma, scale[2];
     int32_t size[2];
 };
-constexpr uint32_t kDisplay = 13, kCopyHalf = 1, kCopyDepth = 2, kCopyAlpha = 4, kCopyLuminance = 8, kCopySixBits = 16;
+constexpr uint32_t kDisplay = 13, kCopyHalf = 1, kCopyDepth = 2, kCopyAlpha = 4, kCopyLuminance = 8, kCopySixBits = 16, kCopyDepthFromHalf = 32;
 static_assert(sizeof(CopyConstants) == 64 && offsetof(CopyConstants, weights) == 32 && offsetof(CopyConstants, scale) == 48);
 
 CopyConstants copy_constants(const gx::CopyShape& s, const gx::Copy& c, bool six_bits) {
     CopyConstants k{};
     k.kind = s.kind;
-    k.options = (s.half ? kCopyHalf : 0) | (s.depth ? kCopyDepth : 0) | (s.alpha ? kCopyAlpha : 0) | (s.luminance ? kCopyLuminance : 0) | (six_bits ? kCopySixBits : 0);
+    k.options = (s.half ? kCopyHalf : 0) | (s.depth ? kCopyDepth | (depth_picture().start != 0 ? kCopyDepthFromHalf : 0) : 0) | (s.alpha ? kCopyAlpha : 0) | (s.luminance ? kCopyLuminance : 0) | (six_bits ? kCopySixBits : 0);
     // seven weights, two for the row above, three for this one and two for the one below
     uint32_t w[7];
     for (unsigned i = 0; i < 7; ++i) w[i] = i < 4 ? bits(c.filter[0], 6 * i, 6) : bits(c.filter[1], 6 * (i - 4), 6);
@@ -93,7 +111,7 @@ CopyConstants copy_constants(const gx::CopyShape& s, const gx::Copy& c, bool six
 VkImageView view_of(Image& image) { return make_view(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, image.aspect); }
 
 void make_image(Image& image, VkFormat format, uint32_t width, uint32_t height, uint32_t levels, VkImageUsageFlags usage) {
-    if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, format == kDepth, false))
+    if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, format == depth_picture().format, false))
         fatal("no memory for a picture of %ux%u", width, height);
 }
 
@@ -156,8 +174,8 @@ Port port_of(const gx::View& v, const GxRenderer::Options& o) {
     // the game's y points up: its height is negative
     side(p[3], p[0], bits(v.scissor[2], 0, 10), o.scale_x, r.port.x, r.port.width, r.fit[0], r.fit[2]);
     side(p[4], p[1], bits(v.scissor[2], 10, 10), o.scale_y, r.port.y, r.port.height, r.fit[1], r.fit[3]);
-    r.port.minDepth = std::clamp((kDepthOne - p[5]) / kDepthOne, 0.0f, 1.0f);
-    r.port.maxDepth = std::clamp((kDepthOne - p[5] + p[2]) / kDepthOne, 0.0f, 1.0f);
+    r.port.minDepth = std::clamp(depth_picture().at(p[5]), 0.0f, 1.0f);
+    r.port.maxDepth = std::clamp(depth_picture().at(p[5] - p[2]), 0.0f, 1.0f);
     return r;
 }
 
@@ -331,7 +349,7 @@ void GxRenderer::create_passes() {
     const VkSubpassDependency before{VK_SUBPASS_EXTERNAL, 0, stages, stages, writes, writes | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT, 0};
     VkAttachmentDescription a[2]{};
     a[0].format = kColor;
-    a[1].format = kDepth;
+    a[1].format = depth_picture().format;
     for (VkAttachmentDescription& d : a) {
         d.samples = VK_SAMPLE_COUNT_1_BIT;
         d.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -582,6 +600,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
                 std::memcpy(c.textures[i], use.data(), sizeof use);
                 c.state[offsetof(gx::State, second_rows) / 4 + i] = f.states[f.draws[n + i].state].material[0];
             }
+        c.frozen_depth[3] = depth_picture().start;
             ++layers;
         }
         if (p.fog) {
@@ -673,7 +692,7 @@ void GxRenderer::resize(const Options& o) {
     }
     const VkRect2D size = scaled({0, 0, kWidth, kHeight});
     make_image(color_, kColor, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
-    make_image(depth_, kDepth, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+    make_image(depth_, depth_picture().format, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
     color_view_ = view_of(color_);
     depth_view_ = view_of(depth_);
     framebuffer_ = make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.extent.width, size.extent.height);
@@ -681,7 +700,7 @@ void GxRenderer::resize(const Options& o) {
     clear_.color = clear_.alpha = clear_.depth = true;
     clear_.rect = {0, 0, kWidth, kHeight};
     clear_.value = {{0, 0, 0, 1}};
-    clear_.depth_value = 0;
+    clear_.depth_value = depth_picture().at(kFarthest);
 }
 
 void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
@@ -700,7 +719,7 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     i.pClearValues = values;
     vkCmdBeginRenderPass(command_buffer(), &i, VK_SUBPASS_CONTENTS_INLINE);
     R.pass = i.renderPass;
-    prof_pass_begin(color_.width, color_.height, &color_.format, 1, kDepth, 0);
+    prof_pass_begin(color_.width, color_.height, &color_.format, 1, depth_picture().format, 0);
     if (!free && !clear_.rect.empty()) {
         VkClearAttachment a[2];
         uint32_t n = 0;
@@ -994,7 +1013,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
             return float(options_.six_bits && has_alpha ? (p & 0xFC) | p >> 6 : p) / 255;
         };
         k.value = {{part(c.clear_alpha_red, 0), part(c.clear_green_blue, 8), part(c.clear_green_blue, 0), has_alpha ? part(c.clear_alpha_red, 8) : 1.0f}};
-        k.depth_value = (kDepthOne - float(c.clear_depth)) / kDepthOne;
+        k.depth_value = depth_picture().at(float(c.clear_depth));
         return k;
     };
     if (!wanted && f.copies.size() == 1) {
