@@ -621,11 +621,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     t.buffer = u.buf;
     t.indices = u.offset;
 
-    struct Join {
-        uint32_t first, count;
-        gx::TextureSet textures;
-    };
-    std::vector<Join> joins;
+    joins_.clear();
     // the clear or the copy between two draws keeps them apart
     for (uint32_t n = 0, copy = 0; options_.join_layers && n < f.draws.size();) {
         while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
@@ -639,7 +635,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         // a layer with large holes costs less on its own
         for (uint32_t i = 0; count > 1 && i < count; ++i)
             if (parts_of_layer(f, f.draws[n + i], p) || sharp_layer(n + i) != sharp_layer(n)) count = std::max(i, 1u);
-        if (count > 1) joins.push_back({n, count, gx::textures_of_layers(f, n, count)});
+        if (count > 1) joins_.push_back({n, count, gx::textures_of_layers(f, n, count)});
         n += count;
     }
     // every state of the frame, before the first one is waited for
@@ -649,15 +645,15 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         if (can_be_seen(f.views[d.view]) && !culls_all(p)) pipelines_->expect(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders);
     };
     const bool waits = pipelines_->waits(options_.shaders);
-    auto join = joins.begin();
+    auto join = joins_.begin();
     for (uint32_t n = 0; waits && n < f.draws.size(); ++n) {
-        if (join != joins.end() && join->first == n) {
+        if (join != joins_.end() && join->first == n) {
             const uint32_t number = f.draws[n].pipeline;
             pipelines_->expect(number, pipelines[number], join->textures, has_six_bits(pipelines[number]), options_.shaders, join->count);
             n += join++->count - 1;
         } else expect(n);
     }
-    for (const Join& j : joins) {
+    for (const Join& j : joins_) {
         const gx::Pipeline& p = pipelines[f.draws[j.first].pipeline];
         bool general;
         if (const VkPipeline ready = pipelines_->find(f.draws[j.first].pipeline, p, j.textures, has_six_bits(p), options_.shaders, general, j.count))

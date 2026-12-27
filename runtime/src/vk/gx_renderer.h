@@ -175,6 +175,11 @@ private:
     VkPipeline clear_color_ = VK_NULL_HANDLE, clear_alpha_ = VK_NULL_HANDLE;  // one of the two only
     uint64_t copies_ = 0, waits_ = 0;
     std::vector<gx::ScreenPart> parts_;
+    struct Join {
+        uint32_t first, count;
+        gx::TextureSet textures;
+    };
+    std::vector<Join> joins_;  // layers that are drawn as one, of this frame
     const std::vector<uint32_t>* cached_ = nullptr;  // vertices, during draw()
     VkSampler samplers_[128]{};
 };
