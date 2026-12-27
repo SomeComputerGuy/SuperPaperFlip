@@ -1,5 +1,6 @@
 #include "options.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
@@ -19,7 +20,6 @@ namespace {
 std::string g_file;
 std::map<std::string, std::string> g_values;
 
-
 void save() {
     const std::string part = g_file + ".new";
     bool ok = false;
@@ -38,6 +38,7 @@ void apply(const std::string& name) {
     if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0));
+    else if (name == "res_lines") live::set_lines(number(name, 0) ? std::clamp(number(name, 0), 240, 2160) : 0);
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
     else {
