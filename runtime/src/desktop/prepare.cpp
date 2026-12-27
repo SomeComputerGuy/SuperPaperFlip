@@ -17,14 +17,25 @@ bool try_again(Stage& stage, const std::string& why) {
     return stage.ask(page) == 1;
 }
 
+// 0: play now, 1: go on with the pictures, else the window was closed
+int ask_for_pictures(Stage& stage) {
+    ui::SetupPage page;
+    page.words = ui::text("pictures_left");
+    page.info = ui::text("pictures_info");
+    page.buttons = {{ui::text("pictures_play"), ui::Button::Main}, {ui::text("pictures_go_on"), ui::Button::Cancel}};
+    return stage.ask(page);
+}
+
 }  // namespace
 
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game) {
-    if (preparing::ready(game)) return true;
+    if (preparing::complete(game)) return true;
     if (!stage.open(options)) {
         fprintf(stderr, "superpaperflip: %s\n", SDL_GetError());
         return false;
     }
+    if (preparing::ready(game))
+        if (const int answer = ask_for_pictures(stage); answer != 1) return answer == 0;
     for (;;) {
         preparing::allow();
         std::string error;
@@ -32,13 +43,13 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
         ui::SetupPage page;
         page.status = ui::text("compile_running");
         const Stage::Work result = stage.work(page, {ui::text("compile_info"), ui::text("compile_stop_title"), ui::text("compile_stop_text"),
-            [] { return preparing::done() / 10000.0f; },
+            [] { return preparing::done() / 10000.0f; }, preparing::draws, ui::text("pictures_running"), ui::text("pictures_info"), ui::text("pictures_play"),
             [&] {
                 error = preparing::run(game);
                 finished = error.empty();
             }, preparing::cancel, game.disc()});
-        if (finished && result == Stage::Work::Done) return true;
         if (result == Stage::Work::Closed) return false;
+        if (finished) return true;
         if (!try_again(stage, ui::text(result == Stage::Work::Cancelled ? "compile_cancelled" : "compile_failed", {error}))) return false;
     }
 }

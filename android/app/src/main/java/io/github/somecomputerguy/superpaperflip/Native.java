@@ -15,6 +15,8 @@ final class Native {
     static native String gameVersion();
     static native String unpackedGame();
     static native boolean isPrepared();
+    static native boolean isComplete();
+    static native boolean drawsPictures();
     static native String prepare();
     static native int prepared();
     static native void cancelPreparing();

@@ -14,8 +14,9 @@ namespace redraw {
 
 class Enlarger {
 public:
-    // null: this device has no graphics chip that can do it (error says why)
+    // null: this device has no graphics chip that can do it, or with `error` why it failed this time
     static std::unique_ptr<Enlarger> open(std::string& error);
+    static std::string chip();  // the graphics chip and its driver, "" without one
     ~Enlarger();
     bool reads_bc7() const;
     bool reads_astc() const;

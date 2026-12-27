@@ -13,6 +13,12 @@
     <string name="compile_continue">Verder</string>
     <string name="compile_stopping">Stoppen...</string>
     <string name="compile_cancelled">Spelcode voorbereiden is gestopt.</string>
+    <string name="pictures_running">De beelden van het spel worden opnieuw getekend...</string>
+    <string name="work_pictures">De beelden van het spel worden opnieuw getekend</string>
+    <string name="pictures_left">Het spel is klaar, maar nog niet alle beelden zijn opnieuw getekend.</string>
+    <string name="pictures_info">De app tekent de beelden van het spel scherper voor grote schermen en hoge resoluties. Op tragere apparaten kan dat een uur of langer duren, dus je kunt het ook \'s nachts laten lopen.\n\nJe kunt altijd spelen: beelden die nog niet opnieuw zijn getekend, zien eruit als op de Wii. Wat klaar is, blijft bewaard, en de volgende keer biedt de app aan om verder te gaan.</string>
+    <string name="pictures_play">Nu spelen</string>
+    <string name="pictures_go_on">Beelden tekenen</string>
     <string name="compile_stop_title">Spelcode voorbereiden stoppen?</string>
     <string name="compile_stop_text">De volgende keer gaat het verder waar het gestopt is.</string>
     <string name="work_keep_going">Doorgaan</string>

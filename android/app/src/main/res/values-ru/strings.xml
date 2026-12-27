@@ -13,6 +13,12 @@
     <string name="compile_continue">Продолжить</string>
     <string name="compile_stopping">Остановка...</string>
     <string name="compile_cancelled">Подготовка кода игры остановлена.</string>
+    <string name="pictures_running">Изображения игры перерисовываются...</string>
+    <string name="work_pictures">Изображения игры перерисовываются</string>
+    <string name="pictures_left">Игра готова, но перерисованы ещё не все её изображения.</string>
+    <string name="pictures_info">Приложение перерисовывает изображения игры, чтобы они были чётче на больших экранах и в высоком разрешении. На медленных устройствах это может занять час или больше, поэтому его можно оставить работать на ночь.\n\nИграть можно в любой момент: ещё не перерисованные изображения выглядят как на Wii. Готовое сохраняется, а при следующем запуске приложение предложит продолжить.</string>
+    <string name="pictures_play">Играть</string>
+    <string name="pictures_go_on">Перерисовать</string>
     <string name="compile_stop_title">Остановить подготовку кода игры?</string>
     <string name="compile_stop_text">В следующий раз она продолжится с того места, где остановилась.</string>
     <string name="work_keep_going">Продолжить</string>

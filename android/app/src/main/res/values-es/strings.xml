@@ -13,6 +13,12 @@
     <string name="compile_continue">Continuar</string>
     <string name="compile_stopping">Deteniendo...</string>
     <string name="compile_cancelled">Se detuvo la preparación del código del juego.</string>
+    <string name="pictures_running">Redibujando las imágenes del juego...</string>
+    <string name="work_pictures">Redibujando las imágenes del juego</string>
+    <string name="pictures_left">El juego está listo, pero aún no se han redibujado todas sus imágenes.</string>
+    <string name="pictures_info">La app redibuja las imágenes del juego con más nitidez para pantallas grandes y de alta resolución. En dispositivos más lentos puede tardar una hora o más, así que también puedes dejarlo durante la noche.\n\nPuedes jugar en cualquier momento: las imágenes que falten se verán como en la Wii. Lo que ya está hecho se conserva y la app te propondrá seguir la próxima vez que la abras.</string>
+    <string name="pictures_play">Jugar ahora</string>
+    <string name="pictures_go_on">Redibujar imágenes</string>
     <string name="compile_stop_title">¿Detener la preparación del código del juego?</string>
     <string name="compile_stop_text">La próxima vez, continuará donde se detuvo.</string>
     <string name="work_keep_going">Seguir</string>

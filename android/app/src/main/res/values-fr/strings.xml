@@ -13,6 +13,12 @@
     <string name="compile_continue">Continuer</string>
     <string name="compile_stopping">Arrêt...</string>
     <string name="compile_cancelled">La préparation du code du jeu a été arrêtée.</string>
+    <string name="pictures_running">Les images du jeu sont redessinées...</string>
+    <string name="work_pictures">Les images du jeu sont redessinées</string>
+    <string name="pictures_left">Le jeu est prêt, mais toutes ses images ne sont pas encore redessinées.</string>
+    <string name="pictures_info">L\'application redessine les images du jeu plus nettes pour les grands écrans et les hautes résolutions. Sur les appareils plus lents, cela peut prendre une heure ou plus : vous pouvez aussi la laisser faire pendant la nuit.\n\nVous pouvez jouer à tout moment : les images qui manquent s\'affichent comme sur la Wii. Ce qui est fait est conservé, et l\'application propose de continuer au prochain démarrage.</string>
+    <string name="pictures_play">Jouer maintenant</string>
+    <string name="pictures_go_on">Redessiner les images</string>
     <string name="compile_stop_title">Arrêter la préparation du code du jeu ?</string>
     <string name="compile_stop_text">La prochaine fois, elle reprendra là où elle s\'est arrêtée.</string>
     <string name="work_keep_going">Continuer</string>

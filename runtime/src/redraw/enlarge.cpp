@@ -37,10 +37,7 @@ bool Enlarger::reads_bc7() const { return net_->vulkan_device()->info.physicalDe
 bool Enlarger::reads_astc() const { return net_->vulkan_device()->info.physicalDevicefeatures().textureCompressionASTC_LDR; }
 
 std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
-    if (ncnn::get_gpu_count() < 1) {
-        error = "no Vulkan device";
-        return nullptr;
-    }
+    if (ncnn::get_gpu_count() < 1) return nullptr;
     std::unique_ptr<Enlarger> e(new Enlarger);
     e->net_ = std::make_unique<ncnn::Net>();
     ncnn::Net& net = *e->net_;
@@ -54,6 +51,15 @@ std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
         return nullptr;
     }
     return e;
+}
+
+std::string Enlarger::chip() {
+    std::string name;
+    if (ncnn::get_gpu_count() > 0) {
+        const VkPhysicalDeviceProperties& p = ncnn::get_gpu_info().physicalDeviceProperties();
+        name = std::string(p.deviceName) + " " + std::to_string(p.driverVersion) + " " + std::to_string(p.apiVersion);
+    }
+    return name;
 }
 
 std::vector<Color> Enlarger::run(const std::vector<Color>& colors, const Drawing& d) {

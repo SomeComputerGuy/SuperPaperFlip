@@ -286,6 +286,11 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     disc_ = job.disc;
     while (!finished) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
+        if (job.optional() && page.status != job.rest && !page.stopping) {
+            page.status = job.rest, page.info = job.rest_info;
+            page.buttons = {{job.rest_button, Button::Main}};
+            if (dialog_ && !told_) dialog_.reset();
+        }
         page.done = job.progress();
         page.detail = ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         const bool asking = dialog_ && !told_;
@@ -299,7 +304,11 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             page.buttons[0].text = ui::text("compile_stopping");
             page.stopping = true;
             job.cancel();
-        } else if (!asking && pressed == 0) {
+        } else if (!asking && pressed == 0 && job.optional()) {
+            page.buttons[0].text = ui::text("compile_stopping");
+            page.stopping = true;
+            job.cancel();
+        } else if (!asking && pressed == 0 && !page.stopping) {
             ui::Dialog question;
             question.title = job.stop_title;
             question.text = job.stop_text;

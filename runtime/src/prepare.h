@@ -1,5 +1,5 @@
-// What is made once on this device, before the game starts for the first time: its compiled code (recomp/build_code.h) and
-// the larger drawings of its figures (redraw/make_figures.h). The code keeps the processor busy, the drawings the graphics chip.
+// What is made once on this device: first the game's compiled code (recomp/build_code.h), without which it can't start, then its
+// pictures redrawn larger (redraw/make_pictures.h), without which it shows its own.
 #pragma once
 #include <string>
 
@@ -7,10 +7,12 @@
 
 namespace preparing {
 
-bool ready(const game::Game& game);
-// Makes what is missing; takes minutes. "" or why there is no code. Without the drawings the game shows its own.
+bool ready(const game::Game& game);     // the code
+bool complete(const game::Game& game);  // and the pictures, as far as this device can
+// Makes what is missing; takes minutes. "" or why there is no code.
 std::string run(const game::Game& game);
-unsigned done();  // of 10000
+bool draws();     // run() has come to the pictures: the game could start
+unsigned done();  // of 10000, of the code or of the pictures
 // ends run(), until the next allow()
 void cancel();
 void allow();

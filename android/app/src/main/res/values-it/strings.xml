@@ -13,6 +13,12 @@
     <string name="compile_continue">Continua</string>
     <string name="compile_stopping">Interruzione...</string>
     <string name="compile_cancelled">La preparazione del codice del gioco è stata interrotta.</string>
+    <string name="pictures_running">Le immagini del gioco vengono ridisegnate...</string>
+    <string name="work_pictures">Le immagini del gioco vengono ridisegnate</string>
+    <string name="pictures_left">Il gioco è pronto, ma non tutte le sue immagini sono state ridisegnate.</string>
+    <string name="pictures_info">L\'app ridisegna le immagini del gioco più nitide per schermi grandi e ad alta risoluzione. Sui dispositivi più lenti può richiedere un\'ora o più, quindi puoi anche lasciarla lavorare di notte.\n\nPuoi giocare in qualsiasi momento: le immagini mancanti appaiono come sulla Wii. Ciò che è pronto resta, e al prossimo avvio l\'app propone di continuare.</string>
+    <string name="pictures_play">Gioca ora</string>
+    <string name="pictures_go_on">Ridisegna le immagini</string>
     <string name="compile_stop_title">Interrompere la preparazione del codice del gioco?</string>
     <string name="compile_stop_text">La prossima volta riprenderà da dove si è interrotta.</string>
     <string name="work_keep_going">Continua</string>

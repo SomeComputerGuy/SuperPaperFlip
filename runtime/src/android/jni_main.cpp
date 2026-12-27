@@ -138,15 +138,17 @@ JNI_FN(jstring, unpackedGame)(JNIEnv* env, jclass) {
     return path.starts_with("fd:") ? nullptr : env->NewStringUTF(path.c_str());
 }
 
-// Is all of it made that is made once on this device (prepare.h)?
+// Can the game start (prepare.h)? Are its pictures redrawn, too?
 JNI_FN(jboolean, isPrepared)(JNIEnv*, jclass) { return preparing::ready(*g_game); }
+JNI_FN(jboolean, isComplete)(JNIEnv*, jclass) { return preparing::complete(*g_game); }
 
-// Makes it; takes minutes. null: done; "": cancelled since openGame(); else what went wrong.
+// Makes both; takes minutes. null: the game can start; "": cancelled since openGame(); else what went wrong.
 JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
     const std::string error = preparing::run(*g_game);
     return error.empty() ? nullptr : env->NewStringUTF(preparing::cancelled() ? "" : error.c_str());
 }
 JNI_FN(jint, prepared)(JNIEnv*, jclass) { return (jint)preparing::done(); }  // of 10000
+JNI_FN(jboolean, drawsPictures)(JNIEnv*, jclass) { return preparing::draws(); }  // that is what it is at
 JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { preparing::cancel(); }
 
 // ---- the pages' music (setup_songs.h)

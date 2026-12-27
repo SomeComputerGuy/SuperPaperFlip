@@ -1,4 +1,4 @@
-# ---- the figures' drawings, made larger on the player's device (runtime/src/redraw)
+# ---- the game's pictures, redrawn larger on the player's device (runtime/src/redraw)
 # potrace: an edge of steps as smooth curves
 FetchContent_Declare(potrace URL https://potrace.sourceforge.net/download/1.16/potrace-1.16.tar.gz
                      URL_HASH SHA256=be8248a17dedd6ccbaab2fcc45835bb0502d062e40fbded3bc56028ce5eb7acc SOURCE_SUBDIR none)
@@ -78,25 +78,36 @@ target_link_libraries(redraw_parts PRIVATE ncnn)
 file(GLOB REDRAW_SOURCES CONFIGURE_DEPENDS runtime/src/redraw/*.cpp)
 list(FILTER REDRAW_SOURCES EXCLUDE REGEX "/enlarge\\.cpp$")
 
-set(REDRAWN_SOURCES runtime/src/redraw/figures.cpp runtime/src/redraw/packed.cpp)  # only to read them
+set(REDRAWN_SOURCES runtime/src/redraw/pictures.cpp runtime/src/redraw/packed.cpp)  # only to read them
 function(redraws target)
   target_sources(${target} PRIVATE ${REDRAW_SOURCES})
   target_include_directories(${target} PRIVATE ${stb_truetype_SOURCE_DIR})
   target_link_libraries(${target} PRIVATE redraw_parts)
 endfunction()
 set(REDRAW_LICENSES
-  "potrace (the edges of the figures' drawings)|GPL-2.0-or-later (here under the license of this project)|"
+  "potrace (the edges of the redrawn pictures)|GPL-2.0-or-later (here under the license of this project)|"
   "stb_truetype|MIT or Public domain (notice in stb_truetype.h)|"
-  "ncnn (runs the network that makes drawings larger)|BSD-3-Clause|${ncnn_SOURCE_DIR}/LICENSE.txt"
+  "ncnn (runs the network that makes pictures larger)|BSD-3-Clause|${ncnn_SOURCE_DIR}/LICENSE.txt"
   "Real-ESRGAN (that network, realesr-animevideov3)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/licenses/LICENSE-realesrgan.txt"
-  "Basis Universal (packs drawings for the graphics chip)|Apache-2.0|${basisu_SOURCE_DIR}/LICENSE")
+  "Basis Universal (packs pictures for the graphics chip)|Apache-2.0|${basisu_SOURCE_DIR}/LICENSE")
 
-# makes the drawings of one file, to look at them and measure the time (not part of the app): --target redraw_figures
-add_executable(redraw_figures EXCLUDE_FROM_ALL runtime/tools/redraw_figures.cpp ${REDRAW_SOURCES} runtime/src/art/picture.cpp runtime/src/gx/texture_decode.cpp
-               runtime/src/disc/partition.cpp runtime/src/disc/crypto.cpp runtime/src/sha256.cpp runtime/src/recomp/program.cpp runtime/src/recomp/wii_program.cpp runtime/src/core.cpp runtime/src/platform.cpp runtime/src/crash_info.cpp)
-target_include_directories(redraw_figures PRIVATE runtime/include runtime/src ${stb_truetype_SOURCE_DIR})
-target_compile_options(redraw_figures PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_link_libraries(redraw_figures PRIVATE redraw_parts zstd_dec ${CMAKE_DL_LIBS})
-if(ANDROID)
-  target_link_libraries(redraw_figures PRIVATE log)
-endif()
+function(redraws_alone target)
+  add_executable(${target} EXCLUDE_FROM_ALL runtime/tools/${target}.cpp ${REDRAW_SOURCES} runtime/src/art/picture.cpp runtime/src/gx/texture_decode.cpp
+                 runtime/src/disc/partition.cpp runtime/src/disc/crypto.cpp runtime/src/sha256.cpp runtime/src/recomp/program.cpp runtime/src/recomp/wii_program.cpp runtime/src/core.cpp runtime/src/crash_info.cpp)
+  target_include_directories(${target} PRIVATE runtime/include runtime/src ${stb_truetype_SOURCE_DIR})
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter)
+  target_link_libraries(${target} PRIVATE redraw_parts zstd_dec ${CMAKE_DL_LIBS})
+  if(WIN32)
+    windows_program(${target})
+    target_sources(${target} PRIVATE runtime/src/platform_windows.cpp)
+  else()
+    target_sources(${target} PRIVATE runtime/src/platform.cpp)
+  endif()
+  if(ANDROID)
+    target_link_libraries(${target} PRIVATE log)
+  endif()
+endfunction()
+# redraws the pictures of one file, to look at them and measure the time (not part of the app): --target redraw_pictures
+redraws_alone(redraw_pictures)
+# tries the redrawing with pictures of its own (not part of the app): --target redraw_test
+redraws_alone(redraw_test)

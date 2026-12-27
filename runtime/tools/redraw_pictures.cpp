@@ -1,8 +1,8 @@
-// redraw_figures FILE OUT: the drawings of one of the game's files (a/*-, map/*.bin or a TPL file) into OUT, with the time it takes
+// redraw_pictures FILE OUT: the redrawn pictures of one of the game's files (a/*-, map/*.bin or a TPL file) into OUT, with the time it takes
 #include <chrono>
 #include <cstdio>
 
-#include "../src/redraw/make_figures.h"
+#include "../src/redraw/make_pictures.h"
 #include "../src/runtime.h"
 #include "recomp_table.h"
 
@@ -31,10 +31,10 @@ private:
 
 int main(int n, char** v) {
     FILE* f = n > 2 ? fopen(v[1], "rb") : nullptr;
-    if (!f) return fprintf(stderr, "redraw_figures FILE OUT\n"), 2;
+    if (!f) return fprintf(stderr, "redraw_pictures FILE OUT\n"), 2;
     OneFile file(f, v[1]);
     std::atomic<unsigned> progress;
-    const std::string error = redraw::make_figures(file, v[2], "test", progress, [] { return false; });
+    const std::string error = redraw::make_pictures(file, v[2], "test", {400u << 20, 2}, progress, [] { return false; });
     if (!error.empty()) return fprintf(stderr, "%s\n", error.c_str()), 1;
     log_flush();
     return 0;

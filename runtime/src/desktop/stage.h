@@ -29,6 +29,8 @@ public:
     struct Job {
         std::string info, stop_title, stop_text;
         std::function<float()> progress;
+        std::function<bool()> optional;  // the rest is: the button ends the work without a question
+        std::string rest, rest_info, rest_button;
         std::function<void()> work, cancel;
         std::shared_ptr<disc::Partition> disc;  // its music is played meanwhile
     };

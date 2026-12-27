@@ -11,7 +11,7 @@
 #include "gx/empty_cells.h"
 #include "gx/frame.h"
 #include "gx_pipelines.h"
-#include "redraw/figures.h"
+#include "redraw/pictures.h"
 #include "vk.h"
 
 namespace gfx {
@@ -57,7 +57,7 @@ public:
 
 private:
     // A sheet of the game's font or a piece of its boxes, drawn larger by a thread of its own, or a figure's drawing, read by
-    // one (redraw/figures.h); the original is shown until then. Its smaller levels end with the original, or one as large, for
+    // one (redraw/pictures.h); the original is shown until then. Its smaller levels end with the original, or one as large, for
     // pictures that show it no larger than the console does.
     struct Sharp {
         std::future<std::vector<uint8_t>> made;  // the bytes of all levels
@@ -147,7 +147,7 @@ private:
     size_t vertex_words_ = 0;
     std::vector<Texture> textures_;  // by number
     std::map<uint64_t, Sharp> sharp_;  // by the hash of the original
-    std::shared_ptr<const redraw::Figures> figures_;
+    std::shared_ptr<const redraw::Pictures> pictures_;
     std::unique_ptr<redraw::Reader> reader_;
     Texture white_;                  // for those that a draw does not use
 

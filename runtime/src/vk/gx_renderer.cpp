@@ -231,10 +231,14 @@ GxRenderer::GxRenderer() {
     clear_fragment_ = create_module(kClearFragment, sizeof kClearFragment);
     if (!copy_vertex_ || !copy_fragment_ || !copy_compute_ || !clear_fragment_)
         fatal("the driver does not take the shaders of the graphics chip");
-    figures_ = redraw::Figures::open(config::figures_file());
-    if (figures_ && !(figures_->packing() == redraw::Packing::BC7 ? R.features.textureCompressionBC : R.features.textureCompressionASTC_LDR)) figures_ = nullptr;  // another graphics chip or driver
-    if (figures_) reader_ = std::make_unique<redraw::Reader>(figures_);
-    LOG("[gx] %zu drawings of figures made larger", figures_ ? figures_->count() : 0);
+    pictures_ = redraw::Pictures::open(config::pictures_file());
+    if (pictures_ && !(pictures_->packing() == redraw::Packing::BC7 ? R.features.textureCompressionBC : R.features.textureCompressionASTC_LDR)) {
+        LOG("[gx] this graphics chip can't read the redrawn pictures of the one before: they are made again at the next start");
+        pictures_ = nullptr;
+        redraw::Pictures::remove(config::pictures_file());
+    }
+    if (pictures_) reader_ = std::make_unique<redraw::Reader>(pictures_);
+    LOG("[gx] %zu redrawn pictures", pictures_ ? pictures_->count() : 0);
 
     auto set_layout = [](std::initializer_list<VkDescriptorSetLayoutBinding> bindings) {
         VkDescriptorSetLayoutCreateInfo i{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -453,14 +457,14 @@ void GxRenderer::take_textures(const gx::Frame& f) {
 }
 
 bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to) {
-    const redraw::Figures::Entry* e = figures_ ? figures_->find(t.name.texture) : nullptr;
+    const redraw::Pictures::Entry* e = pictures_ ? pictures_->find(t.name.texture) : nullptr;
     if (!e || e->w != t.width || e->h != t.height) return false;
     Sharp& l = sharp_[t.name.texture];
     if (!l.width) {
         l.drawing = true;
         l.steps = redraw::kLevels - 1;
         l.width = e->w * redraw::kTimes, l.height = e->h * redraw::kTimes;
-        l.format = figures_->packing() == redraw::Packing::BC7 ? VK_FORMAT_BC7_UNORM_BLOCK : VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
+        l.format = pictures_->packing() == redraw::Packing::BC7 ? VK_FORMAT_BC7_UNORM_BLOCK : VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
         l.made = reader_->read(*e);
     }
     l.users++;

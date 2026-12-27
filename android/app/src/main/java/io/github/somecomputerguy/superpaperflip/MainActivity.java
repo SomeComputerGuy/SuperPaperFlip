@@ -78,7 +78,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     static MainActivity instance;
     private static boolean loaded, playing;
-    private static boolean opened, ready;  // the player's copy; whether its code is prepared
+    private static boolean opened, ready, complete;  // the player's copy; whether its code is prepared; its pictures, too, or the player wants to play now
     private static boolean apart;          // see load()
     private static boolean crashOffered;   // once per process
 
@@ -203,6 +203,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             runCompile();
             return;
         }
+        if (!complete) {
+            showPicturesLeft();
+            return;
+        }
         play();
     }
 
@@ -214,6 +218,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             int why = openGame(app, file, language);
             if (why == 0) {
                 ready = Native.isPrepared();
+                complete = Native.isComplete();
                 p.edit().putString(GAME, file.toString()).putString(GAME_NAME, fileName(app, file)).commit();
             }
             return why == 0 ? null : why + " " + (file.toString().equals(p.getString(GAME, "")) && p.contains(GAME_NAME) ? p.getString(GAME_NAME, "") : fileName(app, file));
@@ -252,7 +257,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void runCompile() {
-        String full = spaceText();
+        String full = ready ? null : spaceText();  // the pictures leave out what has no room
         if (full != null) {
             showCompileStopped(full);
             return;
@@ -283,7 +288,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 showSetup(getString(Integer.parseInt(why[0]), why[1]));
             }
         } else if (err == null) {
-            ready = true;
+            ready = complete = true;
             checkAndStart();
         } else {
             String full = cancelled ? null : spaceText();
@@ -695,17 +700,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         bar.setMax(10000);
         workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : null;
         View screen = bannerScreen(box, workFooter(bar, workCancel));
-        if (compile) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.compile_info)), false);
+        if (compile) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(PrepareService.Job.draws() ? R.string.pictures_info : R.string.compile_info)), false);
         if (compile && WorkService.Work.stopping()) showStopping();
+        final TextView words = (TextView) ((ViewGroup) box.getChildAt(0)).getChildAt(0);
         setupMusic(screen);
         setContentView(screen);
         keepScreenOn();
         final View mine = screenRoot;
         handler.post(new Runnable() {
+            private boolean drawing;
+
             @Override
             public void run() {
                 if (!compile || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
                 int done = PrepareService.Job.done();
+                if (PrepareService.Job.draws() && !drawing) {
+                    drawing = true;
+                    words.setText(R.string.pictures_running);
+                    if (stopDialog != null) stopDialog.dismiss();
+                    if (!WorkService.Work.stopping()) {
+                        workCancel.setText(R.string.pictures_play);
+                        workCancel.setOnClickListener(v -> stopWork());
+                    }
+                }
                 bar.setProgress(done);
                 detail.setText(WorkService.detail(MainActivity.this, done, WorkService.Work.elapsedSeconds()));
                 if (WorkService.Work.stopping() && workCancel.isEnabled()) showStopping();
@@ -715,15 +732,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
+    private void stopWork() {
+        WorkService.Work.markCancelled();
+        PrepareService.Job.stop();
+        showStopping();
+    }
+
+    /** The game can start, but not all its pictures are redrawn. */
+    private void showPicturesLeft() {
+        setupMusic(null);
+        LinearLayout box = card();
+        box.addView(cardText(getString(R.string.pictures_left)));
+        box.addView(cardButton(R.string.pictures_go_on, v -> runCompile(), false));
+        box.addView(cardButton(R.string.pictures_play, v -> {
+            complete = true;
+            checkAndStart();
+        }, true));
+        setContentView(corner(bannerScreen(box, null), R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.pictures_info)), false));
+        keepScreenOn();
+    }
+
     private void askStopWork() {
+        if (PrepareService.Job.draws()) {
+            stopWork();
+            return;
+        }
         if (stopDialog != null && stopDialog.isShowing() || WorkService.Work.running() == 0) return;
         stopDialog = new GameDialog(this).title(R.string.compile_stop_title).message(R.string.compile_stop_text)
                 .button(R.string.work_keep_going, null)
-                .button(R.string.work_stop, () -> {
-                    WorkService.Work.markCancelled();
-                    PrepareService.Job.stop();
-                    showStopping();
-                }).destructive();
+                .button(R.string.work_stop, this::stopWork).destructive();
         stopDialog.show();
     }
 

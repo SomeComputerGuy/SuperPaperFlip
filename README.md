@@ -22,7 +22,7 @@ This repository contains no game code and no game assets: no executables, no rec
 
 SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc or console. We do not condone piracy and will not help anyone obtain the game.
 
-All artwork in this repository, including the app icon, was made for this project and uses no third-party characters or artwork.
+All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy; for a few of them, such as the emblems on Mario's and Luigi's hats, `runtime/src/redraw` holds the shapes as coordinates.
 
 ## Installation
 
@@ -252,7 +252,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - [Paper Cut](https://github.com/LLCOOLT/paper-cut) (MIT, `runtime/third_party/paper-cut/LICENSE`): reads the game's music for the page that prepares the game.
 - [nod](https://github.com/encounter/nod) (MIT or Apache-2.0, `licenses/LICENSE-nod.txt`): reads the disc images.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu.
-- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause, `licenses/LICENSE-realesrgan.txt`), run by [ncnn](https://github.com/Tencent/ncnn) (BSD-3-Clause), and [potrace](https://potrace.sourceforge.net/) (GPL-2.0-or-later): make the figures' drawings larger, in `runtime/src/redraw`. The idea to rebuild them as closed, filled shapes in layers is SomeComputerGuy's.
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause, `licenses/LICENSE-realesrgan.txt`), run by [ncnn](https://github.com/Tencent/ncnn) (BSD-3-Clause), and [potrace](https://potrace.sourceforge.net/) (GPL-2.0-or-later): redraw the game's pictures larger on the player's device, in `runtime/src/redraw`. The idea to rebuild them as closed, filled shapes in layers is SomeComputerGuy's.
 - [Mesa](https://www.mesa3d.org/) (MIT, `runtime/third_party/mesa-turnip/LICENSE`): the Turnip driver for Android, built by `tools/android/build-turnip.sh` with the patches in `tools/android/turnip/patches`.
 
 **Other Super Paper Mario projects.** We compared our work with theirs and learned from them how the game works:

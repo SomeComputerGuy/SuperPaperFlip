@@ -1,7 +1,8 @@
-#include "make_figures.h"
+#include "make_pictures.h"
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <set>
 
 #include "../art/picture.h"
@@ -9,19 +10,21 @@
 #include "../runtime.h"
 #include "emblems.h"
 #include "enlarge.h"
-#include "figures.h"
+#include "pictures.h"
 #include "pixels.h"
 
 namespace redraw {
 namespace {
 
-std::string done_mark(const std::string& path, const std::string& version) { return path + "." + version + ".done"; }
+constexpr uint64_t kReserve = 600ull << 20;    // of the storage: for saves, updates of the app and the system itself
+constexpr uint64_t kWorthIt = 200ull << 20;    // so much more has to be free before it goes on
+constexpr uint64_t kBytesPerTexel = 600;       // that a picture in work takes, measured
+constexpr int kDeaths = 2;                     // so often the app may have died while a picture was drawn
 
-bool mark_done(const std::string& path, const std::string& version) {
-    FILE* f = open_file(done_mark(path, version), "wb");
-    if (!f) return false;
-    const bool written = fwrite(&kVersion, sizeof kVersion, 1, f) == 1;
-    return !fclose(f) && written;
+bool storage_has(const std::string& path, uint64_t bytes) {
+    std::error_code none;
+    const auto space = std::filesystem::space(path_of(path).parent_path(), none);
+    return none || space.available >= bytes;
 }
 
 std::vector<uint32_t> halved(const std::vector<uint32_t>& large, int w, int h) {
@@ -60,6 +63,7 @@ struct Job {
     int beside, above;  // texels that were added there on both sides
     std::vector<Color> clean, large;
     const Emblem* emblem;
+    uint64_t bytes;  // of memory, taken from Room
 };
 
 std::vector<uint8_t> finish(Job& j, Packing packing) {
@@ -87,61 +91,81 @@ std::vector<uint8_t> finish(Job& j, Packing packing) {
     return out;
 }
 
-// Jobs between two threads, few at a time: they are large.
+// The memory for pictures in work. One that needs more than all of it is drawn alone.
+class Room {
+public:
+    explicit Room(uint64_t all) : all_(all) {}
+    uint64_t take(uint64_t bytes) {
+        std::unique_lock lock(mutex_);
+        bytes = std::min(bytes, all_);
+        given_.wait(lock, [&] { return taken_ + bytes <= all_; });
+        taken_ += bytes;
+        return bytes;
+    }
+    void give(uint64_t bytes) {
+        const std::scoped_lock lock(mutex_);
+        taken_ -= bytes;
+        given_.notify_one();
+    }
+
+private:
+    std::mutex mutex_;
+    std::condition_variable given_;
+    uint64_t all_, taken_ = 0;
+};
+
+// From the thread that feeds the graphics chip to those that do the rest.
 class Queue {
 public:
     void put(Job j) {
-        std::unique_lock lock(mutex_);
-        room_.wait(lock, [&] { return jobs_.size() < 4 || stopped_; });
+        const std::scoped_lock lock(mutex_);
         jobs_.push_back(std::move(j));
         filled_.notify_one();
     }
     bool take(Job& j) {
         std::unique_lock lock(mutex_);
-        filled_.wait(lock, [&] { return !jobs_.empty() || stopped_; });
+        filled_.wait(lock, [&] { return !jobs_.empty() || ended_; });
         if (jobs_.empty()) return false;
         j = std::move(jobs_.front());
         jobs_.pop_front();
-        room_.notify_one();
         return true;
     }
-    void stop() {
+    void end() {
         const std::scoped_lock lock(mutex_);
-        stopped_ = true;
-        filled_.notify_all(), room_.notify_all();
+        ended_ = true;
+        filled_.notify_all();
     }
 
 private:
     std::mutex mutex_;
-    std::condition_variable filled_, room_;
+    std::condition_variable filled_;
     std::deque<Job> jobs_;
-    bool stopped_ = false;
+    bool ended_ = false;
 };
 
 }  // namespace
 
 bool complete(const std::string& path, const std::string& version) {
-    FILE* f = open_file(done_mark(path, version), "rb");
-    if (!f) return false;
-    uint32_t made_by = 0;
-    const bool same = fread(&made_by, sizeof made_by, 1, f) == 1 && made_by == kVersion;
-    fclose(f);
-    return same;
+    const std::shared_ptr<Pictures> pictures = Pictures::open(path);
+    if (pictures && (pictures->finished(version) || (pictures->gave_up() && pictures->gave_up(Enlarger::chip())))) return true;
+    return !storage_has(path, kReserve + kWorthIt);
 }
 
-std::string make_figures(disc::Partition& disc, const std::string& path, const std::string& version, std::atomic<unsigned>& progress, const std::function<bool()>& cancel) {
+std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel) {
     const auto start = std::chrono::steady_clock::now();
     progress = 0;
     std::string error;
     const std::unique_ptr<Enlarger> enlarger = Enlarger::open(error);
-    if (enlarger && !enlarger->reads_bc7() && !enlarger->reads_astc()) error = "the graphics chip reads neither BC7 nor ASTC";
-    if (!error.empty()) {
-        mark_done(path, version);
-        return error;
+    const bool readable = enlarger && (enlarger->reads_bc7() || enlarger->reads_astc());
+    if (!readable && error.empty()) {
+        const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt);
+        if (pictures) pictures->give_up(Enlarger::chip());
+        return "this graphics chip can't do it";
     }
+    if (!enlarger) return error;
     const Packing packing = enlarger->reads_bc7() ? Packing::BC7 : Packing::ASTC;
-    const std::shared_ptr<Figures> figures = Figures::make(path, packing);
-    if (!figures) return "can't write " + path;
+    const std::shared_ptr<Pictures> pictures = Pictures::make(path, packing);
+    if (!pictures) return "can't write " + path;
 
     // the figures, the levels, then what lies alone: effects, maps, windows, icons
     std::vector<std::string> names = disc.names("a/", "-");
@@ -155,30 +179,39 @@ std::string make_figures(disc::Partition& disc, const std::string& path, const s
         uint32_t size;
         if (disc.find(name, at, size)) all += size;
     }
-    std::atomic<bool> failed = false;
+    std::atomic<bool> failed = false, full = false;
     std::mutex error_mutex;
     auto fail = [&](std::string why) {
         const std::scoped_lock lock(error_mutex);
         if (!failed) error = std::move(why);
         failed = true;
     };
+    auto stopped = [&] { return failed || full || cancel(); };
     Queue queue;
-    std::thread packer([&] {
-        for (Job j; queue.take(j);) {
-            if (failed) continue;
-            const std::vector<uint8_t> levels = finish(j, packing);
-            if (!levels.empty() && !figures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels)) fail("can't write " + path + ": the storage is full?");
-        }
-    });
+    Room room(limits.memory);
+    std::vector<std::thread> workers;
+    for (unsigned n = 0; n < std::max(limits.jobs, 1u); n++)
+        workers.emplace_back([&] {
+            for (Job j; queue.take(j);) {
+                const uint64_t bytes = j.bytes;
+                std::vector<uint8_t> levels;
+                if (!stopped()) levels = finish(j, packing);
+                if (!levels.empty() && !storage_has(path, kReserve)) full = true;
+                if (levels.empty() || stopped()) pictures->give_back(j.texture);
+                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels)) fail("can't write " + path);
+                j = {};
+                room.give(bytes);
+            }
+        });
     std::set<uint64_t> seen;
-    size_t made = 0;
+    size_t made = 0, left_out = 0;
     double texels = 0;
     for (const std::string& name : names) {
-        if (cancel() || failed) break;
+        if (stopped()) break;
         std::vector<uint8_t> file;
         if (!disc.file(name, file)) {
-            fail("can't read " + name);
-            break;
+            LOG("[redraw] can't read %s", name.c_str());
+            continue;
         }
         const size_t size = file.size();
         std::vector<art::Bytes> all_pictures;
@@ -186,22 +219,33 @@ std::string make_figures(disc::Partition& disc, const std::string& path, const s
             std::vector<uint8_t> packed = std::move(file);
             std::string why;
             if (!wii::unpack_lz(packed, file, why)) {
-                fail("can't unpack " + name + ": " + why);
-                break;
+                LOG("[redraw] can't unpack %s: %s", name.c_str(), why.c_str());
+                continue;
             }
             all_pictures = art::packed_pictures(art::Bytes(file));
         } else all_pictures.emplace_back(file);
         uint32_t count = 0, n = 0;
         for (const art::Bytes& tpl : all_pictures) count += art::pictures(tpl);
         for (const art::Bytes& tpl : all_pictures)
-            for (uint32_t i = 0; i < art::pictures(tpl) && !cancel() && !failed; i++, n++) {
+            for (uint32_t i = 0; i < art::pictures(tpl) && !stopped(); i++, n++) {
                 progress = unsigned(9999 * (read + size * n / count) / std::max<uint64_t>(all, 1));
                 art::Picture p;
-                if (!art::picture(tpl, i, p) || p.levels || !seen.insert(p.texture).second || figures->find(p.texture)) continue;
+                if (!art::picture(tpl, i, p) || p.levels || !seen.insert(p.texture).second || pictures->find(p.texture)) continue;
                 // those that are partly transparent are light and smoke, not drawings
                 if (std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; })) continue;
+                // one that the app died of, maybe, is drawn alone; if it does again, it is left out
+                const int deaths = pictures->deaths(p.texture);
+                if (deaths >= kDeaths) {
+                    left_out++;
+                    continue;
+                }
                 const int beside = p.repeat_s ? kRepeated : 0, above = p.repeat_t ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, {}, nullptr};
+                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, {}, nullptr, 0};
+                j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel);
+                if (!pictures->begin(j.texture)) {
+                    fail("can't write " + path);
+                    break;
+                }
                 if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
                 j.clean = cleaned(j.drawing);
                 j.large = enlarger->run(j.clean, j.drawing);
@@ -214,13 +258,14 @@ std::string make_figures(disc::Partition& disc, const std::string& path, const s
             }
         read += size;
     }
-    queue.stop();
-    packer.join();
-    LOG("[redraw] %zu drawings with %.1f million texels in %.1f s, %zu there now%s", made, texels / 1e6, std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
-        figures->count(), cancel() ? ", cancelled" : "");
+    queue.end();
+    for (std::thread& w : workers) w.join();
+    LOG("[redraw] %zu pictures with %.1f million texels in %.1f s, %zu there now, %zu left out as the app closed%s", made, texels / 1e6,
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), pictures->count(), left_out, full ? ", the storage is nearly full" : cancel() ? ", stopped" : "");
     if (failed) return error;
-    if (cancel()) return "cancelled";
-    if (!mark_done(path, version)) return "can't write " + path;
+    if (full) return "";
+    if (cancel()) return "stopped";
+    if (!pictures->finish(version)) return "can't write " + path;
     progress = 10000;
     return "";
 }

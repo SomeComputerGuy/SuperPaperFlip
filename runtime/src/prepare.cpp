@@ -7,17 +7,16 @@
 
 #include "disc/partition.h"
 #include "recomp/build_code.h"
+#include "recomp/compile.h"
 #include "recomp/loader.h"
-#include "redraw/make_figures.h"
+#include "redraw/make_pictures.h"
 #include "runtime.h"
 
 namespace preparing {
 namespace {
 
-std::atomic<unsigned> g_figures = 0;
-std::atomic<bool> g_code_ready = false;
-
-bool code_ready(const game::Game& game) { return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(game.source(), config::code_dir)); }
+std::atomic<unsigned> g_pictures = 0;
+std::atomic<bool> g_draws = false;
 
 std::string make_code(const game::Game& game) {
     const std::string key = recomp::code_cache_key(game.source(), config::code_dir);
@@ -30,35 +29,29 @@ std::string make_code(const game::Game& game) {
 
 }  // namespace
 
-bool ready(const game::Game& game) { return code_ready(game) && redraw::complete(config::figures_file(), game.version()); }
+bool ready(const game::Game& game) { return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(game.source(), config::code_dir)); }
+bool complete(const game::Game& game) { return ready(game) && redraw::complete(config::pictures_file(), game.version()); }
 
 std::string run(const game::Game& game) {
-    g_code_ready = code_ready(game);
-    g_figures = 0;
-    std::atomic<bool> stop = false;  // as the code failed
-    std::thread figures([&] {
-        if (!redraw::complete(config::figures_file(), game.version())) {
-            const std::string error = redraw::make_figures(*game.disc(), config::figures_file(), game.version(), g_figures, [&] { return stop || recomp::g_compile_cancel; });
-            if (!error.empty()) LOG("[setup] the figures' drawings: %s", error.c_str());
+    g_draws = false;
+    g_pictures = 0;
+    if (!ready(game))
+        if (const std::string error = make_code(game); !error.empty()) {
+            LOG("[setup] %s", error.c_str());
+            return recomp::g_compile_cancel ? "cancelled" : error;
         }
-        g_figures = 10000;
-    });
-    std::string error;
-    if (!g_code_ready) {
-        error = make_code(game);
-        g_code_ready = error.empty();
-        stop = !error.empty();
+    g_draws = true;
+    if (!redraw::complete(config::pictures_file(), game.version())) {
+        // some of the memory that is free, as much of it is the system's to use
+        const redraw::Limits limits{std::clamp<uint64_t>(recomp::available_memory_bytes() / 4, 160 << 20, 800 << 20), std::clamp(std::thread::hardware_concurrency(), 2u, 9u) - 1};
+        const std::string error = redraw::make_pictures(*game.disc(), config::pictures_file(), game.version(), limits, g_pictures, [] { return recomp::g_compile_cancel.load(); });
+        if (!error.empty()) LOG("[setup] the pictures: %s", error.c_str());
     }
-    figures.join();
-    if (error.empty() && recomp::g_compile_cancel) error = "cancelled";
-    if (!error.empty()) LOG("[setup] %s", error.c_str());
-    return error;
+    return "";
 }
 
-unsigned done() {
-    const unsigned code = g_code_ready ? 10000 : recomp::g_compile_total ? recomp::g_compile_progress.load() : 0;
-    return std::min(code, g_figures.load());
-}
+bool draws() { return g_draws; }
+unsigned done() { return g_draws ? g_pictures.load() : recomp::g_compile_total ? recomp::g_compile_progress.load() : 0; }
 
 void cancel() { recomp::g_compile_cancel = true; }
 void allow() { recomp::g_compile_cancel = false; }

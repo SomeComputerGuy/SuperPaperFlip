@@ -24,13 +24,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Prepares the game's code in a process of its own: the pages and their music go on, and the process that plays the game
+ * Prepares the game's code, then redraws its pictures, in a process of its own: the pages and their music go on, and the process that plays the game
  * never held the compiler's memory. The app may be closed meanwhile; the next one finds the work by {@link Job} again.
  */
 public final class PrepareService extends Service {
     private static final int START = 1, ASK = 2, STOP = 3;  // from the app
     private static final int STATE = 4, END = 5;            // the answers
-    private static final String GAME = "game", IMAGE = "image", INFO = "info", APART = "apart", SINCE = "since", PID = "pid", ERROR = "error";
+    private static final String GAME = "game", IMAGE = "image", INFO = "info", APART = "apart", SINCE = "since", PID = "pid", ERROR = "error", DRAWS = "draws";
 
     // ---- the app's side
 
@@ -40,6 +40,7 @@ public final class PrepareService extends Service {
         private static volatile Job running;
         private static volatile int done;      // of 10000
         private static volatile int pid = -1;  // of the last one
+        private static volatile boolean draws;
 
         private final Context context;
         private final Bundle what;
@@ -67,6 +68,7 @@ public final class PrepareService extends Service {
         static String run(Context c, Bundle what) throws Exception {
             Job j = new Job(c, what);
             done = 0;
+            draws = false;
             running = j;
             try {
                 if (!c.bindService(new Intent(c, PrepareService.class), j, BIND_AUTO_CREATE | BIND_IMPORTANT)) j.end.complete("the process does not start");
@@ -85,6 +87,9 @@ public final class PrepareService extends Service {
             if (j != null) j.send(ASK, null);
             return done;
         }
+
+        /** It is at the pictures: the game could start. */
+        static boolean draws() { return draws; }
 
         static void stop() {
             Job j = running;
@@ -114,6 +119,7 @@ public final class PrepareService extends Service {
             if (m.what == STATE) {
                 done = m.arg1;
                 pid = b.getInt(PID);
+                draws = b.getBoolean(DRAWS);
                 WorkService.Work.goesOn(b.getLong(SINCE), m.arg2 != 0);
             } else if (m.what == END) end.complete(b.getString(ERROR));
             return true;
@@ -198,6 +204,7 @@ public final class PrepareService extends Service {
         Bundle b = new Bundle();
         b.putLong(SINCE, since);
         b.putInt(PID, Process.myPid());
+        b.putBoolean(DRAWS, draws());
         send(app, STATE, done(), stopping ? 1 : 0, b, null);
         return true;
     }
@@ -249,10 +256,11 @@ public final class PrepareService extends Service {
     }
 
     private int done() { return works && loaded ? Native.prepared() : 0; }
+    private boolean draws() { return works && loaded && Native.drawsPictures(); }
 
     private void update() {
         if (!works) return;
-        if (done() > before) awake.acquire(AWAKE_MS);
+        if (done() != before) awake.acquire(AWAKE_MS);
         before = done();
         if (noted) WorkService.update(this, notification());
         handler.postDelayed(update, EVERY_MS);
@@ -261,7 +269,7 @@ public final class PrepareService extends Service {
     private Notification notification() {
         if (!works) return WorkService.opening(this);
         int done = done();
-        return WorkService.notification(this, R.string.work_compiling, WorkService.detail(this, done, (SystemClock.elapsedRealtime() - since) / 1000), done);
+        return WorkService.notification(this, draws() ? R.string.work_pictures : R.string.work_compiling, WorkService.detail(this, done, (SystemClock.elapsedRealtime() - since) / 1000), done);
     }
 
     @Override

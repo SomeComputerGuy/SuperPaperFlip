@@ -1,0 +1,102 @@
+// The game's pictures (of its pictures, levels, windows), redrawn kTimes as large on this device from the player's disc and kept in
+// one file.
+#pragma once
+#include <condition_variable>
+#include <cstdint>
+#include <cstdio>
+#include <deque>
+#include <filesystem>
+#include <future>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "packed.h"
+#include "pixels.h"
+
+namespace redraw {
+
+constexpr uint32_t kVersion = 3;  // another one when they are drawn in another way
+constexpr uint32_t kLevels = 3;  // of each drawing; the last one is as large as the original
+
+// The file: a head, then one record after the other, a picture or a note about the work. It only grows, so what was made before the
+// app was closed stays.
+class Pictures {
+public:
+    struct Entry {
+        uint64_t at;  // in the file
+        uint32_t size;  // there
+        uint32_t w, h;  // of the original
+    };
+    ~Pictures();
+    // To read them; null: there is no file, or another version of the app made it.
+    static std::shared_ptr<Pictures> open(const std::string& path);
+    // To add to them; makes the file. Those of another packing go; nullopt: any will do. null: that fails.
+    static std::shared_ptr<Pictures> make(const std::string& path, std::optional<Packing> packing);
+
+    static void remove(const std::string& path);
+
+    Packing packing() const { return packing_; }
+    // by gx::TextureName::texture; null: there is none
+    const Entry* find(uint64_t texture) const;
+    size_t count() const { return entries_.size(); }
+    std::vector<uint8_t> read(const Entry& e) const;  // empty: that fails
+
+    bool add(uint64_t texture, uint32_t w, uint32_t h, const std::vector<uint8_t>& levels);
+    // A picture is begun before it is drawn. If it is neither added nor given back, the app died meanwhile, maybe of it.
+    bool begin(uint64_t texture);
+    bool give_back(uint64_t texture);
+    int deaths(uint64_t texture) const;
+    // all that can be redrawn of this version of the game is; the versions share the file, as most of theirs are the same
+    bool finish(const std::string& version);
+    bool finished(const std::string& version) const;
+    // this graphics chip with this driver can't do it
+    bool give_up(const std::string& chip);
+    bool gave_up(const std::string& chip) const;
+    bool gave_up() const { return !unable_.empty(); }
+
+private:
+    enum class Record : uint32_t;
+    bool take_over(uint64_t size);
+    bool write(Record kind, uint64_t name, uint32_t w = 0, uint32_t h = 0, const std::vector<uint8_t>& stored = {});
+    void note(Record kind, uint64_t name);
+    mutable std::mutex mutex_;
+    FILE* file_ = nullptr;
+    uint64_t end_ = 0;
+    Packing packing_{};
+    std::map<uint64_t, Entry> entries_;
+    std::map<uint64_t, int> begun_;
+    std::set<uint64_t> finished_, unable_;
+};
+
+// Reads drawings one after the other in a thread of its own.
+class Reader {
+public:
+    explicit Reader(std::shared_ptr<const Pictures> pictures);
+    ~Reader();  // those that wait are not read any more
+    std::future<std::vector<uint8_t>> read(const Pictures::Entry& e);
+
+private:
+    void work();
+    struct Order {
+        Pictures::Entry entry;
+        std::promise<std::vector<uint8_t>> done;
+    };
+    std::shared_ptr<const Pictures> pictures_;
+    std::mutex mutex_;
+    std::condition_variable filled_;
+    std::deque<Order> orders_;
+    bool ends_ = false;
+    std::thread thread_;
+};
+
+// a path in UTF-8, on Windows, too
+std::filesystem::path path_of(const std::string& path);
+FILE* open_file(const std::string& path, const char* how);
+
+}  // namespace redraw
