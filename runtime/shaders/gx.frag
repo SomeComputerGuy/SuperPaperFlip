@@ -423,9 +423,10 @@ void main() {
     if (!colored(result)) discard;
 #endif
 
+    const float k24 = 1.0 / 16777216.0;
     float steps = draw.frozen_depth.w;
     int farthest = steps < 0.0 ? 16777215 : 0;
-    int depth = clamp(int(floor(gl_FragCoord.z * steps + 0.5)) + farthest, 0, 16777215);
+    int depth = clamp(int(roundEven(gl_FragCoord.z * steps)) + farthest, 0, 16777215);
 #ifdef WRITES_DEPTH
     if (frozen()) depth = int(clamp(dot(vec3(gl_FragCoord.xy, 1.0), draw.frozen_depth.xyz), 0.0, 16777215.0));
     if (depth_texture() >> 2 != 0u) {
@@ -435,7 +436,9 @@ void main() {
         if (depth_texture() >> 2 == 1u) z += depth;
         depth = z & 0xFFFFFF;
     }
-    gl_FragDepth = float(depth - farthest) / steps;
+    precise float written = float(abs(depth - farthest)) * k24;
+    if (steps < 0.0) written += written * k24;  // the nearest float to n / (2^24 - 1); a division may be a few steps off
+    gl_FragDepth = written;
 #endif
 
     if (fog_mode() != 0u) {

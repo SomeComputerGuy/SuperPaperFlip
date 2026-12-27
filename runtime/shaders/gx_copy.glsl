@@ -28,7 +28,8 @@ vec3 widened(vec3 v, int r, int g, int b) { return vec3(widened(v.r, r), widened
 vec4 pixel(ivec2 at) {
     vec4 p = texelFetch(picture, at, 0);
     if (option(kDepth)) {  // see DepthPicture in gx_pipelines.h
-        int d = option(kDepthTurned) ? 16777215 - int(floor(p.r * 16777215.0 + 0.5)) : int(floor(p.r * 16777216.0 + 0.5));
+        // not by adding a half: from 2^23 on a float has none
+        int d = option(kDepthTurned) ? 16777215 - int(roundEven(p.r * 16777215.0)) : int(roundEven(p.r * 16777216.0));
         d = clamp(d, 0, 16777215);
         return vec4(d >> 16, d >> 8 & 255, d & 255, 255);
     }
