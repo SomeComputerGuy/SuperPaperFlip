@@ -39,7 +39,7 @@ input::Controls g_controls;
 std::atomic<bool> g_drawn{false};  // there was a picture
 std::atomic<float> g_started{0};
 std::atomic<int> g_lines{0};
-std::atomic<bool> g_saving{false};
+std::atomic<bool> g_saving{false}, g_redrawn{true};
 
 std::mutex g_mutex;
 std::condition_variable g_changed;
@@ -65,6 +65,7 @@ gfx::GxRenderer::Options size_of_picture() {
     double w = 0, h = 0;
     gfx::GxRenderer::Options o;
     o.shaders = g_options.shaders;
+    o.redrawn = g_redrawn;
     const int lines = g_lines;
     if (g_options.width) {
         o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight);
@@ -215,6 +216,7 @@ void point(bool down, float x, float y) {
 }
 
 void set_lines(int lines) { g_lines = lines; }
+void set_redrawn(bool on) { g_redrawn = on; }
 
 bool saving() { return g_saving; }
 

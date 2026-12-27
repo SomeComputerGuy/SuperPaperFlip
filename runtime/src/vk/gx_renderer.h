@@ -23,6 +23,7 @@ public:
         bool join_layers = true;         // draws layers with the same place as one, see gx/same_layers.h; for tests
         bool skip_empty = true;          // draws large layers only where they show something; for tests
         bool copy_filter = false;        // a copy mixes each row with its neighbours, as on the console
+        bool redrawn = true;             // the redrawn pictures and shapes, where there are any; letters are always sharp
         bool six_bits = false;           // for tests: colours of 6 bits with dithering, where nothing is blended
         // where in a pixel the chip looks at a triangle; Dolphin's software renderer does so elsewhere (0.495)
         float sample_place = 7.0f / 12.0f;
@@ -106,7 +107,10 @@ private:
     void take_sharp();
     bool take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to);  // false: there is none
     // the larger picture that a draw sees with this filter, if there is one
-    static const Sharp* sharp_of(const Texture& t, uint32_t mode0) { return t.sharp && t.sharp->view && mode0 >> 4 & 1 ? t.sharp : nullptr; }
+    const Sharp* sharp_of(const Texture& t, uint32_t mode0) const {
+        const Sharp* s = t.sharp;
+        return s && s->view && mode0 >> 4 & 1 && (options_.redrawn || s->format == VK_FORMAT_R8_UNORM) ? s : nullptr;
+    }
     uint32_t sharp_steps(const gx::TextureSet& textures, uint32_t slot) const;
     void resize(const Options& options);
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);

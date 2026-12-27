@@ -151,6 +151,10 @@
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_low_latency_audio">音のおくれを減らす</string>
     <string name="opt_low_latency_audio_hint">音のズレを減らしますが、機種によってはノイズが出ることがあります。再起動後に有効になります。</string>
+    <string name="opt_mods">Mod</string>
+    <string name="opt_group_mods">ゲームの調整</string>
+    <string name="opt_redrawn">描き直した画像</string>
+    <string name="opt_redrawn_hint">オフにするとディスクの元の画像を表示します。描き直した画像は残ります。</string>
     <string name="opt_group_text">文字とメニュー</string>
     <string name="opt_language">言語</string>
     <string name="opt_language_hint">アプリの言語です。ディスクに入っていればゲームにも使います。再起動後に有効になります。</string>

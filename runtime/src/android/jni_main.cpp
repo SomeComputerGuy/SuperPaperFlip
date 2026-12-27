@@ -304,6 +304,7 @@ JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); 
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     const std::string n = jstr(env, name);
     if (n == "lines") live::set_lines(value);
+    else if (n == "redrawn") live::set_redrawn(value != 0);
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);

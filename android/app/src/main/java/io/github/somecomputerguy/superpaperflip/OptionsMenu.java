@@ -66,7 +66,7 @@ final class OptionsMenu extends Dialog {
         }
     }
 
-    private final Tab[] tabs = {new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game)};
+    private final Tab[] tabs = {new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game), new Tab(R.string.opt_mods, this::mods)};
 
     private static final Random SIDES = new Random();
     private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
@@ -762,6 +762,11 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, a.prefs.getBoolean("detailed_log", false), on -> set("detailed_log", on));
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);
+    }
+
+    private void mods() {
+        group(R.string.opt_group_mods);
+        toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, a.prefs.getBoolean("redrawn", true), on -> set("redrawn", on));
     }
 
     private void set(String key, boolean on) {

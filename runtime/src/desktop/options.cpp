@@ -6,6 +6,7 @@
 #include <map>
 
 #include "../audio_out.h"
+#include "../live.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "../vk/vk_window.h"
@@ -35,6 +36,7 @@ void apply(const std::string& name) {
     if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0));
+    else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
 }
 
@@ -67,7 +69,7 @@ void set(const std::string& name, const std::string& value) {
 void set(const std::string& name, int value) { set(name, std::to_string(value)); }
 
 void apply_all() {
-    for (const char* name : {"vsync", "tv_aspect", "audio_boost_db", "detailed_log"})
+    for (const char* name : {"vsync", "tv_aspect", "audio_boost_db", "redrawn", "detailed_log"})
         if (g_values.contains(name)) apply(name);
 }
 

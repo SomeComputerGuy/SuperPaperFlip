@@ -151,6 +151,10 @@
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_low_latency_audio">Áudio de baixa latência</string>
     <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>
+    <string name="opt_mods">Mods</string>
+    <string name="opt_group_mods">Alterações ao jogo</string>
+    <string name="opt_redrawn">Imagens redesenhadas</string>
+    <string name="opt_redrawn_hint">Desligado mostra as imagens como estão no disco. As redesenhadas são mantidas.</string>
     <string name="opt_group_text">Texto e menu</string>
     <string name="opt_language">Idioma</string>
     <string name="opt_language_hint">Para a aplicação e, se o teu disco o tiver, também para o jogo; aplica-se após reiniciar</string>

@@ -154,6 +154,10 @@
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_low_latency_audio">Low-latency audio</string>
     <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Applies after a restart.</string>
+    <string name="opt_mods">Mods</string>
+    <string name="opt_group_mods">Game changes</string>
+    <string name="opt_redrawn">Redrawn pictures</string>
+    <string name="opt_redrawn_hint">Off shows the pictures as they are on the disc. The redrawn ones are kept.</string>
     <string name="opt_group_text">Text and menu</string>
     <string name="opt_language">Language</string>
     <string name="opt_language_hint">For the app, and for the game if your disc has it; applies after a restart</string>

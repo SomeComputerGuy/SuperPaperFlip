@@ -151,6 +151,10 @@
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>
     <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt nach einem Neustart.</string>
+    <string name="opt_mods">Mods</string>
+    <string name="opt_group_mods">Spieländerungen</string>
+    <string name="opt_redrawn">Neu gezeichnete Bilder</string>
+    <string name="opt_redrawn_hint">Aus zeigt die Bilder, wie sie auf der Disc sind. Die neu gezeichneten bleiben erhalten.</string>
     <string name="opt_group_text">Text und Menü</string>
     <string name="opt_language">Sprache</string>
     <string name="opt_language_hint">Für die App und, wenn deine Disc sie hat, auch für das Spiel; gilt nach einem Neustart</string>

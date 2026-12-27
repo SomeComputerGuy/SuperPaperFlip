@@ -151,6 +151,10 @@
     <string name="opt_audio_boost_db">+%1$d дБ</string>
     <string name="opt_low_latency_audio">Звук с малой задержкой</string>
     <string name="opt_low_latency_audio_hint">Уменьшает задержку звука, но на некоторых устройствах может трещать. Вступает в силу после перезапуска.</string>
+    <string name="opt_mods">Моды</string>
+    <string name="opt_group_mods">Изменения игры</string>
+    <string name="opt_redrawn">Перерисованные изображения</string>
+    <string name="opt_redrawn_hint">Выкл.: изображения как на диске. Перерисованные сохраняются.</string>
     <string name="opt_group_text">Текст и меню</string>
     <string name="opt_language">Язык</string>
     <string name="opt_language_hint">Для приложения, а также для игры, если язык есть на диске; применяется после перезапуска</string>

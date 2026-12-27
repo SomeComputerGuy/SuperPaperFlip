@@ -151,6 +151,10 @@
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_low_latency_audio">Audio a bassa latenza</string>
     <string name="opt_low_latency_audio_hint">Riduce il ritardo del suono, ma su alcuni dispositivi può crepitare. Ha effetto dopo un riavvio.</string>
+    <string name="opt_mods">Mod</string>
+    <string name="opt_group_mods">Modifiche al gioco</string>
+    <string name="opt_redrawn">Immagini ridisegnate</string>
+    <string name="opt_redrawn_hint">Se disattivato, le immagini appaiono come sul disco. Quelle ridisegnate restano.</string>
     <string name="opt_group_text">Testo e menu</string>
     <string name="opt_language">Lingua</string>
     <string name="opt_language_hint">Per l\'app e, se il tuo disco la contiene, per il gioco; vale dopo un riavvio</string>
