@@ -188,16 +188,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             else open(Uri.parse(game));
             return;
         }
-        if (!ready) {
-            runCompile();
-            return;
-        }
-        // the last run ended unexpectedly: offer its log before the game starts (a game that closes
+        // the last run ended unexpectedly: offer its log before its code is prepared again or the game starts (a game that closes
         // again right after loading leaves no time to share it later)
         if (!crashOffered) {
             crashOffered = true;
             boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
             if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart)) return;
+        }
+        if (!ready) {
+            runCompile();
+            return;
         }
         play();
     }

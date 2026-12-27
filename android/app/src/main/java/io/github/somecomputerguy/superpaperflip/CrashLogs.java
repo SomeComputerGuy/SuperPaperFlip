@@ -173,11 +173,12 @@ final class CrashLogs {
             long newest = seen;
             for (android.app.ApplicationExitInfo x : exits) {
                 newest = Math.max(newest, x.getTimestamp());
-                if (x.getTimestamp() > seen && !isRestarter(x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
+                if (x.getTimestamp() > seen && isGame(a, x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
             }
             if (newest > seen) prefs.edit().putLong("exit_seen_ms", newest).apply();
+            if (e != null && restarted(e, exits)) return false;
             inFront = ExitVerdict.endedInFront(marked, e == null ? 0 : e.getReason(), e == null ? 0 : e.getImportance());
-            if (!inFront && (e == null || !unexpected(a, e) || restarted(e, exits))) return false;
+            if (!inFront && (e == null || !unexpected(a, e))) return false;
             if (e == null) {
                 List<File> logs = list(a, prefs);
                 if (logs.isEmpty() || logs.get(0).lastModified() <= prefs.getLong("crash_seen_ms", 0)) writeExitLog(a, prefs, null);
@@ -202,11 +203,14 @@ final class CrashLogs {
     private static List<android.app.ApplicationExitInfo> exits(Activity a) {
         try {
             android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am != null) return am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 5);
+            if (am != null) return am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 0);
         } catch (RuntimeException ignored) {
         }
         return new ArrayList<>();
     }
+
+    // not RestartActivity's process, and not PrepareService's
+    private static boolean isGame(Activity a, android.app.ApplicationExitInfo x) { return a.getApplicationInfo().processName.equals(x.getProcessName()); }
 
     // RestartActivity's own process (it ends itself once the game is launched again)
     private static boolean isRestarter(android.app.ApplicationExitInfo x) {
