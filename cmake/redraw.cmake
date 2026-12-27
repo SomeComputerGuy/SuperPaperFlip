@@ -93,7 +93,7 @@ set(REDRAW_LICENSES
 
 # makes the drawings of one file, to look at them and measure the time (not part of the app): --target redraw_figures
 add_executable(redraw_figures EXCLUDE_FROM_ALL runtime/tools/redraw_figures.cpp ${REDRAW_SOURCES} runtime/src/art/picture.cpp runtime/src/gx/texture_decode.cpp
-               runtime/src/disc/partition.cpp runtime/src/recomp/wii_program.cpp runtime/src/core.cpp runtime/src/platform.cpp runtime/src/crash_info.cpp)
+               runtime/src/disc/partition.cpp runtime/src/disc/crypto.cpp runtime/src/sha256.cpp runtime/src/recomp/program.cpp runtime/src/recomp/wii_program.cpp runtime/src/core.cpp runtime/src/platform.cpp runtime/src/crash_info.cpp)
 target_include_directories(redraw_figures PRIVATE runtime/include runtime/src ${stb_truetype_SOURCE_DIR})
 target_compile_options(redraw_figures PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(redraw_figures PRIVATE redraw_parts zstd_dec ${CMAKE_DL_LIBS})
