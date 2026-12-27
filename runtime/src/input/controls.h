@@ -64,6 +64,7 @@ private:
     bool touched_ = false, touch_seen_ = true;
     bool pointer_on_ = false;
     float x_ = 0, y_ = 0;                      // the pointer
+    uint64_t pointer_until_ = 0;               // the right stick keeps it for so long
     std::unique_ptr<Motion> motion_;
     uint64_t time_ = 0;
 };

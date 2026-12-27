@@ -79,7 +79,16 @@ void controls() {
     Remote r = step();
     check(r.pointing && r.x > 0.4f && r.x < 0.7f && r.y == 0, "the right stick moves the pointer");
     pad.rx = 0, c.pad(pad);
-    check(!step().pointing, "the pointer is gone when nobody uses it");
+    const float there = step().x;
+    pad.buttons = kEast, c.pad(pad);
+    for (int i = 0; i < 59; i++) r = step();
+    check(r.pointing && r.x == there && r.y == 0 && r.buttons == kTwo, "the pointer stays where it is while the thumb goes to a button");
+    pad.buttons = 0, c.pad(pad);
+    for (int i = 0; i < 60; i++) r = step();
+    check(!r.pointing, "the pointer is gone when nobody uses it");
+    pad.rx = 1, c.pad(pad), step(), pad.rx = 0, pad.lx = 1, c.pad(pad);
+    check(!step().pointing, "walking on ends pointing");
+    pad = {}, c.pad(pad);
     c.touch(true, 0.25f, -0.5f), c.touch(false, 0, 0);
     r = step();
     check(r.pointing && r.x == 0.25f && r.y == -0.5f && !step().pointing, "a touch points once");

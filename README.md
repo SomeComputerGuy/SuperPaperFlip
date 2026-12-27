@@ -180,7 +180,7 @@ This is the current button layout. It is new, has not been tried with a real con
 | R | A | Flip between 2D and 3D |
 | ZL or ZR | Shake | Shake |
 | L | | Pointer on or off |
-| Right stick | Point | Move the pointer |
+| Right stick | Point | Move the pointer; it stays for 2 seconds |
 | + | + | The game's menu |
 | − | − | Show the controls |
 

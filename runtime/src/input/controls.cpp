@@ -15,6 +15,7 @@ constexpr float kStickIsPressed = 0.5f;    // each direction alone, so that a st
 constexpr float kStickMoves = 0.15f;
 constexpr float kPointerSpeed = 2.0f;      // of the right stick: once across the picture in a second
 constexpr float kPointerTurn = 1 / 20.0f;  // turning by 20 degrees: half the picture
+constexpr uint64_t kPointerStays = uint64_t(2 * kTicksPerSecond);  // after the right stick is let go, so that its thumb can press a button
 constexpr float kMostTilt = 0.8f;          // of the left stick, about 45 degrees
 constexpr float kShakeStarts = 1.2f, kShakeEnds = 0.5f;  // g, beside gravity
 
@@ -57,7 +58,7 @@ void Controls::keys(uint32_t buttons, bool shake) {
 
 void Controls::touch(bool down, float x, float y) {
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (down) x_ = std::clamp(x, -1.0f, 1.0f), y_ = std::clamp(y, -1.0f, 1.0f), touch_seen_ = false;
+    if (down) x_ = std::clamp(x, -1.0f, 1.0f), y_ = std::clamp(y, -1.0f, 1.0f), touch_seen_ = false, pointer_until_ = 0;
     touched_ = down;
 }
 
@@ -97,7 +98,9 @@ Remote Controls::read(uint64_t time) {
 
     // The game takes pointing for an action, so it is only told while the player does it.
     const float dx = stick(pad_.rx), dy = stick(pad_.ry);
-    r.pointing = touched_ || !touch_seen_ || pointer_on_ || dx != 0 || dy != 0;
+    if (dx != 0 || dy != 0) pointer_until_ = time + kPointerStays;
+    else if (r.buttons & (kLeft | kRight | kUp | kDown)) pointer_until_ = 0;  // walking on
+    r.pointing = touched_ || !touch_seen_ || pointer_on_ || time < pointer_until_;
     if (!touched_ && touch_seen_) {
         x_ += dx * seconds * kPointerSpeed, y_ += dy * seconds * kPointerSpeed;
         if (pointer_on_) x_ += motion_->x, y_ += motion_->y;
