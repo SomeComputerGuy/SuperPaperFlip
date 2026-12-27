@@ -7,6 +7,7 @@ import android.view.MotionEvent;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** The controllers: their buttons go to the game as InputMapper says, and their sticks. */
 final class Pads {
@@ -18,6 +19,7 @@ final class Pads {
         final Map<Integer, Integer> keys = new HashMap<>();  // the buttons held and what they do; a change of `map` does not let go of them
         int axes;            // the same button may come as a key, as an axis or as both
         float lx, ly, rx, ry;
+        boolean plusKey, plusAxis;  // the button for "+" is held, in the game or in a menu
     }
 
     private final Map<Integer, Pad> pads = new HashMap<>();
@@ -50,9 +52,14 @@ final class Pads {
     }
 
     private final SharedPreferences prefs;
+    private final Consumer<Boolean> plus;
     private int last = NOBODY;  // the controller used last
 
-    Pads(SharedPreferences prefs) { this.prefs = prefs; }
+    /** `plus` hears when the button for "+" is pressed (true) and let go of; the game does not */
+    Pads(SharedPreferences prefs, Consumer<Boolean> plus) {
+        this.prefs = prefs;
+        this.plus = plus;
+    }
 
     /** Easy buttons: "+" opens the options, "−" is "+". */
     static boolean easy(SharedPreferences p) { return p.getBoolean("easy_buttons", true); }
@@ -83,12 +90,21 @@ final class Pads {
     /** they were changed */
     void changed() { for (Pad p : pads.values()) p.map = null; }
 
-    /** what the button of this event does (InputMapper), -1: nothing or it is no controller */
-    int function(KeyEvent e) { return isPad(e.getDevice()) ? pad(e.getDeviceId()).map.function(e.getKeyCode()) : -1; }
-
     private int bits(Pad p, int code) {
         final int f = p.map.function(code);
-        return !easy(prefs) ? p.map.bits(f) : f == InputMapper.MINUS ? p.map.bits(InputMapper.PLUS) : f == InputMapper.PLUS ? 0 : p.map.bits(f);
+        return f == InputMapper.PLUS ? 0 : p.map.bits(easy(prefs) && f == InputMapper.MINUS ? InputMapper.PLUS : f);
+    }
+
+    private void plusHeld(Pad p, boolean key, boolean axis) {
+        final boolean before = p.plusKey || p.plusAxis, now = key || axis;
+        p.plusKey = key;
+        p.plusAxis = axis;
+        if (now != before) plus.accept(now);
+    }
+
+    private static boolean plusAxis(Pad p, MotionEvent e) {
+        for (int code : InputMapper.analogButtons(e)) if (p.map.function(code) == InputMapper.PLUS) return true;
+        return false;
     }
 
     /** true if it was a controller's button */
@@ -99,6 +115,7 @@ final class Pads {
         if (e.getAction() == KeyEvent.ACTION_UP) p.keys.remove(code);
         else if (e.getRepeatCount() == 0) p.keys.put(code, bits(p, code));
         send();
+        if (p.map.function(code) == InputMapper.PLUS && e.getRepeatCount() == 0) plusHeld(p, e.getAction() == KeyEvent.ACTION_DOWN, p.plusAxis);
         return true;
     }
 
@@ -128,7 +145,15 @@ final class Pads {
         p.axes = 0;
         for (int code : InputMapper.analogButtons(e)) p.axes |= bits(p, code);
         send();
+        plusHeld(p, p.plusKey, plusAxis(p, e));
         return true;
+    }
+
+    /** It was moved in a menu: a trigger that is still held when the menu closes was not pressed in the game. */
+    void movedInMenu(MotionEvent e) {
+        if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return;
+        final Pad p = pad(e.getDeviceId());
+        p.plusAxis = plusAxis(p, e);
     }
 
     void gone(int device) {
@@ -137,7 +162,11 @@ final class Pads {
 
     /** nothing is held any more: the app does not hear of it while it is behind others */
     void release() {
-        pads.clear();
+        pads.replaceAll((device, p) -> {
+            final Pad now = new Pad();
+            now.plusAxis = p.plusAxis;
+            return now;
+        });
         send();
     }
 

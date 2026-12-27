@@ -171,6 +171,7 @@ final class GameDialog extends Dialog {
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
         if (!Pads.isPad(e.getDevice())) return super.dispatchGenericMotionEvent(e);
+        if (MainActivity.instance != null) MainActivity.instance.pads().movedInMenu(e);
         if (capture == null) {
             if (e.getAction() == android.view.MotionEvent.ACTION_MOVE) rightStick(e);
             return super.dispatchGenericMotionEvent(e);

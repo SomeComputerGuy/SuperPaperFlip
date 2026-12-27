@@ -377,6 +377,12 @@ final class OptionsMenu extends Dialog {
         return closing || e.getDownTime() <= unanswered || super.dispatchTouchEvent(e);
     }
 
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        a.pads().movedInMenu(e);
+        return super.dispatchGenericMotionEvent(e);
+    }
+
     private long unanswered = -1;
 
     private boolean late(long pressed, long since) {

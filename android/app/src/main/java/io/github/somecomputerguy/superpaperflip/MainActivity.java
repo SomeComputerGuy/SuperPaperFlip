@@ -103,7 +103,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
-        pads = new Pads(prefs);
+        pads = new Pads(prefs, this::plusButton);
         getWindow().setDecorFitsSystemWindows(false);
         load();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
@@ -1083,29 +1083,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             backDown = first || down && backDown;
             return true;
         }
-        if (pads.function(e) == InputMapper.PLUS) {
-            touch.show(false);
-            if (!Pads.easy(prefs)) plusButton(first, up);
-            else if (first) openOptions();
-            return true;
-        }
         if (!pads.key(e)) return false;
         touch.show(false);
         return true;
     }
 
-    // without easy buttons: a tap is the game's "+", holding it opens the options
+    // with easy buttons it opens the options; without them a tap is the game's "+", holding it opens the options
     private boolean plusDown;
     private final Runnable plusHeld = () -> {
         plusDown = false;
         openOptions();
     };
 
-    private void plusButton(boolean down, boolean up) {
-        if (down) {
+    private void plusButton(boolean down) {
+        touch.show(false);
+        if (down && Pads.easy(prefs)) openOptions();
+        else if (down) {
             plusDown = true;
             handler.postDelayed(plusHeld, HOLD_MS);
-        } else if (up && plusDown) {
+        } else if (plusDown) {
             plusDown = false;
             handler.removeCallbacks(plusHeld);
             pads.tap(InputMapper.PLUS, handler);
