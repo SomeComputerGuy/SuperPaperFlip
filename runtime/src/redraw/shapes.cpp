@@ -311,23 +311,9 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     std::ranges::sort(order, {}, [&](int c) { return texels[size_t(c)] ? deep[size_t(c)] / texels[size_t(c)] : 0; });
     std::vector<int> place(colors.size());
     for (size_t n = 0; n < order.size(); n++) place[size_t(order[n])] = int(n);
-    // but not farther than around its own places: the edges of two shapes that lie on each other never cover each other quite, and the
-    // lower one, a white light for example, would show as a thin line there
-    constexpr int kBelow = 2;
-    std::vector<uint32_t> around(cleaned.size());  // the colours near each texel
-    for (int y = 0; y < high; y++)
-        for (int x = 0; x < wide; x++) around[size_t(y / kFiner) * w + x / kFiner] |= 1u << of[size_t(y) * wide + x];
-    for (int far = 0; far < kBelow; far++) {
-        const std::vector<uint32_t> before = around;
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                for (int v = std::max(y - 1, 0); v <= std::min(y + 1, h - 1); v++)
-                    for (int u = std::max(x - 1, 0); u <= std::min(x + 1, w - 1); u++) around[size_t(y) * w + x] |= before[size_t(v) * w + u];
-    }
     auto paint = [&](std::vector<Color>& to, const std::vector<uint8_t>& cover, int color) {
         for (size_t i = 0; i < cover.size(); i++)
-            if (cover[i] && around[i / wide / kFiner * w + i % wide / kFiner] >> color & 1)
-                for (int k = 0; k < 3; k++) to[i][k] += (colors[size_t(color)][k] - to[i][k]) * float(cover[i]) / 255;
+            for (int k = 0; k < 3 && cover[i]; k++) to[i][k] += (colors[size_t(color)][k] - to[i][k]) * float(cover[i]) / 255;
     };
     const Trace trace = [&](int n, const std::function<bool(int, int)>& part) {
         return outline(w, h, kFiner, [&](int x, int y) { return place[size_t(of[size_t(y) * wide + x])] >= n && part(x / kFiner, y / kFiner); });
