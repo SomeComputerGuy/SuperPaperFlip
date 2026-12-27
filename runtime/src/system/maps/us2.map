@@ -10,7 +10,7 @@ RunQueueHint data 8056D58C
 RunQueueBits data 8056D590
 memcpy func 80004000
 msgMain func 8002F3A0
-selectWindow_Main func 800343AC
+msgReadTags func 80030AB8
 select_disp func 8003D134
 itemHandlePickupEffect func 80077630
 itemBlkGiveContainingItem func 8007CE48

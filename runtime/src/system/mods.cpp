@@ -69,16 +69,15 @@ void write_page(Cpu* c) {
 // nothing. That is so in most questions of the game, also where the answers are Yes and No, in the words of its languages:
 constexpr std::string_view kYesNo[] = {"Yes\nNo", "Oui\nNon", "Ja\nNein", "S\xEC\nNo", "S\xED\nNo", "\x82\xCD\x81\x40\x82\xA2\n\x82\xA2\x82\xA2\x82\xA6",
                                         "\xEC\x98\x88\n\xEC\x95\x84\xEB\x8B\x88\xEC\x9A\x94"};
-// Button 1 was pressed: r0 and r5 are CANCEL, the window's text is 64 KB before r4.
+// The game reads a question: r0 is CANCEL. The text after the ">" is in r15, in the Korean game at r1 + 0x70.
 void no_button(Cpu* c) {
     if (!on(one_is_no) || c->r[0] != 0xFFFFFFFF) return;
-    const uint32_t text = ld32(c->r[4] - 0x10000);
-    if (text < 0x80000000 || text >= 0x94000000 - 64) return;  // no memory of the game
-    std::string_view answers((const char*)ppc_ptr(text), 64);
-    answers = answers.substr(0, answers.find('\0'));
-    const size_t end = answers.find(">\n");
-    if (!answers.starts_with("<select ") || end == answers.npos) return;
-    if (std::ranges::find(kYesNo, answers.substr(end + 2)) != std::end(kYesNo)) c->r[0] = c->r[5] = 1;
+    for (const uint32_t text : {c->r[15], ld32(c->r[1] + 0x70)}) {
+        if (text < 0x80000000 || text >= 0x94000000 - 64) continue;  // no memory of the game
+        std::string_view answers((const char*)ppc_ptr(text), 64);
+        answers = answers.substr(0, answers.find('\0'));
+        if (answers.starts_with('\n') && std::ranges::find(kYesNo, answers.substr(1)) != std::end(kYesNo)) c->r[0] = 1;
+    }
 }
 
 // ---- cheats
@@ -156,7 +155,7 @@ const std::vector<Place> kPlaces = {
     {"seq_logoMain", 0x1E8, 0x41820014, kAll, button_pressed}, {"seq_logoMain", 0x1F0, 0x38030001, kAll, next_screen},
     {"seq_loadMain", 0x8C, 0x48000001, kCall, new_game}, {"seq_loadMain", 0xF4, 0x48000001, kCall, new_game},
     {"msgMain", 0x1C4, 0x5460077B, kAll, write_page}, {"msgMain", 0x3C0, 0x5460077B, kAll, write_page},
-    {"selectWindow_Main", 0x200, 0x2C00FFFF, kAll, no_button},
+    {"msgReadTags", 0xE5C, 0x9803F242, kAll, no_button, 0x11C8},
     {"pouchAddHp", 0, 0x3CA00000, kUpper, add_hp}, {"marioCheckIfCanTakeDamage", 0x164, 0x4E800020, kAll, can_be_hurt, 0x184},
     {"pouchMain", 0, 0x9421FFE0, kAll, every_step}, {"pouchMain", 0x18, 0x2C030000, kAll, flip_card}, {"pouchMain", 0x60, 0x2C030000, kAll, flip_card},
     {"npcTakeDamage", 0xBFC, 0x901804F0, kAll, enemy_hp},

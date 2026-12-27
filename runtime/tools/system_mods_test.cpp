@@ -36,18 +36,19 @@ void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& si
     run("msgMain", 0x3C0);
     check(good && c.r[3] == 0x80, "a page is written at once where the text allows it");
 
-    constexpr uint32_t kWindow = 0x80606000, kText = 0x80607000;
-    st32(kWindow, kText);
-    const auto one = [&](const char* text, uint32_t cancel) {
+    constexpr uint32_t kStack = 0x80606000, kText = 0x80607000;
+    c.r[1] = kStack;
+    const auto one = [&](const char* text, uint32_t cancel, bool korean = false) {
         strcpy((char*)ppc_ptr(kText), text);
-        c.r[0] = c.r[5] = cancel, c.r[4] = kWindow + 0x10000;
-        run("selectWindow_Main", 0x200);
-        return c.r[0] == c.r[5] ? (int)c.r[0] : 99;
+        c.r[0] = cancel, c.r[15] = korean ? 0 : kText;
+        st32(kStack + 0x70, korean ? kText : 0);
+        run("msgReadTags", 0xE5C);
+        return (int)c.r[0];
     };
-    check(one("<select 0 -1 150 40>\nYes\nNo", -1u) == -1, "button 1 does what the game says");
+    check(one("\nYes\nNo", -1u) == -1, "button 1 does what the game says");
     mods::set_option("one_is_no", 1);
-    check(one("<select 1 -1 150 40>\nYes\nNo", -1u) == 1 && one("<select 0 -1 150 40>\nJa\nNein", -1u) == 1, "button 1 answers No");
-    check(one("<select 0 -1 150 40>\nTrue\nFalse", -1u) == -1 && one("<select 0 -1 150 40>\nYes\nNo\nMaybe", -1u) == -1 && one("<select 0 3 0 40>\nYes\nNo", 3) == 3, "but only to Yes and No");
+    check(one("\nYes\nNo", -1u) == 1 && one("\nJa\nNein", -1u) == 1 && one("\nYes\nNo", -1u, true) == 1, "button 1 answers No");
+    check(one("\nTrue\nFalse", -1u) == -1 && one("\nYes\nNo\nMaybe", -1u) == -1 && one("\nYes\nNo", 3) == 3, "but only to Yes and No");
 }
 
 void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
