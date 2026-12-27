@@ -113,11 +113,13 @@ private:
     uint64_t all_, taken_ = 0;
 };
 
-// From the thread that feeds the graphics chip to those that do the rest.
+// From the thread that feeds the graphics chip to those that do the rest. It is short: what waits in it is lost when the app is closed.
 class Queue {
 public:
+    explicit Queue(size_t most) : most_(most) {}
     void put(Job j) {
-        const std::scoped_lock lock(mutex_);
+        std::unique_lock lock(mutex_);
+        taken_.wait(lock, [&] { return jobs_.size() < most_; });
         jobs_.push_back(std::move(j));
         filled_.notify_one();
     }
@@ -127,6 +129,7 @@ public:
         if (jobs_.empty()) return false;
         j = std::move(jobs_.front());
         jobs_.pop_front();
+        taken_.notify_one();
         return true;
     }
     void end() {
@@ -137,7 +140,8 @@ public:
 
 private:
     std::mutex mutex_;
-    std::condition_variable filled_;
+    std::condition_variable filled_, taken_;
+    const size_t most_;
     std::deque<Job> jobs_;
     bool ended_ = false;
 };
@@ -183,7 +187,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         failed = true;
     };
     auto stopped = [&] { return failed || full || cancel(); };
-    Queue queue;
+    Queue queue(2 * std::max(limits.jobs, 1u));
     Room room(limits.memory);
     std::vector<std::thread> workers;
     for (unsigned n = 0; n < std::max(limits.jobs, 1u); n++)
@@ -242,6 +246,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 const int beside = p.repeat_s ? kRepeated : 0, above = p.repeat_t ? kRepeated : 0;
                 Job j{p.texture, with_sides(p, beside, above), beside, above, {}, {}, nullptr, 0};
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel);
+                if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
                     fail("can't write their file");
                     break;
@@ -251,8 +256,8 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 j.clean = cleaned(j.drawing);
                 j.large = enlarger->run(j.clean, j.drawing);
                 if (j.large.empty()) {
-                    pictures->give_back(j.texture);
-                    if (!made) pictures->failed(Enlarger::chip());
+                    // The chip can't do it at all, or not this one, which is then left out like one that the app died of.
+                    if (!made && !pictures->count()) pictures->give_back(j.texture), pictures->failed(Enlarger::chip());
                     fail("the graphics chip failed");
                     break;
                 }

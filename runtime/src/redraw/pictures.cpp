@@ -99,8 +99,8 @@ std::shared_ptr<Pictures> Pictures::make(const std::string& path, std::optional<
     const uint64_t size = std::filesystem::file_size(path_of(path), none);
     std::shared_ptr<Pictures> f(new Pictures);
     if (!none && (f->file_ = open_file(path, "r+b")) && f->take_over(size) && (!packing || f->packing_ == *packing)) {
-        std::filesystem::resize_file(path_of(path), f->end_, none);  // the rest is half a record
-        if (!none) return f;
+        if (f->end_ < size) std::filesystem::resize_file(path_of(path), f->end_, none);  // the rest is half a record
+        return none ? nullptr : f;
     }
     f.reset(new Pictures);
     f->packing_ = packing.value_or(Packing::BC7);
@@ -125,7 +125,7 @@ std::vector<uint8_t> Pictures::read(const Entry& e) const {
     std::vector<uint8_t> stored(e.size), out(packed_bytes(e.w * kTimes, e.h * kTimes, kLevels));
     {
         const std::scoped_lock lock(mutex_);
-        if (fseeko(file_, (long long)e.at, SEEK_SET) || fread(stored.data(), stored.size(), 1, file_) != 1) return {};
+        if (!stored.empty() && (fseeko(file_, (long long)e.at, SEEK_SET) || fread(stored.data(), stored.size(), 1, file_) != 1)) return {};
     }
     if (!with_empty(stored, packing_, out)) return {};
     return out;
