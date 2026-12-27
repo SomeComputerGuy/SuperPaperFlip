@@ -144,6 +144,7 @@ public final class PrepareService extends Service {
 
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (end.isDone()) return;  // it died, and the system started it anew before run() let it go
             try {
                 binder.linkToDeath(gone::countDown, 0);
             } catch (RemoteException e) {
@@ -157,6 +158,9 @@ public final class PrepareService extends Service {
 
         @Override
         public void onServiceDisconnected(ComponentName name) { end.complete("its process ended"); }
+
+        @Override
+        public void onBindingDied(ComponentName name) { end.complete("its process ended"); }
     }
 
     private static void send(Messenger to, int message, int first, int second, Bundle data, Messenger answers) {
@@ -185,6 +189,14 @@ public final class PrepareService extends Service {
     private PowerManager.WakeLock awake;  // the display may go off; as long as the work gets on
     private int before;
     private volatile boolean loaded, stopping;
+
+    private static int there;  // services in this process: a new one may come while the last one goes
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        there++;
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -306,6 +318,7 @@ public final class PrepareService extends Service {
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
-        handler.post(() -> System.exit(0));  // its memory is the game's now
+        there--;
+        handler.post(() -> { if (there == 0) System.exit(0); });  // its memory is the game's now
     }
 }
