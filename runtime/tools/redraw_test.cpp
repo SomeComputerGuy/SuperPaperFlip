@@ -494,7 +494,7 @@ void drawn_rules() {
     for (uint32_t& t : ghost.texels) t = (t >> 24) * 3 / 4 << 24;
     const Drawing cut = ghost;
     round_off(ghost);
-    check(ghost.texels != cut.texels, "a cut disc that one can see through has its bow, too");
+    check(ghost.texels != cut.texels && std::ranges::none_of(ghost.texels, [](uint32_t t) { return t >> 24 > 255 * 3 / 4; }), "a cut disc that one can see through has its bow, too, and no solid edge");
 
     // boxes whose blocks have a mixture of the colours around it
     auto boxes = [](const std::function<uint32_t(int, int)>& color, int x, int y) {

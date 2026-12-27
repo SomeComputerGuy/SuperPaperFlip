@@ -227,7 +227,7 @@ void round_off(Drawing& d) {
                 for (int i = std::max(0, int(one.middle - one.length / 2)); i <= std::min(n - 1, int(one.middle + one.length / 2 + 1)); i++) {
                     const float away = 2 * (float(i) - one.middle) / one.length;
                     uint32_t& t = at(i, 0);
-                    t = (t & 0xFFFFFF) | uint32_t(255 * high * std::max(0.0f, 1 - away * away) + 0.5f) << 24;
+                    t = (t & 0xFFFFFF) | uint32_t(float(inside) * high * std::max(0.0f, 1 - away * away) + 0.5f) << 24;
                 }
             }
             from = to;
