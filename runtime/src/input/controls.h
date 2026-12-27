@@ -33,6 +33,7 @@ struct Mapping {
 struct Pad {
     uint32_t buttons = 0;           // PadButton
     float lx = 0, ly = 0, rx = 0, ry = 0;  // sticks, -1 to 1, to the right and down
+    bool one_stick = false;                // the one whose button turns the pointer on has no right stick
 };
 
 class Controls {
@@ -42,7 +43,7 @@ public:
     void set_mapping(const Mapping& mapping);
 
     void pad(const Pad& state);                   // when something changes
-    void keys(uint32_t buttons, bool shake);      // the Remote's buttons that keys or buttons on the screen hold down
+    void keys(uint32_t buttons, bool shake, bool point = false);  // the Remote's buttons that keys or buttons on the screen hold down
     void touch(bool down, float x, float y);      // finger or mouse, as Remote::x and y
     // The controller's sensors: turning in degrees a second and acceleration in g, to the right, up and towards the
     // player; lying flat it feels 0, 1, 0. `seconds` since the report before
@@ -58,11 +59,12 @@ private:
     Mapping mapping_;
     Pad pad_;
     uint32_t keys_ = 0;
-    bool key_shake_ = false;
+    bool key_shake_ = false, key_point_ = false;
     uint32_t pressed_ = 0, keys_pressed_ = 0;  // since the last read
     bool key_shaken_ = false;
     bool touched_ = false, touch_seen_ = true;
-    bool pointer_on_ = false;
+    void turn_pointer(bool steered);           // off if it is there, whatever brought it
+    bool pointer_on_ = false, steered_ = false;  // the directions move it, as there is nothing else for it
     float x_ = 0, y_ = 0;                      // the pointer
     uint64_t pointer_until_ = 0;               // the right stick keeps it for so long
     std::unique_ptr<Motion> motion_;

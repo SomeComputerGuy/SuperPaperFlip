@@ -63,8 +63,8 @@ void controls() {
     check(step().buttons == kTwo && !step().buttons, "a press that is shorter than a step counts once");
     const auto held = [&](uint32_t buttons) { pad.buttons = buttons, c.pad(pad); const Remote r = step(); pad.buttons = 0, c.pad(pad), step(); return r; };
     check(held(kEast).buttons == kTwo && held(kSouth).buttons == kOne, "the right button is \"yes\", the lower one \"no\"");
-    check(held(kSouth | kEast).buttons == (kOne | kTwo) && held(kNorth).buttons == (kOne | kTwo), "a Pixl is held while jumping, the quick menu has its button");
-    check(held(kWest).buttons == kA && held(kShoulderRight).buttons == kA, "the left button turns, and the right shoulder too");
+    check(held(kSouth | kEast).buttons == (kOne | kTwo) && held(kWest).buttons == (kOne | kTwo), "a Pixl is held while jumping, the quick menu has its button");
+    check(held(kNorth).buttons == kA && held(kShoulderRight).buttons == kA, "the upper button turns, and the right shoulder too");
     check(held(kShoulderRight).buttons == kA && held(kTriggerRight).shake && held(kTriggerLeft).shake, "the shoulders turn and shake");
     pad.lx = 1, pad.ly = -0.3f, c.pad(pad);
     check(step().buttons == kRight, "the left stick walks");
@@ -93,6 +93,17 @@ void controls() {
     const auto press_left = [&] { pad.buttons = kShoulderLeft, c.pad(pad), pad.buttons = 0, c.pad(pad); };
     press_left(), pad.rx = 1, c.pad(pad), step(), pad.rx = 0, c.pad(pad), press_left();
     check(!step().pointing, "the button turns the pointer off at once, after the stick, too");
+    pad = {}, pad.one_stick = true, press_left(), pad.buttons = kPadRight, c.pad(pad);
+    for (int i = 0; i < 15; i++) r = step();
+    check(r.pointing && r.x > 0.4f && !(r.buttons & kRight), "without a right stick the directions move the pointer");
+    pad.buttons = 0, press_left(), pad.buttons = kPadRight, c.pad(pad), r = step();
+    check(!r.pointing && r.buttons == kRight, "and the player again when it is off");
+    pad = {}, c.pad(pad), c.keys(0, false, true), c.keys(kUp, false, true), step(), r = step();
+    check(r.pointing && !r.buttons, "a key does the same");
+    c.keys(0, false), c.keys(0, false, true), c.keys(0, false);
+    check(!step().pointing, "and turns it off");
+    pad.rx = 1, c.pad(pad), step(), pad.rx = 0, c.pad(pad), press_left();
+    check(!step().pointing, "one press takes away the pointer that the stick brought");
     c.touch(true, 0.25f, -0.5f), c.touch(false, 0, 0);
     r = step();
     check(r.pointing && r.x == 0.25f && r.y == -0.5f && !step().pointing, "a touch points once");

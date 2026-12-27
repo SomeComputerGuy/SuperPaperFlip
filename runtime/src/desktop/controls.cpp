@@ -45,7 +45,11 @@ void send_pads() {
         if (std::abs(v) > std::abs(to)) to = v;
     };
     for (SDL_Gamepad* p : g_pads) {
-        for (const auto& b : kButtons) if (SDL_GetGamepadButton(p, b.sdl)) pad.buttons |= b.button;
+        const bool one_stick = !SDL_GamepadHasAxis(p, SDL_GAMEPAD_AXIS_RIGHTX);
+        for (const auto& b : kButtons) {
+            if (!SDL_GetGamepadButton(p, b.sdl) || (b.button == input::kShoulderLeft && !one_stick)) continue;
+            pad.buttons |= b.button, pad.one_stick |= one_stick;
+        }
         if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown) pad.buttons |= input::kTriggerLeft;
         if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerDown) pad.buttons |= input::kTriggerRight;
         further(pad.lx, p, SDL_GAMEPAD_AXIS_LEFTX), further(pad.ly, p, SDL_GAMEPAD_AXIS_LEFTY), further(pad.rx, p, SDL_GAMEPAD_AXIS_RIGHTX), further(pad.ry, p, SDL_GAMEPAD_AXIS_RIGHTY);
@@ -61,12 +65,12 @@ void remove(SDL_JoystickID id) {
 
 void send_keys() {
     uint32_t buttons = 0;
-    bool shake = false;
+    bool shake = false, point = false;
     const bool* down = SDL_GetKeyboardState(nullptr);
     const bool alt = SDL_GetModState() & SDL_KMOD_ALT;  // with Enter: the whole screen
     for (const auto& k : input::kKeyLayout)
-        if (down[k.key] && !(alt && k.key == SDL_SCANCODE_RETURN)) buttons |= k.action.buttons, shake |= k.action.shake;
-    live::controls().keys(buttons, shake);
+        if (down[k.key] && !(alt && k.key == SDL_SCANCODE_RETURN)) buttons |= k.action.buttons, shake |= k.action.shake, point |= k.action.point;
+    live::controls().keys(buttons, shake, point);
 }
 
 void sense(const SDL_GamepadSensorEvent& e) {

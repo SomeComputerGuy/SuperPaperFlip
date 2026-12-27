@@ -16,6 +16,7 @@ final class Pads {
 
     private static final class Pad {
         InputMapper map;
+        boolean oneStick;
         final Map<Integer, Integer> keys = new HashMap<>();  // the buttons held and what they do; a change of `map` does not let go of them
         int axes;            // the same button may come as a key, as an axis or as both
         float lx, ly, rx, ry;
@@ -51,7 +52,7 @@ final class Pads {
         final int code = e.getKeyCode();
         if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
         final InputDevice d = e.getDevice();
-        final boolean unknown = isPad(d) && !InputMapper.nintendo(d) && !InputMapper.letters(d) && !prefs.contains("pad_map@" + d.getDescriptor());
+        final boolean unknown = isPad(d) && !InputMapper.nintendo(d) && !InputMapper.letters(d) && !prefs.contains(InputMapper.SETTING + "@" + d.getDescriptor());
         final boolean select = unknown || code == menuSelect(d);
         if (!select && !back) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
@@ -70,7 +71,11 @@ final class Pads {
 
     private Pad pad(int device) {
         final Pad p = pads.computeIfAbsent(device, k -> new Pad());
-        if (p.map == null) p.map = new InputMapper(prefs, InputDevice.getDevice(device));
+        if (p.map == null) {
+            final InputDevice d = InputDevice.getDevice(device);
+            p.map = new InputMapper(prefs, d);
+            p.oneStick = d != null && !InputMapper.rightStick(d);
+        }
         return p;
     }
 
@@ -177,15 +182,18 @@ final class Pads {
     private void send() {
         int buttons = pressed;
         float lx = 0, ly = 0, rx = 0, ry = 0;
+        boolean oneStick = false;
         for (Pad p : pads.values()) {
-            buttons |= p.axes;
-            for (int bits : p.keys.values()) buttons |= bits;
+            int held = p.axes;
+            for (int bits : p.keys.values()) held |= bits;
+            buttons |= held;
+            oneStick |= p.oneStick && (held & InputMapper.bits(InputMapper.POINTER)) != 0;
             lx = further(lx, p.lx);
             ly = further(ly, p.ly);
             rx = further(rx, p.rx);
             ry = further(ry, p.ry);
         }
-        Native.setPad(buttons, lx, ly, rx, ry);
+        Native.setPad(buttons, lx, ly, rx, ry, oneStick);
     }
 
     private static float further(float a, float b) { return Math.abs(b) > Math.abs(a) ? b : a; }

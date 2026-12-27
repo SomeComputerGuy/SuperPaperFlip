@@ -42,18 +42,24 @@ void Controls::set_mapping(const Mapping& mapping) {
     mapping_ = mapping;
 }
 
+void Controls::turn_pointer(bool steered) {
+    pointer_on_ = !pointer_on_ && time_ >= pointer_until_;
+    pointer_until_ = 0, steered_ = steered;
+}
+
 void Controls::pad(const Pad& state) {
     const std::lock_guard<std::mutex> lock(mutex_);
     const uint32_t fresh = state.buttons & ~pad_.buttons;
     pressed_ |= fresh;
-    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) pointer_on_ = !pointer_on_, pointer_until_ = 0;
+    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) turn_pointer(state.one_stick && !motion_->there);
     pad_ = state;
 }
 
-void Controls::keys(uint32_t buttons, bool shake) {
+void Controls::keys(uint32_t buttons, bool shake, bool point) {
     const std::lock_guard<std::mutex> lock(mutex_);
     keys_pressed_ |= buttons & ~keys_, key_shaken_ |= shake;
-    keys_ = buttons, key_shake_ = shake;
+    if (point && !key_point_) turn_pointer(true);
+    keys_ = buttons, key_shake_ = shake, key_point_ = point;
 }
 
 void Controls::touch(bool down, float x, float y) {
@@ -97,7 +103,12 @@ Remote Controls::read(uint64_t time) {
     if ((r.buttons & (kUp | kDown)) == (kUp | kDown)) r.buttons &= ~(kUp | kDown);
 
     // The game takes pointing for an action, so it is only told while the player does it.
-    const float dx = stick(pad_.rx), dy = stick(pad_.ry);
+    float dx = stick(pad_.rx), dy = stick(pad_.ry);
+    if (pointer_on_ && steered_) {
+        if (dx == 0) dx = r.buttons & kLeft ? -1.0f : r.buttons & kRight ? 1.0f : 0.0f;
+        if (dy == 0) dy = r.buttons & kUp ? -1.0f : r.buttons & kDown ? 1.0f : 0.0f;
+        r.buttons &= ~(kLeft | kRight | kUp | kDown);
+    }
     if (dx != 0 || dy != 0) pointer_until_ = time + kPointerStays;
     else if (r.buttons & (kLeft | kRight | kUp | kDown)) pointer_until_ = 0;  // walking on
     r.pointing = touched_ || !touch_seen_ || pointer_on_ || time < pointer_until_;

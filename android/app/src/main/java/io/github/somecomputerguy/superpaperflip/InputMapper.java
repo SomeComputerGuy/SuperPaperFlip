@@ -14,17 +14,19 @@ import java.util.List;
 final class InputMapper {
     static final int JUMP = 0, PIXL = 1, FLIP_TOO = 2, QUICK = 3, FLIP = 4, SHAKE = 5, SHAKE_TOO = 6, POINTER = 7, MINUS = 8, PLUS = 9, MINUS_TOO = 10,
             UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, FUNCTIONS = 15;
-    private static final int[] DEFAULT = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y,
-            KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_SELECT,
+    private static final int[] DEFAULT = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X,
+            KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_SELECT,
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT};
     // the four on the right, where the key codes say what is printed on them instead of where they are
-    private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y};
+    private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X};
     // the bits of input::PadButton that do it (runtime/src/input/layout.h)
-    private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 3, 1 << 2, 1 << 10, 1 << 11, 1 << 8, 1 << 13, 1 << 12, 1 << 13, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
+    private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 2, 1 << 3, 1 << 10, 1 << 11, 1 << 8, 1 << 13, 1 << 12, 1 << 13, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
+
+    static final String SETTING = "buttons";
 
     final int[] map = new int[FUNCTIONS];
-    private final boolean letters, nintendo, sony;
+    private final boolean letters, nintendo, sony, rightStick;
     private final String key;  // of the setting
 
     /** `d`: the controller, or null */
@@ -32,8 +34,9 @@ final class InputMapper {
         letters = letters(d);
         nintendo = nintendo(d);
         sony = sony(d);
-        key = d == null ? "pad_map" : "pad_map@" + d.getDescriptor();
-        load(p.getString(key, d == null || letters ? "" : p.getString("pad_map", "")));
+        rightStick = d != null && rightStick(d);
+        key = d == null ? SETTING : SETTING + "@" + d.getDescriptor();
+        load(p.getString(key, d == null || letters ? "" : p.getString(SETTING, "")));
     }
 
     // The buttons of the AYN Thor and Odin say what is printed on them, not where they are: A is on the right.
@@ -41,6 +44,11 @@ final class InputMapper {
 
     // Android names the buttons of Nintendo's controllers by their place, so that the A on the right is its BUTTON_B.
     static boolean nintendo(InputDevice d) { return d != null && d.getVendorId() == 0x057E; }
+
+    static boolean rightStick(InputDevice d) {
+        return (d.getMotionRange(MotionEvent.AXIS_Z) != null && d.getMotionRange(MotionEvent.AXIS_RZ) != null)
+                || (d.getMotionRange(MotionEvent.AXIS_RX) != null && d.getMotionRange(MotionEvent.AXIS_RY) != null);
+    }
 
     private static boolean sony(InputDevice d) {
         if (d == null) return false;
@@ -51,6 +59,7 @@ final class InputMapper {
     private void preset() {
         System.arraycopy(DEFAULT, 0, map, 0, FUNCTIONS);
         if (letters) System.arraycopy(LETTERS, 0, map, 0, LETTERS.length);
+        if (rightStick) map[POINTER] = 0;  // the stick points
     }
 
     private void load(String s) {

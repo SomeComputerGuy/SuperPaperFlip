@@ -176,10 +176,10 @@ This is the current button layout. It is new, has not been tried with a real con
 | Left stick or D-pad | D-pad | Move |
 | A | 2 | Jump, "yes" |
 | B | 1 | Use your Pixl, "no" |
-| X | 1 and 2 together | Quick menu |
-| Y or R | A | Flip between 2D and 3D |
+| X or R | A | Flip between 2D and 3D |
+| Y | 1 and 2 together | Quick menu |
 | ZL or ZR | Shake | Shake |
-| L | | Pointer on or off |
+| L | Point | Only without a right stick: pointer on or off, the D-pad moves it |
 | Right stick | Point | Move the pointer; it stays for 2 seconds |
 | + | + | The game's menu |
 | − | − | Show the controls |
@@ -192,10 +192,9 @@ On Android, holding **+** opens the options. Every button can be changed there.
 | --- | --- | --- |
 | 2 | B | Circle |
 | 1 | A | Cross |
-| 1 and 2 together | Y | Triangle |
-| A | X or RB | Square or R1 |
+| 1 and 2 together | X | Square |
+| A | Y or RB | Triangle or R1 |
 | Shake | LT or RT | L2 or R2 |
-| Pointer on or off | LB | L1 |
 | + and − | Start and Select | Start and Select |
 
 </details>
@@ -212,6 +211,7 @@ On Android, holding **+** opens the options. Every button can be changed there.
 | F or I | A |
 | U | B |
 | R | Shake |
+| Q | Pointer on or off, the D-pad keys move it |
 | Enter | + (the game's menu) |
 | Backspace | − (shows the controls) |
 | F11 or Alt+Enter | Full screen |

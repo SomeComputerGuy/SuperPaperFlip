@@ -338,7 +338,7 @@ JNI_FN(jstring, reportInfo)(JNIEnv* env, jclass) {
 
 // ---- what the player does; the tables of input/layout.h say what it means
 
-JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry) { live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry}); }
+JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jboolean oneStick) { live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry, oneStick != 0}); }
 JNI_FN(void, setTouchButtons)(JNIEnv*, jclass, jint held) {
     input::Action all;
     for (size_t i = 0; i < std::size(input::kTouchLayout); i++)
