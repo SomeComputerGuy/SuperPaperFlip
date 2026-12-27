@@ -1028,6 +1028,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             MenuMusic.play(menusOpen > 0);
         }
         setupMusicGoesOn();
+        WorkService.Work.showAgain(getApplicationContext());
     }
 
     @Override

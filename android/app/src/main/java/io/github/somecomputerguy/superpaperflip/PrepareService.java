@@ -1,7 +1,6 @@
 package io.github.somecomputerguy.superpaperflip;
 
 import android.app.Notification;
-import android.app.NotificationManager;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Context;
@@ -94,6 +93,17 @@ public final class PrepareService extends Service {
 
         static int pid() { return pid; }
 
+        /** The game's code is to be prepared, but the service does not know it yet. */
+        static boolean begins() {
+            Job j = running;
+            return WorkService.Work.running() == WorkService.Work.COMPILE && (j == null || j.service == null);
+        }
+
+        static void showAgain() {
+            Job j = running;
+            if (j != null && j.service != null) WorkService.Work.show(j.context, PrepareService.class);
+        }
+
         private void send(int message, Bundle data) {
             Messenger to = service;
             if (to != null) PrepareService.send(to, message, 0, 0, data, answers);
@@ -119,11 +129,7 @@ public final class PrepareService extends Service {
             service = new Messenger(binder);
             send(START, what);
             if (WorkService.Work.stopping()) send(STOP, null);
-            try {
-                context.startForegroundService(new Intent(context, PrepareService.class));
-            } catch (RuntimeException e) {  // not allowed from the background: it works while the app is there
-                Log.w("superpaperflip", "work notification", e);
-            }
+            WorkService.Work.show(context, PrepareService.class);
         }
 
         @Override
@@ -150,19 +156,35 @@ public final class PrepareService extends Service {
     private final Runnable update = this::update;
     private Messenger app;
     private boolean works, noted;  // noted: with a notification
+    private boolean bound;         // the app is there; without work the service waits for it
+    private int started;           // the last start
     private long since;
     private PowerManager.WakeLock awake;  // the display may go off; as long as the work gets on
     private int before;
     private volatile boolean loaded, stopping;
 
     @Override
-    public IBinder onBind(Intent intent) { return messenger.getBinder(); }
+    public IBinder onBind(Intent intent) {
+        bound = true;
+        return messenger.getBinder();
+    }
+
+    @Override
+    public void onRebind(Intent intent) { bound = true; }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        bound = false;
+        if (!works) leave();
+        return true;
+    }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        WorkService.show(this, WorkService.PREPARE_ID, notification());
+        started = startId;
+        WorkService.show(this, notification());
         noted = true;
-        if (!works) leave();
+        if (!works && !bound) leave();
         return START_NOT_STICKY;
     }
 
@@ -222,7 +244,8 @@ public final class PrepareService extends Service {
 
     private void leave() {
         stopForeground(STOP_FOREGROUND_REMOVE);
-        stopSelf();
+        noted = false;
+        stopSelf(started);  // not if another start is on its way: that one has to be answered in the foreground
     }
 
     private int done() { return works && loaded ? Native.prepared() : 0; }
@@ -231,11 +254,12 @@ public final class PrepareService extends Service {
         if (!works) return;
         if (done() > before) awake.acquire(AWAKE_MS);
         before = done();
-        if (noted) getSystemService(NotificationManager.class).notify(WorkService.PREPARE_ID, notification());
+        if (noted) WorkService.update(this, notification());
         handler.postDelayed(update, EVERY_MS);
     }
 
     private Notification notification() {
+        if (!works) return WorkService.opening(this);
         int done = done();
         return WorkService.notification(this, R.string.work_compiling, WorkService.detail(this, done, (SystemClock.elapsedRealtime() - since) / 1000), done);
     }
