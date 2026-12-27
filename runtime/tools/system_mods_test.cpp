@@ -59,11 +59,11 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     run("pouchMain", 0);
     check(ld32(kPouch + 0x1C) == 999 && ld32(kPouch + 0x688) == 9999, "coins and tokens are full");
     check(r("mobj_blk", 0x444, 3, 1) == 10 && r("npcHandleHitXp", 0x98, 31, 100) == 500 && r("npcHandleHitXp", 0x98, 31, -100) == (uint32_t)-100, "coins and points are multiplied");
-    check(!r("evt_shop_howzit_select_item", 0x1B8, 5, 30) && !r("select_disp", 0x850, 5, 30), "shops are free");
+    check(!r("evt_shop_howzit_select_item", 0x1B8, 5, 30) && !r("evt_choco_machine_get_bar", 0x110, 5, 50) && !r("select_disp", 0x850, 5, 30), "shops are free");
     c.f[31].ps0 = 2;
     run("marioSpeedFactor", 0x98);
     check(c.f[31].ps0 == 3, "the player is faster");
-    check(r("marioStatusApplyStatuses", 0, 3, 0x3F) == 0x20, "bad effects stay away");
+    check(r("marioStatusApplyStatuses", 0, 3, 0x3F) == 0x20 && !r("marioStatusApplyStatuses", 0, 3, 0x10000), "bad effects stay away");
     run("hudMain", 0x468);
     check(c.cr[2] == 1, "the clock of the Pit stands still");
 

@@ -35,6 +35,7 @@ __assert2 func 80198620
 OSPanic func 8019A410
 npcTakeDamage func 801BF044
 npcHandleHitXp func 801C0B34
+evt_choco_machine_get_bar func 818167EC
 msgMain func 80251ABC
 DecrementerExceptionCallback func 80271980
 DCInvalidateRange func 80272410

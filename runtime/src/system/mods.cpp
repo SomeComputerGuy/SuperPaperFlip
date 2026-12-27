@@ -121,8 +121,8 @@ void jump_height(Cpu* c) {
     if (g_rise) c->f[0].ps0 = g_rise;
 }
 
-void new_status(Cpu* c) {  // poison, slow, no skills, no jump, reversed controls
-    if (cheat(status)) c->r[3] &= ~0x1Fu;
+void new_status(Cpu* c) {  // poison, slow, no skills, no jump, reversed controls; 0x10000: the last four at once
+    if (cheat(status)) c->r[3] &= ~0x1001Fu;
 }
 void clock_second(Cpu* c) {  // the branch for "not yet"
     if (cheat(clock)) c->cr[2] = 1;
@@ -149,7 +149,8 @@ const std::vector<Place> kPlaces = {
     {"evt_shop_howzit_select_item", 0x1B8, 0x7F83E378, kAll, price}, {"evt_shop_get_buy_price", 0x40, 0x48000001, kCall, price},
     {"evt_shop_get_card_bag", 0x134, 0x7EE3BB78, kAll, price}, {"evt_shop_select_card", 0x1A8, 0x48000001, kCall, price},
     {"evt_shop_get_map_info", 0xF8, 0x7F83E378, kAll, price}, {"evt_shop_flimm_select_item", 0xF8, 0x7F83E378, kAll, price},
-    {"evt_shop_select_item", 0xF8, 0x7F83E378, kAll, price}, {"select_disp", 0x850, 0x4CC63182, kAll, price, 0x85C},
+    {"evt_shop_select_item", 0xF8, 0x7F83E378, kAll, price}, {"evt_choco_machine_get_bar", 0x110, 0x48000001, kCall, price},
+    {"select_disp", 0x850, 0x4CC63182, kAll, price, 0x85C},
     {"marioSpeedFactor", 0x98, 0xFC20F890, kAll, speed_factor},
     {"marioJump", 0xA8, 0xC01F0CD8, kAll, jump_time}, {"marioJump", 0x1D4, 0xD01F0CE0, kAll, jump_height},
     {"marioStatusApplyStatuses", 0, 0x9421FFE0, kAll, new_status},
