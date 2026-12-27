@@ -65,11 +65,13 @@ gfx::GxRenderer::Options size_of_picture() {
     double w = 0, h = 0;
     gfx::GxRenderer::Options o;
     o.shaders = g_options.shaders;
+    const int lines = g_lines;
     if (g_options.width) {
         o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight);
+    } else if (lines == kHeight) {
+        o.scale_x = o.scale_y = 1;  // the console's own pictures
     } else if (gfx::picture_area(w, h)) {
         // unless the player chose another size, it fills the area without a second change of size
-        const int lines = g_lines;
         const double height = lines ? lines : std::min(w, h * kShape) / kShape, width = height * kShape;
         o.scale_x = (float)(std::round(width) / kWidth), o.scale_y = (float)(std::round(height) / kHeight);
     }
