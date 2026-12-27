@@ -167,8 +167,8 @@ void rules(const std::string& path) {
         check(one && one->smaller == 1 && p->read(*one) == more && !p->deaths(1), "one with fewer smaller levels does not count instead");
         p->add(1, 4, 4, levels, 0, 2);
         check(p->find(1)->smaller == 0, "but one by newer rules does");
-        Pictures::remove(other);
     }
+    Pictures::remove(path + "-levels");
     std::filesystem::remove(path + ".list");
     check(right(), "and so does the file");
     const uint64_t before = bytes(), dead = Pictures::open(path)->dead();
@@ -495,6 +495,11 @@ void drawn_rules() {
     const Drawing cut = ghost;
     round_off(ghost);
     check(ghost.texels != cut.texels && std::ranges::none_of(ghost.texels, [](uint32_t t) { return t >> 24 > 255 * 3 / 4; }), "a cut disc that one can see through has its bow, too, and no solid edge");
+
+    Drawing outlined = cut_disc(28, 4);
+    for (size_t i = 64; i < outlined.texels.size(); i++) outlined.texels[i] = (outlined.texels[i] >> 24) / 2 << 24;
+    round_off(outlined);
+    check(outlined.texels[32] >> 24 > 240, "a solid line around what one can see through stays solid");
 
     // boxes whose blocks have a mixture of the colours around it
     auto boxes = [](const std::function<uint32_t(int, int)>& color, int x, int y) {
