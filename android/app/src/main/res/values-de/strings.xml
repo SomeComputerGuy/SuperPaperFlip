@@ -121,7 +121,7 @@
         <item></item>
         <item>Zeiger an oder aus</item>
         <item>Taste –</item>
-        <item>Taste +</item>
+        <item>Taste + (lang: Einstellungen)</item>
         <item></item>
         <item>Steuerkreuz oben</item>
         <item>Steuerkreuz unten</item>
@@ -129,8 +129,6 @@
         <item>Steuerkreuz rechts</item>
     </string-array>
     <string name="pad_second">%1$s, zweite Taste</string>
-    <string name="opt_easy_buttons">Einfache Tasten</string>
-    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen und %2$s ist die Taste + des Spiels. Aus: %1$s ist +, %2$s ist –, und langer Druck auf %1$s öffnet die Einstellungen.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste.</string>

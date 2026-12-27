@@ -68,9 +68,6 @@ final class Pads {
         this.plus = plus;
     }
 
-    /** Easy buttons: "+" opens the options, "−" is "+". */
-    static boolean easy(SharedPreferences p) { return p.getBoolean("easy_buttons", true); }
-
     private Pad pad(int device) {
         final Pad p = pads.computeIfAbsent(device, k -> new Pad());
         if (p.map == null) p.map = new InputMapper(prefs, InputDevice.getDevice(device));
@@ -99,7 +96,7 @@ final class Pads {
 
     private int bits(Pad p, int code) {
         final int f = p.map.function(code);
-        return f == InputMapper.PLUS ? 0 : p.map.bits(easy(prefs) && f == InputMapper.MINUS ? InputMapper.PLUS : f);
+        return f == InputMapper.PLUS ? 0 : p.map.bits(f);
     }
 
     private void plusHeld(Pad p, boolean key, boolean axis) {

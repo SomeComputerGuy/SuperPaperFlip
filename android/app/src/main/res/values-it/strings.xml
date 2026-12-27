@@ -121,7 +121,7 @@
         <item></item>
         <item>Puntatore sì o no</item>
         <item>Tasto –</item>
-        <item>Tasto +</item>
+        <item>Tasto + (tenere premuto: impostazioni)</item>
         <item></item>
         <item>Croce su</item>
         <item>Croce giù</item>
@@ -129,8 +129,6 @@
         <item>Croce destra</item>
     </string-array>
     <string name="pad_second">%1$s, secondo tasto</string>
-    <string name="opt_easy_buttons">Tasti facili</string>
-    <string name="opt_easy_buttons_hint">%1$s apre le impostazioni e %2$s è il tasto + del gioco. Disattivato: %1$s è +, %2$s è – e tenere premuto %1$s apre le impostazioni.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro.</string>

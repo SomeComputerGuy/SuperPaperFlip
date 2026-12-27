@@ -121,7 +121,7 @@
         <item></item>
         <item>Aanwijzer aan of uit</item>
         <item>Knop –</item>
-        <item>Knop +</item>
+        <item>Knop + (vasthouden: instellingen)</item>
         <item></item>
         <item>D-pad omhoog</item>
         <item>D-pad omlaag</item>
@@ -129,8 +129,6 @@
         <item>D-pad rechts</item>
     </string-array>
     <string name="pad_second">%1$s, tweede knop</string>
-    <string name="opt_easy_buttons">Makkelijke knoppen</string>
-    <string name="opt_easy_buttons_hint">%1$s opent de instellingen en %2$s is de knop + van het spel. Uit: %1$s is +, %2$s is – en %1$s ingedrukt houden opent de instellingen.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar.</string>

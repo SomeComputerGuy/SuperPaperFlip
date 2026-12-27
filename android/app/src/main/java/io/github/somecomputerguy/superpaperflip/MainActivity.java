@@ -1166,7 +1166,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return true;
     }
 
-    // with easy buttons it opens the options; without them a tap is the game's "+", holding it opens the options
+    // a tap is the game's "+", holding it opens the options
     private boolean plusDown;
     private final Runnable plusHeld = () -> {
         plusDown = false;
@@ -1175,8 +1175,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void plusButton(boolean down) {
         touch.show(false);
-        if (down && Pads.easy(prefs)) openOptions();
-        else if (down) {
+        if (down) {
             plusDown = true;
             handler.postDelayed(plusHeld, HOLD_MS);
         } else if (plusDown) {

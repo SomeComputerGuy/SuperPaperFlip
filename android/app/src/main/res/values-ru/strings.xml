@@ -121,7 +121,7 @@
         <item></item>
         <item>Указатель вкл. или выкл.</item>
         <item>Кнопка –</item>
-        <item>Кнопка +</item>
+        <item>Кнопка + (удерживать: настройки)</item>
         <item></item>
         <item>Крестовина вверх</item>
         <item>Крестовина вниз</item>
@@ -129,8 +129,6 @@
         <item>Крестовина вправо</item>
     </string-array>
     <string name="pad_second">%1$s, вторая кнопка</string>
-    <string name="opt_easy_buttons">Простые кнопки</string>
-    <string name="opt_easy_buttons_hint">%1$s открывает настройки, а %2$s — это кнопка + игры. Выключено: %1$s — это +, %2$s — это –, а удержание %1$s открывает настройки.</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад».</string>

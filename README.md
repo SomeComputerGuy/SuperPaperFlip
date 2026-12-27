@@ -175,25 +175,25 @@ This is the current button layout. It is new, has not been tried with a real con
 | --- | --- | --- |
 | Left stick or D-pad | D-pad | Move |
 | A | 2 | Jump, "yes" |
-| B or Y | 1 | Use your Pixl, "no" |
+| B | 1 | Use your Pixl, "no" |
 | X | 1 and 2 together | Quick menu |
-| R | A | Flip between 2D and 3D |
+| Y or R | A | Flip between 2D and 3D |
 | ZL or ZR | Shake | Shake |
 | L | | Pointer on or off |
 | Right stick | Point | Move the pointer; it stays for 2 seconds |
 | + | + | The game's menu |
 | − | − | Show the controls |
 
-On Android, **+** opens the options and **−** is the game's **+**. "Easy buttons" in the options turns that off; then holding **+** opens them. Every button can be changed there.
+On Android, holding **+** opens the options. Every button can be changed there.
 
 **Xbox and PlayStation:** the buttons follow their place on the controller, whatever is printed on them.
 
 | Wii Remote | Xbox | PlayStation |
 | --- | --- | --- |
 | 2 | B | Circle |
-| 1 | A or X | Cross or Square |
+| 1 | A | Cross |
 | 1 and 2 together | Y | Triangle |
-| A | RB | R1 |
+| A | X or RB | Square or R1 |
 | Shake | LT or RT | L2 or R2 |
 | Pointer on or off | LB | L1 |
 | + and − | Start and Select | Start and Select |

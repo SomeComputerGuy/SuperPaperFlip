@@ -121,7 +121,7 @@
         <item></item>
         <item>Puntero sí o no</item>
         <item>Botón –</item>
-        <item>Botón +</item>
+        <item>Botón + (mantener: ajustes)</item>
         <item></item>
         <item>Cruceta arriba</item>
         <item>Cruceta abajo</item>
@@ -129,8 +129,6 @@
         <item>Cruceta derecha</item>
     </string-array>
     <string name="pad_second">%1$s, segundo botón</string>
-    <string name="opt_easy_buttons">Botones fáciles</string>
-    <string name="opt_easy_buttons_hint">%1$s abre los ajustes y %2$s es el botón + del juego. Desactivado: %1$s es +, %2$s es – y mantener pulsado %1$s abre los ajustes.</string>
     <string name="opt_group_touch">Pantalla táctil</string>
     <string name="opt_onscreen">Controles en pantalla</string>
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver.</string>

@@ -776,10 +776,7 @@ final class OptionsMenu extends Dialog {
 
     private void controls() {
         group(R.string.opt_group_controller);
-        InputMapper m = a.pads().map();
         pageRow(R.string.opt_buttons, R.string.opt_buttons_hint, this::buttonsPage);
-        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, m.mark(InputMapper.PLUS), m.mark(InputMapper.MINUS))),
-                Pads.easy(a.prefs), on -> a.prefs.edit().putBoolean("easy_buttons", on).apply());
         if (a.tv) return;
         group(R.string.opt_group_touch);
         int mode = OnscreenControls.mode(a.prefs, false);
@@ -801,7 +798,7 @@ final class OptionsMenu extends Dialog {
         InputDevice d = a.pads().device();
         note((d != null ? a.getString(R.string.cs_buttons_for, d.getName()) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
         InputMapper m = a.pads().map();
-        String[] names = InputMapper.names(a, Pads.easy(a.prefs));
+        String[] names = InputMapper.names(a);
         for (int i = 0; i < InputMapper.FUNCTIONS; i++) {
             final int n = i;
             LinearLayout r = rowText(names[i], null);

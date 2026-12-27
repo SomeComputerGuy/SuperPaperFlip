@@ -121,7 +121,7 @@
         <item></item>
         <item>ポインターのオン／オフ</item>
         <item>－ボタン</item>
-        <item>＋ボタン</item>
+        <item>＋ボタン（長押し：設定）</item>
         <item></item>
         <item>十字ボタン上</item>
         <item>十字ボタン下</item>
@@ -129,8 +129,6 @@
         <item>十字ボタン右</item>
     </string-array>
     <string name="pad_second">%1$s（2つ目のボタン）</string>
-    <string name="opt_easy_buttons">かんたんボタン</string>
-    <string name="opt_easy_buttons_hint">%1$sで設定を開き、%2$sがゲームの＋ボタンになります。オフのときは%1$sが＋、%2$sが－になり、%1$sの長押しで設定を開きます。</string>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_onscreen">タッチボタン</string>
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーで設定を開きます。</string>

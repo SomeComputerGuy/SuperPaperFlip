@@ -12,16 +12,16 @@ import java.util.List;
 
 /** Which button of one controller does what in the game: `map` has a key code for each function, 0 for none. */
 final class InputMapper {
-    static final int JUMP = 0, PIXL = 1, SECOND = 2, QUICK = 3, FLIP = 4, SHAKE = 5, SHAKE_TOO = 6, POINTER = 7, MINUS = 8, PLUS = 9, MINUS_TOO = 10,
+    static final int JUMP = 0, PIXL = 1, FLIP_TOO = 2, QUICK = 3, FLIP = 4, SHAKE = 5, SHAKE_TOO = 6, POINTER = 7, MINUS = 8, PLUS = 9, MINUS_TOO = 10,
             UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, FUNCTIONS = 15;
-    private static final int[] DEFAULT = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
-            KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_SELECT,
+    private static final int[] DEFAULT = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_SELECT,
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT};
     // the four on the right, where the key codes say what is printed on them instead of where they are
-    private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X};
+    private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y};
     // the bits of input::PadButton that do it (runtime/src/input/layout.h)
-    private static final int[] BITS = {1 << 1, 1, 1 << 2, 1 << 3, 1 << 9, 1 << 10, 1 << 11, 1 << 8, 1 << 13, 1 << 12, 1 << 13, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
+    private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 3, 1 << 2, 1 << 10, 1 << 11, 1 << 8, 1 << 13, 1 << 12, 1 << 13, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
 
     final int[] map = new int[FUNCTIONS];
     private final boolean letters, nintendo, sony;
@@ -121,16 +121,12 @@ final class InputMapper {
         return l;
     }
 
-    /** what each function is called; with easy buttons "−" and "+" do something else */
-    static String[] names(Context c, boolean easy) {
+    /** what each function is called */
+    static String[] names(Context c) {
         String[] n = c.getResources().getStringArray(R.array.pad_functions);
-        n[SECOND] = c.getString(R.string.pad_second, n[PIXL]);
+        n[FLIP_TOO] = c.getString(R.string.pad_second, n[FLIP]);
         n[SHAKE_TOO] = c.getString(R.string.pad_second, n[SHAKE]);
-        n[MINUS_TOO] = easy ? n[MINUS] : c.getString(R.string.pad_second, n[MINUS]);
-        if (easy) {
-            n[MINUS] = n[PLUS];
-            n[PLUS] = c.getString(R.string.menu_button_settings);
-        }
+        n[MINUS_TOO] = c.getString(R.string.pad_second, n[MINUS]);
         return n;
     }
 

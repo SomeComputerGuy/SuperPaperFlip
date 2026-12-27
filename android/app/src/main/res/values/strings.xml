@@ -124,7 +124,7 @@
         <item></item>
         <item>Pointer on or off</item>
         <item>– button</item>
-        <item>+ button</item>
+        <item>+ button (hold: settings)</item>
         <item></item>
         <item>D-pad up</item>
         <item>D-pad down</item>
@@ -132,8 +132,6 @@
         <item>D-pad right</item>
     </string-array>
     <string name="pad_second">%1$s, second button</string>
-    <string name="opt_easy_buttons">Easy buttons</string>
-    <string name="opt_easy_buttons_hint">%1$s opens the settings and %2$s is the game\'s + button. Off: %1$s is +, %2$s is –, and holding %1$s opens the settings.</string>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture.</string>
