@@ -54,10 +54,7 @@ std::string uses(VkFormat format) {
 }  // namespace
 
 std::string device_lacks() {
-    VkPhysicalDeviceFeatures f{};
-    vkGetPhysicalDeviceFeatures(R.pd, &f);
     std::string s;
-    if (!f.fullDrawIndexUint32) s += "fullDrawIndexUint32: an index holds the numbers of a vertex and of its object; without it nothing can be drawn\n";
     if (R.props.limits.maxPerStageDescriptorStorageBuffers < 2) s += "storage buffers: the vertex shader reads vertices and tables from two\n";
     return s;
 }
@@ -75,9 +72,9 @@ std::string device_report() {
     t.line("Vulkan: %u.%u.%u", VK_API_VERSION_MAJOR(R.props.apiVersion), VK_API_VERSION_MINOR(R.props.apiVersion), VK_API_VERSION_PATCH(R.props.apiVersion));
 
     t.line("\nneeded:");
-    t.line("  fullDrawIndexUint32: %s, largest index %u", yes(f.fullDrawIndexUint32), l.maxDrawIndexedIndexValue);
     t.line("  storage buffers in one stage: %u, of %u bytes at most, in one pipeline %u", l.maxPerStageDescriptorStorageBuffers, l.maxStorageBufferRange, l.maxDescriptorSetStorageBuffers);
     t.line("\nwanted:");
+    t.line("  fullDrawIndexUint32: %s, largest index %u", yes(f.fullDrawIndexUint32), l.maxDrawIndexedIndexValue);
     t.line("  dualSrcBlend: %s, targets with it %u", yes(f.dualSrcBlend), l.maxFragmentDualSrcAttachments);
     t.line("  logicOp: %s", yes(f.logicOp));
     t.line("  depthClamp: %s", yes(f.depthClamp));

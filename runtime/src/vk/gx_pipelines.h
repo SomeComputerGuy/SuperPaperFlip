@@ -59,19 +59,17 @@ class ShaderFile {
 public:
     ~ShaderFile();
     void open(const std::string& path, uint64_t source);
-    bool find(uint64_t state, std::vector<uint32_t> (&made)[2]) const;
-    void add(uint64_t state, const std::vector<uint32_t> (&made)[2]);
+    bool find(uint64_t shader, std::vector<uint32_t>& made) const;
+    void add(uint64_t shader, const std::vector<uint32_t>& made);
 
 private:
     struct Head {
-        uint64_t state;
-        uint32_t words[2];
-        uint64_t hash;
+        uint64_t shader, words, hash;
     };
     static constexpr uint32_t kMost = 1 << 18;
     mutable std::mutex mutex_;
     std::FILE* file_ = nullptr;
-    std::unordered_map<uint64_t, std::pair<uint32_t, std::vector<uint32_t>>> made_;  // the words of the first, and both
+    std::unordered_map<uint64_t, std::vector<uint32_t>> made_;
 };
 
 class GxPipelines {
