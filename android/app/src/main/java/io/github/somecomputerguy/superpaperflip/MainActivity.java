@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -27,6 +28,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.StatFs;
 import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.text.TextUtils;
@@ -51,19 +53,23 @@ import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2;
-    private static final String TAG = "superpaperflip", GAME = "game";
+    private static final String TAG = "superpaperflip", GAME = "game", GAME_NAME = "game_name";
+    private static final long SAVE_WAIT_MS = 15000, HOLD_MS = 600;
+    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
@@ -72,16 +78,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static MainActivity instance;
     private static boolean loaded, playing;
     private static boolean opened, ready;  // the player's copy; whether its code is prepared
-    private static boolean prepared;       // just now, and a fresh process has to play it
+    private static boolean apart;          // see load()
     private static boolean crashOffered;   // once per process
 
-    private final Pads pads = new Pads();
+    private Pads pads;
     private final Handler handler = new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
     private Motion motion;
     private TouchView touch;
     private SecondScreen second;
-    private boolean resumed, tv;
+    private boolean resumed;
+    boolean tv;
     private int dpi;
 
     @Override
@@ -96,6 +103,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
+        pads = new Pads(prefs, this::plusButton);
         getWindow().setDecorFitsSystemWindows(false);
         load();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
@@ -107,19 +115,46 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void load() {
         if (loaded) return;
         loaded = true;
+        setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
+        CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
+        // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
+        apart = BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false);
+        loadLibrary(this, apart);
+        CrashLogs.updateInfo(this, prefs);
+        applySettings();
+    }
+
+    /** For this process: the one with the pages and the game, or the one of PrepareService. */
+    static void loadLibrary(Context c, boolean apart) {
         setenv("SUPERPAPERFLIP_APP_VERSION", BuildConfig.VERSION_NAME);
         if (BuildConfig.DEBUG) setenv("SUPERPAPERFLIP_PERF_LOG", "1");
-        CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
+        // the library reads these once (recomp/build_code.cpp, vk/vk_dynres.cpp)
+        if (isTv(c)) setenv("SUPERPAPERFLIP_TV", "1");
+        if (CrashLogs.memory(c).totalMem >> 20 < LOW_MEMORY_MB) setenv("SUPERPAPERFLIP_LOW_MEMORY", "1");
         System.loadLibrary("superpaperflip");
-        File work = CrashLogs.work(this);
+        File work = CrashLogs.work(c);
         // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
-        File code = new File(getNoBackupFilesDir(), "code"), before = new File(getCacheDir(), "code");
+        File code = new File(c.getNoBackupFilesDir(), "code"), before = new File(c.getCacheDir(), "code");
         if (!code.exists() && before.exists() && !before.renameTo(code)) Log.w(TAG, "the prepared code stays behind");
-        // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
-        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false)) code = new File(getCacheDir(), "code-apart");
-        Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(getCacheDir(), "shaders").getAbsolutePath(),
+        if (apart) code = new File(c.getCacheDir(), "code-apart");
+        Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(c.getCacheDir(), "shaders").getAbsolutePath(),
                 code.getAbsolutePath());
-        CrashLogs.updateInfo(this, prefs);
+    }
+
+    private void applySettings() {
+        Native.setOption("lines", prefs.getInt("res_lines", 0));
+        applyAspect();
+        if (prefs.contains("vsync")) Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
+        Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
+        applySound();
+    }
+
+    void applySound() {
+        int volume = MenuRules.volume(prefs.getInt("volume", 100)), db = MenuRules.boost(prefs.getInt("audio_boost_db", 0));
+        Native.setOption("volume", volume);
+        Native.setOption("audio_boost_db", db);
+        MenuMusic.volume = MenuRules.volumeGain(volume);
+        MenuMusic.gain = MenuRules.boostGain(db);
     }
 
     private static void setenv(String k, String v) {
@@ -141,8 +176,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- from the player's copy to the running game
 
-    private final Runnable startNow = this::checkAndStart;
-
     void checkAndStart() {
         if (WorkService.Work.running() != 0) {  // opened again while it works
             showWorkScreen(WorkService.Work.running());
@@ -155,31 +188,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             else open(Uri.parse(game));
             return;
         }
-        if (!ready) {
-            runCompile();
-            return;
-        }
-        // the game's own sound begins when the pages' music has ended
-        setupMusic(null);
-        handler.removeCallbacks(startNow);
-        if (SetupMusic.fading() > 0) {
-            handler.postDelayed(startNow, SetupMusic.fading());
-            return;
-        }
-        // Preparing the code leaves little memory behind for the game on a small device: a fresh process plays it.
-        if (prepared) {
-            if (resumed) {
-                prepared = false;
-                startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid()));
-            }
-            return;
-        }
-        // the last run ended unexpectedly: offer its log before the game starts (a game that closes
+        // the last run ended unexpectedly: offer its log before its code is prepared again or the game starts (a game that closes
         // again right after loading leaves no time to share it later)
         if (!crashOffered) {
             crashOffered = true;
             boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
             if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart)) return;
+        }
+        if (!ready) {
+            runCompile();
+            return;
         }
         play();
     }
@@ -188,17 +206,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Context app = getApplicationContext();
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (WorkService.Work.start(this, WorkService.Work.OPEN, () -> {
+            SharedPreferences p = app.getSharedPreferences("settings", MODE_PRIVATE);
             int why = openGame(app, file, language);
             if (why == 0) {
                 ready = Native.isPrepared();
-                app.getSharedPreferences("settings", MODE_PRIVATE).edit().putString(GAME, file.toString()).commit();
+                p.edit().putString(GAME, file.toString()).putString(GAME_NAME, fileName(app, file)).commit();
             }
-            return why == 0 ? null : String.valueOf(why);
+            return why == 0 ? null : why + " " + (file.toString().equals(p.getString(GAME, "")) && p.contains(GAME_NAME) ? p.getString(GAME_NAME, "") : fileName(app, file));
         })) showWorkScreen(WorkService.Work.OPEN);
     }
 
+    private static String fileName(Context c, Uri file) {
+        if (!"file".equals(file.getScheme()))
+            try (Cursor q = c.getContentResolver().query(file, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (q != null && q.moveToFirst() && q.getString(0) != null) return q.getString(0);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "the name of the game's file: " + e);
+            }
+        String s = file.getLastPathSegment();
+        return s == null ? "" : s.substring(Math.max(s.lastIndexOf('/'), s.lastIndexOf(':')) + 1);
+    }
+
     /** 0: it is open; else the text that tells the player why not */
-    private static int openGame(Context c, Uri file, String language) {
+    static int openGame(Context c, Uri file, String language) {
         try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(file, "r")) {
             if (f == null) return R.string.game_unreadable;
             final String why = Native.openGame("fd:" + f.getFd(), language);
@@ -208,7 +238,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 case "game_unknown": return R.string.game_unknown;
                 default: return R.string.game_unreadable;
             }
-        } catch (IOException | SecurityException e) {
+        } catch (FileNotFoundException | SecurityException e) {
+            Log.w(TAG, "the game's file", e);
+            return R.string.game_gone;
+        } catch (IOException e) {
             Log.w(TAG, "the game's file", e);
             return R.string.game_unreadable;
         }
@@ -221,7 +254,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         askNotifications();
-        if (WorkService.Work.start(this, WorkService.Work.COMPILE, Native::prepare)) showWorkScreen(WorkService.Work.COMPILE);
+        Context app = getApplicationContext();
+        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), apart);
+        if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> PrepareService.Job.run(app, what))) showWorkScreen(WorkService.Work.COMPILE);
     }
 
     private String spaceText() {
@@ -239,10 +274,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (kind == WorkService.Work.OPEN) {
             opened = err == null;
             if (opened) checkAndStart();
-            else showSetup(getString(Integer.parseInt(err)));
+            else {
+                String[] why = err.split(" ", 2);  // the text, and the file's name
+                showSetup(getString(Integer.parseInt(why[0]), why[1]));
+            }
         } else if (err == null) {
             ready = true;
-            prepared = CrashLogs.memory(this).totalMem >> 20 < LOW_MEMORY_MB;
             checkAndStart();
         } else {
             String full = cancelled ? null : spaceText();
@@ -283,13 +320,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return filePage = new FilePage(this, R.string.setup_choose, GAME_FILES, true, f -> { if (f != null) open(Uri.fromFile(f)); });
     }
 
-    private void chooseFromImportDir() {
-        File dir = importDir();
-        File[] files = dir.listFiles((d, n) -> FilePage.fits(n, GAME_FILES));
-        if (files == null || files.length == 0)
-            new GameDialog(this).title(R.string.tv_import_title).message(getString(R.string.tv_import_empty, dir.getAbsolutePath())).button(R.string.opt_ok, null).show();
-        else if (files.length == 1) open(Uri.fromFile(files[0]));
-        else gamePage().show(dir);
+    /** the player's files in importDir() that may be a game */
+    File[] importedGames() {
+        File[] files = importDir().listFiles(f -> f.isFile() && !f.isHidden() && FilePage.fits(f.getName(), GAME_FILES));
+        return files == null ? new File[0] : files;
     }
 
     static boolean stub(Context c, Intent i) {
@@ -511,8 +545,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return t;
     }
 
-    private TextView cardButton(int text, View.OnClickListener click, boolean main) {
-        TextView b = GameUi.artButton(this, getString(text), click, main);
+    private TextView cardButton(int text, View.OnClickListener click, boolean main) { return cardButton(getString(text), click, main); }
+
+    private TextView cardButton(String text, View.OnClickListener click, boolean main) {
+        TextView b = GameUi.artButton(this, text, click, main);
         b.setFocusedByDefault(main);
         return b;
     }
@@ -573,7 +609,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         musicButton.setContentDescription(getString(R.string.setup_music, getString(on ? R.string.opt_on : R.string.opt_off)));
     }
 
-    private void placeCorner(View v, FrameLayout.LayoutParams lp, WindowInsets in, boolean left) {
+    /** Returns where it begins. */
+    int placeCorner(View v, FrameLayout.LayoutParams lp, WindowInsets in, boolean left) {
         Insets bars = in.getInsets(WindowInsets.Type.systemBars());
         List<float[]> cuts = new ArrayList<>();
         if (in.getDisplayCutout() != null)
@@ -584,6 +621,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (left) lp.leftMargin = p[2];
         else lp.rightMargin = p[2];
         v.setLayoutParams(lp);
+        return p[0];
     }
 
     /** The first page: the player's copy is chosen here. `problem`: why the last one cannot be played, or null. */
@@ -600,7 +638,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (tv || !picker) importDir().mkdirs();  // (there for adb push to copy into)
         box.addView(cardButton(R.string.setup_choose, v -> choose(), true));
-        if (tv && picker) box.addView(cardButton(R.string.tv_import_button, v -> chooseFromImportDir(), false));
+        File[] here = tv ? importedGames() : new File[0];
+        if (here.length == 1) box.addView(cardButton(getString(R.string.tv_open_one, here[0].getName()), v -> open(Uri.fromFile(here[0])), false));
+        else if (here.length > 1) box.addView(cardButton(getString(R.string.tv_open_several), v -> gamePage().show(importDir()), false));
         View screen = bannerScreen(box, null);
         corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showSetupDetails(problem), true);
         setContentView(corner(screen, R.drawable.setup_help, R.string.menu_about, this::showLicenses, false));
@@ -618,7 +658,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
     }
 
-    private void showLicenses() {
+    void showLicenses() {
         TextView t = new TextView(this);
         t.setTextSize(13);
         t.setTextColor(GameUi.INK);
@@ -656,10 +696,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override
             public void run() {
                 if (!compile || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
-                int done = Native.prepared();
-                long s = WorkService.Work.elapsedSeconds();
+                int done = PrepareService.Job.done();
                 bar.setProgress(done, true);
-                detail.setText(done > 0 ? getString(R.string.work_detail, WorkService.percent(done), s / 60, s % 60) : getString(R.string.compile_detail_split, s / 60, s % 60));
+                detail.setText(WorkService.detail(MainActivity.this, done, WorkService.Work.elapsedSeconds()));
+                if (WorkService.Work.stopping() && workCancel.isEnabled()) showStopping();
                 musicShown();
                 handler.postDelayed(this, 500);
             }
@@ -672,7 +712,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.work_keep_going, null)
                 .button(R.string.work_stop, () -> {
                     WorkService.Work.markCancelled();
-                    Native.cancelPreparing();
+                    PrepareService.Job.stop();
                     showStopping();
                 }).destructive();
         stopDialog.show();
@@ -712,6 +752,156 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return c == this;
     }
 
+    // ---- the options menu
+
+    private OptionsMenu openMenu;
+    private boolean menuWaiting;
+    private int menusOpen, menusPausing;
+
+    boolean inFront() { return resumed; }
+
+    /** The options open, or close again; while the game writes a save, once it has done so. */
+    void onMenu() {
+        if (openMenu != null && openMenu.isShowing()) {
+            openMenu.closeToGame();
+            return;
+        }
+        if (menuWaiting || !playing || !Native.gameShown()) return;
+        menuWaiting = true;
+        afterGameSave(() -> {
+            menuWaiting = false;
+            if (!isFinishing() && !isDestroyed() && (openMenu == null || !openMenu.isShowing())) showMenu(new OptionsMenu(this));
+        });
+    }
+
+    void openOptions() { if (openDialogs.isEmpty()) onMenu(); }
+
+    private void afterGameSave(Runnable then) {
+        final long until = SystemClock.uptimeMillis() + SAVE_WAIT_MS;
+        new Runnable() {
+            @Override
+            public void run() {
+                if (resumed && Native.saving() && SystemClock.uptimeMillis() < until) handler.postDelayed(this, 100);
+                else then.run();
+            }
+        }.run();
+    }
+
+    private void showMenu(OptionsMenu m) {
+        m.setOnDismissListener(x -> { if (openMenu == m) openMenu = null; });
+        openMenu = m;
+        m.show();
+    }
+
+    /** The window has another shape: the menu is built again in the place of `m`. */
+    void menuAgain(OptionsMenu m) {
+        if (openMenu != m || !m.isShowing() || isFinishing() || isDestroyed()) return;
+        showMenu(new OptionsMenu(this).inPlaceOf(m));
+    }
+
+    void menuShown(boolean open) {
+        menusOpen += open ? 1 : -1;
+        holdGame(open);
+        if (open) {
+            pads.release();
+            touch.release();
+        }
+        MenuMusic.play(menusOpen > 0 && resumed);
+        if (menusOpen == 0) PageScene.close(PageScene.PAGES);
+    }
+
+    private void holdGame(boolean on) {
+        menusPausing += on ? 1 : -1;
+        pauseGame();
+    }
+
+    private void pauseGame() {
+        if (playing) Native.setPaused(!resumed || menusPausing > 0);
+    }
+
+    // who leaves the app comes back to the menu, not into the middle of a fight
+    private void menuForReturn() { if (playing && openDialogs.isEmpty() && !isFinishing() && !isChangingConfigurations()) onMenu(); }
+
+    void quitApp() { finishAndRemoveTask(); }  // onDestroy() ends the game
+
+    private void restart(File clear, boolean all) {
+        holdGame(false);  // a save that is being written needs the game to go on
+        afterGameSave(() -> startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid())
+                .putExtra(RestartActivity.EXTRA_CLEAR, clear == null ? null : clear.getAbsolutePath()).putExtra(RestartActivity.EXTRA_ALL, all)));
+    }
+
+    private void askRestart(int title, int text, int go, Runnable first, File clear, boolean all) {
+        new GameDialog(this).title(title).message(text).button(R.string.opt_cancel, null).button(go, () -> {
+            first.run();
+            restart(clear, all);
+        }).destructive().show();
+    }
+
+    void askClearShaders() { askRestart(R.string.opt_shaders, R.string.clear_shaders_text, R.string.clear_shaders_restart, () -> {}, new File(getCacheDir(), "shaders"), false); }
+
+    void askDeleteSave() {
+        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> {}, new File(CrashLogs.work(this), "save"), true);
+    }
+
+    void askOtherGame() {
+        askRestart(R.string.opt_other_game, R.string.other_game_text, R.string.res_restart_now, () -> prefs.edit().remove(GAME).remove(GAME_NAME).commit(), null, false);
+    }
+
+    void askResetSettings() {
+        askRestart(R.string.reset_settings_title, R.string.reset_settings_text, R.string.reset_settings_go, () -> {
+            SharedPreferences.Editor e = prefs.edit();
+            for (String k : prefs.getAll().keySet()) if (!KEPT_ON_RESET.contains(k)) e.remove(k);
+            e.commit();
+        }, null, false);
+    }
+
+    void askRestartForLanguage() {
+        holdGame(true);
+        GameDialog d = new GameDialog(this).title(R.string.opt_language).message(R.string.language_restart)
+                .button(R.string.opt_later, null).button(R.string.res_restart_now, () -> restart(null, false));
+        d.setOnDismissListener(x -> holdGame(false));
+        d.show();
+    }
+
+    Pads pads() { return pads; }
+
+    void applyControlsLook() { touch.look(prefs, tv); }
+
+    void setLines(int lines) {
+        prefs.edit().putInt("res_lines", lines).apply();
+        Native.setOption("lines", lines);
+        sizeSurface();
+    }
+
+    private SurfaceHolder surface;
+
+    // A TV box draws its pages with fewer pixels than the TV has; the game's picture has a size of its own.
+    private void sizeSurface() {
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return;
+        final Display.Mode mode = getDisplay().getMode();
+        final int lines = Math.min(mode.getPhysicalHeight(), Math.max(TV_LINES, prefs.getInt("res_lines", 0)));
+        surface.setFixedSize(mode.getPhysicalWidth() * lines / mode.getPhysicalHeight(), lines);
+    }
+
+    /** what "Automatic" is where it is less than the screen has, else 0: the Shield holds 60 pictures a second everywhere only up to TV_LINES */
+    int automaticLines() { return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) && pictureLines() > TV_LINES ? TV_LINES : 0; }
+
+    /** the height of the 16:9 picture on this screen, in points */
+    int pictureLines() {
+        Display.Mode m = getDisplay().getMode();
+        int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
+        return Math.min(h, w * 9 / 16);
+    }
+
+    /** whether the screen has another shape than the game's picture */
+    boolean aspectMatters() {
+        Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
+        return Math.abs(r.width() * 9 - r.height() * 16) > r.height() * 16 / 100;
+    }
+
+    // without its row in the options the choice changes nothing: it may have been made on the other side of a foldable
+    void applyAspect() { Native.setOption("tv_aspect", aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
+
     // ---- the game
 
     private void play() {
@@ -721,16 +911,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final FrameLayout all = new FrameLayout(this);
         final SurfaceView picture = new SurfaceView(this);
         picture.getHolder().addCallback(this);
-        // A TV box draws its pages with fewer pixels than the TV has. The Shield holds 60 pictures a second everywhere only up to TV_LINES.
-        final Display.Mode mode = getDisplay().getMode();
-        final int lines = Math.min(mode.getPhysicalHeight(), TV_LINES);
-        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK))
-            picture.getHolder().setFixedSize(mode.getPhysicalWidth() * lines / mode.getPhysicalHeight(), lines);
+        surface = picture.getHolder();
+        sizeSurface();
         touch = new TouchView(this);
         all.addView(picture);
         all.addView(touch);
         if (Native.gameShown()) {
-            getWindow().setBackgroundDrawableResource(android.R.color.black);
+            atFirstPicture();
             PageScene.close(PageScene.PAGES);
         } else showLoading(all);
         setContentView(all);
@@ -739,8 +926,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (resumed) motion.start();
         keepScreenOn();
         markFront();
-        Native.setPaused(!resumed);
+        pauseGame();
         Native.start();
+    }
+
+    private void atFirstPicture() {
+        getWindow().setBackgroundDrawableResource(android.R.color.black);
+        second.rest();
+        MenuSounds.prepare(this);
     }
 
     private void showLoading(FrameLayout all) {
@@ -749,6 +942,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.addView(statusLine(cardText(getString(R.string.game_starting)), detail));
         ArtProgressBar bar = new ArtProgressBar(this);
         LoadingPage page = new LoadingPage(bannerScreen(box, workFooter(bar, null)), detail, bar);
+        setupMusic(musicButton != null ? page.view : null);  // that of the page before goes on
         screenRoot = null;
         all.addView(page.view);
         all.post(new Runnable() {
@@ -766,10 +960,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     all.postDelayed(this, resumed ? 30 : 150);
                     return;
                 }
-                getWindow().setBackgroundDrawableResource(android.R.color.black);
+                atFirstPicture();
+                setupMusic(null);
                 page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {
                     all.removeView(page.view);
-                    PageScene.close(PageScene.PAGES);
+                    if (menusOpen == 0) PageScene.close(PageScene.PAGES);  // else it is the menu's now
                 });
             }
         });
@@ -808,6 +1003,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onStop() {
         second.hide();
         super.onStop();
+        menuForReturn();
     }
 
     @Override
@@ -819,11 +1015,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         if (playing) {
             motion.start();
-            Native.setPaused(false);
-        } else {
-            setupMusicGoesOn();
-            if (prepared) checkAndStart();
+            pauseGame();
+            MenuMusic.play(menusOpen > 0);
         }
+        setupMusicGoesOn();
     }
 
     @Override
@@ -835,17 +1030,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             motion.stop();
             pads.release();
             touch.release();
-            Native.setPaused(true);
+            pauseGame();
+            Native.saveCaches();
+            MenuMusic.play(false);
         }
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        handler.removeCallbacks(startNow);
         for (Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
-        if (instance == this) instance = null;
+        if (instance == this) {
+            MenuSounds.release();
+            instance = null;
+        }
         super.onDestroy();
         if (!playing || !isFinishing()) return;
         // the game cannot start twice in a process
@@ -856,6 +1055,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        applyAspect();
         if (AppDensity.dpi(this) != dpi) recreate();
     }
 
@@ -871,11 +1071,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (playing) {
-            if (!pads.key(e)) return super.dispatchKeyEvent(e);
-            touch.show(false);
-            return true;
-        }
+        if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
         // while the code is prepared, Back asks whether to stop
         final boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
         final KeyEvent k = Pads.pageKey(e, work);
@@ -885,6 +1081,46 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return true;
         }
         return k == null || super.dispatchKeyEvent(k);
+    }
+
+    private boolean backDown;  // the remote's or the phone's, pressed here
+
+    private boolean gameKey(KeyEvent e) {
+        final int code = e.getKeyCode();
+        final boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0, up = e.getAction() == KeyEvent.ACTION_UP;
+        if (code == KeyEvent.KEYCODE_BUTTON_MODE) {  // Home / Guide, where the system passes it on
+            if (up) onMenu();
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_BACK && !Pads.isPad(e.getDevice())) {
+            if (!Native.gameShown()) return false;
+            if (up && backDown && !e.isCanceled()) onMenu();
+            backDown = first || down && backDown;
+            return true;
+        }
+        if (!pads.key(e)) return false;
+        touch.show(false);
+        return true;
+    }
+
+    // with easy buttons it opens the options; without them a tap is the game's "+", holding it opens the options
+    private boolean plusDown;
+    private final Runnable plusHeld = () -> {
+        plusDown = false;
+        openOptions();
+    };
+
+    private void plusButton(boolean down) {
+        touch.show(false);
+        if (down && Pads.easy(prefs)) openOptions();
+        else if (down) {
+            plusDown = true;
+            handler.postDelayed(plusHeld, HOLD_MS);
+        } else if (plusDown) {
+            plusDown = false;
+            handler.removeCallbacks(plusHeld);
+            pads.tap(InputMapper.PLUS, handler);
+        }
     }
 
     @Override

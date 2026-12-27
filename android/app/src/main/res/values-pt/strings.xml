@@ -28,6 +28,7 @@
     <string name="setup_choose">Escolher a imagem de disco</string>
     <string name="game_wrong">Isto não é o Super Paper Mario para a Wii.</string>
     <string name="game_unreadable">Não é possível ler o jogo deste ficheiro. Pode estar danificado ou incompleto, ou não ser uma imagem de disco.</string>
+    <string name="game_gone">Já não é possível encontrar “%1$s”. Foi movido ou apagado, ou a unidade não está ligada. Escolha o seu jogo novamente.</string>
     <string name="game_unknown">O SuperPaperFlip não conhece esta versão do jogo.</string>
     <string name="work_channel">Configuração do jogo</string>
     <string name="work_compiling">A preparar o código do jogo</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Este passo precisa de cerca de %1$d MB de armazenamento livre; %2$d MB estão livres. Liberte mais %3$d MB e tente outra vez.</string>
     <string name="setup_details">Detalhes</string>
     <string name="folder_allow_title">O Android tem de permitir</string>
-    <string name="files_allow_text">Para mostrar os ficheiros deste dispositivo e de unidades USB, o SuperPaperFlip precisa de acesso a todos os ficheiros. Ative-o nas definições do Android, que vão abrir, e volte.\n\nSem ele, só dá para usar a pasta da aplicação.</string>
+    <string name="files_allow_text">Para mostrar os ficheiros deste dispositivo e de unidades USB, o SuperPaperFlip precisa de acesso a todos os ficheiros. Ative-o nas definições do Android, que vão abrir, e volte.\n\nSem ele, só dá para usar “Ficheiros para o SuperPaperFlip”.</string>
     <string name="folder_allow">Permitir</string>
-    <string name="tv_import_title">Ficheiros na pasta da aplicação</string>
-    <string name="tv_import_button">Usar os ficheiros na pasta da aplicação</string>
-    <string name="tv_import_empty">A pasta está vazia. Copie a imagem de disco do seu jogo para:\n%1$s\n\nPor exemplo de um computador: adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">Ficheiros para o SuperPaperFlip</string>
+    <string name="tv_open_one">Abrir %1$s</string>
+    <string name="tv_open_several">Abrir um ficheiro de jogo deste dispositivo</string>
     <string name="tv_setup_text">Numa TV joga com um comando (Bluetooth ou USB); o telecomando funciona nos menus.\n\nColoque a sua imagem de disco numa unidade USB ou copie-a para esta pasta da TV (por exemplo com adb push):\n%1$s</string>
     <string name="opt_back">Voltar</string>
     <string name="opt_slot_empty">Vazio</string>
@@ -70,4 +71,102 @@
     <string name="game_log_share_button">Partilhar</string>
     <string name="game_log_github_info">Isto abre no navegador uma nova issue do SuperPaperFlip no GitHub, com o título e um breve resumo já preenchidos, para um problema que não foi uma falha. O registo do jogo desta sessão mostrado abaixo é copiado para a área de transferência: no GitHub, mantenha premida a caixa de texto por baixo do resumo, escolha Colar e descreva o que aconteceu. Nada é enviado até publicar a issue lá.\n\nO registo não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados.</string>
     <string name="game_log_github_paste">O registo do jogo está na área de transferência. Mantenha premida a caixa de texto por baixo desta linha e escolha Colar. Descreva também o que aconteceu e o que esperava.</string>
+    <string name="opt_graphics">Gráficos</string>
+    <string name="opt_controls">Controlos</string>
+    <string name="opt_game">Jogo</string>
+    <string name="opt_group_picture">Imagem</string>
+    <string name="opt_resolution">Resolução de renderização</string>
+    <string name="opt_resolution_hint">Automática adapta-se ao ecrã. Mais alta é mais nítida e mais exigente.</string>
+    <string name="res_auto">Automática</string>
+    <string name="res_original">Original %1$s</string>
+    <string name="opt_aspect">Proporção</string>
+    <string name="opt_aspect_hint">16:9 mantém a forma com barras. Esticar preenche o ecrã. Encher corta as bordas.</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>Esticar</item>
+        <item>Encher</item>
+    </string-array>
+    <string name="opt_group_more">Mais</string>
+    <string name="opt_page_advanced">Avançado</string>
+    <string name="opt_page_advanced_hint">VSync, registo, cache de shaders</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada.</string>
+    <string name="opt_detailed_log">Registo detalhado</string>
+    <string name="opt_detailed_log_hint">Acrescenta estatísticas de desempenho ao registo. Só é preciso para relatar um problema.</string>
+    <string name="opt_group_delete">Apagar dados</string>
+    <string name="opt_shaders">Apagar cache de shaders</string>
+    <string name="opt_shaders_hint">Reinicia o jogo. As cenas carregam mais devagar e podem engasgar até a cache ser refeita.</string>
+    <string name="clear_shaders_text">O jogo reinicia sem a cache de shaders, como no primeiro arranque: a primeira visita a cada cena carrega mais devagar e pode engasgar. Os jogos guardados e as definições ficam. O progresso não guardado perde-se.</string>
+    <string name="clear_shaders_restart">Apagar e reiniciar</string>
+    <string name="opt_group_controller">Comando</string>
+    <string name="opt_buttons">Botões do comando</string>
+    <string name="opt_buttons_hint">O que faz cada botão do comando no jogo</string>
+    <string name="opt_buttons_note">Escolhe uma ação e depois prime o botão do comando para ela. Se esse botão do comando já estiver em uso, os dois trocam, para cada ação manter um botão. Home / Guide abre sempre o menu.</string>
+    <string name="opt_buttons_press">Prime o botão do comando para %1$s (agora: %2$s).\n\nHome / Guide ou Cancelar mantém-no como está.</string>
+    <string name="opt_buttons_reset">Repor predefinição</string>
+    <string name="cs_buttons_for">Para: %1$s</string>
+    <string-array name="pad_functions">
+        <item>Saltar, confirmar (2)</item>
+        <item>Pixl, cancelar (1)</item>
+        <item></item>
+        <item>Menu rápido (1+2)</item>
+        <item>Mudar entre 2D e 3D (A)</item>
+        <item>Agitar o comando Wii</item>
+        <item></item>
+        <item>Ponteiro ligado ou não</item>
+        <item>Botão –</item>
+        <item>Botão +</item>
+        <item></item>
+        <item>D-pad para cima</item>
+        <item>D-pad para baixo</item>
+        <item>D-pad para a esquerda</item>
+        <item>D-pad para a direita</item>
+    </string-array>
+    <string name="pad_second">%1$s, segundo botão</string>
+    <string name="opt_easy_buttons">Botões fáceis</string>
+    <string name="opt_easy_buttons_hint">%1$s abre as definições e %2$s é o botão + do jogo. Desligado: %1$s é +, %2$s é – e manter %1$s premido abre as definições.</string>
+    <string name="opt_group_touch">Ecrã tátil</string>
+    <string name="opt_onscreen">Controlos no ecrã</string>
+    <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder.</string>
+    <string-array name="onscreen_modes">
+        <item>Sempre</item>
+        <item>Até tocar</item>
+        <item>Nunca</item>
+    </string-array>
+    <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
+    <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
+    <string name="menu_button_settings">Definições</string>
+    <string name="opt_group_sound">Som</string>
+    <string name="opt_volume">Volume</string>
+    <string name="opt_volume_hint">Música, efeitos e todo o resto.</string>
+    <string name="opt_volume_percent">%1$d%%</string>
+    <string name="opt_audio_boost">Reforço de volume</string>
+    <string name="opt_audio_boost_hint">Aumenta o volume do jogo. Os momentos mais altos são limitados para não estalarem.</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_low_latency_audio">Áudio de baixa latência</string>
+    <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>
+    <string name="opt_group_text">Texto e menu</string>
+    <string name="opt_language">Idioma</string>
+    <string name="opt_language_hint">Para a aplicação e, se o teu disco o tiver, também para o jogo; aplica-se após reiniciar</string>
+    <string name="language_restart">O novo idioma aplica-se após reiniciar. O progresso não guardado perde-se.</string>
+    <string name="opt_later">Mais tarde</string>
+    <string name="res_restart_now">Reiniciar agora</string>
+    <string name="opt_text_size">Tamanho do texto</string>
+    <string name="opt_text_size_hint">Tamanho dos textos da aplicação, não dos do jogo. O menu muda logo; as outras páginas, no próximo arranque.</string>
+    <string name="opt_group_files">Ficheiros do jogo</string>
+    <string name="opt_other_game">Escolher outra imagem de disco</string>
+    <string name="opt_other_game_hint">Para outra versão do jogo ou se o ficheiro foi movido. Reinicia a aplicação.</string>
+    <string name="other_game_text">A aplicação reinicia e pede a imagem de disco do teu jogo. Os jogos guardados e as definições ficam. O progresso não guardado perde-se.</string>
+    <string name="opt_group_trouble">Em caso de problemas</string>
+    <string name="opt_reset_settings">Repor todas as definições</string>
+    <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a aplicação. Os teus jogos guardados e os ficheiros do jogo ficam.</string>
+    <string name="reset_settings_title">Repor todas as definições?</string>
+    <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos e gráficos, e a aplicação reinicia. Os teus jogos guardados e os ficheiros do jogo ficam. O progresso não guardado perde-se.</string>
+    <string name="reset_settings_go">Repor</string>
+    <string name="opt_delete_save">Apagar jogo guardado</string>
+    <string name="opt_delete_save_hint">Apaga os teus jogos guardados (o teu progresso). As definições e os ficheiros do jogo ficam.</string>
+    <string name="delete_save_title">Apagar jogo guardado</string>
+    <string name="delete_save_text">Isto apaga todos os teus jogos guardados (o teu progresso). Não pode ser desfeito.\n\nFicam: as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
+    <string name="delete_save_go">Apagar</string>
+    <string name="quit_confirm">Sair do jogo agora?</string>
 </resources>

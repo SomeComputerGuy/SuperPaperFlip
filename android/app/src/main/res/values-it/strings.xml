@@ -28,6 +28,7 @@
     <string name="setup_choose">Scegli l\'immagine del disco</string>
     <string name="game_wrong">Questo non è Super Paper Mario per Wii.</string>
     <string name="game_unreadable">Non è possibile leggere il gioco da questo file. Potrebbe essere danneggiato o incompleto, oppure non essere un\'immagine del disco.</string>
+    <string name="game_gone">“%1$s” non si trova più. È stato spostato o eliminato, oppure la sua unità non è collegata. Scegli di nuovo il tuo gioco.</string>
     <string name="game_unknown">SuperPaperFlip non conosce questa versione del gioco.</string>
     <string name="work_channel">Preparazione del gioco</string>
     <string name="work_compiling">Preparazione del codice del gioco</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Questo passo richiede circa %1$d MB di spazio libero; ne sono liberi %2$d MB. Libera altri %3$d MB e riprova.</string>
     <string name="setup_details">Dettagli</string>
     <string name="folder_allow_title">Android deve consentirlo</string>
-    <string name="files_allow_text">Per mostrare i file di questo dispositivo e delle unità USB, SuperPaperFlip deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.\n\nSenza, si può usare solo la cartella dell\'app.</string>
+    <string name="files_allow_text">Per mostrare i file di questo dispositivo e delle unità USB, SuperPaperFlip deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.\n\nSenza, si può usare solo “File per SuperPaperFlip”.</string>
     <string name="folder_allow">Consenti</string>
-    <string name="tv_import_title">File nella cartella dell\'app</string>
-    <string name="tv_import_button">Usa i file nella cartella dell\'app</string>
-    <string name="tv_import_empty">La cartella è vuota. Copia l\'immagine del disco del tuo gioco in:\n%1$s\n\nAd esempio da un computer: adb push MioGioco.rvz %1$s/</string>
+    <string name="tv_import_title">File per SuperPaperFlip</string>
+    <string name="tv_open_one">Apri %1$s</string>
+    <string name="tv_open_several">Apri un file di gioco da questo dispositivo</string>
     <string name="tv_setup_text">Su una TV si gioca con un controller (Bluetooth o USB); il telecomando funziona nei menu.\n\nMetti la tua immagine del disco su un\'unità USB o copiala in questa cartella della TV (ad esempio con adb push):\n%1$s</string>
     <string name="opt_back">Indietro</string>
     <string name="opt_slot_empty">Vuoto</string>
@@ -70,4 +71,102 @@
     <string name="game_log_share_button">Condividi</string>
     <string name="game_log_github_info">Apre nel browser una nuova issue di SuperPaperFlip su GitHub, con titolo e un breve riepilogo già compilati, per un problema che non era un arresto anomalo. Il registro del gioco di questa sessione mostrato sotto viene copiato negli appunti: su GitHub tieni premuto il campo di testo sotto il riepilogo, scegli Incolla e descrivi cosa è successo. Non viene inviato nulla finché non pubblichi la issue.\n\nIl registro non contiene dati personali: nessun ID del dispositivo, nomi o account, percorsi di cartelle o salvataggi.</string>
     <string name="game_log_github_paste">Il registro del gioco è negli appunti. Tieni premuto il campo di testo sotto questa riga e scegli Incolla. Descrivi anche cosa è successo e cosa ti aspettavi.</string>
+    <string name="opt_graphics">Grafica</string>
+    <string name="opt_controls">Comandi</string>
+    <string name="opt_game">Gioco</string>
+    <string name="opt_group_picture">Immagine</string>
+    <string name="opt_resolution">Risoluzione di rendering</string>
+    <string name="opt_resolution_hint">Automatico si adatta allo schermo. Più alto è più nitido e più impegnativo.</string>
+    <string name="res_auto">Automatico</string>
+    <string name="res_original">Originale %1$s</string>
+    <string name="opt_aspect">Proporzioni</string>
+    <string name="opt_aspect_hint">16:9 mantiene la forma con bande. Allunga riempie lo schermo. Riempi taglia i bordi.</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>Allunga</item>
+        <item>Riempi</item>
+    </string-array>
+    <string name="opt_group_more">Altro</string>
+    <string name="opt_page_advanced">Avanzate</string>
+    <string name="opt_page_advanced_hint">VSync, registro, cache degli shader</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi.</string>
+    <string name="opt_detailed_log">Registro dettagliato</string>
+    <string name="opt_detailed_log_hint">Aggiunge al registro statistiche sulle prestazioni. Serve solo se segnali un problema.</string>
+    <string name="opt_group_delete">Elimina dati</string>
+    <string name="opt_shaders">Elimina la cache degli shader</string>
+    <string name="opt_shaders_hint">Riavvia il gioco. Le scene caricano più lentamente e possono scattare finché la cache non è ricostruita.</string>
+    <string name="clear_shaders_text">Il gioco si riavvia senza la sua cache degli shader, come al primo avvio: la prima visita di ogni scena carica più lentamente e può scattare. Salvataggi del gioco e impostazioni restano. I progressi non salvati vanno persi.</string>
+    <string name="clear_shaders_restart">Elimina e riavvia</string>
+    <string name="opt_group_controller">Controller</string>
+    <string name="opt_buttons">Tasti del controller</string>
+    <string name="opt_buttons_hint">Che cosa fa ogni tasto del controller nel gioco</string>
+    <string name="opt_buttons_note">Scegli un\'azione, poi premi il tasto del controller per essa. Se quel tasto del controller è già in uso, i due si scambiano, così ogni azione mantiene un tasto. Home / Guide apre sempre il menu.</string>
+    <string name="opt_buttons_press">Premi il tasto del controller per %1$s (ora: %2$s).\n\nHome / Guide o Annulla lo lascia com\'è.</string>
+    <string name="opt_buttons_reset">Ripristina predefiniti</string>
+    <string name="cs_buttons_for">Per: %1$s</string>
+    <string-array name="pad_functions">
+        <item>Salta, conferma (2)</item>
+        <item>Pixl, annulla (1)</item>
+        <item></item>
+        <item>Menu rapido (1+2)</item>
+        <item>Passa tra 2D e 3D (A)</item>
+        <item>Scuoti il telecomando Wii</item>
+        <item></item>
+        <item>Puntatore sì o no</item>
+        <item>Tasto –</item>
+        <item>Tasto +</item>
+        <item></item>
+        <item>Croce su</item>
+        <item>Croce giù</item>
+        <item>Croce sinistra</item>
+        <item>Croce destra</item>
+    </string-array>
+    <string name="pad_second">%1$s, secondo tasto</string>
+    <string name="opt_easy_buttons">Tasti facili</string>
+    <string name="opt_easy_buttons_hint">%1$s apre le impostazioni e %2$s è il tasto + del gioco. Disattivato: %1$s è +, %2$s è – e tenere premuto %1$s apre le impostazioni.</string>
+    <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_onscreen">Comandi su schermo</string>
+    <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro.</string>
+    <string-array name="onscreen_modes">
+        <item>Sempre</item>
+        <item>Fino al tocco</item>
+        <item>Mai</item>
+    </string-array>
+    <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
+    <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
+    <string name="menu_button_settings">Impostazioni</string>
+    <string name="opt_group_sound">Audio</string>
+    <string name="opt_volume">Volume</string>
+    <string name="opt_volume_hint">Musica, effetti e tutto il resto.</string>
+    <string name="opt_volume_percent">%1$d%%</string>
+    <string name="opt_audio_boost">Amplificazione del volume</string>
+    <string name="opt_audio_boost_hint">Alza il volume del gioco. I momenti più forti vengono limitati per evitare crepitii.</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_low_latency_audio">Audio a bassa latenza</string>
+    <string name="opt_low_latency_audio_hint">Riduce il ritardo del suono, ma su alcuni dispositivi può crepitare. Ha effetto dopo un riavvio.</string>
+    <string name="opt_group_text">Testo e menu</string>
+    <string name="opt_language">Lingua</string>
+    <string name="opt_language_hint">Per l\'app e, se il tuo disco la contiene, per il gioco; vale dopo un riavvio</string>
+    <string name="language_restart">La nuova lingua si usa dopo un riavvio. I progressi non salvati vanno persi.</string>
+    <string name="opt_later">Più tardi</string>
+    <string name="res_restart_now">Riavvia ora</string>
+    <string name="opt_text_size">Dimensione del testo</string>
+    <string name="opt_text_size_hint">Dimensione dei testi dell\'app, non di quelli del gioco. Il menu cambia subito, le altre pagine al prossimo avvio.</string>
+    <string name="opt_group_files">File del gioco</string>
+    <string name="opt_other_game">Scegli un\'altra immagine del disco</string>
+    <string name="opt_other_game_hint">Per un\'altra versione del gioco o se il file è stato spostato. Riavvia l\'app.</string>
+    <string name="other_game_text">L\'app si riavvia e chiede l\'immagine del disco del tuo gioco. Salvataggi e impostazioni restano. I progressi non salvati vanno persi.</string>
+    <string name="opt_group_trouble">In caso di problemi</string>
+    <string name="opt_reset_settings">Ripristina tutte le impostazioni</string>
+    <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi e file del gioco restano.</string>
+    <string name="reset_settings_title">Ripristinare tutte le impostazioni?</string>
+    <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi e grafica, e l\'app si riavvia. Salvataggi e file del gioco restano. I progressi non salvati vanno persi.</string>
+    <string name="reset_settings_go">Ripristina</string>
+    <string name="opt_delete_save">Elimina salvataggio</string>
+    <string name="opt_delete_save_hint">Elimina i tuoi salvataggi del gioco (i tuoi progressi). Impostazioni e file del gioco restano.</string>
+    <string name="delete_save_title">Elimina salvataggio</string>
+    <string name="delete_save_text">Questo elimina tutti i tuoi salvataggi del gioco (i tuoi progressi). Non si può annullare.\n\nRestano: le impostazioni e i file del gioco.\n\nIl gioco si riavvia senza salvataggio.</string>
+    <string name="delete_save_go">Elimina</string>
+    <string name="quit_confirm">Uscire dal gioco adesso?</string>
 </resources>

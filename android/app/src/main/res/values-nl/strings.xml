@@ -28,6 +28,7 @@
     <string name="setup_choose">Kies je schijfkopie</string>
     <string name="game_wrong">Dit is niet Super Paper Mario voor de Wii.</string>
     <string name="game_unreadable">Het spel kan niet uit dit bestand worden gelezen. Misschien is het beschadigd of onvolledig, of geen schijfkopie.</string>
+    <string name="game_gone">“%1$s” is niet meer te vinden. Het bestand is verplaatst of verwijderd, of de schijf is niet verbonden. Kies je spel opnieuw.</string>
     <string name="game_unknown">SuperPaperFlip kent deze versie van het spel niet.</string>
     <string name="work_channel">Spelinstallatie</string>
     <string name="work_compiling">Spelcode voorbereiden</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Deze stap heeft ongeveer %1$d MB vrije opslag nodig; %2$d MB is vrij. Maak nog %3$d MB vrij en probeer het opnieuw.</string>
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android moet dit toestaan</string>
-    <string name="files_allow_text">Om de bestanden op dit apparaat en op USB-schijven te tonen, heeft SuperPaperFlip toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.\n\nZonder toegang werkt alleen de map van de app.</string>
+    <string name="files_allow_text">Om de bestanden op dit apparaat en op USB-schijven te tonen, heeft SuperPaperFlip toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.\n\nZonder toegang werkt alleen “Bestanden voor SuperPaperFlip”.</string>
     <string name="folder_allow">Toestaan</string>
-    <string name="tv_import_title">Bestanden in de map van de app</string>
-    <string name="tv_import_button">Gebruik de bestanden in de map van de app</string>
-    <string name="tv_import_empty">De map is leeg. Kopieer de schijfkopie van je spel naar:\n%1$s\n\nBijvoorbeeld vanaf een computer: adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">Bestanden voor SuperPaperFlip</string>
+    <string name="tv_open_one">%1$s openen</string>
+    <string name="tv_open_several">Een spelbestand van dit apparaat openen</string>
     <string name="tv_setup_text">Op een tv speel je met een gamecontroller (Bluetooth of USB); de afstandsbediening werkt in de menu\'s.\n\nZet je schijfkopie op een USB-schijf of kopieer die naar deze map op de tv (bijvoorbeeld met adb push):\n%1$s</string>
     <string name="opt_back">Terug</string>
     <string name="opt_slot_empty">Leeg</string>
@@ -70,4 +71,102 @@
     <string name="game_log_share_button">Delen</string>
     <string name="game_log_github_info">Dit opent in je browser een nieuwe issue voor SuperPaperFlip op GitHub, met een titel en een korte samenvatting al ingevuld, voor een probleem dat geen crash was. De spellog van deze sessie hieronder wordt naar het klembord gekopieerd: houd op GitHub het tekstvak onder de samenvatting ingedrukt, kies Plakken en beschrijf wat er gebeurde. Er wordt niets verstuurd tot je de issue daar plaatst.\n\nDe log bevat geen persoonlijke gegevens: geen apparaat-ID, namen of accounts, mappaden of opgeslagen spellen.</string>
     <string name="game_log_github_paste">De spellog staat op het klembord. Houd het tekstvak onder deze regel ingedrukt en kies Plakken. Beschrijf ook wat er gebeurde en wat je verwachtte.</string>
+    <string name="opt_graphics">Graphics</string>
+    <string name="opt_controls">Besturing</string>
+    <string name="opt_game">Spel</string>
+    <string name="opt_group_picture">Beeld</string>
+    <string name="opt_resolution">Renderresolutie</string>
+    <string name="opt_resolution_hint">Automatisch past bij het scherm. Hoger is scherper en zwaarder.</string>
+    <string name="res_auto">Automatisch</string>
+    <string name="res_original">Origineel %1$s</string>
+    <string name="opt_aspect">Beeldverhouding</string>
+    <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>Uitrekken</item>
+        <item>Vullen</item>
+    </string-array>
+    <string name="opt_group_more">Meer</string>
+    <string name="opt_page_advanced">Geavanceerd</string>
+    <string name="opt_page_advanced_hint">VSync, logboek, shadercache</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag.</string>
+    <string name="opt_detailed_log">Uitgebreid logboek</string>
+    <string name="opt_detailed_log_hint">Voegt prestatiecijfers toe aan het logboek. Alleen nodig als je een probleem meldt.</string>
+    <string name="opt_group_delete">Gegevens wissen</string>
+    <string name="opt_shaders">Shadercache wissen</string>
+    <string name="opt_shaders_hint">Herstart het spel. Scènes laden trager en kunnen haperen tot de cache opnieuw is opgebouwd.</string>
+    <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: het eerste bezoek aan elke scène laadt trager en kan haperen. Spel-saves en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="clear_shaders_restart">Wissen en herstarten</string>
+    <string name="opt_group_controller">Controller</string>
+    <string name="opt_buttons">Controllerknoppen</string>
+    <string name="opt_buttons_hint">Wat elke controllerknop in het spel doet</string>
+    <string name="opt_buttons_note">Kies een actie en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee, zodat elke actie een knop houdt. Home / Guide opent altijd het menu.</string>
+    <string name="opt_buttons_press">Druk de controllerknop in voor %1$s (nu: %2$s).\n\nHome / Guide of Annuleren houdt het zoals het is.</string>
+    <string name="opt_buttons_reset">Naar standaard terugzetten</string>
+    <string name="cs_buttons_for">Voor: %1$s</string>
+    <string-array name="pad_functions">
+        <item>Springen, bevestigen (2)</item>
+        <item>Pixl, annuleren (1)</item>
+        <item></item>
+        <item>Snelmenu (1+2)</item>
+        <item>Wisselen tussen 2D en 3D (A)</item>
+        <item>Afstandsbediening schudden</item>
+        <item></item>
+        <item>Aanwijzer aan of uit</item>
+        <item>Knop –</item>
+        <item>Knop +</item>
+        <item></item>
+        <item>D-pad omhoog</item>
+        <item>D-pad omlaag</item>
+        <item>D-pad links</item>
+        <item>D-pad rechts</item>
+    </string-array>
+    <string name="pad_second">%1$s, tweede knop</string>
+    <string name="opt_easy_buttons">Makkelijke knoppen</string>
+    <string name="opt_easy_buttons_hint">%1$s opent de instellingen en %2$s is de knop + van het spel. Uit: %1$s is +, %2$s is – en %1$s ingedrukt houden opent de instellingen.</string>
+    <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_onscreen">Besturing op scherm</string>
+    <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar.</string>
+    <string-array name="onscreen_modes">
+        <item>Altijd</item>
+        <item>Tot aanraken</item>
+        <item>Nooit</item>
+    </string-array>
+    <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
+    <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
+    <string name="menu_button_settings">Instellingen</string>
+    <string name="opt_group_sound">Geluid</string>
+    <string name="opt_volume">Volume</string>
+    <string name="opt_volume_hint">Muziek, effecten en al het andere.</string>
+    <string name="opt_volume_percent">%1$d%%</string>
+    <string name="opt_audio_boost">Volumeversterking</string>
+    <string name="opt_audio_boost_hint">Maakt het spel luider. Harde momenten worden begrensd, zodat het niet kraakt.</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_low_latency_audio">Audio met lage latentie</string>
+    <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Werkt na een herstart.</string>
+    <string name="opt_group_text">Tekst en menu</string>
+    <string name="opt_language">Taal</string>
+    <string name="opt_language_hint">Voor de app en, als je schijf hem heeft, ook voor het spel; geldt na een herstart</string>
+    <string name="language_restart">De nieuwe taal geldt na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="opt_later">Later</string>
+    <string name="res_restart_now">Nu herstarten</string>
+    <string name="opt_text_size">Tekstgrootte</string>
+    <string name="opt_text_size_hint">Grootte van de teksten van de app, niet van het spel. Het menu verandert meteen, andere pagina\'s bij de volgende start.</string>
+    <string name="opt_group_files">Spelbestanden</string>
+    <string name="opt_other_game">Andere schijfkopie kiezen</string>
+    <string name="opt_other_game_hint">Voor een andere versie van het spel, of als het bestand is verplaatst. Start de app opnieuw.</string>
+    <string name="other_game_text">De app start opnieuw en vraagt om de schijfkopie van je spel. Je saves en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="opt_group_trouble">Bij problemen</string>
+    <string name="opt_reset_settings">Alle instellingen herstellen</string>
+    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel en de gamebestanden blijven.</string>
+    <string name="reset_settings_title">Alle instellingen herstellen?</string>
+    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing en graphics, en de app start opnieuw. Je opgeslagen spel en de gamebestanden blijven. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="reset_settings_go">Herstellen</string>
+    <string name="opt_delete_save">Save verwijderen</string>
+    <string name="opt_delete_save_hint">Verwijdert je spel-saves (je voortgang). Instellingen en spelbestanden blijven.</string>
+    <string name="delete_save_title">Save verwijderen</string>
+    <string name="delete_save_text">Dit verwijdert al je spel-saves (je voortgang). Dit kan niet ongedaan worden gemaakt.\n\nBlijft: instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
+    <string name="delete_save_go">Verwijderen</string>
+    <string name="quit_confirm">Het spel nu stoppen?</string>
 </resources>

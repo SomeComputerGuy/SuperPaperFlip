@@ -13,6 +13,8 @@ struct Game {
     virtual ~Game() = default;
     // the program loader: fills in the program for the recompiler (recomp/program.h)
     virtual const recomp::Source& source() const = 0;
+    // which one it is, for the logs: the disc's ID and revision
+    virtual std::string version() const = 0;
     // the player's copy, for the music of the pages (setup_songs.h)
     virtual std::shared_ptr<disc::Partition> disc() const = 0;
     // the console below the game (system/system.h); the game's code is loaded

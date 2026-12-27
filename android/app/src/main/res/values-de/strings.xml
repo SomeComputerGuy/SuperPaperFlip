@@ -28,6 +28,7 @@
     <string name="setup_choose">Disc-Abbild auswählen</string>
     <string name="game_wrong">Das ist nicht Super Paper Mario für die Wii.</string>
     <string name="game_unreadable">Das Spiel kann aus dieser Datei nicht gelesen werden. Vielleicht ist sie beschädigt oder unvollständig oder kein Disc-Abbild.</string>
+    <string name="game_gone">„%1$s“ ist nicht mehr zu finden. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht verbunden. Bitte wähle dein Spiel noch einmal.</string>
     <string name="game_unknown">SuperPaperFlip kennt diese Version des Spiels nicht.</string>
     <string name="work_channel">Spiel einrichten</string>
     <string name="work_compiling">Spielcode wird vorbereitet</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Dieser Schritt braucht etwa %1$d MB freien Speicher; %2$d MB sind frei. Schaffe noch %3$d MB Platz und versuche es erneut.</string>
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android muss das erlauben</string>
-    <string name="files_allow_text">Um die Dateien auf diesem Gerät und auf USB-Laufwerken zu zeigen, braucht SuperPaperFlip Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.\n\nOhne ihn geht nur der Ordner der App.</string>
+    <string name="files_allow_text">Um die Dateien auf diesem Gerät und auf USB-Laufwerken zu zeigen, braucht SuperPaperFlip Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.\n\nOhne ihn geht nur „Dateien für SuperPaperFlip“.</string>
     <string name="folder_allow">Erlauben</string>
-    <string name="tv_import_title">Dateien im App-Ordner</string>
-    <string name="tv_import_button">Dateien im App-Ordner verwenden</string>
-    <string name="tv_import_empty">Der Ordner ist leer. Kopiere das Disc-Abbild deines Spiels hierhin:\n%1$s\n\nZum Beispiel von einem Computer: adb push MeinSpiel.rvz %1$s/</string>
+    <string name="tv_import_title">Dateien für SuperPaperFlip</string>
+    <string name="tv_open_one">%1$s öffnen</string>
+    <string name="tv_open_several">Spieldatei von diesem Gerät öffnen</string>
     <string name="tv_setup_text">Auf einem Fernseher spielst du mit einem Controller (Bluetooth oder USB); die Fernbedienung geht in den Menüs.\n\nLege dein Disc-Abbild auf ein USB-Laufwerk oder kopiere es in diesen Ordner auf dem Fernseher (zum Beispiel mit adb push):\n%1$s</string>
     <string name="opt_back">Zurück</string>
     <string name="opt_slot_empty">Leer</string>
@@ -70,4 +71,102 @@
     <string name="game_log_share_button">Teilen</string>
     <string name="game_log_github_info">Das öffnet im Browser ein neues Issue für SuperPaperFlip auf GitHub, mit ausgefülltem Titel und einer kurzen Zusammenfassung, für ein Problem, das kein Absturz war. Das Spielprotokoll dieser Sitzung unten wird in die Zwischenablage kopiert: Auf GitHub das Textfeld unter der Zusammenfassung lange drücken, Einfügen wählen und dann beschreiben, was passiert ist. Erst wenn du das Issue dort abschickst, wird etwas gesendet.\n\nDas Protokoll enthält keine persönlichen Daten: keine Geräte-ID, keine Namen oder Konten, keine Ordnerpfade und keine Spielstände.</string>
     <string name="game_log_github_paste">Das Spielprotokoll ist in der Zwischenablage. Das Textfeld unter dieser Zeile lange drücken und Einfügen wählen. Bitte auch beschreiben, was passiert ist und was du erwartet hast.</string>
+    <string name="opt_graphics">Grafik</string>
+    <string name="opt_controls">Steuerung</string>
+    <string name="opt_game">Spiel</string>
+    <string name="opt_group_picture">Bild</string>
+    <string name="opt_resolution">Renderauflösung</string>
+    <string name="opt_resolution_hint">Automatisch passt zum Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
+    <string name="res_auto">Automatisch</string>
+    <string name="res_original">Original %1$s</string>
+    <string name="opt_aspect">Seitenverhältnis</string>
+    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>Strecken</item>
+        <item>Füllen</item>
+    </string-array>
+    <string name="opt_group_more">Mehr</string>
+    <string name="opt_page_advanced">Erweitert</string>
+    <string name="opt_page_advanced_hint">VSync, Protokoll, Shader-Cache</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung.</string>
+    <string name="opt_detailed_log">Ausführliches Protokoll</string>
+    <string name="opt_detailed_log_hint">Schreibt zusätzlich Leistungsdaten ins Protokoll. Nur nötig, wenn du ein Problem meldest.</string>
+    <string name="opt_group_delete">Daten löschen</string>
+    <string name="opt_shaders">Shader-Cache löschen</string>
+    <string name="opt_shaders_hint">Startet das Spiel neu. Szenen laden langsamer und können ruckeln, bis der Cache neu aufgebaut ist.</string>
+    <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Der erste Besuch jeder Szene lädt langsamer und kann ruckeln. Spielstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="clear_shaders_restart">Löschen und neu starten</string>
+    <string name="opt_group_controller">Controller</string>
+    <string name="opt_buttons">Controller-Tasten</string>
+    <string name="opt_buttons_hint">Welche Controller-Taste was im Spiel macht</string>
+    <string name="opt_buttons_note">Wähle eine Aktion und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Aktion eine Taste. Home / Guide öffnet immer das Menü.</string>
+    <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
+    <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
+    <string name="cs_buttons_for">Für: %1$s</string>
+    <string-array name="pad_functions">
+        <item>Springen, bestätigen (2)</item>
+        <item>Pixl, abbrechen (1)</item>
+        <item></item>
+        <item>Schnellmenü (1+2)</item>
+        <item>Zwischen 2D und 3D wechseln (A)</item>
+        <item>Fernbedienung schütteln</item>
+        <item></item>
+        <item>Zeiger an oder aus</item>
+        <item>Taste –</item>
+        <item>Taste +</item>
+        <item></item>
+        <item>Steuerkreuz oben</item>
+        <item>Steuerkreuz unten</item>
+        <item>Steuerkreuz links</item>
+        <item>Steuerkreuz rechts</item>
+    </string-array>
+    <string name="pad_second">%1$s, zweite Taste</string>
+    <string name="opt_easy_buttons">Einfache Tasten</string>
+    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen und %2$s ist die Taste + des Spiels. Aus: %1$s ist +, %2$s ist –, und langer Druck auf %1$s öffnet die Einstellungen.</string>
+    <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_onscreen">Bildschirm-Steuerung</string>
+    <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste.</string>
+    <string-array name="onscreen_modes">
+        <item>Immer sichtbar</item>
+        <item>Bis Antippen aus</item>
+        <item>Nie</item>
+    </string-array>
+    <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
+    <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
+    <string name="menu_button_settings">Einstellungen</string>
+    <string name="opt_group_sound">Ton</string>
+    <string name="opt_volume">Lautstärke</string>
+    <string name="opt_volume_hint">Musik, Effekte und alles andere.</string>
+    <string name="opt_volume_percent">%1$d&#160;%%</string>
+    <string name="opt_audio_boost">Lautstärke-Boost</string>
+    <string name="opt_audio_boost_hint">Macht das Spiel lauter. Laute Stellen werden abgefangen, damit nichts knistert.</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>
+    <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt nach einem Neustart.</string>
+    <string name="opt_group_text">Text und Menü</string>
+    <string name="opt_language">Sprache</string>
+    <string name="opt_language_hint">Für die App und, wenn deine Disc sie hat, auch für das Spiel; gilt nach einem Neustart</string>
+    <string name="language_restart">Die neue Sprache gilt nach einem Neustart. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="opt_later">Später</string>
+    <string name="res_restart_now">Jetzt neu starten</string>
+    <string name="opt_text_size">Textgröße</string>
+    <string name="opt_text_size_hint">Größe der Texte der App, nicht der des Spiels. Das Menü ändert sich sofort, andere Seiten beim nächsten Start.</string>
+    <string name="opt_group_files">Spieldateien</string>
+    <string name="opt_other_game">Anderes Disc-Abbild wählen</string>
+    <string name="opt_other_game_hint">Für eine andere Version des Spiels oder wenn die Datei verschoben wurde. Startet die App neu.</string>
+    <string name="other_game_text">Die App startet neu und fragt nach dem Disc-Abbild deines Spiels. Spielstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="opt_group_trouble">Bei Problemen</string>
+    <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
+    <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände und Spieldateien bleiben.</string>
+    <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
+    <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung und Grafik, und die App startet neu. Spielstände und Spieldateien bleiben. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="reset_settings_go">Zurücksetzen</string>
+    <string name="opt_delete_save">Spielstand löschen</string>
+    <string name="opt_delete_save_hint">Löscht deine Spielstände (deinen Fortschritt). Einstellungen und Spieldateien bleiben.</string>
+    <string name="delete_save_title">Spielstand löschen</string>
+    <string name="delete_save_text">Das löscht alle deine Spielstände (deinen Fortschritt). Das lässt sich nicht rückgängig machen.\n\nBleibt: Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
+    <string name="delete_save_go">Löschen</string>
+    <string name="quit_confirm">Spiel jetzt beenden?</string>
 </resources>

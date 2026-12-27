@@ -1,21 +1,25 @@
 package io.github.somecomputerguy.superpaperflip;
 
+import android.content.SharedPreferences;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
-/** Controllers: their buttons by place, as input::PadButton numbers them (runtime/src/input/controls.h), and sticks. */
+/** The controllers: their buttons go to the game as InputMapper says, and their sticks. */
 final class Pads {
-    private static final int SOUTH = 1, EAST = 1 << 1, WEST = 1 << 2, NORTH = 1 << 3, UP = 1 << 4, DOWN = 1 << 5, LEFT = 1 << 6, RIGHT = 1 << 7,
-            L1 = 1 << 8, R1 = 1 << 9, L2 = 1 << 10, R2 = 1 << 11, START = 1 << 12, SELECT = 1 << 13;
-    private static final float PRESSED = 0.5f;
+    private static final int NOBODY = -1;
+    private static final long TAP_MS = 80;
 
     private static final class Pad {
-        int keys, axes;  // the same button may come as a key, as an axis or as both
+        InputMapper map;
+        final Map<Integer, Integer> keys = new HashMap<>();  // the buttons held and what they do; a change of `map` does not let go of them
+        int axes;            // the same button may come as a key, as an axis or as both
         float lx, ly, rx, ry;
+        boolean plusKey, plusAxis;  // the button for "+" is held, in the game or in a menu
     }
 
     private final Map<Integer, Pad> pads = new HashMap<>();
@@ -32,16 +36,10 @@ final class Pads {
         return false;
     }
 
-    // The buttons of the AYN Thor and Odin say what is printed on them, not where they are: A is on the right.
-    private static boolean letters(InputDevice d) { return d != null && d.getVendorId() == 0x2020 && d.getProductId() == 0x0111; }
-
-    // Android names the buttons of Nintendo's controllers by their place, so that the A on the right is its BUTTON_B.
-    private static boolean nintendo(InputDevice d) { return d != null && d.getVendorId() == 0x057E; }
-
     /** the button that selects in the app's pages and dialogs: the one that says A (or the lower one); B (or the right one) goes back */
-    static int menuSelect(InputDevice d) { return nintendo(d) ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
+    static int menuSelect(InputDevice d) { return InputMapper.nintendo(d) ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
 
-    static int menuBack(InputDevice d) { return nintendo(d) ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B; }
+    static int menuBack(InputDevice d) { return InputMapper.nintendo(d) ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B; }
 
     /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). */
     static KeyEvent pageKey(KeyEvent e, boolean back) {
@@ -53,55 +51,109 @@ final class Pads {
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
     }
 
-    private static int button(InputDevice d, int code) {
-        final boolean letters = letters(d);
-        switch (code) {
-            case KeyEvent.KEYCODE_BUTTON_A: return letters ? EAST : SOUTH;
-            case KeyEvent.KEYCODE_BUTTON_B: return letters ? SOUTH : EAST;
-            case KeyEvent.KEYCODE_BUTTON_X: return letters ? NORTH : WEST;
-            case KeyEvent.KEYCODE_BUTTON_Y: return letters ? WEST : NORTH;
-            case KeyEvent.KEYCODE_BUTTON_L1: return L1;
-            case KeyEvent.KEYCODE_BUTTON_R1: return R1;
-            case KeyEvent.KEYCODE_BUTTON_L2: return L2;
-            case KeyEvent.KEYCODE_BUTTON_R2: return R2;
-            case KeyEvent.KEYCODE_BUTTON_START: return START;
-            case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BACK: return SELECT;
-            case KeyEvent.KEYCODE_DPAD_UP: return UP;
-            case KeyEvent.KEYCODE_DPAD_DOWN: return DOWN;
-            case KeyEvent.KEYCODE_DPAD_LEFT: return LEFT;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return RIGHT;
-            default: return 0;
+    private final SharedPreferences prefs;
+    private final Consumer<Boolean> plus;
+    private int last = NOBODY;  // the controller used last
+
+    /** `plus` hears when the button for "+" is pressed (true) and let go of; the game does not */
+    Pads(SharedPreferences prefs, Consumer<Boolean> plus) {
+        this.prefs = prefs;
+        this.plus = plus;
+    }
+
+    /** Easy buttons: "+" opens the options, "−" is "+". */
+    static boolean easy(SharedPreferences p) { return p.getBoolean("easy_buttons", true); }
+
+    private Pad pad(int device) {
+        final Pad p = pads.computeIfAbsent(device, k -> new Pad());
+        if (p.map == null) p.map = new InputMapper(prefs, InputDevice.getDevice(device));
+        return p;
+    }
+
+    /** the controller whose buttons the options show: the one used last, else the first one; null: there is none */
+    InputDevice device() {
+        final InputDevice d = InputDevice.getDevice(last);
+        if (isPad(d)) return d;
+        for (int id : InputDevice.getDeviceIds()) {
+            final InputDevice other = InputDevice.getDevice(id);
+            if (isPad(other) && !other.isVirtual()) return other;
         }
+        return null;
+    }
+
+    /** the buttons of device(); without one, those of every controller that has none of its own */
+    InputMapper map() {
+        final InputDevice d = device();
+        return d == null ? new InputMapper(prefs, null) : pad(d.getId()).map;
+    }
+
+    /** they were changed */
+    void changed() { for (Pad p : pads.values()) p.map = null; }
+
+    private int bits(Pad p, int code) {
+        final int f = p.map.function(code);
+        return f == InputMapper.PLUS ? 0 : p.map.bits(easy(prefs) && f == InputMapper.MINUS ? InputMapper.PLUS : f);
+    }
+
+    private void plusHeld(Pad p, boolean key, boolean axis) {
+        final boolean before = p.plusKey || p.plusAxis, now = key || axis;
+        p.plusKey = key;
+        p.plusAxis = axis;
+        if (now != before) plus.accept(now);
+    }
+
+    private static boolean plusAxis(Pad p, MotionEvent e) {
+        for (int code : InputMapper.analogButtons(e)) if (p.map.function(code) == InputMapper.PLUS) return true;
+        return false;
     }
 
     /** true if it was a controller's button */
     boolean key(KeyEvent e) {
-        final InputDevice d = e.getDevice();
-        if (!isPad(d) || (e.getAction() != KeyEvent.ACTION_DOWN && e.getAction() != KeyEvent.ACTION_UP)) return false;
-        final int button = button(d, e.getKeyCode());
-        if (button == 0) return false;
-        final Pad p = pads.computeIfAbsent(e.getDeviceId(), k -> new Pad());
-        p.keys = e.getAction() == KeyEvent.ACTION_DOWN ? p.keys | button : p.keys & ~button;
+        final int code = e.getKeyCode();
+        if (!isPad(e.getDevice()) || !InputMapper.assignable(code) || (e.getAction() != KeyEvent.ACTION_DOWN && e.getAction() != KeyEvent.ACTION_UP)) return false;
+        final Pad p = pad(last = e.getDeviceId());
+        if (e.getAction() == KeyEvent.ACTION_UP) p.keys.remove(code);
+        else if (e.getRepeatCount() == 0) p.keys.put(code, bits(p, code));
         send();
+        if (p.map.function(code) == InputMapper.PLUS && e.getRepeatCount() == 0) plusHeld(p, e.getAction() == KeyEvent.ACTION_DOWN, p.plusAxis);
         return true;
     }
 
+    private int pressed;  // for a moment
+
+    /** Presses a function's button for as long as the game needs to see it. */
+    void tap(int function, android.os.Handler handler) {
+        pressed = map().bits(function);
+        send();
+        handler.postDelayed(() -> {
+            pressed = 0;
+            send();
+        }, TAP_MS);
+    }
+
+    /** true if a stick or a trigger was moved */
     boolean motion(MotionEvent e) {
         final InputDevice d = e.getDevice();
         if (!isPad(d) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
-        final Pad p = pads.computeIfAbsent(e.getDeviceId(), k -> new Pad());
+        final Pad p = pad(e.getDeviceId());
         // the right stick is Z and RZ on most controllers, RX and RY on some
         final boolean z = d.getMotionRange(MotionEvent.AXIS_Z) != null && d.getMotionRange(MotionEvent.AXIS_RZ) != null;
         p.lx = e.getAxisValue(MotionEvent.AXIS_X);
         p.ly = e.getAxisValue(MotionEvent.AXIS_Y);
         p.rx = e.getAxisValue(z ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX);
         p.ry = e.getAxisValue(z ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY);
-        final float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
-        p.axes = (x < -PRESSED ? LEFT : x > PRESSED ? RIGHT : 0) | (y < -PRESSED ? UP : y > PRESSED ? DOWN : 0);
-        if (Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)) > PRESSED) p.axes |= L2;
-        if (Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)) > PRESSED) p.axes |= R2;
+        p.axes = 0;
+        for (int code : InputMapper.analogButtons(e)) p.axes |= bits(p, code);
         send();
+        plusHeld(p, p.plusKey, plusAxis(p, e));
         return true;
+    }
+
+    /** It was moved in a menu: a trigger that is still held when the menu closes was not pressed in the game. */
+    void movedInMenu(MotionEvent e) {
+        if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return;
+        final Pad p = pad(e.getDeviceId());
+        p.plusAxis = plusAxis(p, e);
     }
 
     void gone(int device) {
@@ -110,15 +162,20 @@ final class Pads {
 
     /** nothing is held any more: the app does not hear of it while it is behind others */
     void release() {
-        pads.clear();
+        pads.replaceAll((device, p) -> {
+            final Pad now = new Pad();
+            now.plusAxis = p.plusAxis;
+            return now;
+        });
         send();
     }
 
     private void send() {
-        int buttons = 0;
+        int buttons = pressed;
         float lx = 0, ly = 0, rx = 0, ry = 0;
         for (Pad p : pads.values()) {
-            buttons |= p.keys | p.axes;
+            buttons |= p.axes;
+            for (int bits : p.keys.values()) buttons |= bits;
             lx = further(lx, p.lx);
             ly = further(ly, p.ly);
             rx = further(rx, p.rx);

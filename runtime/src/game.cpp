@@ -37,24 +37,33 @@ public:
     // The disc's program with its map; nullptr: `why`, a text's name
     static std::unique_ptr<PaperGame> open(const std::string& path, std::string& why) {
         auto game = std::make_unique<PaperGame>();
-        std::string error;
+        std::string error, found = path;
         std::error_code e;
         if (std::filesystem::exists(path + "/sys/boot.bin", e)) {
             game->disc_ = disc::open_folder(path, error);
         } else {
-            std::string found = path;
             const auto image = disc::open_any(found, config::cache_dir + "/disc", error);
             if (image && image->game_id().compare(0, 3, "R8P")) return why = "game_wrong", nullptr;
             if (image) game->disc_ = image->partition(error);
         }
         why = "game_unreadable";
-        if (game->disc_ && !game->load(path, error, why)) game->disc_ = nullptr;
-        if (game->disc_) return game;
+        if (game->disc_ && !game->load(found, error, why)) game->disc_ = nullptr;
+        if (game->disc_) {
+            crash_info::set("game", "game files: " + game->version());
+            return game;
+        }
         LOG("[game] %s: %s", path.c_str(), error.c_str());
         return nullptr;
     }
 
     const recomp::Source& source() const override { return source_; }
+    std::string version() const override {
+        uint8_t head[8] = {};
+        disc_->read(0, sizeof head, head);
+        for (int i = 0; i < 6; i++)
+            if (head[i] <= ' ' || head[i] > '~') head[i] = '?';
+        return std::string(head, head + 6) + ", revision " + std::to_string(head[7]);
+    }
     std::shared_ptr<disc::Partition> disc() const override { return disc_; }
 
     void prepare() override {

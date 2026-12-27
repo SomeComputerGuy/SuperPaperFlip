@@ -3,6 +3,8 @@ package io.github.somecomputerguy.superpaperflip;
 final class AppDensity {
     static final int REFERENCE_DPI = 369, REFERENCE_SIDE = 1080, LARGE_DP = 600;
     static final float TEXT_SCALE = 0.85f;
+    static final int[] TEXT_SIZES = {85, 100, 115, 130};
+    static final int TEXT_DEFAULT = 1;
 
     private AppDensity() {}
 
@@ -28,6 +30,10 @@ final class AppDensity {
         return dpi(s.width(), s.height(), large(c));
     }
 
+    static int textSize(android.content.SharedPreferences p) { return MenuRules.pick(p.getInt("text_size", TEXT_DEFAULT), TEXT_SIZES.length, TEXT_DEFAULT); }
+
+    static float textScale(android.content.SharedPreferences p) { return TEXT_SCALE * TEXT_SIZES[textSize(p)] / 100f; }
+
     static android.content.Context wrap(android.content.Context base) {
         android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
         int dpi = dpi(base);
@@ -35,8 +41,9 @@ final class AppDensity {
         c.screenHeightDp = c.screenHeightDp * c.densityDpi / dpi;
         c.smallestScreenWidthDp = c.smallestScreenWidthDp * c.densityDpi / dpi;
         c.densityDpi = dpi;
-        c.fontScale = TEXT_SCALE;
-        String language = base.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getString("language", "");
+        android.content.SharedPreferences p = base.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE);
+        c.fontScale = textScale(p);
+        String language = p.getString("language", "");
         if (!language.isEmpty()) c.setLocale(new java.util.Locale(language));
         return base.createConfigurationContext(c);
     }

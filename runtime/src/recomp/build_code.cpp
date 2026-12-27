@@ -9,7 +9,6 @@
 #include "compile.h"
 #include "loader.h"
 #include "locals.h"
-#include "missed.h"
 
 extern "C" const char superpaperflip_ops_bc[], superpaperflip_ops_bc_end[];
 
@@ -26,7 +25,7 @@ static CompileOptions options_for(const Source& source, const std::string& outDi
     opt.opsBitcode.assign(superpaperflip_ops_bc, superpaperflip_ops_bc_end);
     opt.outDir = outDir;
     opt.baseKey = code_base_key(source);
-    read_missed(outDir, source.id);
+    opt.cacheKey = code_cache_key(source, outDir);
     opt.partKey = code_part_key();
     if (const char* o = getenv("SUPERPAPERFLIP_RECOMPILE_OPT")) opt.optLevel = atoi(o);
     return opt;

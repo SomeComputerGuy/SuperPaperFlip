@@ -19,6 +19,7 @@
 #include "../game.h"
 #include "../input/layout.h"
 #include "../live.h"
+#include "../menu_sounds.h"
 #include "../platform.h"
 #include "../recomp/build_code.h"
 #include "../recomp/loader.h"
@@ -58,7 +59,7 @@ struct Shown {
 struct {
     std::shared_ptr<disc::Partition> disc;
     std::shared_ptr<art::Studio> studio;
-    Shown at[2];  // the pages, the second screen
+    Shown at[2];  // the pages or the menu, the second screen
     int number = 0;
 } g_page;
 
@@ -117,6 +118,7 @@ JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {
 // A path, or "fd:" and the number of an open file, which stays open. null: it can be played; else the name of a text.
 JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     config::language = jstr(env, language);
+    recomp::g_compile_cancel = false;
     std::string why;
     g_game = game::open(jstr(env, path), why);
     {
@@ -126,16 +128,23 @@ JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     return g_game ? nullptr : env->NewStringUTF(why.c_str());
 }
 
+JNI_FN(jstring, gameVersion)(JNIEnv* env, jclass) { return env->NewStringUTF(g_game ? g_game->version().c_str() : ""); }
+
+// the image that openGame() took out of an archive; null: the file was one itself
+JNI_FN(jstring, unpackedGame)(JNIEnv* env, jclass) {
+    const std::string& path = g_game->source().path;
+    return path.starts_with("fd:") ? nullptr : env->NewStringUTF(path.c_str());
+}
+
 // Is its code compiled for this device?
 JNI_FN(jboolean, isPrepared)(JNIEnv*, jclass) {
     return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(g_game->source(), config::code_dir));
 }
 
-// Compiles it; takes minutes. null: done; "": cancelled; else what went wrong.
+// Compiles it; takes minutes. null: done; "": cancelled since openGame(); else what went wrong.
 JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
     const std::string key = recomp::code_cache_key(g_game->source(), config::code_dir);
     recomp::begin_code_cache(config::code_dir);
-    recomp::g_compile_cancel = false;
     std::vector<std::string> objects;
     std::string error = recomp::compile_code(g_game->source(), config::code_dir, objects);
     if (error.empty() && recomp::finish_code_cache(config::code_dir, key, objects, error)) return nullptr;
@@ -167,6 +176,15 @@ JNI_FN(jint, readSong)(JNIEnv* env, jclass, jlong song, jshortArray pairs) {
 }
 JNI_FN(void, closeSong)(JNIEnv*, jclass, jlong song) { delete (setup_songs::Song*)song; }
 
+// a sound of the game's menu as a WAV file (menu_sounds.h); empty: there is none
+JNI_FN(jbyteArray, menuSound)(JNIEnv* env, jclass, jint which) {
+    const auto disc = song_disc();
+    const std::vector<uint8_t> wav = disc ? menu_sounds::wav(*disc, which) : std::vector<uint8_t>();
+    jbyteArray r = env->NewByteArray((jsize)wav.size());
+    if (r) env->SetByteArrayRegion(r, 0, (jsize)wav.size(), (const jbyte*)wav.data());
+    return r;
+}
+
 // ---- the pages' picture (art/scene.h)
 
 // Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.
@@ -177,7 +195,7 @@ JNI_FN(jint, scene)(JNIEnv*, jclass) {
         g_page.disc = std::move(disc);
     }
     if (g_page.disc && !g_page.studio) {
-        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages");
+        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages);
         g_page.number++;
     }
     return g_page.studio && g_page.studio->backdrop() ? g_page.number : 0;
@@ -191,7 +209,13 @@ JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray 
     return scene.card_top();
 }
 JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h); }
-// `at`, here and below: 0 the pages, 1 the second screen.
+// In place of placeScene(), behind the menu. `places`: x, y, width, height of its card, then of the room between the buttons below.
+JNI_FN(void, placeMenuScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray places) {
+    jfloat p[8];
+    env->GetFloatArrayRegion(places, 0, 8, p);
+    page_scene(0).place_menu(w, h, {p[0], p[1], p[2], p[3]}, {p[4], p[5], p[6], p[7]});
+}
+// `at`, here and below: 0 the pages and the menu, 1 the second screen.
 // Eight numbers for each sprite: its picture, the x and y of its middle, width, height, degrees, alpha, 1 if mirrored. Returns how many sprites.
 JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jint at, jfloat seconds, jfloatArray to) {
     std::vector<art::Sprite>& sprites = g_page.at[at].sprites;
@@ -245,8 +269,26 @@ JNI_FN(void, setSurface)(JNIEnv* env, jclass, jobject surface) {
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
     live::pause(on);
     audio::set_paused(on);
-    if (on && g_started) gfx::save_caches();
 }
+JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
+    if (g_started) gfx::save_caches();
+}
+// the game writes a file now
+JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
+// ---- the player's settings; the running game takes them on at once
+
+JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
+    const std::string n = jstr(env, name);
+    if (n == "lines") live::set_lines(value);
+    else if (n == "tv_aspect") gfx::set_tv_aspect(value);
+    else if (n == "vsync") gfx::set_vsync(value != 0);
+    else if (n == "volume") audio::set_volume(value);
+    else if (n == "audio_boost_db") audio::set_boost_db(value);
+    else if (n == "detailed_log") platform::set_detailed_log(value != 0);
+    else LOG("[settings] there is no %s", n.c_str());
+}
+JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }
+
 // The game stops for good; a save that is being written is finished.
 JNI_FN(void, stop)(JNIEnv*, jclass) {
     if (g_started) g_game->stop();

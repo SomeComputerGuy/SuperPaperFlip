@@ -8,9 +8,10 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
-    <!-- the game's code is prepared in the background, with a notification (WorkService) -->
+    <!-- the game's code is prepared in the background, with a notification (PrepareService) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- the game's file on a USB drive, for a TV without a file chooser: asked for only there (FilePage) -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
@@ -56,7 +57,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- ends this process and starts the game in a fresh one, once its code is prepared on a device with little memory -->
+        <!-- ends this process and starts the game in a fresh one, for the options that need it -->
         <activity
             android:name=".RestartActivity"
             android:exported="false"
@@ -66,6 +67,14 @@
             android:name=".WorkService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated opening of a user-owned game dump, which may have to be unpacked, with visible progress." />
+        </service>
+        <service
+            android:name=".PrepareService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":prepare">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-initiated local translation and compilation of a user-owned game dump, with visible progress." />
         </service>

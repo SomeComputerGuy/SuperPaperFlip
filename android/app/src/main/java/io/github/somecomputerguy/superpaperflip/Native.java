@@ -12,6 +12,8 @@ final class Native {
     static native String licenses();
 
     static native String openGame(String path, String language);
+    static native String gameVersion();
+    static native String unpackedGame();
     static native boolean isPrepared();
     static native String prepare();
     static native int prepared();
@@ -23,10 +25,13 @@ final class Native {
     static native int readSong(long stream, short[] pairs);
     static native void closeSong(long stream);
 
-    // the picture behind the pages and the one on the second screen (PageScene)
+    static native byte[] menuSound(int which);  // as a WAV file; empty: there is none
+
+    // the picture behind the pages and the menu, and the one on the second screen (PageScene)
     static native int scene();
     static native float placeScene(float w, float h, float[] corners, float cardWide, float cardTall);
     static native void placeSecondScene(float w, float h);
+    static native void placeMenuScene(float w, float h, float[] places);
     static native int drawScene(int at, float seconds, float[] sprites);
     static native int[] scenePicture(int at, int sprite);
     static native int[] sceneCross();
@@ -40,6 +45,10 @@ final class Native {
     static native boolean gameShown();
     static native void setSurface(Surface surface);
     static native void setPaused(boolean on);
+    static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
+    static native boolean saving();
+    static native void setOption(String name, int value);
+    static native boolean vsyncMatters();
     static native void stop();
     static native String reportInfo();
 

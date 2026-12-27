@@ -19,13 +19,14 @@ import android.util.Log;
 import java.util.concurrent.Callable;
 
 /**
- * Keeps the app running while the game's code is prepared (several minutes): a foreground service with a progress
- * notification, so the work continues when the app is in the background. The work itself runs on a thread of
- * {@link Work}; the service only shows it.
+ * Keeps the app running while the player's copy is opened, which takes minutes if it is packed: a foreground service with
+ * a notification, so the work continues when the app is in the background. The work itself runs on a thread of
+ * {@link Work}; the service only shows it. The game's code is prepared by {@link PrepareService}.
  */
 public final class WorkService extends Service {
     private static final String CHANNEL = "work";
     private static final int ID = 1;
+    static final int PREPARE_ID = 2;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable update = this::update;
 
@@ -34,7 +35,7 @@ public final class WorkService extends Service {
         static final int OPEN = 1, COMPILE = 2;
         private static final int SHOW_MS = 2000;     // opening mostly takes less: no notification then
         private static int running;                  // OPEN, COMPILE or 0
-        private static long startedAt;               // SystemClock.elapsedRealtime()
+        private static volatile long startedAt;               // SystemClock.elapsedRealtime()
         private static volatile boolean cancelled;
         private static int finished;                 // a finished job not yet shown by an activity
         private static String finishedErr;
@@ -50,6 +51,12 @@ public final class WorkService extends Service {
 
         static boolean stopping() { return cancelled; }
 
+        /** An app before this one began it, and may have stopped it. */
+        static void goesOn(long since, boolean stopping) {
+            startedAt = since;
+            cancelled |= stopping;
+        }
+
         /** Starts `job` (returns null or an error) unless a job is running; the result goes to MainActivity.workFinished. */
         static synchronized boolean start(Context ctx, int kind, Callable<String> job) {
             if (running != 0) return false;
@@ -58,8 +65,7 @@ public final class WorkService extends Service {
             finished = 0;
             startedAt = SystemClock.elapsedRealtime();
             Context app = ctx.getApplicationContext();
-            if (kind == COMPILE) show(app);
-            else new Handler(Looper.getMainLooper()).postDelayed(() -> { if (running() == kind) show(app); }, SHOW_MS);
+            if (kind == OPEN) new Handler(Looper.getMainLooper()).postDelayed(() -> { if (running() == kind) show(app); }, SHOW_MS);
             new Thread(() -> {
                 String err;
                 try {
@@ -107,12 +113,16 @@ public final class WorkService extends Service {
         }
     }
 
+    static void show(Service s, int id, Notification n) {
+        NotificationManager nm = s.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, s.getString(R.string.work_channel), NotificationManager.IMPORTANCE_LOW));
+        if (Build.VERSION.SDK_INT >= 34) s.startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else s.startForeground(id, n);
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, getString(R.string.work_channel), NotificationManager.IMPORTANCE_LOW));
-        if (Build.VERSION.SDK_INT >= 34) startForeground(ID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else startForeground(ID, build());
+        show(this, ID, notification(this, R.string.check_running, "", 0));
         handler.removeCallbacks(update);
         handler.postDelayed(update, 1000);
         return START_NOT_STICKY;
@@ -130,31 +140,30 @@ public final class WorkService extends Service {
     }
 
     private void update() {
-        if (Work.running() == 0) {
+        if (Work.running() != Work.OPEN) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             MainActivity a = MainActivity.instance;
-            if (taskRemoved && Work.finished == 0 && (a == null || a == removedActivity)) Process.killProcess(Process.myPid());
+            if (taskRemoved && Work.running() == 0 && Work.finished == 0 && (a == null || a == removedActivity)) Process.killProcess(Process.myPid());
             taskRemoved = false;
             removedActivity = null;
             return;
         }
-        getSystemService(NotificationManager.class).notify(ID, build());
         handler.postDelayed(update, 1000);
     }
 
     static int percent(int done) { return Math.min(99, done / 100); }
 
-    private Notification build() {
-        boolean compile = Work.running() == Work.COMPILE;
-        int done = compile ? Native.prepared() : 0;
-        long s = Work.elapsedSeconds();
-        String text = !compile ? "" : done > 0 ? getString(R.string.work_detail, percent(done), s / 60, s % 60) : getString(R.string.compile_detail_split, s / 60, s % 60);
-        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(this, CHANNEL)
+    static String detail(Context c, int done, long s) {
+        return done > 0 ? c.getString(R.string.work_detail, percent(done), s / 60, s % 60) : c.getString(R.string.compile_detail_split, s / 60, s % 60);
+    }
+
+    static Notification notification(Context c, int title, String text, int done) {
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pi = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(getString(compile ? R.string.work_compiling : R.string.check_running))
+                .setContentTitle(c.getString(title))
                 .setContentText(text)
                 .setProgress(10000, done, done == 0)
                 .setOngoing(true)

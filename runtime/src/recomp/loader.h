@@ -17,6 +17,8 @@ std::string code_part_key();
 std::string code_cache_key(const Source& source, const std::string& dir);
 // true if `dir` holds all code for `key`
 bool code_cache_ready(const std::string& dir, const std::string& key);
+// what the analysis found, for load_game_code; its place is beside the code of `key`
+void keep_functions(const std::string& dir, const std::string& key, const Program& program);
 // before compiling into `dir`
 void begin_code_cache(const std::string& dir);
 bool finish_code_cache(const std::string& dir, const std::string& key, const std::vector<std::string>& objects, std::string& err);

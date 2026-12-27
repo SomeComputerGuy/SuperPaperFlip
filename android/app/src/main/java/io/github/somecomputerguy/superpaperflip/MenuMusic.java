@@ -18,8 +18,31 @@ final class MenuMusic {
     static final AudioAttributes SOUND = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
 
+    static final float CEILING = 31000f, RELEASE = 2.1e-4f;  // as in runtime/src/audio_queue.cpp
+
+    static volatile float gain = 1, volume = 1;  // what the player set (MenuRules.boostGain, volumeGain)
+
+    private static Player player;  // the menu's, not that of the pages
+
+    /** The game's title song while the menu is open. */
+    static synchronized void play(boolean on) {
+        if (!on) {
+            if (player != null) player.halt();
+            player = null;
+            return;
+        }
+        int song = player == null ? Native.songAfter(-1) : -1;
+        if (song < 0) return;
+        player = new Player(song, 0, s -> s);
+        player.start();
+    }
+
+    static synchronized void fadeOut(long ms) {
+        if (player != null) player.fadeOut(ms);
+    }
+
     static final class Level {
-        float fade, fadeTo = 1, fadeStep;
+        float limit = 1, fade, fadeTo = 1, fadeStep;
 
         void fade(float to, long ms, int rate) {
             fadeTo = to;
@@ -29,7 +52,11 @@ final class MenuMusic {
         void process(short[] pcm, int n, int channels) {
             for (int i = 0; i + channels <= n; i += channels) {
                 fade = fade < fadeTo ? Math.min(fadeTo, fade + fadeStep) : Math.max(fadeTo, fade - fadeStep);
-                for (int c = 0; c < channels; c++) pcm[i + c] = (short) Math.round(pcm[i + c] * fade);
+                float peak = 0;
+                for (int c = 0; c < channels; c++) peak = Math.max(peak, Math.abs(pcm[i + c] * gain));
+                limit = Math.min(peak > CEILING ? CEILING / peak : 1f, limit + (1f - limit) * RELEASE);
+                float k = gain * limit * fade * volume;
+                for (int c = 0; c < channels; c++) pcm[i + c] = (short) Math.max(-32768, Math.min(32767, Math.round(pcm[i + c] * k)));
             }
         }
     }

@@ -11,6 +11,7 @@
 #include <ucontext.h>
 #endif
 
+#include <algorithm>
 #include <cerrno>
 #include <bit>
 #include <cstdarg>
@@ -613,6 +614,7 @@ int tests(const char* self, const std::string& folder) {
     if (error.empty()) recomp::finish_code_cache(folder + "/code", key, objects, error);
     check(("the code is made " + error).c_str(), error.empty());
     if (!error.empty()) return 1;
+    check("what the analysis found is kept with it", std::any_of(fs::directory_iterator(folder + "/code"), {}, [](const auto& f) { return f.path().extension() == ".functions"; }));
     fs::remove(folder + "/code/parts");
     const auto made = fs::last_write_time(folder + "/code/" + objects.at(0));
     std::vector<std::string> again;

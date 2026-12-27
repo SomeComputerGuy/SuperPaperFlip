@@ -54,14 +54,17 @@ final class FilePage {
             return;
         }
         GameDialog d = new GameDialog(a).title(R.string.folder_allow_title).message(R.string.files_allow_text)
-                .button(R.string.opt_cancel, () -> done.accept(null))
-                .button(R.string.tv_import_title, this::show)
-                .button(R.string.folder_allow, () -> {
-                    if (!openAccess()) show();
-                });
+                .button(R.string.opt_cancel, () -> done.accept(null));
+        if (ownHasAny()) d.button(R.string.tv_import_title, this::show);
+        d.button(R.string.folder_allow, () -> {
+            if (!openAccess()) show();
+        });
         d.setOnCancelListener(x -> done.accept(null));
         d.show();
     }
+
+    /** whether the app's own folder has something to choose; files can always be saved there */
+    private boolean ownHasAny() { return endings == null || a.importedGames().length > 0; }
 
     private boolean openAccess() {
         for (Intent i : new Intent[] {new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", a.getPackageName(), null)),
@@ -115,7 +118,7 @@ final class FilePage {
                 File top = v.getDirectory();
                 if (top != null && Environment.MEDIA_MOUNTED.equals(v.getState())) l.add(new Object[] {v.getDescription(a), top});
             }
-        if (own) {
+        if (own && ownHasAny()) {
             File f = a.importDir();
             f.mkdirs();
             l.add(new Object[] {a.getString(R.string.tv_import_title), f});
@@ -173,7 +176,7 @@ final class FilePage {
 
     private void fill(List<Object[]> all, File from) {
         list.removeAllViews();
-        dialog.setMessage(at == null ? " " : shown(at));
+        dialog.setMessage(at == null ? " " : own && at.equals(a.importDir()) ? a.getString(R.string.tv_import_title) : shown(at));
         View focus = null;
         if (at != null) focus = row("‹  " + a.getString(R.string.opt_back), "", this::up);
         boolean first = true;

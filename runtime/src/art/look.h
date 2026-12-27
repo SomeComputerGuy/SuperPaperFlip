@@ -25,6 +25,8 @@ struct Clip {
 
 constexpr float kFigureTall = 240, kFigureWide = 400;  // at most
 
+constexpr int kStanding = 5;  // so many stand in the menu (Scene::place_menu)
+
 struct Walker {
     Clip walk, pose;
     float wide = 0, tall = 0, low = 0;  // of all its pictures; low: how much of it is below the ground
@@ -48,12 +50,14 @@ int cast_size();
 constexpr int kFlying = -1;  // the one who flies across the page: Count Bleck
 // one of the cast, or kFlying; `folder` keeps it for the next time ("": it is not kept). nullptr: stopped, or the disc has other files.
 std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std::string& folder, const std::atomic<bool>& stop);
-std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc);
+std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder, const std::atomic<bool>& stop);
 
 // Makes them on a thread of its own, always a few more than are asked for.
 class Studio {
 public:
-    Studio(std::shared_ptr<disc::Partition> disc, std::string folder);
+    // Menu: only the backdrop and as many figures as Scene::place_menu() shows, others each time
+    enum class For { Pages, Menu };
+    Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages);
     ~Studio();
     std::shared_ptr<const Backdrop> backdrop();  // nullptr: not yet, or never
     // the next one for the row, and the next one that looks in from a side; nullptr: not yet
@@ -69,10 +73,12 @@ private:
     using Queue = std::deque<std::shared_ptr<const Walker>>;
     std::shared_ptr<const Walker> next(Queue& from);
     void work();
+    void work_for_menu();
     void number(Picture& p) { p.id = ++last_id_; }
 
     const std::shared_ptr<disc::Partition> disc_;
     const std::string folder_;
+    const For for_;
     std::mutex mutex_;
     std::condition_variable wanted_;
     std::shared_ptr<const Backdrop> backdrop_;

@@ -12,8 +12,8 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 constexpr int kFiner = 3;           // samples for a pixel in each direction
-constexpr int kReflection = 129;    // the picture that the glass reflects
 constexpr float kLife = 60, kWay = 5;  // the little hearts: frames, how far they come
+constexpr int64_t kMostWork = 20'000'000;  // samples looked at for one picture; only a damaged file needs more
 constexpr int kLittle = 4;          // in one turn
 // where the glass reflects what: the game's matrix for the normals
 constexpr float kReflect[2][3] = {{0.191068f, -0.0126312f, -0.057735f}, {-0.0126312f, 0.182137f, -0.0816496f}};
@@ -40,15 +40,16 @@ class Reader {
 public:
     Reader(const Bytes& file, const Bytes& textures) : f_(file), textures_(textures) {}
 
-    // the parts of one of the heart's models
-    bool model(const std::string& name, std::vector<Part>& out) {
+    // the parts of a scene, one of the pictures of `model`
+    bool scene(const std::string& model, const std::string& name, std::vector<Part>& out) {
         constexpr uint32_t kModel = 44, kScene = 20, kMost = 64;
-        for (uint32_t at = table(kModels); at + kModel <= table(kScenes); at += 4) {
-            if (f_.name(at, 16) != "pure_heart") continue;
+        // (a first line as long as each model says what the file is)
+        for (uint64_t at = table(kModels) + kModel; at + kModel <= table(kScenes) && !f_.bad(); at += kModel) {
+            if (f_.name(at, 16) != model) continue;
             const uint32_t first = f_.u32(at + 32), scenes = std::min(f_.u32(at + 36), kMost), root = f_.u32(at + 40);
             for (uint32_t i = 0; i < scenes; i++) {
-                const uint64_t scene = table(kScenes) + uint64_t(first + i) * kScene;
-                if (f_.name(scene, 16) == name) return left_ = 16, node(root, f_.u16(scene + 16), out) && !f_.bad() && !out.empty();
+                const uint64_t of = table(kScenes) + (uint64_t(first) + i) * kScene;
+                if (f_.name(of, 16) == name) return left_ = 16, node(root, f_.u16(of + 16), out) && !f_.bad() && !out.empty();
             }
             return false;
         }
@@ -91,6 +92,7 @@ private:
             if (!command) continue;
             const int count = f_.u16(p);
             p += 2;
+            if (p + uint64_t(count) * step > end) return false;
             const auto corner = [&](int i) {
                 const uint64_t v = p + uint64_t(i) * step, a = table(kPositions) + f_.u16(v) * 6, c = table(kCoords) + f_.u16(v + step - 2) * 8;
                 const float x = coordinate(a), y = coordinate(a + 2), z = coordinate(a + 4);
@@ -171,6 +173,7 @@ public:
             const auto edge = [](float v, int most) { return (int)std::clamp(v, 0.0f, (float)most); };
             const int x0 = edge(std::floor(std::min({c[0].x, c[1].x, c[2].x})), w_), x1 = edge(std::ceil(std::max({c[0].x, c[1].x, c[2].x})), w_);
             const int y0 = edge(std::floor(std::min({c[0].y, c[1].y, c[2].y})), h_), y1 = edge(std::ceil(std::max({c[0].y, c[1].y, c[2].y})), h_);
+            if ((work_ += (int64_t)(x1 - x0) * (y1 - y0) + 1) > kMostWork) return;
             for (int py = y0; py < y1; py++)
                 for (int px = x0; px < x1; px++) {
                     const float fx = (float)px + 0.5f, fy = (float)py + 0.5f;
@@ -195,6 +198,8 @@ public:
                 }
         }
     }
+
+    bool whole() const { return work_ <= kMostWork; }
 
     // one sample for each pixel; then picture() for each colour
     void shrink() {
@@ -229,6 +234,7 @@ public:
 private:
     int w_, h_;
     float scale_, middle_;
+    int64_t work_ = 0;
     std::vector<Sample> samples_;
 };
 
@@ -243,7 +249,10 @@ struct HeartArt::Parts {
 HeartArt::HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall) : wide_(wide), tall_(tall) {
     auto p = std::make_unique<Parts>();
     Reader reader(models, textures);
-    if (!reader.model("A", p->glass) || !reader.model("B", p->core) || !reader.model("C", p->little) || !picture(textures, kReflection, p->reflection)) return;
+    std::vector<Part> reflected;  // what the game's glass reflects
+    if (!reader.scene("pure_heart", "A", p->glass) || !reader.scene("pure_heart", "B", p->core) || !reader.scene("pure_heart", "C", p->little) ||
+        !reader.scene("system", "EnvSpeculer0", reflected)) return;
+    p->reflection = std::move(reflected[0].texture);
     float side = 0, low = 1e9f, high = -1e9f;
     for (const Part& part : p->glass)
         for (const Corner& c : part.corners) side = std::max(side, std::hypot(c.at.x, c.at.z)), low = std::min(low, c.at.y), high = std::max(high, c.at.y);
@@ -267,8 +276,9 @@ std::array<Picture, kPureHearts> HeartArt::at(float frame) const {
         if (age >= kLife) continue;
         for (const Part& p : parts_->little) canvas.draw(p, reflection, 0, kWay * way * std::cos(to), kWay * way * std::sin(to), 1 - way, way, Side::Front);
     }
-    canvas.shrink();
     std::array<Picture, kPureHearts> all;
+    if (!canvas.whole()) return all;
+    canvas.shrink();
     for (size_t c = 0; c < all.size(); c++) all[c] = canvas.picture(kColors[c]);
     return all;
 }

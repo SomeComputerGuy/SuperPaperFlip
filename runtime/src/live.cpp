@@ -38,6 +38,8 @@ std::unique_ptr<gfx::GxRenderer> g_renderer;
 input::Controls g_controls;
 std::atomic<bool> g_drawn{false};  // there was a picture
 std::atomic<float> g_started{0};
+std::atomic<int> g_lines{0};
+std::atomic<bool> g_saving{false};
 
 std::mutex g_mutex;
 std::condition_variable g_changed;
@@ -63,11 +65,14 @@ gfx::GxRenderer::Options size_of_picture() {
     double w = 0, h = 0;
     gfx::GxRenderer::Options o;
     o.shaders = g_options.shaders;
+    const int lines = g_lines;
     if (g_options.width) {
         o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight);
+    } else if (lines == kHeight) {
+        o.scale_x = o.scale_y = 1;  // the console's own pictures
     } else if (gfx::picture_area(w, h)) {
-        // it fills the area without a second change of size
-        const double width = std::min(w, h * kShape), height = width / kShape;
+        // unless the player chose another size, it fills the area without a second change of size
+        const double height = lines ? lines : std::min(w, h * kShape) / kShape, width = height * kShape;
         o.scale_x = (float)(std::round(width) / kWidth), o.scale_y = (float)(std::round(height) / kHeight);
     }
     o.copy_filter = o.scale_x == 1 && o.scale_y == 1;  // the console's slight blur; larger pictures stay sharp
@@ -108,7 +113,7 @@ void wait_for_signals() {
     g_game.waited += Clock::now() - began;
 }
 
-bool saving() {
+bool file_open() {
     for (const auto& f : console::machine.ios.files)
         if (f.path[0] && f.mode & 2 && std::string(f.path).find("/dev/") != 0) return true;
     return false;
@@ -116,7 +121,8 @@ bool saving() {
 
 void rest() {
     static uint32_t quiet = 0;
-    quiet = saving() ? 0 : quiet + 1;
+    quiet = file_open() ? 0 : quiet + 1;
+    g_saving = g_drawn && quiet <= kSaveSteps;
     std::unique_lock<std::mutex> lock(g_mutex);
     if (g_stopping && quiet > kSaveSteps) {
         g_stopped = true;
@@ -203,10 +209,15 @@ void point(bool down, float x, float y) {
     double w = 0, h = 0;
     if (!down) return g_controls.touch(false, 0, 0);
     if (!gfx::picture_area(w, h)) return;
-    // the picture lies in the middle
-    const double width = std::min(w, h * kShape), height = width / kShape;
+    // the picture lies in the middle, as gfx::set_tv_aspect() says
+    const int aspect = gfx::tv_aspect();
+    const double width = aspect == 1 ? w : aspect == 2 ? std::max(w, h * kShape) : std::min(w, h * kShape), height = aspect == 1 ? h : width / kShape;
     g_controls.touch(true, (float)((2 * x - 1) * w / width), (float)((2 * y - 1) * h / height));
 }
+
+void set_lines(int lines) { g_lines = lines; }
+
+bool saving() { return g_saving; }
 
 void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);

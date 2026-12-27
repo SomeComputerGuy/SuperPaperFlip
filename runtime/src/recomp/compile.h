@@ -17,6 +17,7 @@ struct CompileOptions {
     std::string hooksText;    // a line for each function or instruction that calls the runtime (Hooks, emit.h)
     std::string outDir;       // the object files are written here, named by what they were made from and what they hold
     std::string baseKey;      // what the code depends on besides its own instructions (code_base_key, loader.h)
+    std::string cacheKey;     // of the whole code (code_cache_key, loader.h)
     std::string partKey;      // what an object depends on besides its LLVM IR and target (code_part_key, loader.h); "": none is kept
     std::string cpu;          // target CPU ("" = the host's, e.g. on the device; "generic" for a PC build)
     size_t moduleSize = 0;    // the most work (work_of, compile.cpp) in a module and object file; 0: kModuleSize

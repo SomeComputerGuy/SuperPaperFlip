@@ -173,11 +173,12 @@ final class CrashLogs {
             long newest = seen;
             for (android.app.ApplicationExitInfo x : exits) {
                 newest = Math.max(newest, x.getTimestamp());
-                if (x.getTimestamp() > seen && !isRestarter(x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
+                if (x.getTimestamp() > seen && isGame(a, x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
             }
             if (newest > seen) prefs.edit().putLong("exit_seen_ms", newest).apply();
+            if (e != null && restarted(e, exits)) return false;
             inFront = ExitVerdict.endedInFront(marked, e == null ? 0 : e.getReason(), e == null ? 0 : e.getImportance());
-            if (!inFront && (e == null || !unexpected(a, e) || restarted(e, exits))) return false;
+            if (!inFront && (e == null || !unexpected(a, e))) return false;
             if (e == null) {
                 List<File> logs = list(a, prefs);
                 if (logs.isEmpty() || logs.get(0).lastModified() <= prefs.getLong("crash_seen_ms", 0)) writeExitLog(a, prefs, null);
@@ -202,11 +203,14 @@ final class CrashLogs {
     private static List<android.app.ApplicationExitInfo> exits(Activity a) {
         try {
             android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am != null) return am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 5);
+            if (am != null) return am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 0);
         } catch (RuntimeException ignored) {
         }
         return new ArrayList<>();
     }
+
+    // not RestartActivity's process, and not PrepareService's
+    private static boolean isGame(Activity a, android.app.ApplicationExitInfo x) { return a.getApplicationInfo().processName.equals(x.getProcessName()); }
 
     // RestartActivity's own process (it ends itself once the game is launched again)
     private static boolean isRestarter(android.app.ApplicationExitInfo x) {
@@ -269,10 +273,15 @@ final class CrashLogs {
         }
     }
 
+    private static String game() {
+        String version = Native.gameVersion();
+        return version.isEmpty() ? "" : "  [game]\n    game files: " + version + "\n";
+    }
+
     private static void writeExitLog(Activity a, SharedPreferences prefs, android.app.ApplicationExitInfo e) {
         StringBuilder s = new StringBuilder();
         if (e == null) {
-            s.append("EXIT: ended in front, no record of it\n  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n');
+            s.append("EXIT: ended in front, no record of it\n  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n').append(game());
             s.append("  [log]\n").append(logcat("-b main", RUN_LINES));
             writeLog(a, System.currentTimeMillis(), s);
             return;
@@ -283,7 +292,7 @@ final class CrashLogs {
         s.append("  when: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date(e.getTimestamp())))
                 .append(", importance ").append(e.getImportance()).append(", PSS ").append(e.getPss() / 1024).append(" MB, RSS ")
                 .append(e.getRss() / 1024).append(" MB\n");
-        s.append("  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n');
+        s.append("  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n').append(game());
         if (r == android.app.ApplicationExitInfo.REASON_ANR) {
             s.append("  [trace]\n");
             try (java.io.InputStream in = e.getTraceInputStream()) {
@@ -448,6 +457,15 @@ final class CrashLogs {
         }, "game-log").start();
     }
 
+    private static void addLog(java.io.Writer w, int pid) throws java.io.IOException {
+        Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "--pid=" + pid).redirectErrorStream(true).start();
+        try (java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
+                java.nio.charset.StandardCharsets.UTF_8))) {
+            for (String l; (l = rd.readLine()) != null; )
+                w.write(CrashReport.scrub(l) + "\n");
+        }
+    }
+
     private static File writeGameLog(Context c, String head, boolean saves) {
         File d = dir(c);
         //noinspection ResultOfMethodCallIgnored
@@ -463,14 +481,12 @@ final class CrashLogs {
             out.putNextEntry(new java.util.zip.ZipEntry(name + ".log"));
             java.io.Writer w = new java.io.OutputStreamWriter(out, java.nio.charset.StandardCharsets.UTF_8);
             for (String l : head.split("\n")) w.write(CrashReport.scrub(l) + "\n");
-            w.write("  [log]\n");
-            Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "--pid=" + android.os.Process.myPid())
-                    .redirectErrorStream(true).start();
-            try (java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
-                    java.nio.charset.StandardCharsets.UTF_8))) {
-                for (String l; (l = rd.readLine()) != null; )
-                    w.write(CrashReport.scrub(l) + "\n");
+            if (PrepareService.Job.pid() > 0) {
+                w.write("  [log of the preparation]\n");
+                addLog(w, PrepareService.Job.pid());
             }
+            w.write("  [log]\n");
+            addLog(w, android.os.Process.myPid());
             w.flush();
             out.closeEntry();
             if (saves) addSaves(out, new File(work(c), "save"), "save/");

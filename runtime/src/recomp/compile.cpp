@@ -43,6 +43,7 @@
 #include "../platform.h"
 #include "codegen.h"
 #include "emit.h"
+#include "loader.h"
 #include "locals.h"
 #include "program.h"
 #include "target.h"
@@ -559,6 +560,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         for (size_t i = 0; i < modules.size(); i++) all << names[i] << " " << objects[i] << "\n";
         all.close();
         if (all) (void)llvm::sys::fs::rename(tmp, path);
+        keep_functions(opt.outDir, opt.cacheKey, prog);
     }
     res.instructions = instructions;
     res.unhandled = unhandled;

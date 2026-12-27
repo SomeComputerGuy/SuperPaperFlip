@@ -19,7 +19,7 @@ final class CrashReport {
     private static final String[] LOG_PARTS = {"--- last log lines ---", "  [log of the run]", "  [log of the previous run]", "  [crash buffer]",
             "  [trace]", "  [tombstone]", SESSION};
 
-    static final String[] NAMES = {"App version", "Android", "Device", "SoC", "GPU and driver", "Game code", "What happened",
+    static final String[] NAMES = {"App version", "Game", "Android", "Device", "SoC", "GPU and driver", "Game code", "What happened",
             "Android's description"};
     static final String GRAPHICS = "graphics: ", DRIVER = "; driver ", GAME_LOG = "GAME LOG ";
 
@@ -49,7 +49,7 @@ final class CrashReport {
 
         String[] facts = facts(head, logs, graphicsNow);
         boolean user = head.startsWith(GAME_LOG);
-        String title = shorten((user ? "Report: " + facts[0] : facts[0] + ": " + facts[6]) + " on " + facts[2], 200);
+        String title = shorten((user ? "Report: " + facts[0] : facts[0] + ": " + facts[7]) + " on " + facts[3], 200);
         String summary = "<details><summary>SuperPaperFlip " + (user ? "game log" : "crash report") + "</summary>\n\n";
         String header = null, url = null;
         for (int cap = 400; cap >= 10; cap /= 2) {
@@ -155,6 +155,7 @@ final class CrashReport {
     private static final Pattern VK_DRIVER = Pattern.compile("\\[vk\\] driver: (.+)");
     private static final Pattern APP_GPU = Pattern.compile("(?m)^\\s*" + GRAPHICS + "(.+)" + DRIVER + "(.+)$");
     private static final Pattern COMMIT = Pattern.compile("(?m)^\\s*app commit (\\S+)");
+    private static final Pattern GAME = Pattern.compile("(?m)^\\s*game files: (.+)$");
     private static final Pattern CODE = Pattern.compile("(?m)^\\s*compiled on the device: (.+)$");
     private static final Pattern WHAT = Pattern.compile("(?m)^(CRASH|EXIT): (.+)$");
     private static final Pattern DESCRIPTION = Pattern.compile("(?m)^\\s*description: (.+)$");
@@ -189,7 +190,7 @@ final class CrashReport {
         String what = w.find() ? w.group(2).trim() : head.startsWith(GAME_LOG) ? "no crash: game log sent by the user" : "unknown";
         String description = find(DESCRIPTION, head, 1);
         if (description == null || description.equals("-")) description = "none";
-        return new String[] {version + (commit.equals("unknown") ? "" : ", commit " + commit), android, device, soc, gpu,
+        return new String[] {version + (commit.equals("unknown") ? "" : ", commit " + commit), or(find(GAME, head, 1), null), android, device, soc, gpu,
                 or(find(CODE, head, 1), null), what, description};
     }
 

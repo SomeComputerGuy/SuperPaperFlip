@@ -28,6 +28,7 @@
     <string name="setup_choose">Выбрать образ диска</string>
     <string name="game_wrong">Это не Super Paper Mario для Wii.</string>
     <string name="game_unreadable">Не удаётся прочитать игру из этого файла. Возможно, он повреждён, неполон или не является образом диска.</string>
+    <string name="game_gone">Файл «%1$s» больше не найден. Он перемещён или удалён, либо его накопитель не подключён. Выберите игру ещё раз.</string>
     <string name="game_unknown">SuperPaperFlip не знает эту версию игры.</string>
     <string name="work_channel">Установка игры</string>
     <string name="work_compiling">Подготовка кода игры</string>
@@ -37,11 +38,11 @@
     <string name="space_text">Этому шагу нужно около %1$d МБ свободного места, а свободно %2$d МБ. Освободите ещё %3$d МБ и попробуйте снова.</string>
     <string name="setup_details">Подробности</string>
     <string name="folder_allow_title">Нужно разрешение Android</string>
-    <string name="files_allow_text">Чтобы показать файлы на этом устройстве и на USB-накопителях, SuperPaperFlip нужен доступ ко всем файлам. Включите его в настройках Android, которые сейчас откроются, и вернитесь.\n\nБез него доступна только папка приложения.</string>
+    <string name="files_allow_text">Чтобы показать файлы на этом устройстве и на USB-накопителях, SuperPaperFlip нужен доступ ко всем файлам. Включите его в настройках Android, которые сейчас откроются, и вернитесь.\n\nБез него доступны только «Файлы для SuperPaperFlip».</string>
     <string name="folder_allow">Разрешить</string>
-    <string name="tv_import_title">Файлы в папке приложения</string>
-    <string name="tv_import_button">Использовать файлы в папке приложения</string>
-    <string name="tv_import_empty">Папка пуста. Скопируйте образ диска вашей игры в:\n%1$s\n\nНапример с компьютера: adb push MyGame.rvz %1$s/</string>
+    <string name="tv_import_title">Файлы для SuperPaperFlip</string>
+    <string name="tv_open_one">Открыть %1$s</string>
+    <string name="tv_open_several">Открыть файл игры с этого устройства</string>
     <string name="tv_setup_text">На телевизоре играют геймпадом (Bluetooth или USB), пульт работает в меню.\n\nПоложите образ диска на USB-накопитель или скопируйте его в эту папку на телевизоре (например, через adb push):\n%1$s</string>
     <string name="opt_back">Назад</string>
     <string name="opt_slot_empty">Пусто</string>
@@ -70,4 +71,102 @@
     <string name="game_log_share_button">Поделиться</string>
     <string name="game_log_github_info">В браузере откроется новый issue для SuperPaperFlip на GitHub, с уже заполненными заголовком и кратким описанием, для проблемы, которая не была сбоем. Журнал игры за этот сеанс, показанный ниже, копируется в буфер обмена: на GitHub нажмите и удерживайте поле текста под описанием, выберите «Вставить» и опишите, что произошло. Ничего не отправляется, пока вы сами не опубликуете issue.\n\nВ журнале нет личных данных: ни ID устройства, ни имён или аккаунтов, ни путей к папкам, ни сохранений игры.</string>
     <string name="game_log_github_paste">Журнал игры находится в буфере обмена. Нажмите и удерживайте поле текста под этой строкой и выберите «Вставить». Опишите также, что произошло и чего вы ожидали.</string>
+    <string name="opt_graphics">Графика</string>
+    <string name="opt_controls">Управление</string>
+    <string name="opt_game">Игра</string>
+    <string name="opt_group_picture">Изображение</string>
+    <string name="opt_resolution">Разрешение рендера</string>
+    <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
+    <string name="res_auto">Авто</string>
+    <string name="res_original">Исходное %1$s</string>
+    <string name="opt_aspect">Соотношение сторон</string>
+    <string name="opt_aspect_hint">16:9 сохраняет форму, с полосами. Растянуть заполняет экран. Заполнить обрезает края.</string>
+    <string-array name="aspect_modes">
+        <item>16:9</item>
+        <item>Растянуть</item>
+        <item>Заполнить</item>
+    </string-array>
+    <string name="opt_group_more">Ещё</string>
+    <string name="opt_page_advanced">Дополнительно</string>
+    <string name="opt_page_advanced_hint">VSync, журнал, кэш шейдеров</string>
+    <string name="opt_vsync">VSync</string>
+    <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода.</string>
+    <string name="opt_detailed_log">Подробный журнал</string>
+    <string name="opt_detailed_log_hint">Добавляет в журнал статистику производительности. Нужно, только если вы сообщаете о проблеме.</string>
+    <string name="opt_group_delete">Удаление данных</string>
+    <string name="opt_shaders">Удалить кэш шейдеров</string>
+    <string name="opt_shaders_hint">Перезапускает игру. Пока кэш не соберётся заново, сцены грузятся дольше и могут подтормаживать.</string>
+    <string name="clear_shaders_text">Игра перезапустится без кэша шейдеров, как при первом запуске: первый вход в каждую сцену идёт дольше и может подтормаживать. Сохранения игры и настройки остаются. Несохранённый прогресс теряется.</string>
+    <string name="clear_shaders_restart">Удалить и перезапустить</string>
+    <string name="opt_group_controller">Геймпад</string>
+    <string name="opt_buttons">Кнопки геймпада</string>
+    <string name="opt_buttons_hint">Что делает каждая кнопка геймпада в игре</string>
+    <string name="opt_buttons_note">Выберите действие, затем нажмите кнопку геймпада для него. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждого действия остаётся своя. Home / Guide всегда открывает меню.</string>
+    <string name="opt_buttons_press">Нажмите кнопку геймпада для %1$s (сейчас: %2$s).\n\nHome / Guide или «Отмена» оставят как есть.</string>
+    <string name="opt_buttons_reset">Сбросить на умолчания</string>
+    <string name="cs_buttons_for">Для: %1$s</string>
+    <string-array name="pad_functions">
+        <item>Прыжок, выбор (2)</item>
+        <item>Пиксл, отмена (1)</item>
+        <item></item>
+        <item>Быстрое меню (1+2)</item>
+        <item>Переключение 2D и 3D (A)</item>
+        <item>Встряхнуть пульт</item>
+        <item></item>
+        <item>Указатель вкл. или выкл.</item>
+        <item>Кнопка –</item>
+        <item>Кнопка +</item>
+        <item></item>
+        <item>Крестовина вверх</item>
+        <item>Крестовина вниз</item>
+        <item>Крестовина влево</item>
+        <item>Крестовина вправо</item>
+    </string-array>
+    <string name="pad_second">%1$s, вторая кнопка</string>
+    <string name="opt_easy_buttons">Простые кнопки</string>
+    <string name="opt_easy_buttons_hint">%1$s открывает настройки, а %2$s — это кнопка + игры. Выключено: %1$s — это +, %2$s — это –, а удержание %1$s открывает настройки.</string>
+    <string name="opt_group_touch">Сенсорный экран</string>
+    <string name="opt_onscreen">Кнопки на экране</string>
+    <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад».</string>
+    <string-array name="onscreen_modes">
+        <item>Всегда</item>
+        <item>До касания</item>
+        <item>Никогда</item>
+    </string-array>
+    <string name="opt_onscreen_size">Размер кнопок на экране</string>
+    <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
+    <string name="menu_button_settings">Настройки</string>
+    <string name="opt_group_sound">Звук</string>
+    <string name="opt_volume">Громкость</string>
+    <string name="opt_volume_hint">Музыка, эффекты и всё остальное.</string>
+    <string name="opt_volume_percent">%1$d%%</string>
+    <string name="opt_audio_boost">Усиление громкости</string>
+    <string name="opt_audio_boost_hint">Делает игру громче. Громкие моменты сглаживаются, чтобы звук не трещал.</string>
+    <string name="opt_audio_boost_db">+%1$d дБ</string>
+    <string name="opt_low_latency_audio">Звук с малой задержкой</string>
+    <string name="opt_low_latency_audio_hint">Уменьшает задержку звука, но на некоторых устройствах может трещать. Вступает в силу после перезапуска.</string>
+    <string name="opt_group_text">Текст и меню</string>
+    <string name="opt_language">Язык</string>
+    <string name="opt_language_hint">Для приложения, а также для игры, если язык есть на диске; применяется после перезапуска</string>
+    <string name="language_restart">Новый язык начнёт действовать после перезапуска. Несохранённый прогресс теряется.</string>
+    <string name="opt_later">Позже</string>
+    <string name="res_restart_now">Перезапустить</string>
+    <string name="opt_text_size">Размер текста</string>
+    <string name="opt_text_size_hint">Размер текстов приложения, не игры. Меню меняется сразу, остальные страницы — при следующем запуске.</string>
+    <string name="opt_group_files">Файлы игры</string>
+    <string name="opt_other_game">Выбрать другой образ диска</string>
+    <string name="opt_other_game_hint">Для другой версии игры или если файл перемещён. Перезапускает приложение.</string>
+    <string name="other_game_text">Приложение перезапустится и попросит образ диска вашей игры. Сохранения и настройки остаются. Несохранённый прогресс теряется.</string>
+    <string name="opt_group_trouble">Если что-то не так</string>
+    <string name="opt_reset_settings">Сбросить все настройки</string>
+    <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения и файлы игры остаются.</string>
+    <string name="reset_settings_title">Сбросить все настройки?</string>
+    <string name="reset_settings_text">Все настройки, включая управление и графику, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения и файлы игры останутся. Несохранённый прогресс теряется.</string>
+    <string name="reset_settings_go">Сбросить</string>
+    <string name="opt_delete_save">Удалить сохранение</string>
+    <string name="opt_delete_save_hint">Удаляет сохранения игры (ваш прогресс). Настройки и файлы игры остаются.</string>
+    <string name="delete_save_title">Удалить сохранение</string>
+    <string name="delete_save_text">Будут удалены все сохранения игры (ваш прогресс). Это нельзя отменить.\n\nОстаются: настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
+    <string name="delete_save_go">Удалить</string>
+    <string name="quit_confirm">Выйти из игры сейчас?</string>
 </resources>
