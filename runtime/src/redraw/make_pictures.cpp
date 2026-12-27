@@ -172,7 +172,7 @@ std::vector<uint32_t> draw(Job& j) {
         j.large.resize(edge.size());
         for (size_t i = 0; i < edge.size(); i++) j.large[i].fill(edge[i]);
     } else correct_colors(j.large, j.clean, j.drawing);
-    if (!j.veil && !j.emblem && !draw_known(j.texture, j.drawing, j.clean, j.large, edge)) draw_shapes(j.drawing, j.clean, j.large, edge);
+    if (!j.veil && !j.emblem && !too_fine_for_shapes(j.texture) && !draw_known(j.texture, j.drawing, j.clean, j.large, edge)) draw_shapes(j.drawing, j.clean, j.large, edge);
     if (edge.empty()) edge = outline(j.drawing);
     if (edge.empty()) return {};
     if (j.emblem) put_on(*j.emblem, j.drawing, j.large, edge);

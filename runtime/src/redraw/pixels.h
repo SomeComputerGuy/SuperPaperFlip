@@ -26,6 +26,9 @@ void touch_up(uint64_t texture, Drawing& d);
 std::vector<Color> cleaned(const Drawing& d, bool on_ground = false);
 bool lies_on_ground(uint64_t texture);
 
+// small numbers and signs, whose parts are as fine as the texels: the network's picture keeps their holes, shapes don't
+bool too_fine_for_shapes(uint64_t texture);
+
 // How much of each texel is drawn, 0 to 255, for the drawing kTimes as large: its cut-out edge as smooth curves.
 std::vector<uint8_t> outline(const Drawing& d);
 
