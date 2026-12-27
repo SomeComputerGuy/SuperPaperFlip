@@ -118,6 +118,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setenv("SUPERPAPERFLIP_APP_VERSION", BuildConfig.VERSION_NAME);
         if (BuildConfig.DEBUG) setenv("SUPERPAPERFLIP_PERF_LOG", "1");
         setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
+        // the library reads these once (recomp/build_code.cpp, vk/vk_dynres.cpp)
+        if (tv) setenv("SUPERPAPERFLIP_TV", "1");
+        if (CrashLogs.memory(this).totalMem >> 20 < LOW_MEMORY_MB) setenv("SUPERPAPERFLIP_LOW_MEMORY", "1");
         CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
         System.loadLibrary("superpaperflip");
         File work = CrashLogs.work(this);
