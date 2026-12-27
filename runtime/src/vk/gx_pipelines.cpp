@@ -10,6 +10,7 @@
 #include <cstring>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -521,7 +522,8 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
     queue_usual();
     // Tegra X1: every picture with the general one takes up to 2 s, the fast one is built once
     slow_general_ = R.props.vendorID == 0x10DE && R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
-    const unsigned n = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
+    // where draws wait, they build as well
+    const unsigned n = std::clamp(std::thread::hardware_concurrency() / 4, slow_general_ ? 2u : 1u, 3u);
     for (unsigned i = 0; i < n; ++i) threads_.emplace_back([this] { work(false); });
 }
 
@@ -666,7 +668,7 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
 }
 
 void GxPipelines::work(bool until_empty) {
-    platform::LowPriority low;
+    std::optional<platform::LowPriority> low(std::in_place);
     std::unique_lock lock(mutex_);
     for (;;) {
         wake_.wait(lock, [&] { return stop_ || until_empty || !queue_.empty() || !general_queue_.empty() || list_changed_ || (caches_changed_ && !building_); });
@@ -705,8 +707,11 @@ void GxPipelines::work(bool until_empty) {
             queue_.pop_front();
             f.taken = true;
             ++building_;
+            const bool awaited = f.asked && slow_general_;
             lock.unlock();
+            if (awaited) low.reset();
             const VkPipeline made = build_fast(f.key);
+            if (awaited) low.emplace();
             lock.lock();
             finished(f, made, milliseconds_since(start));
         } else {
@@ -776,38 +781,47 @@ bool GxPipelines::try_fast(const Key& key, double& made_ms) const {
     return p != VK_NULL_HANDLE;
 }
 
-VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers) {
-    is_general = shaders == Shaders::General;
-    if (is_general) return layers ? VK_NULL_HANDLE : general(state);
+GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, bool queue) {
     const uint32_t kinds = texture_kinds(textures);
     const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0) | layers * Key::kLayers;
-    const bool waits = shaders != Shaders::Game || (slow_general_ && !no_fast_);
     if (number >= by_number_.size()) by_number_.resize(number + 1);
     std::vector<Used>& used = by_number_[number];
     auto u = std::find_if(used.begin(), used.end(), [&](const Used& x) { return x.textures == kinds && x.options == options; });
     if (u == used.end()) {
         Key key = key_of(state, textures, six_bits);
         key.options = options;
-        used.push_back({kinds, options, &fast(key, true, !waits)});
+        used.push_back({kinds, options, &fast(key, true, queue)});
         u = used.end() - 1;
     }
-    Fast& f = *u->fast;
+    return *u->fast;
+}
+
+void GxPipelines::expect(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders) {
+    if (shaders != Shaders::General && waits(shaders)) used(number, state, textures, six_bits, shaders, 0, true);
+}
+
+VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers) {
+    is_general = shaders == Shaders::General;
+    if (is_general) return layers ? VK_NULL_HANDLE : general(state);
+    const bool waits = this->waits(shaders);
+    Fast& f = used(number, state, textures, six_bits, shaders, layers, !waits);
     if (!f.pipeline && waits) {
+        const auto start = std::chrono::steady_clock::now();
+        double made_ms = 0;
         std::unique_lock lock(mutex_);
-        if (!f.done && shaders == Shaders::Game) ++counts_.waits;
+        const bool ready = f.done;
+        if (!ready && shaders == Shaders::Game) ++counts_.waits;
         if (!f.taken) {  // here and at once: the only thread of a small device may be saving the caches
+            std::erase(queue_, &f);
             f.taken = true;
             ++building_;
             lock.unlock();
-            const auto start = std::chrono::steady_clock::now();
-            double made_ms = 0;
             const VkPipeline made = build_fast(f.key, &made_ms);
-            const double ms = milliseconds_since(start);
-            if (shaders == Shaders::Game) LOG("[gx] a draw waited %.0f ms for a shader that was not known, %.0f of them before the driver", ms, made_ms);
             lock.lock();
-            finished(f, made, ms);
+            finished(f, made, milliseconds_since(start));
         }
         built_.wait(lock, [&] { return f.done; });
+        if (!ready && shaders == Shaders::Game) LOG("[gx] a draw waited %.0f ms for a shader that was not known, %.0f of them before the driver", milliseconds_since(start), made_ms);
         f.pipeline = f.built;
         if (!f.pipeline && shaders != Shaders::Game) fatal("the driver does not take a fast shader");
     }

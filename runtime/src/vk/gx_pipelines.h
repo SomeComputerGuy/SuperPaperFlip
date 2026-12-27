@@ -102,6 +102,9 @@ public:
     // `is_general`: with R.dynamicState the draw has to set cull_and_depth() too.
     // `layers`: that many draws in one. There is no general one for them: VK_NULL_HANDLE until the fast one is ready.
     VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers = 0);
+    // Before the first find() of a frame, for each of its draws: where draws wait for their fast pipeline, the threads begin
+    // with all the unknown ones at once.
+    void expect(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders);
     static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
     // Builds what is known from the start, with more threads than later; `progress` gets the share that is done. Without
@@ -140,6 +143,8 @@ private:
     VkPipeline build_fast(const Key& key, double* made_ms = nullptr) const;
     // `queue`: for the threads; if not, the caller builds it
     Fast& fast(const Key& key, bool now, bool queue = true);
+    bool waits(Shaders shaders) const { return shaders != Shaders::Game || (slow_general_ && !no_fast_); }
+    Fast& used(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, bool queue);
     VkPipeline general(const gx::Pipeline& p);
     void finished(Fast& f, VkPipeline made, double ms);
     void work(bool until_empty);

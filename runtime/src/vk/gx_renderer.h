@@ -134,6 +134,8 @@ private:
     void copy_to_display(const gx::Copy& copy);
     void copy_to_texture(const gx::Copy& copy);
     Rect scissor(const gx::View& view) const;
+    bool can_be_seen(const gx::View& view) const;
+    bool has_six_bits(const gx::Pipeline& p) const;  // each colour of the picture
     VkRect2D scaled(const Rect& r) const;
     void make_color();
     VkSampler sampler(uint32_t mode);

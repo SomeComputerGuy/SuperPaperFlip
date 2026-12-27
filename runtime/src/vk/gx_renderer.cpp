@@ -634,7 +634,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         if (count > 1) {
             const gx::TextureSet textures = gx::textures_of_layers(f, n, count);
             bool general;
-            if (const VkPipeline ready = pipelines_->find(f.draws[n].pipeline, p, textures, options_.six_bits && bits(p.pixel_format, 0, 3) == 1, options_.shaders, general, count))
+            if (const VkPipeline ready = pipelines_->find(f.draws[n].pipeline, p, textures, has_six_bits(p), options_.shaders, general, count))
                 t.layers.push_back({n, count, ready, texture_set(textures)});
         }
         n += count;
@@ -753,6 +753,16 @@ VkSampler GxRenderer::sampler(uint32_t mode) {
 }
 
 // ---------------------------------------------------------------- drawing
+
+static bool culls_all(const gx::Pipeline& p) { return p.topology == gx::Topology::Triangles && p.cull == 3; }
+
+bool GxRenderer::has_six_bits(const gx::Pipeline& p) const { return options_.six_bits && bits(p.pixel_format, 0, 3) == 1; }
+
+bool GxRenderer::can_be_seen(const gx::View& v) const {
+    float port[2];
+    std::memcpy(port, v.viewport, sizeof port);
+    return !scissor(v).empty() && port[0] != 0 && port[1] != 0;
+}
 
 GxRenderer::Rect GxRenderer::scissor(const gx::View& v) const {
     const int x = int(bits(v.scissor[2], 0, 10)) * 2, y = int(bits(v.scissor[2], 10, 10)) * 2;
@@ -904,10 +914,8 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         if (d.view != view) {
             view = d.view;
             const gx::View& v = f.views[view];
-            float port[6];
-            std::memcpy(port, v.viewport, sizeof port);
             const Rect r = scissor(v);
-            visible = !r.empty() && port[0] != 0 && port[1] != 0;
+            visible = can_be_seen(v);
             if (visible) {
                 const VkViewport to_screen = port_of(v, options_).port;
                 vkCmdSetViewport(cmd, 0, 1, &to_screen);
@@ -917,7 +925,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         }
         const gx::Pipeline& p = pipelines[d.pipeline];
         const bool triangles = p.topology == gx::Topology::Triangles;
-        if (!visible || (triangles && p.cull == 3)) continue;
+        if (!visible || culls_all(p)) continue;
         if (layers != t.layers.end() && layers->first == n) {
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = layers->pipeline);
             const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], layers->textures};
@@ -929,7 +937,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
             continue;
         }
         bool general;
-        if (const VkPipeline now = pipelines_->find(d.pipeline, p, f.textures[d.textures], options_.six_bits && bits(p.pixel_format, 0, 3) == 1, options_.shaders, general); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
+        if (const VkPipeline now = pipelines_->find(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders, general); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
         if (general && R.dynamicState) rec::CmdSetCullAndDepth(cmd, GxPipelines::cull_and_depth(p));
         const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], t.textures[d.textures]};
         const uint32_t offset = t.first_call + n * t.call_size;
@@ -1170,6 +1178,16 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
     // So nothing may be submitted before the last one: draws_since_commit() is not counted up.
     pipelines_->next_frame();
     const Tables tables = upload_tables(f, pipelines, cached);
+    auto layers = tables.layers.begin();
+    for (uint32_t n = 0; n < f.draws.size(); ++n) {
+        if (layers != tables.layers.end() && layers->first == n) {
+            n += layers++->count - 1;
+            continue;
+        }
+        const gx::DrawCall& d = f.draws[n];
+        const gx::Pipeline& p = pipelines[d.pipeline];
+        if (can_be_seen(f.views[d.view]) && !culls_all(p)) pipelines_->expect(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders);
+    }
     uint32_t from = 0;
     for (size_t n = 0; n <= f.copies.size(); ++n) {
         const gx::Copy* c = n < f.copies.size() ? &f.copies[n] : nullptr;
