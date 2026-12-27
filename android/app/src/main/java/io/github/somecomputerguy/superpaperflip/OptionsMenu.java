@@ -31,6 +31,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Space;
 import android.widget.TextView;
@@ -67,7 +68,7 @@ final class OptionsMenu extends Dialog {
     private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
     private static final float CHOSEN_TEXT = 1.12f, CHOSEN_PLATE = 1.08f, CHOSEN_HEIGHT = 1.2f;
     private static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 22, HEAD_SIZE_BIG = 24, ROW_GAP = 8, SECTION_GAP = 16;
-    private static final int CARD_ALPHA = 0xF2;
+    private static final int CARD_ALPHA = 0xF2, LOADING_MS = 500;
 
     private static int lastTab, slideSide = 1;
 
@@ -79,7 +80,8 @@ final class OptionsMenu extends Dialog {
     private int tab;
 
     private FrameLayout root;
-    private View infoRoom;
+    private View infoRoom, loading;
+    private PageMotion.Pacer pacer;
     private LinearLayout rows;
     private ScrollView scroll;
     private HorizontalScrollView tabScroll;
@@ -117,7 +119,7 @@ final class OptionsMenu extends Dialog {
 
     /** The game's cast behind everything (Scene::place_menu). */
     private final class Cast extends View {
-        private final float[] places = new float[8];
+        private final float[] places = new float[9];
         private final Rect box = new Rect();
 
         Cast() { super(OptionsMenu.this.getContext()); }
@@ -138,17 +140,15 @@ final class OptionsMenu extends Dialog {
             places[5] = quit.top;
             places[7] = Math.min(quit.bottom, getHeight()) - quit.top;
             places[6] = box(feet[1]).left - places[4];
+            places[8] = tabH * 0.12f;
             Native.placeMenuScene(getWidth(), getHeight(), places);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float t = PageMotion.seconds(), shown = PageScene.shown(t);
-            if (shown > 0) {
-                place();
-                PageScene.draw(PageScene.PAGES, canvas, t, shown);
-            }
-            postInvalidateDelayed(PageMotion.EVERY_MS);
+            if (!PageScene.there()) return;
+            place();
+            PageScene.draw(PageScene.PAGES, canvas, PageMotion.seconds());
         }
     }
 
@@ -166,7 +166,8 @@ final class OptionsMenu extends Dialog {
         root.setBackgroundColor(a.getColor(R.color.page));
         root.setClipChildren(false);
         root.addView(Fingers.rest(getContext()), new FrameLayout.LayoutParams(-1, -1));
-        root.addView(new Cast(), new FrameLayout.LayoutParams(-1, -1));
+        View cast = new Cast();
+        root.addView(cast, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout panel = new LinearLayout(getContext());
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClipChildren(false);
@@ -181,7 +182,19 @@ final class OptionsMenu extends Dialog {
         addInfo();
         PageMotion.Mark mark = new PageMotion.Mark(getContext());
         root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
+        pacer = new PageMotion.Pacer(() -> {
+            if (loading != null && (PageScene.there() || Native.sceneFailed())) loaded();
+            cast.invalidate();
+            mark.move();
+        });
         setContentView(root);
+        if (!PageScene.there() && !Native.sceneFailed()) {
+            root.setVisibility(View.INVISIBLE);
+            loading = new ProgressBar(getContext());
+            loading.setAlpha(0);
+            if (before == null) loading.animate().alpha(1).setStartDelay(LOADING_MS);
+            addContentView(loading, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        }
         fitToWindow(root);
         WindowInsetsController ic = w.getInsetsController();
         if (ic != null) {
@@ -440,7 +453,9 @@ final class OptionsMenu extends Dialog {
         boolean move = t != tab;
         if (move) sound(MenuSounds.TAB);
         selectTab(t);
-        if (move) slide(rows, dir * scroll.getWidth(), 0, MenuRules.TAB_FRAMES, null);
+        if (!move) return;
+        slide(rows, dir * rows.getWidth(), 0, MenuRules.TAB_FRAMES, null);
+        Native.changeMenuScene();
     }
 
     private void selectTab(int t) {
@@ -476,7 +491,7 @@ final class OptionsMenu extends Dialog {
     void closeToGame() {
         if (closing) return;
         closing = true;
-        if (!a.inFront()) {
+        if (loading != null || !a.inFront()) {
             dismiss();
             return;
         }
@@ -517,17 +532,35 @@ final class OptionsMenu extends Dialog {
         if (a.inFront() && before == null) {
             slideSide = MenuRules.side(SIDES);
             sound(MenuSounds.OPEN);
-            slide(root, slideSide * windowWidth(), 0, MenuRules.OPEN_FRAMES, null);
+            root.setTranslationX(slideSide * windowWidth());
+            if (loading == null) slideIn();
         }
-        if (before != null) {
-            root.getViewTreeObserver().registerFrameCommitCallback(() -> root.post(this::dropBefore));
-            root.invalidate();
-        }
+        if (loading == null) shownInstead();
+        pacer.run(true);
         a.getSystemService(InputManager.class).registerInputDeviceListener(devices, null);
+    }
+
+    private void loaded() {
+        ((ViewGroup) loading.getParent()).removeView(loading);
+        loading = null;
+        if (closing || !isShowing()) return;
+        root.setVisibility(View.VISIBLE);
+        tabs[tab].view.requestFocus();
+        if (root.getTranslationX() != 0) slideIn();
+        shownInstead();
+    }
+
+    private void slideIn() { slide(root, root.getTranslationX(), 0, MenuRules.OPEN_FRAMES, null); }
+
+    private void shownInstead() {
+        if (before == null) return;
+        root.getViewTreeObserver().registerFrameCommitCallback(() -> root.post(this::dropBefore));
+        root.invalidate();
     }
 
     @Override
     protected void onStop() {
+        pacer.run(false);
         dropBefore();
         rows.removeCallbacks(reloadSounds);
         MainActivity.dialogGone(this);

@@ -1,5 +1,5 @@
 // The pictures for the pages before the game (scene.h), made from the player's own disc: the title's sky, hills, clouds
-// and logo, and the game's figures as they walk and stand.
+// and logo, and the game's figures, which walk and stand.
 #pragma once
 #include <array>
 #include <atomic>
@@ -12,45 +12,54 @@
 #include <vector>
 
 #include "../disc/partition.h"
+#include "figure.h"
 #include "picture.h"
 
 namespace art {
 
 struct Clip {
-    float frames = 1;  // how long it is, 60 a second
+    int motion = -1;
+    float from = 0, frames = 1;  // 60 a second
     bool loops = false;
-    std::vector<Picture> pictures;  // evenly over that time
-    const Picture& at(float frame) const;
+    float at(float frame) const;  // the time in its motion
 };
 
-constexpr float kFigureTall = 240, kFigureWide = 400;  // at most
+struct Place {
+    float x = 0, y = 0, w = 0, h = 0;
+    float right() const { return x + w; }
+    float bottom() const { return y + h; }
+};
+
+constexpr float kFigureTall = 240, kFigureWide = 400;  // pixels, at most
 
 constexpr int kStanding = 5;  // so many stand in the menu (Scene::place_menu)
 
 struct Walker {
+    std::shared_ptr<Figure> figure;
+    Picture sheet;
     Clip walk, pose;
-    float wide = 0, tall = 0, low = 0;  // of all its pictures; low: how much of it is below the ground
+    Box box;                             // of all its poses, in the game's units
+    float wide = 0, tall = 0, low = 0;  // the box in pixels; low: how much of it is below the ground
     bool pixl = false;
 };
 
 struct Backdrop {
     Picture sky, hills, clouds, logo;
-    std::array<Picture, 8> hearts;  // the Pure Hearts as the game's menu has them; may be empty
+    Picture hearts;  // the Pure Hearts as the game's menu has them, side by side, each as wide as the picture is high; may be empty
     std::string lettering;  // a font file (lettering.h); empty: the Korean disc has another kind
-    Clip dash;      // Dashell as it flies, the head of the progress bar; may be empty
+    std::unique_ptr<Walker> dash;  // Dashell, the head of the progress bar; may be nullptr
     Picture cross;  // the game's red X, over the music button when it is off; may be empty
 };
 
-using Hearts = std::array<Clip, 8>;  // the Pure Hearts as they turn (heart.h)
-
-std::string pack(const Walker& walker, uint64_t key);
-std::unique_ptr<Walker> unpack(const Bytes& file, uint64_t key);  // nullptr: another key, or damaged
+struct Hearts {  // the Pure Hearts as they turn (heart.h)
+    Picture sheet;
+    static Place at(float frame, bool tint);  // the picture in the sheet for a time, the tint or what comes below it
+};
 
 int cast_size();
 constexpr int kFlying = -1;  // the one who flies across the page: Count Bleck
-// one of the cast, or kFlying; `folder` keeps it for the next time ("": it is not kept). nullptr: stopped, or the disc has other files.
-std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std::string& folder, const std::atomic<bool>& stop);
-std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder, const std::atomic<bool>& stop);
+std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number);  // one of the cast, or kFlying; nullptr: the disc has other files
+std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder);  // `folder` keeps the lettering ("": it is not kept)
 
 // Makes them on a thread of its own, always a few more than are asked for.
 class Studio {
@@ -59,22 +68,22 @@ public:
     enum class For { Pages, Menu };
     Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages);
     ~Studio();
-    std::shared_ptr<const Backdrop> backdrop();  // nullptr: not yet, or never
+    std::shared_ptr<const Backdrop> backdrop();  // nullptr: not yet, or never; once it is there, so are the figures of a whole page
+    bool failed() const { return failed_; }      // there will be none
     // the next one for the row, and the next one that looks in from a side; nullptr: not yet
     std::shared_ptr<const Walker> next_walker() { return next(row_); }
     std::shared_ptr<const Walker> next_guest() { return next(guests_); }
     std::shared_ptr<const Walker> flyer();
-    std::shared_ptr<const Hearts> hearts();  // the same; if the disc has other files, each is the menu's picture
+    std::shared_ptr<const Hearts> hearts();
 
     // the Pixls as they fly; it begins with them when they are first asked for, and there are more each time
-    std::vector<std::shared_ptr<const Clip>> pixls();
+    std::vector<std::shared_ptr<const Walker>> pixls();
 
 private:
     using Queue = std::deque<std::shared_ptr<const Walker>>;
     std::shared_ptr<const Walker> next(Queue& from);
     void work();
-    void work_for_menu();
-    void number(Picture& p) { p.id = ++last_id_; }
+    void work_for_menu(std::shared_ptr<const Backdrop> b);
 
     const std::shared_ptr<disc::Partition> disc_;
     const std::string folder_;
@@ -84,11 +93,11 @@ private:
     std::shared_ptr<const Backdrop> backdrop_;
     std::shared_ptr<const Walker> flyer_;
     std::shared_ptr<const Hearts> hearts_;
-    std::vector<std::shared_ptr<const Clip>> pixls_;
+    std::vector<std::shared_ptr<const Walker>> pixls_;
     bool pixls_wanted_ = false;
     Queue row_, guests_;
-    int last_id_ = 0;
-    std::atomic<bool> stop_ = false;
+    int last_id_ = 0;  // the thread's
+    std::atomic<bool> stop_ = false, failed_ = false;
     std::thread thread_;
 };
 

@@ -29,14 +29,16 @@ final class Native {
 
     // the picture behind the pages and the menu, and the one on the second screen (PageScene)
     static native int scene();
-    static native float placeScene(float w, float h, float[] corners, float cardWide, float cardTall);
+    static native boolean sceneFailed();
+    static native float placeScene(float w, float h, float side, float[] taken, float cardWide, float cardTall);
     static native void placeSecondScene(float w, float h);
     static native void placeMenuScene(float w, float h, float[] places);
+    static native void changeMenuScene();
     static native int drawScene(int at, float seconds, float[] sprites);
+    static native int drawDash(float seconds, float x, float y, float wide, float[] sprites);
+    static native void sceneCorners(int at, float[] places, float[] parts, int[] colours);
     static native int[] scenePicture(int at, int sprite);
     static native int[] sceneCross();
-    static native int sceneDashes();
-    static native int[] sceneDash(int i);
     static native int[] sceneGone(int at);
     static native int[] closeScene(int at);
 

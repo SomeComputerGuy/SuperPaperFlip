@@ -17,7 +17,6 @@ constexpr int64_t kMostWork = 20'000'000;  // samples looked at for one picture;
 constexpr int kLittle = 4;          // in one turn
 // where the glass reflects what: the game's matrix for the normals
 constexpr float kReflect[2][3] = {{0.191068f, -0.0126312f, -0.057735f}, {-0.0126312f, 0.182137f, -0.0816496f}};
-constexpr uint8_t kColors[kPureHearts][3] = {{0xEF, 0x3C, 0x38}, {0xFF, 0x86, 0x00}, {0xFF, 0xE7, 0x00}, {0x55, 0xCB, 0x30}, {0x00, 0xAA, 0xFB}, {0x30, 0x61, 0xF1}, {0x96, 0x5D, 0xFF}, {0xFF, 0xFF, 0xFF}};
 
 struct Point {
     float x, y, z;
@@ -29,6 +28,7 @@ struct Corner {
 struct Part {
     std::vector<Corner> corners;  // three for a triangle
     Picture texture;
+    std::vector<float> light;  // its red, 0 to 1: what counts of the glass
     float alpha = 1, move_y = 0;
     bool glass = false;  // reflects
 };
@@ -120,11 +120,15 @@ private:
     int left_ = 0;  // nodes and parts that may still come: the file may lead in a circle
 };
 
-// Looks up a picture between its points.
-struct Look {
-    float c[3];
-};
-Look look(const Picture& p, float s, float t) {
+std::vector<float> light(const Picture& p) {
+    std::vector<float> all;
+    for (const uint32_t v : p.pixels) all.push_back((float)(v & 0xFF) / 255);
+    return all;
+}
+
+// Looks up a picture between its points: what `at` tells of them, by their numbers.
+template <typename At>
+float look(const Picture& p, float s, float t, const At& at) {
     const auto place = [](float v, int size, bool repeat, int& from, int& to) {
         v = v * (float)size - 0.5f;
         const float low = std::floor(v);
@@ -134,15 +138,11 @@ Look look(const Picture& p, float s, float t) {
     };
     int x0, x1, y0, y1;
     const float fx = place(std::clamp(s, -64.0f, 64.0f), p.w, p.repeat_s, x0, x1), fy = place(std::clamp(t, -64.0f, 64.0f), p.h, p.repeat_t, y0, y1);
-    Look r;
-    for (int i = 0; i < 3; i++) {
-        const auto at = [&](int x, int y) { return (float)(p.pixels[(size_t)(y * p.w + x)] >> (8 * i) & 0xFF) / 255; };
-        r.c[i] = std::lerp(std::lerp(at(x0, y0), at(x1, y0), fx), std::lerp(at(x0, y1), at(x1, y1), fx), fy);
-    }
-    return r;
+    const float a = at(y0 * p.w + x0), b = at(y0 * p.w + x1), c = at(y1 * p.w + x0), d = at(y1 * p.w + x1), high = a + (b - a) * fx, low = c + (d - c) * fx;
+    return high + (low - high) * fy;
 }
 
-// What a sample shows, for a heart of any colour: own + colour * tint
+// what a sample shows, as HeartArt::Pictures
 struct Sample {
     float own[3] = {}, tint = 0, alpha = 0, depth = -1e9f;
 };
@@ -154,7 +154,7 @@ public:
     Canvas(int wide, int tall, float scale, float middle) : w_(wide * kFiner), h_(tall * kFiner), scale_(scale * kFiner), middle_(middle), samples_((size_t)(w_ * h_)) {}
 
     // turned by `degrees` about its height, then moved
-    void draw(const Part& part, const Picture& reflection, float degrees, float x, float y, float stretch, float shift, Side side) {
+    void draw(const Part& part, const Part& reflection, float degrees, float x, float y, float stretch, float shift, Side side) {
         const float cs = std::cos(degrees * kPi / 180), sn = std::sin(degrees * kPi / 180);
         const auto turned = [&](const Point& p) { return Point{cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z}; };
         const bool solid = side == Side::Both;
@@ -185,12 +185,14 @@ public:
                     Sample& to = samples_[(size_t)(py * w_ + px)];
                     const float z = at(&Seen::z);
                     if (z < to.depth) continue;
-                    const Look texture = look(part.texture, at(&Seen::s), at(&Seen::t));
+                    const float s = at(&Seen::s), t = at(&Seen::t);
                     if (solid) {
-                        to = {{texture.c[0], texture.c[1], texture.c[2]}, 0, 1, z};
+                        for (int i = 0; i < 3; i++) to.own[i] = look(part.texture, s, t, [&](int n) { return (float)(part.texture.pixels[(size_t)n] >> (8 * i) & 0xFF) / 255; });
+                        to.tint = 0, to.alpha = 1, to.depth = z;
                         continue;
                     }
-                    const float shine = part.glass ? look(reflection, at(&Seen::u), at(&Seen::v)).c[0] : 0, a = std::min(1.0f, part.alpha * texture.c[0] + shine);
+                    const auto light = [&](const Part& p, float u, float v) { return look(p.texture, u, v, [&](int n) { return p.light[(size_t)n]; }); };
+                    const float shine = part.glass ? light(reflection, at(&Seen::u), at(&Seen::v)) : 0, a = std::min(1.0f, part.alpha * light(part, s, t) + shine);
                     // the console adds the shine to the colour and stops at white; this comes near to it for all colours at once
                     for (float& o : to.own) o = o * (1 - a) + shine * a;
                     to.tint = to.tint * (1 - a) + (1 - shine) * a;
@@ -201,7 +203,7 @@ public:
 
     bool whole() const { return work_ <= kMostWork; }
 
-    // one sample for each pixel; then picture() for each colour
+    // one sample for each pixel; then pictures()
     void shrink() {
         constexpr float kPart = 1.0f / (kFiner * kFiner);
         std::vector<Sample> small((size_t)(w_ / kFiner * (h_ / kFiner)));
@@ -216,19 +218,18 @@ public:
         w_ /= kFiner, h_ /= kFiner;
     }
 
-    Picture picture(const uint8_t (&color)[3]) const {
-        Picture p;
-        p.w = w_, p.h = h_;
-        p.pixels.resize(samples_.size());
+    HeartArt::Pictures pictures() const {
+        HeartArt::Pictures all;
+        for (Picture* p : {&all.own, &all.tint}) p->w = w_, p->h = h_, p->pixels.resize(samples_.size());
+        const auto byte = [](float v) { return (uint32_t)(std::clamp(v, 0.0f, 1.0f) * 255 + 0.5f); };
         for (size_t i = 0; i < samples_.size(); i++) {
             const Sample& s = samples_[i];
             if (s.alpha <= 0) continue;
-            const float more = 255 / s.alpha;
-            uint32_t v = (uint32_t)(std::min(1.0f, s.alpha) * 255 + 0.5f) << 24;
-            for (int k = 0; k < 3; k++) v |= (uint32_t)(std::min(255.0f, (s.own[k] + s.tint * (float)color[k] / 255) * more) + 0.5f) << (8 * k);
-            p.pixels[i] = v;
+            all.own.pixels[i] = byte(s.alpha) << 24;
+            for (int k = 0; k < 3; k++) all.own.pixels[i] |= byte(s.own[k] / s.alpha) << (8 * k);
+            all.tint.pixels[i] = byte(s.tint) << 24 | 0xFFFFFF;
         }
-        return p;
+        return all;
     }
 
 private:
@@ -241,18 +242,17 @@ private:
 }  // namespace
 
 struct HeartArt::Parts {
-    std::vector<Part> glass, core, little;
-    Picture reflection;
+    std::vector<Part> glass, core, little, reflected;  // reflected: what the game's glass reflects
     float scale = 1, middle = 0;
 };
 
 HeartArt::HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall) : wide_(wide), tall_(tall) {
     auto p = std::make_unique<Parts>();
     Reader reader(models, textures);
-    std::vector<Part> reflected;  // what the game's glass reflects
     if (!reader.scene("pure_heart", "A", p->glass) || !reader.scene("pure_heart", "B", p->core) || !reader.scene("pure_heart", "C", p->little) ||
-        !reader.scene("system", "EnvSpeculer0", reflected)) return;
-    p->reflection = std::move(reflected[0].texture);
+        !reader.scene("system", "EnvSpeculer0", p->reflected)) return;
+    for (std::vector<Part>* parts : {&p->glass, &p->little, &p->reflected})
+        for (Part& part : *parts) part.light = light(part.texture);
     float side = 0, low = 1e9f, high = -1e9f;
     for (const Part& part : p->glass)
         for (const Corner& c : part.corners) side = std::max(side, std::hypot(c.at.x, c.at.z)), low = std::min(low, c.at.y), high = std::max(high, c.at.y);
@@ -264,9 +264,9 @@ HeartArt::HeartArt(const Bytes& models, const Bytes& textures, int wide, int tal
 
 HeartArt::~HeartArt() = default;
 
-std::array<Picture, kPureHearts> HeartArt::at(float frame) const {
+HeartArt::Pictures HeartArt::at(float frame) const {
     const float turn = 2 * frame;
-    const Picture& reflection = parts_->reflection;
+    const Part& reflection = parts_->reflected[0];
     Canvas canvas(wide_, tall_, parts_->scale, parts_->middle);
     for (const Part& p : parts_->glass) canvas.draw(p, reflection, turn, 0, 0, 1, 0, Side::Back);
     for (const Part& p : parts_->core) canvas.draw(p, reflection, turn, 0, 0, 1, -frame / kHeartTurn, Side::Both);
@@ -276,11 +276,9 @@ std::array<Picture, kPureHearts> HeartArt::at(float frame) const {
         if (age >= kLife) continue;
         for (const Part& p : parts_->little) canvas.draw(p, reflection, 0, kWay * way * std::cos(to), kWay * way * std::sin(to), 1 - way, way, Side::Front);
     }
-    std::array<Picture, kPureHearts> all;
-    if (!canvas.whole()) return all;
+    if (!canvas.whole()) return {};
     canvas.shrink();
-    for (size_t c = 0; c < all.size(); c++) all[c] = canvas.picture(kColors[c]);
-    return all;
+    return canvas.pictures();
 }
 
 }  // namespace art

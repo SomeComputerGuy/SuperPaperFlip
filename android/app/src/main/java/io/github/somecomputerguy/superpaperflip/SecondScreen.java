@@ -159,25 +159,39 @@ final class SecondScreen implements DisplayManager.DisplayListener {
 
     private static final class Alive extends View {
         private final View still;
+        private final PageMotion.Pacer pacer = new PageMotion.Pacer(this::move);
+        private boolean there;
 
         Alive(Context c, View still) {
             super(c);
             this.still = still;
         }
 
+        private void move() {
+            if (!there && PageScene.there()) {
+                there = true;
+                setAlpha(0);
+                animate().alpha(1).setDuration(PageMotion.FADE_MS).withEndAction(() -> still.setVisibility(INVISIBLE));
+            }
+            if (there) invalidate();
+        }
+
+        @Override
+        public void onVisibilityAggregated(boolean visible) {
+            super.onVisibilityAggregated(visible);
+            pacer.run(visible);
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
-            float t = PageMotion.seconds(), shown = PageScene.shown(t);
-            if (shown > 0) {
-                Native.placeSecondScene(getWidth(), getHeight());
-                PageScene.draw(PageScene.SECOND, canvas, t, shown);
-            }
-            still.setVisibility(shown < 1 ? VISIBLE : INVISIBLE);
-            postInvalidateDelayed(PageMotion.EVERY_MS);
+            if (!PageScene.there()) return;
+            Native.placeSecondScene(getWidth(), getHeight());
+            PageScene.draw(PageScene.SECOND, canvas, PageMotion.seconds());
         }
 
         @Override
         protected void onDetachedFromWindow() {
+            pacer.run(false);
             super.onDetachedFromWindow();
             PageScene.close(PageScene.SECOND);
         }

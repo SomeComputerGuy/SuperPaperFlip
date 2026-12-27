@@ -55,13 +55,16 @@ std::shared_ptr<disc::Partition> song_disc() {
 struct Shown {
     std::unique_ptr<art::Scene> scene;
     std::vector<art::Sprite> sprites;  // of the last drawScene()
+    std::vector<art::Corner> corners;
 };
 struct {
     std::shared_ptr<disc::Partition> disc;
     std::shared_ptr<art::Studio> studio;
-    Shown at[2];  // the pages or the menu, the second screen
+    Shown at[2], bar;  // the pages or the menu, the second screen; the head of the progress bar
     int number = 0;
 } g_page;
+
+Shown& shown(int at) { return at < 2 ? g_page.at[at] : g_page.bar; }
 
 art::Scene& page_scene(int at) {
     auto& scene = g_page.at[at].scene;
@@ -190,7 +193,7 @@ JNI_FN(jbyteArray, menuSound)(JNIEnv* env, jclass, jint which) {
 // Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.
 JNI_FN(jint, scene)(JNIEnv*, jclass) {
     if (std::shared_ptr<disc::Partition> disc = song_disc(); disc != g_page.disc) {
-        for (Shown& s : g_page.at) s = {};
+        for (Shown* s : {&g_page.at[0], &g_page.at[1], &g_page.bar}) *s = {};
         g_page.studio = nullptr;
         g_page.disc = std::move(disc);
     }
@@ -200,41 +203,68 @@ JNI_FN(jint, scene)(JNIEnv*, jclass) {
     }
     return g_page.studio && g_page.studio->backdrop() ? g_page.number : 0;
 }
-// `corners`: x, y, width, height of the button at the left, then at the right. Returns where the card's top belongs.
-JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray corners, jfloat cardWide, jfloat cardTall) {
-    jfloat c[8];
-    env->GetFloatArrayRegion(corners, 0, 8, c);
+JNI_FN(jboolean, sceneFailed)(JNIEnv*, jclass) { return g_page.studio && g_page.studio->failed(); }  // there will be none
+// `taken`: x, y, width, height of each button in a corner and of what else covers the page. Returns where the card's top belongs.
+JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloat side, jfloatArray taken, jfloat cardWide, jfloat cardTall) {
+    std::vector<art::Place> all((size_t)env->GetArrayLength(taken) / 4);
+    env->GetFloatArrayRegion(taken, 0, (jsize)all.size() * 4, (jfloat*)all.data());
     art::Scene& scene = page_scene(0);
-    scene.place(w, h, {c[0], c[1], c[2], c[3]}, {c[4], c[5], c[6], c[7]}, cardWide, cardTall);
+    scene.place(w, h, side, all, cardWide, cardTall);
     return scene.card_top();
 }
 JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h); }
-// In place of placeScene(), behind the menu. `places`: x, y, width, height of its card, then of the room between the buttons below.
+// In place of placeScene(), behind the menu. `places`: x, y, width, height of its card, then of the room between the buttons below, and the least gap there.
 JNI_FN(void, placeMenuScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray places) {
-    jfloat p[8];
-    env->GetFloatArrayRegion(places, 0, 8, p);
-    page_scene(0).place_menu(w, h, {p[0], p[1], p[2], p[3]}, {p[4], p[5], p[6], p[7]});
+    jfloat p[9];
+    env->GetFloatArrayRegion(places, 0, 9, p);
+    page_scene(0).place_menu(w, h, {p[0], p[1], p[2], p[3]}, {p[4], p[5], p[6], p[7]}, p[8]);
 }
+JNI_FN(void, changeMenuScene)(JNIEnv*, jclass) { page_scene(0).change_menu(); }  // others stand there and look in
 // `at`, here and below: 0 the pages and the menu, 1 the second screen.
-// Eight numbers for each sprite: its picture, the x and y of its middle, width, height, degrees, alpha, 1 if mirrored. Returns how many sprites.
-JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jint at, jfloat seconds, jfloatArray to) {
-    std::vector<art::Sprite>& sprites = g_page.at[at].sprites;
-    page_scene(at).draw(seconds, sprites);
-    const int n = std::min((int)sprites.size(), env->GetArrayLength(to) / 8);
+// Ten numbers for each sprite: its picture, the x and y of its middle, width, height, degrees, alpha; or its first corner and how
+// many it has, and 1 if its light is added. Returns how many sprites.
+static jint tell(JNIEnv* env, const std::vector<art::Sprite>& sprites, jfloatArray to) {
+    const int n = std::min((int)sprites.size(), env->GetArrayLength(to) / 10);
     for (int i = 0; i < n; i++) {
         const art::Sprite& s = sprites[(size_t)i];
-        const jfloat of[] = {(float)s.picture->id, s.x, s.y, s.w, s.h, s.degrees, s.alpha, s.mirrored ? 1.0f : 0.0f};
-        env->SetFloatArrayRegion(to, i * 8, 8, of);
+        const jfloat of[] = {(float)s.picture->id, s.x, s.y, s.w, s.h, s.degrees, s.alpha, (float)s.from, (float)s.count, s.adds ? 1.0f : 0.0f};
+        env->SetFloatArrayRegion(to, i * 10, 10, of);
     }
     return n;
 }
-// the picture of a sprite of the last drawScene()
-JNI_FN(jintArray, scenePicture)(JNIEnv* env, jclass, jint at, jint sprite) { return points(env, *g_page.at[at].sprites.at((size_t)sprite).picture); }
+JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jint at, jfloat seconds, jfloatArray to) {
+    Shown& s = g_page.at[at];
+    page_scene(at).draw(seconds, s.sprites, s.corners);
+    return tell(env, s.sprites, to);
+}
+// Dashell; 0: this disc has other files
+JNI_FN(jint, drawDash)(JNIEnv* env, jclass, jfloat seconds, jfloat x, jfloat y, jfloat wide, jfloatArray to) {
+    Shown& s = g_page.bar;
+    if (!page_scene(0).has_dash()) return 0;
+    page_scene(0).dash(seconds, x, y, wide, s.sprites, s.corners);
+    return tell(env, s.sprites, to);
+}
+// All corners of the last drawScene(), or with `at` 2 of drawDash(): two numbers each for the place and for the pixel of the picture, and the colour.
+JNI_FN(void, sceneCorners)(JNIEnv* env, jclass, jint at, jfloatArray places, jfloatArray parts, jintArray colours) {
+    const std::vector<art::Corner>& all = shown(at).corners;
+    if (env->GetArrayLength(colours) < (jsize)all.size() || env->GetArrayLength(places) < 2 * (jsize)all.size() || env->GetArrayLength(parts) < 2 * (jsize)all.size()) return;
+    auto* const to = (jfloat*)env->GetPrimitiveArrayCritical(places, nullptr);
+    auto* const part = (jfloat*)env->GetPrimitiveArrayCritical(parts, nullptr);
+    auto* const colour = (jint*)env->GetPrimitiveArrayCritical(colours, nullptr);
+    for (size_t i = 0; i < all.size() && to && part && colour; i++) {
+        const art::Corner& c = all[i];
+        to[2 * i] = c.x, to[2 * i + 1] = c.y;
+        part[2 * i] = c.u, part[2 * i + 1] = c.v;
+        colour[i] = (jint)((c.colour & 0xFF00FF00) | (c.colour & 0xFF) << 16 | (c.colour >> 16 & 0xFF));
+    }
+    if (colour) env->ReleasePrimitiveArrayCritical(colours, colour, 0);
+    if (part) env->ReleasePrimitiveArrayCritical(parts, part, 0);
+    if (to) env->ReleasePrimitiveArrayCritical(places, to, 0);
+}
+// the picture of a sprite of the last drawScene(), or with `at` 2 of drawDash()
+JNI_FN(jintArray, scenePicture)(JNIEnv* env, jclass, jint at, jint sprite) { return points(env, *shown(at).sprites.at((size_t)sprite).picture); }
 // the game's red X; its width is 0 if there is none
 JNI_FN(jintArray, sceneCross)(JNIEnv* env, jclass) { return points(env, g_page.studio->backdrop()->cross); }
-// how many pictures Dashell has, 30 a second, and each of them
-JNI_FN(jint, sceneDashes)(JNIEnv*, jclass) { return (jint)g_page.studio->backdrop()->dash.pictures.size(); }
-JNI_FN(jintArray, sceneDash)(JNIEnv* env, jclass, jint i) { return points(env, g_page.studio->backdrop()->dash.pictures.at((size_t)i)); }
 // the pictures that are not needed any more
 JNI_FN(jintArray, sceneGone)(JNIEnv* env, jclass, jint at) { return numbers(env, page_scene(at).gone()); }
 // Nobody sees it any more. Returns the pictures that only it had, or null: nobody else shows the game either, all of them go.

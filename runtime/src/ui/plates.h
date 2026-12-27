@@ -43,7 +43,7 @@ private:
 Color faded(Color c, float a);
 void art_button(Canvas& c, const Button& button, Rect to, float size, float d, bool focused, bool down, float dim = 1, Color tint = kWhite);
 void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge, int style = 0);
-void selection_mark(Canvas& c, Rect to, float d, float seconds);
+void selection_mark(Canvas& c, Rect to, float d);
 void scroll_bar(Canvas& c, Rect view, float content, float scroll, float unit);
 
 }  // namespace ui

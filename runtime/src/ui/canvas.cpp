@@ -48,10 +48,10 @@ void Canvas::begin(float width, float height) {
     batches_.clear();
 }
 
-std::vector<Vertex>& Canvas::batch(const ImagePtr& image, const Rect& clip) {
+std::vector<Vertex>& Canvas::batch(const ImagePtr& image, const Rect& clip, bool adds) {
     if (batches_.empty() || batches_.back().image != image || batches_.back().clip.x != clip.x || batches_.back().clip.y != clip.y ||
-        batches_.back().clip.w != clip.w || batches_.back().clip.h != clip.h)
-        batches_.push_back({image, clip, {}});
+        batches_.back().clip.w != clip.w || batches_.back().clip.h != clip.h || batches_.back().adds != adds)
+        batches_.push_back({image, clip, {}, adds});
     return batches_.back().vertices;
 }
 
@@ -83,15 +83,27 @@ void Canvas::image(ImagePtr image, Rect from, Rect to, Color tint) {
     quad(image, {from.x / w, from.y / h, from.w / w, from.h / h}, to, tint, tint);
 }
 
-void Canvas::turned(ImagePtr image, float x, float y, float w, float h, float degrees, bool mirrored, Color tint) {
+void Canvas::turned(ImagePtr image, float x, float y, float w, float h, float degrees, Color tint) {
     if (!image) return;
     while (image->w >= 2 * w && image->smaller()) image = image->smaller();
     const float angle = degrees * 3.14159265f / 180, cs = std::cos(angle), sn = std::sin(angle);
     std::vector<Vertex>& out = batch(image, clips_.back());
     for (const int i : {0, 1, 2, 1, 3, 2}) {
         const float u = (float)(i & 1), v = (float)(i >> 1), dx = (u - 0.5f) * w, dy = (v - 0.5f) * h;
-        out.push_back({x + dx * cs - dy * sn, y + dx * sn + dy * cs, mirrored ? 1 - u : u, v, tint});
+        out.push_back({x + dx * cs - dy * sn, y + dx * sn + dy * cs, u, v, tint});
     }
+}
+
+void Canvas::mesh(ImagePtr image, const std::vector<Vertex>& corners, bool adds) {
+    if (!image || corners.empty()) return;
+    float from = 0, to = 0;
+    for (size_t i = 0; i + 2 < corners.size(); i += 3) {
+        const Vertex &a = corners[i], &b = corners[i + 1], &c = corners[i + 2];
+        from += std::abs((b.u - a.u) * (c.v - a.v) - (b.v - a.v) * (c.u - a.u)), to += std::abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+    }
+    for (from *= (float)image->w * (float)image->h; from >= 4 * to && image->smaller(); from /= 4) image = image->smaller();
+    std::vector<Vertex>& out = batch(image, clips_.back(), adds);
+    out.insert(out.end(), corners.begin(), corners.end());
 }
 
 void Canvas::nine(const NinePatch& p, Rect to, float scale, Color tint) {

@@ -12,6 +12,7 @@ import android.graphics.drawable.Drawable;
 import android.widget.ProgressBar;
 
 final class ArtProgressBar extends ProgressBar {
+    private static final float GLIDE_MS = 250, NEAR = 4;
     private final float maxWidth;
 
     ArtProgressBar(Context c) {
@@ -25,15 +26,21 @@ final class ArtProgressBar extends ProgressBar {
         setMeasuredDimension(w, BarArt.height(w));
     }
 
-    @Override protected synchronized void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        postInvalidateDelayed(PageMotion.EVERY_MS);
+    /** For the next picture of its page. */
+    void move() { ((Art) getProgressDrawable()).move(); }
+
+    static float glide(float from, float to, float ms) {
+        float left = (to - from) * (float) Math.exp(-ms / GLIDE_MS);
+        return Math.abs(left) < NEAR ? to : to - left;
     }
 
     static final class Art extends Drawable {
         private final Bitmap track, fill, head;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-        private int level;
+        private float shown;
+        private int target;
+        private float last;
+        private boolean flies;
 
         Art(Context c) {
             track = BitmapFactory.decodeResource(c.getResources(), R.drawable.progress_track);
@@ -41,7 +48,17 @@ final class ArtProgressBar extends ProgressBar {
             head = BitmapFactory.decodeResource(c.getResources(), R.drawable.progress_head);
         }
 
+        void move() {
+            if (shown != target || flies) invalidateSelf();
+        }
+
         @Override public void draw(Canvas cv) {
+            if (shown != target) {
+                float now = PageMotion.seconds();
+                shown = glide(shown, target, 1000 * (now - last));
+                last = now;
+            }
+            int level = Math.round(shown);
             android.graphics.Rect b = getBounds();
             float s = b.width() / BarArt.W, top = BarArt.trackTop();
             cv.save();
@@ -56,18 +73,15 @@ final class ArtProgressBar extends ProgressBar {
                         new RectF(q[4], q[5], q[6], q[7]), paint);
             cv.restore();
             float hx = BarArt.edge(level), hy = BarArt.headCentreY(), r = BarArt.HEAD / 2;
-            Bitmap dash = PageScene.dash(PageMotion.seconds());
-            if (dash == null) cv.drawBitmap(head, null, new RectF(hx - r, hy - r, hx + r, hy + r), paint);
-            else {
-                float tall = BarArt.DASH * dash.getHeight() / dash.getWidth();
-                cv.scale(-1, 1, hx, hy);  // it flies to the right
-                cv.drawBitmap(dash, null, new RectF(hx - BarArt.DASH / 2, hy - tall / 2, hx + BarArt.DASH / 2, hy + tall / 2), paint);
-            }
+            flies = PageScene.dash(cv, PageMotion.seconds(), hx, hy, BarArt.DASH);
+            if (!flies) cv.drawBitmap(head, null, new RectF(hx - r, hy - r, hx + r, hy + r), paint);
             cv.restore();
         }
 
         @Override protected boolean onLevelChange(int l) {
-            level = l;
+            if (shown == target) last = PageMotion.seconds();
+            target = l;
+            if (shown == 0 || l < shown) shown = l;
             invalidateSelf();
             return true;
         }

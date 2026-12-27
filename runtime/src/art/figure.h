@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
-// The game's paper figures (the files in a/): their parts, how these move, and pictures of them.
+// The game's paper figures (the files in a/): their parts and how these move, as triangles for the graphics chip.
 // After noclip.website, Copyright (c) 2018 Jasper St. Pierre: src/PaperMarioTTYD/AnimGroup.ts (licenses/LICENSE-noclip.txt).
 #pragma once
 #include <array>
 #include <cstdint>
+#include <initializer_list>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "picture.h"
@@ -18,10 +21,16 @@ struct Box {
     void add(const Box& o);
 };
 
+constexpr int kMostSheet = 4096;  // pixels on a side
+
+struct Corner {
+    float x, y, u, v;  // u, v: pixels of the sheet
+    uint32_t colour;   // as in a Picture
+};
+
 class Figure {
 public:
-    // `file`: a/<name>, `textures`: a/<texture_file()>-; nullptr: damaged. Both are not needed afterwards.
-    static std::unique_ptr<Figure> read(const Bytes& file, const Bytes& textures);
+    static std::unique_ptr<Figure> read(const Bytes& file);  // a/<name>; nullptr: damaged
     // the name of the file with its textures, without the "-"
     static std::string texture_file(const Bytes& file);
 
@@ -37,17 +46,20 @@ public:
 
     // Stands as `motion` has it at `time`. false: the file is damaged there.
     bool pose(int motion, float time);
-    Box seen() const;  // of the pose, in the game's units; the feet are at 0, 0
-    // the pose as the game's camera sees it from the front: `scale` pixels for one unit, `from` seen
-    Picture draw(const Box& from, float scale) const;
+    // Once, before pieces(): the box of all that is seen in `motions`, in the game's units, the feet at 0, 0; and one picture
+    // with the textures for it, from a/<texture_file()>-. false: one of the files is damaged.
+    bool prepare(const Bytes& textures, std::initializer_list<int> motions, Box& box, Picture& sheet);
+    // Adds the pose as the game's camera sees it from the front, what is behind first; three corners for a triangle.
+    void pieces(std::vector<Corner>& out) const;
+    Box seen() const;  // the pose's
 
 private:
     struct Node { float v[24]; };
     using Matrix = std::array<float, 12>;
     struct Point { float x, y, z; };
     struct Group { int next, child, shape; uint32_t seen, node; bool own_scale, hidden; std::string name; };
-    struct Corner { uint32_t point, colour, place; };
-    struct Part { int texture = -1; std::vector<uint32_t> fans; std::vector<Corner> corners; };  // fans: how many corners each has
+    struct Edge { uint32_t point, colour, place; };
+    struct Part { int texture = -1; std::vector<uint32_t> fans; std::vector<Edge> corners; };  // fans: how many corners each has
     struct Shape { std::vector<Part> parts; uint32_t look = 0, hidden = 0; };
     struct Turn { uint8_t add = 0; float move_s = 0, move_t = 0, scale_s = 1, scale_t = 1, angle = 0; };
     struct Base { uint32_t first, wrap; };
@@ -69,19 +81,22 @@ private:
         std::vector<float> nodes;
     };
     struct Placed { Matrix at; int shape; };
+    struct Cell { int x = 0, y = 0, w = 0, h = 0; };       // a texture in the sheet
+    using Seen = std::pair<uint32_t, bool>;                // a texture, and whether its alpha is a mixture (else a limit)
 
     bool read_shapes(const Bytes& b);
     bool read_motions(const Bytes& b);
     bool apply(const Key& key, float part, float length);
     bool place(int group, int parent, const Matrix& at, int deep, size_t& visits);
     Matrix node(uint32_t node, int parent) const;
+    int texture(const Part& part) const;  // its number, or one of those in figure.cpp
 
     std::vector<Shape> shapes_;
     std::vector<Group> groups_;
     std::vector<Base> bases_;
     std::vector<uint32_t> names_, colours_;
     std::vector<std::array<float, 2>> places_;
-    std::vector<Picture> textures_;
+    std::map<Seen, Cell> cells_;
     std::vector<Motion> motions_;
     std::vector<std::vector<Key>> keys_;
     State still_, now_;

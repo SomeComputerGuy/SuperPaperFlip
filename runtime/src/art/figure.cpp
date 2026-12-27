@@ -4,14 +4,18 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 
 namespace art {
 namespace {
 
 constexpr float kStep = 1 / 16.0f, kDegrees = 3.14159265f / 180, kFar = 1e5f;
 constexpr uint32_t kMostShapes = 4096, kMostGroups = 8192, kMostMotions = 1024, kMostKeys = 4096, kMostCorners = 1 << 18, kMostSteps = 1 << 20;
-constexpr int kDeep = 100, kFiner = 2, kMostPixels = 640;  // kFiner: points looked at along each side of a pixel
-constexpr int64_t kMostWork = 100'000'000;                 // points looked at for one picture; only a damaged file needs more
+constexpr int kDeep = 100, kNone = -1, kPlain = -2;
+constexpr float kLongest = 600;                             // frames of a motion that are looked through for its box
+constexpr int kMostCompared = 1 << 16, kMostCells = 64;     // pieces against a plane in one pose; repeats of a texture on a piece: only a damaged file needs more
+constexpr float kFlat = 2e-3f;                              // game units: what is no further apart lies in one plane, and the later one covers
+constexpr int kSheet = 512, kRim = 2;               // pixels
 
 using Matrix = std::array<float, 12>;  // three rows of four
 constexpr Matrix kSame = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
@@ -36,28 +40,74 @@ Matrix turned(int axis, float degrees) {
     return m;
 }
 
-float wrapped(float v, bool mirror, bool repeat) {
+// where the pixel `i` beside a texture of `n` comes from
+int cell(int i, int n, bool mirror, bool repeat) {
     if (mirror) {
-        v = std::fabs(std::fmod(v, 2.0f));
-        return v > 1 ? 2 - v : v;
+        i = (i % (2 * n) + 2 * n) % (2 * n);
+        return i < n ? i : 2 * n - 1 - i;
     }
-    return repeat ? v - std::floor(v) : v;
+    return repeat ? (i % n + n) % n : std::clamp(i, 0, n - 1);
 }
 
-int cell(int i, int n, bool mirror, bool repeat) { return repeat && !mirror ? (i % n + n) % n : std::clamp(i, 0, n - 1); }
+struct Piece {
+    struct At {
+        float x, y, z, s, t;
+        std::array<float, 4> c;
+    };
+    std::vector<At> at;       // around it
+    std::array<float, 4> on;  // its plane: x, y, z times the first three, plus the last, is the distance from it; towards us is more
+    const void* cell;
+    uint32_t wrap;
+};
 
-std::array<float, 4> texel(const Picture& p, float s, float t, uint32_t wrap) {
-    const bool ms = wrap & 4, mt = wrap & 8, rs = wrap & 1, rt = wrap & 2;
-    const float x = std::clamp(wrapped(s, ms, rs), -1.0f, 2.0f) * (float)p.w - 0.5f, y = std::clamp(wrapped(t, mt, rt), -1.0f, 2.0f) * (float)p.h - 0.5f;
-    const int x0 = (int)std::floor(x), y0 = (int)std::floor(y);
-    const float fx = x - (float)x0, fy = y - (float)y0;
-    std::array<float, 4> out{};
-    for (int k = 0; k < 4; k++) {
-        const float share = (k & 1 ? fx : 1 - fx) * (k & 2 ? fy : 1 - fy);
-        const uint32_t v = p.pixels[(size_t)cell(y0 + (k >> 1), p.h, mt, rt) * p.w + cell(x0 + (k & 1), p.w, ms, rs)];
-        for (int c = 0; c < 4; c++) out[c] += share * (float)(v >> (8 * c) & 0xFF) / 255;
+Piece::At between(const Piece::At& a, const Piece::At& b, float part) {
+    Piece::At m;
+    m.x = std::lerp(a.x, b.x, part), m.y = std::lerp(a.y, b.y, part), m.z = std::lerp(a.z, b.z, part), m.s = std::lerp(a.s, b.s, part), m.t = std::lerp(a.t, b.t, part);
+    for (size_t i = 0; i < 4; i++) m.c[i] = std::lerp(a.c[i], b.c[i], part);
+    return m;
+}
+
+// the part of `from` where `away` is above 0, and the rest
+template <typename Away>
+std::pair<Piece, Piece> cut(const Piece& from, const Away& away) {
+    std::pair<Piece, Piece> to{{{}, from.on, from.cell, from.wrap}, {{}, from.on, from.cell, from.wrap}};
+    for (size_t i = 0; i < from.at.size(); i++) {
+        const Piece::At &a = from.at[i], &b = from.at[(i + 1) % from.at.size()];
+        const float d = away(a), e = away(b);
+        if (d >= 0) to.first.at.push_back(a);
+        if (d <= 0) to.second.at.push_back(a);
+        if ((d > 0 && e < 0) || (d < 0 && e > 0)) {
+            to.first.at.push_back(between(a, b, d / (d - e)));
+            to.second.at.push_back(to.first.at.back());
+        }
     }
-    return out;
+    return to;
+}
+
+// Puts them in the order in which they cover each other. One that goes through another one is cut there.
+void sort(std::vector<Piece> all, std::vector<Piece>& out, int& left) {
+    while (!all.empty()) {
+        if ((left -= (int)all.size()) < 0) return;
+        const std::array<float, 4> on = all[all.size() / 2].on;
+        const size_t middle = all.size() / 2;
+        const auto away = [&](const Piece::At& p) { return on[0] * p.x + on[1] * p.y + on[2] * p.z + on[3]; };
+        std::vector<Piece> behind, same, before;
+        for (size_t i = 0; i < all.size(); i++) {
+            float low = 0, high = 0;
+            for (const Piece::At& p : all[i].at) low = std::min(low, away(p)), high = std::max(high, away(p));
+            if (i == middle || (low >= -kFlat && high <= kFlat)) same.push_back(std::move(all[i]));
+            else if (low >= -kFlat) before.push_back(std::move(all[i]));
+            else if (high <= kFlat) behind.push_back(std::move(all[i]));
+            else {
+                auto [one, other] = cut(all[i], away);
+                before.push_back(std::move(one));
+                behind.push_back(std::move(other));
+            }
+        }
+        sort(std::move(behind), out, left);
+        std::move(same.begin(), same.end(), std::back_inserter(out));
+        all = std::move(before);
+    }
 }
 
 }  // namespace
@@ -83,7 +133,7 @@ void Figure::hide(const std::string& name) {
     for (Group& g : groups_) g.hidden |= g.name == name;
 }
 
-std::unique_ptr<Figure> Figure::read(const Bytes& b, const Bytes& tpl) {
+std::unique_ptr<Figure> Figure::read(const Bytes& b) {
     std::unique_ptr<Figure> f(new Figure);
     const uint32_t points = b.u32(0xF0), colours = b.u32(0x100), places = b.u32(0x128), turns = b.u32(0x12C), bases = b.u32(0x130), names = b.u32(0x134),
                    seen = b.u32(0x13C), nodes = b.u32(0x140), groups = b.u32(0x144);
@@ -110,9 +160,6 @@ std::unique_ptr<Figure> Figure::read(const Bytes& b, const Bytes& tpl) {
         const uint64_t at = groups_at + i * 0x58;
         f->groups_.push_back({(int)b.u32(at + 0x40), (int)b.u32(at + 0x44), (int)b.u32(at + 0x48), b.u32(at + 0x4C), b.u32(at + 0x50), b.u32(at + 0x54) != 0, false, b.name(at, 0x40)});
     }
-    f->textures_.resize(pictures(tpl));
-    for (uint32_t i = 0; i < f->textures_.size(); i++)
-        if (!picture(tpl, i, f->textures_[i])) return nullptr;
     return f->read_shapes(b) && f->read_motions(b) && !b.bad() ? std::move(f) : nullptr;
 }
 
@@ -297,7 +344,7 @@ Box Figure::seen() const {
     bool first = true;
     for (const Placed& p : placed_)
         for (const Part& part : shapes_[(size_t)p.shape].parts)
-            for (const Corner& c : part.corners) {
+            for (const Edge& c : part.corners) {
                 const Point& q = now_.points[c.point];
                 const float x = p.at[0] * q.x + p.at[1] * q.y + p.at[2] * q.z + p.at[3], y = p.at[4] * q.x + p.at[5] * q.y + p.at[6] * q.z + p.at[7];
                 if (!(std::fabs(x) < kFar && std::fabs(y) < kFar)) continue;
@@ -308,117 +355,153 @@ Box Figure::seen() const {
     return box;
 }
 
-Picture Figure::draw(const Box& from, float scale) const {
-    Picture out;
-    const float wide = std::ceil((from.right - from.left) * scale), tall = std::ceil((from.top - from.bottom) * scale);
-    if (!(wide >= 1 && tall >= 1 && wide <= kMostPixels && tall <= kMostPixels)) return out;
-    out.w = (int)wide;
-    out.h = (int)tall;
-    out.pixels.assign((size_t)out.w * out.h, 0);
-    const int w = out.w * kFiner, h = out.h * kFiner;
-    const float fine = scale * kFiner;
-    std::vector<std::array<float, 4>> colour((size_t)w * h);
-    std::vector<float> depth((size_t)w * h, -INFINITY);
+int Figure::texture(const Part& part) const {
+    if (part.texture < 0) return kPlain;
+    const uint64_t name = (uint64_t)bases_[(size_t)part.texture].first + now_.turns[(size_t)part.texture].add;
+    return name < names_.size() ? (int)names_[name] : kNone;
+}
 
-    int64_t work = 0;
-    struct At { float x, y, z, s, t; std::array<float, 4> c; };
-    const auto triangle = [&](const At& a, const At& b, const At& c, const Picture* art, uint32_t wrap, uint32_t look, uint32_t hidden) {
-        const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-        if (!(std::fabs(area) > 1e-6f) || (hidden == 0 && area > 0) || (hidden == 1 && area < 0)) return;
-        const int x0 = (int)std::clamp(std::floor(std::min({a.x, b.x, c.x})), 0.0f, (float)w), x1 = (int)std::clamp(std::ceil(std::max({a.x, b.x, c.x})), 0.0f, (float)w);
-        const int y0 = (int)std::clamp(std::floor(std::min({a.y, b.y, c.y})), 0.0f, (float)h), y1 = (int)std::clamp(std::ceil(std::max({a.y, b.y, c.y})), 0.0f, (float)h);
-        if ((work += (int64_t)(x1 - x0) * (y1 - y0)) > kMostWork) return;
-        // the shares of a and b in a point change by the same amount from each point to the next
-        const float whole = 1 / area, ux = (b.y - c.y) * whole, vx = (c.y - a.y) * whole;
-        for (int y = y0; y < y1; y++) {
-            const float px = (float)x0 + 0.5f, py = (float)y + 0.5f;
-            const float u0 = ((b.x - px) * (c.y - py) - (b.y - py) * (c.x - px)) * whole, v0 = ((c.x - px) * (a.y - py) - (c.y - py) * (a.x - px)) * whole;
-            for (int x = x0; x < x1; x++) {
-                const float u = u0 + (float)(x - x0) * ux, v = v0 + (float)(x - x0) * vx, r = 1 - u - v;
-                if (u < 0 || v < 0 || r < 0) continue;
-                const size_t i = (size_t)y * w + x;
-                const float z = u * a.z + v * b.z + r * c.z;
-                if (z < depth[i]) continue;
-                std::array<float, 4> p;
-                for (int k = 0; k < 4; k++) p[k] = u * a.c[k] + v * b.c[k] + r * c.c[k];
-                if (art) {
-                    const std::array<float, 4> q = texel(*art, u * a.s + v * b.s + r * c.s, u * a.t + v * b.t + r * c.t, wrap);
-                    for (int k = 0; k < 4; k++) p[k] *= q[k];
-                }
-                if (look == 3) {
-                    const float under = colour[i][3] * (1 - p[3]), all = p[3] + under;
-                    if (all <= 0) continue;
-                    for (int k = 0; k < 3; k++) colour[i][k] = (p[k] * p[3] + colour[i][k] * under) / all;
-                    colour[i][3] = all;
-                    continue;
-                }
-                if (look != 1 && p[3] < 0x80 / 255.0f) continue;
-                colour[i] = {p[0], p[1], p[2], 1};
-                depth[i] = z;
-            }
-        }
+bool Figure::prepare(const Bytes& textures, std::initializer_list<int> motions, Box& box, Picture& sheet) {
+    struct Loaded {
+        Picture picture;
+        uint32_t wrap;
     };
+    std::map<Seen, Loaded> all;
+    for (const int m : motions) {
+        const Motion& motion = motions_[(size_t)m];
+        for (float t = motion.from; t <= std::min(motion.to, motion.from + kLongest); t++) {
+            if (!pose(m, t)) return false;
+            box.add(seen());
+            for (const Placed& p : placed_)
+                for (const Part& part : shapes_[(size_t)p.shape].parts) {
+                    const int name = texture(part);
+                    if (name == kNone) continue;
+                    const auto [to, added] = all.try_emplace({(uint32_t)name, shapes_[(size_t)p.shape].look == 3});
+                    if (!added) continue;
+                    if (name == kPlain) {
+                        to->second = {{1, 1, {0xFFFFFFFF}}, 0};
+                        continue;
+                    }
+                    to->second.wrap = bases_[(size_t)part.texture].wrap;
+                    if (!picture(textures, (uint32_t)name, to->second.picture)) return false;
+                }
+        }
+    }
+    if (box.empty() || all.empty()) return false;
 
-    std::vector<At> corners;
-    for (int pass = 0; pass < 3; pass++)
+    std::vector<std::pair<Seen, const Loaded*>> order;
+    for (const auto& [seen, loaded] : all) order.emplace_back(seen, &loaded), sheet.w = std::max(sheet.w, loaded.picture.w + 2 * kRim);
+    std::ranges::stable_sort(order, [](const auto& a, const auto& b) { return a.second->picture.h > b.second->picture.h; });
+    sheet.w = std::max(sheet.w, kSheet);
+    int x = 0, y = 0, tall = 0;
+    for (const auto& [seen, loaded] : order) {
+        const Picture& p = loaded->picture;
+        if (x + p.w + 2 * kRim > sheet.w) x = 0, y += std::exchange(tall, 0);
+        cells_[seen] = {x + kRim, y + kRim, p.w, p.h};
+        x += p.w + 2 * kRim;
+        tall = std::max(tall, p.h + 2 * kRim);
+    }
+    sheet.h = y + tall;
+    if (sheet.h > kMostSheet) return false;
+    sheet.pixels.assign((size_t)sheet.w * (size_t)sheet.h, 0);
+    for (const auto& [seen, loaded] : order) {
+        const Picture& p = loaded->picture;
+        const Cell& to = cells_[seen];
+        for (int v = -kRim; v < p.h + kRim; v++)
+            for (int u = -kRim; u < p.w + kRim; u++) {
+                uint32_t from = p.pixels[(size_t)cell(v, p.h, loaded->wrap & 8, loaded->wrap & 2) * p.w + cell(u, p.w, loaded->wrap & 4, loaded->wrap & 1)];
+                // the game shows a point whole or not at all, from half on; a part of that softness is left for the edges
+                if (!seen.second) from = (from & 0xFFFFFF) | (uint32_t)std::clamp(2 * (int)(from >> 24) - 128, 0, 255) << 24;
+                sheet.pixels[(size_t)(to.y + v) * sheet.w + (to.x + u)] = from;
+            }
+    }
+    return true;
+}
+
+void Figure::pieces(std::vector<Corner>& out) const {
+    std::vector<Piece> all, sorted;
+    for (uint32_t pass = 0; pass < 3; pass++)
         for (const Placed& p : placed_) {
             const Shape& shape = shapes_[(size_t)p.shape];
-            if ((shape.look == 3 ? 2 : shape.look == 2 ? 1 : 0) != pass) continue;
+            if ((shape.look == 3 ? 2u : shape.look == 2 ? 1u : 0u) != pass) continue;
             for (const Part& part : shape.parts) {
-                const Picture* art = nullptr;
-                uint32_t wrap = 0;
-                float cs = 1, sn = 0;
-                Turn turn;
-                if (part.texture >= 0) {
-                    turn = now_.turns[(size_t)part.texture];
-                    const Base& base = bases_[(size_t)part.texture];
-                    const uint64_t name = (uint64_t)base.first + turn.add;
-                    if (name >= names_.size() || names_[name] >= textures_.size()) continue;
-                    art = &textures_[names_[name]];
-                    wrap = base.wrap;
-                    cs = std::cos(-turn.angle * kDegrees), sn = std::sin(-turn.angle * kDegrees);
-                }
+                const int name = texture(part);
+                const auto found = cells_.find({(uint32_t)name, shape.look == 3});
+                if (name == kNone || found == cells_.end()) continue;
+                const Turn turn = name == kPlain ? Turn{} : now_.turns[(size_t)part.texture];
+                const uint32_t wrap = name == kPlain ? 0 : bases_[(size_t)part.texture].wrap;
+                const float cs = std::cos(-turn.angle * kDegrees), sn = std::sin(-turn.angle * kDegrees);
                 size_t at = 0;
                 for (const uint32_t n : part.fans) {
-                    corners.clear();
+                    std::vector<Piece::At> fan;
                     bool whole = true;
                     for (uint32_t k = 0; k < n; k++) {
-                        const Corner& c = part.corners[at + k];
+                        const Edge& c = part.corners[at + k];
                         const Point& q = now_.points[c.point];
-                        At v;
-                        v.x = (p.at[0] * q.x + p.at[1] * q.y + p.at[2] * q.z + p.at[3] - from.left) * fine;
-                        v.y = (from.top - (p.at[4] * q.x + p.at[5] * q.y + p.at[6] * q.z + p.at[7])) * fine;
+                        Piece::At v;
+                        v.x = p.at[0] * q.x + p.at[1] * q.y + p.at[2] * q.z + p.at[3];
+                        v.y = p.at[4] * q.x + p.at[5] * q.y + p.at[6] * q.z + p.at[7];
                         v.z = p.at[8] * q.x + p.at[9] * q.y + p.at[10] * q.z + p.at[11];
-                        v.s = v.t = 0;
-                        if (art) {
-                            const float s = places_[c.place][0] * turn.scale_s + turn.move_s - 0.5f, t = places_[c.place][1] * turn.scale_t + turn.move_t - 0.5f;
-                            v.s = cs * s - sn * t + 0.5f;
-                            v.t = sn * s + cs * t + 0.5f;
-                        }
-                        for (int i = 0; i < 4; i++) v.c[i] = (float)(colours_[c.colour] >> (8 * i) & 0xFF) / 255;
-                        whole &= std::fabs(v.x) < 1e6f && std::fabs(v.y) < 1e6f && std::fabs(v.z) < 1e6f && std::fabs(v.s) < 1e4f && std::fabs(v.t) < 1e4f;
-                        corners.push_back(v);
+                        const std::array<float, 2> place = name == kPlain ? std::array{0.5f, 0.5f} : places_[c.place];
+                        const float s = place[0] * turn.scale_s + turn.move_s - 0.5f, t = place[1] * turn.scale_t + turn.move_t - 0.5f;
+                        v.s = cs * s - sn * t + 0.5f;
+                        v.t = sn * s + cs * t + 0.5f;
+                        for (size_t i = 0; i < 4; i++) v.c[i] = (float)(colours_[c.colour] >> (8 * i) & 0xFF);
+                        whole &= std::fabs(v.x) < kFar && std::fabs(v.y) < kFar && std::fabs(v.z) < kFar && std::fabs(v.s) < 1e4f && std::fabs(v.t) < 1e4f;
+                        fan.push_back(v);
                     }
-                    for (uint32_t k = 2; k < n && whole; k++) triangle(corners[0], corners[k - 1], corners[k], art, wrap, shape.look, shape.hidden);
                     at += n;
+                    for (uint32_t k = 2; k < n && whole; k++) {
+                        const Piece::At &a = fan[0], &b = fan[k - 1], &c = fan[k];
+                        const float bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, cx = c.x - a.x, cy = c.y - a.y, cz = c.z - a.z;
+                        float nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx;
+                        if (std::fabs(nz) < 1e-6f || (shape.hidden == 0 && nz < 0) || (shape.hidden == 1 && nz > 0)) continue;
+                        const float one = std::copysign(1 / std::hypot(nx, ny, nz), nz);
+                        nx *= one, ny *= one, nz *= one;
+                        all.push_back({{a, b, c}, {nx, ny, nz, -(nx * a.x + ny * a.y + nz * a.z)}, &found->second, wrap});
+                    }
                 }
             }
         }
+    int left = kMostCompared;
+    sort(std::move(all), sorted, left);
 
-    for (int y = 0; y < out.h; y++)
-        for (int x = 0; x < out.w; x++) {
-            float sum[4] = {};
-            for (int k = 0; k < kFiner * kFiner; k++) {
-                const std::array<float, 4>& c = colour[(size_t)(y * kFiner + k / kFiner) * w + x * kFiner + k % kFiner];
-                for (int i = 0; i < 3; i++) sum[i] += c[i] * c[3];
-                sum[3] += c[3];
+    // a texture that repeats is cut where it begins again
+    for (Piece& from : sorted) {
+        std::vector<Piece> parts;
+        parts.push_back(std::move(from));
+        for (float Piece::At::*const along : {&Piece::At::s, &Piece::At::t}) {
+            constexpr float kOver = 1e-3f;
+            for (size_t i = 0; i < parts.size() && parts.size() < kMostCells; i++) {
+                float high = -1e9f;
+                for (const Piece::At& p : parts[i].at) high = std::max(high, p.*along);
+                const float low = std::ceil(high - kOver) - 1;
+                bool over = false;
+                for (const Piece::At& p : parts[i].at) over |= p.*along < low - kOver;
+                if (!over) continue;
+                auto [one, other] = cut(parts[i], [&](const Piece::At& p) { return p.*along - low; });
+                parts[i] = std::move(one);
+                parts.push_back(std::move(other));
             }
-            if (sum[3] <= 0) continue;
-            uint32_t v = (uint32_t)std::lround(sum[3] / (kFiner * kFiner) * 255) << 24;
-            for (int i = 0; i < 3; i++) v |= (uint32_t)std::lround(std::clamp(sum[i] / sum[3], 0.0f, 1.0f) * 255) << (8 * i);
-            out.pixels[(size_t)y * out.w + x] = v;
         }
-    return out;
+        for (const Piece& p : parts) {
+            const Cell& to = *(const Cell*)p.cell;
+            float s = 1e9f, t = 1e9f;
+            for (const Piece::At& a : p.at) s = std::min(s, a.s), t = std::min(t, a.t);
+            const auto place = [](float v, float least, int size, bool mirror, bool repeat) {
+                const float from = std::floor(least + 1e-3f);
+                if (!mirror && !repeat) return std::clamp(v, 0.0f, 1.0f) * (float)size;
+                v = std::clamp(v - from, 0.0f, 1.0f);
+                return (mirror && (int)from & 1 ? 1 - v : v) * (float)size;
+            };
+            const auto corner = [&](const Piece::At& a) {
+                uint32_t colour = 0;
+                for (size_t i = 0; i < 4; i++) colour |= (uint32_t)std::lround(a.c[i]) << (8 * i);
+                out.push_back({a.x, a.y, (float)to.x + place(a.s, s, to.w, p.wrap & 4, p.wrap & 1), (float)to.y + place(a.t, t, to.h, p.wrap & 8, p.wrap & 2), colour});
+            };
+            for (size_t k = 2; k < p.at.size(); k++) corner(p.at[0]), corner(p.at[k - 1]), corner(p.at[k]);
+        }
+    }
 }
 
 }  // namespace art

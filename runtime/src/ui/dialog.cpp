@@ -10,7 +10,7 @@ namespace ui {
 namespace {
 
 constexpr Color kInk = 0xFF2B2E24, kPlainInk = 0xFF2E3D47, kGreenEdge = 0xFF2F7A22;
-constexpr float kSp = 0.85f, kFrame = 52 / 1.5375f, kWidest = 760, kLeast = 420, kSide = 64, kAway = 8, kShare = 0.55f, kSpread = 1.1f;
+constexpr float kSp = 0.85f, kFrame = 52 / 1.5375f, kWidest = 760, kLeast = 420, kSide = 64, kAway = 8, kShare = 0.55f, kSpread = 1.1f, kGlide = 0.06f;
 constexpr float kUnderTitle = 14, kOverButtons = 18, kArtButton = 52, kLeastWide = 130, kBox = 468 / 1080.0f;
 constexpr float kToggle = 54, kToggleGap = 8, kToggleLeft = 18, kToggleRight = 14, kSwitch = 92, kSwitchTall = 38, kOff = 0.4f;
 
@@ -71,16 +71,16 @@ bool Dialog::flip(int target) {
 }
 
 void DialogView::open(const Dialog& q) {
-    wide_ = scroll_ = 0;
+    wide_ = scroll_ = to_ = 0;
     pressed = -1;
     focus = q.focus();
     at_.clear();
 }
 
 bool DialogView::scroll(float lines) {
-    const float was = scroll_;
-    scroll_ = std::clamp(scroll_ + lines * words_.line, 0.0f, most_);
-    return scroll_ != was;
+    const float was = to_;
+    to_ = std::clamp(to_ + lines * words_.line, 0.0f, most_);
+    return to_ != was;
 }
 
 void DialogView::measure(const std::string& text, Face face, float size, float spread) {
@@ -125,7 +125,7 @@ void DialogView::toggle(Canvas& c, const Dialog::Toggle& t, Rect to, bool focuse
     art_button(c, b, button, 15 * kSp * d_, d_, focused, down);
 }
 
-void DialogView::draw(Canvas& c, const Dialog& q, float d, Rect within) {
+void DialogView::draw(Canvas& c, const Dialog& q, float d, float seconds, Rect within) {
     d_ = d;
     const bool boxed = q.within && within.w > 0, bare = q.text.empty() && !q.art && q.toggles.empty();
     const float sp = d * kSp;
@@ -216,7 +216,9 @@ void DialogView::draw(Canvas& c, const Dialog& q, float d, Rect within) {
         shown = seen();
     }
     most_ = std::max(0.0f, body() - shown);
-    scroll_ = std::clamp(scroll_, 0.0f, most_);
+    to_ = std::clamp(to_, 0.0f, most_);
+    scroll_ = std::clamp(to_ - (to_ - scroll_) * std::exp(-std::max(0.0f, seconds - seconds_) / kGlide), 0.0f, most_);
+    seconds_ = seconds;
     const float height = fixed() + shown;
 
     const float x0 = boxed ? within.x : (c.width() - width) / 2;

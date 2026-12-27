@@ -12,6 +12,9 @@ public:
     explicit SdlPainter(SDL_Renderer* renderer) : renderer_(renderer) {}
     ~SdlPainter() override;
     void paint(const ui::Canvas& canvas) override;
+    // this picture stays over the next ones, `share` of it (0 to 1)
+    void keep(const ui::Canvas& canvas);
+    void cover(float share);
 
 private:
     struct Texture {
@@ -24,6 +27,8 @@ private:
     SDL_Renderer* renderer_;
     std::unordered_map<uint64_t, Texture> textures_;
     uint64_t frame_ = 0;
+    SDL_Texture* kept_ = nullptr;
+    float cover_ = 0;
 };
 
 }  // namespace desktop

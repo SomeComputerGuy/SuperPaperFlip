@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // The Pure Hearts as they are at the end of a chapter: the game's glass heart that turns, with little hearts inside.
 #pragma once
-#include <array>
 #include <memory>
 
 #include "picture.h"
 
 namespace art {
 
-constexpr int kPureHearts = 8;  // red, orange, yellow, green, light blue, blue, purple, white
+constexpr int kPureHearts = 8;
+constexpr uint32_t kHeartColours[kPureHearts] = {0xFF383CEF, 0xFF0086FF, 0xFF00E7FF, 0xFF30CB55, 0xFFFBAA00, 0xFFF16130, 0xFFFF5D96, 0xFFFFFFFF};  // as in a Picture
 
 constexpr float kHeartTurn = 90;  // frames, after which they look the same again
 
@@ -18,7 +18,11 @@ public:
     HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall);
     ~HeartArt();
     bool good() const { return parts_ != nullptr; }  // false: the files are others
-    std::array<Picture, kPureHearts> at(float frame) const;  // empty: the files are damaged
+    // A heart of any colour: `own` is drawn first, then `tint` times the colour is added to it. Empty: the files are damaged.
+    struct Pictures {
+        Picture own, tint;
+    };
+    Pictures at(float frame) const;
 
 private:
     struct Parts;

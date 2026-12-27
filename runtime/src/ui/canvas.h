@@ -45,6 +45,7 @@ struct Batch {
     ImagePtr image;
     Rect clip;
     std::vector<Vertex> vertices;
+    bool adds = false;  // its light is added to what is there
 };
 
 struct NinePatch {
@@ -64,7 +65,9 @@ public:
     void gradient(Rect to, Color top, Color bottom);
     void image(ImagePtr image, Rect to, Color tint = kWhite);
     void image(ImagePtr image, Rect from, Rect to, Color tint = kWhite);
-    void turned(ImagePtr image, float x, float y, float w, float h, float degrees, bool mirrored, Color tint = kWhite);
+    void turned(ImagePtr image, float x, float y, float w, float h, float degrees, Color tint = kWhite);
+    // triangles of which u and v go from 0 to 1 in the image
+    void mesh(ImagePtr image, const std::vector<Vertex>& corners, bool adds);
     void nine(const NinePatch& patch, Rect to, float scale, Color tint = kWhite);
     void round(Rect to, float radius, Color color);
     void polygon(const std::vector<std::pair<float, float>>& points, Color color);
@@ -72,7 +75,7 @@ public:
     void pop_clip();
 
 private:
-    std::vector<Vertex>& batch(const ImagePtr& image, const Rect& clip);
+    std::vector<Vertex>& batch(const ImagePtr& image, const Rect& clip, bool adds = false);
     void quad(const ImagePtr& image, Rect uv, Rect to, Color top, Color bottom);
 
     float width_ = 0, height_ = 0;

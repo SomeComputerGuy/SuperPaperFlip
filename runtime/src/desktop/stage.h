@@ -33,19 +33,20 @@ public:
         std::shared_ptr<disc::Partition> disc;  // its music is played meanwhile
     };
     Work work(ui::SetupPage page, const Job& job);
-    bool wait(const ui::SetupPage& page) { return frame(page, 50) != kClosed; }  // a little; what is pressed meanwhile does nothing
+    bool wait(const ui::SetupPage& page) { return frame(page) != kClosed; }  // a little; what is pressed meanwhile does nothing
     bool pass(const SDL_Event& e);
     void show(const ui::SetupPage& page);
     void use(std::shared_ptr<disc::Partition> disc);  // from now on the pages show the pictures of this game
     windows::Options place(windows::Options options) const;
 
 private:
-    int frame(const ui::SetupPage& page, int wait);
+    int frame(const ui::SetupPage& page);
     int event(const SDL_Event& e);
     void tell_info();
     void toggle_fullscreen();
     void tell(ui::Dialog dialog);
     void draw();
+    void take_scene();
     void turn_to(const ui::SetupPage& page);
     float seconds() const { return (float)(SDL_GetTicks() - started_) / 1000; }
 
@@ -59,8 +60,10 @@ private:
     std::optional<ui::Dialog> dialog_;
     std::string shown_;
     std::shared_ptr<disc::Partition> disc_;
+    std::unique_ptr<art::Scene> coming_;  // until it is ready
+    Uint64 fades_ = 0;  // since when the page before does
     const Uint64 started_ = SDL_GetTicks();
-    bool visible_ = false, axis_ = false, told_ = false;
+    bool visible_ = false, axis_ = false, told_ = false, vsync_ = false;
 };
 
 void use_texts();

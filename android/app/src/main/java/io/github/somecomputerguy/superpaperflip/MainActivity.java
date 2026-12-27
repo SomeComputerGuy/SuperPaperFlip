@@ -14,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Insets;
+import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.StateListDrawable;
@@ -109,7 +110,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         second = new SecondScreen(this);
         if (playing) play();
-        else checkAndStart();
+        else {
+            checkAndStart();
+            if (prefs.contains(GAME)) PageMotion.await(getWindow().getDecorView());
+        }
     }
 
     private void load() {
@@ -392,7 +396,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- the pages: our banner, below its title a card with text, a progress bar and buttons
 
     private View screenRoot;
-    private PageMotion.Sheets screenSheets;
+    private PageMotion.Stage screenStage;
     private Rect bannerDialogBox;
 
     private View bannerScreen(LinearLayout content, LinearLayout footer) {
@@ -404,9 +408,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         banner.setImageResource(R.drawable.setup_background);
         banner.setScaleType(ImageView.ScaleType.MATRIX);
         root.addView(banner, new FrameLayout.LayoutParams(-1, -1));
-        PageMotion.Sheets sheets = new PageMotion.Sheets(this, banner);
-        screenSheets = sheets;
-        root.addView(sheets, new FrameLayout.LayoutParams(-1, -1));
+        PageMotion.Stage stage = new PageMotion.Stage(this, banner);
+        screenStage = stage;
+        root.addView(stage, new FrameLayout.LayoutParams(-1, -1));
+        stage.bar = footer == null ? null : (ArtProgressBar) footer.getChildAt(0);
         List<TextView> buttons = new ArrayList<>();
         for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, (TextView) content.getChildAt(i));
         for (View b : buttons) content.removeView(b);
@@ -418,7 +423,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         GameUi.themeScroll(sv);
         sv.addView(content, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout card = new LinearLayout(this) {
-            @Override protected int getSuggestedMinimumHeight() { return 0; }
+            @Override protected int getSuggestedMinimumHeight() { return stage.leastCard(); }
         };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(GameUi.Plate.box(this));
@@ -439,19 +444,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 sv.setFocusable(content.getHeight() > sv.getHeight());  // else the remote gets stuck on it
             }
         };
-        sheets.slot = slot;
-        sheets.card = card;
+        stage.slot = slot;
+        stage.card = card;
         root.addView(slot, new FrameLayout.LayoutParams(0, 0));
         PageMotion.Mark mark = new PageMotion.Mark(this);
         mark.setElevation(1);  // above the corner buttons, which come later
         root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
+        stage.mark = mark;
         if (oneRow) card.setMinimumWidth((int) (360 * d));
         slot.addView(card, new FrameLayout.LayoutParams(oneRow ? -2 : -1, -2, oneRow ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int w = r - l, h = b - t;
             if (w == or - ol && h == ob - ot) return;
             float[] p = BannerFit.place(w, h, 0, 0, w, h);
-            sheets.place(p);
+            Matrix fit = new Matrix();
+            fit.setScale(p[0] * BannerFit.IMAGE_W / banner.getDrawable().getIntrinsicWidth(), p[0] * BannerFit.IMAGE_H / banner.getDrawable().getIntrinsicHeight());
+            fit.postTranslate(p[1], p[2]);
+            banner.setImageMatrix(fit);
             float[] box = BannerFit.box(p, w, h, 12 * d);
             FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) slot.getLayoutParams();
             slp.width = (int) Math.min(box[2] - box[0], 560 * d);
@@ -575,7 +584,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return in;
         });
         ((FrameLayout) screen).addView(b, lp);
-        screenSheets.corners[left ? 0 : 1] = b;
+        screenStage.buttons[left ? 0 : 1] = b;
     }
 
     private GameUi.Speaker musicButton;
@@ -697,7 +706,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             public void run() {
                 if (!compile || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
                 int done = PrepareService.Job.done();
-                bar.setProgress(done, true);
+                bar.setProgress(done);
                 detail.setText(WorkService.detail(MainActivity.this, done, WorkService.Work.elapsedSeconds()));
                 if (WorkService.Work.stopping() && workCancel.isEnabled()) showStopping();
                 musicShown();

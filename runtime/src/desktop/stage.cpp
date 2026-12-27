@@ -18,6 +18,7 @@ namespace desktop {
 namespace {
 
 constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3;
+constexpr float kFade = 400;
 constexpr ui::Color kDim = 0x99203448;
 }  // namespace
 
@@ -40,6 +41,7 @@ bool Stage::open(const windows::Options& o) {
     }
     if (o.x != SDL_WINDOWPOS_CENTERED) SDL_SetWindowPosition(window_, o.x, o.y);
     if (o.fullscreen) SDL_SetWindowFullscreen(window_, true);
+    vsync_ = SDL_SetRenderVSync(renderer_, 1);
     painter_ = std::make_unique<SdlPainter>(renderer_);
     return true;
 }
@@ -51,10 +53,19 @@ void Stage::toggle_fullscreen() {
 }
 
 void Stage::use(std::shared_ptr<disc::Partition> disc) {
-    view_.set_scene(std::make_unique<art::Scene>(std::make_shared<art::Studio>(std::move(disc), config::cache_dir + "/pages")));
+    view_.set_scene(nullptr);
+    coming_ = std::make_unique<art::Scene>(std::make_shared<art::Studio>(std::move(disc), config::cache_dir + "/pages"));
+}
+
+void Stage::take_scene() {
+    view_.set_scene(std::move(coming_));
+    if (!visible_ || canvas_.width() <= 0) return;
+    painter_->keep(canvas_);
+    fades_ = SDL_GetTicks();
 }
 
 void Stage::close() {
+    coming_ = nullptr;
     view_.set_scene(nullptr);
     painter_.reset();
     if (renderer_) SDL_DestroyRenderer(renderer_);
@@ -74,11 +85,17 @@ void Stage::draw() {
         page_.music = menu_audio::setup_music_on() ? ui::SetupPage::On : ui::SetupPage::Off;
         if (menu_audio::setup_music_on()) menu_audio::setup_music(disc_);
     }
+    if (coming_ && coming_->ready()) take_scene();
     canvas_.begin((float)w, (float)h);
     view_.draw(canvas_, page_, seconds());
     if (dialog_) {
         canvas_.fill({0, 0, (float)w, (float)h}, kDim);
-        over_.draw(canvas_, *dialog_, std::min((float)w / 832, (float)h / 468), view_.dialog_box());
+        over_.draw(canvas_, *dialog_, std::min((float)w / 832, (float)h / 468), seconds(), view_.dialog_box());
+    }
+    if (fades_) {
+        const float left = 1 - (float)(SDL_GetTicks() - fades_) / kFade;
+        painter_->cover(std::max(0.0f, left));
+        if (left <= 0) fades_ = 0;
     }
     painter_->paint(canvas_);
     if (visible_) return;
@@ -203,7 +220,7 @@ void Stage::tell_info() {
     tell(std::move(d));
 }
 
-int Stage::frame(const ui::SetupPage& page, int wait) {
+int Stage::frame(const ui::SetupPage& page) {
     turn_to(page);
     int result = kNothing;
     SDL_Event e;
@@ -226,14 +243,15 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
     }
     draw();
     if (result != kNothing) return result;
-    if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) SDL_WaitEventTimeout(nullptr, wait);
-    else SDL_Delay(100);
+    if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) {
+        if (!vsync_) SDL_WaitEventTimeout(nullptr, kFrame);  // else the screen has kept the time
+    } else SDL_Delay(100);
     return kNothing;
 }
 
 int Stage::ask(const ui::SetupPage& page) {
     for (;;)
-        if (const int result = frame(page, kFrame); result != kNothing) return result;
+        if (const int result = frame(page); result != kNothing) return result;
 }
 
 int Stage::ask(ui::Dialog dialog) {
@@ -242,7 +260,7 @@ int Stage::ask(ui::Dialog dialog) {
     dialog_ = std::move(dialog);
     told_ = false;
     int result = kNothing;
-    while (result == kNothing) result = frame(page_, kFrame);
+    while (result == kNothing) result = frame(page_);
     dialog_.reset();
     return result;
 }
@@ -264,7 +282,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         page.done = job.progress();
         page.detail = ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         const bool asking = dialog_ && !told_;
-        const int pressed = frame(page, kFrame);
+        const int pressed = frame(page);
         if (result != Work::Done || pressed == kNothing) continue;
         if (asking) dialog_.reset();
         if (pressed == kClosed || (asking && pressed == 1)) {
