@@ -32,6 +32,7 @@ struct NewTexture {
     uint16_t width, height;
     uint32_t levels;
     TextureName name;
+    bool letters;  // a sheet of the game's font
 };
 
 // The palettes in the chip's texture memory.

@@ -136,6 +136,14 @@ void TextureCache::forget_twin(uint32_t number) {
     std::erase_if(twins_, [&](const Twin& t) { return t.number == number; });
 }
 
+// The game loads its font files (BFN) whole and uses the picture in them, so the head of the file's part is in front of it.
+static bool font_sheet(const Memory& memory, uint32_t address, TextureFormat format, uint32_t width, uint32_t height) {
+    constexpr uint32_t kHead = 32;
+    if (format != TextureFormat::I4 || address < kHead) return false;
+    const uint8_t* head = memory.at(address - kHead, kHead);
+    return head && !std::memcmp(head, "GLY1", 4) && uint32_t(head[26] << 8 | head[27]) == width && uint32_t(head[28] << 8 | head[29]) == height;
+}
+
 uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTexture>& fresh, std::vector<uint32_t>& texels, std::vector<uint32_t>& gone, std::string& why) {
     const uint32_t image = r.texture(slot, 2), address = bits(r.texture(slot, 5), 0, 24) << 5;
     const uint32_t width = bits(image, 0, 10) + 1, height = bits(image, 10, 10) + 1, number_of_format = bits(image, 20, 4);
@@ -223,7 +231,7 @@ uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTe
         name.palette = hash64(palette + 2 * low, 2 * (high + 1 - low));
     }
     const size_t at = texels.size();
-    fresh.push_back({e.number, uint32_t(at), uint16_t(width), uint16_t(height), levels, name});
+    fresh.push_back({e.number, uint32_t(at), uint16_t(width), uint16_t(height), levels, name, !preloaded && levels == 1 && font_sheet(watch_.memory(), address, format, width, height)});
     texels.resize(at + count);
     uint32_t* out = texels.data() + at;
     for (uint32_t l = 0; l < levels; ++l) {

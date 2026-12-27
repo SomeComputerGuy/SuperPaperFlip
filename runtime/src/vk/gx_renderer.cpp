@@ -3,11 +3,13 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
 
 #include "gx/same_layers.h"
+#include "letters.h"
 #include "runtime.h"
 #include "vk_window.h"
 
@@ -298,6 +300,10 @@ GxRenderer::~GxRenderer() {
         if (t.bytes) vmaDestroyBuffer(R.vma, t.bytes, t.bytes_memory);
         drop(t.image);
     }
+    for (auto& [hash, l] : letters_) {
+        vkDestroyImageView(R.device, l.view, nullptr);
+        drop(l.image);
+    }
     drop(color_);
     drop(depth_);
     drop(picture_);
@@ -418,7 +424,38 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         vkCmdCopyBufferToImage(command_buffer(), u.buf, to.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, t.levels, regions.data());
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
+        if (t.letters) {
+            to.letters = &letters_[t.name.texture];
+            if (!to.letters->width) {
+                to.letters->width = 2u * t.width, to.letters->height = 2u * t.height;
+                std::vector<uint8_t> small(size_t(t.width) * t.height);
+                for (size_t i = 0; i < small.size(); ++i) small[i] = uint8_t(f.texels[t.first_texel + i]);
+                to.letters->made = std::async(std::launch::async, [small = std::move(small), w = int(t.width), h = int(t.height)] {
+                    std::vector<uint8_t> large(4 * small.size());
+                    letters::enlarge(small.data(), w, h, large.data());
+                    return large;
+                });
+            }
+        }
         if (t.levels == 1) to.cells = gx::EmptyCells::of(&f.texels[t.first_texel], t.width, t.height);
+    }
+}
+
+void GxRenderer::take_letters() {
+    for (auto& [hash, l] : letters_) {
+        if (!l.made.valid() || l.made.wait_for(std::chrono::seconds(0)) != std::future_status::ready) continue;
+        const std::vector<uint8_t> large = l.made.get();
+        const Upload u = upload(large.data(), large.size());
+        make_image(l.image, VK_FORMAT_R8_UNORM, l.width, l.height, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+        prepare(l.image, Use::COPY_DST);
+        VkBufferImageCopy region{};
+        region.bufferOffset = u.offset;
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {l.width, l.height, 1};
+        vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+        constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
+        l.view = make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
     }
 }
 
@@ -443,7 +480,7 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
     VkDescriptorImageInfo images[8];
     for (int i = 0; i < 8; ++i) {
         const bool used = s.used >> i & 1;
-        images[i] = {sampler(s.slot[i].mode0), used ? textures_[s.slot[i].texture].view : white_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        images[i] = {sampler(s.slot[i].mode0), used ? seen(textures_[s.slot[i].texture]) : white_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     }
     const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
@@ -939,6 +976,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
     cached_ = &cached;
     take_vertices(f, cached);
     take_textures(f);
+    take_letters();
     prepare_copies(f);
 
     // what a copy clears: only what draws may change, and alpha only if the memory has it
