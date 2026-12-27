@@ -108,10 +108,10 @@ private:
     void drop_textures(const gx::Frame& frame);
     void take_sharp();
     bool take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to);  // false: there is none
-    // the larger picture that a draw sees with this filter, if there is one
-    const Sharp* sharp_of(const Texture& t, uint32_t mode0) const {
+    // the larger picture that draws see, if there is one, also where the game doesn't smooth its own (the page of the save files)
+    const Sharp* sharp_of(const Texture& t) const {
         const Sharp* s = t.sharp;
-        return s && s->view && mode0 >> 4 & 1 && (options_.redrawn || s->format == VK_FORMAT_R8_UNORM) ? s : nullptr;
+        return s && s->view && (options_.redrawn || s->format == VK_FORMAT_R8_UNORM) ? s : nullptr;
     }
     uint32_t sharp_steps(const gx::TextureSet& textures, uint32_t slot) const;
     void resize(const Options& options);

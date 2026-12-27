@@ -515,7 +515,7 @@ void GxRenderer::take_sharp() {
 
 uint32_t GxRenderer::sharp_steps(const gx::TextureSet& s, uint32_t slot) const {
     if (!(s.used >> slot & 1)) return 0;
-    const Sharp* l = sharp_of(textures_[s.slot[slot].texture], s.slot[slot].mode0);
+    const Sharp* l = sharp_of(textures_[s.slot[slot].texture]);
     return l ? l->steps : 0;
 }
 
@@ -542,8 +542,9 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
     for (int i = 0; i < 8; ++i) {
         const bool used = s.used >> i & 1;
         const Texture& t = used ? textures_[s.slot[i].texture] : white_;
-        const Sharp* l = sharp_of(t, s.slot[i].mode0);
-        images[i] = {sampler(s.slot[i].mode0), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        const Sharp* l = sharp_of(t);
+        constexpr uint32_t kSmooth = 1 << 4 | 1 << 7;  // larger and smaller
+        images[i] = {sampler(s.slot[i].mode0 | (l ? kSmooth : 0)), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     }
     const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
