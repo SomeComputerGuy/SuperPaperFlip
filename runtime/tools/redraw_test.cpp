@@ -129,7 +129,7 @@ void list(const std::string& path) {
 class Disc : public disc::Partition {
 public:
     static constexpr int kFiles = 5, kSmaller = 2;  // the last picture has so many smaller levels
-    int readable = kFiles, damaged = -1;
+    int readable = kFiles, damaged = kFiles;  // from that one on, but not the last one
     Disc() {
         for (int n = 0; n < kFiles; n++) parts_[uint64_t(n) << 20] = {"f_" + std::to_string(n) + ".tpl", uint32_t(contents(n).size())};
     }
@@ -158,7 +158,8 @@ protected:
     bool read_part(uint64_t start, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
         const std::vector<uint8_t> f = contents(int(start >> 20));
         std::copy_n(f.begin() + from, size, to);
-        return int(start >> 20) != damaged && readable-- > 0;
+        const int n = int(start >> 20);
+        return (n < damaged || n == kFiles - 1) && readable-- > 0;
     }
 };
 
@@ -222,22 +223,34 @@ void faults(const std::string& path) {
     const auto never = [] { return false; };
     Pictures::remove(path);
     Disc disc;
-    disc.damaged = 2, disc.readable = 1000;
-    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "a damaged file is told");
-    check(make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "the second time it is left out");
-    check(Pictures::open(path)->count() == 2 * (Disc::kFiles - 1), "the others are there");
+    disc.damaged = 1, disc.readable = 1000;
+    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "damaged files are told");
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "the second time they are left out");
+    check(Pictures::open(path)->count() == 2 * 2, "the others are there");
     Pictures::remove(path);
-    disc.damaged = -1;
-    for (int n = 0; n < 3; n++) {
+    disc.damaged = Disc::kFiles;
+    for (int n = 0; n < 5; n++) {
         check(!done(path, "A"), "it may have been something else");
+        try_again(path);
         const auto p = Pictures::make(path, std::nullopt);
-        check(p->ended_by(chip) == n, "each end is counted");
-        p->trying(chip);
+        check(p->ended_by(chip) == n && p->deaths(7) == n, "each end is counted, whatever the player wants");
+        p->trying(chip), p->begin(7);
     }
     check(!make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "a driver that ends the app is given up");
     try_again(path);
     check(!done(path, "A") && make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "unless the player wants it tried again");
     check(!Pictures::open(path)->ended_by(chip), "a whole run leaves no note");
+    Pictures::remove(path);
+    {
+        const auto p = Pictures::make(path, std::nullopt);
+        for (const int n : {0, 1}) {
+            std::vector<uint8_t> f;
+            art::Picture picture;
+            check(disc.file("f_" + std::to_string(n) + ".tpl", f) && art::picture(art::Bytes(f), 0, picture), "the made-up file is right");
+            for (int times = 0; times < 2; times++) p->trying(chip), p->begin(picture.texture);
+        }
+    }
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && Pictures::open(path)->count() == 2 * Disc::kFiles - 2, "two pictures that the app died of are left out, no others");
 }
 
 // `specks` of 2 x 2 texels in another colour: no simple shape, however many

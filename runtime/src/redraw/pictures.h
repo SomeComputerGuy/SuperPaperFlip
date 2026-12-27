@@ -65,7 +65,7 @@ public:
     bool trying(const std::string& with);
     void tried(const std::string& with);
     int ended_by(const std::string& with) const;
-    bool try_again();  // forgets all failures and deaths
+    bool try_again();  // forgets all failures, but not what the app died of
 
 private:
     enum class Record : uint32_t;

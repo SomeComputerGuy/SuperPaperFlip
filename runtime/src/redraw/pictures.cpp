@@ -133,7 +133,7 @@ void Pictures::note(Record kind, uint64_t name) {
         case Record::Picture: begun_.erase(name); break;
         case Record::Finished: finished_.insert(name); break;
         case Record::Unable: unable_[name]++; break;
-        case Record::Again: unable_.clear(), begun_.clear(); break;
+        case Record::Again: unable_.clear(); break;
     }
 }
 
