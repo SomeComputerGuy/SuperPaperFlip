@@ -1,10 +1,15 @@
 // redraw_pictures FILE OUT: the redrawn pictures of one of the game's files (a/*-, map/*.bin or a TPL file) into OUT, with the time it
 // takes; if FILE is a folder with an unpacked disc, those of the whole game
+// redraw_pictures --changed RULES BEFORE AFTER [BEFORE AFTER ...]: writes changed.inc to the standard output, with the pictures that
+// differ between two such files under the number RULES
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 
+#include "../src/redraw/changed.h"
 #include "../src/redraw/make_pictures.h"
+#include "../src/redraw/pictures.h"
 #include "../src/runtime.h"
 #include "recomp_table.h"
 
@@ -29,9 +34,30 @@ private:
     FILE* f_;
 };
 
+int write_changed(uint32_t rules, int n, char** files) {
+    std::map<uint64_t, uint32_t> all;
+    for (const redraw::Changed& c : redraw::kChanged)
+        if (c.texture) all[c.texture] = c.rules;
+    for (; n > 1; n -= 2, files += 2) {
+        const auto before = redraw::Pictures::open(files[0]), after = redraw::Pictures::open(files[1]);
+        if (!before || !after || before->packing() != after->packing()) return fprintf(stderr, "can't compare %s with %s\n", files[0], files[1]), 1;
+        size_t changed = 0, more = 0, gone = 0;
+        for (const uint64_t texture : before->textures()) gone += !after->find(texture);
+        for (const uint64_t texture : after->textures()) {
+            const redraw::Pictures::Entry *was = before->find(texture), *is = after->find(texture);
+            if (!was) more++;
+            else if (before->read(*was) != after->read(*is)) all[texture] = rules, changed++;
+        }
+        fprintf(stderr, "%s: %zu of %zu changed, %zu more, %zu not there any more\n", files[1], changed, after->count(), more, gone);
+    }
+    for (const auto& [texture, number] : all) printf("    {0x%016llX, %u},\n", (unsigned long long)texture, number);
+    return 0;
+}
+
 }  // namespace
 
 int main(int n, char** v) {
+    if (n > 4 && n % 2 && std::string(v[1]) == "--changed") return write_changed(uint32_t(atoi(v[2])), n - 3, v + 3);
     std::unique_ptr<disc::Partition> disc;
     std::string why = "redraw_pictures FILE OUT";
     if (n > 2 && std::filesystem::is_directory(v[1])) disc = disc::open_folder(v[1], why);

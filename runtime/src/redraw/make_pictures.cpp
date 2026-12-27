@@ -9,6 +9,7 @@
 #include "../art/picture.h"
 #include "../recomp/wii_program.h"
 #include "../runtime.h"
+#include "changed.h"
 #include "emblems.h"
 #include "enlarge.h"
 #include "heads.h"
@@ -290,8 +291,9 @@ private:
 
 }  // namespace
 
-// What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays.
-static std::string all_of(const std::string& version) { return version + ", 3"; }
+// What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays. The same with
+// the rules, by which some are drawn again.
+static std::string all_of(const std::string& version) { return version + ", 3, " + std::to_string(kRules); }
 
 static std::string damaged(const std::vector<std::string>& files, const std::string& version) {
     shasum::Sha256 sum;
@@ -384,7 +386,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 if (!stopped()) levels = finish(j, packing);
                 if (!levels.empty() && !storage_has(path, limits.reserve)) full = true;
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
-                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()))) {
+                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()), kRules)) {
                     pictures->give_back(j.texture);
                     fail("can't write their file");
                 } else if (!j.ready() && !added.exchange(true)) pictures->tried(starts[0].first);
@@ -427,7 +429,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 const auto [known, first] = seen.try_emplace(p.texture, p.smaller.size());
                 if (!first && known->second >= p.smaller.size()) continue;
                 known->second = p.smaller.size();
-                if (const Pictures::Entry* e = pictures->find(p.texture); e && e->smaller >= p.smaller.size()) continue;
+                if (const Pictures::Entry* e = pictures->find(p.texture); e && e->smaller >= p.smaller.size() && e->rules >= changed_by(p.texture)) continue;
                 const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
                 const Painting* const painting = painting_of(p.texture, p.w, p.h);
                 if (soft && !painting && !has_edges(p)) continue;

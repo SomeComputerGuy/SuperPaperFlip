@@ -21,7 +21,7 @@
 
 namespace redraw {
 
-constexpr uint32_t kVersion = 8;  // another one when they are drawn in another way
+constexpr uint32_t kVersion = 7;  // of the file. When pictures are drawn in another way, only those are drawn again: see changed.h
 constexpr uint32_t kLevels = 3;  // of each drawing; the last one is as large as the original. Smaller ones that the disc has follow as they are
 
 // The file: a head, then one record after the other, a picture or a note about the work. It only grows, so what was made before the
@@ -34,6 +34,7 @@ public:
         uint32_t size;  // there
         uint32_t w, h;  // of the original
         uint32_t smaller;  // so many levels after the first kLevels
+        uint32_t rules;  // it was drawn by those, see changed.h
     };
     ~Pictures();
     // To read them; null: there is no file, or another version of the app made it.
@@ -49,9 +50,10 @@ public:
     // by gx::TextureName::texture; null: there is none
     const Entry* find(uint64_t texture) const;
     size_t count() const { return entries_.size(); }
+    std::vector<uint64_t> textures() const;
     std::vector<uint8_t> read(const Entry& e) const;  // empty: that fails
 
-    bool add(uint64_t texture, uint32_t w, uint32_t h, const std::vector<uint8_t>& levels, uint32_t smaller = 0);
+    bool add(uint64_t texture, uint32_t w, uint32_t h, const std::vector<uint8_t>& levels, uint32_t smaller = 0, uint32_t rules = 0);
     // A picture is begun before it is drawn. If it is neither added nor given back, the app died meanwhile, maybe of it.
     bool begin(uint64_t texture);
     bool give_back(uint64_t texture);
@@ -74,7 +76,7 @@ private:
     bool take_over(uint64_t size);
     void take_list(uint64_t size);
     void write_list();
-    bool write(Record kind, uint64_t name, uint32_t w = 0, uint32_t h = 0, const std::vector<uint8_t>& stored = {}, uint32_t smaller = 0);
+    bool write(Record kind, uint64_t name, uint32_t w = 0, uint32_t h = 0, const std::vector<uint8_t>& stored = {}, uint32_t smaller = 0, uint32_t rules = 0);
     void note(Record kind, uint64_t name);
     mutable std::mutex mutex_;
     FILE* file_ = nullptr;

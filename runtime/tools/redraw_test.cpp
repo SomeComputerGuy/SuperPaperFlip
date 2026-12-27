@@ -10,6 +10,7 @@
 
 #include "../src/art/picture.h"
 #include "../src/redraw/buttons.h"
+#include "../src/redraw/changed.h"
 #include "../src/redraw/enlarge.h"
 #include "../src/redraw/heads.h"
 #include "../src/redraw/make_pictures.h"
@@ -139,6 +140,27 @@ void list(const std::string& path) {
     std::filesystem::remove(old);
     check(same(1), "the list of another file is left aside");
     Pictures::remove(path);
+}
+
+// by which rules a picture was drawn, from the file and from its list; the later drawing counts
+void rules(const std::string& path) {
+    const std::vector<uint8_t> levels(packed_bytes(4 * kTimes, 4 * kTimes, kLevels), 7), later(levels.size(), 9);
+    auto right = [&] {
+        const auto p = Pictures::open(path);
+        const Pictures::Entry *one = p->find(1), *two = p->find(2);
+        return p->count() == 2 && one && two && one->rules == 0 && two->rules == 3 && two->h == 4 && p->read(*one) == levels && p->read(*two) == later;
+    };
+    Pictures::remove(path);
+    {
+        const auto p = Pictures::make(path, Packing::BC7);
+        p->add(1, 4, 4, levels), p->add(2, 4, 4, levels), p->add(2, 4, 4, later, 0, 3);
+    }
+    check(std::filesystem::exists(path + ".list") && right(), "the list knows the rules");
+    std::filesystem::remove(path + ".list");
+    check(right(), "and so does the file");
+    Pictures::remove(path);
+    const Changed& c = kChanged[std::size(kChanged) / 2];
+    check(kRules && c.rules && changed_by(c.texture) == c.rules && !changed_by(c.texture + 1), "a picture that changed is found");
 }
 
 // a disc with files of two pictures each; `readable`: so many of them can be read
@@ -496,6 +518,7 @@ int main(int n, char** v) {
     outdated(path);
     notes(path);
     list(path);
+    rules(path);
     work(path);
     faults(path);
     for (const auto& [size, count] : {std::pair{64, 30}, {160, 38}, {160, 700}, {600, 700}, {600, 20000}}) specks(size, count);
