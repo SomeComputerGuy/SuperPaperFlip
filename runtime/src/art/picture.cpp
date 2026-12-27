@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 
 #include "../gx/hash.h"
@@ -110,10 +111,19 @@ bool picture(const Bytes& tpl, uint32_t index, Picture& out) {
     out.h = (int)h;
     out.repeat_s = s == 1;
     out.repeat_t = t == 1;
-    out.levels = tpl.u8(image + 34);
     out.pixels.assign((size_t)w * h, 0);
     out.texture = gx::hash64(data, gx::texture_level_bytes(format, w, h));
     gx::decode_texture(format, w, h, data, colours.data(), (gx::PaletteFormat)kind, out.pixels.data());
+    // the smaller levels follow in the file
+    out.smaller.clear();
+    const uint32_t most = std::min<uint32_t>(tpl.u8(image + 34), (uint32_t)std::bit_width(std::max(w, h)) - 1);
+    uint64_t at = (uint64_t)tpl.u32(image + 8) + gx::texture_level_bytes(format, w, h);
+    for (uint32_t l = 1; l <= most; l++) {
+        const uint32_t lw = std::max(w >> l, 1u), lh = std::max(h >> l, 1u), size = gx::texture_level_bytes(format, lw, lh);
+        if (!tpl.has(at, size)) break;
+        gx::decode_texture(format, lw, lh, tpl.range(at, size), colours.data(), (gx::PaletteFormat)kind, out.smaller.emplace_back((size_t)lw * lh).data());
+        at += size;
+    }
     return !tpl.bad();
 }
 

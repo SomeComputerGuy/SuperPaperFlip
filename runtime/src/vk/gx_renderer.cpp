@@ -434,7 +434,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
         const bool shape = t.levels == 1 && shapes::known(t.name.texture);
-        if (!shape && !t.letters && t.levels == 1 && take_drawing(t, &f.texels[t.first_texel], to)) continue;
+        if (!shape && !t.letters && take_drawing(t, &f.texels[t.first_texel], to)) continue;
         if (t.letters || shape) {
             to.sharp = &sharp_[t.name.texture];
             if (Sharp& l = *to.sharp; !l.width) {
@@ -458,18 +458,19 @@ void GxRenderer::take_textures(const gx::Frame& f) {
 
 bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to) {
     const redraw::Pictures::Entry* e = pictures_ ? pictures_->find(t.name.texture) : nullptr;
-    if (!e || e->w != t.width || e->h != t.height) return false;
+    if (!e || e->w != t.width || e->h != t.height || e->smaller + 1 < t.levels) return false;
     Sharp& l = sharp_[t.name.texture];
     if (!l.width) {
         l.drawing = true;
         l.steps = redraw::kLevels - 1;
+        l.smaller = e->smaller;
         l.width = e->w * redraw::kTimes, l.height = e->h * redraw::kTimes;
         l.format = pictures_->packing() == redraw::Packing::BC7 ? VK_FORMAT_BC7_UNORM_BLOCK : VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
         l.made = reader_->read(*e);
     }
     l.users++;
     to.sharp = &l;
-    to.cells = gx::EmptyCells::of(texels, t.width, t.height, true);  // its edge is a curve between the texels
+    if (t.levels == 1) to.cells = gx::EmptyCells::of(texels, t.width, t.height, true);  // its edge is a curve between the texels
     return true;
 }
 
@@ -494,15 +495,16 @@ void GxRenderer::take_sharp() {
         taken += all.size();
         const bool blocks = l.drawing;
         const Upload u = upload(all.data(), all.size(), 16);  // a block
-        make_image(l.image, l.format, l.width, l.height, l.steps + 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+        make_image(l.image, l.format, l.width, l.height, l.steps + 1 + l.smaller, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         prepare(l.image, Use::COPY_DST);
-        std::vector<VkBufferImageCopy> regions(l.steps + 1);
+        std::vector<VkBufferImageCopy> regions(l.steps + 1 + l.smaller);
         VkDeviceSize at = u.offset;
-        for (uint32_t n = 0; n <= l.steps; ++n) {
+        for (uint32_t n = 0; n < regions.size(); ++n) {
+            const uint32_t w = std::max(l.width >> n, 1u), h = std::max(l.height >> n, 1u);
             regions[n].bufferOffset = at;
             regions[n].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, n, 0, 1};
-            regions[n].imageExtent = {l.width >> n, l.height >> n, 1};
-            at += blocks ? VkDeviceSize(redraw::blocks(l.width >> n, l.height >> n)) * 16 : VkDeviceSize(l.width >> n) * (l.height >> n) * (l.format == kColor ? 4 : 1);
+            regions[n].imageExtent = {w, h, 1};
+            at += blocks ? VkDeviceSize(redraw::blocks(w, h)) * 16 : VkDeviceSize(w) * h * (l.format == kColor ? 4 : 1);
         }
         vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(regions.size()), regions.data());
         prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);

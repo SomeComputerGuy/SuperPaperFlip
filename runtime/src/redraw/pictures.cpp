@@ -19,7 +19,8 @@ struct FileHead {
 };
 struct RecordHead {
     uint64_t name;  // the texture's, or that of what a note is about
-    uint32_t w, h, size, kind;
+    uint16_t w, smaller;
+    uint32_t h, size, kind;
 };
 
 static_assert(sizeof(FileHead) == 16 && sizeof(RecordHead) == 24);
@@ -73,10 +74,10 @@ bool Pictures::take_over(uint64_t size) {
     for (RecordHead r; end_ + sizeof r <= size;) {
         if (fseeko(file_, (long long)end_, SEEK_SET) || fread(&r, sizeof r, 1, file_) != 1) break;
         const auto kind = Record(r.kind);
-        if (kind < Record::Picture || kind > Record::Unable || r.w > 4096 || r.h > 4096) break;
+        if (kind < Record::Picture || kind > Record::Unable || r.w > 4096 || r.h > 4096 || r.smaller > 16) break;
         const uint64_t next = end_ + sizeof r + r.size;
         if (next > size) break;  // the app was closed while it was written
-        if (kind == Record::Picture) entries_[r.name] = {end_ + sizeof r, r.size, r.w, r.h};
+        if (kind == Record::Picture) entries_[r.name] = {end_ + sizeof r, r.size, r.w, r.h, r.smaller};
         note(kind, r.name);
         last_ = end_, end_ = next, unlisted_++;
     }
@@ -98,7 +99,7 @@ void Pictures::take_list(uint64_t size) {
         fseeko(file_, (long long)head.last.at, SEEK_SET) || fread(&last, sizeof last, 1, file_) != 1 || memcmp(&last, &head.last.record, sizeof last))
         return;
     for (const ListLine& l : lines) {
-        if (Record(l.record.kind) == Record::Picture) entries_[l.record.name] = {l.at, l.record.size, l.record.w, l.record.h};
+        if (Record(l.record.kind) == Record::Picture) entries_[l.record.name] = {l.at, l.record.size, l.record.w, l.record.h, l.record.smaller};
         note(Record(l.record.kind), l.record.name);
     }
     end_ = head.end, last_ = head.last.at;
@@ -108,10 +109,10 @@ void Pictures::write_list() {
     ListHead head{{kMagic, kVersion, packing_, 0}, end_, {{}, last_}};
     if (!last_ || fseeko(file_, (long long)last_, SEEK_SET) || fread(&head.last.record, sizeof(RecordHead), 1, file_) != 1) return;
     std::vector<ListLine> lines;
-    for (const auto& [name, e] : entries_) lines.push_back({{name, e.w, e.h, e.size, uint32_t(Record::Picture)}, e.at});
+    for (const auto& [name, e] : entries_) lines.push_back({{name, uint16_t(e.w), uint16_t(e.smaller), e.h, e.size, uint32_t(Record::Picture)}, e.at});
     for (const auto& [notes, kind] : {std::pair{&begun_, Record::Begun}, {&unable_, Record::Unable}})
-        for (const auto& [name, times] : *notes) lines.insert(lines.end(), size_t(times), {{name, 0, 0, 0, uint32_t(kind)}, 0});
-    for (const uint64_t name : finished_) lines.push_back({{name, 0, 0, 0, uint32_t(Record::Finished)}, 0});
+        for (const auto& [name, times] : *notes) lines.insert(lines.end(), size_t(times), {{name, 0, 0, 0, 0, uint32_t(kind)}, 0});
+    for (const uint64_t name : finished_) lines.push_back({{name, 0, 0, 0, 0, uint32_t(Record::Finished)}, 0});
     const std::string path = list_of(path_), made = path + ".new";
     FILE* f = open_file(made, "wb");
     if (!f) return;
@@ -135,11 +136,11 @@ void Pictures::note(Record kind, uint64_t name) {
     }
 }
 
-bool Pictures::write(Record kind, uint64_t name, uint32_t w, uint32_t h, const std::vector<uint8_t>& stored) {
+bool Pictures::write(Record kind, uint64_t name, uint32_t w, uint32_t h, const std::vector<uint8_t>& stored, uint32_t smaller) {
     const std::scoped_lock lock(mutex_);
-    const RecordHead head{name, w, h, uint32_t(stored.size()), uint32_t(kind)};
+    const RecordHead head{name, uint16_t(w), uint16_t(smaller), h, uint32_t(stored.size()), uint32_t(kind)};
     if (fseeko(file_, (long long)end_, SEEK_SET) || fwrite(&head, sizeof head, 1, file_) != 1 || (!stored.empty() && fwrite(stored.data(), stored.size(), 1, file_) != 1) || fflush(file_)) return false;
-    if (kind == Record::Picture) entries_[name] = {end_ + sizeof head, head.size, w, h};
+    if (kind == Record::Picture) entries_[name] = {end_ + sizeof head, head.size, w, h, smaller};
     note(kind, name);
     last_ = end_, end_ += sizeof head + stored.size();
     if (++unlisted_ >= kListEvery) write_list();
@@ -188,7 +189,7 @@ const Pictures::Entry* Pictures::find(uint64_t texture) const {
 }
 
 std::vector<uint8_t> Pictures::read(const Entry& e) const {
-    std::vector<uint8_t> stored(e.size), out(packed_bytes(e.w * kTimes, e.h * kTimes, kLevels));
+    std::vector<uint8_t> stored(e.size), out(packed_bytes(e.w * kTimes, e.h * kTimes, kLevels + e.smaller));
     {
         const std::scoped_lock lock(mutex_);
         if (!stored.empty() && (fseeko(file_, (long long)e.at, SEEK_SET) || fread(stored.data(), stored.size(), 1, file_) != 1)) return {};
@@ -197,7 +198,7 @@ std::vector<uint8_t> Pictures::read(const Entry& e) const {
     return out;
 }
 
-bool Pictures::add(uint64_t texture, uint32_t w, uint32_t h, const std::vector<uint8_t>& levels) { return write(Record::Picture, texture, w, h, without_empty(levels)); }
+bool Pictures::add(uint64_t texture, uint32_t w, uint32_t h, const std::vector<uint8_t>& levels, uint32_t smaller) { return write(Record::Picture, texture, w, h, without_empty(levels), smaller); }
 bool Pictures::begin(uint64_t texture) { return write(Record::Begun, texture); }
 bool Pictures::give_back(uint64_t texture) { return write(Record::GivenBack, texture); }
 int Pictures::deaths(uint64_t texture) const {

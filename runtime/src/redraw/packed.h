@@ -1,5 +1,6 @@
 // Pictures as the graphics chip reads them, in blocks of 4 x 4 texels with 16 bytes each.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -8,10 +9,10 @@ namespace redraw {
 enum class Packing : uint32_t { BC7 = 1, ASTC = 2 };  // what computers and NVIDIA's chips read, and what others in phones do
 
 constexpr uint32_t blocks(uint32_t w, uint32_t h) { return (w + 3) / 4 * ((h + 3) / 4); }
-// the bytes of `levels` levels, each half as large as the one before
+// the bytes of `levels` levels, each half as large as the one before (at least 1)
 constexpr size_t packed_bytes(uint32_t w, uint32_t h, uint32_t levels) {
     size_t all = 0;
-    for (uint32_t l = 0; l < levels; l++) all += size_t(blocks(w >> l, h >> l)) * 16;
+    for (uint32_t l = 0; l < levels; l++) all += size_t(blocks(std::max(w >> l, 1u), std::max(h >> l, 1u))) * 16;
     return all;
 }
 

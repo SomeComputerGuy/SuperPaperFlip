@@ -63,6 +63,7 @@ private:
     struct Sharp {
         std::future<std::vector<uint8_t>> made;  // the bytes of all levels
         uint32_t width = 0, height = 0, steps = 0;  // of the largest one; how many are larger than the original
+        uint32_t smaller = 0;  // how many are smaller
         VkFormat format{};
         Image image;
         VkImageView view = VK_NULL_HANDLE;

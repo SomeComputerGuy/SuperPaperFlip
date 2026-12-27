@@ -128,7 +128,7 @@ void list(const std::string& path) {
 // a disc with files of two pictures each; `readable`: so many of them can be read
 class Disc : public disc::Partition {
 public:
-    static constexpr int kFiles = 5;
+    static constexpr int kFiles = 5, kSmaller = 2;  // the last picture has so many smaller levels
     int readable = kFiles;
     Disc() {
         for (int n = 0; n < kFiles; n++) parts_[uint64_t(n) << 20] = {"f_" + std::to_string(n) + ".tpl", uint32_t(contents(n).size())};
@@ -147,10 +147,12 @@ protected:
             add(kSide, 2), add(kSide, 2), add(5, 4), add(kHead + 2 * kImage + i * 2 * kSide * kSide, 4);  // RGB5A3
             f.resize(f.size() + kImage - 12);
         }
+        if (n == kFiles - 1) f[kHead + kImage + 34] = kSmaller;
         std::mt19937 random(unsigned(n + 1));
         for (uint32_t i = 0; i < 2 * kSide * kSide; i++)
             if (n % 2 && i >= kSide * kSide) add(i % kSide < kSide / 2 ? 0x7F0F : 0x300F + unsigned(n), 2);  // partly transparent
             else add(0x8000 | (i / 64 % 2 ? 0x7C00 : random() & 0x1F), 2);
+        if (n == kFiles - 1) for (int i = 0; i < 8 * 8 + 4 * 4; i++) add(0xFFFF, 2);
         return f;
     }
     bool read_part(uint64_t start, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
@@ -202,7 +204,9 @@ void work(const std::string& path) {
         for (uint32_t i = 0; i < 2; i++) {
             check(art::picture(art::Bytes(f), i, picture), "the made-up file is right");
             const Pictures::Entry* e = p->find(picture.texture);
-            check(e && !p->deaths(picture.texture) && p->read(*e).size() == packed_bytes(e->w * kTimes, e->h * kTimes, kLevels), "each picture is there");
+            const uint32_t smaller = n == Disc::kFiles - 1 && i ? Disc::kSmaller : 0;
+            check(picture.smaller.size() == smaller && (!smaller || (picture.smaller[1].size() == 4 * 4 && picture.smaller[1][15] == ~0u)), "smaller levels are read");
+            check(e && !p->deaths(picture.texture) && e->smaller == smaller && p->read(*e).size() == packed_bytes(e->w * kTimes, e->h * kTimes, kLevels + smaller), "each picture is there");
         }
     }
 }

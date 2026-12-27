@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
-#include <set>
+#include <map>
 
 #include "../art/picture.h"
 #include "../recomp/wii_program.h"
@@ -103,6 +103,7 @@ struct Job {
     std::vector<Color> clean, large;
     const Emblem* emblem;
     uint64_t bytes;  // of memory, taken from Room
+    std::vector<std::vector<uint32_t>> smaller;  // levels, from the disc
 };
 
 // How opaque. The network makes every edge a sharp one, which is right for edges only: a soft shadow or glow is enlarged softly.
@@ -176,10 +177,14 @@ std::vector<uint8_t> finish(Job& j, Packing packing) {
             for (int c = 0; c < 3; c++) to |= uint32_t(j.large[from][c] + 0.5f) << 8 * c;
         }
     std::vector<uint8_t> out;
-    out.reserve(packed_bytes(uint32_t(w), uint32_t(h), kLevels));
+    out.reserve(packed_bytes(uint32_t(w), uint32_t(h), kLevels + uint32_t(j.smaller.size())));
     for (uint32_t l = 0; l < kLevels; l++) {
         if (l) now = halved(now, w, h), w /= 2, h /= 2;
         pack(now, w, h, packing, out);
+    }
+    for (const std::vector<uint32_t>& level : j.smaller) {
+        w = std::max(w / 2, 1), h = std::max(h / 2, 1);
+        pack(level, w, h, packing, out);
     }
     return out;
 }
@@ -243,7 +248,7 @@ private:
 }  // namespace
 
 // What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays.
-static std::string all_of(const std::string& version) { return version + ", 2"; }
+static std::string all_of(const std::string& version) { return version + ", 3"; }
 
 static std::string unread_of(const std::string& version) { return "files of " + all_of(version); }
 
@@ -298,7 +303,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 if (!stopped()) levels = finish(j, packing);
                 if (!levels.empty() && !storage_has(path, limits.reserve)) full = true;
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
-                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels)) {
+                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()))) {
                     pictures->give_back(j.texture);
                     fail("can't write their file");
                 }
@@ -306,7 +311,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 room.give(bytes);
             }
         });
-    std::set<uint64_t> seen;
+    std::map<uint64_t, size_t> seen;  // with so many smaller levels
     std::vector<uint64_t> failures;  // in a row
     size_t made = 0, left_out = 0, unread = 0;
     double texels = 0;
@@ -335,7 +340,11 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
             for (uint32_t i = 0; i < art::pictures(tpl) && !stopped(); i++, n++) {
                 progress = unsigned(9999 * (read + size * n / count) / std::max<uint64_t>(all, 1));
                 art::Picture p;
-                if (!art::picture(tpl, i, p) || p.levels || !seen.insert(p.texture).second || pictures->find(p.texture)) continue;
+                if (!art::picture(tpl, i, p)) continue;
+                const auto [known, first] = seen.try_emplace(p.texture, p.smaller.size());
+                if (!first && known->second >= p.smaller.size()) continue;
+                known->second = p.smaller.size();
+                if (const Pictures::Entry* e = pictures->find(p.texture); e && e->smaller >= p.smaller.size()) continue;
                 const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
                 if (soft && !has_edges(p)) continue;
                 // one that the app died of, maybe, is drawn alone; if it does again, it is left out
@@ -345,7 +354,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     continue;
                 }
                 const int beside = p.repeat_s ? kRepeated : 0, above = p.repeat_t ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0};
+                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller)};
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
