@@ -19,6 +19,7 @@
 #include "../game.h"
 #include "../input/layout.h"
 #include "../live.h"
+#include "../menu_sounds.h"
 #include "../platform.h"
 #include "../recomp/build_code.h"
 #include "../recomp/loader.h"
@@ -58,7 +59,7 @@ struct Shown {
 struct {
     std::shared_ptr<disc::Partition> disc;
     std::shared_ptr<art::Studio> studio;
-    Shown at[2];  // the pages, the second screen
+    Shown at[2];  // the pages or the menu, the second screen
     int number = 0;
 } g_page;
 
@@ -167,6 +168,15 @@ JNI_FN(jint, readSong)(JNIEnv* env, jclass, jlong song, jshortArray pairs) {
 }
 JNI_FN(void, closeSong)(JNIEnv*, jclass, jlong song) { delete (setup_songs::Song*)song; }
 
+// a sound of the game's menu as a WAV file (menu_sounds.h); empty: there is none
+JNI_FN(jbyteArray, menuSound)(JNIEnv* env, jclass, jint which) {
+    const auto disc = song_disc();
+    const std::vector<uint8_t> wav = disc ? menu_sounds::wav(*disc, which) : std::vector<uint8_t>();
+    jbyteArray r = env->NewByteArray((jsize)wav.size());
+    if (r) env->SetByteArrayRegion(r, 0, (jsize)wav.size(), (const jbyte*)wav.data());
+    return r;
+}
+
 // ---- the pages' picture (art/scene.h)
 
 // Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.
@@ -191,7 +201,9 @@ JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray 
     return scene.card_top();
 }
 JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h); }
-// `at`, here and below: 0 the pages, 1 the second screen.
+// In place of placeScene(): behind the menu, `x` to `tall`: its card.
+JNI_FN(void, placeMenuScene)(JNIEnv*, jclass, jfloat w, jfloat h, jfloat x, jfloat y, jfloat wide, jfloat tall) { page_scene(0).place_menu(w, h, {x, y, wide, tall}); }
+// `at`, here and below: 0 the pages and the menu, 1 the second screen.
 // Eight numbers for each sprite: its picture, the x and y of its middle, width, height, degrees, alpha, 1 if mirrored. Returns how many sprites.
 JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jint at, jfloat seconds, jfloatArray to) {
     std::vector<art::Sprite>& sprites = g_page.at[at].sprites;
@@ -247,6 +259,22 @@ JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
     audio::set_paused(on);
     if (on && g_started) gfx::save_caches();
 }
+// the game writes a file now
+JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
+// ---- the player's settings; the running game takes them on at once
+
+JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
+    const std::string n = jstr(env, name);
+    if (n == "lines") live::set_lines(value);
+    else if (n == "tv_aspect") gfx::set_tv_aspect(value);
+    else if (n == "vsync") gfx::set_vsync(value != 0);
+    else if (n == "volume") audio::set_volume(value);
+    else if (n == "audio_boost_db") audio::set_boost_db(value);
+    else if (n == "detailed_log") platform::set_detailed_log(value != 0);
+    else LOG("[settings] there is no %s", n.c_str());
+}
+JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }
+
 // The game stops for good; a save that is being written is finished.
 JNI_FN(void, stop)(JNIEnv*, jclass) {
     if (g_started) g_game->stop();

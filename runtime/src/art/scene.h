@@ -33,6 +33,9 @@ public:
     // Instead of place(), for the second screen of a device, which has no card: a row above and one below, the logo between them
     // with the Pixls and the Pure Hearts all around it. Both screens may take their figures from the same studio.
     void place_alone(float w, float h);
+    // Instead of place(), behind the menu in the game: it has no logo and little room round its card. The cast walks below the
+    // card, the hearts rise and the others look in beside it, Count Bleck flies above it.
+    void place_menu(float w, float h, Place card);
     void leave();  // it draws no more: gone() tells the pictures of its figures
     const Picture& cross() const { return backdrop_->cross; }  // once it is ready
     const std::string& lettering() const { return backdrop_->lettering; }  // the same

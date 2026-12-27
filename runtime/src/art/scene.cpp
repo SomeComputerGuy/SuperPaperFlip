@@ -75,6 +75,23 @@ void Scene::place(float w, float h, Place left, Place right, float card_wide, fl
     for (int s = 0; s < 2; s++) spot_[s] = spot({(w - card_wide) / 2, card_top_, card_wide, card_tall}, row_top, taken[s]);
 }
 
+void Scene::place_menu(float w, float h, Place card) {
+    alone_ = false;
+    w_ = w;
+    h_ = h;
+    k_ = std::min(h, 1.5f * w) / 1080;
+    const float gap = kGap * k_ / 2, row = std::min(kFigureTall * k_, h - card.bottom() - 2 * gap);
+    below_.scale = row < kLeast * k_ ? 0 : row / kFigureTall;
+    below_.feet = h - gap;
+    above_.scale = 0;
+    logo_wide_ = 0;
+    sky_top_ = 0;
+    sky_tall_ = card.y;
+    const std::vector<Place> none[2];
+    lay_hearts(card.bottom(), card.w / 2, false, none);
+    for (Spot& s : spot_) s = spot(card, card.bottom(), {});
+}
+
 void Scene::place_alone(float w, float h) {
     alone_ = true;
     w_ = w;

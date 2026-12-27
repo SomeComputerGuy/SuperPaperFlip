@@ -151,6 +151,11 @@ void stats(uint64_t& gaps, uint64_t& dropped) {
     dropped = g_dropped;
 }
 
+void set_volume(int percent) {
+    const float part = (float)std::clamp(percent, 0, 100) / 100;
+    g_gain = part * part;
+}
+
 void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 15) / 20.0f); }
 
 }  // namespace audio
