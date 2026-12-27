@@ -45,6 +45,7 @@ namespace {
                "  --build-each <n>   draws nothing: builds the fast pipelines of the recording one after the other, from the nth on,\n"
                "                     and prints each before it is built, so that the last line tells where a driver fails\n"
                "  --write-shaders <file>  only that: the finished shaders of all known states, see tools/shaders/known.sh\n"
+               "  --depth <form>     24, 24s (with stencil) or float instead of the first of them that the chip has\n"
                "  --all-pixels       looks at the empty parts of large layers, too, and at each of several layers\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
                stderr);
@@ -289,6 +290,12 @@ int main(int argc, char** argv) {
             using enum gfx::GxPipelines::Shaders;
             if (which != "general" && which != "fast" && which != "game" && which != "stub") usage();
             options.shaders = which == "general" ? General : which == "fast" ? Fast : which == "stub" ? Stub : Game;
+        }
+        else if (a == "--depth") {
+            const std::string form = next();
+            using enum gfx::DepthForm;
+            if (form != "24" && form != "24s" && form != "float") usage();
+            gfx::choose_depth(form == "24" ? Bits24 : form == "24s" ? Bits24Stencil : Float);
         }
         else if (a == "--bytes") processor.bytes = next();
         else if (a == "--capture") {

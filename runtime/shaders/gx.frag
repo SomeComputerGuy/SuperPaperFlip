@@ -5,7 +5,7 @@
 // it exactly, and a shift to the right is a division with floor().
 //
 // EARLY: the depth test comes before the texture, also where the alpha test then drops the pixel.
-// WRITES_DEPTH: for depth textures and frozen depth.
+// WRITES_DEPTH: for depth textures, frozen depth and a depth that has to be rounded.
 // KEEPS_ALL: the alpha test lets everything pass. ONE_ALPHA: what is blended with is what is written.
 // LAYERS (with SMALL): several draws in one, see gx/same_layers.h. Layer n has the texture n and its colour in the place
 // of the second matrix n, which such a draw does not have.
@@ -425,19 +425,18 @@ void main() {
 
     const float k24 = 1.0 / 16777216.0;
     float steps = draw.frozen_depth.w;
-    int farthest = steps < 0.0 ? 16777215 : 0;
-    int depth = clamp(int(roundEven(gl_FragCoord.z * steps)) + farthest, 0, 16777215);
+    int depth = clamp(16777215 - int(roundEven(gl_FragCoord.z * steps)), 0, 16777215);
 #ifdef WRITES_DEPTH
     if (frozen()) depth = int(clamp(dot(vec3(gl_FragCoord.xy, 1.0), draw.frozen_depth.xyz), 0.0, 16777215.0));
-    if (depth_texture() >> 2 != 0u) {
+    if (depth_texture() >> 2 != 0u && !depth_first()) {
         ivec4 t = ivec4(raw);
         uint kind = depth_texture() & 3u;
         int z = int(state_word(kDepthBias)) + (kind == 0u ? t.a : kind == 1u ? t.a << 8 | t.r : t.r << 16 | t.g << 8 | t.b);
         if (depth_texture() >> 2 == 1u) z += depth;
         depth = z & 0xFFFFFF;
     }
-    precise float written = float(abs(depth - farthest)) * k24;
-    if (steps < 0.0) written += written * k24;  // the nearest float to n / (2^24 - 1); a division may be a few steps off
+    precise float written = float(16777215 - depth) * k24;
+    if (steps == 16777215.0) written += written * k24;  // n / (2^24 - 1), near enough that each n stays itself; a division may be a few steps off
     gl_FragDepth = written;
 #endif
 

@@ -13,7 +13,7 @@ layout(std140, set = 0, binding = 0) uniform DrawCall {
     vec4 screen;         // pixels of the game: from clip space to the middle of the viewport, x and y; size of one of
                          // our pixels, x and y
     vec4 fit;            // from the game's clip space to that of our viewport: times x and y, plus w times x and y
-    vec4 frozen_depth;   // depth = x * column + y * row + z, in our pixels; w: steps of our picture of it from 0 to 1, negative when 1 is the nearest
+    vec4 frozen_depth;   // depth = x * column + y * row + z, in our pixels; w: steps of our picture of it from 0 to 1
     uvec4 tables;        // first word of the indices, of the lights; first four words of the objects, of the rows
     uvec4 call;          // first index, first object, options, unused
     uvec4 state[15];     // gx::State
@@ -60,6 +60,7 @@ uint stage_count() { return bits(WORD(1), 8, 8); }
 uint coord_count() { return bits(WORD(1), 16, 8); }
 uint color_count() { return bits(WORD(1), 24, 8); }
 uint indirect_count() { return bits(WORD(2), 0, 8); }
+bool depth_first() { return (WORD(2) >> 30 & 1u) != 0u; }  // the depth test comes before the texture
 uint alpha_test() { return bits(WORD(3), 0, 8); }
 uint depth_texture() { return bits(WORD(3), 8, 8); }
 uint fog_mode() { return bits(WORD(3), 16, 8); }

@@ -25,14 +25,20 @@
 
 namespace gfx {
 
-// Our picture of the console's depth, which has 24 whole bits, 0 the nearest. What is equal there is to be equal here.
+// Our picture of the console's depth, which has 24 whole bits, 0 the nearest. It is turned round: the nearest is the
+// largest number, the farthest 0, because floats are finest at 0 (see clip_position() in gx.vert).
+// What is equal on the console is to be equal here. A picture with 24 bits rounds each depth by itself, one of floats
+// would keep the parts of a step, so there the shader rounds (Key::kRoundsDepth). Which way a depth between two steps goes
+// is up to the chip in both, so a few pixels may differ.
 struct DepthPicture {
     VkFormat format;
-    bool turned;  // the nearest is 1, the farthest 0; else the nearest 0
-    float steps() const { return turned ? -16777215.0f : 16777216.0f; }  // whole depths from 0 to 1, negative when turned round
-    float at(float depth) const { return turned ? (16777215.0f - depth) / 16777215.0f : depth / 16777216.0f; }
+    float steps;  // whole depths from 0 to 1
+    bool shader_rounds() const { return format == VK_FORMAT_D32_SFLOAT; }
+    float at(float depth) const { return (16777215.0f - depth) / steps; }
 };
 const DepthPicture& depth_picture();
+enum class DepthForm { Best, Bits24, Bits24Stencil, Float };
+void choose_depth(DepthForm form);  // for tests, before the first use of depth_picture()
 
 struct FixedState {
     VkShaderModule vertex, fragment;
@@ -77,7 +83,7 @@ public:
         gx::Pipeline state;
         uint32_t textures;  // two bits each: 0 anything, 1 linear and 2 nearest, both without smaller levels
         uint32_t options;
-        static constexpr uint32_t kSixBits = 1, kStub = 2, kLayers = 16;  // times their number, see gx/same_layers.h
+        static constexpr uint32_t kSixBits = 1, kStub = 2, kRoundsDepth = 4, kLayers = 16;  // times their number, see gx/same_layers.h
     };
     static constexpr uint32_t kWords = sizeof(Key) / 4;
 
@@ -139,7 +145,7 @@ private:
     void queue_general(const gx::Pipeline& p);
     void queue_usual();
     void read_list();
-    void add_known(const Key& key);
+    void add_known(Key key);
     void write_list(std::vector<Key> keys);
 
     VkPipelineLayout layout_;

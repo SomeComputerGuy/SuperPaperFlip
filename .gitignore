@@ -48,3 +48,4 @@ frame_*.png
 draw_*.png
 shaders/
 !runtime/shaders/
+!tools/shaders/
