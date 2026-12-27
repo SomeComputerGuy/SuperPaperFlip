@@ -4,17 +4,18 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 /** The game's music while its code is prepared. */
 final class SetupMusic {
     private SetupMusic() {}
 
     private static final String KEY = "setup_music";
-    private static final int FADE_MS = 400, TAIL_MS = 300;
+    private static final int FADE_MS = 400, TAIL_MS = 300, ECHO_MS = 1000;
 
     private static MenuMusic.Player player;
     private static AudioFocusRequest focus;
-    private static long at;
+    private static long at, left = -ECHO_MS;  // left: when it was stopped last; Android calls it active for a moment after
     private static volatile int song = -1;  // the first one
 
     /** whether the opened disc has any */
@@ -24,7 +25,7 @@ final class SetupMusic {
 
     static void play(MainActivity a, boolean asked) {
         AudioManager am = a.getSystemService(AudioManager.class);
-        if (playing() || !a.prefs.getBoolean(KEY, true) || !there() || !asked && am.isMusicActive()) return;
+        if (playing() || !a.prefs.getBoolean(KEY, true) || !there() || !asked && SystemClock.uptimeMillis() - left > ECHO_MS && am.isMusicActive()) return;
         stop(a, false);
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(MenuMusic.SOUND)
                 .setOnAudioFocusChangeListener(SetupMusic::focusChanged).build();
@@ -56,6 +57,7 @@ final class SetupMusic {
     }
 
     static void stop(MainActivity a, boolean fade) {
+        if (playing()) left = SystemClock.uptimeMillis();
         halt(fade);
         if (focus != null) a.getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
         focus = null;
