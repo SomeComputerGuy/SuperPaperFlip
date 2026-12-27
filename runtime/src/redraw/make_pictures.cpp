@@ -247,6 +247,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     break;
                 }
                 if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
+                touch_up(j.texture, j.drawing);
                 j.clean = cleaned(j.drawing);
                 j.large = enlarger->run(j.clean, j.drawing);
                 if (j.large.empty()) {

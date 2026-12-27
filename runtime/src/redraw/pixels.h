@@ -17,6 +17,9 @@ struct Drawing {
     std::vector<uint32_t> texels;  // red in the lowest byte
 };
 
+// A few drawings have a fault of their own that shows when they are large: puts it right.
+void touch_up(uint64_t texture, Drawing& d);
+
 // Its colours, spread to where nothing is drawn. Where three areas meet in a block, the packing left mixtures of their
 // colours that nobody drew: they get the colour of the area that lies there.
 std::vector<Color> cleaned(const Drawing& d);
