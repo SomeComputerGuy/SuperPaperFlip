@@ -89,6 +89,9 @@ void controls() {
     pad.rx = 1, c.pad(pad), step(), pad.rx = 0, pad.lx = 1, c.pad(pad);
     check(!step().pointing, "walking on ends pointing");
     pad = {}, c.pad(pad);
+    const auto press_left = [&] { pad.buttons = kShoulderLeft, c.pad(pad), pad.buttons = 0, c.pad(pad); };
+    press_left(), pad.rx = 1, c.pad(pad), step(), pad.rx = 0, c.pad(pad), press_left();
+    check(!step().pointing, "the button turns the pointer off at once, after the stick, too");
     c.touch(true, 0.25f, -0.5f), c.touch(false, 0, 0);
     r = step();
     check(r.pointing && r.x == 0.25f && r.y == -0.5f && !step().pointing, "a touch points once");

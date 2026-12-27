@@ -46,7 +46,7 @@ void Controls::pad(const Pad& state) {
     const std::lock_guard<std::mutex> lock(mutex_);
     const uint32_t fresh = state.buttons & ~pad_.buttons;
     pressed_ |= fresh;
-    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) pointer_on_ = !pointer_on_;
+    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) pointer_on_ = !pointer_on_, pointer_until_ = 0;
     pad_ = state;
 }
 
