@@ -12,6 +12,7 @@ struct Picture {
     int w = 0, h = 0;
     std::vector<uint32_t> pixels;  // red in the lowest byte; the colours are not multiplied with the alpha
     bool repeat_s = false, repeat_t = false;
+    uint64_t texture = 0;  // gx::TextureName::texture
     int id = 0;  // its number among those of a Studio (look.h)
 };
 

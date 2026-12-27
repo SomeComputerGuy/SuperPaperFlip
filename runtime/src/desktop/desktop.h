@@ -37,7 +37,7 @@ void event(const SDL_Event& e);
 
 class Stage;
 std::unique_ptr<game::Game> setup(Stage& stage, const std::string& path);
-bool prepare(Stage& stage, const windows::Options& options, const game::Game& game, const std::string& code_dir);
+bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);
 ui::Dialog about();
 
 }  // namespace desktop

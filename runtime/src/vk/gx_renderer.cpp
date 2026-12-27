@@ -249,6 +249,10 @@ GxRenderer::GxRenderer() {
     clear_fragment_ = create_module(kClearFragment, sizeof kClearFragment);
     if (!copy_vertex_ || !copy_fragment_ || !copy_compute_ || !clear_fragment_)
         fatal("the driver does not take the shaders of the graphics chip");
+    figures_ = redraw::Figures::open(config::figures_file());
+    if (figures_ && !(figures_->packing() == redraw::Packing::BC7 ? R.features.textureCompressionBC : R.features.textureCompressionASTC_LDR)) figures_ = nullptr;  // another graphics chip or driver
+    if (figures_) reader_ = std::make_unique<redraw::Reader>(figures_);
+    LOG("[gx] %zu drawings of figures made larger", figures_ ? figures_->count() : 0);
 
     auto set_layout = [](std::initializer_list<VkDescriptorSetLayoutBinding> bindings) {
         VkDescriptorSetLayoutCreateInfo i{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -428,6 +432,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
     for (const gx::NewTexture& t : f.new_textures) {
         if (t.number >= textures_.size()) textures_.resize(t.number + 1);
         Texture& to = textures_[t.number];
+        if (to.sharp && to.sharp->drawing) to.sharp->users--;
         to = {};
         make_image(to.image, kColor, t.width, t.height, t.levels, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         prepare(to.image, Use::COPY_DST);
@@ -443,6 +448,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
         const bool shape = t.levels == 1 && shapes::known(t.name.texture);
+        if (!shape && !t.letters && t.levels == 1 && take_drawing(t, &f.texels[t.first_texel], to)) continue;
         if (t.letters || shape) {
             to.sharp = &sharp_[t.name.texture];
             if (Sharp& l = *to.sharp; !l.width) {
@@ -464,12 +470,52 @@ void GxRenderer::take_textures(const gx::Frame& f) {
     }
 }
 
+bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to) {
+    const redraw::Figures::Entry* e = figures_ ? figures_->find(t.name.texture) : nullptr;
+    if (!e || e->w != t.width || e->h != t.height) return false;
+    Sharp& l = sharp_[t.name.texture];
+    if (!l.width) {
+        l.drawing = true;
+        l.steps = redraw::kLevels - 1;
+        l.width = e->w * redraw::kTimes, l.height = e->h * redraw::kTimes;
+        l.format = figures_->packing() == redraw::Packing::BC7 ? VK_FORMAT_BC7_UNORM_BLOCK : VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
+        l.made = reader_->read(*e);
+    }
+    l.users++;
+    to.sharp = &l;
+    // its edge is a curve between the texels: those beside a drawn one count as drawn
+    std::vector<uint32_t> wider(texels, texels + size_t(t.width) * t.height);
+    for (int y = 0; y < t.height; y++)
+        for (int x = 0; x < t.width; x++) {
+            if (!(texels[size_t(y) * t.width + x] >> 24)) continue;
+            for (int v = std::max(y - 1, 0); v <= std::min(y + 1, t.height - 1); v++)
+                for (int u = std::max(x - 1, 0); u <= std::min(x + 1, t.width - 1); u++) wider[size_t(v) * t.width + u] |= 0xFF000000;
+        }
+    to.cells = gx::EmptyCells::of(wider.data(), t.width, t.height);
+    return true;
+}
+
 void GxRenderer::take_sharp() {
-    for (auto& [hash, l] : sharp_) {
-        if (!l.made.valid() || l.made.wait_for(std::chrono::seconds(0)) != std::future_status::ready) continue;
+    size_t taken = 0;
+    for (auto i = sharp_.begin(); i != sharp_.end();) {
+        auto& [hash, l] = *i;
+        const bool ready = l.made.valid() && l.made.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+        if (l.drawing && !l.users && (ready || !l.made.valid())) {
+            if (l.image.image) {
+                retire_image(l.image);
+                on_complete([view = l.view] { vkDestroyImageView(R.device, view, nullptr); });
+            }
+            i = sharp_.erase(i);
+            continue;
+        }
+        ++i;
+        constexpr size_t kInOnePicture = 4 << 20;  // bytes: more would make it late when a place with many figures begins
+        if (!ready || taken > kInOnePicture) continue;
         const std::vector<uint8_t> all = l.made.get();
         if (all.empty()) continue;  // the original stays
-        const Upload u = upload(all.data(), all.size());
+        taken += all.size();
+        const bool blocks = l.drawing;
+        const Upload u = upload(all.data(), all.size(), 16);  // a block
         make_image(l.image, l.format, l.width, l.height, l.steps + 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         prepare(l.image, Use::COPY_DST);
         std::vector<VkBufferImageCopy> regions(l.steps + 1);
@@ -478,12 +524,12 @@ void GxRenderer::take_sharp() {
             regions[n].bufferOffset = at;
             regions[n].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, n, 0, 1};
             regions[n].imageExtent = {l.width >> n, l.height >> n, 1};
-            at += VkDeviceSize(l.width >> n) * (l.height >> n) * (l.format == kColor ? 4 : 1);
+            at += blocks ? VkDeviceSize(redraw::blocks(l.width >> n, l.height >> n)) * 16 : VkDeviceSize(l.width >> n) * (l.height >> n) * (l.format == kColor ? 4 : 1);
         }
         vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(regions.size()), regions.data());
         prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
-        l.view = l.format == kColor ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
+        l.view = l.format != VK_FORMAT_R8_UNORM ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
     }
 }
 
@@ -495,6 +541,7 @@ uint32_t GxRenderer::sharp_steps(const gx::TextureSet& s, uint32_t slot) const {
 
 void GxRenderer::retire(Texture& t) {
     if (!t.image.image) return;
+    if (t.sharp && t.sharp->drawing) t.sharp->users--;
     retire_image(t.image);
     on_complete([t] {
         vkDestroyImageView(R.device, t.view, nullptr);

@@ -1,0 +1,92 @@
+#include "enlarge.h"
+
+#include <gpu.h>
+#include <net.h>
+
+#include <algorithm>
+
+extern const char redraw_param[], redraw_param_end[];  // cmake/redraw.cmake
+extern const unsigned char redraw_model[];
+
+namespace redraw {
+namespace {
+constexpr int kTile = 192;   // the chip does no more in one go: it would hold up the picture on the screen
+constexpr int kSeam = 10;     // texels around a part that it needs to know, as Real-ESRGAN has it
+constexpr int kOutside = 4;   // and where nothing is drawn around it
+
+struct Part {
+    int x0, y0, x1, y1;
+};
+
+// The drawn texels of a part, and one more on each side: the edge is drawn between them.
+Part drawn(const Drawing& d, Part p) {
+    Part in{p.x1, p.y1, p.x0, p.y0};
+    for (int y = p.y0; y < p.y1; y++)
+        for (int x = p.x0; x < p.x1; x++)
+            if (d.texels[size_t(y) * d.w + x] >> 31) in = {std::min(in.x0, x), std::min(in.y0, y), std::max(in.x1, x + 1), std::max(in.y1, y + 1)};
+    return {std::max(in.x0 - 1, p.x0), std::max(in.y0 - 1, p.y0), std::min(in.x1 + 1, p.x1), std::min(in.y1 + 1, p.y1)};
+}
+}  // namespace
+
+Enlarger::Enlarger() = default;
+Enlarger::~Enlarger() {
+    net_.reset();
+    ncnn::destroy_gpu_instance();
+}
+bool Enlarger::reads_bc7() const { return net_->vulkan_device()->info.physicalDevicefeatures().textureCompressionBC; }
+bool Enlarger::reads_astc() const { return net_->vulkan_device()->info.physicalDevicefeatures().textureCompressionASTC_LDR; }
+
+std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
+    if (ncnn::get_gpu_count() < 1) {
+        error = "no Vulkan device";
+        return nullptr;
+    }
+    std::unique_ptr<Enlarger> e(new Enlarger);
+    e->net_ = std::make_unique<ncnn::Net>();
+    ncnn::Net& net = *e->net_;
+    net.opt.use_vulkan_compute = true;
+    net.opt.use_fp16_packed = net.opt.use_fp16_storage = net.opt.use_fp16_arithmetic = true;
+    net.opt.num_threads = 1;
+    net.set_vulkan_device(ncnn::get_default_gpu_index());
+    const std::string param(redraw_param, redraw_param_end);
+    if (net.load_param_mem(param.c_str()) || !net.load_model(redraw_model)) {
+        error = "the network can't be loaded";
+        return nullptr;
+    }
+    return e;
+}
+
+std::vector<Color> Enlarger::run(const std::vector<Color>& colors, const Drawing& d) {
+    const int w = d.w, h = d.h, wide = w * kTimes, across = (w + kTile - 1) / kTile, down = (h + kTile - 1) / kTile;
+    std::vector<Color> out(size_t(wide) * h * kTimes);
+    for (int y = 0; y < h * kTimes; y++)
+        for (int x = 0; x < wide; x++) out[size_t(y) * wide + x] = colors[size_t(y / kTimes) * w + x / kTimes];
+    for (int n = 0; n < across * down; n++) {
+        const int column = n % across, row = n / across;
+        const Part all{w * column / across, h * row / down, w * (column + 1) / across, h * (row + 1) / down}, p = drawn(d, all);
+        if (p.x0 >= p.x1 || p.y0 >= p.y1) continue;
+        auto margin = [](bool seam) { return seam ? kSeam : kOutside; };
+        const int left = margin(p.x0 == all.x0 && column), right = margin(p.x1 == all.x1 && column + 1 < across);
+        const int above = margin(p.y0 == all.y0 && row), below = margin(p.y1 == all.y1 && row + 1 < down);
+        const int tw = p.x1 - p.x0, th = p.y1 - p.y0;
+        ncnn::Mat in(left + tw + right, above + th + below, 3);
+        for (int c = 0; c < 3; c++)
+            for (int y = 0; y < in.h; y++) {
+                float* to = in.channel(c).row(y);
+                const Color* from = &colors[size_t(std::clamp(p.y0 + y - above, 0, h - 1)) * w];
+                for (int x = 0; x < in.w; x++) to[x] = from[std::clamp(p.x0 + x - left, 0, w - 1)][c] / 255;
+            }
+        ncnn::Extractor e = net_->create_extractor();
+        ncnn::Mat result;
+        if (e.input("data", in) || e.extract("output", result) || result.w != in.w * kTimes || result.h != in.h * kTimes || result.c != 3) return {};
+        for (int c = 0; c < 3; c++)
+            for (int y = 0; y < th * kTimes; y++) {
+                const float* from = result.channel(c).row(y + above * kTimes) + left * kTimes;
+                Color* to = &out[size_t(p.y0 * kTimes + y) * wide + p.x0 * kTimes];
+                for (int x = 0; x < tw * kTimes; x++) to[x][c] = std::clamp(from[x] * 255, 0.0f, 255.0f);
+            }
+    }
+    return out;
+}
+
+}  // namespace redraw

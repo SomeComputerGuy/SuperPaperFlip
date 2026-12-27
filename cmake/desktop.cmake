@@ -32,6 +32,7 @@ else()
 endif()
 include(cmake/archives.cmake NO_POLICY_SCOPE)
 include(cmake/disc.cmake NO_POLICY_SCOPE)
+include(cmake/redraw.cmake NO_POLICY_SCOPE)
 find_program(GLSLC glslc REQUIRED NO_CMAKE_FIND_ROOT_PATH)
 include(cmake/own_shaders.cmake)
 
@@ -44,6 +45,7 @@ add_executable(superpaperflip ${RUNTIME_SOURCES} runtime/src/audio_out_sdl.cpp r
                            runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp runtime/src/recomp/wii_program.cpp
                            runtime/src/recomp/finder.cpp runtime/src/recomp/missed.cpp)
 add_dependencies(superpaperflip superpaperflip_build_info)
+redraws(superpaperflip)
 target_include_directories(superpaperflip PRIVATE runtime/include runtime/src ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
                            ${volk_SOURCE_DIR} ${vulkan_headers_SOURCE_DIR}/include ${CMAKE_BINARY_DIR}/shaders)
 reads_discs(superpaperflip)
@@ -85,7 +87,8 @@ set(LIC_PARTS
   "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
   "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
   ${MOLTENVK_LICENSE}
-  "stb_truetype|MIT or Public domain (notice in stb_truetype.h)|"
+  "noclip.website (how the game's figures are stored and move, in runtime/src/art/figure.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-noclip.txt"
+  ${REDRAW_LICENSES}
   ${DISC_LICENSES}
   "libarchive (archives)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
   ${ZLIB_LICENSE}

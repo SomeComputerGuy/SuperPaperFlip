@@ -20,6 +20,8 @@ public:
     bool file(const std::string& name, std::vector<uint8_t>& out);
     // where a file is, for read()
     bool find(const std::string& name, uint64_t& start, uint32_t& size) const;
+    // the names that start and end so, in the order they have on the disc
+    std::vector<std::string> names(const std::string& start, const std::string& end) const;
     // the partition's title metadata, which names the system version the game was made for
     const std::vector<uint8_t>& title_metadata() const { return metadata_; }
 

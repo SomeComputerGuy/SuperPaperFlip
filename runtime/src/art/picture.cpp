@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 
+#include "../gx/hash.h"
 #include "../gx/texture_decode.h"
 
 namespace art {
@@ -110,6 +111,7 @@ bool picture(const Bytes& tpl, uint32_t index, Picture& out) {
     out.repeat_s = s == 1;
     out.repeat_t = t == 1;
     out.pixels.assign((size_t)w * h, 0);
+    out.texture = gx::hash64(data, gx::texture_level_bytes(format, w, h));
     gx::decode_texture(format, w, h, data, colours.data(), (gx::PaletteFormat)kind, out.pixels.data());
     return !tpl.bad();
 }

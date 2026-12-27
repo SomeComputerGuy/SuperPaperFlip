@@ -1190,6 +1190,7 @@ static bool open_device() {
     vkGetPhysicalDeviceFeatures(R.pd, &avail);
     VkPhysicalDeviceFeatures& en = R.features;
     en.textureCompressionBC = avail.textureCompressionBC;
+    en.textureCompressionASTC_LDR = avail.textureCompressionASTC_LDR;
     en.samplerAnisotropy = avail.samplerAnisotropy;
     en.depthClamp = avail.depthClamp;
     en.depthBiasClamp = avail.depthBiasClamp;

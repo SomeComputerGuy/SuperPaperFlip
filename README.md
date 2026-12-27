@@ -252,6 +252,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - [Paper Cut](https://github.com/LLCOOLT/paper-cut) (MIT, `runtime/third_party/paper-cut/LICENSE`): reads the game's music for the page that prepares the game.
 - [nod](https://github.com/encounter/nod) (MIT or Apache-2.0, `licenses/LICENSE-nod.txt`): reads the disc images.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu.
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause, `licenses/LICENSE-realesrgan.txt`), run by [ncnn](https://github.com/Tencent/ncnn) (BSD-3-Clause), and [potrace](https://potrace.sourceforge.net/) (GPL-2.0-or-later): make the figures' drawings larger, in `runtime/src/redraw`. The idea to rebuild them as closed, filled shapes in layers is SomeComputerGuy's.
 - [Mesa](https://www.mesa3d.org/) (MIT, `runtime/third_party/mesa-turnip/LICENSE`): the Turnip driver for Android, built by `tools/android/build-turnip.sh` with the patches in `tools/android/turnip/patches`.
 
 **Other Super Paper Mario projects.** We compared our work with theirs and learned from them how the game works:
@@ -263,9 +264,9 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 
 **Libraries:**
 - **In `runtime/third_party/`:** [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and [GamepadMotionHelpers](https://github.com/JibbSmart/GamepadMotionHelpers) (MIT)
-- **Downloaded by the build:** glslang, SPIRV-Tools, SPIRV-Headers, Vulkan Memory Allocator, volk, libarchive, XZ Utils, bzip2 and LLVM
+- **Downloaded by the build:** glslang, SPIRV-Tools, SPIRV-Headers, Vulkan Memory Allocator, volk, libarchive, XZ Utils, bzip2, stb_truetype, Basis Universal (Apache-2.0) and LLVM
 - **Also for Android:** libadrenotools (BSD-2-Clause)
-- **Also for computers:** SDL (Zlib) and stb_truetype
+- **Also for computers:** SDL (Zlib)
 - **Also for the Mac:** MoltenVK (Apache-2.0), with cereal (BSD-3-Clause, `licenses/LICENSE-cereal.txt`)
 
 The program shows the full license texts under **About and licenses**.

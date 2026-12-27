@@ -53,6 +53,13 @@ bool Partition::file(const std::string& name, std::vector<uint8_t>& out) {
     return false;
 }
 
+std::vector<std::string> Partition::names(const std::string& start, const std::string& end) const {
+    std::vector<std::string> out;
+    for (const auto& [at, part] : parts_)
+        if (part.name.starts_with(start) && part.name.ends_with(end)) out.push_back(part.name);
+    return out;
+}
+
 bool Partition::find(const std::string& name, uint64_t& start, uint32_t& size) const {
     for (const auto& [at, part] : parts_)
         if (part.name == name) return start = at, size = part.size, true;

@@ -21,8 +21,7 @@
 #include "../live.h"
 #include "../menu_sounds.h"
 #include "../platform.h"
-#include "../recomp/build_code.h"
-#include "../recomp/loader.h"
+#include "../prepare.h"
 #include "../runtime.h"
 #include "../setup_songs.h"
 #include "../vk/vk_window.h"
@@ -121,7 +120,7 @@ JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {
 // A path, or "fd:" and the number of an open file, which stays open. null: it can be played; else the name of a text.
 JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     config::language = jstr(env, language);
-    recomp::g_compile_cancel = false;
+    preparing::allow();
     std::string why;
     g_game = game::open(jstr(env, path), why);
     {
@@ -139,23 +138,16 @@ JNI_FN(jstring, unpackedGame)(JNIEnv* env, jclass) {
     return path.starts_with("fd:") ? nullptr : env->NewStringUTF(path.c_str());
 }
 
-// Is its code compiled for this device?
-JNI_FN(jboolean, isPrepared)(JNIEnv*, jclass) {
-    return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(g_game->source(), config::code_dir));
-}
+// Is all of it made that is made once on this device (prepare.h)?
+JNI_FN(jboolean, isPrepared)(JNIEnv*, jclass) { return preparing::ready(*g_game); }
 
-// Compiles it; takes minutes. null: done; "": cancelled since openGame(); else what went wrong.
+// Makes it; takes minutes. null: done; "": cancelled since openGame(); else what went wrong.
 JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
-    const std::string key = recomp::code_cache_key(g_game->source(), config::code_dir);
-    recomp::begin_code_cache(config::code_dir);
-    std::vector<std::string> objects;
-    std::string error = recomp::compile_code(g_game->source(), config::code_dir, objects);
-    if (error.empty() && recomp::finish_code_cache(config::code_dir, key, objects, error)) return nullptr;
-    LOG("[setup] %s", error.c_str());
-    return env->NewStringUTF(recomp::g_compile_cancel ? "" : error.c_str());
+    const std::string error = preparing::run(*g_game);
+    return error.empty() ? nullptr : env->NewStringUTF(preparing::cancelled() ? "" : error.c_str());
 }
-JNI_FN(jint, prepared)(JNIEnv*, jclass) { return recomp::g_compile_total ? (jint)recomp::g_compile_progress.load() : 0; }  // of 10000
-JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { recomp::g_compile_cancel = true; }
+JNI_FN(jint, prepared)(JNIEnv*, jclass) { return (jint)preparing::done(); }  // of 10000
+JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { preparing::cancel(); }
 
 // ---- the pages' music (setup_songs.h)
 

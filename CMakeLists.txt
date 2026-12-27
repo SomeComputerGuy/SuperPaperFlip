@@ -87,6 +87,7 @@ if(ANDROID)
   endif()
   include(cmake/archives.cmake NO_POLICY_SCOPE)
   include(cmake/disc.cmake NO_POLICY_SCOPE)
+  include(cmake/redraw.cmake NO_POLICY_SCOPE)
 
   file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
   file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS runtime/src/android/*.cpp)
@@ -102,6 +103,7 @@ if(ANDROID)
                           runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp runtime/src/recomp/wii_program.cpp
                            runtime/src/recomp/finder.cpp runtime/src/recomp/missed.cpp)
   add_dependencies(superpaperflip superpaperflip_build_info)
+  redraws(superpaperflip)
   target_include_directories(superpaperflip PRIVATE runtime/include runtime/src ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
                                           ${volk_SOURCE_DIR} ${CMAKE_BINARY_DIR}/shaders)
   # no Vulkan prototypes: every vk* call goes through volk's function pointers
@@ -152,6 +154,7 @@ if(ANDROID)
     "libarchive (archives)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
     "liblzma from XZ Utils (archives, disc images)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD"
     ${DISC_LICENSES}
+    ${REDRAW_LICENSES}
     ${LINKERNSBYPASS_LICENSE})
   if(SUPERPAPERFLIP_BUNDLED_TURNIP)
     list(APPEND LIC_PARTS "Mesa Turnip (the bundled GPU driver)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/mesa-turnip/LICENSE")

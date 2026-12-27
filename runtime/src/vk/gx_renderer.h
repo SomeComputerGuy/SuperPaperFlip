@@ -11,6 +11,7 @@
 #include "gx/empty_cells.h"
 #include "gx/frame.h"
 #include "gx_pipelines.h"
+#include "redraw/figures.h"
 #include "vk.h"
 
 namespace gfx {
@@ -55,14 +56,17 @@ public:
     uint64_t waits() const { return waits_; }  // of copy_bytes(), since the start
 
 private:
-    // A sheet of the game's font or a piece of its boxes, drawn larger by a thread of its own; the original is shown until
-    // then. Its smaller levels end with the original, for pictures that show it no larger than the console does.
+    // A sheet of the game's font or a piece of its boxes, drawn larger by a thread of its own, or a figure's drawing, read by
+    // one (redraw/figures.h); the original is shown until then. Its smaller levels end with the original, or one as large, for
+    // pictures that show it no larger than the console does.
     struct Sharp {
         std::future<std::vector<uint8_t>> made;  // the bytes of all levels
         uint32_t width = 0, height = 0, steps = 0;  // of the largest one; how many are larger than the original
         VkFormat format{};
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        uint32_t users = 0;   // textures that have it
+        bool drawing = false;  // of a figure: there are thousands, so it goes with its last user
     };
     struct Texture {
         Image image;
@@ -100,6 +104,7 @@ private:
     void take_textures(const gx::Frame& frame);
     void drop_textures(const gx::Frame& frame);
     void take_sharp();
+    bool take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to);  // false: there is none
     // the larger picture that a draw sees with this filter, if there is one
     static const Sharp* sharp_of(const Texture& t, uint32_t mode0) { return t.sharp && t.sharp->view && mode0 >> 4 & 1 ? t.sharp : nullptr; }
     uint32_t sharp_steps(const gx::TextureSet& textures, uint32_t slot) const;
@@ -141,7 +146,9 @@ private:
     VmaAllocation vertices_memory_ = nullptr;
     size_t vertex_words_ = 0;
     std::vector<Texture> textures_;  // by number
-    std::map<uint64_t, Sharp> sharp_;  // by the hash of the original; the game has a few
+    std::map<uint64_t, Sharp> sharp_;  // by the hash of the original
+    std::shared_ptr<const redraw::Figures> figures_;
+    std::unique_ptr<redraw::Reader> reader_;
     Texture white_;                  // for those that a draw does not use
 
     VkDescriptorSetLayout state_layout_ = VK_NULL_HANDLE, texture_layout_ = VK_NULL_HANDLE, copy_set_layout_ = VK_NULL_HANDLE;

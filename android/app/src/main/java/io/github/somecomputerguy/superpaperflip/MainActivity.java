@@ -72,7 +72,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final long SAVE_WAIT_MS = 15000, HOLD_MS = 600;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
-    private static final long COMPILE_SPACE = 150L << 20;
+    private static final long COMPILE_SPACE = 800L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
             ".zst", ".tar", ".tgz"};
 
