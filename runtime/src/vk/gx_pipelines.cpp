@@ -441,9 +441,13 @@ uint64_t GxPipelines::general_key(const Pipeline& p) {
     return (p.blend & ~4u) | cull_and_depth | uint64_t(shader_kind(p)) << 28 | uint64_t(has_alpha(p)) << 32 | uint64_t(p.flags & Pipeline::kDestinationAlpha ? 1 : 0) << 33;
 }
 
+static DepthForm g_depth_form = DepthForm::Best;
+void choose_depth(DepthForm form) { g_depth_form = form; }
+
 const DepthPicture& depth_picture() {
     static const DepthPicture kept = [] {
-        const auto has = [](VkFormat format) {
+        const auto has = [](DepthForm form, VkFormat format) {
+            if (g_depth_form != DepthForm::Best && g_depth_form != form) return false;
             VkFormatProperties p;
             vkGetPhysicalDeviceFormatProperties(R.pd, format, &p);
             constexpr VkFormatFeatureFlags kBoth = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
@@ -453,8 +457,8 @@ const DepthPicture& depth_picture() {
         // picture; it holds each depth of the nearer half, too, but tells apart more than the console does.
         DepthPicture d{VK_FORMAT_D32_SFLOAT, false};
         const char* name = "32 bits, float";
-        if (has(VK_FORMAT_X8_D24_UNORM_PACK32)) d = {VK_FORMAT_X8_D24_UNORM_PACK32, true}, name = "24 bits";
-        else if (has(VK_FORMAT_D24_UNORM_S8_UINT)) d = {VK_FORMAT_D24_UNORM_S8_UINT, true}, name = "24 bits, with stencil";
+        if (has(DepthForm::Bits24, VK_FORMAT_X8_D24_UNORM_PACK32)) d = {VK_FORMAT_X8_D24_UNORM_PACK32, true}, name = "24 bits";
+        else if (has(DepthForm::Bits24Stencil, VK_FORMAT_D24_UNORM_S8_UINT)) d = {VK_FORMAT_D24_UNORM_S8_UINT, true}, name = "24 bits, with stencil";
         LOG("[gx] depth: %s", name);
         return d;
     }();

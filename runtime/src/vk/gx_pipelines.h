@@ -33,6 +33,8 @@ struct DepthPicture {
     float at(float depth) const { return turned ? (16777215.0f - depth) / 16777215.0f : depth / 16777216.0f; }
 };
 const DepthPicture& depth_picture();
+enum class DepthForm { Best, Bits24, Bits24Stencil, Float };
+void choose_depth(DepthForm form);  // for tests, before the first use of depth_picture()
 
 struct FixedState {
     VkShaderModule vertex, fragment;
