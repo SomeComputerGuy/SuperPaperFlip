@@ -526,6 +526,7 @@ void button_pictures() {
 
 int main(int n, char** v) {
     if (n < 2) return fprintf(stderr, "redraw_test NEW_FOLDER [without-chip]\n"), 2;
+    setvbuf(stdout, nullptr, _IONBF, 0);  // a test that ends the program shows how far it came
     if (!std::filesystem::create_directory(v[1])) return fprintf(stderr, "%s is there already\n", v[1]), 2;
     check(Enlarger::chip().empty() == (n > 2), n > 2 ? "there is no graphics chip" : "there is a graphics chip to try");
     const std::string path = std::string(v[1]) + "/pictures";
