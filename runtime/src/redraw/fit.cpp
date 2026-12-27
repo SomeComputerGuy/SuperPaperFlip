@@ -17,13 +17,15 @@ struct Point {
     friend Point operator+(Point a, Point b) { return {a.x + b.x, a.y + b.y}; }
     friend Point operator-(Point a, Point b) { return {a.x - b.x, a.y - b.y}; }
     friend Point operator*(Point a, double f) { return {a.x * f, a.y * f}; }
-    double length() const { return std::hypot(x, y); }
+    double length() const { return std::sqrt(x * x + y * y); }
     Point unit() const { return *this * (1 / std::max(length(), 1e-9)); }
 };
 double dot(Point a, Point b) { return a.x * b.x + a.y * b.y; }
 using Line = std::vector<Point>;
 
 constexpr int kPad = 6;    // texels round the drawing, so that a shape goes on behind the edge of its picture
+constexpr int kLargest = 160 * 160;  // texels: a larger drawing has enough of them to be traced
+constexpr int kMostParts = 40;        // more are a pattern, no few simple shapes
 constexpr int kFiner = 4;  // for finding the middle of a line
 
 struct Field {
@@ -173,6 +175,14 @@ Line even(const Line& l, double step) {
 // A closed line with as few bends as fit the edge `l`: an ellipse, an egg, or one step more. Where it is near `hidden`, it isn't seen.
 Line oval(const Line& l, const Line& hidden, double most, double usual) {
     constexpr int kPoints = 360;
+    static const std::array<std::array<double, 7>, kPoints> waves = [] {
+        std::array<std::array<double, 7>, kPoints> out;
+        for (int i = 0; i < kPoints; i++) {
+            const double t = 2 * std::numbers::pi * i / kPoints;
+            out[size_t(i)] = {1, std::cos(t), std::sin(t), std::cos(2 * t), std::sin(2 * t), std::cos(3 * t), std::sin(3 * t)};
+        }
+        return out;
+    }();
     const Line p = even(l, 0.35);
     if (p.size() < 16) return {};
     std::vector<uint8_t> seen(p.size(), 1);
@@ -182,42 +192,59 @@ Line oval(const Line& l, const Line& hidden, double most, double usual) {
     }
     const auto count = size_t(std::ranges::count(seen, 1));
     if (count * 2 < p.size()) return {};
+    // some of its points are enough to fit it; how well it fits all of them say
+    constexpr size_t kEnough = 300;
+    std::vector<size_t> some;
+    std::vector<float> all_x, all_y, some_x, some_y;
+    for (size_t i = 0; i < p.size(); i++) {
+        all_x.push_back(float(p[i].x)), all_y.push_back(float(p[i].y));
+        if (seen[i] && i % (1 + p.size() / kEnough) == 0) some.push_back(i), some_x.push_back(all_x.back()), some_y.push_back(all_y.back());
+    }
     for (int bends = 1; bends <= 3; bends++) {
         const size_t n = size_t(2 * bends + 1);
-        auto parts_at = [&](double t, double* to) {
-            to[0] = 1;
-            for (int k = 1; k <= bends; k++) to[2 * k - 1] = std::cos(k * t), to[2 * k] = std::sin(k * t);
-        };
-        std::vector<double> t(p.size()), off(p.size());
-        for (size_t i = 0; i < p.size(); i++) t[i] = 2 * std::numbers::pi * double(i) / double(p.size());
         Line q(kPoints);
+        // which of the points of `q` is the nearest one, and how far it is
+        std::vector<int> at;
+        std::vector<float> off;
+        auto measure = [&](const std::vector<float>& px, const std::vector<float>& py) {
+            const size_t count = px.size();
+            at.assign(count, 0), off.assign(count, 1e18f);
+            for (int k = 0; k < kPoints; k++) {
+                const float qx = float(q[size_t(k)].x), qy = float(q[size_t(k)].y);
+                const float *x = px.data(), *y = py.data();
+                float* f = off.data();
+                int* a = at.data();
+                for (size_t i = 0; i < count; i++) {
+                    const float d = (x[i] - qx) * (x[i] - qx) + (y[i] - qy) * (y[i] - qy);
+                    a[i] = d < f[i] ? k : a[i];
+                    f[i] = d < f[i] ? d : f[i];
+                }
+            }
+        };
+        std::vector<int> before;
+        for (const size_t i : some) before.push_back(int(i * kPoints / p.size()));
         for (int round = 0; round < 12; round++) {
             std::vector<double> a(n * n), x(n), y(n);
-            double b[7];
-            for (size_t i = 0; i < p.size(); i++) {
-                if (!seen[i]) continue;
-                parts_at(t[i], b);
+            for (size_t i = 0; i < some.size(); i++) {
+                const std::array<double, 7>& b = waves[size_t(before[i])];
                 for (size_t r = 0; r < n; r++) {
                     for (size_t c = 0; c < n; c++) a[r * n + c] += b[r] * b[c];
-                    x[r] += b[r] * p[i].x, y[r] += b[r] * p[i].y;
+                    x[r] += b[r] * p[some[i]].x, y[r] += b[r] * p[some[i]].y;
                 }
             }
             if (!solve(a, x) || !solve(a, y)) return {};
-            for (int k = 0; k < kPoints; k++) {
-                parts_at(2 * std::numbers::pi * k / kPoints, b);
-                q[size_t(k)] = {};
-                for (size_t c = 0; c < n; c++) q[size_t(k)] = q[size_t(k)] + Point{x[c], y[c]} * b[c];
+            for (size_t k = 0; k < kPoints; k++) {
+                q[k] = {};
+                for (size_t c = 0; c < n; c++) q[k] = q[k] + Point{x[c], y[c]} * waves[k][c];
             }
-            for (size_t i = 0; i < p.size(); i++) {
-                double best = 1e18;
-                for (int k = 0; k < kPoints; k++)
-                    if (const Point g = p[i] - q[size_t(k)]; dot(g, g) < best) best = dot(g, g), t[i] = 2 * std::numbers::pi * k / kPoints;
-                off[i] = std::sqrt(best);
-            }
+            measure(some_x, some_y);
+            if (at == before) break;
+            before = at;
         }
+        measure(all_x, all_y);
         double worst = 0, sum = 0;
         for (size_t i = 0; i < p.size(); i++)
-            if (seen[i]) worst = std::max(worst, off[i]), sum += off[i] * off[i];
+            if (seen[i]) worst = std::max(worst, std::sqrt(double(off[i]))), sum += off[i];
         int left = 0;  // it bends one way only
         for (size_t k = 0; k < q.size(); k++) {
             const Point a = q[(k + 1) % q.size()] - q[k], b = q[(k + 2) % q.size()] - q[(k + 1) % q.size()];
@@ -243,12 +270,13 @@ Line box(const Line& l) {
 }
 
 double from_line(Point p, const Line& l) {
-    double best = 1e9;
+    double best = 1e18;
     for (size_t i = 0; i + 1 < l.size(); i++) {
         const Point v = l[i + 1] - l[i], g = p - l[i];
-        best = std::min(best, (g - v * std::clamp(dot(g, v) / std::max(dot(v, v), 1e-9), 0.0, 1.0)).length());
+        const Point off = g - v * std::clamp(dot(g, v) / std::max(dot(v, v), 1e-9), 0.0, 1.0);
+        best = std::min(best, dot(off, off));
     }
-    return best;
+    return std::sqrt(best);
 }
 
 void split(const Line& l, size_t a, size_t b, double most, std::vector<size_t>& out);
@@ -396,23 +424,44 @@ Line border_of_polygon(const Line& l, const Line& p) {
 // ---- lines
 
 // A smooth line through points.
-Line through(const Line& l) {
+// A point of a line, as a mixture of those that the line goes through.
+struct Mixed {
+    std::array<size_t, 4> of{};
+    std::array<double, 4> much{};
+};
+std::vector<Mixed> along(size_t count) {
     constexpr int kSteps = 6;
-    Line out;
-    for (size_t i = 0; i + 1 < l.size(); i++) {
-        const Point b = l[i], c = l[i + 1], a = i ? l[i - 1] : b * 2 - c, d = i + 2 < l.size() ? l[i + 2] : c * 2 - b;
-        for (int k = 0; k < kSteps; k++) {
-            const double t = double(k) / kSteps;
-            out.push_back((b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * (t * t) + (b * 3 - a - c * 3 + d) * (t * t * t)) * 0.5);
-        }
+    std::vector<Mixed> out;
+    if (count < 3) {
+        for (size_t i = 0; i < count; i++) out.push_back({{i}, {1}});
+        return out;
     }
-    out.push_back(l.back());
+    for (size_t i = 0; i + 1 < count; i++)
+        for (int k = 0; k < kSteps; k++) {
+            const double t = double(k) / kSteps, t2 = t * t, t3 = t2 * t;
+            double a = (2 * t2 - t - t3) / 2, b = (2 - 5 * t2 + 3 * t3) / 2, c = (t + 4 * t2 - 3 * t3) / 2, d = (t3 - t2) / 2;
+            // before the first one and after the last one it goes straight on
+            if (!i) b += 2 * a, c -= a, a = 0;
+            if (i + 2 == count) c += 2 * d, b -= d, d = 0;
+            out.push_back({{i ? i - 1 : 0, i, i + 1, std::min(i + 2, count - 1)}, {a, b, c, d}});
+        }
+    out.push_back({{count - 1}, {1}});
+    return out;
+}
+
+Line through(const Line& l) {
+    Line out;
+    for (const Mixed& m : along(l.size())) {
+        Point p;
+        for (size_t c = 0; c < 4; c++) p = p + l[m.of[c]] * m.much[c];
+        out.push_back(p);
+    }
     return out;
 }
 
 struct Stroke {
     Line by;  // it goes smoothly through these
-    Line points() const { return by.size() > 2 ? through(by) : by; }
+    Line points() const { return through(by); }
 };
 struct Strokes {
     std::vector<Stroke> lines;
@@ -458,21 +507,38 @@ Field depth(const Field& on) {
 
 // Zhang and Suen, "A fast parallel algorithm for thinning digital patterns": only the middle of the lines is left.
 void thin(Field& f) {
+    // only a texel beside an empty one can go
+    std::vector<int> border;
+    std::vector<uint8_t> listed(f.v.size());
+    auto around = [&](int i, auto&& what) {
+        const int x = i % f.w, y = i / f.w;
+        for (int v = std::max(y - 1, 0); v <= std::min(y + 1, f.h - 1); v++)
+            for (int u = std::max(x - 1, 0); u <= std::min(x + 1, f.w - 1); u++) what(v * f.w + u);
+    };
+    auto list = [&](int i) {
+        if (f.v[size_t(i)] > 0.5f && !listed[size_t(i)]) listed[size_t(i)] = 1, border.push_back(i);
+    };
+    for (int i = 0; i < int(f.v.size()); i++) {
+        const int x = i % f.w, y = i / f.w;
+        if (!x || !y || x + 1 == f.w || y + 1 == f.h) list(i);
+        if (f.v[size_t(i)] < 0.5f) around(i, list);
+    }
     for (bool changed = true; changed;) {
         changed = false;
         for (int half = 0; half < 2; half++) {
-            std::vector<size_t> off;
-            for (int y = 0; y < f.h; y++)
-                for (int x = 0; x < f.w; x++) {
-                    if (f(x, y) < 0.5f) continue;
-                    const bool n[8] = {f.at(x, y - 1) > 0.5f, f.at(x + 1, y - 1) > 0.5f, f.at(x + 1, y) > 0.5f, f.at(x + 1, y + 1) > 0.5f,
-                                       f.at(x, y + 1) > 0.5f, f.at(x - 1, y + 1) > 0.5f, f.at(x - 1, y) > 0.5f, f.at(x - 1, y - 1) > 0.5f};
-                    int count = 0, starts = 0;
-                    for (int i = 0; i < 8; i++) count += n[i], starts += !n[i] && n[(i + 1) % 8];
-                    const bool ends = half ? !(n[0] && n[2] && n[6]) && !(n[0] && n[4] && n[6]) : !(n[0] && n[2] && n[4]) && !(n[2] && n[4] && n[6]);
-                    if (count >= 2 && count <= 6 && starts == 1 && ends) off.push_back(size_t(y) * f.w + x);
-                }
-            for (const size_t i : off) f.v[i] = 0;
+            std::vector<int> off;
+            for (const int i : border) {
+                const int x = i % f.w, y = i / f.w;
+                const bool n[8] = {f.at(x, y - 1) > 0.5f, f.at(x + 1, y - 1) > 0.5f, f.at(x + 1, y) > 0.5f, f.at(x + 1, y + 1) > 0.5f,
+                                   f.at(x, y + 1) > 0.5f, f.at(x - 1, y + 1) > 0.5f, f.at(x - 1, y) > 0.5f, f.at(x - 1, y - 1) > 0.5f};
+                int count = 0, starts = 0;
+                for (int k = 0; k < 8; k++) count += n[k], starts += !n[k] && n[(k + 1) % 8];
+                const bool ends = half ? !(n[0] && n[2] && n[6]) && !(n[0] && n[4] && n[6]) : !(n[0] && n[2] && n[4]) && !(n[2] && n[4] && n[6]);
+                if (count >= 2 && count <= 6 && starts == 1 && ends) off.push_back(i);
+            }
+            for (const int i : off) f.v[size_t(i)] = 0;
+            std::erase_if(border, [&](int i) { return f.v[size_t(i)] < 0.5f; });
+            for (const int i : off) around(i, list);
             changed |= !off.empty();
         }
     }
@@ -567,10 +633,36 @@ std::vector<size_t> corners(const Line& l, double half) {
     return out;
 }
 
+struct Side {
+    Point from, to;
+};
+// The nearest side for each of the points whose places are `x` and `y`, and how far it is: a plain loop over floats, which the
+// compiler makes work on several at once.
+void nearest(const std::vector<float>& x, const std::vector<float>& y, const std::vector<Side>& sides, std::vector<float>& far, std::vector<int>& which) {
+    const size_t n = x.size();
+    far.assign(n, 1e18f), which.assign(n, 0);
+    const float *px = x.data(), *py = y.data();
+    float* f = far.data();
+    int* w = which.data();
+    for (size_t i = 0; i < sides.size(); i++) {
+        const Point go = sides[i].to - sides[i].from;
+        const float ax = float(sides[i].from.x), ay = float(sides[i].from.y), vx = float(go.x), vy = float(go.y), part = 1 / std::max(vx * vx + vy * vy, 1e-9f);
+        for (size_t k = 0; k < n; k++) {
+            const float gx = px[k] - ax, gy = py[k] - ay, along = (gx * vx + gy * vy) * part;
+            const float t = along < 0 ? 0 : along > 1 ? 1 : along, dx = gx - vx * t, dy = gy - vy * t, d = dx * dx + dy * dy;
+            w[k] = d < f[k] ? int(i) : w[k];
+            f[k] = d < f[k] ? d : f[k];
+        }
+    }
+    for (size_t k = 0; k < n; k++) f[k] = std::sqrt(f[k]);
+}
+
 // Lines of one width with round ends that cover as much of each texel as `f` says; nothing: it is something else.
 std::optional<Strokes> strokes(const Field& f, double fits = 0.3) {
+    constexpr size_t kMostNumbers = 60;
     constexpr double kPrice = 0.01;  // a drawing with fewer bends may fit a little less
     constexpr size_t kMostLines = 9;
+    constexpr int kLost = 50;
     Field on(f.w * kFiner, f.h * kFiner);
     double area = 0;
     for (int y = 0; y < on.h; y++)
@@ -614,8 +706,7 @@ std::optional<Strokes> strokes(const Field& f, double fits = 0.3) {
     if (all.empty() || all.size() > kMostLines) return {};
 
     // the texels at the edge tell how well lines fit
-    std::vector<Point> where;
-    std::vector<double> wanted;
+    std::vector<float> where_x, where_y, wanted;
     int edge = 0, sides = 0;
     for (int y = 0; y < f.h; y++)
         for (int x = 0; x < f.w; x++) {
@@ -623,7 +714,7 @@ std::optional<Strokes> strokes(const Field& f, double fits = 0.3) {
             for (int v = y - 2; v <= y + 2; v++)
                 for (int u = x - 2; u <= x + 2; u++) low = std::min(low, f.at(u, v)), high = std::max(high, f.at(u, v));
             if (high - low < 0.02f) continue;
-            where.push_back({x + 0.5, y + 0.5}), wanted.push_back(f(x, y));
+            where_x.push_back(float(x) + 0.5f), where_y.push_back(float(y) + 0.5f), wanted.push_back(f(x, y));
             edge += f(x, y) > 0.02f && f(x, y) < 0.98f;
             const bool on = f(x, y) > 0.5f;
             sides += on != (f.at(x - 1, y) > 0.5f) || on != (f.at(x + 1, y) > 0.5f) || on != (f.at(x, y - 1) > 0.5f) || on != (f.at(x, y + 1) > 0.5f);
@@ -685,76 +776,102 @@ std::optional<Strokes> strokes(const Field& f, double fits = 0.3) {
             for (const Point& p : e.between) put(p), price++;
         }
         v.push_back(half);
-        const size_t n = v.size(), m = where.size();
+        const size_t n = v.size(), m = wanted.size();
+        if (n > kMostNumbers) continue;
         // least squares after Levenberg and Marquardt: moves nodes, handles and the width
         auto line = [&](const std::vector<double>& v, size_t i) {
             auto get = [&](int k) { return Point{v[size_t(k)], v[size_t(k) + 1]}; };
             const Link& e = links[i];
-Stroke l{{get(number[size_t(e.from)])}};
+            Stroke l{{get(number[size_t(e.from)])}};
             for (size_t k = 0; k < e.between.size(); k++) l.by.push_back(get(handles[i] + 2 * int(k)));
             l.by.push_back(get(number[size_t(e.to)]));
             return l;
         };
-        std::vector<double> far(links.size() * m);
-        auto measure = [&](const std::vector<double>& v, size_t i, double* to) {
-            const Line l = line(v, i).points();
-            for (size_t k = 0; k < m; k++) to[k] = from_line(where[k], l);
+        // where the numbers of the points that line i goes through are
+        std::vector<std::vector<size_t>> places(links.size());
+        std::vector<std::vector<Mixed>> mixed(links.size());
+        for (size_t i = 0; i < links.size(); i++) {
+            places[i].push_back(size_t(number[size_t(links[i].from)]));
+            for (size_t k = 0; k < links[i].between.size(); k++) places[i].push_back(size_t(handles[i]) + 2 * k);
+            places[i].push_back(size_t(number[size_t(links[i].to)]));
+            mixed[i] = along(places[i].size());
+        }
+        struct Fit {
+            std::vector<double> v;
+            std::vector<Side> sides;
+            std::vector<std::pair<size_t, size_t>> of;  // each side's line, and its number there
+            std::vector<float> far, error;              // for each texel at the edge
+            std::vector<int> side;                      // the nearest one
+            double all = 0;
         };
-        auto errors = [&](const std::vector<double>& far, double half, std::vector<double>& out) {
-            for (size_t k = 0; k < m; k++) {
-                double d = 1e9;
-                for (size_t i = 0; i < links.size(); i++) d = std::min(d, far[i * m + k]);
-                out[k] = std::clamp(half - d + 0.5, 0.0, 1.0) - wanted[k];
+        auto fit = [&](std::vector<double> v) {
+            Fit t;
+            for (size_t i = 0; i < links.size(); i++) {
+                const Line l = line(v, i).points();
+                for (size_t k = 0; k + 1 < l.size(); k++) t.sides.push_back({l[k], l[k + 1]}), t.of.push_back({i, k});
             }
+            nearest(where_x, where_y, t.sides, t.far, t.side);
+            t.error.resize(m);
+            for (size_t k = 0; k < m; k++) t.error[k] = std::clamp(float(v.back()) - t.far[k] + 0.5f, 0.0f, 1.0f) - wanted[k], t.all += double(t.error[k]) * t.error[k];
+            t.v = std::move(v);
+            return t;
         };
-        auto square = [](const std::vector<double>& e) { return std::inner_product(e.begin(), e.end(), e.begin(), 0.0); };
-        std::vector<double> error(m), up(m), down(m), j(n * m), tried(far.size());
-        for (size_t i = 0; i < links.size(); i++) measure(v, i, &far[i * m]);
-        errors(far, v.back(), error);
-        double now = square(error), damp = 0.05;
+        Fit now = fit(v);
+        double damp = 0.05;
         for (int round = 0; round < 25 && damp < 1e4; round++) {
-            for (size_t p = 0; p < n; p++) {
-                constexpr double kStep = 0.1;
-                for (std::vector<double>* to : {&up, &down}) {
-                    std::vector<double> moved = v;
-                    moved[p] += to == &up ? kStep : -kStep;
-                    tried = far;
-                    for (size_t i = 0; i < links.size() && p + 1 < n; i++) {
-                        const int q = int(p) & ~1;
-                        if (number[size_t(links[i].from)] == q || number[size_t(links[i].to)] == q || (q >= handles[i] && q < handles[i] + 2 * int(links[i].between.size()))) measure(moved, i, &tried[i * m]);
-                    }
-                    errors(tried, moved.back(), *to);
-                }
-                for (size_t k = 0; k < m; k++) j[p * m + k] = (up[k] - down[k]) / (2 * kStep);
-            }
+            if (round == 5 && std::sqrt(now.all / std::max(edge, 1)) > 3 * fits) break;  // far from it
             std::vector<double> a(n * n), b(n);
-            for (size_t r = 0; r < n; r++) {
-                for (size_t c = 0; c < n; c++) a[r * n + c] = std::inner_product(&j[r * m], &j[r * m] + m, &j[c * m], 0.0);
-                b[r] = -std::inner_product(&j[r * m], &j[r * m] + m, error.begin(), 0.0);
+            for (size_t k = 0; k < m; k++) {
+                // one that is wholly inside or outside stays so
+                const double covered = now.v.back() - now.far[k] + 0.5;
+                if (covered < -0.05 || covered > 1.05) continue;
+                // the distance changes as the nearest point of the line moves towards the texel
+                const auto [i, first] = now.of[size_t(now.side[k])];
+                const Side& s = now.sides[size_t(now.side[k])];
+                const Point p{where_x[k], where_y[k]}, go = s.to - s.from;
+                const double part = std::clamp(dot(p - s.from, go) / std::max(dot(go, go), 1e-9), 0.0, 1.0);
+                const Point off = p - (s.from + go * part), to = off * (1 / std::max(off.length(), 1e-6));
+                std::array<std::pair<size_t, double>, 17> by;
+                size_t count = 0;
+                for (const auto& [end, share] : {std::pair{first, 1 - part}, {first + 1, part}})
+                    for (size_t c = 0; c < 4; c++) {
+                        const Mixed& at = mixed[i][end];
+                        if (at.much[c] == 0) continue;
+                        const size_t place = places[i][at.of[c]];
+                        by[count++] = {place, to.x * at.much[c] * share}, by[count++] = {place + 1, to.y * at.much[c] * share};
+                    }
+                by[count++] = {n - 1, 1};
+                for (size_t r = 0; r < count; r++) {
+                    for (size_t c = 0; c < count; c++) a[by[r].first * n + by[c].first] += by[r].second * by[c].second;
+                    b[by[r].first] -= by[r].second * now.error[k];
+                }
             }
             for (size_t r = 0; r < n; r++) a[r * n + r] += damp * (a[r * n + r] + 0.05);
             if (!solve(a, b)) break;
-            for (size_t p = 0; p < n; p++) b[p] += v[p];
-            for (size_t i = 0; i < links.size(); i++) measure(b, i, &tried[i * m]);
-            errors(tried, b.back(), up);
-            const double then = square(up);
-            if (then < now) {
-                const bool done = now - then < 0.01 * now;
-                v = b, far = tried, error = up, now = then, damp *= 0.4;
+            for (size_t p = 0; p < n; p++) b[p] += now.v[p];
+            Fit then = fit(std::move(b));
+            if (then.all < now.all) {
+                const bool done = now.all - then.all < 0.01 * now.all;
+                now = std::move(then), damp *= 0.4;
                 if (done) break;
             } else damp *= 4;
         }
+        v = now.v;
+        std::vector<float>& error = now.error;
+        // lines that leave a corner out, or stick out of a filled shape, are none, however well the rest fits
+        const auto lost = std::ranges::count_if(error, [](float e) { return std::abs(e) > 0.65f; });
+        const bool shaped = lost > std::max(1, edge / kLost);
         // a few texels may be faults of the packing
-        for (double& e : error) e *= e;
+        for (float& e : error) e *= e;
         std::ranges::sort(error);
         const double off = std::sqrt(std::accumulate(error.begin(), error.end() - long(0.06 * edge), 0.0) / std::max(edge, 1));
-        if (off < fits && off + kPrice * price < least && v.back() > 0.3) {
+        if (!shaped && off < fits && off + kPrice * price < least && v.back() > 0.3) {
             least = off + kPrice * price;
             best.emplace();
             best->half = v.back();
             for (size_t i = 0; i < links.size(); i++) best->lines.push_back(line(v, i));
         }
-        if (best && off < good) break;
+        if (best && !shaped && off < good) break;
     }
     return best;
 }
@@ -769,8 +886,12 @@ std::vector<uint8_t> cover_of(const Line& l, int w, int h) {
 
 std::vector<uint8_t> cover_of(const Line& l, double half, int w, int h) {
     std::vector<uint8_t> out(size_t(w) * h * kTimes * kTimes);
-    for (int y = 0; y < h * kTimes; y++)
-        for (int x = 0; x < w * kTimes; x++)
+    const auto [x0, x1] = std::ranges::minmax(l, {}, &Point::x);
+    const auto [y0, y1] = std::ranges::minmax(l, {}, &Point::y);
+    auto from = [&](double v, int most) { return std::clamp(int((v - half - 1) * kTimes), 0, most * kTimes); };
+    auto to = [&](double v, int most) { return std::clamp(int((v + half + 1) * kTimes) + 1, 0, most * kTimes); };
+    for (int y = from(y0.y, h); y < to(y1.y, h); y++)
+        for (int x = from(x0.x, w); x < to(x1.x, w); x++)
             out[size_t(y) * w * kTimes + x] = uint8_t(std::lround(255 * std::clamp((half - from_line({(x + 0.5) / kTimes, (y + 0.5) / kTimes}, l)) * kTimes + 0.5, 0.0, 1.0)));
     return out;
 }
@@ -851,6 +972,7 @@ std::vector<uint8_t> edge_of(const std::vector<uint8_t>& drawn, int w, int h, co
     constexpr double kMost = 0.8, kUsual = 0.36, kLines = 0.27;
     const Field f = padded(w, h, [&](int i) { return float(drawn[size_t(i)]); });
     const std::vector<Line> edges = contours(f);
+    if (edges.size() > kMostParts) return {};
     const size_t wide = size_t(w) * kTimes;
     std::vector<uint8_t> out, holes;
     for (const Line& l : edges) {
@@ -890,7 +1012,7 @@ std::vector<uint8_t> edge_of(const std::vector<uint8_t>& drawn, int w, int h, co
             }
         }
         if (q.empty()) {
-            const std::optional<Strokes> s = strokes(f, kLines);
+            const std::optional<Strokes> s = w * h > kLargest ? std::nullopt : strokes(f, kLines);
             if (!s) return {};
             out.clear();
             for (const Stroke& line : s->lines) join(out, cover_of(moved(line.points()), s->half, w, h));
@@ -1014,31 +1136,58 @@ std::vector<Piece> fit(const FlatDrawing& d, const Trace& trace, std::vector<uin
     std::vector<Strokes> drawn_lines;
     std::vector<Line> polygons;
     bool simple = false;
-    for (int k = n - 1; k > 0; k--) {  // the innermost first: a border goes evenly round what lies in it
-        const Field f = padded([&](int i) {
+    if (w * h > kLargest) return {};
+    struct Level {
+        Field of;                 // how much of each texel this colour and those inside it have
+        std::vector<int> number;  // of the part it belongs to
+        int count;
+    };
+    std::vector<Level> levels;
+    int all = 0;
+    for (int k = 0; k < n; k++) {
+        Level l{padded([&](int i) {
             float s = 0;
             for (int j = k; j < n; j++) s += d.shares[size_t(j)][size_t(i)];
             return s;
-        });
-        Line above;  // texels that lie on top
-        for (int i = 0; i < w * h; i++) {
-            float s = 0;
-            for (int j = k + 1; j < n; j++) s += d.shares[size_t(j)][size_t(i)];
-            if (s > 0.3f) above.push_back({i % w + 0.5, i / w + 0.5});
+        }), {}, 0};
+        std::vector<uint8_t> on(l.of.v.size());
+        std::ranges::transform(l.of.v, on.begin(), [](float v) { return v > 0.5f; });
+        if (k) all += l.count = parts(on, wide, high, l.number);
+        if (all > kMostParts) return {};
+        levels.push_back(std::move(l));
+    }
+    for (int k = n - 1; k > 0; k--) {  // the innermost first: a border goes evenly round what lies in it
+        const auto& [f, number, count] = levels[size_t(k)];
+        Line above;  // the edge of what lies on top
+        if (k + 1 < n) {
+            const Field& top = levels[size_t(k + 1)].of;
+            auto on = [&](int x, int y) { return top(x + kPad, y + kPad) > 0.3f; };
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (on(x, y) && !(on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1))) above.push_back({x + 0.5, y + 0.5});
         }
-        std::vector<uint8_t> on(f.v.size());
-        std::ranges::transform(f.v, on.begin(), [](float v) { return v > 0.5f; });
-        std::vector<int> number;
-        const int count = parts(on, wide, high, number);
         std::vector<uint8_t> traced(size_t(count) + 1);
         for (int part = 1; part <= count; part++) {
-            Field g(wide, high);
+            // only the box round it is looked at
+            int x0 = wide, y0 = high, x1 = 0, y1 = 0;
             for (int y = 0; y < high; y++)
                 for (int x = 0; x < wide; x++)
-                    for (int v = std::max(y - 1, 0); v <= std::min(y + 1, high - 1); v++)
-                        for (int u = std::max(x - 1, 0); u <= std::min(x + 1, wide - 1); u++)
-                            if (number[size_t(v) * wide + u] == part) g(x, y) = f(x, y);
+                    if (number[size_t(y) * wide + x] == part) x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y);
+            x0 = std::max(x0 - 3, 0), y0 = std::max(y0 - 3, 0), x1 = std::min(x1 + 3, wide - 1), y1 = std::min(y1 + 3, high - 1);
+            auto its_own = [&](const Field& from) {
+                Field out(x1 - x0 + 1, y1 - y0 + 1);
+                for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                        for (int v = std::max(y - 1, 0); v <= std::min(y + 1, high - 1); v++)
+                            for (int u = std::max(x - 1, 0); u <= std::min(x + 1, wide - 1); u++)
+                                if (number[size_t(v) * wide + u] == part) out(x - x0, y - y0) = from(x, y);
+                return out;
+            };
+            const Field g = its_own(f);
+            const Point box_at{double(x0), double(y0)};
             std::vector<Line> lines = contours(g);
+            for (Line& l : lines)
+                for (Point& p : l) p = p + box_at;
             if (lines.empty()) continue;
             const Line big = moved(*std::ranges::max_element(lines, {}, area_of_box));
             auto holds = [&](const Line& l) {
@@ -1062,10 +1211,11 @@ std::vector<Piece> fit(const FlatDrawing& d, const Trace& trace, std::vector<uin
                     continue;
                 }
                 // open at one end, as a finger where the hand covers it: the edge that is drawn gives the curve, the end is only filled
-                Line bare;
+                Line bare;  // the empty texels beside the drawing
+                auto drawn = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && d.drawn[size_t(y) * w + x]; };
                 for (int y = -1; y <= h; y++)
                     for (int x = -1; x <= w; x++)
-                        if (x < 0 || y < 0 || x == w || y == h || !d.drawn[size_t(y) * w + x]) bare.push_back({x + 0.5, y + 0.5});
+                        if (!drawn(x, y) && (drawn(x - 1, y) || drawn(x + 1, y) || drawn(x, y - 1) || drawn(x, y + 1))) bare.push_back({x + 0.5, y + 0.5});
                 const Line p = even(big, 0.35);
                 const std::vector<double> to_bare = gaps(p, bare), to_edge = gaps(bare, big);
                 Line open, hidden;
@@ -1115,14 +1265,11 @@ std::vector<Piece> fit(const FlatDrawing& d, const Trace& trace, std::vector<uin
             std::optional<Strokes> s = strokes(g);
             bool around = false;  // the lines go round something
             if (!s && int(like.size()) < n - k) {
-                Field alone = padded([&](int i) {
+                s = strokes(its_own(padded([&](int i) {
                     float s = 0;
                     for (const int j : like) s += d.shares[size_t(j)][size_t(i)];
                     return s;
-                });
-                for (size_t i = 0; i < alone.v.size(); i++)
-                    if (g.v[i] <= 0) alone.v[i] = 0;
-                s = strokes(alone);
+                })));
                 around = s.has_value();
             }
             if (!s) {
@@ -1130,6 +1277,8 @@ std::vector<Piece> fit(const FlatDrawing& d, const Trace& trace, std::vector<uin
                 continue;
             }
             simple = true;
+            for (Stroke& l : s->lines)
+                for (Point& p : l.by) p = p + box_at;
             drawn_lines.push_back(*s);
             auto own = [&](const Line& l) {  // the colour that is there
                 return *std::ranges::max_element(like, {}, [&](int j) {

@@ -40,7 +40,7 @@ float from_mixtures(const Color& c, const std::vector<Color>& colors) {
 // `made` seen from as far as the drawing is the drawing: flat places have their colour, and a texel at an edge lies between the
 // colours around it, as the edge may move a little. One texel in `few` may differ, one in `very_few` plainly: faults of the packing.
 bool same_picture(const Drawing& d, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& made, int few, int very_few) {
-    constexpr float kSeen = 7, kPlain = 25;
+    constexpr float kSeen = 7, kPlain = 25, kMissing = 19;
     std::vector<Color> small(cleaned.size());
     for (size_t i = 0; i < made.size(); i++) {
         const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
@@ -62,7 +62,7 @@ bool same_picture(const Drawing& d, const std::vector<Color>& cleaned, const std
             for (int k = 0; k < 3; k++) wanted[k] = std::clamp(wanted[k], low[k], high[k]);
             const float off = difference(wanted, cleaned[i]);
             all++, seen += off > kSeen, plain += off > kPlain;
-            wrong[i] = off > kPlain;
+            wrong[i] = off > kMissing;
             // four alike beside each other are a detail that is missing
             if (x && y && std::ranges::all_of(std::array{i, i - 1, i - d.w, i - d.w - 1}, [&](size_t j) { return wrong[j] && difference(cleaned[j], cleaned[i]) < kSame / 2; })) return false;
         }
@@ -208,21 +208,21 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     // each place belongs to the colour near it that it is most like
     const int wide = w * kFiner, high = h * kFiner;
     std::vector<int> of(size_t(wide) * high);
-    for (int y = 0; y < high; y++)
-        for (int x = 0; x < wide; x++) {
-            const int sx = x / kFiner, sy = y / kFiner;
-            uint32_t near = 0;
-            for (int far = 1; far <= 3 && !(near & (near - 1)); far++)
-                for (int v = std::max(sy - far, 0); v <= std::min(sy + far, h - 1); v++)
-                    for (int u = std::max(sx - far, 0); u <= std::min(sx + far, w - 1); u++)
-                        if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
-            const Color& here = large[size_t(y) * wide + x];
-            int best = 0;
+    for (int i = 0; i < w * h; i++) {
+        const int sx = i % w, sy = i / w;
+        uint32_t near = 0;
+        for (int far = 1; far <= 3 && !(near & (near - 1)); far++)
+            for (int v = std::max(sy - far, 0); v <= std::min(sy + far, h - 1); v++)
+                for (int u = std::max(sx - far, 0); u <= std::min(sx + far, w - 1); u++)
+                    if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
+        for (int k = 0; k < kFiner * kFiner; k++) {
+            const size_t at = size_t(sy * kFiner + k / kFiner) * wide + sx * kFiner + k % kFiner;
             float least = 1e9f;
             for (size_t c = 0; c < colors.size(); c++)
-                if (const float far = difference(here, colors[c]); (!near || near >> c & 1) && far < least) least = far, best = int(c);
-            of[size_t(y) * wide + x] = best;
+                if (!near || near >> c & 1)
+                    if (const float far = difference(large[at], colors[c]); far < least) least = far, of[at] = int(c);
         }
+    }
     // from the outermost to the innermost; each shape goes on below those that follow, so that no gap is left between them
     std::vector<float> deep(colors.size()), texels(colors.size());
     std::vector<int> depth(cleaned.size());
