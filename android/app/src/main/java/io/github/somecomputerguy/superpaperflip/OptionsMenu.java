@@ -649,7 +649,7 @@ final class OptionsMenu extends Dialog {
         int cur = 0;
         for (int i = 0; i < shown.length; i++) {
             int lines = MenuRules.LINES[shown[i]];
-            names[i] = lines == 0 ? a.getString(R.string.res_auto) : lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
+            names[i] = lines == 0 ? a.getString(R.string.res_auto) + (a.automaticLines() == 0 ? "" : " (" + a.automaticLines() + "p)") : lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
             if (lines == saved) cur = i;
         }
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, i -> a.setLines(MenuRules.LINES[shown[i]]));

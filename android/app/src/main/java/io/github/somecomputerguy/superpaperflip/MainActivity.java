@@ -870,7 +870,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setLines(int lines) {
         prefs.edit().putInt("res_lines", lines).apply();
         Native.setOption("lines", lines);
+        sizeSurface();
     }
+
+    private SurfaceHolder surface;
+
+    // A TV box draws its pages with fewer pixels than the TV has; the game's picture has a size of its own.
+    private void sizeSurface() {
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return;
+        final Display.Mode mode = getDisplay().getMode();
+        final int lines = Math.min(mode.getPhysicalHeight(), Math.max(TV_LINES, prefs.getInt("res_lines", 0)));
+        surface.setFixedSize(mode.getPhysicalWidth() * lines / mode.getPhysicalHeight(), lines);
+    }
+
+    /** what "Automatic" is where it is less than the screen has, else 0: the Shield holds 60 pictures a second everywhere only up to TV_LINES */
+    int automaticLines() { return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) && pictureLines() > TV_LINES ? TV_LINES : 0; }
 
     /** the height of the 16:9 picture on this screen, in points */
     int pictureLines() {
@@ -897,11 +911,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final FrameLayout all = new FrameLayout(this);
         final SurfaceView picture = new SurfaceView(this);
         picture.getHolder().addCallback(this);
-        // A TV box draws its pages with fewer pixels than the TV has. The Shield holds 60 pictures a second everywhere only up to TV_LINES.
-        final Display.Mode mode = getDisplay().getMode();
-        final int lines = Math.min(mode.getPhysicalHeight(), TV_LINES);
-        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK))
-            picture.getHolder().setFixedSize(mode.getPhysicalWidth() * lines / mode.getPhysicalHeight(), lines);
+        surface = picture.getHolder();
+        sizeSurface();
         touch = new TouchView(this);
         all.addView(picture);
         all.addView(touch);
