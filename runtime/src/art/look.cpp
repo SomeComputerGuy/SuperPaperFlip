@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <string_view>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -23,12 +24,14 @@ constexpr uint32_t kMagic = 0x53504C4B, kVersion = 1, kMostPictures = 256, kRun 
 constexpr float kScale = 6;                                                  // pixels for one of the game's units
 constexpr float kLeastTall = 125;                                            // small ones are drawn larger
 constexpr float kWalkStep = 4, kPoseStep = 10, kWalkLong = 120, kPoseLong = 96;  // frames
-constexpr float kDashWide = 200, kDashStep = 2, kDashLong = 60;                // pixels; frames: 30 pictures a second, as the pages have
+constexpr float kDashWide = 200, kPixlWide = 120, kDashStep = 2, kDashLong = 60;                // pixels; frames: 30 pictures a second, as the pages have
 constexpr int kHeartWide = 120, kHeartTall = 105, kHeartPictures = 45;             // pixels; also 30 a second
 constexpr size_t kRowAhead = 3, kGuestsAhead = 1;
 constexpr int kKept = 32;     // so many of the row are kept in files: a page may only be there for a few seconds
 constexpr int kAtOnce = 24;   // so many are drawn without a rest: enough that nobody is on the page twice
 constexpr int kRest = 9;      // then it rests so many times as long as it worked, and those from the files come again: about a tenth of a core
+
+constexpr uint64_t kQuickUs = 10000;  // longer than it takes to read one from its file
 
 struct Role {
     const char *file, *prefix = "", *pose = "S_1", *walk = "W_1";  // the names of its motions begin with `prefix`
@@ -72,9 +75,9 @@ constexpr Role kCast[] = {
     {"n_stg1_monban_m", "stg1_monban_m_"}, {"e_gii"}, {"n_G_ang_w"},
 };
 constexpr int kCount = (int)std::size(kCast);
+constexpr const char* kPixls[] = {"FRY_infom", "FRY_bakudan", "FRY_slit", "FRY_hummr", "FRY_throw", "FRY_mekri", "FRY_mini", "FRY_hipat", "FRY_count", "FRY_dash", "FRY_move", "FRY_pkyrn"};
 constexpr Role kFlyer = {"e_jigen", "", "S_2", "W_2"};  // with his cape spread
 constexpr int kFlyerAfter = 6;                                 // so many of the row come first
-constexpr int kHeartsAfter = 4;   // so many figures come before the hearts
 // parts that the game shows only at times: an item's hat, and the sprout of its sixth chapter
 constexpr const char* kTakenOff[] = {"Sp_boushi", "Kinome"};
 
@@ -89,6 +92,21 @@ bool draw_clip(Figure& f, int m, float step, float most, const Box& box, float s
         if (clip.pictures.back().pixels.empty()) return false;
     }
     return true;
+}
+
+// how a Pixl flies, `most` pixels wide or high; empty: the disc has other files
+Clip fly(disc::Partition& disc, const std::string& name, float most, const std::atomic<bool>& stop) {
+    std::vector<uint8_t> file, textures;
+    if (!disc.file("a/" + name, file) || !disc.file("a/" + Figure::texture_file(Bytes(file)) + "-", textures)) return {};
+    const auto f = Figure::read(Bytes(file), Bytes(textures));
+    const int m = f ? f->motion("W_1") : -1;
+    if (m < 0) return {};
+    const Figure::Motion& motion = f->motions()[(size_t)m];
+    Box box;
+    for (float t = motion.from; t <= std::min(motion.to, motion.from + kDashLong) && f->pose(m, t); t++) box.add(f->seen());
+    Clip clip;
+    if (box.empty() || !draw_clip(*f, m, kDashStep, kDashLong, box, std::min(most / (box.right - box.left), most / (box.top - box.bottom)), stop, clip)) return {};
+    return clip;
 }
 
 std::unique_ptr<Walker> draw_walker(disc::Partition& disc, const Role& role, const std::atomic<bool>& stop) {
@@ -275,30 +293,9 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc) {
             if (picture(Bytes(icons), kHeart + i, b->hearts[i])) b->hearts[i] = enlarged(b->hearts[i], 3);
     }
     if (std::vector<uint8_t> font; disc.file("font/papermarioset_EU.bfn", font)) b->lettering = lettering(Bytes(font));
-    if (std::vector<uint8_t> file, textures; disc.file("a/FRY_dash", file) && disc.file("a/" + Figure::texture_file(Bytes(file)) + "-", textures)) {
-        const auto f = Figure::read(Bytes(file), Bytes(textures));
-        const int m = f ? f->motion("W_1") : -1;
-        const std::atomic<bool> stop = false;
-        Box box;
-        if (m >= 0)
-            for (float t = f->motions()[(size_t)m].from; t <= std::min(f->motions()[(size_t)m].to, f->motions()[(size_t)m].from + kDashLong) && f->pose(m, t); t++) box.add(f->seen());
-        if (box.empty() || !draw_clip(*f, m, kDashStep, kDashLong, box, std::min(kDashWide / (box.right - box.left), kDashWide / (box.top - box.bottom)), stop, b->dash)) b->dash = {};
-    }
+    const std::atomic<bool> no = false;
+    b->dash = fly(disc, "FRY_dash", kDashWide, no);
     return b;
-}
-
-std::shared_ptr<Hearts> make_hearts(disc::Partition& disc, const Backdrop& b) {
-    auto h = std::make_shared<Hearts>();
-    std::array<std::vector<Picture>, kPureHearts> turning;
-    if (std::vector<uint8_t> models, textures; disc.file("eff/effdata.dat", models) && disc.file("eff/effdata.tpl", textures))
-        turning = pure_hearts(Bytes(models), Bytes(textures), kHeartPictures, kHeartWide, kHeartTall);
-    for (size_t i = 0; i < h->size(); i++) {
-        Clip& c = (*h)[i];
-        c.frames = kHeartTurn, c.loops = true;
-        if (turning[i].empty()) c.pictures.push_back(b.hearts[i]);
-        else c.pictures = std::move(turning[i]);
-    }
-    return h;
 }
 
 Studio::Studio(std::shared_ptr<disc::Partition> disc, std::string folder) : disc_(std::move(disc)), folder_(std::move(folder)), thread_([this] { work(); }) {}
@@ -327,6 +324,12 @@ std::shared_ptr<const Hearts> Studio::hearts() {
     return hearts_;
 }
 
+std::vector<std::shared_ptr<const Clip>> Studio::pixls() {
+    const std::scoped_lock lock(mutex_);
+    if (!std::exchange(pixls_wanted_, true)) wanted_.notify_all();
+    return pixls_;
+}
+
 std::shared_ptr<const Walker> Studio::next(Queue& from) {
     const std::scoped_lock lock(mutex_);
     if (from.empty()) return nullptr;
@@ -334,6 +337,23 @@ std::shared_ptr<const Walker> Studio::next(Queue& from) {
     from.pop_front();
     wanted_.notify_all();
     return w;
+}
+
+// one more picture for each of the hearts; false: they have all of them
+bool add_hearts(disc::Partition& disc, const Backdrop& b, std::unique_ptr<HeartArt>& art, Hearts& to) {
+    if (!art) {
+        std::vector<uint8_t> models, textures;
+        if (disc.file("eff/effdata.dat", models)) disc.file("eff/effdata.tpl", textures);
+        art = std::make_unique<HeartArt>(Bytes(models), Bytes(textures), kHeartWide, kHeartTall);
+        for (Clip& c : to) c.frames = kHeartTurn, c.loops = true;
+        if (!art->good())
+            for (size_t i = 0; i < to.size(); i++) to[i].pictures.push_back(b.hearts[i]);
+        return art->good();
+    }
+    const size_t done = to[0].pictures.size();
+    auto next = art->at(kHeartTurn * (float)done / kHeartPictures);
+    for (size_t i = 0; i < to.size(); i++) to[i].pictures.push_back(std::move(next[i]));
+    return done + 1 < kHeartPictures;
 }
 
 void Studio::work() {
@@ -352,22 +372,38 @@ void Studio::work() {
     backdrop_ = b;
     using Clock = std::chrono::steady_clock;
     int row = 0, again = 0, guest = kCount / 2;  // the guests come from the other half, so nobody is there twice at once
-    int known = 0, failed = 0, made = 0;
+    int known = 0, failed = 0, made = 0, pixl = 0;
+    bool others = false;
     Clock::time_point rest{};
+    std::unique_ptr<HeartArt> art;
+    auto hearts = std::make_shared<Hearts>();
     while (!stop_ && failed < kCount) {
         Queue* const to = row_.size() < kRowAhead ? &row_ : guests_.size() < kGuestsAhead ? &guests_ : nullptr;
         const bool flying = made == kFlyerAfter;
-        if (!to && !flying) {
-            wanted_.wait(lock);
+        const bool turn = !flying && (!to || others);  // the others come in turn with the figures that had to be drawn
+        if (turn && pixls_wanted_ && pixl < (int)std::size(kPixls)) {
+            others = false;
+            lock.unlock();
+            auto c = std::make_shared<Clip>(fly(*disc_, kPixls[pixl++], kPixlWide, stop_));
+            for (Picture& p : c->pictures) number(p);
+            lock.lock();
+            if (!c->pictures.empty()) pixls_.push_back(std::move(c));
             continue;
         }
-        if (made == kHeartsAfter && !hearts_) {
+        if (turn && !hearts_) {  // one more picture of them
+            others = false;
             lock.unlock();
-            const auto h = make_hearts(*disc_, *b);
-            for (Clip& c : *h)
-                for (Picture& p : c.pictures) number(p);
+            const bool more = add_hearts(*disc_, *b, art, *hearts);
             lock.lock();
-            hearts_ = h;
+            if (more) continue;
+            for (Clip& c : *hearts)
+                for (Picture& p : c.pictures) number(p);
+            hearts_ = std::move(hearts);
+            art = nullptr;
+            continue;
+        }
+        if (!to && !flying) {
+            wanted_.wait(lock);
             continue;
         }
         made++;
@@ -380,7 +416,10 @@ void Studio::work() {
             for (Clip* c : {&w->walk, &w->pose})
                 for (Picture& p : c->pictures) number(p);
         else if (!stop_) LOG("[setup] %s cannot be drawn", (flying ? kFlyer : kCast[who]).file);
-        if (draws) rest = Clock::now() + kRest * std::chrono::microseconds(platform::thread_cpu_us(pthread_self()) - start);
+        const uint64_t took = platform::thread_cpu_us(pthread_self()) - start;
+        if (draws) rest = Clock::now() + kRest * std::chrono::microseconds(took);
+        others = made > kFlyerAfter && took > kQuickUs;
+        if (w) w->pixl = !flying && std::string_view(kCast[who].file).starts_with("FRY_");
         lock.lock();
         if (w && who == known && who < kKept) known++;
         failed = w ? 0 : failed + 1;

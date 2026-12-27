@@ -9,6 +9,7 @@ import java.util.Map;
 
 /** The opened game's own picture behind the pages: its title, its logo and its cast (runtime/src/art/scene.h). It goes on from page to page. */
 final class PageScene {
+    static final int PAGES = 0, SECOND = 1;  // who shows it: the pages, the device's second screen
     private static final int OF = 8, MOST = 128;  // numbers for each sprite, see jni_main.cpp; sprites
     private static final float IN = 0.6f;
 
@@ -46,7 +47,7 @@ final class PageScene {
     static boolean cross(Canvas canvas, android.graphics.RectF to) {
         if (number == 0) return false;
         if (cross == null) {
-            int[] all = Native.scenePicture(-1);
+            int[] all = Native.sceneCross();
             if (all[0] == 0) return true;
             cross = bitmap(all);
         }
@@ -58,36 +59,40 @@ final class PageScene {
     /** Dashell as it flies at this time, its nose to the left; null: it is not there yet. */
     static Bitmap dash(float t) {
         if (number == 0) return null;
-        if (dash == null) dash = new Bitmap[Native.sceneDash()];
+        if (dash == null) dash = new Bitmap[Native.sceneDashes()];
         if (dash.length == 0) return null;
         int i = (int) (t * 30) % dash.length;
-        if (dash[i] == null) dash[i] = bitmap(Native.scenePicture(-2 - i));
+        if (dash[i] == null) dash[i] = bitmap(Native.sceneDash(i));
         return dash[i];
     }
 
-    static void draw(Canvas canvas, float t, float shown) {
-        int n = Native.drawScene(t, sprites);
-        for (int id : Native.sceneGone()) pictures.remove(id);
+    static void draw(int at, Canvas canvas, float t, float shown) {
+        int n = Native.drawScene(at, t, sprites);
+        for (int id : Native.sceneGone(at)) pictures.remove(id);
         for (int i = 0; i < n; i++) {
-            int at = i * OF, id = (int) sprites[at];
+            int from = i * OF, id = (int) sprites[from];
             Bitmap b = pictures.get(id);
             if (b == null) {
-                b = bitmap(Native.scenePicture(i));
+                b = bitmap(Native.scenePicture(at, i));
                 pictures.put(id, b);
             }
-            float w = sprites[at + 3] / b.getWidth(), h = sprites[at + 4] / b.getHeight();
+            float w = sprites[from + 3] / b.getWidth(), h = sprites[from + 4] / b.getHeight();
             matrix.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
-            matrix.postScale(sprites[at + 7] > 0 ? -w : w, h);
-            matrix.postRotate(sprites[at + 5]);
-            matrix.postTranslate(sprites[at + 1], sprites[at + 2]);
-            paint.setAlpha(Math.round(255 * sprites[at + 6] * shown));
+            matrix.postScale(sprites[from + 7] > 0 ? -w : w, h);
+            matrix.postRotate(sprites[from + 5]);
+            matrix.postTranslate(sprites[from + 1], sprites[from + 2]);
+            paint.setAlpha(Math.round(255 * sprites[from + 6] * shown));
             canvas.drawBitmap(b, matrix, paint);
         }
     }
 
-    /** The game is there: no page comes any more. */
-    static void close() {
-        Native.closeScene();
+    /** One of the two does not show it any more: the pages when the game is there. */
+    static void close(int at) {
+        int[] gone = Native.closeScene(at);
+        if (gone != null) {
+            for (int id : gone) pictures.remove(id);
+            return;
+        }
         pictures.clear();
         cross = null;
         dash = null;

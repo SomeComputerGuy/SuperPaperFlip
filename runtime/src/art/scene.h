@@ -26,10 +26,14 @@ struct Place {
 
 class Scene {
 public:
-    explicit Scene(std::unique_ptr<Studio> studio) : studio_(std::move(studio)) {}
+    explicit Scene(std::shared_ptr<Studio> studio) : studio_(std::move(studio)) {}
     bool ready();  // its backdrop is there
     // `left`, `right`: the buttons in the corners (w = 0: none); the card is in the middle, below the logo
     void place(float w, float h, Place left, Place right, float card_wide, float card_tall);
+    // Instead of place(), for the second screen of a device, which has no card: a row above and one below, the logo between them
+    // with the Pixls and the Pure Hearts all around it. Both screens may take their figures from the same studio.
+    void place_alone(float w, float h);
+    void leave();  // it draws no more: gone() tells the pictures of its figures
     const Picture& cross() const { return backdrop_->cross; }  // once it is ready
     const std::string& lettering() const { return backdrop_->lettering; }  // the same
     const Clip& dash() const { return backdrop_->dash; }      // the same
@@ -44,6 +48,12 @@ private:
         float start;  // it is in the middle of the page's left edge when the row has come this far
         float since;  // when it was put there
     };
+    struct Row {
+        std::deque<Walking> figures;  // the first one leads
+        float feet = 0, scale = 0;    // scale 0: there is no such row
+        float ahead = 0;              // so much earlier it stops
+        bool to_left = false, filled = false;  // filled: it has reached the edge that it comes from
+    };
     struct Spot {
         float middle = 0, wide = 0, tall = 0;
     };
@@ -53,25 +63,28 @@ private:
     void hearts(std::vector<Sprite>& out);
     void peek(std::vector<Sprite>& out);
     void flight(std::vector<Sprite>& out) const;
-    void row(std::vector<Sprite>& out);
+    void around(std::vector<Sprite>& out);
+    void row(Row& r, std::vector<Sprite>& out);
     void let_go(const std::shared_ptr<const Walker>& who);
 
-    std::unique_ptr<Studio> studio_;
+    std::shared_ptr<Studio> studio_;
     std::shared_ptr<const Backdrop> backdrop_;
-    std::deque<Walking> row_;  // the first one is the rightmost
+    Row below_, above_;
     std::shared_ptr<const Walker> guest_;
     std::vector<int> gone_;
-    float w_ = 0, h_ = 0, k_ = 1, card_top_ = 0, logo_middle_ = 0, logo_wide_ = 0, row_scale_ = 0;
+    float w_ = 0, h_ = 0, k_ = 1, card_top_ = 0, logo_middle_ = 0, logo_wide_ = 0;
+    float sky_top_ = 0, sky_tall_ = 0;  // where Count Bleck flies
+    bool alone_ = false;
     Spot spot_[2];
     struct Way {
         std::vector<std::pair<float, float>> points;  // evenly apart; the right one is mirrored
     } way_[2];
     std::shared_ptr<const Hearts> turning_;
     float hearts_since_ = 0;
+    std::vector<std::pair<std::shared_ptr<const Clip>, float>> pixls_;  // and since when each is there
     float heart_ = 0, apart_ = 0;  // how large a heart is, from one to the next
     float seconds_ = -1, now_ = 0;  // the page's clock, and the scene's own one, which stands still while nobody looks
     int visit_ = 0;
-    bool filled_ = false;  // the row has reached the left edge
 };
 
 }  // namespace art

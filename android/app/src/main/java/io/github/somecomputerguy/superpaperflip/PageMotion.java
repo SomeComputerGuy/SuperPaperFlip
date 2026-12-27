@@ -117,7 +117,7 @@ final class PageMotion {
                     paint.setColor(s[8] > 0 ? 0x70FFFFFF : 0x70BFE6F5);
                     canvas.drawPath(path, paint);
                 }
-            if (shown > 0) PageScene.draw(canvas, t, shown);
+            if (shown > 0) PageScene.draw(PageScene.PAGES, canvas, t, shown);
             postDelayed(next, EVERY_MS);
         }
 

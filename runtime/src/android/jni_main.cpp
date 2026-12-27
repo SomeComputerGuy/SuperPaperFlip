@@ -50,13 +50,32 @@ std::shared_ptr<disc::Partition> song_disc() {
     return g_disc;
 }
 
-// the picture behind the pages; only the app's main thread uses it
-struct {
-    std::shared_ptr<disc::Partition> disc;
+// the picture behind the pages, and the one on the device's second screen; only the app's main thread uses them
+struct Shown {
     std::unique_ptr<art::Scene> scene;
     std::vector<art::Sprite> sprites;  // of the last drawScene()
+};
+struct {
+    std::shared_ptr<disc::Partition> disc;
+    std::shared_ptr<art::Studio> studio;
+    Shown at[2];  // the pages, the second screen
     int number = 0;
 } g_page;
+
+art::Scene& page_scene(int at) {
+    auto& scene = g_page.at[at].scene;
+    if (!scene) {
+        scene = std::make_unique<art::Scene>(g_page.studio);
+        scene->ready();
+    }
+    return *scene;
+}
+
+jintArray numbers(JNIEnv* env, const std::vector<int>& from) {
+    jintArray r = env->NewIntArray((jsize)from.size());
+    if (r) env->SetIntArrayRegion(r, 0, (jsize)from.size(), from.data());
+    return r;
+}
 
 // width, height, then the points as Android's colours
 jintArray points(JNIEnv* env, const art::Picture& p) {
@@ -150,52 +169,61 @@ JNI_FN(void, closeSong)(JNIEnv*, jclass, jlong song) { delete (setup_songs::Song
 
 // ---- the pages' picture (art/scene.h)
 
-// Its number, another one for every game that is opened; 0: there is none, or not yet.
+// Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.
 JNI_FN(jint, scene)(JNIEnv*, jclass) {
     if (std::shared_ptr<disc::Partition> disc = song_disc(); disc != g_page.disc) {
-        g_page.sprites.clear();
-        g_page.scene = disc ? std::make_unique<art::Scene>(std::make_unique<art::Studio>(disc, config::cache_dir + "/pages")) : nullptr;
+        for (Shown& s : g_page.at) s = {};
+        g_page.studio = nullptr;
         g_page.disc = std::move(disc);
+    }
+    if (g_page.disc && !g_page.studio) {
+        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages");
         g_page.number++;
     }
-    return g_page.scene && g_page.scene->ready() ? g_page.number : 0;
+    return g_page.studio && g_page.studio->backdrop() ? g_page.number : 0;
 }
 // `corners`: x, y, width, height of the button at the left, then at the right. Returns where the card's top belongs.
 JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray corners, jfloat cardWide, jfloat cardTall) {
     jfloat c[8];
     env->GetFloatArrayRegion(corners, 0, 8, c);
-    g_page.scene->place(w, h, {c[0], c[1], c[2], c[3]}, {c[4], c[5], c[6], c[7]}, cardWide, cardTall);
-    return g_page.scene->card_top();
+    art::Scene& scene = page_scene(0);
+    scene.place(w, h, {c[0], c[1], c[2], c[3]}, {c[4], c[5], c[6], c[7]}, cardWide, cardTall);
+    return scene.card_top();
 }
+JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h); }
+// `at`, here and below: 0 the pages, 1 the second screen.
 // Eight numbers for each sprite: its picture, the x and y of its middle, width, height, degrees, alpha, 1 if mirrored. Returns how many sprites.
-JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jfloat seconds, jfloatArray to) {
-    g_page.scene->draw(seconds, g_page.sprites);
-    const int n = std::min((int)g_page.sprites.size(), env->GetArrayLength(to) / 8);
+JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jint at, jfloat seconds, jfloatArray to) {
+    std::vector<art::Sprite>& sprites = g_page.at[at].sprites;
+    page_scene(at).draw(seconds, sprites);
+    const int n = std::min((int)sprites.size(), env->GetArrayLength(to) / 8);
     for (int i = 0; i < n; i++) {
-        const art::Sprite& s = g_page.sprites[(size_t)i];
+        const art::Sprite& s = sprites[(size_t)i];
         const jfloat of[] = {(float)s.picture->id, s.x, s.y, s.w, s.h, s.degrees, s.alpha, s.mirrored ? 1.0f : 0.0f};
         env->SetFloatArrayRegion(to, i * 8, 8, of);
     }
     return n;
 }
-// how many pictures Dashell has, 30 a second
-JNI_FN(jint, sceneDash)(JNIEnv*, jclass) { return (jint)g_page.scene->dash().pictures.size(); }
-
-// the picture of a sprite of the last drawScene(), or -1: the red X (its width is 0 if there is none), or -2, -3...: Dashell's
-JNI_FN(jintArray, scenePicture)(JNIEnv* env, jclass, jint sprite) {
-    if (sprite < -1) return points(env, g_page.scene->dash().pictures.at((size_t)(-2 - sprite)));
-    return points(env, sprite < 0 ? g_page.scene->cross() : *g_page.sprites[(size_t)sprite].picture);
-}
+// the picture of a sprite of the last drawScene()
+JNI_FN(jintArray, scenePicture)(JNIEnv* env, jclass, jint at, jint sprite) { return points(env, *g_page.at[at].sprites.at((size_t)sprite).picture); }
+// the game's red X; its width is 0 if there is none
+JNI_FN(jintArray, sceneCross)(JNIEnv* env, jclass) { return points(env, g_page.studio->backdrop()->cross); }
+// how many pictures Dashell has, 30 a second, and each of them
+JNI_FN(jint, sceneDashes)(JNIEnv*, jclass) { return (jint)g_page.studio->backdrop()->dash.pictures.size(); }
+JNI_FN(jintArray, sceneDash)(JNIEnv* env, jclass, jint i) { return points(env, g_page.studio->backdrop()->dash.pictures.at((size_t)i)); }
 // the pictures that are not needed any more
-JNI_FN(jintArray, sceneGone)(JNIEnv* env, jclass) {
-    const std::vector<int> gone = g_page.scene->gone();
-    jintArray r = env->NewIntArray((jsize)gone.size());
-    if (r) env->SetIntArrayRegion(r, 0, (jsize)gone.size(), gone.data());
-    return r;
-}
-JNI_FN(void, closeScene)(JNIEnv*, jclass) {
-    g_page.sprites.clear();
-    g_page.scene = nullptr;
+JNI_FN(jintArray, sceneGone)(JNIEnv* env, jclass, jint at) { return numbers(env, page_scene(at).gone()); }
+// Nobody sees it any more. Returns the pictures that only it had, or null: nobody else shows the game either, all of them go.
+JNI_FN(jintArray, closeScene)(JNIEnv* env, jclass, jint at) {
+    std::vector<int> gone;
+    if (auto& scene = g_page.at[at].scene) {
+        scene->leave();
+        gone = scene->gone();
+    }
+    g_page.at[at] = {};
+    if (g_page.at[1 - at].scene) return numbers(env, gone);
+    g_page.studio = nullptr;
+    return nullptr;
 }
 
 // ---- the running game

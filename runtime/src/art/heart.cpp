@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace art {
 namespace {
@@ -12,7 +13,7 @@ namespace {
 constexpr float kPi = 3.14159265f;
 constexpr int kFiner = 3;           // samples for a pixel in each direction
 constexpr int kReflection = 129;    // the picture that the glass reflects
-constexpr float kInside = 0.2f, kLife = 60, kWay = 5;  // the little hearts: size, frames, how far they come
+constexpr float kLife = 60, kWay = 5;  // the little hearts: frames, how far they come
 constexpr int kLittle = 4;          // in one turn
 // where the glass reflects what: the game's matrix for the normals
 constexpr float kReflect[2][3] = {{0.191068f, -0.0126312f, -0.057735f}, {-0.0126312f, 0.182137f, -0.0816496f}};
@@ -150,11 +151,11 @@ class Canvas {
 public:
     Canvas(int wide, int tall, float scale, float middle) : w_(wide * kFiner), h_(tall * kFiner), scale_(scale * kFiner), middle_(middle), samples_((size_t)(w_ * h_)) {}
 
-    // turned by `degrees` about its height, then smaller by `size` and moved
-    void draw(const Part& part, const Picture& reflection, float degrees, float size, float x, float y, float stretch, float shift, Side side) {
+    // turned by `degrees` about its height, then moved
+    void draw(const Part& part, const Picture& reflection, float degrees, float x, float y, float stretch, float shift, Side side) {
         const float cs = std::cos(degrees * kPi / 180), sn = std::sin(degrees * kPi / 180);
         const auto turned = [&](const Point& p) { return Point{cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z}; };
-        const bool solid = side == Side::Both && size == 1;
+        const bool solid = side == Side::Both;
         for (size_t i = 0; i + 2 < part.corners.size(); i += 3) {
             struct Seen {
                 float x, y, z, s, t, u, v;
@@ -162,7 +163,7 @@ public:
             for (int k = 0; k < 3; k++) {
                 const Corner& from = part.corners[i + (size_t)k];
                 const Point p = turned(from.at), n = turned(from.normal);
-                c[k] = {(float)w_ / 2 + (p.x * size + x) * scale_, (float)h_ / 2 - (p.y * size + y - middle_) * scale_, p.z * size, from.s, from.t * stretch + shift,
+                c[k] = {(float)w_ / 2 + (p.x + x) * scale_, (float)h_ / 2 - (p.y + y - middle_) * scale_, p.z, from.s, from.t * stretch + shift,
                         kReflect[0][0] * n.x + kReflect[0][1] * n.y + kReflect[0][2] * n.z + 0.5f, kReflect[1][0] * n.x + kReflect[1][1] * n.y + kReflect[1][2] * n.z + 0.5f};
             }
             const float area = (c[1].x - c[0].x) * (c[2].y - c[0].y) - (c[2].x - c[0].x) * (c[1].y - c[0].y);
@@ -233,31 +234,42 @@ private:
 
 }  // namespace
 
-std::array<std::vector<Picture>, kPureHearts> pure_hearts(const Bytes& models, const Bytes& textures, int count, int wide, int tall) {
-    std::array<std::vector<Picture>, kPureHearts> all;
+struct HeartArt::Parts {
     std::vector<Part> glass, core, little;
-    Reader reader(models, textures);
     Picture reflection;
-    if (!reader.model("A", glass) || !reader.model("B", core) || !reader.model("C", little) || !picture(textures, kReflection, reflection)) return all;
+    float scale = 1, middle = 0;
+};
+
+HeartArt::HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall) : wide_(wide), tall_(tall) {
+    auto p = std::make_unique<Parts>();
+    Reader reader(models, textures);
+    if (!reader.model("A", p->glass) || !reader.model("B", p->core) || !reader.model("C", p->little) || !picture(textures, kReflection, p->reflection)) return;
     float side = 0, low = 1e9f, high = -1e9f;
-    for (const Part& p : glass)
-        for (const Corner& c : p.corners) side = std::max(side, std::hypot(c.at.x, c.at.z)), low = std::min(low, c.at.y), high = std::max(high, c.at.y);
-    if (!(side > 0 && side < 1e4f && high > low && high - low < 1e4f)) return all;
-    const float scale = std::min((float)wide / (2 * side), (float)tall / (high - low));
-    for (int i = 0; i < count; i++) {
-        const float time = kHeartTurn * (float)i / (float)count, turn = 2 * time;
-        Canvas canvas(wide, tall, scale, (low + high) / 2);
-        for (const Part& p : glass) canvas.draw(p, reflection, turn, 1, 0, 0, 1, 0, Side::Back);
-        for (const Part& p : core) canvas.draw(p, reflection, turn, 1, 0, 0, 1, -time / kHeartTurn, Side::Both);
-        for (const Part& p : glass) canvas.draw(p, reflection, turn, 1, 0, 0, 1, 0, Side::Front);
-        for (int n = 0; n < kLittle; n++) {
-            const float age = std::fmod(time + kHeartTurn * (float)n / kLittle, kHeartTurn), way = age / kLife, to = 2.4f * (float)n + 0.6f;
-            if (age >= kLife) continue;
-            for (const Part& p : little) canvas.draw(p, reflection, 0, 1, kWay * way * std::cos(to), kWay * way * std::sin(to), 1 - way, way, Side::Front);
-        }
-        canvas.shrink();
-        for (int c = 0; c < kPureHearts; c++) all[(size_t)c].push_back(canvas.picture(kColors[c]));
+    for (const Part& part : p->glass)
+        for (const Corner& c : part.corners) side = std::max(side, std::hypot(c.at.x, c.at.z)), low = std::min(low, c.at.y), high = std::max(high, c.at.y);
+    if (!(side > 0 && side < 1e4f && high > low && high - low < 1e4f)) return;
+    p->scale = std::min((float)wide / (2 * side), (float)tall / (high - low));
+    p->middle = (low + high) / 2;
+    parts_ = std::move(p);
+}
+
+HeartArt::~HeartArt() = default;
+
+std::array<Picture, kPureHearts> HeartArt::at(float frame) const {
+    const float turn = 2 * frame;
+    const Picture& reflection = parts_->reflection;
+    Canvas canvas(wide_, tall_, parts_->scale, parts_->middle);
+    for (const Part& p : parts_->glass) canvas.draw(p, reflection, turn, 0, 0, 1, 0, Side::Back);
+    for (const Part& p : parts_->core) canvas.draw(p, reflection, turn, 0, 0, 1, -frame / kHeartTurn, Side::Both);
+    for (const Part& p : parts_->glass) canvas.draw(p, reflection, turn, 0, 0, 1, 0, Side::Front);
+    for (int n = 0; n < kLittle; n++) {
+        const float age = std::fmod(frame + kHeartTurn * (float)n / kLittle, kHeartTurn), way = age / kLife, to = 2.4f * (float)n + 0.6f;
+        if (age >= kLife) continue;
+        for (const Part& p : parts_->little) canvas.draw(p, reflection, 0, kWay * way * std::cos(to), kWay * way * std::sin(to), 1 - way, way, Side::Front);
     }
+    canvas.shrink();
+    std::array<Picture, kPureHearts> all;
+    for (size_t c = 0; c < all.size(); c++) all[c] = canvas.picture(kColors[c]);
     return all;
 }
 

@@ -22,6 +22,9 @@ constexpr float kShed = 0.11f, kFloat = 5, kLittle = 30, kLittleMore = 22, kThro
 
 constexpr float kHeart = 120, kHeartShare = 0.34f, kHeartSpeed = 65, kHeartsApart = 1.5f, kEdge = 6, kClear = 16, kLogoGap = 25, kStep = 4;
 
+// the second screen, after Paint Splash's MenuLineup
+constexpr float kAloneTop = 28, kAloneGap = 40, kAloneWide = 0.72f, kAloneFill = 0.62f, kAloneAhead = 3.75f, kAlonePass = 6, kPixl = 105, kAloneHeart = 76;
+
 float stop_at(int n) { return kFirstStop + (float)n * kStopEvery; }
 int last_stop(float t) { return (int)std::floor((t - kFirstStop) / kStopEvery); }
 
@@ -45,15 +48,20 @@ void Scene::place(float w, float h, Place left, Place right, float card_wide, fl
     const float gap = kGap * k_, least = kLeast * k_, spare = std::max(0.0f, h - card_tall - 4 * gap);
     float row = std::min(kFigureTall * k_, kRowShare * spare);
     if (row < least) row = 0;
-    row_scale_ = row / kFigureTall;
+    alone_ = false;
+    below_.scale = row / kFigureTall;
+    below_.feet = h - gap;
+    above_.scale = 0;
     float logo = std::min({kLogoTall * side, spare - row, kLogoWide * w / shape});
     if (logo < least) logo = 0;
     const float slack = std::max(0.0f, h - card_tall - row - logo - (logo > 0 ? 3 : 2) * gap - (row > 0 ? gap : 0)) / 3;
     logo_middle_ = gap + slack + logo / 2;
     card_top_ = std::clamp(gap + slack + (logo > 0 ? logo + gap + slack : slack / 2), 0.0f, std::max(0.0f, h - card_tall));
     logo_wide_ = logo * shape;
+    sky_top_ = 0;
+    sky_tall_ = card_top_;
 
-    const float row_top = row_scale_ > 0 ? h - gap - kFigureTall * row_scale_ : h;
+    const float row_top = row > 0 ? h - gap - row : h;
     std::vector<Place> taken[2];
     for (const Place& p : {left, right})
         if (p.w > 0) taken[0].push_back(p), taken[1].push_back({w - p.right(), p.y, p.w, p.h});
@@ -65,6 +73,22 @@ void Scene::place(float w, float h, Place left, Place right, float card_wide, fl
             if (p.x < w / 2 && p.right() > w / 2 && p.y < top) middle = std::max({middle, w / 2 - p.x, p.right() - w / 2});
     lay_hearts(upright && logo > 0 ? top : card_top_, middle, upright, taken);
     for (int s = 0; s < 2; s++) spot_[s] = spot({(w - card_wide) / 2, card_top_, card_wide, card_tall}, row_top, taken[s]);
+}
+
+void Scene::place_alone(float w, float h) {
+    alone_ = true;
+    w_ = w;
+    h_ = h;
+    k_ = std::min(h, 1.5f * w) / 1080;
+    below_.scale = above_.scale = k_;
+    below_.feet = h - kAloneGap * k_;
+    above_.feet = (kAloneTop + kFigureTall) * k_;
+    above_.to_left = true;
+    above_.ahead = kAloneAhead;
+    sky_top_ = above_.feet;
+    sky_tall_ = std::max(0.0f, below_.feet - kFigureTall * k_ - sky_top_);
+    logo_wide_ = std::min(kAloneWide * w, kAloneFill * sky_tall_ * (float)backdrop_->logo.w / (float)backdrop_->logo.h);
+    logo_middle_ = sky_top_ + sky_tall_ / 2;
 }
 
 // where there is room at the left edge; the right one is given mirrored
@@ -129,8 +153,56 @@ void Scene::lay_hearts(float low, float middle, bool upright, const std::vector<
     apart_ = kHeartsApart * heart_;
 }
 
+// The Pixls and the hearts, scattered over the room beside, above and below the logo; each floats about its place.
+void Scene::around(std::vector<Sprite>& out) {
+    const auto known = studio_->pixls();
+    while (pixls_.size() < known.size()) pixls_.emplace_back(known[pixls_.size()], now_);
+    const float logo_tall = logo_wide_ * (float)backdrop_->logo.h / (float)backdrop_->logo.w, beside = (w_ - logo_wide_) / 2, above = (sky_tall_ - logo_tall) / 2;
+    constexpr int kColumns = 2, kRows = 4, kBeside = 2 * kColumns * kRows, kAll = kBeside + 4;
+    size_t pixl = 0, heart = 0;
+    for (int i = 0; i < kAll; i++) {
+        const auto some = [&](float by) { return 2 * std::fmod((float)(i + 1) * by, 1.0f) - 1; };
+        // the room for this one
+        float wide = beside / kColumns, tall = sky_tall_ / kRows, x, y;
+        const bool right = i % 2;
+        bool is_pixl = true;
+        if (i < kBeside) {
+            const int column = i / 2 % kColumns, line = i / 2 / kColumns;
+            is_pixl = (column + line) % 2 == 0;
+            x = ((float)column + 0.5f) * wide;
+            y = ((float)line + 0.5f) * tall;
+        } else {
+            wide = logo_wide_ / 2;
+            tall = above;
+            x = beside + wide / 2;
+            y = i < kBeside + 2 ? tall / 2 : sky_tall_ - tall / 2;
+        }
+        if (right) x = w_ - x;
+        const float size = std::min({(is_pixl ? kPixl : kAloneHeart) * k_, 0.9f * wide, 0.9f * tall}), turn = kPi * some(0.7548777f), slow = 1 + 0.3f * some(0.4142136f);
+        x += some(0.618034f) * (wide - size) / 3 + 9 * k_ * std::sin(now_ * 0.9f * slow + turn);
+        y += sky_top_ + some(0.5698403f) * (tall - size) / 3 + 8 * k_ * std::sin(now_ * 1.3f * slow + 2 * turn);
+        const Picture* p = nullptr;
+        float since = hearts_since_;
+        if (is_pixl) {
+            const size_t n = pixl++;
+            if (n >= pixls_.size()) continue;
+            p = &pixls_[n].first->at(now_ * kFps + (float)i * 7);
+            since = pixls_[n].second;
+        } else {
+            const size_t n = heart++;
+            if (!turning_) continue;
+            p = &(*turning_)[n % turning_->size()].at(now_ * kFps + (float)i * 11);
+        }
+        if (!p->w) continue;
+        const float scale = size / (float)std::max(p->w, p->h);
+        // they look at the logo
+        out.push_back({p, x, y, (float)p->w * scale, (float)p->h * scale, is_pixl ? 5 * std::sin(now_ * 0.7f * slow + turn) : 0, std::min(1.0f, (now_ - since) / kAppear), is_pixl && !right});
+    }
+}
+
 void Scene::hearts(std::vector<Sprite>& out) {
     if (!turning_ && (turning_ = studio_->hearts())) hearts_since_ = now_;
+    if (alone_) return around(out);
     if (apart_ <= 0 || !turning_) return;
     const float moved = now_ * kHeartSpeed * k_, step = kStep * k_;
     const auto count = (int)turning_->size();
@@ -162,6 +234,15 @@ void Scene::let_go(const std::shared_ptr<const Walker>& who) {
         for (const Picture& p : c->pictures) gone_.push_back(p.id);
 }
 
+void Scene::leave() {
+    for (Row* r : {&below_, &above_}) {
+        for (const Walking& f : r->figures) let_go(f.who);
+        r->figures.clear();
+    }
+    if (guest_) let_go(guest_);
+    guest_ = nullptr;
+}
+
 void Scene::peek(std::vector<Sprite>& out) {
     const int n = (int)(now_ / kPeekEvery);
     const float into = now_ - (float)n * kPeekEvery - kPeekFirst;
@@ -186,18 +267,19 @@ void Scene::peek(std::vector<Sprite>& out) {
 
 // Count Bleck crosses the page, as Kamek does in Paint Splash: each time at another height, from the other side.
 void Scene::flight(std::vector<Sprite>& out) const {
-    const int n = (int)std::floor((now_ - kFirstPass) / kPass);
-    const float into = now_ - kFirstPass - (float)n * kPass;
+    const float pass = alone_ ? kAlonePass : kPass;
+    const int n = std::max(0, (int)std::floor((now_ - kFirstPass) / pass));
+    const float into = now_ - kFirstPass - (float)n * pass;
     const auto who = studio_->flyer();
-    if (n < 0 || into >= kAcross + kFloat || !who) return;
+    if (into < 0 || into >= kAcross + kFloat || !who) return;
     const auto some = [&](float by) { return std::fmod((float)(n % 1000) * by + 0.5f, 1.0f); };
     const float wide = who->wide * k_, tall = who->tall * k_, way = n % 2 ? -1.0f : 1.0f;
-    const float height = card_top_ * (kFlyLow + (kFlyHigh - kFlyLow) * some(0.618034f)), slope = kSlope * (2 * some(0.381966f) - 1);
+    const float height = sky_top_ + sky_tall_ * (kFlyLow + (kFlyHigh - kFlyLow) * some(0.618034f)), slope = kSlope * (2 * some(0.381966f) - 1);
     const auto place = [&](float t) {
         const float x = way * (w_ + wide) * (t / kAcross - 0.5f);
         return std::pair{w_ / 2 + x, height + slope * x + kFlyBob * k_ * std::sin(t * 2 * kPi / 1.2f)};
     };
-    for (int i = std::max(0, (int)std::ceil((into - kFloat) / kShed)); (float)i * kShed < std::min(into, kAcross); i++) {
+    for (int i = std::max(0, (int)std::ceil((into - kFloat) / kShed)); !alone_ && (float)i * kShed < std::min(into, kAcross); i++) {
         const Picture& p = backdrop_->hearts[(size_t)i % backdrop_->hearts.size()];
         if (!p.w) continue;
         const auto any = [&](float by) { return std::fmod((float)(n % 100 * 41 + i) * by, 1.0f); };
@@ -213,32 +295,37 @@ void Scene::flight(std::vector<Sprite>& out) const {
     out.push_back({&who->walk.at(into * kFps), x, y, wide, tall, way * kFlyLean});
 }
 
-void Scene::row(std::vector<Sprite>& out) {
-    if (row_scale_ <= 0) return;
-    const float walk = walked(now_), come = kSpeed * walk, ground = h_ - kGap * k_;
-    const int n = last_stop(now_);
-    const bool stopped = n >= 0 && now_ - stop_at(n) < kStop;
-    while (!row_.empty() && (come - row_.front().start - row_.front().who->wide / 2) * row_scale_ > w_) {
-        let_go(row_.front().who);
-        row_.pop_front();
+void Scene::row(Row& r, std::vector<Sprite>& out) {
+    if (r.scale <= 0) return;
+    const float clock = now_ + r.ahead, walk = walked(clock), come = kSpeed * walk;
+    const int n = last_stop(clock);
+    const bool stopped = n >= 0 && clock - stop_at(n) < kStop;
+    while (!r.figures.empty() && (come - r.figures.front().start - r.figures.front().who->wide / 2) * r.scale > w_) {
+        let_go(r.figures.front().who);
+        r.figures.pop_front();
     }
-    // At first the page fills up from the leader on; then each one comes in from the left, behind the last one.
+    // At first the page fills up from the leader on; then each one comes in from the edge, behind the last one.
     for (;;) {
-        const float behind = row_.empty() ? come - kLead * w_ / row_scale_ : row_.back().start + row_.back().who->wide / 2 + kSpacing;
+        const float behind = r.figures.empty() ? come - (alone_ ? 1 : kLead) * w_ / r.scale : r.figures.back().start + r.figures.back().who->wide / 2 + kSpacing;
         if (behind > come + kSpacing) {
-            filled_ = true;
+            r.filled = true;
             break;
         }
         auto who = studio_->next_walker();
         if (!who) break;
+        if (alone_ && who->pixl) {  // they are around the logo
+            let_go(who);
+            continue;
+        }
         const float half = who->wide / 2;
-        row_.push_back({who, filled_ ? std::max(behind, come) + half : behind + half, now_});
+        r.figures.push_back({who, r.filled ? std::max(behind, come) + half : behind + half, now_});
+        if (alone_) break;  // the other row has its turn
     }
-    for (const Walking& f : row_) {
-        const float wide = f.who->wide * row_scale_, tall = f.who->tall * row_scale_, x = (come - f.start) * row_scale_;
+    for (const Walking& f : r.figures) {
+        const float wide = f.who->wide * r.scale, tall = f.who->tall * r.scale, x = (come - f.start) * r.scale;
         if (x + wide / 2 <= 0) continue;
-        const Picture& p = stopped ? f.who->pose.at((now_ - stop_at(n)) * kFps) : f.who->walk.at((walk + f.start) * kFps);
-        out.push_back({&p, x, ground + f.who->low * row_scale_ - tall / 2, wide, tall, 0, std::min(1.0f, (now_ - f.since) / kAppear), true});
+        const Picture& p = stopped ? f.who->pose.at((clock - stop_at(n)) * kFps) : f.who->walk.at((walk + f.start) * kFps);
+        out.push_back({&p, r.to_left ? w_ - x : x, r.feet + f.who->low * r.scale - tall / 2, wide, tall, 0, std::min(1.0f, (now_ - f.since) / kAppear), !r.to_left});
     }
 }
 
@@ -256,13 +343,17 @@ void Scene::draw(float seconds, std::vector<Sprite>& out) {
     strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
     strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
     hearts(out);
-    peek(out);
+    if (!alone_) peek(out);
     if (logo_wide_ > 0) {
         const float wide = logo_wide_ * (1 + 0.01f * std::sin(now_ * 2 * kPi / 11));
         out.push_back({&b.logo, w_ / 2, logo_middle_ + kBob * k_ * std::sin(now_ * 2 * kPi / 7), wide, wide * (float)b.logo.h / (float)b.logo.w});
     }
     flight(out);
-    row(out);
+    // the shorter row takes the next figure
+    Row* const rows[] = {&below_, &above_};
+    const bool swap = above_.figures.size() < below_.figures.size();
+    row(*rows[swap], out);
+    row(*rows[!swap], out);
 }
 
 }  // namespace art

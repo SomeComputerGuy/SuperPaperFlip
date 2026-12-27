@@ -23,14 +23,17 @@ final class Native {
     static native int readSong(long stream, short[] pairs);
     static native void closeSong(long stream);
 
-    // the picture behind the pages (PageScene)
+    // the picture behind the pages and the one on the second screen (PageScene)
     static native int scene();
     static native float placeScene(float w, float h, float[] corners, float cardWide, float cardTall);
-    static native int drawScene(float seconds, float[] sprites);
-    static native int[] scenePicture(int sprite);
-    static native int sceneDash();
-    static native int[] sceneGone();
-    static native void closeScene();
+    static native void placeSecondScene(float w, float h);
+    static native int drawScene(int at, float seconds, float[] sprites);
+    static native int[] scenePicture(int at, int sprite);
+    static native int[] sceneCross();
+    static native int sceneDashes();
+    static native int[] sceneDash(int i);
+    static native int[] sceneGone(int at);
+    static native int[] closeScene(int at);
 
     static native void start();
     static native int started();  // of 10000: what has to be there before the first picture

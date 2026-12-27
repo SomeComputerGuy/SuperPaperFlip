@@ -80,6 +80,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     SharedPreferences prefs;
     private Motion motion;
     private TouchView touch;
+    private SecondScreen second;
     private boolean resumed, tv;
     private int dpi;
 
@@ -98,6 +99,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getWindow().setDecorFitsSystemWindows(false);
         load();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
+        second = new SecondScreen(this);
         if (playing) play();
         else checkAndStart();
     }
@@ -461,13 +463,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** what is going on, and at its right how far it is */
     private LinearLayout statusLine(TextView status, TextView detail) {
-        LinearLayout row = new LinearLayout(this);
+        int gap = GameUi.px(this, 12);
+        float full = status.getTextSize();
+        // both in smaller letters if they do not fit side by side
+        LinearLayout row = new LinearLayout(this) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                android.graphics.Paint p = new android.graphics.Paint(status.getPaint());
+                p.setTextSize(full);
+                float needs = p.measureText(status.getText().toString()) + p.measureText(detail.getText().toString()), room = MeasureSpec.getSize(w) - gap - 4;
+                float size = needs > room ? full * Math.max(0.7f, room / needs) : full;
+                if (Math.abs(size - status.getTextSize()) > 0.25f)
+                    for (TextView t : new TextView[] {status, detail}) t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+                super.onMeasure(w, h);
+            }
+        };
         status.setSingleLine(true);
         status.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         detail.setSingleLine(true);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
-        dlp.leftMargin = GameUi.px(this, 12);
+        dlp.leftMargin = gap;
         row.addView(detail, dlp);
         return row;
     }
@@ -715,7 +731,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         all.addView(touch);
         if (Native.gameShown()) {
             getWindow().setBackgroundDrawableResource(android.R.color.black);
-            PageScene.close();
+            PageScene.close(PageScene.PAGES);
         } else showLoading(all);
         setContentView(all);
         hideSystemBars();
@@ -753,7 +769,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 getWindow().setBackgroundDrawableResource(android.R.color.black);
                 page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {
                     all.removeView(page.view);
-                    PageScene.close();
+                    PageScene.close(PageScene.PAGES);
                 });
             }
         });
@@ -781,6 +797,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void surfaceDestroyed(SurfaceHolder h) { Native.setSurface(null); }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        second.show();
+    }
+
+    @Override
+    protected void onStop() {
+        second.hide();
+        super.onStop();
+    }
 
     @Override
     protected void onResume() {

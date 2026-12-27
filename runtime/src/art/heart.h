@@ -2,7 +2,7 @@
 // The Pure Hearts as they are at the end of a chapter: the game's glass heart that turns, with little hearts inside.
 #pragma once
 #include <array>
-#include <vector>
+#include <memory>
 
 #include "picture.h"
 
@@ -10,9 +10,20 @@ namespace art {
 
 constexpr int kPureHearts = 8;  // red, orange, yellow, green, light blue, blue, purple, white
 
-// `count` pictures of `wide` x `tall` for each, evenly over kHeartTurn frames, after which it looks the same again.
-// Empty: the files (eff/effdata.dat, eff/effdata.tpl) are others.
-constexpr float kHeartTurn = 90;
-std::array<std::vector<Picture>, kPureHearts> pure_hearts(const Bytes& models, const Bytes& textures, int count, int wide, int tall);
+constexpr float kHeartTurn = 90;  // frames, after which they look the same again
+
+class HeartArt {
+public:
+    // eff/effdata.dat and eff/effdata.tpl; pictures of `wide` x `tall`
+    HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall);
+    ~HeartArt();
+    bool good() const { return parts_ != nullptr; }  // false: the files are others
+    std::array<Picture, kPureHearts> at(float frame) const;
+
+private:
+    struct Parts;
+    std::unique_ptr<const Parts> parts_;
+    int wide_, tall_;
+};
 
 }  // namespace art

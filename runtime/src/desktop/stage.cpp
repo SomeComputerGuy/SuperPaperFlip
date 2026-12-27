@@ -51,7 +51,7 @@ void Stage::toggle_fullscreen() {
 }
 
 void Stage::use(std::shared_ptr<disc::Partition> disc) {
-    view_.set_scene(std::make_unique<art::Scene>(std::make_unique<art::Studio>(std::move(disc), config::cache_dir + "/pages")));
+    view_.set_scene(std::make_unique<art::Scene>(std::make_shared<art::Studio>(std::move(disc), config::cache_dir + "/pages")));
 }
 
 void Stage::close() {

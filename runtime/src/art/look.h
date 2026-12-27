@@ -28,6 +28,7 @@ constexpr float kFigureTall = 240, kFigureWide = 400;  // at most
 struct Walker {
     Clip walk, pose;
     float wide = 0, tall = 0, low = 0;  // of all its pictures; low: how much of it is below the ground
+    bool pixl = false;
 };
 
 struct Backdrop {
@@ -61,6 +62,9 @@ public:
     std::shared_ptr<const Walker> flyer();
     std::shared_ptr<const Hearts> hearts();  // the same; if the disc has other files, each is the menu's picture
 
+    // the Pixls as they fly; it begins with them when they are first asked for, and there are more each time
+    std::vector<std::shared_ptr<const Clip>> pixls();
+
 private:
     using Queue = std::deque<std::shared_ptr<const Walker>>;
     std::shared_ptr<const Walker> next(Queue& from);
@@ -74,6 +78,8 @@ private:
     std::shared_ptr<const Backdrop> backdrop_;
     std::shared_ptr<const Walker> flyer_;
     std::shared_ptr<const Hearts> hearts_;
+    std::vector<std::shared_ptr<const Clip>> pixls_;
+    bool pixls_wanted_ = false;
     Queue row_, guests_;
     int last_id_ = 0;
     std::atomic<bool> stop_ = false;

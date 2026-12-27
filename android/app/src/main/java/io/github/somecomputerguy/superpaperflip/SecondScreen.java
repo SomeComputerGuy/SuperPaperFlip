@@ -1,0 +1,163 @@
+package io.github.somecomputerguy.superpaperflip;
+
+import android.app.Activity;
+import android.app.Presentation;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.hardware.display.DisplayManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.Display;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+
+/** The other screen of a handheld with two: the app's own picture, and once a game is open its cast, its logo and its Pure Hearts (PageScene). */
+final class SecondScreen implements DisplayManager.DisplayListener {
+    private static final int EXTERNAL = 2, WIFI = 3;  // Display.getType()
+    private static final float WIDE = 1.45f;
+    private static final int TRIES = 4, WAIT_MS = 500;
+
+    private final Activity activity;
+    private final DisplayManager displays;
+    private Picture picture;
+    private boolean wanted;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable again = this::update;
+    private int failed = -1, tries;  // the display that did not take the picture, and how often
+
+    SecondScreen(Activity activity) {
+        this.activity = activity;
+        displays = activity.getSystemService(DisplayManager.class);
+    }
+
+    void show() {
+        if (wanted) return;
+        wanted = true;
+        failed = -1;
+        displays.registerDisplayListener(this, handler);
+        update();
+    }
+
+    void hide() {
+        if (!wanted) return;
+        wanted = false;
+        displays.unregisterDisplayListener(this);
+        update();
+    }
+
+    private void update() {
+        handler.removeCallbacks(again);
+        Display d = wanted ? second() : null;
+        if (picture != null && (d == null || picture.getDisplay().getDisplayId() != d.getDisplayId())) {
+            Picture old = picture;
+            picture = null;
+            old.dismiss();
+        }
+        if (picture != null || d == null || d.getDisplayId() == failed && tries >= TRIES) return;
+        Picture p = new Picture(activity, d);
+        p.setOnDismissListener(x -> {
+            if (picture != p) return;
+            picture = null;  // Android does that when the display changes
+            handler.postDelayed(again, WAIT_MS);
+        });
+        try {
+            p.show();
+            picture = p;
+        } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException e) {
+            Log.w("superpaperflip", "second screen", e);
+            tries = d.getDisplayId() == failed ? tries + 1 : 1;
+            failed = d.getDisplayId();
+            // while the app comes to the front Android may refuse it
+            if (tries < TRIES) handler.postDelayed(again, tries * WAIT_MS);
+        }
+    }
+
+    /** Not a TV: that shows what the first screen does. */
+    private Display second() {
+        Display pick = null;
+        for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
+            if (d.getDisplayId() != activity.getDisplay().getDisplayId() && d.isValid() && !tv(d) && (pick == null || d.getDisplayId() < pick.getDisplayId())) pick = d;
+        return pick;
+    }
+
+    private static boolean tv(Display d) {
+        // the lower screen of some handhelds says that it is an external one; its maker is Qualcomm
+        if (Build.VERSION.SDK_INT >= 31 && d.getDeviceProductInfo() != null && "QCM".equals(d.getDeviceProductInfo().getManufacturerPnpId())) return false;
+        try {
+            int type = (Integer) Display.class.getMethod("getType").invoke(d);
+            return type == EXTERNAL || type == WIFI;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public void onDisplayAdded(int id) { onDisplayChanged(id); }
+
+    @Override
+    public void onDisplayRemoved(int id) { onDisplayChanged(id); }
+
+    @Override
+    public void onDisplayChanged(int id) {
+        if (id == failed) failed = -1;
+        update();
+    }
+
+    private static final class Picture extends Presentation {
+        Picture(Context outer, Display d) { super(outer, d); }
+
+        @Override
+        protected void onCreate(Bundle state) {
+            super.onCreate(state);
+            setCancelable(false);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            getWindow().setBackgroundDrawableResource(android.R.color.black);
+            FrameLayout all = new FrameLayout(getContext());
+            ImageView still = new ImageView(getContext());
+            android.graphics.Rect size = getWindow().getWindowManager().getMaximumWindowMetrics().getBounds();
+            still.setImageResource(size.width() > WIDE * size.height() ? R.drawable.second_screen_wide : R.drawable.second_screen);
+            still.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            all.addView(still);
+            all.addView(new Alive(getContext(), still));
+            setContentView(all);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            c.hide(WindowInsets.Type.systemBars());
+            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        }
+    }
+
+    private static final class Alive extends View {
+        private final View still;
+
+        Alive(Context c, View still) {
+            super(c);
+            this.still = still;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float t = PageMotion.seconds(), shown = PageScene.shown(t);
+            if (shown > 0) {
+                Native.placeSecondScene(getWidth(), getHeight());
+                PageScene.draw(PageScene.SECOND, canvas, t, shown);
+            }
+            still.setVisibility(shown < 1 ? VISIBLE : INVISIBLE);
+            postInvalidateDelayed(PageMotion.EVERY_MS);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            PageScene.close(PageScene.SECOND);
+        }
+    }
+}
