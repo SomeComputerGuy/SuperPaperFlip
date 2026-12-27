@@ -273,7 +273,7 @@ std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std
     return w;
 }
 
-std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc) {
+std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::atomic<bool>& stop) {
     uint8_t id[4];
     std::vector<uint8_t> packed, title;
     std::string error;
@@ -293,8 +293,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc) {
             if (picture(Bytes(icons), kHeart + i, b->hearts[i])) b->hearts[i] = enlarged(b->hearts[i], 3);
     }
     if (std::vector<uint8_t> font; disc.file("font/papermarioset_EU.bfn", font)) b->lettering = lettering(Bytes(font));
-    const std::atomic<bool> no = false;
-    b->dash = fly(disc, "FRY_dash", kDashWide, no);
+    b->dash = fly(disc, "FRY_dash", kDashWide, stop);
     return b;
 }
 
@@ -341,17 +340,20 @@ std::shared_ptr<const Walker> Studio::next(Queue& from) {
 
 // one more picture for each of the hearts; false: they have all of them
 bool add_hearts(disc::Partition& disc, const Backdrop& b, std::unique_ptr<HeartArt>& art, Hearts& to) {
+    const auto as_in_the_menu = [&] {
+        for (size_t i = 0; i < to.size(); i++) to[i].pictures = {b.hearts[i]};
+        return false;
+    };
     if (!art) {
         std::vector<uint8_t> models, textures;
         if (disc.file("eff/effdata.dat", models)) disc.file("eff/effdata.tpl", textures);
         art = std::make_unique<HeartArt>(Bytes(models), Bytes(textures), kHeartWide, kHeartTall);
         for (Clip& c : to) c.frames = kHeartTurn, c.loops = true;
-        if (!art->good())
-            for (size_t i = 0; i < to.size(); i++) to[i].pictures.push_back(b.hearts[i]);
-        return art->good();
+        return art->good() || as_in_the_menu();
     }
     const size_t done = to[0].pictures.size();
     auto next = art->at(kHeartTurn * (float)done / kHeartPictures);
+    if (next[0].pixels.empty()) return as_in_the_menu();
     for (size_t i = 0; i < to.size(); i++) to[i].pictures.push_back(std::move(next[i]));
     return done + 1 < kHeartPictures;
 }
@@ -359,7 +361,7 @@ bool add_hearts(disc::Partition& disc, const Backdrop& b, std::unique_ptr<HeartA
 void Studio::work() {
     platform::set_thread_name("pages");
     const platform::LowPriority low;
-    std::shared_ptr<Backdrop> b = make_backdrop(*disc_);
+    std::shared_ptr<Backdrop> b = make_backdrop(*disc_, stop_);
     if (!b) {
         LOG("[setup] the title's pictures cannot be read");
         return;

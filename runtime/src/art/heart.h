@@ -18,7 +18,7 @@ public:
     HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall);
     ~HeartArt();
     bool good() const { return parts_ != nullptr; }  // false: the files are others
-    std::array<Picture, kPureHearts> at(float frame) const;
+    std::array<Picture, kPureHearts> at(float frame) const;  // empty: the files are damaged
 
 private:
     struct Parts;

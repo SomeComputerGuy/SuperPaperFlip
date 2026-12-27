@@ -48,7 +48,7 @@ int cast_size();
 constexpr int kFlying = -1;  // the one who flies across the page: Count Bleck
 // one of the cast, or kFlying; `folder` keeps it for the next time ("": it is not kept). nullptr: stopped, or the disc has other files.
 std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const std::string& folder, const std::atomic<bool>& stop);
-std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc);
+std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::atomic<bool>& stop);
 
 // Makes them on a thread of its own, always a few more than are asked for.
 class Studio {
