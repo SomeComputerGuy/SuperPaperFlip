@@ -18,7 +18,6 @@
     <string name="pictures_left">Das Spiel ist bereit, aber noch nicht alle Bilder sind neu gezeichnet.</string>
     <string name="pictures_info">Die App zeichnet die Bilder des Spiels schärfer für große und hochauflösende Bildschirme. Auf langsameren Geräten kann das eine Stunde oder länger dauern, du kannst es also auch über Nacht laufen lassen.\n\nEs geht auch weiter, wenn du andere Apps benutzt oder der Bildschirm aus ist. Alle Bilder zusammen brauchen etwa 2 GB Speicher; bevor er voll ist, hört die App auf.\n\nDu kannst jederzeit spielen: Noch nicht neu gezeichnete Bilder sehen aus wie auf der Wii. Was fertig ist, bleibt erhalten, und beim nächsten Start bietet die App an weiterzumachen.</string>
     <string name="pictures_failed">Es konnten nicht alle Bilder des Spiels neu gezeichnet werden: %1$s\n\nDu kannst trotzdem spielen; die fehlenden sehen aus wie auf der Wii.</string>
-    <string name="pictures_ready">Die Bilder des Spiels sind neu gezeichnet. Viel Spaß!</string>
     <string name="pictures_play">Jetzt spielen</string>
     <string name="pictures_go_on">Bilder zeichnen</string>
     <string name="compile_stop_title">Vorbereiten des Spielcodes anhalten?</string>

@@ -295,8 +295,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         } else if (err == null) {
             complete = true;
-            if (PrepareService.Job.draws() && !cancelled) showPicturesReady();
-            else checkAndStart();
+            checkAndStart();
         } else if (ready && !cancelled) showPicturesLeft(err);
         else {
             String full = cancelled ? null : spaceText();
@@ -757,16 +756,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             checkAndStart();
         }, true));
         setContentView(corner(bannerScreen(box, null), R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.pictures_info)), false));
-        keepScreenOn();
-    }
-
-    /** Nobody may be there any more: the game doesn't start by itself. */
-    private void showPicturesReady() {
-        setupMusic(null);
-        LinearLayout box = card();
-        box.addView(cardText(getString(R.string.pictures_ready)));
-        box.addView(cardButton(R.string.pictures_play, v -> checkAndStart(), true));
-        setContentView(bannerScreen(box, null));
         keepScreenOn();
     }
 

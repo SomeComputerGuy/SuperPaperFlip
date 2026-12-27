@@ -27,14 +27,6 @@ int ask_for_pictures(Stage& stage, const std::string& why = "") {
     return stage.ask(page);
 }
 
-// Nobody may be there any more: the game doesn't start by itself. false: the window was closed
-bool pictures_ready(Stage& stage) {
-    ui::SetupPage page;
-    page.words = ui::text("pictures_ready");
-    page.buttons = {{ui::text("pictures_play"), ui::Button::Main}};
-    return stage.ask(page) == 0;
-}
-
 }  // namespace
 
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game) {
@@ -59,7 +51,7 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
             }, preparing::cancel, game.disc()});
         if (result == Stage::Work::Closed) return false;
         if (preparing::draws() && !preparing::cancelled()) {
-            if (finished) return pictures_ready(stage);
+            if (finished) return true;
             if (const int answer = ask_for_pictures(stage, error); answer != 1) return answer == 0;
             continue;
         }

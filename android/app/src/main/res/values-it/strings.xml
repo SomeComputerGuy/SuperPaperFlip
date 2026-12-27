@@ -18,7 +18,6 @@
     <string name="pictures_left">Il gioco è pronto, ma non tutte le sue immagini sono state ridisegnate.</string>
     <string name="pictures_info">L\'app ridisegna le immagini del gioco più nitide per schermi grandi e ad alta risoluzione. Sui dispositivi più lenti può richiedere un\'ora o più, quindi puoi anche lasciarla lavorare di notte.\n\nContinua mentre usi altre app o con lo schermo spento. Tutte le immagini insieme occupano circa 2 GB; si ferma prima che la memoria sia piena.\n\nPuoi giocare in qualsiasi momento: le immagini mancanti appaiono come sulla Wii. Ciò che è pronto resta, e al prossimo avvio l\'app propone di continuare.</string>
     <string name="pictures_failed">Non è stato possibile ridisegnare tutte le immagini del gioco: %1$s\n\nPuoi giocare lo stesso; quelle mancanti appaiono come sulla Wii.</string>
-    <string name="pictures_ready">Le immagini del gioco sono state ridisegnate. Buon divertimento!</string>
     <string name="pictures_play">Gioca ora</string>
     <string name="pictures_go_on">Ridisegna le immagini</string>
     <string name="compile_stop_title">Interrompere la preparazione del codice del gioco?</string>

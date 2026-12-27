@@ -18,7 +18,6 @@
     <string name="pictures_left">Le jeu est prêt, mais toutes ses images ne sont pas encore redessinées.</string>
     <string name="pictures_info">L\'application redessine les images du jeu plus nettes pour les grands écrans et les hautes résolutions. Sur les appareils plus lents, cela peut prendre une heure ou plus : vous pouvez aussi la laisser faire pendant la nuit.\n\nCela continue pendant que vous utilisez d\'autres applications ou quand l\'écran est éteint. Toutes les images prennent environ 2 Go ; l\'application s\'arrête avant que le stockage soit plein.\n\nVous pouvez jouer à tout moment : les images qui manquent s\'affichent comme sur la Wii. Ce qui est fait est conservé, et l\'application propose de continuer au prochain démarrage.</string>
     <string name="pictures_failed">Toutes les images du jeu n\'ont pas pu être redessinées : %1$s\n\nVous pouvez jouer quand même ; celles qui manquent s\'affichent comme sur la Wii.</string>
-    <string name="pictures_ready">Les images du jeu sont redessinées. Amusez-vous bien !</string>
     <string name="pictures_play">Jouer maintenant</string>
     <string name="pictures_go_on">Redessiner les images</string>
     <string name="compile_stop_title">Arrêter la préparation du code du jeu ?</string>
