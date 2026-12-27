@@ -17,7 +17,8 @@ constexpr const char* kSongs[] = {
     "map_stg4_4d1_44k_lp",    "map_stg5_2_e14_lp",       "map_stg7_3_44k_lp",       "map_town_ura1_44k_lp",   "map_stg3_castle1_22k_lp", "map_stg5_truck2_44k_lp",
     "map_stg6_2_44k_lp",      "map_100f_44k_lp",         "map_dungeon1_22k_lp",     "map_stg8_1_44k_lp"};
 constexpr int kCount = (int)std::size(kSongs);
-constexpr int kRate = 44100;     // of all of them; another one is not played
+constexpr int kRate = 44100;     // of all of them, as their files say; another one is not played
+constexpr int kPlayed = kRate / 2;  // the game stores its songs twice as fast as it plays them (the Speed Flower plays them as they are)
 constexpr float kVolume = 0.4f;  // the game's mixer lowers its music by 8 dB
 
 std::string file_of(int song) { return std::string("sound/") + kSongs[song] + ".brstm"; }
@@ -51,7 +52,7 @@ std::unique_ptr<Song> Song::open(std::shared_ptr<disc::Partition> disc, int song
         LOG("[setup] %s is not played: %s", kSongs[song], s->stream_ ? "another rate" : why);
         return nullptr;
     }
-    s->rate_ = info.rate;
+    s->rate_ = kPlayed;
     s->length_ = info.length;
     s->loop_ = info.loops ? info.loopStart : info.length;
     s->frames_ = s->length_ + (s->length_ - s->loop_);
