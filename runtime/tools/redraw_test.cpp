@@ -1,4 +1,6 @@
 // The redrawing of the game's pictures (runtime/src/redraw), tried out with pictures of its own.
+#include <numbers>
+#include <functional>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -293,11 +295,37 @@ void specks(int size, int specks) {
 
 }  // namespace
 
+// What is seen of a drawing of `color` in the places that `drawn` names, and how much of it is there, in texels.
+std::pair<Color, double> shapes(int w, int h, uint32_t color, const std::function<bool(int, int)>& drawn) {
+    Drawing d{w, h, std::vector<uint32_t>(size_t(w) * h)};
+    for (int i = 0; i < w * h; i++)
+        if (drawn(i % w, i / w)) d.texels[size_t(i)] = 0xFF000000 | color;
+    const std::vector<Color> clean = cleaned(d);
+    std::vector<Color> large(clean.size() * kTimes * kTimes);
+    const int wide = w * kTimes;
+    for (size_t i = 0; i < large.size(); i++) large[i] = clean[i / size_t(wide) / kTimes * w + i % size_t(wide) / kTimes];
+    std::vector<uint8_t> edge;
+    draw_shapes(d, clean, large, edge);
+    if (edge.empty()) edge = outline(d);
+    double there = 0;
+    for (const uint8_t e : edge) there += e / 255.0 / (kTimes * kTimes);
+    return {large[size_t(h / 2 * kTimes) * wide + w / 2 * kTimes], there};
+}
+
+void shapes() {
+    const auto [white, disc] = shapes(640, 480, 0xFFFFFF, [](int x, int y) { return std::hypot(x - 320, y - 240) < 200; });
+    check(std::ranges::all_of(white, [](float c) { return std::abs(c - 255) < 0.01f; }), "a large white shape is white");
+    check(std::abs(disc / (200 * 200 * std::numbers::pi) - 1) < 0.01, "and as large as it was");
+    check(shapes(16, 16, 0x2080FF, [](int, int y) { return y % 4 == 0; }).second == 64, "stripes of one texel stay whole");
+    check(shapes(32, 32, 0x2080FF, [](int x, int y) { return x % 8 && y % 8; }).second == 28 * 28, "tiles stay boxes");
+}
+
 int main(int n, char** v) {
     if (n < 2) return fprintf(stderr, "redraw_test NEW_FOLDER [without-chip]\n"), 2;
     if (!std::filesystem::create_directory(v[1])) return fprintf(stderr, "%s is there already\n", v[1]), 2;
     check(Enlarger::chip().empty() == (n > 2), n > 2 ? "there is no graphics chip" : "there is a graphics chip to try");
     const std::string path = std::string(v[1]) + "/pictures";
+    shapes();
     half_files(path);
     notes(path);
     list(path);

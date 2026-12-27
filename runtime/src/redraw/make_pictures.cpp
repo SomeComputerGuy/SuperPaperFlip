@@ -179,7 +179,7 @@ std::vector<uint8_t> finish(Job& j, Packing packing) {
             const size_t from = size_t(y + j.above * kTimes) * j.drawing.w * kTimes + x + j.beside * kTimes;
             uint32_t& to = now[size_t(y) * w + x];
             to = uint32_t(edge[from]) << 24;
-            for (int c = 0; c < 3; c++) to |= uint32_t(j.large[from][c] + 0.5f) << 8 * c;
+            for (int c = 0; c < 3; c++) to |= uint32_t(std::clamp(j.large[from][c], 0.0f, 255.0f) + 0.5f) << 8 * c;
         }
     std::vector<uint8_t> out;
     out.reserve(packed_bytes(uint32_t(w), uint32_t(h), kLevels + uint32_t(j.smaller.size())));

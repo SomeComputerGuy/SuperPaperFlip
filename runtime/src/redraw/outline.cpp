@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 
 #include "pixels.h"
@@ -87,6 +88,7 @@ std::vector<uint8_t> outline(const Drawing& d) {
 std::vector<uint8_t> outline(int w, int h, int steps, const std::function<bool(int, int)>& inside) {
     constexpr int kAround = 8;  // texels added on each side, so that a shape goes on behind the edge of its picture
     constexpr int kBits = 8 * sizeof(potrace_word);
+    if (float(std::max(w, h) + 2 * kAround) * kFine > float(std::numeric_limits<stbtt_vertex_type>::max())) return {};
     const int around = kAround * steps, wide = w * steps + 2 * around, high = h * steps + 2 * around, words = (wide + kBits - 1) / kBits;
     auto mirrored = [](int v, int size) { return std::clamp(v < 0 ? -1 - v : v >= size ? 2 * size - 1 - v : v, 0, size - 1); };
     auto drawn = [&](int x, int y) { return inside(mirrored(x - around, w * steps), mirrored(y - around, h * steps)); };

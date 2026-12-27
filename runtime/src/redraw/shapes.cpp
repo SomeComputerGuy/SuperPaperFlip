@@ -86,33 +86,41 @@ bool same_edge(const Drawing& d, const std::vector<uint8_t>& edge) {
     return wrong * 40 < all + 40;
 }
 
-// A figure of the old games, made of squares of several texels each: they stay squares.
-bool draw_squares(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge) {
-    constexpr int kLargest = 8, kSmallest = 3, kFewest = 24;
-    for (int n = kLargest; n >= kSmallest; n--)
-        for (int start = 0; start < n * n; start++) {
-            auto same = [&](int x, int y) {
-                const size_t first = size_t(std::max(y - (y + start / n) % n, 0)) * d.w + std::max(x - (x + start % n) % n, 0), i = size_t(y) * d.w + x;
-                return d.texels[i] >> 31 == d.texels[first] >> 31 && (!(d.texels[i] >> 31) || difference(cleaned[i], cleaned[first]) < kSame / 2);
-            };
-            bool all = true;
-            for (int i = 0; i < d.w * d.h && all; i++) all = same(i % d.w, i / d.w);
-            if (!all) continue;
-            int corners = 0;  // a box has four
-            for (int y = 1; y < d.h; y++)
-                for (int x = 1; x < d.w; x++) {
-                    const size_t i = size_t(y) * d.w + x;
-                    corners += ((d.texels[i] ^ d.texels[i - 1] ^ d.texels[i - d.w] ^ d.texels[i - d.w - 1]) >> 31) != 0;
+// A drawing of nothing but boxes: tiles, stripes, figures of the old games. All its edges are straight for some texels, which those of
+// round and slanted shapes are not. The boxes stay what they are.
+bool draw_boxes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge) {
+    constexpr int kShortest = 3;
+    constexpr float kFlat = 3, kStep = 9.5f;
+    auto differ = [&](size_t a, size_t b) {
+        const bool on = d.texels[a] >> 31;
+        return on != bool(d.texels[b] >> 31) || (on && difference(cleaned[a], cleaned[b]) >= kFlat);
+    };
+    int edges = 0, steps = 0;  // steps: from a colour to the next one that 16 bits have, as in a shade
+    // `next`: the step across the edges, `along`: the one along them
+    auto straight = [&](int across, int length, size_t next, size_t along) {
+        for (int n = 0; n + 1 < across; n++)
+            for (int k = 0, run = 0; k <= length; k++) {
+                const size_t i = n * next + k * along;
+                if (k < length && differ(i, i + next)) {
+                    run++, edges++;
+                    steps += d.texels[i] >> 31 && d.texels[i + next] >> 31 && std::ranges::all_of(std::array{0, 1, 2}, [&](int c) { return std::abs(cleaned[i][c] - cleaned[i + next][c]) < kStep; });
+                    // one texel between two others that is a mixture of them is a soft edge
+                    if (const size_t after = i + 2 * next; n + 2 < across && differ(i + next, after) && d.texels[i] >> 31 && d.texels[i + next] >> 31 && d.texels[after] >> 31 &&
+                        difference(mixture(cleaned[i], cleaned[after], part_of(cleaned[i + next], cleaned[i], cleaned[after])), cleaned[i + next]) < kFlat) return false;
+                    continue;
                 }
-            if (corners < kFewest) return false;
-            edge.resize(large.size());
-            for (size_t i = 0; i < large.size(); i++) {
-                const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
-                large[i] = cleaned[at], edge[i] = d.texels[at] >> 31 ? 255 : 0;
+                if (run && run < kShortest && k < length && k > run) return false;
+                run = 0;
             }
-            return true;
-        }
-    return false;
+        return true;
+    };
+    if (!straight(d.w, d.h, 1, size_t(d.w)) || !straight(d.h, d.w, size_t(d.w), 1) || steps * 2 > edges) return false;
+    edge.resize(large.size());
+    for (size_t i = 0; i < large.size(); i++) {
+        const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
+        large[i] = cleaned[at], edge[i] = d.texels[at] >> 31 ? 255 : 0;
+    }
+    return true;
 }
 
 }  // namespace
@@ -124,7 +132,7 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     for (int i = 0; i < w * h; i++)
         if (d.texels[i] >> 31) drawn.push_back(i);
     if (drawn.empty()) return false;
-    if (draw_squares(d, cleaned, large, edge)) return true;
+    if (draw_boxes(d, cleaned, large, edge)) return true;
     // its colours: each time the one that most of the texels have which the others don't explain. A colour fills whole places:
     // a texel counts for as much as there are like it beside it
     std::vector<Color> colors;
@@ -173,7 +181,7 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     std::vector<int> pure(cleaned.size(), -1);
     std::vector<int> count(colors.size());
     for (int round = 0; round < 2; round++) {
-        std::vector<Color> sum(colors.size());
+        std::vector<std::array<double, 3>> sum(colors.size());
         std::ranges::fill(count, 0);
         for (size_t i = 0; i < cleaned.size(); i++) {
             pure[i] = -1;
@@ -184,7 +192,7 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
             for (int k = 0; k < 3; k++) sum[size_t(pure[i])][k] += cleaned[i][k];
         }
         for (size_t c = 0; c < colors.size(); c++)
-            for (int k = 0; k < 3 && count[c]; k++) colors[c][k] = sum[c][k] / float(count[c]);
+            for (int k = 0; k < 3 && count[c]; k++) colors[c][k] = float(sum[c][k] / count[c]);
     }
     int flat = 0;
     for (const int i : drawn) flat += pure[i] >= 0;
