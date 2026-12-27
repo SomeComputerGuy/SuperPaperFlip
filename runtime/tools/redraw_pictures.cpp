@@ -18,7 +18,7 @@ class OneFile : public disc::Partition {
 public:
     OneFile(FILE* f, const std::string& name) : f_(f) {
         fseek(f, 0, SEEK_END);
-        parts_[0] = {name.ends_with(".bin") ? "map/file.bin" : name.ends_with(".tpl") ? "file.tpl" : "a/file-", uint32_t(ftell(f))};
+        parts_[0] = {name.find(".bin") != std::string::npos ? "map/file.bin" : name.ends_with(".tpl") ? "file.tpl" : "a/file-", uint32_t(ftell(f))};
     }
     ~OneFile() override { fclose(f_); }
 

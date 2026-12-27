@@ -117,7 +117,7 @@ bool picture(const Bytes& tpl, uint32_t index, Picture& out) {
     return !tpl.bad();
 }
 
-std::vector<Bytes> packed_pictures(const Bytes& a) {
+std::vector<Bytes> packed_pictures(const Bytes& a, int deep) {
     std::vector<Bytes> out;
     if (a.size() < 32 || a.u32(0) != 0x55AA382D) return out;
     const uint64_t table = a.u32(4), count = a.u32(table + 8);
@@ -126,6 +126,8 @@ std::vector<Bytes> packed_pictures(const Bytes& a) {
         if (a.u8(at) || !a.has(a.u32(at + 4), a.u32(at + 8))) continue;  // a folder, or damaged
         const Bytes file = a.part(a.u32(at + 4), a.u32(at + 8));
         if (pictures(file)) out.push_back(file);
+        else if (deep)
+            for (const Bytes& inner : packed_pictures(file, deep - 1)) out.push_back(inner);
     }
     return out;
 }

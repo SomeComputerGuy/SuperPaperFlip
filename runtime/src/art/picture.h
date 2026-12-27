@@ -28,7 +28,7 @@ bool picture(const Bytes& tpl, uint32_t index, Picture& out);
 Picture enlarged(const Picture& p, int times);
 
 // all TPL files of an archive (U8)
-std::vector<Bytes> packed_pictures(const Bytes& archive);
+std::vector<Bytes> packed_pictures(const Bytes& archive, int deep = 1);  // also those of archives in it, so many levels down
 // the file `path` of an archive (U8); empty: it is not in there
 Bytes packed_file(const Bytes& archive, const std::string& path);
 

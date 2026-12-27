@@ -55,20 +55,113 @@ Drawing with_sides(const art::Picture& p, int beside, int above) {
     return d;
 }
 
+// How a picture shows through where it does: soft edges, shadows, glass. It is a picture of its own, in grey.
+struct Veil {
+    Drawing drawing;
+    std::vector<Color> clean, large;
+};
+
+Veil veil_of(const Drawing& d) {
+    Veil v{d, {}, {}};
+    for (uint32_t& t : v.drawing.texels) {
+        const float a = float(t >> 24);
+        v.clean.push_back({a, a, a});
+        t |= 0xFFu << 24;
+    }
+    return v;
+}
+
+// Light and shadow without any edge are as good as they are.
+bool has_edges(const art::Picture& p) {
+    constexpr int kEdge = 64;
+    const auto apart = [](uint32_t a, uint32_t b) {
+        int most = std::abs(int(a >> 24) - int(b >> 24));
+        for (int c = 0; c < 24; c += 8) most = std::max(most, std::abs(int((a >> c & 255) * (a >> 24)) - int((b >> c & 255) * (b >> 24))) / 255);
+        return most >= kEdge;
+    };
+    for (int y = 0; y < p.h; y++)
+        for (int x = 0; x < p.w; x++) {
+            const uint32_t* t = &p.pixels[size_t(y) * p.w + x];
+            if ((x && apart(t[0], t[-1])) || (y && apart(t[0], t[-p.w]))) return true;
+        }
+    return false;
+}
+
+// The picture is grey, and as bright as it is opaque: games use such ones as masks, by either.
+bool is_mask(const Drawing& d) {
+    return std::ranges::all_of(d.texels, [](uint32_t t) { return t == (t >> 24) * 0x01010101u; });
+}
+
 // All levels of a drawing; empty: the graphics chip failed.
 struct Job {
     uint64_t texture;
     Drawing drawing;
     int beside, above;  // texels that were added there on both sides
+    std::optional<Veil> veil;
+    bool mask;  // the veil is all there is
     std::vector<Color> clean, large;
     const Emblem* emblem;
     uint64_t bytes;  // of memory, taken from Room
 };
 
+// How opaque. The network makes every edge a sharp one, which is right for edges only: a soft shadow or glow is enlarged softly.
+std::vector<uint8_t> opacity(Veil& v) {
+    correct_colors(v.large, v.clean, v.drawing);
+    const int w = v.drawing.w, h = v.drawing.h;
+    auto at = [&](int x, int y) { return v.clean[size_t(std::clamp(y, 0, h - 1)) * w + std::clamp(x, 0, w - 1)][0]; };
+    struct Range {
+        float least = 255, most = 0;
+        void add(float a) { least = std::min(least, a), most = std::max(most, a); }
+    };
+    auto around = [&](int x, int y, int reach) {
+        Range r;
+        for (int b = -reach; b <= reach; b++)
+            for (int a = -reach; a <= reach; a++) r.add(at(x + a, y + b));
+        return r;
+    };
+    // at an edge the next texels differ as much as those further away
+    std::vector<float> edge(size_t(w) * h);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            const Range near = around(x, y, 1), far = around(x, y, 3);
+            const float part = std::clamp(((near.most - near.least) / std::max(far.most - far.least, 16.0f) - 0.65f) / 0.25f, 0.0f, 1.0f);
+            edge[size_t(y) * w + x] = part * part * (3 - 2 * part);
+        }
+    std::vector<float> wide(edge.size());
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            for (int b = std::max(0, y - 1); b <= std::min(h - 1, y + 1); b++)
+                for (int a = std::max(0, x - 1); a <= std::min(w - 1, x + 1); a++) wide[size_t(y) * w + x] = std::max(wide[size_t(y) * w + x], edge[size_t(b) * w + a]);
+    std::vector<uint8_t> out(v.large.size());
+    for (int y = 0; y < h * kTimes; y++)
+        for (int x = 0; x < w * kTimes; x++) {
+            const float px = (float(x) + 0.5f) / kTimes - 0.5f, py = (float(y) + 0.5f) / kTimes - 0.5f;
+            const int x0 = int(std::floor(px)), y0 = int(std::floor(py));
+            // the cubic B-spline
+            auto weights = [](float t) { return std::array<float, 4>{(1 - t) * (1 - t) * (1 - t) / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6, t * t * t / 6}; };
+            const std::array<float, 4> across = weights(px - float(x0)), down = weights(py - float(y0));
+            float soft = 0;
+            for (int b = 0; b < 4; b++)
+                for (int a = 0; a < 4; a++) soft += at(x0 + a - 1, y0 + b - 1) * across[a] * down[b];
+            auto part = [&](int a, int b) { return wide[size_t(std::clamp(b, 0, h - 1)) * w + std::clamp(a, 0, w - 1)]; };
+            const float r = px - float(x0), d = py - float(y0);
+            const float sharp = (part(x0, y0) * (1 - r) + part(x0 + 1, y0) * r) * (1 - d) + (part(x0, y0 + 1) * (1 - r) + part(x0 + 1, y0 + 1) * r) * d;
+            const size_t i = size_t(y) * w * kTimes + x;
+            const Range near = around(x / kTimes, y / kTimes, 1);  // never more or less than there
+            const float drawn = std::clamp((v.large[i][0] + v.large[i][1] + v.large[i][2]) / 3, near.least, near.most);
+            out[i] = uint8_t(soft + (drawn - soft) * sharp + 0.5f);
+        }
+    return out;
+}
+
 std::vector<uint8_t> finish(Job& j, Packing packing) {
-    correct_colors(j.large, j.clean, j.drawing);
     std::vector<uint8_t> edge;
-    if (!j.emblem && !draw_known(j.texture, j.drawing, j.clean, j.large, edge)) draw_shapes(j.drawing, j.clean, j.large, edge);
+    if (j.veil) edge = opacity(*j.veil);
+    if (j.mask) {
+        j.large.resize(edge.size());
+        for (size_t i = 0; i < edge.size(); i++) j.large[i].fill(edge[i]);
+    } else correct_colors(j.large, j.clean, j.drawing);
+    if (!j.veil && !j.emblem && !draw_known(j.texture, j.drawing, j.clean, j.large, edge)) draw_shapes(j.drawing, j.clean, j.large, edge);
     if (edge.empty()) edge = outline(j.drawing);
     if (edge.empty()) return {};
     if (j.emblem) put_on(*j.emblem, j.drawing, j.large, edge);
@@ -148,9 +241,12 @@ private:
 
 }  // namespace
 
+// What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays.
+static std::string all_of(const std::string& version) { return version + ", 2"; }
+
 bool complete(const std::string& path, const std::string& version) {
     const std::shared_ptr<Pictures> pictures = Pictures::open(path);
-    if (pictures && (pictures->finished(version) || (pictures->gave_up() && pictures->gave_up(Enlarger::chip())))) return true;
+    if (pictures && (pictures->finished(all_of(version)) || (pictures->gave_up() && pictures->gave_up(Enlarger::chip())))) return true;
     return !storage_has(path, kReserve + kWorthIt);
 }
 
@@ -167,9 +263,9 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     const std::shared_ptr<Pictures> pictures = Pictures::make(path, packing);
     if (!pictures) return "can't write their file";
 
-    // the figures, the levels, then what lies alone: effects, maps, windows, icons
-    std::vector<std::string> names = disc.names("a/", "-");
-    for (const auto& [start, end] : {std::pair{"map/", ".bin"}, {"", ".tpl"}}) {
+    // the title, the figures, the levels, what lies alone (effects, maps, windows, icons), the HOME menu
+    std::vector<std::string> names = disc.names("lyt/", "");
+    for (const auto& [start, end] : {std::pair{"a/", "-"}, {"map/", ".bin"}, {"", ".tpl"}, {"hbm/", ".bin"}}) {
         const std::vector<std::string> more = disc.names(start, end);
         names.insert(names.end(), more.begin(), more.end());
     }
@@ -219,7 +315,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         }
         const size_t size = file.size();
         std::vector<art::Bytes> all_pictures;
-        if (name.starts_with("map/")) {
+        if (name.starts_with("lyt/") || name.starts_with("map/") || name.starts_with("hbm/")) {
             std::vector<uint8_t> packed = std::move(file);
             std::string why;
             if (!wii::unpack_lz(packed, file, why)) {
@@ -235,8 +331,8 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 progress = unsigned(9999 * (read + size * n / count) / std::max<uint64_t>(all, 1));
                 art::Picture p;
                 if (!art::picture(tpl, i, p) || p.levels || !seen.insert(p.texture).second || pictures->find(p.texture)) continue;
-                // those that are partly transparent are light and smoke, not drawings
-                if (std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; })) continue;
+                const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
+                if (soft && !has_edges(p)) continue;
                 // one that the app died of, maybe, is drawn alone; if it does again, it is left out
                 const int deaths = pictures->deaths(p.texture);
                 if (deaths >= kDeaths) {
@@ -244,18 +340,26 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     continue;
                 }
                 const int beside = p.repeat_s ? kRepeated : 0, above = p.repeat_t ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, {}, nullptr, 0};
-                j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel);
+                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0};
+                j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
                     fail("can't write their file");
                     break;
                 }
-                if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
-                touch_up(j.texture, j.drawing);
-                j.clean = cleaned(j.drawing);
-                j.large = enlarger->run(j.clean, j.drawing);
-                if (j.large.empty()) {
+                if (soft) {
+                    j.veil = veil_of(j.drawing);
+                    j.mask = is_mask(j.drawing);
+                    j.veil->large = enlarger->run(j.veil->clean, j.veil->drawing);
+                    for (uint32_t& t : j.drawing.texels)
+                        if (t >> 24) t |= 0xFFu << 24;
+                } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
+                if (!j.mask) {
+                    touch_up(j.texture, j.drawing);
+                    j.clean = cleaned(j.drawing);
+                    j.large = enlarger->run(j.clean, j.drawing);
+                }
+                if ((!j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
                     // The chip can't do it at all, or not this one, which is then left out like one that the app died of.
                     if (!made && !pictures->count()) pictures->give_back(j.texture), pictures->failed(Enlarger::chip());
                     fail("the graphics chip failed");
@@ -274,7 +378,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     if (cancel()) return "stopped";
     if (full) return "the storage is nearly full";
     if (unread) return std::to_string(unread) + " files of the game can't be read";
-    if (!pictures->finish(version)) return "can't write their file";
+    if (!pictures->finish(all_of(version))) return "can't write their file";
     progress = 10000;
     return "";
 }
