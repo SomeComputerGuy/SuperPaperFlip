@@ -172,8 +172,8 @@ This is the current button layout. It is new, has not been tried with a real con
 | Nintendo controller | On the Wii Remote | Does |
 | --- | --- | --- |
 | Left stick or D-pad | D-pad | Move |
-| B or A | 2 | Jump, "yes" |
-| Y | 1 | Use your Pixl, "no" |
+| A | 2 | Jump, "yes" |
+| B or Y | 1 | Use your Pixl, "no" |
 | X | 1 and 2 together | Quick menu |
 | R | A | Flip between 2D and 3D |
 | ZL or ZR | Shake | Shake |
@@ -186,8 +186,8 @@ This is the current button layout. It is new, has not been tried with a real con
 
 | Wii Remote | Xbox | PlayStation |
 | --- | --- | --- |
-| 2 | A | Cross |
-| 1 | X or B | Square or Circle |
+| 2 | B | Circle |
+| 1 | A or X | Cross or Square |
 | 1 and 2 together | Y | Triangle |
 | A | RB | R1 |
 | Shake | LT or RT | L2 or R2 |
