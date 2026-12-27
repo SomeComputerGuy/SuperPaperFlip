@@ -41,7 +41,10 @@ foreach(layer ${layers})
     set(WITH_LAYER_${option} OFF CACHE BOOL "" FORCE)
   endif()
 endforeach()
-add_subdirectory(${ncnn_SOURCE_DIR} ${ncnn_BINARY_DIR} EXCLUDE_FROM_ALL)
+block()
+  string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" CMAKE_SYSTEM_PROCESSOR)  # ncnn doesn't know Windows' ARM64 as arm64
+  add_subdirectory(${ncnn_SOURCE_DIR} ${ncnn_BINARY_DIR} EXCLUDE_FROM_ALL)
+endblock()
 target_compile_options(ncnn PRIVATE -w)
 # where an installed glslang has this file
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/glslang_installed/glslang/SPIRV/GlslangToSpv.h CONTENT "#include <SPIRV/GlslangToSpv.h>\n")
