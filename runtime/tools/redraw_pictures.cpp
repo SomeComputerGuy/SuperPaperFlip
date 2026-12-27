@@ -44,11 +44,12 @@ int write_changed(uint32_t rules, int n, char** files) {
         size_t changed = 0, more = 0, gone = 0;
         for (const uint64_t texture : before->textures()) gone += !after->find(texture);
         for (const uint64_t texture : after->textures()) {
-            const redraw::Pictures::Entry *was = before->find(texture), *is = after->find(texture);
-            if (!was) more++;
+            const auto was = before->find(texture), is = after->find(texture);
+            if (!was) all[texture] = rules, more++;
             else if (before->read(*was) != after->read(*is)) all[texture] = rules, changed++;
         }
-        fprintf(stderr, "%s: %zu of %zu changed, %zu more, %zu not there any more\n", files[1], changed, after->count(), more, gone);
+        if (gone) return fprintf(stderr, "%zu pictures are not drawn any more: devices would keep them\n", gone), 1;
+        fprintf(stderr, "%s: %zu of %zu changed, %zu more\n", files[1], changed, after->count(), more);
     }
     for (const auto& [texture, number] : all) printf("    {0x%016llX, %u},\n", (unsigned long long)texture, number);
     return 0;
@@ -57,7 +58,11 @@ int write_changed(uint32_t rules, int n, char** files) {
 }  // namespace
 
 int main(int n, char** v) {
-    if (n > 4 && n % 2 && std::string(v[1]) == "--changed") return write_changed(uint32_t(atoi(v[2])), n - 3, v + 3);
+    if (n > 1 && std::string(v[1]) == "--changed") {
+        const int rules = n > 4 && n % 2 ? atoi(v[2]) : 0;
+        if (rules < int(redraw::kRules) || rules < 1 || rules > 0xFFFF) return fprintf(stderr, "redraw_pictures --changed RULES BEFORE AFTER ..., RULES from %u on\n", redraw::kRules), 2;
+        return write_changed(uint32_t(rules), n - 3, v + 3);
+    }
     std::unique_ptr<disc::Partition> disc;
     std::string why = "redraw_pictures FILE OUT";
     if (n > 2 && std::filesystem::is_directory(v[1])) disc = disc::open_folder(v[1], why);

@@ -18,7 +18,7 @@ constexpr Changed kChanged[] = {
 #include "changed.inc"
 };
 constexpr uint32_t kRules = std::ranges::max(kChanged, {}, &Changed::rules).rules;
-static_assert(std::ranges::is_sorted(kChanged, {}, &Changed::texture));
+static_assert(kRules <= 0xFFFF && std::ranges::adjacent_find(kChanged, std::ranges::greater_equal{}, &Changed::texture) == std::end(kChanged));
 
 // 0: never
 constexpr uint32_t changed_by(uint64_t texture) {

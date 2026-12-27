@@ -198,9 +198,9 @@ void round_off(Drawing& d) {
             int to = from;
             while (touched[size_t(to)]) to++;  // it never ends at a corner
             // still soft there: nothing is missing
-            uint32_t most = 0;
-            for (int i = from; i < to; i++) most = std::max(most, at(i, 0) >> 24);
-            if (most < 240) {
+            uint32_t most = 0, inside = 0;
+            for (int i = from; i < to; i++) most = std::max(most, at(i, 0) >> 24), inside = std::max(inside, at(i, 1) >> 24);
+            if (most * 16 < inside * 15) {
                 from = to;
                 continue;
             }

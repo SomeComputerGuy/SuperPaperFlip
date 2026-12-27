@@ -1,10 +1,16 @@
 #include "pictures.h"
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 
 #ifdef _WIN32
+#include <io.h>
 #define fseeko _fseeki64
+#define fsync _commit
+#define fileno _fileno
+#else
+#include <unistd.h>
 #endif
 
 namespace redraw {
@@ -78,6 +84,7 @@ bool Pictures::take_over(uint64_t size) {
         const uint64_t next = end_ + sizeof r + r.size;
         if (next > size) break;  // the app was closed while it was written
         if (kind == Record::Picture) entries_[r.name] = {end_ + sizeof r, r.size, r.w, r.h, r.smaller, r.rules};
+        if (kind == Record::GivenBack && !r.name) free_.emplace(r.size, end_);
         note(kind, r.name);
         last_ = end_, end_ = next, unlisted_++;
     }
@@ -121,7 +128,7 @@ void Pictures::write_list() {
     std::error_code none;
     if (written) std::filesystem::rename(path_of(made), path_of(path), none);
     if (!written || none) std::filesystem::remove(path_of(made), none);
-    unlisted_ = 0;
+    unlisted_ = 0, list_there_ = true;
 }
 
 void Pictures::note(Record kind, uint64_t name) {
@@ -145,6 +152,48 @@ bool Pictures::write(Record kind, uint64_t name, uint32_t w, uint32_t h, const s
     note(kind, name);
     last_ = end_, end_ += sizeof head + stored.size();
     if (++unlisted_ >= kListEvery) write_list();
+    return true;
+}
+
+// Puts a picture that is there already into its old place or another one that became free, or else at the end. The head comes last and
+// only when the picture is on the disk: until then the old one counts, so that the picture is drawn again.
+bool Pictures::replace(uint64_t name, uint32_t w, uint32_t h, const std::vector<uint8_t>& stored, uint32_t smaller, uint32_t rules) {
+    const std::scoped_lock lock(mutex_);
+    constexpr uint32_t kHead = sizeof(RecordHead);
+    const auto at = [&](uint64_t place) { return !fseeko(file_, (long long)place, SEEK_SET); };
+    const auto put = [&](const void* data, size_t size) { return !size || fwrite(data, size, 1, file_) == 1; };
+    const auto nothing = [](uint32_t size) { return RecordHead{0, 0, 0, 0, 0, size, uint32_t(Record::GivenBack)}; };
+    const auto old = entries_.find(name);
+    RecordHead was;
+    if (old == entries_.end() || !at(old->second.at - kHead) || fread(&was, kHead, 1, file_) != 1 || was.name != name || was.kind != uint32_t(Record::Picture)) return false;
+    if (list_there_) {  // it tells of the old one
+        std::error_code none;
+        std::filesystem::remove(path_of(list_of(path_)), none);
+        if (none) return false;
+        list_there_ = false;
+    }
+    const uint32_t size = uint32_t(stored.size());
+    const auto fits = [&](uint32_t room) { return room == size || room >= size + kHead; };
+    const uint64_t before = old->second.at - kHead;
+    uint64_t place = end_;
+    uint32_t room = size;
+    if (fits(was.size)) place = before, room = was.size;
+    else if (const auto f = std::ranges::find_if(free_, [&](const auto& free) { return fits(free.first); }); f != free_.end()) room = f->first, place = f->second, free_.erase(f);
+    const uint32_t rest = room - size;
+    const RecordHead head{name, uint16_t(w), uint16_t(smaller), uint16_t(h), uint16_t(rules), size, uint32_t(Record::Picture)}, left = nothing(rest - kHead);
+    unlisted_++;
+    if (!at(place + kHead) || !put(stored.data(), size) || (rest && !put(&left, kHead)) || fflush(file_) || fsync(fileno(file_)) || !at(place) || !put(&head, kHead) || fflush(file_)) return false;
+    if (rest) free_.emplace(rest - kHead, place + kHead + size);
+    if (rest && last_ == place) last_ = place + kHead + size;
+    if (place == end_) last_ = place, end_ += kHead + size;
+    if (place != before) {
+        const RecordHead gone = nothing(was.size);
+        if (fsync(fileno(file_)) || !at(before) || !put(&gone, kHead) || fflush(file_)) return false;
+        free_.emplace(was.size, before);
+    }
+    old->second = {place + kHead, size, w, h, smaller, rules};
+    note(Record::Picture, name);
+    if (unlisted_ >= kListEvery) write_list();
     return true;
 }
 
@@ -189,10 +238,10 @@ uint64_t Pictures::outdated(const std::string& path) {
     return none || open(path) ? 0 : size;
 }
 
-const Pictures::Entry* Pictures::find(uint64_t texture) const {
+std::optional<Pictures::Entry> Pictures::find(uint64_t texture) const {
     const std::scoped_lock lock(mutex_);
     const auto e = entries_.find(texture);
-    return e == entries_.end() ? nullptr : &e->second;
+    return e == entries_.end() ? std::nullopt : std::optional(e->second);
 }
 
 std::vector<uint64_t> Pictures::textures() const {
@@ -212,7 +261,10 @@ std::vector<uint8_t> Pictures::read(const Entry& e) const {
     return out;
 }
 
-bool Pictures::add(uint64_t texture, uint32_t w, uint32_t h, const std::vector<uint8_t>& levels, uint32_t smaller, uint32_t rules) { return write(Record::Picture, texture, w, h, without_empty(levels), smaller, rules); }
+bool Pictures::add(uint64_t texture, uint32_t w, uint32_t h, const std::vector<uint8_t>& levels, uint32_t smaller, uint32_t rules) {
+    const std::vector<uint8_t> stored = without_empty(levels);
+    return replace(texture, w, h, stored, smaller, rules) || write(Record::Picture, texture, w, h, stored, smaller, rules);
+}
 bool Pictures::begin(uint64_t texture) { return write(Record::Begun, texture); }
 bool Pictures::give_back(uint64_t texture) { return write(Record::GivenBack, texture); }
 int Pictures::deaths(uint64_t texture) const {
