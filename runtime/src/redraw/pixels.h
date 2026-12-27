@@ -27,9 +27,12 @@ std::vector<Color> cleaned(const Drawing& d, bool on_ground = false);
 bool lies_on_ground(uint64_t texture);
 
 // small numbers and signs in two colours, whose parts are as fine as the texels: the network's picture keeps their holes, shapes don't
-bool too_fine_for_shapes(uint64_t texture);
-// a picture of two colours, the lightest and the darkest of `cleaned`: `large` with nothing in between but at the edge itself
-void part_in_two(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large);
+enum class Fine { No, Sign, Number };
+Fine too_fine_for_shapes(uint64_t texture);
+// Such a picture, light with a dark border: `large` gets nothing between the two colours but at the edge itself.
+// `even_border`: returns the edge of the whole as outline() does, following the light one as far away as on the disc; otherwise nothing.
+// `opaque`: the drawing's texels, 0 to 255.
+std::vector<uint8_t> part_in_two(const Drawing& d, const std::vector<uint8_t>& opaque, const std::vector<Color>& cleaned, std::vector<Color>& large, bool even_border);
 
 // How much of each texel is drawn, 0 to 255, for the drawing kTimes as large: its cut-out edge as smooth curves.
 std::vector<uint8_t> outline(const Drawing& d);

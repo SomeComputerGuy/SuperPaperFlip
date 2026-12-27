@@ -38,7 +38,7 @@ bool lies_on_ground(uint64_t texture) {
     return std::ranges::find(all, texture) != all.end();
 }
 
-bool too_fine_for_shapes(uint64_t texture) {
+Fine too_fine_for_shapes(uint64_t texture) {
     // wicon.tpl 167 to 190: two sets of the counters' numbers, x and /
     static constexpr std::array<uint64_t, 24> all = {
         0xCE6A73A6A626F26A, 0x1D2F3E08AC1F2257, 0x7CA26F0E7555FCFB, 0xE9EB5BEA5D55F2AE, 0x03DACFFDAC7327A3, 0x6A36ACCFB22ACA72,
@@ -46,10 +46,11 @@ bool too_fine_for_shapes(uint64_t texture) {
         0xD1142DA81105DAA1, 0x8C1510B32874CB38, 0x6ABEAA59826BD958, 0x5F7A2F0E68915437, 0xC69B78C30E2B28A4, 0xABA51F43B9F35312,
         0x59A8551ED902215F, 0x9CC9163B4EAAC20C, 0x3B2C6D37FAEF33E6, 0x2C1BB79FEB9CCFA4, 0x703C7652AC62CB81, 0xAEC5E893D9A9AE4C,
     };
-    return std::ranges::find(all, texture) != all.end();
+    const auto found = std::ranges::find(all, texture);
+    return found == all.end() ? Fine::No : found < all.begin() + 4 ? Fine::Sign : Fine::Number;  // x and / come first
 }
 
-void part_in_two(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large) {
+std::vector<uint8_t> part_in_two(const Drawing& d, const std::vector<uint8_t>& opaque, const std::vector<Color>& cleaned, std::vector<Color>& large, bool even_border) {
     constexpr float kLight = 0.52f;  // from here on it is the light one; more than half, as the dark gaps are thinner than a texel
     constexpr float kSame = 0.12f;   // as dark or as light as the utmost: the packing varies them a little
     auto sum = [](const Color& c) { return c[0] + c[1] + c[2]; };
@@ -57,7 +58,7 @@ void part_in_two(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     for (size_t i = 0; i < cleaned.size(); i++)
         if (d.texels[i] >> 31) least = std::min(least, sum(cleaned[i])), most = std::max(most, sum(cleaned[i]));
     const float same = kSame * (most - least);
-    if (same < 1) return;
+    if (same < 1) return {};
     auto mean = [&](float from, float to) {
         Color c{};
         float n = 0;
@@ -79,12 +80,62 @@ void part_in_two(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
         for (int x = 0; x < w; x++) once[size_t(y) * w + x] = (at(part, x - 1, y) + 2 * at(part, x, y) + at(part, x + 1, y)) / 4;
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) part[size_t(y) * w + x] = (at(once, x, y - 1) + 2 * at(once, x, y) + at(once, x, y + 1)) / 4;
+    struct Border {
+        float wide, x, y;  // x, y: how far it is moved
+    };
+    std::vector<std::array<float, 3>> rim;  // the light one's edge, and how much of each place it has
+    std::vector<float> away(large.size()), part_light(large.size());  // how far each place is from the light one, how much of it is light
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
             const float steep = std::hypot(at(part, x + 1, y) - at(part, x - 1, y), at(part, x, y + 1) - at(part, x, y - 1)) / 2;
             const float t = std::clamp(0.5f + (at(part, x, y) - kLight) / std::max(steep, 0.02f), 0.0f, 1.0f);
             for (int k = 0; k < 3; k++) large[size_t(y) * w + x][k] = dark[k] + (light[k] - dark[k]) * t;
+            away[size_t(y) * w + x] = t >= 1 ? -0.5f : 1e9f;
+            part_light[size_t(y) * w + x] = t;
         }
+    if (!even_border) return {};
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            const float t = at(part_light, x, y);
+            // (an edge can lie just between two places, too)
+            if (t > 0 && std::min({at(part_light, x - 1, y), at(part_light, x + 1, y), at(part_light, x, y - 1), at(part_light, x, y + 1)}) < 1) rim.push_back({float(x), float(y), t});
+        }
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            if (float& to = away[size_t(y) * w + x]; to > 0)
+                for (const auto& [u, v, t] : rim) to = std::min(to, std::sqrt((float(x) - u) * (float(x) - u) + (float(y) - v) * (float(y) - v)) + 0.5f - t);
+    auto edge_at = [&](int x, int y, const Border& b) {
+        const float px = std::clamp(float(x) - b.x, 0.0f, float(w - 1)), py = std::clamp(float(y) - b.y, 0.0f, float(h - 1));
+        const int x0 = std::min(int(px), w - 2), y0 = std::min(int(py), h - 2);
+        const float r = px - float(x0), q = py - float(y0), *a = &away[size_t(y0) * w + x0];
+        return std::clamp(0.5f + b.wide - ((a[0] * (1 - r) + a[1] * r) * (1 - q) + (a[w] * (1 - r) + a[w + 1] * r) * q), 0.0f, 1.0f);
+    };
+    // the border that is nearest to the disc's: some are wider on one side
+    auto off = [&](const Border& b) {
+        float all = 0;
+        for (int y = 0; y < d.h; y++)
+            for (int x = 0; x < d.w; x++) {
+                float on = 0;
+                for (int n = 0; n < 4; n++) on += edge_at(x * kTimes + 1 + n % 2, y * kTimes + 1 + n / 2, b) / 4;
+                const float differs = on - float(opaque[size_t(y) * d.w + x]) / 255;
+                all += differs * differs;
+            }
+        return all;
+    };
+    Border best{2 * kTimes, 0, 0};
+    float least_off = off(best);
+    for (float step = 2; step > 0.2f; step /= 2)
+        for (bool better = true; better;) {
+            better = false;
+            for (const Border& to : {Border{step, 0, 0}, {-step, 0, 0}, {0, step, 0}, {0, -step, 0}, {0, 0, step}, {0, 0, -step}}) {
+                const Border now{best.wide + to.wide, best.x + to.x, best.y + to.y};
+                if (const float o = off(now); o < least_off) least_off = o, best = now, better = true;
+            }
+        }
+    std::vector<uint8_t> edge(large.size());
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) edge[size_t(y) * w + x] = uint8_t(edge_at(x, y, best) * 255 + 0.5f);
+    return edge;
 }
 
 void touch_up(uint64_t texture, Drawing& d) {
