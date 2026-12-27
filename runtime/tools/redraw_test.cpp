@@ -129,7 +129,8 @@ void list(const std::string& path) {
 class Disc : public disc::Partition {
 public:
     static constexpr int kFiles = 5, kSmaller = 2;  // the last picture has so many smaller levels
-    int readable = kFiles, damaged = kFiles;  // from that one on, but not the last one
+    int readable = kFiles, damaged = kFiles;  // from that one on, but not `sound`
+    int sound = kFiles - 1;
     Disc() {
         for (int n = 0; n < kFiles; n++) parts_[uint64_t(n) << 20] = {"f_" + std::to_string(n) + ".tpl", uint32_t(contents(n).size())};
     }
@@ -159,7 +160,7 @@ protected:
         const std::vector<uint8_t> f = contents(int(start >> 20));
         std::copy_n(f.begin() + from, size, to);
         const int n = int(start >> 20);
-        return (n < damaged || n == kFiles - 1) && readable-- > 0;
+        return (n < damaged || n == sound) && readable-- > 0;
     }
 };
 
@@ -183,10 +184,16 @@ void work(const std::string& path) {
     }
     disc.readable = 1;
     check(!make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 && !done(path, "A"), "a disc that can't be read any more is no finished one");
-    disc.readable = 0;
-    for (int n = 0; n < 3; n++) check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "however often, as it may come back");
+    for (const int n : {0, 0, 0, 2}) {
+        disc.readable = n;
+        check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "however often, as it may come back");
+    }
+    {
+        const auto p = Pictures::open(path);
+        check(p->count() == 4, "what could be read is there");
+    }
     disc.readable = Disc::kFiles;
-    check(!make_pictures(disc, path, "A", {limits.memory, limits.jobs, ~0ull}, progress, never).empty() && count() == 2, "it stops when the storage is full");
+    check(!make_pictures(disc, path, "A", {limits.memory, limits.jobs, ~0ull}, progress, never).empty() && count() == 4, "it stops when the storage is full");
     // cancelled at the n-th time that it asks
     for (int stop = 1; stop < 40; stop += 3) {
         std::atomic<int> asked = 0;
@@ -227,6 +234,10 @@ void faults(const std::string& path) {
     check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "damaged files are told");
     check(make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "the second time they are left out");
     check(Pictures::open(path)->count() == 2 * 2, "the others are there");
+    Pictures::remove(path);
+    disc.sound = -1;
+    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && !done(path, "A"), "an image that is cut off may be a disc that is gone");
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A") && Pictures::open(path)->count() == 2, "but not twice at the same file");
     Pictures::remove(path);
     disc.damaged = Disc::kFiles;
     for (int n = 0; n < 5; n++) {
@@ -275,8 +286,9 @@ void specks(int size, int specks) {
 }  // namespace
 
 int main(int n, char** v) {
-    if (n < 2) return fprintf(stderr, "redraw_test NEW_FOLDER\n"), 2;
+    if (n < 2) return fprintf(stderr, "redraw_test NEW_FOLDER [without-chip]\n"), 2;
     if (!std::filesystem::create_directory(v[1])) return fprintf(stderr, "%s is there already\n", v[1]), 2;
+    check(Enlarger::chip().empty() == (n > 2), n > 2 ? "there is no graphics chip" : "there is a graphics chip to try");
     const std::string path = std::string(v[1]) + "/pictures";
     half_files(path);
     notes(path);

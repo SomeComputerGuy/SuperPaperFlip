@@ -4,7 +4,6 @@
 #include <chrono>
 #include <filesystem>
 #include <map>
-#include <random>
 
 #include "../art/picture.h"
 #include "../recomp/wii_program.h"
@@ -30,26 +29,6 @@ bool storage_has(const std::string& path, uint64_t bytes) {
     std::error_code none;
     const auto space = std::filesystem::space(path_of(path).parent_path(), none);
     return none || space.available >= bytes;
-}
-
-// Whether the disc can still be read at all. Looks at places in its largest files, which nothing else has read before, as the system
-// may still remember the others.
-bool still_there(disc::Partition& disc) {
-    std::vector<std::pair<uint32_t, uint64_t>> files;
-    for (const std::string& name : disc.names("", "")) {
-        uint64_t at;
-        uint32_t size;
-        if (disc.find(name, at, size) && size) files.emplace_back(size, at);
-    }
-    std::ranges::sort(files, std::greater());
-    std::minstd_rand random{std::random_device{}()};
-    uint8_t bytes[64];
-    for (size_t n = 0; n < std::min<size_t>(files.size(), 8); n++) {
-        const auto [size, at] = files[n];
-        const uint32_t part = std::min<uint32_t>(size, sizeof bytes);
-        if (disc.read(at + random() % (size - part + 1), part, bytes)) return true;
-    }
-    return false;
 }
 
 std::vector<uint32_t> halved(const std::vector<uint32_t>& large, int w, int h) {
@@ -367,7 +346,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     std::vector<uint64_t> failures;  // in a row
     size_t made = 0, left_out = 0;
     std::vector<std::string> unread;
-    bool gone = false;
+    size_t last = 0;  // so many of them came after the last one that could be read
     double texels = 0;
     for (const std::string& name : names) {
         if (stopped()) break;
@@ -375,9 +354,10 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         if (!disc.file(name, file)) {
             LOG("[redraw] can't read %s", name.c_str());
             unread.push_back(name);
-            if ((gone = !still_there(disc))) break;
+            last++;
             continue;
         }
+        last = 0;
         const size_t size = file.size();
         std::vector<art::Bytes> all_pictures;
         if (name.starts_with("lyt/") || name.starts_with("map/") || name.starts_with("hbm/")) {
@@ -455,14 +435,16 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     if (failed) return error;
     if (cancel()) return "stopped";
     if (full) return "the storage is nearly full";
-    if (gone) return "the game's file can't be read";
-    // a damaged file is left out after the second time
+    if (!names.empty() && last == names.size()) return "the game's file can't be read";
+    // A damaged file is left out after the second time. If nothing could be read any more up to the end, the disc may be gone, or the
+    // image is cut off: that happens at the same file again.
+    if (last) unread.resize(unread.size() - last + 1), unread.back() += " and all after it";
     bool all_damaged = true;
     for (const std::string& name : unread) {
         pictures->failed(damaged(name, version));
         all_damaged &= pictures->gave_up(damaged(name, version));
     }
-    if (!all_damaged) return std::to_string(unread.size()) + " files of the game can't be read";
+    if (!all_damaged) return last ? "the game's file can't be read" : std::to_string(unread.size()) + " files of the game can't be read";
     if (!pictures->finish(all_of(version))) return "can't write their file";
     progress = 10000;
     return "";
