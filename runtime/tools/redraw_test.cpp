@@ -1,10 +1,10 @@
 // The redrawing of the game's pictures (runtime/src/redraw), tried out with pictures of its own.
-#include <numbers>
-#include <functional>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <numbers>
 #include <random>
 
 #include "../src/art/picture.h"
@@ -70,6 +70,16 @@ void half_files(const std::string& path) {
         for (size_t i = 0; i < second.size(); i++) right &= b.size() == second.size() && (!second[i] || b[i] == second[i]);
     }
     check(right, "a file that was cut off goes on");
+}
+
+void outdated(const std::string& path) {
+    Pictures::make(path, Packing::BC7).reset();
+    check(!Pictures::outdated(path), "a file of this version is no old one");
+    std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
+    f.seekp(4), f.put(1), f.close();  // the version
+    check(Pictures::outdated(path) == std::filesystem::file_size(path), "one of another version is");
+    Pictures::remove(path);
+    check(!Pictures::outdated(path), "none is none");
 }
 
 void notes(const std::string& path) {
@@ -328,6 +338,29 @@ void shapes() {
         for (size_t i = 0; i < clean.size(); i++) same &= d.texels[i] != 0xFF08FFFF || difference(clean[i], {255, 255, 8}) < 1;
         check(same, "a figure's own colour is not taken for the one that it lies on");
     }
+    {
+        // a box of three colours with a slanted stem, on black, as wicon.tpl 236 has it
+        Drawing d{40, 40, std::vector<uint32_t>(40 * 40)};
+        for (int y = 2; y < 38; y++)
+            for (int x = 4; x < 36; x++) {
+                const bool box = y > 14 && y < 36 && x > 6 && x < 33;
+                d.texels[size_t(y) * 40 + x] = 0xFF000000 | (box ? x + y < 42 ? 0x20C0FF : x > y ? 0x2020F0 : 0xC020C0 : 0);
+            }
+        std::vector<size_t> stem;
+        for (int y = 4; y < 13; y++)
+            for (const int x : {26 - y, 27 - y}) stem.push_back(size_t(y) * 40 + x), d.texels[stem.back()] = 0xFF30A020;
+        const std::vector<Color> clean = cleaned(d);
+        std::vector<Color> large(clean.size() * kTimes * kTimes);
+        for (size_t i = 0; i < large.size(); i++) large[i] = clean[i / (40 * kTimes) / kTimes * 40 + i % (40 * kTimes) / kTimes];
+        std::vector<uint8_t> edge;
+        draw_shapes(d, clean, large, edge);
+        int green = 0;
+        for (const size_t i : stem) {
+            const Color& c = large[(i / 40 * kTimes + kTimes / 2) * 40 * kTimes + i % 40 * kTimes + kTimes / 2];
+            green += c[1] > c[0] + 40 && c[1] > c[2] + 40;
+        }
+        check(green * 3 > int(stem.size()) * 2, "a small part in a colour of its own stays");
+    }
     check(shapes(16, 16, 0x2080FF, [](int, int y) { return y % 4 == 0; }).second == 64, "stripes of one texel stay whole");
     check(shapes(32, 32, 0x2080FF, [](int x, int y) { return x % 8 && y % 8; }).second == 28 * 28, "tiles stay boxes");
 }
@@ -339,6 +372,7 @@ int main(int n, char** v) {
     const std::string path = std::string(v[1]) + "/pictures";
     shapes();
     half_files(path);
+    outdated(path);
     notes(path);
     list(path);
     work(path);

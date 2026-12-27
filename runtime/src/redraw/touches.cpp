@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 
 #include "pixels.h"
 
@@ -29,6 +30,12 @@ const std::vector<Touch>& touches() {
 }
 
 }  // namespace
+
+bool lies_on_ground(uint64_t texture) {
+    // mouths with skin around them: a/p_wii_peach- 99, 100, 117, a/p_wii_luigi- 73
+    static constexpr std::array<uint64_t, 4> all = {0x40994654B37D244F, 0x10508DA6D03329D8, 0x9F185AB0BC8BDED5, 0xAC84305979F47473};
+    return std::ranges::find(all, texture) != all.end();
+}
 
 void touch_up(uint64_t texture, Drawing& d) {
     const auto t = std::ranges::find(touches(), texture, &Touch::texture);

@@ -22,7 +22,9 @@ void touch_up(uint64_t texture, Drawing& d);
 
 // Its colours, spread to where nothing is drawn. Where three areas meet in a block, the packing left mixtures of their
 // colours that nobody drew: they get the colour of the area that lies there.
-std::vector<Color> cleaned(const Drawing& d);
+// `on_ground`: what is around its line is only the ground that it lies on, though there is much of it (lies_on_ground())
+std::vector<Color> cleaned(const Drawing& d, bool on_ground = false);
+bool lies_on_ground(uint64_t texture);
 
 // How much of each texel is drawn, 0 to 255, for the drawing kTimes as large: its cut-out edge as smooth curves.
 std::vector<uint8_t> outline(const Drawing& d);

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 #include "fit.h"
 
@@ -37,17 +38,35 @@ float from_mixtures(const Color& c, const std::vector<Color>& colors) {
     return best;
 }
 
+// how many of the marked texels lie together at most
+int most_together(std::vector<uint8_t> marked, int w, int h) {
+    size_t most = 0;
+    for (int first = 0; first < w * h; first++) {
+        if (!marked[size_t(first)]) continue;
+        std::vector<int> all{first};
+        marked[size_t(first)] = 0;
+        for (size_t n = 0; n < all.size(); n++)
+            for (int v = std::max(all[n] / w - 1, 0); v <= std::min(all[n] / w + 1, h - 1); v++)
+                for (int u = std::max(all[n] % w - 1, 0); u <= std::min(all[n] % w + 1, w - 1); u++)
+                    if (std::exchange(marked[size_t(v) * w + u], 0)) all.push_back(v * w + u);
+        most = std::max(most, all.size());
+    }
+    return int(most);
+}
+
 // `made` seen from as far as the drawing is the drawing: flat places have their colour, and a texel at an edge lies between the
-// colours around it, as the edge may move a little. One texel in `few` may differ, one in `very_few` plainly: faults of the packing.
+// colours around it, as the edge may move a little. One texel in `few` may differ, one in `very_few` plainly: faults of the packing. Many
+// that lie together inside of the figure are a part that is missing or wrong; at its rim the line may be a little thinner.
 bool same_picture(const Drawing& d, const std::vector<Color>& colors, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& made, int few, int very_few) {
     constexpr float kSeen = 7, kPlain = 25, kMissing = 14, kMixed = 19, kExact = 0.1f;
+    constexpr int kRim = 2, kPart = 10;
     std::vector<Color> small(cleaned.size());
     for (size_t i = 0; i < made.size(); i++) {
         const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
         for (int k = 0; k < 3; k++) small[at][k] += made[i][k] / (kTimes * kTimes);
     }
     int all = 0, seen = 0, plain = 0;
-    std::vector<uint8_t> wrong(cleaned.size());
+    std::vector<uint8_t> wrong(cleaned.size()), part(cleaned.size());
     for (int y = 0; y < d.h; y++)
         for (int x = 0; x < d.w; x++) {
             const size_t i = size_t(y) * d.w + x;
@@ -62,12 +81,15 @@ bool same_picture(const Drawing& d, const std::vector<Color>& colors, const std:
             for (int k = 0; k < 3; k++) wanted[k] = std::clamp(wanted[k], low[k], high[k]);
             const float off = difference(wanted, cleaned[i]);
             all++, seen += off > kSeen, plain += off > kPlain;
+            part[i] = off > kPlain;
+            for (int v = std::max(y - kRim, 0); v <= std::min(y + kRim, d.h - 1) && part[i]; v++)
+                for (int u = std::max(x - kRim, 0); u <= std::min(x + kRim, d.w - 1); u++) part[i] &= d.texels[size_t(v) * d.w + u] >> 31;
             // the packing leaves exact mixtures of two flat colours beside edges, which nobody drew: less is asked of them than of a shade
             wrong[i] = off > kMissing && (off > kMixed || from_mixtures(cleaned[i], colors) > kExact);
             // four alike beside each other are a detail that is missing
             if (x && y && std::ranges::all_of(std::array{i, i - 1, i - d.w, i - d.w - 1}, [&](size_t j) { return wrong[j] && difference(cleaned[j], cleaned[i]) < kSame / 2; })) return false;
         }
-    return seen * few < all && plain * very_few < all;
+    return seen * few < all && plain * very_few < all && most_together(std::move(part), d.w, d.h) <= kPart;
 }
 
 // Whether the edge has what is drawn in it, and nothing else: only texels beside the edge may differ.

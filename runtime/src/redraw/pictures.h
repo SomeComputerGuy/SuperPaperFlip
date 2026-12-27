@@ -21,7 +21,7 @@
 
 namespace redraw {
 
-constexpr uint32_t kVersion = 4;  // another one when they are drawn in another way
+constexpr uint32_t kVersion = 5;  // another one when they are drawn in another way
 constexpr uint32_t kLevels = 3;  // of each drawing; the last one is as large as the original. Smaller ones that the disc has follow as they are
 
 // The file: a head, then one record after the other, a picture or a note about the work. It only grows, so what was made before the
@@ -42,6 +42,8 @@ public:
     static std::shared_ptr<Pictures> make(const std::string& path, std::optional<Packing> packing);
 
     static void remove(const std::string& path);
+    // the bytes of a file that open() doesn't take, as another version made it: make() replaces it
+    static uint64_t outdated(const std::string& path);
 
     Packing packing() const { return packing_; }
     // by gx::TextureName::texture; null: there is none

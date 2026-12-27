@@ -223,7 +223,7 @@ std::vector<int> take_mixtures(Areas& a, const std::vector<Color>& color, int w,
 
 // Parts of a figure were cut out of the whole one: the soft outer side of their line is a mixture with the colour that they lie on,
 // which is nowhere else in them. Returns that colour, and takes its mixtures out of the inside, where the packing brought them.
-std::optional<Color> find_ground(std::vector<Color>& color, const std::vector<uint8_t>& drawn, int w, int h) {
+std::optional<Color> find_ground(std::vector<Color>& color, const std::vector<uint8_t>& drawn, int w, int h, bool sure) {
     constexpr int kDeep = 3;          // texels from the edge that can be such mixtures
     constexpr float kLine = 110;      // a line is darker
     constexpr float kLighter = 16;    // and a mixture lighter than it by this
@@ -288,7 +288,7 @@ std::optional<Color> find_ground(std::vector<Color>& color, const std::vector<ui
         const bool deep = !depth[i], is = difference(color[i], ground) < kOff;
         all[0]++, like[0] += is, all[1] += deep, like[1] += deep && is;
     }
-    if (like[0] * 20 > all[0] || like[1] * 20 > all[1]) return {};
+    if ((like[0] * 20 > all[0] && !sure) || like[1] * 20 > all[1]) return {};
     std::vector<uint8_t> soft(color.size());
     for (const Mixture& m : edge) soft[m.at] = 1;
     for (const Mixture& m : inner) {
@@ -319,7 +319,7 @@ Color enlarged(const std::vector<Color>& from, int w, int h, int times, int x, i
     return enlarged([&](int u, int v) -> const Color& { return from[size_t(v) * w + u]; }, x, y, w, h, times);
 }
 
-std::vector<Color> cleaned(const Drawing& d) {
+std::vector<Color> cleaned(const Drawing& d, bool on_ground) {
     const int w = d.w, h = d.h;
     std::vector<Color> color(d.texels.size());
     std::vector<uint8_t> drawn(d.texels.size());
@@ -327,7 +327,7 @@ std::vector<Color> cleaned(const Drawing& d) {
         for (int c = 0; c < 3; c++) color[i][c] = float(d.texels[i] >> 8 * c & 255);
         drawn[i] = d.texels[i] >> 31;
     }
-    const std::optional<Color> ground = find_ground(color, drawn, w, h);
+    const std::optional<Color> ground = find_ground(color, drawn, w, h, on_ground);
     Areas areas = find_areas(d, color, drawn);
     const std::vector<int> mixtures = take_mixtures(areas, color, w, h);
     std::vector<Color> out = color;

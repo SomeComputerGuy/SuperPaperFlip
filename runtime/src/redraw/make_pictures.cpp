@@ -274,7 +274,10 @@ void try_again(const std::string& path) {
     if (const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt)) pictures->try_again();
 }
 
-bool room(const std::string& path) { return storage_has(path, kReserve + kWorthIt); }
+bool room(const std::string& path) {
+    const uint64_t wanted = kReserve + kWorthIt;
+    return storage_has(path, wanted - std::min(Pictures::outdated(path), wanted));
+}
 
 std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel) {
     const auto start = std::chrono::steady_clock::now();
@@ -411,7 +414,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
                 if (!j.mask) {
                     touch_up(j.texture, j.drawing);
-                    j.clean = cleaned(j.drawing);
+                    j.clean = cleaned(j.drawing, lies_on_ground(j.texture));
                     j.large = enlarger->run(j.clean, j.drawing);
                 }
                 if ((!j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {

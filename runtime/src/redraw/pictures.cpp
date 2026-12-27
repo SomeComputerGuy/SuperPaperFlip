@@ -183,6 +183,12 @@ void Pictures::remove(const std::string& path) {
     std::filesystem::remove(path_of(list_of(path)), none);
 }
 
+uint64_t Pictures::outdated(const std::string& path) {
+    std::error_code none;
+    const uint64_t size = std::filesystem::file_size(path_of(path), none);
+    return none || open(path) ? 0 : size;
+}
+
 const Pictures::Entry* Pictures::find(uint64_t texture) const {
     const std::scoped_lock lock(mutex_);
     const auto e = entries_.find(texture);
