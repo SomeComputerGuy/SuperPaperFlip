@@ -30,6 +30,8 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | Feature | State |
 | --- | --- |
 | One screen, in 16:9 | Now |
+| While the game is prepared: its own logo, characters and music | Now |
+| Two screens: the game's characters on the lower one | Now, not tried yet |
 | Two screens: the game on top, a map and the HUD below | Planned |
 | TV over USB-C | Planned |
 

@@ -234,7 +234,7 @@ Stuck, or found a bug? [Open an issue](https://github.com/SomeComputerGuy/SuperP
 
 ## Thanks
 
-SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeComputerGuy/paintsplash) and builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Plus, Dolphin, The Conduit Recomp, aurora, nod, Cemu and Mesa. Thank you!
+SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeComputerGuy/paintsplash) and builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Plus, Dolphin, The Conduit Recomp, aurora, nod, Cemu and Mesa. It also learned a lot from NewSuperPaperBros, OpenSPM, spm-decomp and other Super Paper Mario projects. Thank you!
 
 <details>
 <summary>Everything it builds on</summary>
@@ -251,6 +251,13 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - [nod](https://github.com/encounter/nod) (MIT or Apache-2.0, `licenses/LICENSE-nod.txt`): reads the disc images.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0): `runtime/src/espresso_fp.c` and the meaning of the processor instructions follow Cemu.
 - [Mesa](https://www.mesa3d.org/) (MIT, `runtime/third_party/mesa-turnip/LICENSE`): the Turnip driver for Android, built by `tools/android/build-turnip.sh` with the patches in `tools/android/turnip/patches`.
+
+**Other Super Paper Mario projects.** We compared our work with theirs and learned from them how the game works:
+- [NewSuperPaperBros](https://github.com/josiahg2502-glitch/NewSuperPaperBros) (GPL-3.0) by josiahg2502-glitch: a recompilation of this game for Windows and Linux. Its solutions, its buttons and its players' reports showed us what matters.
+- Projects that bring it to more systems: [New-Super-Paper-Bros-Android-Port](https://github.com/kasugaAyumu67/New-Super-Paper-Bros-Android-Port) by kasugaAyumu67 for Android and [spm-nx](https://github.com/Eladerino/spm-nx) (GPL-3.0) by Eladerino for the Switch.
+- [OpenSPM](https://github.com/Mooshi3/openspm) (MIT) by Mooshi3: another recompilation, with very good notes on the game's files.
+- [spm-decomp](https://github.com/SeekyCt/spm-decomp) (CC0), [spm-headers](https://github.com/SeekyCt/spm-headers) and [spm-docs](https://github.com/SeekyCt/spm-docs) by SeekyCt, and [spm-us0](https://github.com/floow5060/spm-us0) (CC0) by floow5060: the names and the meaning of the game's functions.
+- [Super-Paper-Mario-Patch](https://github.com/Wii-Patches/Super-Paper-Mario-Patch) (MIT) by Wii-Patches: Classic and GameCube controllers in the original game, a model for our buttons.
 
 **Libraries:**
 - **In `runtime/third_party/`:** [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and [GamepadMotionHelpers](https://github.com/JibbSmart/GamepadMotionHelpers) (MIT)
