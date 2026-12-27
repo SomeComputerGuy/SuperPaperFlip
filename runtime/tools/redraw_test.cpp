@@ -111,7 +111,9 @@ protected:
             f.resize(f.size() + kImage - 12);
         }
         std::mt19937 random(unsigned(n + 1));
-        for (uint32_t i = 0; i < 2 * kSide * kSide; i++) add(0x8000 | (i / 64 % 2 ? 0x7C00 : random() & 0x1F), 2);
+        for (uint32_t i = 0; i < 2 * kSide * kSide; i++)
+            if (n % 2 && i >= kSide * kSide) add(i % kSide < kSide / 2 ? 0x7F0F : 0x300F + unsigned(n), 2);  // partly transparent
+            else add(0x8000 | (i / 64 % 2 ? 0x7C00 : random() & 0x1F), 2);
         return f;
     }
     bool read_part(uint64_t start, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
@@ -143,7 +145,7 @@ void work(const std::string& path) {
         return;
     }
     disc.readable = 1;
-    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 && !Pictures::open(path)->finished("A"), "a disc that can't be read any more is no finished one");
+    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 && !complete(path, "A"), "a disc that can't be read any more is no finished one");
     disc.readable = Disc::kFiles;
     check(!make_pictures(disc, path, "A", {limits.memory, limits.jobs, ~0ull}, progress, never).empty() && count() == 2, "it stops when the storage is full");
     // cancelled at the n-th time that it asks
@@ -152,7 +154,7 @@ void work(const std::string& path) {
         disc.readable = Disc::kFiles;
         const size_t before = count();
         const std::string why = make_pictures(disc, path, "B", limits, progress, [&] { return ++asked >= stop; });
-        check(count() >= before && !why.empty() == !Pictures::open(path)->finished("B"), "what is there when it is stopped stays");
+        check(count() >= before && !why.empty() == !complete(path, "B"), "what is there when it is stopped stays");
         if (why.empty()) break;
     }
     disc.readable = Disc::kFiles;
