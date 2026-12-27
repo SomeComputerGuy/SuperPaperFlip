@@ -41,12 +41,14 @@ final class GameDialog extends Dialog {
     @Override
     protected void onStart() {
         super.onStart();
+        if (pacer != null) pacer.run(true);
         MainActivity.dialogShown(this);
     }
 
     @Override
     protected void onStop() {
         MainActivity.dialogGone(this);
+        if (pacer != null) pacer.run(false);
         super.onStop();
     }
 
@@ -264,6 +266,12 @@ final class GameDialog extends Dialog {
 
     private int px(float v) { return GameUi.px(getContext(), v); }
 
+    private void sound(int which) {
+        Context c = getContext();
+        while (c instanceof android.content.ContextWrapper && !(c instanceof MainActivity)) c = ((android.content.ContextWrapper) c).getBaseContext();
+        if (c instanceof MainActivity) MenuSounds.play((MainActivity) c, which);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -274,6 +282,11 @@ final class GameDialog extends Dialog {
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         root = build();
         Lettering.on(root);
+        if (within == null) {
+            PageMotion.Mark mark = new PageMotion.Mark(getContext());
+            root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
+            pacer = new PageMotion.Pacer(mark::move);
+        }
         setContentView(root);
         preselect(body, rows);
         WindowInsetsController ic = w.getInsetsController();
@@ -284,6 +297,7 @@ final class GameDialog extends Dialog {
     }
 
     private FrameLayout root;
+    private PageMotion.Pacer pacer;
     private LinearLayout body;
     private final List<View> rows = new ArrayList<>();
 
@@ -328,6 +342,7 @@ final class GameDialog extends Dialog {
         if (message != null) {
             m = new TextView(c);
             messageView = m;
+            if (within == null) m.setGravity(Gravity.CENTER_HORIZONTAL);
             m.setText(message);
             m.setTextColor(GameUi.INK);
             m.setTextSize(17);
@@ -344,7 +359,7 @@ final class GameDialog extends Dialog {
             t.setBackground(new GameUi.TabPlate(c));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
-            if (bare) lp.gravity = Gravity.CENTER_HORIZONTAL;
+            if (bare || within == null) lp.gravity = Gravity.CENTER_HORIZONTAL;
             int most = (within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - (info == null ? 0 : px(68));
             t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
             if (info != null) {
@@ -386,7 +401,7 @@ final class GameDialog extends Dialog {
                 }
                 LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(info == null ? -2 : -1, -2);
                 hlp.bottomMargin = inline ? 0 : px(14);
-                if (info == null) hlp.gravity = Gravity.CENTER_HORIZONTAL;
+                if (info == null || within == null) hlp.gravity = Gravity.CENTER_HORIZONTAL;
                 card.addView(head, hlp);
             }
         }
@@ -425,17 +440,20 @@ final class GameDialog extends Dialog {
         if (!buttons.isEmpty()) {
             // right-aligned like before; buttons that don't fit go on to a second row (never cut off)
             GameUi.ButtonRows row = new GameUi.ButtonRows(c, px(12));
-            row.centre = centred || bare;
+            row.centre = centred || bare || within == null;
             java.util.Set<Integer> drawRed = DialogLook.red(cancels, red);
             for (int i = 0; i < buttons.size(); i++) {
                 Object[] b = buttons.get(i);
                 Runnable run = (Runnable) b[1];
                 // the last button confirms: green (a lone OK too)
+                boolean cancel = cancels.contains(i);
                 TextView v = GameUi.artButton(c, (String) b[0], x -> {
+                    sound(cancel ? MenuSounds.CANCEL : MenuSounds.DECIDE);
                     dismiss();
                     if (run != null) run.run();
                 }, i == primaryIndex());
                 if (drawRed.contains(i)) GameUi.redButton(v);
+                else if (within == null && !cancel) GameUi.grows(v);
                 v.setMinWidth(px(130));
                 if (!(Boolean) b[2]) {
                     v.setEnabled(false);
@@ -517,7 +535,10 @@ final class GameDialog extends Dialog {
     public boolean onKeyUp(int code, KeyEvent e) {
         if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) && !downHere.remove(code)) return true;
         if (code == Pads.menuBack(e.getDevice())) {
-            if (cancelable) cancel();
+            if (cancelable) {
+                sound(MenuSounds.CANCEL);
+                cancel();
+            }
             return true;
         }
         if (code == Pads.menuSelect(e.getDevice())) {

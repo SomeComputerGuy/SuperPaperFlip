@@ -98,8 +98,10 @@ final class GameUi {
 
     /** Our pictures are drawn at any size: `scale` screen pixels for one of theirs, or as high as their place (0). */
     static final class Plate extends Drawable {
+        static final float REST = 0.94f;  // of its room, until it is selected
         private final Drawable art;
         private final float scale;
+        private boolean grows;
 
         Plate(Context c, int id, float scale) {
             art = c.getDrawable(id).mutate();
@@ -115,6 +117,7 @@ final class GameUi {
             art.setBounds(0, 0, Math.round(b.width() / k), Math.round(b.height() / k));
             canvas.save();
             canvas.translate(b.left, b.top);
+            if (grows && !focused(getState())) canvas.scale(REST, REST, b.width() / 2f, b.height() / 2f);
             canvas.scale(k, k);
             art.draw(canvas);
             canvas.restore();
@@ -125,6 +128,19 @@ final class GameUi {
             if (scale <= 0 || !art.getPadding(r)) return false;
             r.set(Math.round(r.left * scale), Math.round(r.top * scale), Math.round(r.right * scale), Math.round(r.bottom * scale));
             return true;
+        }
+
+        @Override public boolean isStateful() { return grows; }
+
+        @Override
+        protected boolean onStateChange(int[] state) {
+            invalidateSelf();
+            return grows;
+        }
+
+        private static boolean focused(int[] state) {
+            for (int s : state) if (s == android.R.attr.state_focused) return true;
+            return false;
         }
 
         @Override public void setAlpha(int alpha) { art.setAlpha(alpha); }
@@ -145,6 +161,12 @@ final class GameUi {
 
     static void artButton(TextView b, boolean main) {
         artButton(b, main ? R.drawable.setup_btn_main : R.drawable.setup_btn_normal, R.drawable.setup_btn_pressed, main ? ON_ART : Color.WHITE);
+    }
+
+    /** It is a little larger while it is selected. */
+    static void grows(TextView b) {
+        StateListDrawable s = (StateListDrawable) b.getBackground();
+        for (int i = 0; i < s.getStateCount(); i++) ((Plate) s.getStateDrawable(i)).grows = true;
     }
 
     static TextView redButton(TextView b) {
@@ -199,13 +221,13 @@ final class GameUi {
         }
     }
 
-    /** A button that is a picture; it is darker while it is held down. */
+    /** A button that is a picture; it is darker while it is selected or held down. */
     static void pictureButton(android.widget.ImageView b, int art) {
         b.setImageResource(art);
         b.setFocusable(true);
         b.setDefaultFocusHighlightEnabled(false);
         b.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
-        b.setImageTintList(new android.content.res.ColorStateList(new int[][] {{android.R.attr.state_pressed}, {}}, new int[] {0xFF9A9A9A, 0xFFFFFFFF}));
+        b.setImageTintList(new android.content.res.ColorStateList(STATES, new int[] {0xFF9A9A9A, 0xFFB4B4B4, 0xFFFFFFFF}));
     }
 
     static Drawable slot(Context c, int fill, int stroke) {

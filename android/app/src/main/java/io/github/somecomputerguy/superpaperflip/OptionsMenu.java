@@ -1045,6 +1045,7 @@ final class OptionsMenu extends Dialog {
     private TextView valueButton(String text, boolean left, boolean right) {
         int h = valueH(), arrow = Math.round(h * 0.55f);
         TextView v = GameUi.artButton(getContext(), text, null, false);
+        GameUi.grows(v);
         look(v);
         Drawable[] d = {left ? new GameUi.Arrow(true) : null, right ? new GameUi.Arrow(false) : null};
         for (Drawable x : d) if (x != null) x.setBounds(0, 0, arrow, arrow);
