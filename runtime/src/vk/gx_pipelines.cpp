@@ -63,14 +63,32 @@ const uint32_t kLayers[] = {
 const uint32_t kStub[] = {
 #include "gx_stub.frag.inc"
 };
-const uint32_t kLarge[] = {
-#include "gx_fast.frag.inc"
+const uint32_t kLarge4[] = {
+#include "gx_fast_4.frag.inc"
 };
-const uint32_t kLargeEarly[] = {
-#include "gx_fast_early.frag.inc"
+const uint32_t kLarge4Early[] = {
+#include "gx_fast_4_early.frag.inc"
 };
-const uint32_t kLargeDepth[] = {
-#include "gx_fast_depth.frag.inc"
+const uint32_t kLarge4Depth[] = {
+#include "gx_fast_4_depth.frag.inc"
+};
+const uint32_t kLarge8[] = {
+#include "gx_fast_8.frag.inc"
+};
+const uint32_t kLarge8Early[] = {
+#include "gx_fast_8_early.frag.inc"
+};
+const uint32_t kLarge8Depth[] = {
+#include "gx_fast_8_depth.frag.inc"
+};
+const uint32_t kLarge16[] = {
+#include "gx_fast_16.frag.inc"
+};
+const uint32_t kLarge16Early[] = {
+#include "gx_fast_16_early.frag.inc"
+};
+const uint32_t kLarge16Depth[] = {
+#include "gx_fast_16_depth.frag.inc"
 };
 
 using gx::Pipeline;
@@ -195,7 +213,8 @@ std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
         fragment = kind == kDepth ? Code(kSmallDepth) : p.alpha_test == 0x3F ? Code(kSmallAll) : kind == kEarly ? Code(kSmallEarly) : Code(kSmall);
     } else {
         vertex = kVertexLarge;
-        fragment = kind == kPlain ? Code(kLarge) : kind == kEarly ? Code(kLargeEarly) : Code(kLargeDepth);
+        const Code large[3][3] = {{kLarge4, kLarge4Early, kLarge4Depth}, {kLarge8, kLarge8Early, kLarge8Depth}, {kLarge16, kLarge16Early, kLarge16Depth}};
+        fragment = large[p.stages <= 4 ? 0 : p.stages <= 8 ? 1 : 2][kind == kPlain ? 0 : kind == kEarly ? 1 : 2];
     }
     if (key.options / Key::kLayers) fragment = kLayers;
     if (key.options & Key::kStub) {
@@ -423,7 +442,8 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         // start on. Other shaders or another driver: everything is tried again.
         std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
         using Code = std::span<const uint32_t>;
-        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallDepth), Code(kSmallEarly), Code(kLarge), Code(kLargeEarly), Code(kLargeDepth), Code(kLayers), Code(kStub)})
+        for (Code code : {Code(kVertexSmall), Code(kVertexLarge), Code(kSmall), Code(kSmallAll), Code(kSmallDepth), Code(kSmallEarly), Code(kLarge4), Code(kLarge4Early), Code(kLarge4Depth),
+                          Code(kLarge8), Code(kLarge8Early), Code(kLarge8Depth), Code(kLarge16), Code(kLarge16Early), Code(kLarge16Depth), Code(kLayers), Code(kStub)})
             build += "/" + std::to_string(gx::hash64(code.data(), code.size_bytes()));
         no_fast_ = compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, build) >= 3;
         shaders_.open(cache_file("gx-shaders.bin"), gx::hash64(build.data(), build.size()));
@@ -612,19 +632,12 @@ void GxPipelines::work(bool until_empty) {
         } else if (!queue_.empty()) {
             Fast& f = *queue_.front();
             queue_.pop_front();
+            f.taken = true;
             ++building_;
             lock.unlock();
             const VkPipeline made = build_fast(f.key);
-            const double ms = milliseconds_since(start);
             lock.lock();
-            f.built = made;
-            f.done = caches_changed_ = true;
-            fresh_.push_back(&f);
-            ++counts_.fast;
-            counts_.fast_ms += ms;
-            counts_.slowest_ms = std::max(counts_.slowest_ms, ms);
-            --building_;
-            built_.notify_all();
+            finished(f, made, milliseconds_since(start));
         } else {
             caches_changed_ = false;
             lock.unlock();
@@ -632,6 +645,18 @@ void GxPipelines::work(bool until_empty) {
             lock.lock();
         }
     }
+}
+
+// with the lock
+void GxPipelines::finished(Fast& f, VkPipeline made, double ms) {
+    f.built = made;
+    f.done = caches_changed_ = true;
+    fresh_.push_back(&f);
+    ++counts_.fast;
+    counts_.fast_ms += ms;
+    counts_.slowest_ms = std::max(counts_.slowest_ms, ms);
+    --building_;
+    built_.notify_all();
 }
 
 void GxPipelines::build_known(const std::function<void(float)>& progress) {
@@ -684,27 +709,34 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
     if (is_general) return layers ? VK_NULL_HANDLE : general(state);
     const uint32_t kinds = texture_kinds(textures);
     const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0) | layers * Key::kLayers;
+    const bool waits = shaders != Shaders::Game || (slow_general_ && !no_fast_);
     if (number >= by_number_.size()) by_number_.resize(number + 1);
     std::vector<Used>& used = by_number_[number];
     auto u = std::find_if(used.begin(), used.end(), [&](const Used& x) { return x.textures == kinds && x.options == options; });
     if (u == used.end()) {
         Key key = key_of(state, textures, six_bits);
         key.options = options;
-        used.push_back({kinds, options, &fast(key, true)});
+        used.push_back({kinds, options, &fast(key, true, !waits)});
         u = used.end() - 1;
     }
     Fast& f = *u->fast;
-    if (shaders != Shaders::Game && !f.pipeline) {
+    if (!f.pipeline && waits) {
         std::unique_lock lock(mutex_);
+        if (!f.done && shaders == Shaders::Game) ++counts_.waits;
+        if (!f.taken) {  // here and at once: the threads have less of the processor than the game, and may be busy with something else
+            f.taken = true;
+            ++building_;
+            lock.unlock();
+            const auto start = std::chrono::steady_clock::now();
+            const VkPipeline made = build_fast(f.key);
+            const double ms = milliseconds_since(start);
+            if (shaders == Shaders::Game) LOG("[gx] a draw waited %.0f ms for a shader that was not known", ms);
+            lock.lock();
+            finished(f, made, ms);
+        }
         built_.wait(lock, [&] { return f.done; });
         f.pipeline = f.built;
-        if (!f.pipeline) fatal("the driver does not take a fast shader");
-    }
-    if (!f.pipeline && slow_general_ && !no_fast_) {
-        std::unique_lock lock(mutex_);
-        if (!f.done) ++counts_.waits;
-        built_.wait(lock, [&] { return f.done; });
-        f.pipeline = f.built;
+        if (!f.pipeline && shaders != Shaders::Game) fatal("the driver does not take a fast shader");
     }
     if (f.pipeline || layers) return f.pipeline;
     ++counts_.general_draws;
@@ -712,7 +744,7 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
     return general(state);
 }
 
-GxPipelines::Fast& GxPipelines::fast(const Key& key, bool now) {
+GxPipelines::Fast& GxPipelines::fast(const Key& key, bool now, bool queue) {
     std::lock_guard lock(mutex_);
     uint64_t hash = gx::hash64(&key, sizeof key);
     for (;; ++hash) {
@@ -722,14 +754,12 @@ GxPipelines::Fast& GxPipelines::fast(const Key& key, bool now) {
             f = std::make_unique<Fast>();
             f->key = key;
             f->place = uint32_t(fast_.size());
-            if (now) queue_.push_front(f.get());
-            else queue_.push_back(f.get());
+            if (queue && now) queue_.push_front(f.get());
+            else if (queue) queue_.push_back(f.get());
             if (now) list_changed_ = lists_on();
-        } else if (now && !f->done) {  // before the others in the list
-            if (const auto at = std::find(queue_.begin(), queue_.end(), f.get()); at != queue_.end()) {
-                queue_.erase(at);
-                queue_.push_front(f.get());
-            }
+        } else if (now && !f->taken) {  // before the others in the list
+            std::erase(queue_, f.get());
+            if (queue) queue_.push_front(f.get());
         }
         if (now && !f->asked) {
             f->asked = true;

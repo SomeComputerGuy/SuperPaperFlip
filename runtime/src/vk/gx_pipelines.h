@@ -121,6 +121,7 @@ private:
         Key key;
         VkPipeline pipeline = VK_NULL_HANDLE;  // for the draws; set in next_frame()
         VkPipeline built = VK_NULL_HANDLE;     // under mutex_, as the next one
+        bool taken = false;                    // somebody builds it, or has done so
         bool done = false;                     // built, or refused by the driver
         bool asked = false;                    // by a draw
         uint32_t place = 0;                    // in the list: the order in which they were first needed
@@ -139,8 +140,10 @@ private:
     FixedState fixed_state(const gx::Pipeline& p) const;
     VkPipeline build_general(const gx::Pipeline& p) const;
     VkPipeline build_fast(const Key& key, double* made_ms = nullptr) const;
-    Fast& fast(const Key& key, bool now);
+    // `queue`: for the threads; if not, the caller builds it
+    Fast& fast(const Key& key, bool now, bool queue = true);
     VkPipeline general(const gx::Pipeline& p);
+    void finished(Fast& f, VkPipeline made, double ms);
     void work(bool until_empty);
     void queue_general(const gx::Pipeline& p);
     void queue_usual();
