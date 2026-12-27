@@ -7,6 +7,7 @@ Reschedule data 80542488
 RunQueueHint data 8054248C
 RunQueueBits data 80542490
 seq_logoMain func 80178554
+seqTitleInitLayout func 8017A840
 __assert2 func 8019B700
 OSPanic func 8019D5E8
 DecrementerExceptionCallback func 8026D3A4

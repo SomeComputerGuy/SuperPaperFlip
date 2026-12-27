@@ -22,7 +22,8 @@ bool map_of(const std::string& program, Map& map);
 bool find_addresses(const Map& map, Addresses& addresses, std::string& err);
 std::vector<recomp::Native> find_natives(const Map& map);
 
-// What we change in the program itself: the start-up screens (health and safety, "hold the Wii Remote sideways") are left out.
+// What we change in the program itself: the start-up screens (health and safety, "hold the Wii Remote sideways") are left out,
+// and the title screen fills the picture.
 recomp::CodePatch changes(const Map& map);
 
 // The add-on module, linked for its place. The game loads it as well and wants to link it on its heap (OSLink).
