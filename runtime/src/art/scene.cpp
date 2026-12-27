@@ -11,9 +11,9 @@ namespace {
 
 constexpr float kPi = 3.14159265f, kFps = 60, kGap = 24, kLeast = 60, kLogoTall = 0.36f, kLogoWide = 0.6f, kRowShare = 0.4f, kSpacing = 42, kBob = 4;
 constexpr float kSpeed = 80, kLead = 0.75f, kAppear = 0.4f, kStop = 1.6f, kStopEvery = 7.5f, kFirstStop = 3;
-constexpr float kPeekIn = 0.6f, kPeekHold = 2.6f, kPeek = 2 * kPeekIn + kPeekHold, kPeekEvery = 8, kPeekFirst = 2, kPeekGap = 14, kPeekScale = 1.49f, kPeekOut = 0.8f, kPeekLeastOut = 0.5f,
+constexpr float kPeekIn = 0.6f, kPeekHold = 2.6f, kPeek = 2 * kPeekIn + kPeekHold, kPeekEvery = 8, kPeekFirst = 2, kPeekGap = 14, kPeekScale = 1.49f, kPeekOut = 0.6f, kPeekRoom = 0.8f, kPeekLeastOut = 0.5f,
                 kTilt = 10, kPeekLeast = 0.6f, kFigure = 180, kLow = 90;
-constexpr float kMenuPeek = 225, kMenuOut = 0.6f;  // in the menu: how tall at most, how much of it is to be seen
+constexpr float kMenuPeek = 225;  // how tall in the menu, at most
 // of the height, as on the game's title: a row of hills is 290 of 480 high and 344 wide, one of clouds 160 and 860
 constexpr float kHillsTall = 290 / 480.0f, kHillsWide = 344 / 480.0f, kCloudsTall = 160 / 480.0f, kCloudsWide = 860 / 480.0f;
 
@@ -121,7 +121,7 @@ Scene::Spot Scene::spot(Place card, float row_top, const std::vector<Place>& tak
         }
         return best;
     };
-    const auto size = [&](const Spot& s) { return std::min({kFigure * k_, s.tall, s.wide / kPeekOut}); };
+    const auto size = [&](const Spot& s) { return std::min({kFigure * k_, s.tall, s.wide / kPeekRoom}); };
     const Spot beside = spare(card.x - gap, card.y, row_top - gap), below = spare(w_ / 3, card.bottom() + gap, row_top - gap);
     return size(below) > size(beside) ? below : beside;
 }
@@ -309,7 +309,7 @@ void Scene::look_in(std::vector<Sprite>& out) {
             f.since = now_;
             f.height = std::uniform_real_distribution<float>()(chance_);
         }
-        const float room = s ? w_ - card_.right() : card_.x, part = 2 * kMenuOut * half_wide(*f.who), k = std::min(room / part, kMenuPeek * k_ / f.who->tall);
+        const float room = s ? w_ - card_.right() : card_.x, part = 2 * kPeekOut * half_wide(*f.who), k = std::min(room / part, kMenuPeek * k_ / f.who->tall);
         const float tall = f.who->tall * k, a = std::min(1.0f, (now_ - f.since) / kPeekIn), x = part * k * a * a * (3 - 2 * a) - half_wide(*f.who) * k;
         out.push_back({&f.who->pose.at((now_ - f.since) * kFps), s ? w_ - x : x, std::lerp(card_.y + tall, card_.bottom() - tall, f.height), f.who->wide * k, tall, s ? -kTilt : kTilt, 1, s == 0});
     }
