@@ -12,6 +12,7 @@ struct Picture {
     int w = 0, h = 0;
     std::vector<uint32_t> pixels;  // red in the lowest byte; the colours are not multiplied with the alpha
     bool repeat_s = false, repeat_t = false;
+    bool levels = false;  // there are smaller ones of it, too
     uint64_t texture = 0;  // gx::TextureName::texture
     int id = 0;  // its number among those of a Studio (look.h)
 };
@@ -26,6 +27,8 @@ bool picture(const Bytes& tpl, uint32_t index, Picture& out);
 // `times` as large with sharp edges
 Picture enlarged(const Picture& p, int times);
 
+// all TPL files of an archive (U8)
+std::vector<Bytes> packed_pictures(const Bytes& archive);
 // the file `path` of an archive (U8); empty: it is not in there
 Bytes packed_file(const Bytes& archive, const std::string& path);
 

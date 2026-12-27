@@ -110,10 +110,24 @@ bool picture(const Bytes& tpl, uint32_t index, Picture& out) {
     out.h = (int)h;
     out.repeat_s = s == 1;
     out.repeat_t = t == 1;
+    out.levels = tpl.u8(image + 34);
     out.pixels.assign((size_t)w * h, 0);
     out.texture = gx::hash64(data, gx::texture_level_bytes(format, w, h));
     gx::decode_texture(format, w, h, data, colours.data(), (gx::PaletteFormat)kind, out.pixels.data());
     return !tpl.bad();
+}
+
+std::vector<Bytes> packed_pictures(const Bytes& a) {
+    std::vector<Bytes> out;
+    if (a.size() < 32 || a.u32(0) != 0x55AA382D) return out;
+    const uint64_t table = a.u32(4), count = a.u32(table + 8);
+    if (!a.has(table, count, 12)) return out;
+    for (uint64_t at = table + 12; at < table + 12 * count; at += 12) {
+        if (a.u8(at) || !a.has(a.u32(at + 4), a.u32(at + 8))) continue;  // a folder, or damaged
+        const Bytes file = a.part(a.u32(at + 4), a.u32(at + 8));
+        if (pictures(file)) out.push_back(file);
+    }
+    return out;
 }
 
 Bytes packed_file(const Bytes& a, const std::string& path) {

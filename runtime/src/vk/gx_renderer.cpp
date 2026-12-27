@@ -488,8 +488,8 @@ bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, T
     for (int y = 0; y < t.height; y++)
         for (int x = 0; x < t.width; x++) {
             if (!(texels[size_t(y) * t.width + x] >> 24)) continue;
-            for (int v = std::max(y - 1, 0); v <= std::min(y + 1, t.height - 1); v++)
-                for (int u = std::max(x - 1, 0); u <= std::min(x + 1, t.width - 1); u++) wider[size_t(v) * t.width + u] |= 0xFF000000;
+            for (int v = y - 1; v <= y + 1; v++)  // across its edges, too: it may repeat
+                for (int u = x - 1; u <= x + 1; u++) wider[size_t((v + t.height) % t.height) * t.width + (u + t.width) % t.width] |= 0xFF000000;
         }
     to.cells = gx::EmptyCells::of(wider.data(), t.width, t.height);
     return true;

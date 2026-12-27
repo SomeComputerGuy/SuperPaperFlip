@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <utility>
 
 #include "pixels.h"
@@ -19,11 +20,6 @@ constexpr int kOnGrid = 45;            // percent of its sides that lie between 
 constexpr float kSoft = 2.2f;          // of the borders between areas, in texels of the large drawing
 constexpr int kNear = 3;               // how far from an area its colour counts
 constexpr int kSpread = 8;             // how far its colour is known
-
-float difference(const Color& a, const Color& b) {
-    const float r = a[0] - b[0], g = a[1] - b[1], u = a[2] - b[2];
-    return std::sqrt(0.6f * r * r + 1.4f * g * g + u * u);
-}
 
 float cubic(float a, float b, float c, float d, float f) { return b + 0.5f * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
 
@@ -70,9 +66,9 @@ void spread(std::vector<Color>& colors, std::vector<uint8_t>& known, int w, int 
     }
 }
 
-// The texel x, y of a picture kTimes as large. `at(x, y)` gives a color of the small one, inside of it.
-template <typename At> Color enlarged(At&& at, int x, int y, int w, int h) {
-    const float px = (float(x) + 0.5f) / kTimes - 0.5f, py = (float(y) + 0.5f) / kTimes - 0.5f;
+// The texel x, y of a picture `times` as large. `at(x, y)` gives a color of the small one, inside of it.
+template <typename At> Color enlarged(At&& at, int x, int y, int w, int h, int times = kTimes) {
+    const float px = (float(x) + 0.5f) / float(times) - 0.5f, py = (float(y) + 0.5f) / float(times) - 0.5f;
     const int ix = int(std::floor(px)), iy = int(std::floor(py));
     Color out;
     for (int c = 0; c < 3; c++) {
@@ -225,6 +221,80 @@ std::vector<int> take_mixtures(Areas& a, const std::vector<Color>& color, int w,
     return out;
 }
 
+// Parts of a figure were cut out of the whole one: the soft outer side of their line is a mixture with the colour that they lie on,
+// which is nowhere else in them. Returns that colour, and takes its mixtures out of the inside, where the packing brought them.
+std::optional<Color> find_ground(std::vector<Color>& color, const std::vector<uint8_t>& drawn, int w, int h) {
+    constexpr int kDeep = 3;          // texels from the edge that can be such mixtures
+    constexpr float kLine = 110;      // a line is darker
+    constexpr float kLighter = 16;    // and a mixture lighter than it by this
+    constexpr float kOff = 22;        // how far a mixture may be from the straight way between both colours
+    auto light = [](const Color& c) { return 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2]; };
+    std::vector<int> depth(color.size());  // 0: not drawn or deeper, 1: at the edge
+    for (int n = 1; n <= kDeep; n++)
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                const int i = y * w + x;
+                if (!drawn[i] || depth[i]) continue;
+                auto outer = [&](int j) { return n == 1 ? !drawn[j] : depth[j] == n - 1; };
+                if ((x && outer(i - 1)) || (x + 1 < w && outer(i + 1)) || (y && outer(i - w)) || (y + 1 < h && outer(i + w))) depth[i] = n;
+            }
+    struct Mixture {
+        int at;
+        Color line;
+    };
+    std::vector<Mixture> edge, inner;
+    int edges = 0;
+    for (int i = 0; i < w * h; i++) {
+        if (!depth[i]) continue;
+        edges += depth[i] == 1;
+        const int x = i % w, y = i / w;
+        // the line is beside it, or behind another mixture
+        const Color* line = nullptr;
+        for (int far = 1; far <= 2; far++) {
+            for (int v = std::max(y - far, 0); v <= std::min(y + far, h - 1); v++)
+                for (int u = std::max(x - far, 0); u <= std::min(x + far, w - 1); u++)
+                    if (const int j = v * w + u; depth[j] && (!line || light(color[j]) < light(*line))) line = &color[j];
+            if (light(*line) < kLine && light(color[i]) - light(*line) > kLighter) break;
+        }
+        if (light(*line) > kLine || light(color[i]) - light(*line) < kLighter) continue;
+        (depth[i] == 1 ? edge : inner).push_back({i, *line});
+    }
+    if (edge.empty() || int(edge.size()) * 8 < edges) return {};
+    auto mixed = [&](const Mixture& m, const Color& ground) {
+        float along = 0, length = 0;
+        for (int c = 0; c < 3; c++) along += (color[m.at][c] - m.line[c]) * (ground[c] - m.line[c]), length += (ground[c] - m.line[c]) * (ground[c] - m.line[c]);
+        const float part = std::clamp(along / std::max(length, 1.0f), 0.0f, 1.0f);
+        Color way;
+        for (int c = 0; c < 3; c++) way[c] = m.line[c] + (ground[c] - m.line[c]) * part;
+        return difference(way, color[m.at]) < kOff;
+    };
+    // the colour at the edge that explains most of the others; of those that explain about as many the farthest from the line,
+    // as the others are mixtures, too
+    std::vector<int> explained;
+    for (const Mixture& g : edge) {
+        const Color c = color[g.at];
+        explained.push_back(int(std::ranges::count_if(edge, [&](const Mixture& m) { return mixed(m, c); })));
+    }
+    const int most = *std::ranges::max_element(explained);
+    Color ground{};
+    float farthest = 0;
+    for (size_t i = 0; i < edge.size(); i++)
+        if (const float far = difference(color[edge[i].at], edge[i].line); explained[i] * 10 >= most * 9 && far > farthest) farthest = far, ground = color[edge[i].at];
+    if (most * 2 < int(edge.size())) return {};
+    int inside = 0, deep = 0;
+    for (int i = 0; i < w * h; i++)
+        if (drawn[i] && !depth[i]) deep++, inside += difference(color[i], ground) < kOff;
+    if (inside * 20 > deep) return {};
+    std::vector<uint8_t> soft(color.size());
+    for (const Mixture& m : edge) soft[m.at] = 1;
+    for (const Mixture& m : inner) {
+        const int x = m.at % w, y = m.at / w;
+        const bool behind = (x && soft[m.at - 1]) || (x + 1 < w && soft[m.at + 1]) || (y && soft[m.at - w]) || (y + 1 < h && soft[m.at + w]);
+        if (!behind && mixed(m, ground)) color[m.at] = m.line;
+    }
+    return ground;
+}
+
 // What one area looks like around the mixtures, in texels of the large drawing.
 struct Patch {
     Box box;  // of the small drawing
@@ -236,6 +306,15 @@ struct Patch {
 
 }  // namespace
 
+float difference(const Color& a, const Color& b) {
+    const float r = a[0] - b[0], g = a[1] - b[1], u = a[2] - b[2];
+    return std::sqrt(0.6f * r * r + 1.4f * g * g + u * u);
+}
+
+Color enlarged(const std::vector<Color>& from, int w, int h, int times, int x, int y) {
+    return enlarged([&](int u, int v) -> const Color& { return from[size_t(v) * w + u]; }, x, y, w, h, times);
+}
+
 std::vector<Color> cleaned(const Drawing& d) {
     const int w = d.w, h = d.h;
     std::vector<Color> color(d.texels.size());
@@ -244,12 +323,15 @@ std::vector<Color> cleaned(const Drawing& d) {
         for (int c = 0; c < 3; c++) color[i][c] = float(d.texels[i] >> 8 * c & 255);
         drawn[i] = d.texels[i] >> 31;
     }
+    const std::optional<Color> ground = find_ground(color, drawn, w, h);
     Areas areas = find_areas(d, color, drawn);
     const std::vector<int> mixtures = take_mixtures(areas, color, w, h);
     std::vector<Color> out = color;
     {
         std::vector<uint8_t> known = drawn;
         spread(out, known, w, h, w + h);
+        for (size_t i = 0; ground && i < out.size(); i++)
+            if (!drawn[i]) out[i] = *ground;
     }
     if (mixtures.empty()) return out;
 

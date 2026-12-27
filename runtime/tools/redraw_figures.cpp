@@ -1,4 +1,4 @@
-// redraw_figures FILE OUT: the drawings of one of the game's figure files (a/*-) into OUT, with the time it takes
+// redraw_figures FILE OUT: the drawings of one of the game's files (a/*-, map/*.bin or a TPL file) into OUT, with the time it takes
 #include <chrono>
 #include <cstdio>
 
@@ -14,9 +14,9 @@ namespace {
 
 class OneFile : public disc::Partition {
 public:
-    explicit OneFile(FILE* f) : f_(f) {
+    OneFile(FILE* f, const std::string& name) : f_(f) {
         fseek(f, 0, SEEK_END);
-        parts_[0] = {"a/file-", uint32_t(ftell(f))};
+        parts_[0] = {name.ends_with(".bin") ? "map/file.bin" : name.ends_with(".tpl") ? "file.tpl" : "a/file-", uint32_t(ftell(f))};
     }
     ~OneFile() override { fclose(f_); }
 
@@ -32,7 +32,7 @@ private:
 int main(int n, char** v) {
     FILE* f = n > 2 ? fopen(v[1], "rb") : nullptr;
     if (!f) return fprintf(stderr, "redraw_figures FILE OUT\n"), 2;
-    OneFile file(f);
+    OneFile file(f, v[1]);
     std::atomic<unsigned> progress;
     const std::string error = redraw::make_figures(file, v[2], "test", progress, [] { return false; });
     if (!error.empty()) return fprintf(stderr, "%s\n", error.c_str()), 1;

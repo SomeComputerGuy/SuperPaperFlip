@@ -1,0 +1,303 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+#include "fit.h"
+
+namespace redraw {
+namespace {
+
+constexpr float kSame = 14;       // texels of one colour differ less from it
+constexpr float kOff = 20;        // a mixture of two colours is not farther from the straight way between them
+constexpr size_t kMost = 7;       // colours of such a drawing
+constexpr float kShade = 40;
+constexpr int kOthers = 20;       // one texel in so many may be something else
+
+Color mixture(const Color& a, const Color& b, float part) {
+    Color c;
+    for (int k = 0; k < 3; k++) c[k] = a[k] + (b[k] - a[k]) * part;
+    return c;
+}
+
+// the mixture of `a` and `b` nearest to `c`: how much of `b` it has
+float part_of(const Color& c, const Color& a, const Color& b) {
+    float along = 0, length = 0;
+    for (int k = 0; k < 3; k++) along += (c[k] - a[k]) * (b[k] - a[k]), length += (b[k] - a[k]) * (b[k] - a[k]);
+    return length > 0 ? std::clamp(along / length, 0.0f, 1.0f) : 0;
+}
+
+// how far `c` is from the nearest mixture of two of `colors`
+float from_mixtures(const Color& c, const std::vector<Color>& colors) {
+    float best = 1e9f;
+    for (size_t i = 0; i < colors.size(); i++)
+        for (size_t j = i; j < colors.size(); j++) {
+            const Color &a = colors[i], &b = colors[j];
+            best = std::min(best, difference(mixture(a, b, part_of(c, a, b)), c));
+        }
+    return best;
+}
+
+// `made` seen from as far as the drawing is the drawing: flat places have their colour, and a texel at an edge lies between the
+// colours around it, as the edge may move a little. One texel in `few` may differ, one in `very_few` plainly: faults of the packing.
+bool same_picture(const Drawing& d, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& made, int few, int very_few) {
+    constexpr float kSeen = 7, kPlain = 25;
+    std::vector<Color> small(cleaned.size());
+    for (size_t i = 0; i < made.size(); i++) {
+        const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
+        for (int k = 0; k < 3; k++) small[at][k] += made[i][k] / (kTimes * kTimes);
+    }
+    int all = 0, seen = 0, plain = 0;
+    std::vector<uint8_t> wrong(cleaned.size());
+    for (int y = 0; y < d.h; y++)
+        for (int x = 0; x < d.w; x++) {
+            const size_t i = size_t(y) * d.w + x;
+            if (!(d.texels[i] >> 31)) continue;
+            Color low = small[i], high = small[i], wanted = cleaned[i];
+            for (int v = std::max(y - 1, 0); v <= std::min(y + 1, d.h - 1) && !whole[i]; v++)
+                for (int u = std::max(x - 1, 0); u <= std::min(x + 1, d.w - 1); u++)
+                    for (int k = 0; k < 3; k++) {
+                        low[k] = std::min(low[k], small[size_t(v) * d.w + u][k]);
+                        high[k] = std::max(high[k], small[size_t(v) * d.w + u][k]);
+                    }
+            for (int k = 0; k < 3; k++) wanted[k] = std::clamp(wanted[k], low[k], high[k]);
+            const float off = difference(wanted, cleaned[i]);
+            all++, seen += off > kSeen, plain += off > kPlain;
+            wrong[i] = off > kPlain;
+            // four alike beside each other are a detail that is missing
+            if (x && y && std::ranges::all_of(std::array{i, i - 1, i - d.w, i - d.w - 1}, [&](size_t j) { return wrong[j] && difference(cleaned[j], cleaned[i]) < kSame / 2; })) return false;
+        }
+    return seen * few < all && plain * very_few < all;
+}
+
+// Whether the edge has what is drawn in it, and nothing else: only texels beside the edge may differ.
+bool same_edge(const Drawing& d, const std::vector<uint8_t>& edge) {
+    constexpr float kOther = 0.7f;
+    std::vector<float> small(d.texels.size());
+    for (size_t i = 0; i < edge.size(); i++) {
+        const size_t wide = size_t(d.w) * kTimes;
+        small[i / wide / kTimes * d.w + i % wide / kTimes] += edge[i] / 255.0f / (kTimes * kTimes);
+    }
+    int all = 0, wrong = 0;
+    for (size_t i = 0; i < small.size(); i++) {
+        const bool on = d.texels[i] >> 31;
+        all += on, wrong += std::abs(small[i] - float(on)) > kOther;
+    }
+    return wrong * 40 < all + 40;
+}
+
+// A figure of the old games, made of squares of several texels each: they stay squares.
+bool draw_squares(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge) {
+    constexpr int kLargest = 8, kSmallest = 3, kFewest = 24;
+    for (int n = kLargest; n >= kSmallest; n--)
+        for (int start = 0; start < n * n; start++) {
+            auto same = [&](int x, int y) {
+                const size_t first = size_t(std::max(y - (y + start / n) % n, 0)) * d.w + std::max(x - (x + start % n) % n, 0), i = size_t(y) * d.w + x;
+                return d.texels[i] >> 31 == d.texels[first] >> 31 && (!(d.texels[i] >> 31) || difference(cleaned[i], cleaned[first]) < kSame / 2);
+            };
+            bool all = true;
+            for (int i = 0; i < d.w * d.h && all; i++) all = same(i % d.w, i / d.w);
+            if (!all) continue;
+            int corners = 0;  // a box has four
+            for (int y = 1; y < d.h; y++)
+                for (int x = 1; x < d.w; x++) {
+                    const size_t i = size_t(y) * d.w + x;
+                    corners += ((d.texels[i] ^ d.texels[i - 1] ^ d.texels[i - d.w] ^ d.texels[i - d.w - 1]) >> 31) != 0;
+                }
+            if (corners < kFewest) return false;
+            edge.resize(large.size());
+            for (size_t i = 0; i < large.size(); i++) {
+                const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
+                large[i] = cleaned[at], edge[i] = d.texels[at] >> 31 ? 255 : 0;
+            }
+            return true;
+        }
+    return false;
+}
+
+}  // namespace
+
+bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge) {
+    constexpr int kFiner = kTimes;
+    const int w = d.w, h = d.h;
+    std::vector<int> drawn;
+    for (int i = 0; i < w * h; i++)
+        if (d.texels[i] >> 31) drawn.push_back(i);
+    if (drawn.empty()) return false;
+    if (draw_squares(d, cleaned, large, edge)) return true;
+    // its colours: each time the one that most of the texels have which the others don't explain. A colour fills whole places:
+    // a texel counts for as much as there are like it beside it
+    std::vector<Color> colors;
+    std::vector<int> open = drawn;
+    std::vector<uint8_t> whole(cleaned.size());  // all texels around it have the same colour
+    for (const int i : drawn) {
+        const int x = i % w, y = i / w;
+        whole[size_t(i)] = 1;
+        for (int v = std::max(y - 1, 0); v <= std::min(y + 1, h - 1); v++)
+            for (int u = std::max(x - 1, 0); u <= std::min(x + 1, w - 1); u++)
+                if (!(d.texels[size_t(v) * w + u] >> 31) || difference(cleaned[size_t(v) * w + u], cleaned[size_t(i)]) >= kSame / 2) whole[size_t(i)] = 0;
+    }
+    // a place of its own, however small, is a detail to keep
+    auto place_left = [&] {
+        std::vector<uint8_t> left(cleaned.size());
+        for (const int i : open) left[size_t(i)] = 1;
+        return std::ranges::any_of(open, [&](int i) {
+            if (i % w + 1 == w || i / w + 1 == h) return false;
+            return std::ranges::all_of(std::array{i + 1, i + w, i + w + 1}, [&](int j) { return left[size_t(j)] && difference(cleaned[size_t(j)], cleaned[size_t(i)]) < kSame / 2; });
+        });
+    };
+    while (int(open.size()) * kOthers > int(drawn.size()) || place_left()) {
+        if (colors.size() == kMost) return false;
+        std::vector<std::pair<Color, float>> groups;
+        for (const int i : open) {
+            float like = 0;
+            const int x = i % w, y = i / w;
+            for (const auto& [u, v] : {std::pair{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}})
+                like += u >= 0 && v >= 0 && u < w && v < h && difference(cleaned[size_t(v) * w + u], cleaned[i]) < kSame / 2;
+            auto g = std::ranges::find_if(groups, [&](const auto& other) { return difference(other.first, cleaned[i]) < kSame; });
+            if (g == groups.end()) {
+                if (groups.size() > 200) return false;
+                g = groups.insert(groups.end(), {cleaned[i], 0});
+            }
+            g->second += like * like;
+        }
+        const auto most = std::ranges::max_element(groups, {}, &std::pair<Color, float>::second);
+        if (most->second < 8) return false;
+        colors.push_back(most->first);
+        std::erase_if(open, [&](int i) {
+            return whole[size_t(i)] ? std::ranges::any_of(colors, [&](const Color& c) { return difference(cleaned[i], c) < kSame; })
+                                    : from_mixtures(cleaned[i], colors) < kOff;
+        });
+    }
+    // where each is pure; its mean; those that are only a soft edge between two others are none
+    std::vector<int> pure(cleaned.size(), -1);
+    std::vector<int> count(colors.size());
+    for (int round = 0; round < 2; round++) {
+        std::vector<Color> sum(colors.size());
+        std::ranges::fill(count, 0);
+        for (size_t i = 0; i < cleaned.size(); i++) {
+            pure[i] = -1;
+            for (size_t c = 0; c < colors.size(); c++)
+                if (difference(cleaned[i], colors[c]) < kSame && (pure[i] < 0 || difference(cleaned[i], colors[c]) < difference(cleaned[i], colors[size_t(pure[i])]))) pure[i] = int(c);
+            if (pure[i] < 0) continue;
+            count[size_t(pure[i])]++;
+            for (int k = 0; k < 3; k++) sum[size_t(pure[i])][k] += cleaned[i][k];
+        }
+        for (size_t c = 0; c < colors.size(); c++)
+            for (int k = 0; k < 3 && count[c]; k++) colors[c][k] = sum[c][k] / float(count[c]);
+    }
+    int flat = 0;
+    for (const int i : drawn) flat += pure[i] >= 0;
+    if (flat * 2 < int(drawn.size())) return false;  // most of it is no colour of its own: shades
+    // two that are nearly the same and lie side by side are a shade, which stays one
+    std::vector<int> beside(colors.size() * colors.size());
+    for (int y = 0; y + 1 < h; y++)
+        for (int x = 0; x + 1 < w; x++)
+            for (const size_t next : {size_t(1), size_t(w)}) {
+                const size_t i = size_t(y) * w + x;
+                if (d.texels[i] >> 31 && d.texels[i + next] >> 31 && pure[i] >= 0 && pure[i + next] >= 0 && pure[i] != pure[i + next]) beside[size_t(std::min(pure[i], pure[i + next])) * colors.size() + size_t(std::max(pure[i], pure[i + next]))]++;
+            }
+    for (size_t a = 0; a < colors.size(); a++)
+        for (size_t b = a + 1; b < colors.size(); b++)
+            if (beside[a * colors.size() + b] > 5 && difference(colors[a], colors[b]) < kShade) {
+                std::vector<uint8_t> all(cleaned.size());
+                for (const int i : drawn) all[size_t(i)] = 1;
+                edge = simple_edge(all, w, h);
+                if (!edge.empty() && !same_edge(d, edge)) edge.clear();
+                return false;
+            }
+    // each place belongs to the colour near it that it is most like
+    const int wide = w * kFiner, high = h * kFiner;
+    std::vector<int> of(size_t(wide) * high);
+    for (int y = 0; y < high; y++)
+        for (int x = 0; x < wide; x++) {
+            const int sx = x / kFiner, sy = y / kFiner;
+            uint32_t near = 0;
+            for (int far = 1; far <= 3 && !(near & (near - 1)); far++)
+                for (int v = std::max(sy - far, 0); v <= std::min(sy + far, h - 1); v++)
+                    for (int u = std::max(sx - far, 0); u <= std::min(sx + far, w - 1); u++)
+                        if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
+            const Color& here = large[size_t(y) * wide + x];
+            int best = 0;
+            float least = 1e9f;
+            for (size_t c = 0; c < colors.size(); c++)
+                if (const float far = difference(here, colors[c]); (!near || near >> c & 1) && far < least) least = far, best = int(c);
+            of[size_t(y) * wide + x] = best;
+        }
+    // from the outermost to the innermost; each shape goes on below those that follow, so that no gap is left between them
+    std::vector<float> deep(colors.size()), texels(colors.size());
+    std::vector<int> depth(cleaned.size());
+    for (const int i : drawn) depth[i] = 1 << 20;
+    auto step = [&](int i, int j) { depth[i] = std::min(depth[i], depth[j] + 1); };
+    for (int i = 0; i < w * h; i++) {
+        if (i % w) step(i, i - 1);
+        if (i >= w) step(i, i - w);
+    }
+    for (int i = w * h - 1; i >= 0; i--) {
+        if (i % w + 1 < w) step(i, i + 1);
+        if (i + w < w * h) step(i, i + w);
+    }
+    for (const int i : drawn)
+        if (pure[i] >= 0) deep[size_t(pure[i])] += float(depth[i]), texels[size_t(pure[i])]++;
+    std::vector<int> order;
+    for (size_t c = 0; c < colors.size(); c++) order.push_back(int(c));
+    std::ranges::sort(order, {}, [&](int c) { return texels[size_t(c)] ? deep[size_t(c)] / texels[size_t(c)] : 0; });
+    std::vector<int> place(colors.size());
+    for (size_t n = 0; n < order.size(); n++) place[size_t(order[n])] = int(n);
+    auto paint = [&](std::vector<Color>& to, const std::vector<uint8_t>& cover, int color) {
+        for (size_t i = 0; i < cover.size(); i++)
+            for (int k = 0; k < 3 && cover[i]; k++) to[i][k] += (colors[size_t(color)][k] - to[i][k]) * float(cover[i]) / 255;
+    };
+    const Trace trace = [&](int n, const std::function<bool(int, int)>& part) {
+        return outline(w, h, kFiner, [&](int x, int y) { return place[size_t(of[size_t(y) * wide + x])] >= n && part(x / kFiner, y / kFiner); });
+    };
+    // the simple shapes in it as what they are
+    FlatDrawing flat_drawing{w, h, {}, std::vector(colors.size(), std::vector<float>(cleaned.size())), std::vector<uint8_t>(cleaned.size())};
+    for (const int c : order) flat_drawing.colors.push_back(colors[size_t(c)]);
+    std::ranges::fill(flat_drawing.shares[0], 1.0f);
+    for (const int i : drawn) {
+        flat_drawing.drawn[size_t(i)] = 1;
+        flat_drawing.shares[0][size_t(i)] = 0;
+        if (pure[i] >= 0) {
+            flat_drawing.shares[size_t(place[size_t(pure[i])])][size_t(i)] = 1;
+            continue;
+        }
+        // an edge: how much of it has each of the two colours beside it that explain it best
+        uint32_t near = 0;
+        for (int v = std::max(i / w - 2, 0); v <= std::min(i / w + 2, h - 1); v++)
+            for (int u = std::max(i % w - 2, 0); u <= std::min(i % w + 2, w - 1); u++)
+                if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
+        size_t one = 0, other = 0;
+        float least = 1e9f, part = 0;
+        for (size_t a = 0; a < colors.size(); a++)
+            for (size_t b = a; b < colors.size(); b++) {
+                if (near && !(near >> a & near >> b & 1)) continue;
+                const float t = part_of(cleaned[i], colors[a], colors[b]), far = difference(mixture(colors[a], colors[b], t), cleaned[i]);
+                if (far < least) least = far, one = a, other = b, part = t;
+            }
+        flat_drawing.shares[size_t(place[one])][size_t(i)] += 1 - part;
+        flat_drawing.shares[size_t(place[other])][size_t(i)] += part;
+    }
+    const std::vector<Piece> pieces = fit(flat_drawing, trace, edge);
+    if (pieces.empty()) edge = simple_edge(flat_drawing.drawn, w, h);
+    if (!edge.empty() && !same_edge(d, edge)) edge.clear();
+    if (!pieces.empty()) {
+        std::vector<Color> made(large.size(), colors[size_t(order[0])]);
+        for (const Piece& p : pieces) paint(made, p.cover, order[size_t(p.color)]);
+        if (same_picture(d, cleaned, whole, made, 12, 15)) {
+            large = std::move(made);
+            return true;
+        }
+    }
+    // otherwise the edge of each colour, traced
+    std::vector<Color> made(large.size(), colors[size_t(order[0])]);
+    for (int n = 1; n < int(order.size()); n++) {
+        const std::vector<uint8_t> cover = trace(n, [](int, int) { return true; });
+        if (cover.empty()) return false;
+        paint(made, cover, order[size_t(n)]);
+    }
+    if (!same_picture(d, cleaned, whole, made, 16, 50)) return false;
+    large = std::move(made);
+    return true;
+}
+
+}  // namespace redraw

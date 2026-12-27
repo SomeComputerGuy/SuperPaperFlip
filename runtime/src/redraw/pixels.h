@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace redraw {
@@ -23,8 +24,24 @@ std::vector<Color> cleaned(const Drawing& d);
 // How much of each texel is drawn, 0 to 255, for the drawing kTimes as large: its cut-out edge as smooth curves.
 std::vector<uint8_t> outline(const Drawing& d);
 
+// The same for the part of a picture `steps` times as large as `d` where `inside(x, y)`.
+std::vector<uint8_t> outline(int w, int h, int steps, const std::function<bool(int, int)>& inside);
+
+// A drawing that has only a few flat colours is a stack of closed shapes, each filled with one of them. Makes `large`, the
+// enlarged picture, into that; false, and `large` as it was: it is another kind of drawing. `edge`: as outline() has it, if the
+// shapes tell it, otherwise as it was.
+bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge);
+
+// A few drawings whose texels don't tell enough have their shapes written down. False: `texture` is none of them.
+bool draw_known(uint64_t texture, const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge);
+
 // The same for a closed polygon; corners in texels of the small drawing.
 std::vector<uint8_t> filled(const std::vector<std::array<float, 2>>& corners, int w, int h);
+
+// How far two colours look apart.
+float difference(const Color& a, const Color& b);
+// The texel x, y of a picture `times` as large as `from`, which has w x h.
+Color enlarged(const std::vector<Color>& from, int w, int h, int times, int x, int y);
 
 // The enlarging shifts flat colours a little: brings `large`, kTimes as large, back to those of `original`.
 void correct_colors(std::vector<Color>& large, const std::vector<Color>& original, const Drawing& d);
