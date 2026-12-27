@@ -105,9 +105,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
         pads = new Pads(prefs, this::openOptions);
-        pads.show();
         getWindow().setDecorFitsSystemWindows(false);
         load();
+        pads.show();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         second = new SecondScreen(this);
         if (playing) play();
