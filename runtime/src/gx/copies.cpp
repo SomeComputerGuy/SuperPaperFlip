@@ -130,8 +130,11 @@ std::vector<Copies::Made> Copies::needed(uint32_t address, uint32_t size, std::v
     std::vector<Made> found;
     if (made_.empty()) return found;
     drop_changed(address, size, gone);
-    for (Made& m : made_)
-        if (!m.written && overlap(address, size, m.shape.address, m.shape.size())) found.push_back(m);
+    for (Made& m : made_) {
+        if (!overlap(address, size, m.shape.address, m.shape.size())) continue;
+        m.used = frame_;  // somebody takes its bytes, for example to texture memory in each frame
+        if (!m.written) found.push_back(m);
+    }
     if (found.empty()) return found;
     // Writing one changes the memory of others that share its range: what the game wrote there has to be known before,
     // and bytes that a later copy has already put there must not be covered by an older one.

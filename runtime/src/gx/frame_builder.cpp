@@ -114,9 +114,10 @@ bool FrameBuilder::write_copies(uint32_t address, uint32_t size) {
         watch_.written(c.shape.address, c.shape.size());
     }
     copies_.written(copies);
+    // The game may put the bytes into texture memory or somewhere else and draw from there: that is this picture, too. With
+    // the formats of 16 bits it has more bits than the bytes, just as when the game draws from the copy's own place.
     for (const Copies::Made& c : copies) {
         const CopyShape& s = c.shape;
-        if (s.format == TextureFormat::RGB565 || s.format == TextureFormat::RGB5A3) continue;  // memory has fewer bits than the picture that the chip keeps
         if (copies_.find(s.address, s.size(), s.format, s.width, s.height, 1, frame_.old_textures) != c.number) continue;
         textures_.add_twin(c.number, s.format, s.width, s.height, hash64(watch_.memory().at(s.address, s.size()), s.size()));
     }
