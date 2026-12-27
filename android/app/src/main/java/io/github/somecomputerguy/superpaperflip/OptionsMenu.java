@@ -81,7 +81,6 @@ final class OptionsMenu extends Dialog {
 
     private FrameLayout root;
     private View infoRoom, loading;
-    private PageMotion.Pacer pacer;
     private LinearLayout rows;
     private ScrollView scroll;
     private HorizontalScrollView tabScroll;
@@ -182,12 +181,15 @@ final class OptionsMenu extends Dialog {
         addInfo();
         PageMotion.Mark mark = new PageMotion.Mark(getContext());
         root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
-        pacer = new PageMotion.Pacer(() -> {
-            if (loading != null && (PageScene.there() || Native.sceneFailed())) loaded();
-            cast.invalidate();
-            mark.move();
-        });
         setContentView(root);
+        addContentView(new PageMotion.Pacer(getContext()) {  // beside the page, which is not visible until it is loaded
+            @Override
+            void move() {
+                if (loading != null && (PageScene.there() || Native.sceneFailed())) loaded();
+                cast.invalidate();
+                mark.move();
+            }
+        }, new FrameLayout.LayoutParams(0, 0));
         if (!PageScene.there() && !Native.sceneFailed()) {
             root.setVisibility(View.INVISIBLE);
             loading = new ProgressBar(getContext());
@@ -536,7 +538,6 @@ final class OptionsMenu extends Dialog {
             if (loading == null) slideIn();
         }
         if (loading == null) shownInstead();
-        pacer.run(true);
         a.getSystemService(InputManager.class).registerInputDeviceListener(devices, null);
     }
 
@@ -560,7 +561,6 @@ final class OptionsMenu extends Dialog {
 
     @Override
     protected void onStop() {
-        pacer.run(false);
         dropBefore();
         rows.removeCallbacks(reloadSounds);
         MainActivity.dialogGone(this);
