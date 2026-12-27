@@ -99,6 +99,10 @@ void SetupView::draw(Canvas& c, const SetupPage& p, float seconds) {
     }
     if (info_) corner(c, right_, picture("setup_info.png"));
     if (focus >= 0 && focus < (int)at_.size() && at_[focus].w > 0) selection_mark(c, at_[focus], d);
+    if (scene_) {
+        scene_->front(sprites_, corners_);
+        sprites(c);
+    }
 }
 
 void SetupView::set_scene(std::unique_ptr<art::Scene> scene) {

@@ -316,9 +316,10 @@ struct Built {
     std::vector<uint32_t> cached;
     std::string error;
 };
-Built build(const Bytes& mem, const Bytes& stream) {
+Built build(const Bytes& mem, const Bytes& stream, uint32_t largest_index = 0xFFFFFFFF) {
     Built b;
     gx::FrameBuilder f(view(mem), [&](gx::Frame& x) { b.frames.push_back(x); });
+    f.set_largest_index(largest_index);
     gx::Parser p(view(mem), f);
     p.feed(stream.data(), stream.size());
     b.error = p.error();
@@ -542,6 +543,16 @@ void test_frames() {
     b = build(mem, start().cp(cp::kVertexParts0, 2 << 9).cp(cp::kFormatA, 7 << 1).draw(0x90, 3, 3));
     CHECK(b.error.find("unknown kind") != std::string::npos);
     CHECK(build(mem, start().cp(cp::kVertexParts0, 0).draw(0x90, 3, 0)).error.find("no position") != std::string::npos);
+
+    // many objects of one kind are one draw call, and as few as the device's indices allow
+    Stream many = start();
+    for (int i = 0; i < 600; ++i) many.draw(0x90, 3, 9);
+    b = build(mem, many);
+    check_frame(b.rest, b.pipelines, b.cached);
+    CHECK(b.error.empty() && b.rest.draws.size() == 1 && b.rest.draws[0].object_count == 600);
+    b = build(mem, many, 0xFFFFFF);
+    check_frame(b.rest, b.pipelines, b.cached);
+    CHECK(b.rest.draws.size() == 3 && b.rest.draws[2].object_count == 88 && std::ranges::max(b.rest.indices) <= 0xFFFFFF);
 }
 
 void test_frames_from_ring() {
@@ -684,8 +695,72 @@ void test_damaged_frames() {
     CHECK(errors > 1000 && draws > 10000);
 }
 
+// Large surfaces are decided in blocks. Drawn piece by piece, with a small part of the picture let through each time,
+// the same surface is looked at pixel by pixel.
+void test_large_boxes() {
+    using namespace gx;
+    constexpr uint32_t kTexels = 128;  // I8, at 0x1000
+    std::mt19937 rng(9);
+    const auto below = [&](uint32_t n) { return rng() % n; };
+    uint32_t some = 0, none = 0;
+    for (int round = 0; round < 400; ++round) {
+        Bytes mem(0x10000, uint8_t(below(3) ? 0 : below(256)));
+        for (uint32_t n = below(4); n; --n)
+            for (uint32_t at = below(kTexels * kTexels), size = below(60); size; --size) mem[0x1000 + (at + size) % (kTexels * kTexels)] = uint8_t(below(256));
+        Registers r = Format{.parts = 1 << 9 | 1 << 13, .coords = 1, .a = 1u << 30 | 4 << 1 | 1 | 5 << 14 | 1 << 21 | 4 << 22}.registers();
+        const auto xf = [&](uint32_t at, const std::vector<float>& v) {
+            for (float f : v) {
+                const uint32_t w = word(f);
+                r.write_xf(at++, &w, 1);
+            }
+        };
+        const auto xf_word = [&](uint32_t at, uint32_t w) { r.write_xf(at, &w, 1); };
+        xf(0, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0});
+        xf(240, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0});
+        xf(xf::kViewport, {320, -240, 1, 320 + 342, 240 + 342, 1});
+        xf(xf::kProjection, {1, 0, 1, 0, -0.01f, -0.5f});  // with a depth
+        xf_word(xf::kMatrixIndex0, 60 << 6);
+        xf_word(xf::kAlphaControl, 1);
+        xf_word(xf::kTexGenCount, 1);
+        xf_word(xf::kTexGen, 5 << 7);
+        r.write_bp(bp::kTexCoordScale, kTexels - 1);
+        r.write_bp(bp::kTexCoordScale + 1, kTexels - 1);
+        r.write_bp(bp::kScissorOffset, 171 | 171 << 10);
+        r.write_bp(0x80, below(3) | below(3) << 2 | below(2) << 4);
+        r.write_bp(0x88, (kTexels - 1) | (kTexels - 1) << 10 | uint32_t(TextureFormat::I8) << 20);
+        r.write_bp(0x94, 0x1000 >> 5);
+        r.write_bp(bp::kTevOrder, 1 << 6);
+        r.write_bp(bp::kTevColorIn + 1, 7 << 13 | 4 << 10 | 5 << 7 | 7 << 4 | 1 << 19);  // texture x colour
+        r.write_bp(bp::kTevSwapAndConstants, 0 | 1 << 2);
+        r.write_bp(bp::kTevSwapAndConstants + 1, 2 | 3 << 2);
+        r.write_bp(bp::kAlphaTest, below(256) | (below(2) ? 4 : below(8)) << 16 | 7 << 19);
+        Stream quad;
+        const uint32_t alpha = below(2) ? 255 : below(256), times = 1 + below(4);
+        for (int corner = 0; corner < 4; ++corner) {
+            const float right = corner == 1 || corner == 2, low = corner > 1, depth = 1 + float(below(3)) / 2, x = right * 1.6f - 0.8f + float(below(100)) / 500, y = 0.8f - low * 1.6f + float(below(100)) / 500;
+            quad.u32(word(x * depth)).u32(word(y * depth)).u32(word(-depth)).u32(0xFFFFFF00 | (below(4) ? alpha : below(256)));
+            quad.u32(word((right - 0.1f) * float(times))).u32(word((low - 0.1f) * float(times)));
+        }
+        const auto draw = [&](BoundingBox& b, uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1) {
+            r.write_bp(bp::kScissorTopLeft, (342 + y0) | (342 + x0) << 12);
+            r.write_bp(bp::kScissorBottomRight, (342 + y1 - 1) | (342 + x1 - 1) << 12);
+            b.draw(r, {Primitive::Quads, 0, 4, 24, quad.data(), nullptr, 0});
+        };
+        BoundingBox whole(view(mem)), pieces(view(mem));
+        for (BoundingBox* b : {&whole, &pieces}) b->action(r, bp::kBoxLeftRight, 1023), b->action(r, bp::kBoxTopBottom, 1023);
+        draw(whole, 0, 0, 640, 480);
+        for (uint32_t y = 0; y < 480; y += 20)
+            for (uint32_t x = 0; x < 640; x += 40) draw(pieces, x, y, x + 40, y + 20);
+        const BoundingBox::Box a = whole.box(), b = pieces.box();
+        CHECK(a.left == b.left && a.right == b.right && a.top == b.top && a.bottom == b.bottom && !whole.unsure());
+        ++(a.left > a.right ? none : some);
+    }
+    CHECK(some > 100 && none > 50);
+}
+
 void test_bounding_box() {
     using namespace gx;
+    test_large_boxes();
     // a picture of 640 x 480; its corners are at -1 and 1; vertices: three floats and a colour
     Registers r = Format{.parts = 1 << 9 | 1 << 13, .a = 1u << 30 | 4 << 1 | 1 | 5 << 14}.registers();
     const auto xf = [&](uint32_t at, const std::vector<float>& v) {

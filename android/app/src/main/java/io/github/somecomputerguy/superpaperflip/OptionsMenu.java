@@ -408,11 +408,11 @@ final class OptionsMenu extends Dialog {
                 if (code == Pads.menuBack(e.getDevice())) onBackPressed();
                 else if (getCurrentFocus() != null) getCurrentFocus().performClick();
                 return true;
-            case KeyEvent.KEYCODE_BUTTON_START:
+            case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_BUTTON_SELECT:
                 if (!again) closeToGame();
                 return true;
             // (Android would make other keys of X and Y)
-            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: return true;
+            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: return true;
             default: return super.onKeyDown(code, e);
         }
     }
@@ -820,10 +820,7 @@ final class OptionsMenu extends Dialog {
 
     private void controls() {
         group(R.string.opt_group_controller);
-        InputMapper m = a.pads().map();
         pageRow(R.string.opt_buttons, R.string.opt_buttons_hint, this::buttonsPage);
-        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, m.mark(InputMapper.PLUS), m.mark(InputMapper.MINUS))),
-                Pads.easy(a.prefs), on -> a.prefs.edit().putBoolean("easy_buttons", on).apply());
         if (a.tv) return;
         group(R.string.opt_group_touch);
         int mode = OnscreenControls.mode(a.prefs, false);
@@ -845,12 +842,11 @@ final class OptionsMenu extends Dialog {
         InputDevice d = a.pads().device();
         note((d != null ? a.getString(R.string.cs_buttons_for, d.getName()) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
         InputMapper m = a.pads().map();
-        String[] names = InputMapper.names(a, Pads.easy(a.prefs));
-        for (int i = 0; i < InputMapper.FUNCTIONS; i++) {
-            final int n = i;
-            LinearLayout r = rowText(names[i], null);
-            TextView b = valueButton(m.mark(i), false, true);
-            values.put(b, new String[] {m.mark(i)});
+        String[] names = InputMapper.names(a);
+        for (final int n : InputMapper.ORDER) {
+            LinearLayout r = rowText(names[n], null);
+            TextView b = valueButton(m.mark(a, n), false, true);
+            values.put(b, new String[] {m.mark(a, n)});
             r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
             r.setOnClickListener(x -> {
                 sound(MenuSounds.DECIDE);
@@ -866,7 +862,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void pickButton(InputMapper m, int i, String name) {
-        new GameDialog(getContext()).title(name).message(a.getString(R.string.opt_buttons_press, name, m.mark(i)))
+        new GameDialog(getContext()).title(name).message(a.getString(R.string.opt_buttons_press, name, m.mark(a, i)))
                 .button(R.string.opt_cancel, null)
                 .captureButton(code -> {
                     m.assign(a.prefs, i, code);

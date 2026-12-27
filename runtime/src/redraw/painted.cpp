@@ -6,8 +6,6 @@
 #include <numbers>
 #include <utility>
 
-#include "pixels.h"
-
 namespace redraw {
 
 // `layers`, from the lowest on, each a shape and what fills it, all in texels of the original:
@@ -27,6 +25,41 @@ constexpr Painting kPaintings[] = {
 #include "painted.inc"
 };
 static_assert(std::ranges::is_sorted(kPaintings, {}, &Painting::texture));
+
+// The Pure Hearts among the small icons: one heart, a little too wide for the 40 texels of its picture, which cut it straight on
+// both sides. Only its outline; the inside is enlarged like any drawing.
+constexpr int kHeartSize = 40;
+struct Heart {
+    uint64_t texture;
+    float x, y;
+};
+constexpr Heart kHearts[] = {
+    {0x14B3D2A447032756, 19.55f, 19.65f},
+    {0x40990C3687EEF028, 20.37f, 19.71f},
+    {0x4CFCFB09CD475DA5, 20.43f, 20.16f},
+    {0x930ED6D60FA07F2E, 19.99f, 19.90f},
+    {0x9430E92A66E81D45, 19.85f, 19.57f},
+    {0xB1025542890105CA, 19.86f, 19.73f},
+    {0xD86B5EED298431DD, 20.13f, 20.46f},
+    {0xF3576C39E8E45C69, 20.40f, 19.71f},
+};
+constexpr char kHeart[] =
+    "P 0 72 "
+    "0 -12.9 0.7 -13.66 1.39 -14.35 2.09 -14.97 2.79 -15.52 3.5 -15.99 4.21 -16.4 4.94 -16.74 5.68 -17.01 6.43 -17.23 7.2 -17.37 7.99 -17.46 "
+    "8.8 -17.49 10.5 -17.36 12.05 -16.98 13.46 -16.37 14.73 -15.55 15.86 -14.54 16.83 -13.37 17.66 -12.05 18.35 -10.6 18.88 -9.05 19.26 -7.41 19.49 -5.71 "
+    "19.57 -3.96 19.33 -1.25 18.64 1.3 17.56 3.69 16.15 5.9 14.47 7.95 12.58 9.84 10.53 11.57 8.38 13.13 6.2 14.54 4.04 15.79 1.95 16.88 "
+    "0 17.82 -1.95 16.88 -4.04 15.79 -6.2 14.54 -8.38 13.13 -10.53 11.57 -12.58 9.84 -14.47 7.95 -16.15 5.9 -17.56 3.69 -18.64 1.3 -19.33 -1.25 "
+    "-19.57 -3.96 -19.49 -5.71 -19.26 -7.41 -18.88 -9.05 -18.35 -10.6 -17.66 -12.05 -16.83 -13.37 -15.86 -14.54 -14.73 -15.55 -13.46 -16.37 -12.05 -16.98 -10.5 -17.36 "
+    "-8.8 -17.49 -7.99 -17.46 -7.2 -17.37 -6.43 -17.23 -5.68 -17.01 -4.94 -16.74 -4.21 -16.4 -3.5 -15.99 -2.79 -15.52 -2.09 -14.97 -1.39 -14.35 -0.7 -13.66 ";
+
+// What the original has as a glare, a thick bar with a dot, and the one that is drawn instead: a crescent along the edge and a drop.
+constexpr char kOldGlare[] = "S 2.7 1 13.6 -9.6 13.6 -4.5 S 3.1 1 13.4 -4.5 11.6 1.2 S 3.7 1 8.8 4.6 9.6 3.6";
+constexpr char kGlare[] =
+    "P 0.2 32 13.1 -10.24 13.51 -9.5 13.86 -8.71 14.16 -7.88 14.4 -7.02 14.58 -6.12 14.7 -5.21 14.77 -4.27 14.76 -3.1 14.59 "
+    "-1.65 14.25 -0.27 13.75 1.05 13.11 2.31 12.35 3.5 11.49 4.63 10.53 5.69 9.5 6.69 9.98 5.16 10.52 3.81 10.99 2.53 11.38 "
+    "1.3 11.69 0.12 11.91 -1.02 12.07 -2.14 12.16 -3.26 12.2 -4.19 12.26 -4.98 12.34 -5.76 12.45 -6.56 12.56 -7.39 12.69 "
+    "-8.25 12.82 -9.16 l 1.5708 2 -11 ffffffff 4 ffffffbf "
+    "E 6.35 7.95 1.3 0.95 2.53 f fffffff2";
 
 using Rgba = std::array<float, 4>;  // 0 to 1
 
@@ -147,6 +180,54 @@ const Painting* painting_of(uint64_t texture, int w, int h) {
     const auto p = std::ranges::lower_bound(kPaintings, texture, {}, &Painting::texture);
     return p != std::end(kPaintings) && p->texture == texture && p->w == w && p->h == h ? p : nullptr;
 }
+
+std::vector<uint8_t> heart_outline(uint64_t texture, int w, int h) {
+    const auto heart = std::ranges::find(kHearts, texture, &Heart::texture);
+    if (heart == std::end(kHearts) || w != kHeartSize || h != kHeartSize) return {};
+    Reader in{kHeart};
+    const Shape shape(in);
+    std::vector<uint8_t> out;
+    for (int y = 0; y < h * kTimes; y++)
+        for (int x = 0; x < w * kTimes; x++) {
+            const float far = shape.outside((float(x) + 0.5f) / kTimes - heart->x, (float(y) + 0.5f) / kTimes - heart->y) * kTimes;
+            out.push_back(uint8_t(std::clamp(0.5f - far, 0.0f, 1.0f) * 255 + 0.5f));
+        }
+    return out;
+}
+
+void heart_glare(uint64_t texture, int w, int h, std::vector<Color>& large) {
+    const auto heart = std::ranges::find(kHearts, texture, &Heart::texture);
+    if (heart == std::end(kHearts) || w != kHeartSize || h != kHeartSize) return;
+    std::vector<Shape> before;
+    for (Reader in{kOldGlare}; *in.at;) before.emplace_back(in);
+    std::vector<std::pair<Shape, Fill>> glare;
+    for (Reader in{kGlare}; *in.at;) {
+        const Shape shape(in);
+        glare.emplace_back(shape, Fill(in));
+    }
+    const std::vector<Color> had = large;
+    const int across = w * kTimes;
+    for (int y = 0; y < h * kTimes; y++)
+        for (int x = 0; x < across; x++) {
+            const float u = (float(x) + 0.5f) / kTimes - heart->x, v = (float(y) + 0.5f) / kTimes - heart->y;
+            Color& to = large[size_t(y) * across + x];
+            auto lay = [&](const Color& c, float part) {
+                for (size_t k = 0; k < 3; k++) to[k] += (c[k] - to[k]) * part;
+            };
+            float far = 1e9f;
+            for (const Shape& s : before) far = std::min(far, s.outside(u, v));
+            // both halves of a heart are the same
+            const int other = std::clamp(int(std::lround((2 * heart->x) * kTimes)) - 1 - x, 0, across - 1);
+            if (far < 0.25f) lay(had[size_t(y) * across + other], std::clamp(0.5f - far * 2, 0.0f, 1.0f));
+            for (const auto& [shape, fill] : glare)
+                if (const float out = shape.outside(u, v) * kTimes; out < 0.5f) {
+                    const Rgba c = fill.color(u, v);
+                    lay({c[0] * 255, c[1] * 255, c[2] * 255}, std::min(0.5f - out, 1.0f) * c[3]);
+                }
+        }
+}
+
+std::vector<uint32_t> paint(int w, int h, const char* layers) { return paint({0, w, h, layers}); }
 
 std::vector<uint32_t> paint(const Painting& p) {
     const int w = p.w * kTimes, h = p.h * kTimes;

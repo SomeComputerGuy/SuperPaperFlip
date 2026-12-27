@@ -112,25 +112,24 @@
     <string name="opt_buttons_reset">Rétablir les réglages par défaut</string>
     <string name="cs_buttons_for">Pour : %1$s</string>
     <string-array name="pad_functions">
-        <item>Sauter, valider (2)</item>
-        <item>Pixl, annuler (1)</item>
+        <item>Sauter / Confirmer</item>
+        <item>Utiliser un Pixel / Annuler</item>
         <item></item>
-        <item>Menu rapide (1+2)</item>
-        <item>Passer de la 2D à la 3D (A)</item>
+        <item>Menu rapide</item>
+        <item>Système D</item>
         <item>Secouer la télécommande Wii</item>
         <item></item>
-        <item>Pointeur oui ou non</item>
-        <item>Bouton –</item>
-        <item>Bouton +</item>
+        <item>Aide de Tippi</item>
+        <item>Réglages</item>
+        <item>Menu</item>
         <item></item>
         <item>Croix haut</item>
         <item>Croix bas</item>
         <item>Croix gauche</item>
         <item>Croix droite</item>
     </string-array>
+    <string name="pad_right_stick">Stick droit</string>
     <string name="pad_second">%1$s, deuxième bouton</string>
-    <string name="opt_easy_buttons">Boutons simplifiés</string>
-    <string name="opt_easy_buttons_hint">%1$s ouvre les réglages et %2$s est le bouton + du jeu. Désactivé : %1$s est +, %2$s est –, et maintenir %1$s ouvre les réglages.</string>
     <string name="opt_group_touch">Écran tactile</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
     <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour.</string>

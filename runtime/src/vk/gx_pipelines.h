@@ -59,19 +59,17 @@ class ShaderFile {
 public:
     ~ShaderFile();
     void open(const std::string& path, uint64_t source);
-    bool find(uint64_t state, std::vector<uint32_t> (&made)[2]) const;
-    void add(uint64_t state, const std::vector<uint32_t> (&made)[2]);
+    bool find(uint64_t shader, std::vector<uint32_t>& made) const;
+    void add(uint64_t shader, const std::vector<uint32_t>& made);
 
 private:
     struct Head {
-        uint64_t state;
-        uint32_t words[2];
-        uint64_t hash;
+        uint64_t shader, words, hash;
     };
     static constexpr uint32_t kMost = 1 << 18;
     mutable std::mutex mutex_;
     std::FILE* file_ = nullptr;
-    std::unordered_map<uint64_t, std::pair<uint32_t, std::vector<uint32_t>>> made_;  // the words of the first, and both
+    std::unordered_map<uint64_t, std::vector<uint32_t>> made_;
 };
 
 class GxPipelines {
@@ -104,6 +102,9 @@ public:
     // `is_general`: with R.dynamicState the draw has to set cull_and_depth() too.
     // `layers`: that many draws in one. There is no general one for them: VK_NULL_HANDLE until the fast one is ready.
     VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers = 0);
+    // Before the first find() of a frame, for each of its draws: where draws wait for their fast pipeline, the threads begin
+    // with all the unknown ones at once.
+    void expect(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers = 0);
     static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
     // Builds what is known from the start, with more threads than later; `progress` gets the share that is done. Without
@@ -121,6 +122,7 @@ private:
         Key key;
         VkPipeline pipeline = VK_NULL_HANDLE;  // for the draws; set in next_frame()
         VkPipeline built = VK_NULL_HANDLE;     // under mutex_, as the next one
+        bool taken = false;                    // somebody builds it, or has done so
         bool done = false;                     // built, or refused by the driver
         bool asked = false;                    // by a draw
         uint32_t place = 0;                    // in the list: the order in which they were first needed
@@ -139,8 +141,12 @@ private:
     FixedState fixed_state(const gx::Pipeline& p) const;
     VkPipeline build_general(const gx::Pipeline& p) const;
     VkPipeline build_fast(const Key& key, double* made_ms = nullptr) const;
-    Fast& fast(const Key& key, bool now);
+    // `queue`: for the threads; if not, the caller builds it
+    Fast& fast(const Key& key, bool now, bool queue = true);
+    bool waits(Shaders shaders) const { return shaders != Shaders::Game || (slow_general_ && !no_fast_); }
+    Fast& used(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, bool queue);
     VkPipeline general(const gx::Pipeline& p);
+    void finished(Fast& f, VkPipeline made, double ms);
     void work(bool until_empty);
     void queue_general(const gx::Pipeline& p);
     void queue_usual();

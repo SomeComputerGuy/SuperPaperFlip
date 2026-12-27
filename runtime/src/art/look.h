@@ -34,11 +34,14 @@ constexpr float kFigureTall = 240, kFigureWide = 400;  // pixels, at most
 
 constexpr int kStanding = 5;  // so many stand in the menu (Scene::place_menu)
 
+enum Flying { kClosed, kOpens, kPoints, kPointing, kLowers };  // Walker::poses of Count Bleck; his walk has the cape open
+
 struct Walker {
     std::shared_ptr<Figure> figure;
     Picture sheet;
     Clip walk, pose;
-    Box box;                             // of all its poses, in the game's units
+    std::vector<Clip> poses;             // what it does when the row stops, in turn; Count Bleck's flights: see Flying
+    Box box;                             // of walk and pose, in the game's units
     float wide = 0, tall = 0, low = 0;  // the box in pixels; low: how much of it is below the ground
     bool pixl = false;
 };

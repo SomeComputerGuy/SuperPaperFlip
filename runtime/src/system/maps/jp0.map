@@ -8,6 +8,7 @@ AlarmQueue data 80542E30
 Reschedule data 80542EA8
 RunQueueHint data 80542EAC
 RunQueueBits data 80542EB0
+memcpy func 80004000
 msgMain func 8002F400
 selectWindow_Main func 8003440C
 select_disp func 8003D194

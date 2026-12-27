@@ -17,6 +17,7 @@
 #include "fifo_recording.h"
 #include "gx/frame_builder.h"
 #include "recomp_table.h"
+#include "redraw/buttons.h"
 #include "runtime.h"
 #include "vk/gx_renderer.h"
 #include "vk/vk_window.h"
@@ -27,6 +28,8 @@ const RecompEntry* g_recomp_funcs = nullptr;
 unsigned g_recomp_func_count = 0;
 
 namespace {
+
+uint32_t g_largest_index = 0xFFFFFFFF;
 
 [[noreturn]] void usage() {
     std::fputs("gx_replay <recording.dff> [options]\n"
@@ -46,6 +49,7 @@ namespace {
                "                     and prints each before it is built, so that the last line tells where a driver fails\n"
                "  --write-shaders <file>  only that: the finished shaders of all known states, see tools/shaders/known.sh\n"
                "  --depth <form>     24, 24s (with stencil) or float instead of the first of them that the chip has\n"
+               "  --small-indices    as on a graphics chip whose indices have 24 bits (Raspberry Pi 4)\n"
                "  --all-pixels       looks at the empty parts of large layers, too, and at each of several layers\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
                stderr);
@@ -209,6 +213,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
         ++number;
     });
     builder_place = &builder;
+    builder.set_largest_index(std::min(g_largest_index, gfx::R.props.limits.maxDrawIndexedIndexValue));
     builder.set_copy_writer([&](const gx::Copies::Made& c) {
         const uint8_t* bytes = renderer.copy_bytes(c.number);
         for (uint32_t y = 0; y < c.shape.rows; ++y) memory.write(c.shape.address + y * c.shape.stride, {bytes + size_t(y) * c.shape.row_bytes, c.shape.row_bytes});
@@ -279,6 +284,10 @@ int main(int argc, char** argv) {
             options.scale_x = float(std::atof(next()) / 608);
             options.scale_y = float(std::atof(next()) / 480);
         } else if (a == "--filter") options.copy_filter = true;
+        else if (a == "--buttons") {  // what is printed on those for 2, 1 and A
+            const std::string two = next(), one = next();
+            redraw::buttons::use({two, one, next()});
+        } else if (a == "--small-indices") g_largest_index = 0xFFFFFF;
         else if (a == "--six-bits") options.six_bits = true;
         else if (a == "--all-pixels") options.skip_empty = options.join_layers = false;
         else if (a == "--place") options.sample_place = float(std::atof(next()));

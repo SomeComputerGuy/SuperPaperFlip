@@ -5,6 +5,7 @@
 
 #include "../runtime.h"
 #include "boot.h"
+#include "own_words.h"
 #include "threads.h"
 #include "trace.h"
 
@@ -28,6 +29,7 @@ bool prepare(const Start& start, std::string& err) {
     g_start = start;
     machine = Machine();
     if (!find_addresses(start.map, machine.addresses, err) || !load_start_state(*start.program, *start.disc, err)) return false;
+    own_words::start(start.settings.own_options);
     Region region;
     region_of((char)ld8(0x80000003), region);
     nand::clear();

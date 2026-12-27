@@ -23,6 +23,7 @@
 #include "system/boot.h"
 #include "system/ios.h"
 #include "system/machine.h"
+#include "system/own_words.h"
 #include "system/settings.h"
 #include "system/threads.h"
 #include "system_test.h"
@@ -332,10 +333,20 @@ static void threads() {
     check(g_log == std::vector<uint32_t>{0, 0x10, 0x20, 1, 0x11, 0x21, 2, 0x12, 0x22, 0x50, 0x51, 0x52}, "threads of the same priority take turns, less urgent ones wait");
 }
 
+void own_words() {
+    const auto changed = [](const char* language, std::string text) { return console::own_words::change(language, text.data(), text.size()), text; };
+    const std::string before("sousa_01\0Menu\0sousa_02\0", 23), after("\0sousa_03\0Flip\0", 15);
+    check(changed("US", before + "Controls" + after) == before + "Settings" + after, "the word beside \"-\" is the app's");
+    check(changed("SP", before + "Controles" + after) == before + "Ajustes  " + after, "a shorter word keeps the length");
+    check(changed("US", before + "Other" + after) == before + "Other" + after, "an unknown word stays");
+    check(changed("US", before) == before, "a text that ends early stays");
+}
+
 int main(int argc, char** argv) {
     if (argc != 2) return fprintf(stderr, "usage: system_test NEW_FOLDER\n"), 2;
     if (!mem::init()) return printf("no room for the console's memory\n"), 1;
     settings_files();
+    own_words();
     start_state(argv[1]);
     gx::Pipe pipe([](const uint8_t*, size_t) {}, ppc_ptr(guestmap::kTextBase));
     hardware::connect(&pipe);

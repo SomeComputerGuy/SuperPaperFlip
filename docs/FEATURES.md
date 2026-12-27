@@ -64,7 +64,7 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | TV remote in the app's pages and the options menu | Now |
 | Pointing with the right stick, a finger or the mouse | Now |
 | Motion sensors | Now, not tried yet |
-| Button pictures that match your controller | Planned |
+| Button pictures that match your controller | Now, in texts and on the title screen |
 | Change any button | Now, on Android |
 | Layout editor for the touch controls | Planned |
 | Rumble | Planned |

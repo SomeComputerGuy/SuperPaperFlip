@@ -69,7 +69,7 @@ import java.util.function.Consumer;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2;
     private static final String TAG = "superpaperflip", GAME = "game", GAME_NAME = "game_name";
-    private static final long SAVE_WAIT_MS = 15000, HOLD_MS = 600;
+    private static final long SAVE_WAIT_MS = 15000;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
     private static final long COMPILE_SPACE = 150L << 20;
@@ -104,9 +104,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
-        pads = new Pads(prefs, this::plusButton);
+        pads = new Pads(prefs, this::openOptions);
         getWindow().setDecorFitsSystemWindows(false);
         load();
+        pads.show();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         second = new SecondScreen(this);
         if (playing) play();
@@ -465,6 +466,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         mark.setElevation(1);  // above the corner buttons, which come later
         root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
         stage.mark = mark;
+        View front = PageMotion.front(this, stage);
+        front.setElevation(1.5f);  // above the mark
+        root.addView(front, new FrameLayout.LayoutParams(-1, -1));
         if (oneRow) card.setMinimumWidth((int) (360 * d));
         slot.addView(card, new FrameLayout.LayoutParams(oneRow ? -2 : -1, -2, oneRow ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -1168,31 +1172,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return true;
     }
 
-    // with easy buttons it opens the options; without them a tap is the game's "+", holding it opens the options
-    private boolean plusDown;
-    private final Runnable plusHeld = () -> {
-        plusDown = false;
-        openOptions();
-    };
-
-    private void plusButton(boolean down) {
-        touch.show(false);
-        if (down && Pads.easy(prefs)) openOptions();
-        else if (down) {
-            plusDown = true;
-            handler.postDelayed(plusHeld, HOLD_MS);
-        } else if (plusDown) {
-            plusDown = false;
-            handler.removeCallbacks(plusHeld);
-            pads.tap(InputMapper.PLUS, handler);
-        }
-    }
-
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) { return playing && pads.motion(e) || super.dispatchGenericMotionEvent(e); }
 
     @Override
     public void onInputDeviceAdded(int id) {
+        pads.show();
         if (playing && resumed) motion.start();
     }
 

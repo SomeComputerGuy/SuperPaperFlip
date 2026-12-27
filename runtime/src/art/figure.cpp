@@ -361,17 +361,18 @@ int Figure::texture(const Part& part) const {
     return name < names_.size() ? (int)names_[name] : kNone;
 }
 
-bool Figure::prepare(const Bytes& textures, std::initializer_list<int> motions, Box& box, Picture& sheet) {
+bool Figure::prepare(const Bytes& textures, const std::vector<int>& motions, size_t measured, Box& box, Picture& sheet) {
     struct Loaded {
         Picture picture;
         uint32_t wrap;
     };
     std::map<Seen, Loaded> all;
-    for (const int m : motions) {
+    for (size_t i = 0; i < motions.size(); i++) {
+        const int m = motions[i];
         const Motion& motion = motions_[(size_t)m];
         for (float t = motion.from; t <= std::min(motion.to, motion.from + kLongest); t++) {
             if (!pose(m, t)) return false;
-            box.add(seen());
+            if (i < measured) box.add(seen());
             for (const Placed& p : placed_)
                 for (const Part& part : shapes_[(size_t)p.shape].parts) {
                     const int name = texture(part);

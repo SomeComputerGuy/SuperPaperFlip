@@ -8,6 +8,7 @@ AlarmQueue data 805D82B0
 Reschedule data 805D8320
 RunQueueHint data 805D8324
 RunQueueBits data 805D8328
+memcpy func 80004000
 select_disp func 800376A8
 itemHandlePickupEffect func 80071BDC
 itemBlkGiveContainingItem func 800773FC

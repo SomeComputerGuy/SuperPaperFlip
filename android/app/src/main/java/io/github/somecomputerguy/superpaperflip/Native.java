@@ -38,6 +38,7 @@ final class Native {
     static native void placeMenuScene(float w, float h, float[] places);
     static native void changeMenuScene();
     static native int drawScene(int at, float seconds, float[] sprites);
+    static native int drawFront(float[] sprites);
     static native int drawDash(float seconds, float x, float y, float wide, float[] sprites);
     static native void sceneCorners(int at, float[] places, float[] parts, int[] colours);
     static native int[] scenePicture(int at, int sprite);
@@ -57,7 +58,9 @@ final class Native {
     static native void stop();
     static native String reportInfo();
 
-    static native void setPad(int buttons, float lx, float ly, float rx, float ry);
+    /** what is printed on the buttons for 2, 1 and A; empty: the game shows its own. `brand`: 0 plain letters, 1 Xbox, 2 PlayStation */
+    static native void setButtonMarks(String two, String one, String flip, int brand);
+    static native void setPad(int buttons, float lx, float ly, float rx, float ry, boolean oneStick);
     static native void setTouchButtons(int held);
     static native void setPointer(boolean down, float x, float y);
     static native void setMotion(float[] turning, float[] acceleration, float seconds);

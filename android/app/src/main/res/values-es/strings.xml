@@ -112,25 +112,24 @@
     <string name="opt_buttons_reset">Restablecer predeterminados</string>
     <string name="cs_buttons_for">Para: %1$s</string>
     <string-array name="pad_functions">
-        <item>Saltar, confirmar (2)</item>
-        <item>Pixl, cancelar (1)</item>
+        <item>Saltar / Confirmar</item>
+        <item>Usar un pixelito / Cancelar</item>
         <item></item>
-        <item>Menú rápido (1+2)</item>
-        <item>Cambiar entre 2D y 3D (A)</item>
+        <item>Menú rápido</item>
+        <item>2D / 3D</item>
         <item>Agitar el mando de Wii</item>
         <item></item>
-        <item>Puntero sí o no</item>
-        <item>Botón –</item>
-        <item>Botón +</item>
+        <item>Ayuda de Pisti</item>
+        <item>Ajustes</item>
+        <item>Menú</item>
         <item></item>
         <item>Cruceta arriba</item>
         <item>Cruceta abajo</item>
         <item>Cruceta izquierda</item>
         <item>Cruceta derecha</item>
     </string-array>
+    <string name="pad_right_stick">Stick derecho</string>
     <string name="pad_second">%1$s, segundo botón</string>
-    <string name="opt_easy_buttons">Botones fáciles</string>
-    <string name="opt_easy_buttons_hint">%1$s abre los ajustes y %2$s es el botón + del juego. Desactivado: %1$s es +, %2$s es – y mantener pulsado %1$s abre los ajustes.</string>
     <string name="opt_group_touch">Pantalla táctil</string>
     <string name="opt_onscreen">Controles en pantalla</string>
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver.</string>

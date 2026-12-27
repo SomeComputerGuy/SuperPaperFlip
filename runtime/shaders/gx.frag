@@ -7,6 +7,7 @@
 // EARLY: the depth test comes before the texture, also where the alpha test then drops the pixel.
 // WRITES_DEPTH: for depth textures, frozen depth and a depth that has to be rounded.
 // KEEPS_ALL: the alpha test lets everything pass. ONE_ALPHA: what is blended with is what is written.
+// MOST (with FAST, without SMALL): of 16 stages only the first 4 or 8, or all; a state is made quickly from a small shader.
 // LAYERS (with SMALL): several draws in one, see gx/same_layers.h. Layer n has the texture n and its colour in the place
 // of the second matrix n, which such a draw does not have.
 // STUB: only the first texture, to measure what the rest costs.
@@ -360,12 +361,16 @@ bool colored(out vec4 result) {
     TWO_STAGES(0u, 56, 64, 8, 9, 24, 25, 40, 41)
     TWO_STAGES(2u, 57, 65, 10, 11, 26, 27, 42, 43)
 #ifndef SMALL
+#if MOST > 4
     TWO_STAGES(4u, 58, 66, 12, 13, 28, 29, 44, 45)
     TWO_STAGES(6u, 59, 67, 14, 15, 30, 31, 46, 47)
+#endif
+#if MOST > 8
     TWO_STAGES(8u, 60, 68, 16, 17, 32, 33, 48, 49)
     TWO_STAGES(10u, 61, 69, 18, 19, 34, 35, 50, 51)
     TWO_STAGES(12u, 62, 70, 20, 21, 36, 37, 52, 53)
     TWO_STAGES(14u, 63, 71, 22, 23, 38, 39, 54, 55)
+#endif
 #endif
 #else
     for (int i = 0; i < int(indirect_count()); ++i) {
@@ -384,8 +389,12 @@ bool colored(out vec4 result) {
     uvec2 last = uvec2(0u);
     LAST(1u, 8, 24) LAST(2u, 9, 25) LAST(3u, 10, 26) LAST(4u, 11, 27)
 #ifndef SMALL
-    LAST(5u, 12, 28) LAST(6u, 13, 29) LAST(7u, 14, 30) LAST(8u, 15, 31) LAST(9u, 16, 32) LAST(10u, 17, 33)
-    LAST(11u, 18, 34) LAST(12u, 19, 35) LAST(13u, 20, 36) LAST(14u, 21, 37) LAST(15u, 22, 38) LAST(16u, 23, 39)
+#if MOST > 4
+    LAST(5u, 12, 28) LAST(6u, 13, 29) LAST(7u, 14, 30) LAST(8u, 15, 31)
+#endif
+#if MOST > 8
+    LAST(9u, 16, 32) LAST(10u, 17, 33) LAST(11u, 18, 34) LAST(12u, 19, 35) LAST(13u, 20, 36) LAST(14u, 21, 37) LAST(15u, 22, 38) LAST(16u, 23, 39)
+#endif
 #endif
 #else
     uvec2 last = uvec2(WORD_AT(7 + int(stage_count())), WORD_AT(23 + int(stage_count())));

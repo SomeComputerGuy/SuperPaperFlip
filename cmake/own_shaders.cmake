@@ -16,7 +16,7 @@ function(own_shader source)
   elseif(source MATCHES "^gx\\.")
     list(APPEND parts runtime/shaders/gx_state.glsl)
   endif()
-  if("-DSMALL" IN_LIST define)  # work that need not be done again for each state when the game runs; the large ones grow too much
+  if("-DFAST" IN_LIST define)  # work that need not be done again for each state when the game runs
     list(APPEND define -O)
   endif()
   add_custom_command(OUTPUT ${out}
@@ -32,9 +32,11 @@ own_shader(gx.frag gx_depth.frag WRITES_DEPTH)
 # made for one state each: gx_state.glsl and gx.frag say what the names mean
 own_shader(gx.vert gx_fast.vert FAST)
 own_shader(gx.vert gx_fast_small.vert FAST SMALL)
-own_shader(gx.frag gx_fast.frag FAST)
-own_shader(gx.frag gx_fast_early.frag FAST EARLY)
-own_shader(gx.frag gx_fast_depth.frag FAST WRITES_DEPTH)
+foreach(most 4 8 16)
+  own_shader(gx.frag gx_fast_${most}.frag FAST MOST=${most})
+  own_shader(gx.frag gx_fast_${most}_early.frag FAST MOST=${most} EARLY)
+  own_shader(gx.frag gx_fast_${most}_depth.frag FAST MOST=${most} WRITES_DEPTH)
+endforeach()
 own_shader(gx.frag gx_fast_small.frag FAST SMALL ONE_ALPHA)
 own_shader(gx.frag gx_fast_small_early.frag FAST SMALL ONE_ALPHA EARLY)
 own_shader(gx.frag gx_fast_small_depth.frag FAST SMALL ONE_ALPHA WRITES_DEPTH)

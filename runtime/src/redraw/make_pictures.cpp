@@ -9,8 +9,10 @@
 #include "../art/picture.h"
 #include "../recomp/wii_program.h"
 #include "../runtime.h"
+#include "changed.h"
 #include "emblems.h"
 #include "enlarge.h"
+#include "heads.h"
 #include "painted.h"
 #include "pictures.h"
 #include "pixels.h"
@@ -68,8 +70,9 @@ struct Veil {
     std::vector<Color> clean, large;
 };
 
-Veil veil_of(const Drawing& d) {
-    Veil v{d, {}, {}};
+Veil veil_of(Drawing d) {
+    round_off(d);
+    Veil v{std::move(d), {}, {}};
     for (uint32_t& t : v.drawing.texels) {
         const float a = float(t >> 24);
         v.clean.push_back({a, a, a});
@@ -110,7 +113,9 @@ struct Job {
     const Emblem* emblem;
     uint64_t bytes;  // of memory, taken from Room
     std::vector<std::vector<uint32_t>> smaller;  // levels, from the disc
-    const Painting* painting = nullptr;          // made of simple shapes: nothing else is needed
+    const Painting* painting = nullptr;          // made of simple shapes
+    std::vector<uint32_t> icon;                  // made from a larger picture (heads.h)
+    bool ready() const { return painting || !icon.empty(); }  // needs neither the chip nor the network
 };
 
 // How opaque. The network makes every edge a sharp one, which is right for edges only: a soft shadow or glow is enlarged softly.
@@ -163,19 +168,42 @@ std::vector<uint8_t> opacity(Veil& v) {
     return out;
 }
 
+// Empty: the large picture isn't there, or can't be read.
+std::vector<uint32_t> icon_of(disc::Partition& disc, const Head& head) {
+    std::vector<uint8_t> file;
+    if (!disc.file(file_of(head), file)) return {};
+    const art::Bytes tpl(file);
+    art::Picture p;
+    for (uint32_t i = 0; i < art::pictures(tpl); i++)
+        if (art::picture(tpl, i, p) && p.texture == picture_of(head)) return icon(head, p);
+    return {};
+}
+
 // The picture itself, or nothing.
 std::vector<uint32_t> draw(Job& j) {
-    if (j.painting) return paint(*j.painting);
+    if (!j.icon.empty()) return j.icon;
+    if (j.painting) {
+        std::vector<uint32_t> now = paint(*j.painting);
+        if (is_mask(j.drawing))
+            for (uint32_t& t : now) t = (t >> 24) * 0x01010101u;
+        return now;
+    }
     std::vector<uint8_t> edge;
     if (j.veil) edge = opacity(*j.veil);
+    if (std::vector<uint8_t> heart = heart_outline(j.texture, j.drawing.w, j.drawing.h); !heart.empty()) edge = std::move(heart);
     if (j.mask) {
         j.large.resize(edge.size());
         for (size_t i = 0; i < edge.size(); i++) j.large[i].fill(edge[i]);
     } else correct_colors(j.large, j.clean, j.drawing);
-    if (!j.veil && !j.emblem && !draw_known(j.texture, j.drawing, j.clean, j.large, edge)) draw_shapes(j.drawing, j.clean, j.large, edge);
+    if (const Fine fine = too_fine_for_shapes(j.texture); fine == Fine::Sign || fine == Fine::Number) {
+        std::vector<uint8_t> opaque;
+        for (size_t i = 0; i < j.drawing.texels.size(); i++) opaque.push_back(j.veil ? uint8_t(j.veil->clean[i][0]) : j.drawing.texels[i] >> 24);
+        if (std::vector<uint8_t> even = part_in_two(j.drawing, opaque, j.clean, j.large, fine == Fine::Number); !even.empty()) edge = std::move(even);
+    } else if (fine == Fine::No && !j.veil && !j.emblem && !draw_known(j.texture, j.drawing, j.clean, j.large, edge)) draw_shapes(j.drawing, j.clean, j.large, edge);
     if (edge.empty()) edge = outline(j.drawing);
     if (edge.empty()) return {};
     if (j.emblem) put_on(*j.emblem, j.drawing, j.large, edge);
+    heart_glare(j.texture, j.drawing.w, j.drawing.h, j.large);
     const int w = (j.drawing.w - 2 * j.beside) * kTimes, h = (j.drawing.h - 2 * j.above) * kTimes;
     std::vector<uint32_t> now(size_t(w) * h);
     for (int y = 0; y < h; y++)
@@ -263,8 +291,9 @@ private:
 
 }  // namespace
 
-// What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays.
-static std::string all_of(const std::string& version) { return version + ", 3"; }
+// What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays. The same with
+// the rules, by which some are drawn again.
+static std::string all_of(const std::string& version) { return version + ", 3, " + std::to_string(kRules); }
 
 static std::string damaged(const std::vector<std::string>& files, const std::string& version) {
     shasum::Sha256 sum;
@@ -357,10 +386,10 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 if (!stopped()) levels = finish(j, packing);
                 if (!levels.empty() && !storage_has(path, limits.reserve)) full = true;
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
-                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()))) {
+                else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()), kRules)) {
                     pictures->give_back(j.texture);
                     fail("can't write their file");
-                } else if (!added.exchange(true)) pictures->tried(starts[0].first);
+                } else if (!j.ready() && !added.exchange(true)) pictures->tried(starts[0].first);
                 j = {};
                 room.give(bytes);
             }
@@ -400,7 +429,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 const auto [known, first] = seen.try_emplace(p.texture, p.smaller.size());
                 if (!first && known->second >= p.smaller.size()) continue;
                 known->second = p.smaller.size();
-                if (const Pictures::Entry* e = pictures->find(p.texture); e && e->smaller >= p.smaller.size()) continue;
+                if (const Pictures::Entry* e = pictures->find(p.texture); e && e->smaller >= p.smaller.size() && e->rules >= changed_by(p.texture)) continue;
                 const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
                 const Painting* const painting = painting_of(p.texture, p.w, p.h);
                 if (soft && !painting && !has_edges(p)) continue;
@@ -418,8 +447,9 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     fail("can't write their file");
                     break;
                 }
-                if (painting) {
-                    // needs neither the chip nor the network
+                if (const Head* const head = head_of(p.texture, p.w, p.h)) j.icon = icon_of(disc, *head);
+                if (j.ready()) {
+                    // there is nothing to enlarge
                 } else if (soft) {
                     j.veil = veil_of(j.drawing);
                     j.mask = is_mask(j.drawing);
@@ -427,12 +457,12 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     for (uint32_t& t : j.drawing.texels)
                         if (t >> 24) t |= 0xFFu << 24;
                 } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
-                if (!painting && !j.mask) {
+                if (!j.ready() && !j.mask) {
                     touch_up(j.texture, j.drawing);
                     j.clean = cleaned(j.drawing, lies_on_ground(j.texture));
                     j.large = enlarger->run(j.clean, j.drawing);
                 }
-                if ((!painting && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
+                if ((!j.ready() && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
                     // The chip can't do it any more, or not this one, which is then left out like one that the app died of.
                     failures.push_back(j.texture);
                     if (failures.size() < kFailures) {
@@ -445,7 +475,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     break;
                 }
                 made++;
-                if (!painting) {
+                if (!j.ready()) {
                     failures.clear();
                     if (++by_chip == kSteady) pictures->tried(starts[1].first);
                 }

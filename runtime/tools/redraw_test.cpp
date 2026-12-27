@@ -9,7 +9,10 @@
 #include <random>
 
 #include "../src/art/picture.h"
+#include "../src/redraw/buttons.h"
+#include "../src/redraw/changed.h"
 #include "../src/redraw/enlarge.h"
+#include "../src/redraw/heads.h"
 #include "../src/redraw/make_pictures.h"
 #include "../src/redraw/painted.h"
 #include "../src/redraw/pictures.h"
@@ -137,6 +140,27 @@ void list(const std::string& path) {
     std::filesystem::remove(old);
     check(same(1), "the list of another file is left aside");
     Pictures::remove(path);
+}
+
+// by which rules a picture was drawn, from the file and from its list; the later drawing counts
+void rules(const std::string& path) {
+    const std::vector<uint8_t> levels(packed_bytes(4 * kTimes, 4 * kTimes, kLevels), 7), later(levels.size(), 9);
+    auto right = [&] {
+        const auto p = Pictures::open(path);
+        const Pictures::Entry *one = p->find(1), *two = p->find(2);
+        return p->count() == 2 && one && two && one->rules == 0 && two->rules == 3 && two->h == 4 && p->read(*one) == levels && p->read(*two) == later;
+    };
+    Pictures::remove(path);
+    {
+        const auto p = Pictures::make(path, Packing::BC7);
+        p->add(1, 4, 4, levels), p->add(2, 4, 4, levels), p->add(2, 4, 4, later, 0, 3);
+    }
+    check(std::filesystem::exists(path + ".list") && right(), "the list knows the rules");
+    std::filesystem::remove(path + ".list");
+    check(right(), "and so does the file");
+    Pictures::remove(path);
+    const Changed& c = kChanged[std::size(kChanged) / 2];
+    check(kRules && c.rules && changed_by(c.texture) == c.rules && !changed_by(c.texture + 1), "a picture that changed is found");
 }
 
 // a disc with files of two pictures each; `readable`: so many of them can be read
@@ -396,8 +420,95 @@ void shapes() {
             check((at(100, 20) >> 8 & 255) < 120 && (at(100, 200) >> 8 & 255) > 220, "with its run of colours");
         }
     }
+    {
+        // an icon from a larger picture, here a green disc: with a rim of its own colour
+        const Head* const head = head_of(0xEEA6463EEF60D231, 40, 40);
+        check(head && !head_of(0xEEA6463EEF60D231, 40, 48) && !head_of(1, 40, 40), "an icon with a head is known by its name and size");
+        art::Picture from;
+        from.w = 168, from.h = 156;
+        for (int y = 0; y < from.h; y++)
+            for (int x = 0; x < from.w; x++) from.pixels.push_back(std::hypot(x - 84, y - 78) < 60 ? 0xFF00FF00 : 0);
+        if (head) {
+            const std::vector<uint32_t> made = icon(*head, from);
+            auto at = [&](int x) { return made[size_t(78) * 40 * kTimes + x]; };
+            check(made.size() == size_t(160 * 160) && at(85) == 0xFF00FF00 && at(85 + 39) == 0xFF00FF00, "the head is in its place");
+            check(at(85 + 45) == 0xFF102131 && at(85 - 45) == 0xFF102131 && !(at(85 + 52) >> 24), "the rim is around it");
+            from.w = 156, from.h = 168;
+            check(icon(*head, from).empty(), "another picture is refused");
+        }
+    }
     check(shapes(16, 16, 0x2080FF, [](int, int y) { return y % 4 == 0; }).second == 64, "stripes of one texel stay whole");
     check(shapes(32, 32, 0x2080FF, [](int x, int y) { return x % 8 && y % 8; }).second == 28 * 28, "tiles stay boxes");
+}
+
+// what a picture's form is told from
+void drawn_rules() {
+    auto cut_disc = [](double far, int in) {  // a soft disc whose first line is cut away
+        Drawing d{64, 64, std::vector<uint32_t>(64 * 64)};
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++) {
+                const double a = std::clamp(far - std::hypot(x - 31.5, y + in - 31.5) + 0.5, 0.0, 1.0);
+                d.texels[size_t(y) * 64 + x] = uint32_t(255 * a) << 24;
+            }
+        return d;
+    };
+    Drawing disc = cut_disc(28, 4);
+    const Drawing before = disc;
+    round_off(disc);
+    const auto top = [&](int i) { return int(disc.texels[size_t(i)] >> 24); };
+    check(top(31) > top(27) && top(27) > top(24) && std::abs(top(31) - top(32)) < 3, "a cut disc has its bow");
+    int changed = 0;
+    for (size_t i = 64; i < disc.texels.size(); i++) changed += disc.texels[i] != before.texels[i];
+    check(!changed, "only its first line is drawn");
+
+    Drawing soft = cut_disc(27.6, 4);
+    const Drawing right = soft;
+    round_off(soft);
+    check(soft.texels == right.texels, "a disc whose first line is still soft stays as it is");
+
+    Drawing sky{64, 64, std::vector<uint32_t>(64 * 64, 0xFF804020)};
+    for (const int x : {30, 34}) sky.texels[size_t(x)] = 0;  // the points of a star that is cut out of it
+    const Drawing whole = sky;
+    round_off(sky);
+    check(sky.texels == whole.texels, "a short piece between two holes does not bend a whole edge");
+
+    // boxes whose blocks have a mixture of the colours around it
+    auto boxes = [](const std::function<uint32_t(int, int)>& color, int x, int y) {
+        Drawing d{32, 32, std::vector<uint32_t>(32 * 32)};
+        for (int i = 0; i < 32 * 32; i++) d.texels[size_t(i)] = 0xFF000000 | color(i % 32, i / 32);
+        std::vector<Color> clean;
+        for (const uint32_t t : d.texels) clean.push_back({float(t & 255), float(t >> 8 & 255), float(t >> 16 & 255)});
+        std::vector<Color> large(clean.size() * kTimes * kTimes);
+        std::vector<uint8_t> edge;
+        if (!draw_shapes(d, clean, large, edge)) return Color{-1, -1, -1};
+        return large[size_t(y * kTimes + 1) * 32 * kTimes + size_t(x) * kTimes + 1];
+    };
+    constexpr uint32_t kGround = 0x5040D0, kLine = 0x9070F0, kBand = 0x502AAE, kSpot = 0x7058E0;
+    // two lines run up to a band, the spot lies between them beside it
+    const auto tartan = [](int x, int y) -> uint32_t { return x >= 16 ? kBand : (y >= 9 && y < 12) || (y >= 14 && y < 17) ? kLine : x == 15 && (y == 12 || y == 13) ? kSpot : kGround; };
+    const Color between = boxes(tartan, 15, 12);
+    check(difference(between, {0xD0, 0x40, 0x50}) < 3, "a spot between two lines becomes ground, not a bar");
+    // a line of a shade along a whole box
+    const auto shade = [](int x, int y) -> uint32_t { return x < 4 || x >= 28 || y < 7 || y >= 24 ? 0 : y == 7 ? 0x1E009F : 0x3000FF; };
+    const Color line = boxes(shade, 16, 7);
+    check(line[0] < 0 || (line[0] > 140 && line[0] < 215), "a line of a shade stays");
+}
+
+void button_pictures() {
+    using namespace redraw::buttons;
+    constexpr uint64_t kA = 0x42BCA1C8AB4B3DFB;  // 48 x 48
+    check(known(kA, 48, 48) && !known(kA, 48, 40) && !known(1, 48, 48), "the game's pictures of buttons are known by name and size");
+    check(picture(kA).empty(), "without a controller the game shows its own");
+    use({"A", "B", "X"});
+    const uint32_t before = version();
+    use({"A", "B", "X"});
+    const std::vector<uint32_t> x = picture(kA);
+    check(version() == before && x.size() == 192 * 192 + 96 * 96 + 48 * 48, "a button has all its sizes");
+    use({"A", "B", "Y"});
+    check(version() != before && picture(kA) != x, "another letter is another picture");
+    use({"A", "B", "Select"});
+    check(picture(kA).empty(), "a word does not fit on a button");
+    for (const char* mark : {"\u2715", "\u25CB", "\u25A1", "\u25B3", "L1", "R2", "LB", "RT", "ZL"}) use({"A", "B", mark}), check(!picture(kA).empty(), mark);
 }
 
 int main(int n, char** v) {
@@ -406,10 +517,13 @@ int main(int n, char** v) {
     check(Enlarger::chip().empty() == (n > 2), n > 2 ? "there is no graphics chip" : "there is a graphics chip to try");
     const std::string path = std::string(v[1]) + "/pictures";
     shapes();
+    drawn_rules();
+    button_pictures();
     half_files(path);
     outdated(path);
     notes(path);
     list(path);
+    rules(path);
     work(path);
     faults(path);
     for (const auto& [size, count] : {std::pair{64, 30}, {160, 38}, {160, 700}, {600, 700}, {600, 20000}}) specks(size, count);

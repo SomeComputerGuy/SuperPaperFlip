@@ -544,7 +544,7 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     const uint32_t object = uint32_t(frame_.objects.size());
     if (joined_) {
         const DrawCall& c = frame_.draws.back();
-        joined_ = c.pipeline == pipeline_number_ && c.textures == textures && c.view == view && c.state == state && c.vertices_in_frame == !d.list && c.object_count < 0x10000;
+        joined_ = c.pipeline == pipeline_number_ && c.textures == textures && c.view == view && c.state == state && c.vertices_in_frame == !d.list && c.object_count < objects_in_one_;
     }
     if (!joined_) frame_.draws.push_back({uint32_t(frame_.indices.size()), 0, object, 0, pipeline_number_, textures, view, state, !d.list});
     joined_ = true;

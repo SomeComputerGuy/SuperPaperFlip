@@ -59,8 +59,8 @@ void pack(const std::vector<uint32_t>& texels, int w, int h, Packing packing, st
     auto at = [&](int x, int y) -> const uint32_t& { return texels[size_t(std::clamp(y, 0, h - 1)) * w + std::clamp(x, 0, w - 1)]; };
     for (int y = 0; y < h; y += 4)
         for (int x = 0; x < w; x += 4, to += 16) {
-            bool drawn = false;
-            for (int i = 0; i < 36 && !drawn; i++) drawn = at(x - 1 + i % 6, y - 1 + i / 6) >> 24;
+            bool drawn = false;  // also on the other side, which is next to it where the picture repeats
+            for (int i = 0; i < 36 && !drawn; i++) drawn = texels[size_t((y - 1 + i / 6 + h) % h) * w + (x - 1 + i % 6 + w) % w] >> 24;
             if (!drawn) continue;
             basist::color_rgba block[16];
             for (int i = 0; i < 16; i++) std::memcpy(&block[i], &at(x + i % 4, y + i / 4), 4);

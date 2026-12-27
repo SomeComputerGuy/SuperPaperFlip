@@ -158,7 +158,6 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 
 - **Frame rate:** up to 120 fps, at up to 4K if your device can keep up
 - **Two screens:** a map and the HUD on the lower one
-- **Button pictures:** the game shows the buttons of your controller
 - **Saves:** save states, picking up right where you left off, backups, and saves from a Wii or Dolphin
 - **Mods:** HD textures, and your own mods
 - **Rumble**
@@ -176,27 +175,24 @@ This is the current button layout. It is new, has not been tried with a real con
 | --- | --- | --- |
 | Left stick or D-pad | D-pad | Move |
 | A | 2 | Jump, "yes" |
-| B or Y | 1 | Use your Pixl, "no" |
-| X | 1 and 2 together | Quick menu |
-| R | A | Flip between 2D and 3D |
+| B | 1 | Use your Pixl, "no" |
+| X or R | A | Flip between 2D and 3D |
+| Y | 1 and 2 together | Quick menu |
 | ZL or ZR | Shake | Shake |
-| L | | Pointer on or off |
-| Right stick | Point | Move the pointer |
+| L | Point | Only without a right stick: pointer on or off, the D-pad moves it |
+| Right stick | Point | Move the pointer; it stays for 2 seconds |
 | + | + | The game's menu |
-| − | − | Show the controls |
-
-On Android, **+** opens the options and **−** is the game's **+**. "Easy buttons" in the options turns that off; then holding **+** opens them. Every button can be changed there.
+| − | − | Android: the settings, where every button can be changed. Computers: the game's page of controls |
 
 **Xbox and PlayStation:** the buttons follow their place on the controller, whatever is printed on them.
 
 | Wii Remote | Xbox | PlayStation |
 | --- | --- | --- |
 | 2 | B | Circle |
-| 1 | A or X | Cross or Square |
-| 1 and 2 together | Y | Triangle |
-| A | RB | R1 |
+| 1 | A | Cross |
+| 1 and 2 together | X | Square |
+| A | Y or RB | Triangle or R1 |
 | Shake | LT or RT | L2 or R2 |
-| Pointer on or off | LB | L1 |
 | + and − | Start and Select | Start and Select |
 
 </details>
@@ -213,6 +209,7 @@ On Android, **+** opens the options and **−** is the game's **+**. "Easy butto
 | F or I | A |
 | U | B |
 | R | Shake |
+| Q | Pointer on or off, the D-pad keys move it |
 | Enter | + (the game's menu) |
 | Backspace | − (shows the controls) |
 | F11 or Alt+Enter | Full screen |

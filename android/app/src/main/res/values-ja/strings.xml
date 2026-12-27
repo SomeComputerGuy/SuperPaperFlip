@@ -112,25 +112,24 @@
     <string name="opt_buttons_reset">標準に戻す</string>
     <string name="cs_buttons_for">対象：%1$s</string>
     <string-array name="pad_functions">
-        <item>ジャンプ・決定（2）</item>
-        <item>フェアリン・キャンセル（1）</item>
+        <item>ジャンプ・けってい</item>
+        <item>フェアリンを使う・キャンセル</item>
         <item></item>
-        <item>クイックメニュー（1+2）</item>
-        <item>2Dと3Dの切りかえ（A）</item>
+        <item>べんりメニュー</item>
+        <item>次元ワザ</item>
         <item>Wiiリモコンを振る</item>
         <item></item>
-        <item>ポインターのオン／オフ</item>
-        <item>－ボタン</item>
-        <item>＋ボタン</item>
+        <item>アンナを使う</item>
+        <item>設定</item>
+        <item>メニュー</item>
         <item></item>
         <item>十字ボタン上</item>
         <item>十字ボタン下</item>
         <item>十字ボタン左</item>
         <item>十字ボタン右</item>
     </string-array>
+    <string name="pad_right_stick">右スティック</string>
     <string name="pad_second">%1$s（2つ目のボタン）</string>
-    <string name="opt_easy_buttons">かんたんボタン</string>
-    <string name="opt_easy_buttons_hint">%1$sで設定を開き、%2$sがゲームの＋ボタンになります。オフのときは%1$sが＋、%2$sが－になり、%1$sの長押しで設定を開きます。</string>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_onscreen">タッチボタン</string>
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーで設定を開きます。</string>

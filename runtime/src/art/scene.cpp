@@ -21,9 +21,12 @@ constexpr float kLate = 0.4f;  // what was not ready with the page fades in
 // of the height, as on the game's title: a row of hills is 290 of 480 high and 344 wide, one of clouds 160 and 860
 constexpr float kHillsTall = 290 / 480.0f, kHillsWide = 344 / 480.0f, kCloudsTall = 160 / 480.0f, kCloudsWide = 860 / 480.0f;
 
-constexpr float kPass = 6, kAcross = 4.2f, kFlyLow = 0.3f, kFlyHigh = 0.65f, kSlope = 0.12f, kFlyBob = 10, kFlyer = 1.15f;
+constexpr float kFirstPass = 3, kPass = 20, kAcross = 4.2f, kFlyLow = 0.3f, kFlyHigh = 0.65f, kSlope = 0.12f, kFlyBob = 10, kFlyer = 1.15f;
+// He comes in one of three ways, in turn: his cape is closed and he opens it on his way; it is open all the way; he comes with
+// it closed, stops, points into the page with his sceptre, opens the cape and flies on. The times are seconds of his flight.
+constexpr float kOpensAt = 1.1f, kStopsAt = 1.4f, kBrakes = 0.5f, kStays = 1.7f, kPointsAt = kStopsAt + kBrakes / 2, kLowersAt = kPointsAt + kStays - 0.2f, kOpensLate = kLowersAt + 0.35f, kOpening = 0.35f;
 
-// the little hearts that Count Bleck loses on his way: one after each kShed seconds, each there for kFloat
+// the little hearts that Count Bleck loses on his way: one after each kShed seconds while his cape is open, each there for kFloat
 constexpr float kShed = 0.11f, kFloat = 5, kLittle = 30, kLittleMore = 22, kThrown = 55, kSink = 42, kSway = 16;
 
 constexpr float kHeart = 120, kHeartShare = 0.34f, kHeartSpeed = 65, kHeartsApart = 1.5f, kEdge = 6, kClear = 16, kLogoGap = 25, kStep = 4, kRock = 8;
@@ -414,42 +417,56 @@ void Scene::peek() {
 }
 
 // Count Bleck crosses the page, as Kamek does in Paint Splash: each time at another height, from the other side. On the pages
-// he has all of it above the row, behind the box as well; on the second screen Kamek's part between the rows.
+// he has all of it above the row, in front of everything (front()); on the second screen Kamek's part between the rows.
 void Scene::flight() {
     const auto who = studio_->flyer();
     if (!who || sky_tall_ <= 0) return;
-    const float tall = kFlyer * kFigureTall * k_, wide = tall * who->wide / who->tall;
-    const int last = (int)(now_ / kPass);
-    const auto place = [&](int n, float t) {
+    const int n = (int)std::floor((now_ - kFirstPass) / kPass);
+    if (n < 0) return;
+    const float tall = kFlyer * kFigureTall * k_, wide = tall * who->wide / who->tall, into = now_ - kFirstPass - (float)n * kPass;
+    const bool stops = n % 3 == 2, open = n % 3 == 1, to_left = n % 2;
+    const float opens = open ? 0 : stops ? kOpensLate : kOpensAt, across = kAcross + (stops ? kStays + kBrakes : 0);
+    const auto flown = [&](float t) {  // of his way, as seconds without the stop
+        if (!stops || t < kStopsAt - kBrakes / 2) return t;
+        const float into_it = t - (kStopsAt - kBrakes / 2), on = into_it - kBrakes - kStays;
+        if (on > kBrakes) return t - kStays - kBrakes;
+        const float braked = std::min(into_it, kBrakes), sped = std::max(on, 0.0f);
+        return kStopsAt - kBrakes / 2 + braked - braked * braked / (2 * kBrakes) + sped * sped / (2 * kBrakes);
+    };
+    const auto place = [&](float t) {
         const auto some = [&](float by) { return std::fmod((float)(n % 1000) * by + 0.5f, 1.0f); };
         const float slope = kSlope * (2 * some(0.7548777f) - 1), edge = tall / 2 + std::abs(slope) * w_ / 2 + kFlyBob * k_;
         const float from = alone_ ? kFlyLow * sky_tall_ : std::min(edge, sky_tall_ / 2), to = alone_ ? kFlyHigh * sky_tall_ : sky_tall_ - from;
         const float height = sky_top_ + from + (to - from) * some(0.618034f);
-        const float x = (n % 2 ? -1.0f : 1.0f) * (w_ + wide) * (t / kAcross - 0.5f);
+        const float x = (to_left ? -1.0f : 1.0f) * (w_ + wide) * (flown(t) / kAcross - 0.5f);
         return std::pair{w_ / 2 + x, height + slope * x + kFlyBob * k_ * std::sin(t * 2 * kPi / 1.2f)};
     };
     const Picture& hearts = backdrop_->hearts;
     if (!alone_ && hearts.w) {
         add(hearts);
-        for (int n = std::max(0, last - 1); n <= last; n++) {
-            const float into = now_ - (float)n * kPass;
-            for (int i = std::max(0, (int)std::ceil((into - kFloat) / kShed)); (float)i * kShed < std::min(into, kAcross); i++) {
-                const auto any = [&](float by) { return std::fmod((float)(n % 100 * 41 + i) * by, 1.0f); };
-                const float age = into - (float)i * kShed, flung = 1 - std::exp(-2.5f * age), turn = 2 * kPi * any(0.7548777f);
-                const auto [from_x, from_y] = place(n, (float)i * kShed);
-                const float x = from_x + k_ * (kThrown * std::cos(turn) * flung + kSway * flung * std::sin(age * (1.6f + any(0.4142136f)) + turn));
-                const float y = from_y + tall * 0.2f + k_ * (kThrown * std::sin(turn) * flung + kSink * age);
-                const float grown = std::min(1.0f, age / 0.25f), size = k_ * (kLittle + kLittleMore * any(0.5698403f)) * grown * (2 - grown);
-                const auto alpha = (uint32_t)std::lround(255 * std::clamp((kFloat - age) / 1.5f, 0.0f, 1.0f));
-                const float side = (float)hearts.h;
-                quad({(float)(i % kPureHearts) * side, 0, side, side}, x, y, size, size, 16 * std::sin(age * 2.1f + turn), alpha << 24 | 0xFFFFFF);
-            }
+        const float opened = opens + (open ? 0 : kOpening), shed = into - opened;
+        for (int i = std::max(0, (int)std::ceil((shed - kFloat) / kShed)); (float)i * kShed < std::min(shed, across - opened); i++) {
+            const auto any = [&](float by) { return std::fmod((float)(n % 100 * 41 + i) * by, 1.0f); };
+            const float age = shed - (float)i * kShed, flung = 1 - std::exp(-2.5f * age), turn = 2 * kPi * any(0.7548777f);
+            const auto [from_x, from_y] = place(opened + (float)i * kShed);
+            const float x = from_x + k_ * (kThrown * std::cos(turn) * flung + kSway * flung * std::sin(age * (1.6f + any(0.4142136f)) + turn));
+            const float y = from_y + tall * 0.2f + k_ * (kThrown * std::sin(turn) * flung + kSink * age);
+            const float grown = std::min(1.0f, age / 0.25f), size = k_ * (kLittle + kLittleMore * any(0.5698403f)) * grown * (2 - grown);
+            const auto alpha = (uint32_t)std::lround(255 * std::clamp((kFloat - age) / 1.5f, 0.0f, 1.0f));
+            const float side = (float)hearts.h;
+            quad({(float)(i % kPureHearts) * side, 0, side, side}, x, y, size, size, 16 * std::sin(age * 2.1f + turn), alpha << 24 | 0xFFFFFF);
         }
     }
-    const float into = now_ - (float)last * kPass;
-    if (into >= kAcross) return;
-    const auto [x, y] = place(last, into);
-    figure(*who, into * kFps, who->walk, x, y, wide);
+    if (into >= across) return;
+    const auto [x, y] = place(into);
+    const auto shown = [&](const Clip& clip, float since) { figure(*who, (into - since) * kFps, clip, x, y, wide, 0, !to_left); };
+    const auto lasts = [&](Flying which) { return who->poses[which].frames / kFps; };
+    if (into >= opens + (open ? 0 : lasts(kOpens))) shown(who->walk, 0);
+    else if (into >= opens) shown(who->poses[kOpens], opens);
+    else if (stops && into >= kLowersAt && into < kLowersAt + lasts(kLowers)) shown(who->poses[kLowers], kLowersAt);
+    else if (stops && into >= kPointsAt + lasts(kPoints) && into < kLowersAt) shown(who->poses[kPointing], kPointsAt + lasts(kPoints));
+    else if (stops && into >= kPointsAt && into < kLowersAt) shown(who->poses[kPoints], kPointsAt);
+    else shown(who->poses[kClosed], 0);
 }
 
 void Scene::row(Row& r) {
@@ -479,7 +496,9 @@ void Scene::row(Row& r) {
     for (const Walking& f : r.figures) {
         const float wide = f.who->wide * r.scale, tall = f.who->tall * r.scale, x = (come - f.start) * r.scale;
         if (x + wide / 2 <= 0) continue;
-        figure(*f.who, stopped ? (now_ - stop_at(n, r.shift)) * kFps : (walk + f.start) * kFps, stopped ? f.who->pose : f.who->walk, r.to_left ? w_ - x : x, r.feet + f.who->low * r.scale - tall / 2, wide, 0, !r.to_left);
+        const std::vector<Clip>& poses = f.who->poses;
+        const Clip& pose = !stopped || poses.empty() ? f.who->pose : poses[(size_t)n % poses.size()];
+        figure(*f.who, stopped ? (now_ - stop_at(n, r.shift)) * kFps : (walk + f.start) * kFps, stopped ? pose : f.who->walk, r.to_left ? w_ - x : x, r.feet + f.who->low * r.scale - tall / 2, wide, 0, !r.to_left);
     }
 }
 
@@ -520,10 +539,16 @@ void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& c
         const float wide = logo_wide_ * (1 + 0.01f * std::sin(now_ * 2 * kPi / 11));
         out.push_back({&b.logo, w_ / 2, logo_middle_ + kBob * k_ * std::sin(now_ * 2 * kPi / 7), wide, wide * (float)b.logo.h / (float)b.logo.w});
     }
-    if (!alone_) flight();
     row(above_);
     row(below_);
     if (alone_) flight();
+}
+
+void Scene::front(std::vector<Sprite>& out, std::vector<Corner>& corners) {
+    out.clear();
+    corners.clear();
+    out_ = &out, corners_ = &corners;
+    if (ready() && w_ > 0 && h_ > 0 && !alone_ && !menu_) flight();
 }
 
 }  // namespace art

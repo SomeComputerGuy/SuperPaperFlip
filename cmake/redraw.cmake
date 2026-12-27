@@ -27,6 +27,9 @@ foreach(off ARM82 ARM82DOT ARM82FP16FML ARM84BF16 ARM84I8MM ARM86SVE ARM86SVE2 A
             AVXNECONVERT AVXVNNI AVXVNNIINT16 AVXVNNIINT8 F16C FMA FMA4 XOP)
   set(NCNN_${off} OFF CACHE BOOL "" FORCE)
 endforeach()
+if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+  set(NCNN_GNU_INLINE_ASM OFF CACHE BOOL "" FORCE)  # clang can't write Windows' unwind information for it
+endif()
 FetchContent_MakeAvailable(potrace stb_truetype basisu realesrgan)
 FetchContent_GetProperties(ncnn)
 if(NOT ncnn_POPULATED)
@@ -41,7 +44,11 @@ foreach(layer ${layers})
     set(WITH_LAYER_${option} OFF CACHE BOOL "" FORCE)
   endif()
 endforeach()
-add_subdirectory(${ncnn_SOURCE_DIR} ${ncnn_BINARY_DIR} EXCLUDE_FROM_ALL)
+function(add_ncnn)
+  string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" CMAKE_SYSTEM_PROCESSOR)  # ncnn doesn't know Windows' ARM64 as arm64
+  add_subdirectory(${ncnn_SOURCE_DIR} ${ncnn_BINARY_DIR} EXCLUDE_FROM_ALL)
+endfunction()
+add_ncnn()
 target_compile_options(ncnn PRIVATE -w)
 # where an installed glslang has this file
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/glslang_installed/glslang/SPIRV/GlslangToSpv.h CONTENT "#include <SPIRV/GlslangToSpv.h>\n")
@@ -78,7 +85,8 @@ target_link_libraries(redraw_parts PRIVATE ncnn)
 file(GLOB REDRAW_SOURCES CONFIGURE_DEPENDS runtime/src/redraw/*.cpp)
 list(FILTER REDRAW_SOURCES EXCLUDE REGEX "/enlarge\\.cpp$")
 
-set(REDRAWN_SOURCES runtime/src/redraw/pictures.cpp runtime/src/redraw/packed.cpp)  # only to read them
+# only to read them, and what is painted while the game runs
+set(REDRAWN_SOURCES runtime/src/redraw/pictures.cpp runtime/src/redraw/packed.cpp runtime/src/redraw/buttons.cpp runtime/src/redraw/painted.cpp)
 function(redraws target)
   target_sources(${target} PRIVATE ${REDRAW_SOURCES})
   target_include_directories(${target} PRIVATE ${stb_truetype_SOURCE_DIR})

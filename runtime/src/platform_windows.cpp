@@ -242,6 +242,61 @@ void __wrap__ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE
     else if (e) throw std::filesystem::filesystem_error("rename", from, to, e);
 }
 
+// The name goes at once, though somebody may still read the file, as on the other systems. Windows' own way keeps both, and the
+// folder with them, until the last one has closed it.
+static DWORD remove_once(const std::filesystem::path& path) {
+    const HANDLE h = CreateFileW(path.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return GetLastError();
+    DWORD flags = 1 | 2 | 0x10;  // delete, with POSIX' meaning, also what is read-only
+    const bool done = SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)21, &flags, sizeof flags);
+    DWORD e = done ? 0 : GetLastError();
+    CloseHandle(h);
+    if (e == ERROR_INVALID_PARAMETER || e == ERROR_INVALID_FUNCTION || e == ERROR_NOT_SUPPORTED) {  // not every file system can do that
+        const DWORD kind = GetFileAttributesW(path.c_str());
+        e = (kind != INVALID_FILE_ATTRIBUTES && kind & FILE_ATTRIBUTE_DIRECTORY ? RemoveDirectoryW(path.c_str()) : DeleteFileW(path.c_str())) ? 0 : GetLastError();
+    }
+    return e;
+}
+
+static bool remove_one(const std::filesystem::path& path, std::error_code& error) {
+    const DWORD e = until_free(false, [&] { return remove_once(path); });
+    error.clear();
+    if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) return false;
+    if (e) error = std::error_code(e == ERROR_DIR_NOT_EMPTY ? ENOTEMPTY : error_number(e), std::generic_category());
+    return !e;
+}
+
+static uintmax_t remove_with_contents(const std::filesystem::path& path, std::error_code& error) {
+    namespace fs = std::filesystem;
+    uintmax_t count = 0;
+    if (fs::symlink_status(path, error).type() == fs::file_type::directory) {
+        std::vector<fs::path> inside;
+        for (fs::directory_iterator it(path, error), end; !error && it != end; it.increment(error)) inside.push_back(it->path());
+        if (error) return count;
+        for (const fs::path& p : inside) {
+            count += remove_with_contents(p, error);
+            if (error) return count;
+        }
+    }
+    return count + remove_one(path, error);
+}
+
+bool __wrap__ZNSt3__14__fs10filesystem8__removeERKNS1_4pathEPNS_10error_codeE(const std::filesystem::path& path, std::error_code* error) {
+    std::error_code e;
+    const bool removed = remove_one(path, e);
+    if (error) *error = e;
+    else if (e) throw std::filesystem::filesystem_error("remove", path, e);
+    return removed;
+}
+
+uintmax_t __wrap__ZNSt3__14__fs10filesystem12__remove_allERKNS1_4pathEPNS_10error_codeE(const std::filesystem::path& path, std::error_code* error) {
+    std::error_code e;
+    const uintmax_t removed = remove_with_contents(path, e);
+    if (error) *error = e;
+    else if (e) throw std::filesystem::filesystem_error("remove_all", path, e);
+    return e ? uintmax_t(-1) : removed;
+}
+
 int __real__ZNSt3__126__libcpp_condvar_timedwaitEPPvS1_P8timespec(void** condition, void** mutex, timespec* until);
 
 int __wrap__ZNSt3__126__libcpp_condvar_timedwaitEPPvS1_P8timespec(void** condition, void** mutex, timespec* until) {

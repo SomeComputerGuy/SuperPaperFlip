@@ -112,25 +112,24 @@
     <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
     <string name="cs_buttons_for">Für: %1$s</string>
     <string-array name="pad_functions">
-        <item>Springen, bestätigen (2)</item>
-        <item>Pixl, abbrechen (1)</item>
+        <item>Springen / Bestätigen</item>
+        <item>Pixl einsetzen / Zurück</item>
         <item></item>
-        <item>Schnellmenü (1+2)</item>
-        <item>Zwischen 2D und 3D wechseln (A)</item>
+        <item>Schnellmenü</item>
+        <item>Drehen</item>
         <item>Fernbedienung schütteln</item>
         <item></item>
-        <item>Zeiger an oder aus</item>
-        <item>Taste –</item>
-        <item>Taste +</item>
+        <item>Tippi um Hilfe bitten</item>
+        <item>Einstellungen</item>
+        <item>Menü</item>
         <item></item>
         <item>Steuerkreuz oben</item>
         <item>Steuerkreuz unten</item>
         <item>Steuerkreuz links</item>
         <item>Steuerkreuz rechts</item>
     </string-array>
+    <string name="pad_right_stick">Rechter Stick</string>
     <string name="pad_second">%1$s, zweite Taste</string>
-    <string name="opt_easy_buttons">Einfache Tasten</string>
-    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen und %2$s ist die Taste + des Spiels. Aus: %1$s ist +, %2$s ist –, und langer Druck auf %1$s öffnet die Einstellungen.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste.</string>

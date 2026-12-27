@@ -71,9 +71,18 @@ void cache_dropped(Cpu* c) {
     if (g_cache_dropped) g_cache_dropped(c->r[3], c->r[4]);
 }
 
+// memcpy (to, from, size); the ranges may overlap. The game copies a picture that the graphics chip has made without
+// DCInvalidateRange: the doors of Flipside Tower while they open. A Wii has it in memory by then.
+void copy_memory(Cpu* c) {
+    const uint32_t to = c->r[3], from = c->r[4], size = c->r[5];
+    if (!size) return;
+    if (g_cache_dropped) g_cache_dropped(from, size);
+    std::memmove(ppc_ptr(to), ppc_ptr(from), size);
+}
+
 const struct { const char* name; PpcFunc run; } kNatives[] = {
     {"SelectThread", select_thread}, {"OSLoadContext", load_context}, {"OSLink", link_module},
-    {"DCFlushRange", cache_written}, {"DCFlushRangeNoSync", cache_written}, {"DCInvalidateRange", cache_dropped},
+    {"DCFlushRange", cache_written}, {"DCFlushRangeNoSync", cache_written}, {"DCInvalidateRange", cache_dropped}, {"memcpy", copy_memory},
     {"RealMode", does_nothing},  // sets up the address translation
     {"OSPanic", panic}, {"__assert2", panic}, {"OSFatal", fatal_message}};
 
@@ -111,7 +120,7 @@ bool find_addresses(const Map& map, Addresses& a, std::string& err) {
         if (it == map.end()) return err = std::string("the program's map has no ") + w.name, false;
         *w.to = it->second;
     }
-    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode", "DCFlushRange", "DCInvalidateRange"})
+    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode", "DCFlushRange", "DCInvalidateRange", "memcpy"})
         if (!map.count(name)) return err = std::string("the program's map has no ") + name, false;
     return true;
 }

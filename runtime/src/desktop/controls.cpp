@@ -7,6 +7,7 @@
 
 #include "../input/layout.h"
 #include "../live.h"
+#include "../redraw/buttons.h"
 #include "../runtime.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
@@ -23,9 +24,44 @@ constexpr struct { SDL_GamepadButton sdl; input::PadButton button; } kButtons[] 
     {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, input::kShoulderLeft}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, input::kShoulderRight}, {SDL_GAMEPAD_BUTTON_START, input::kStart}, {SDL_GAMEPAD_BUTTON_BACK, input::kSelect}};
 
 std::vector<SDL_Gamepad*> g_pads;
+SDL_JoystickID g_used = 0;     // the controller used last
 SDL_JoystickID g_sensing = 0;  // the controller whose sensors are the Remote's
 float g_felt[3] = {0, 1, 0};
 Uint64 g_sensed = 0;           // nanoseconds
+
+const char* mark_of(SDL_Gamepad* p, SDL_GamepadButton b) {
+    switch (SDL_GetGamepadButtonLabel(p, b)) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A: return "A";
+    case SDL_GAMEPAD_BUTTON_LABEL_B: return "B";
+    case SDL_GAMEPAD_BUTTON_LABEL_X: return "X";
+    case SDL_GAMEPAD_BUTTON_LABEL_Y: return "Y";
+    case SDL_GAMEPAD_BUTTON_LABEL_CROSS: return "\u2715";
+    case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: return "\u25CB";
+    case SDL_GAMEPAD_BUTTON_LABEL_SQUARE: return "\u25A1";
+    case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE: return "\u25B3";
+    default: return "";
+    }
+}
+
+// The game's texts show the buttons of the controller used last. The keyboard, and a controller whose letters are not known: its own.
+void use(SDL_JoystickID id) {
+    if (id == g_used) return;
+    g_used = id;
+    SDL_Gamepad* p = id ? SDL_GetGamepadFromID(id) : nullptr;
+    using redraw::buttons::Brand;
+    Brand brand = Brand::Plain;
+    switch (p ? SDL_GetGamepadType(p) : SDL_GAMEPAD_TYPE_UNKNOWN) {
+    case SDL_GAMEPAD_TYPE_UNKNOWN:
+    case SDL_GAMEPAD_TYPE_STANDARD: return redraw::buttons::use({});
+    case SDL_GAMEPAD_TYPE_XBOX360:
+    case SDL_GAMEPAD_TYPE_XBOXONE: brand = Brand::Xbox; break;
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5: brand = Brand::PlayStation; break;
+    default: break;
+    }
+    redraw::buttons::use({mark_of(p, SDL_GAMEPAD_BUTTON_EAST), mark_of(p, SDL_GAMEPAD_BUTTON_SOUTH), mark_of(p, SDL_GAMEPAD_BUTTON_NORTH), brand});
+}
 
 void add(SDL_JoystickID id) {
     if (std::any_of(g_pads.begin(), g_pads.end(), [&](SDL_Gamepad* p) { return SDL_GetGamepadID(p) == id; })) return;
@@ -35,6 +71,7 @@ void add(SDL_JoystickID id) {
     for (SDL_SensorType s : {SDL_SENSOR_GYRO, SDL_SENSOR_ACCEL})
         if (SDL_GamepadHasSensor(p, s)) SDL_SetGamepadSensorEnabled(p, s, true);
     LOG("[input] controller: %s", SDL_GetGamepadName(p));
+    use(id);
 }
 
 // Of all controllers together: a button counts if it is down on one of them, a stick as far as it is pushed most.
@@ -45,7 +82,11 @@ void send_pads() {
         if (std::abs(v) > std::abs(to)) to = v;
     };
     for (SDL_Gamepad* p : g_pads) {
-        for (const auto& b : kButtons) if (SDL_GetGamepadButton(p, b.sdl)) pad.buttons |= b.button;
+        const bool one_stick = !SDL_GamepadHasAxis(p, SDL_GAMEPAD_AXIS_RIGHTX);
+        for (const auto& b : kButtons) {
+            if (!SDL_GetGamepadButton(p, b.sdl) || (b.button == input::kShoulderLeft && !one_stick)) continue;
+            pad.buttons |= b.button, pad.one_stick |= one_stick;
+        }
         if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown) pad.buttons |= input::kTriggerLeft;
         if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerDown) pad.buttons |= input::kTriggerRight;
         further(pad.lx, p, SDL_GAMEPAD_AXIS_LEFTX), further(pad.ly, p, SDL_GAMEPAD_AXIS_LEFTY), further(pad.rx, p, SDL_GAMEPAD_AXIS_RIGHTX), further(pad.ry, p, SDL_GAMEPAD_AXIS_RIGHTY);
@@ -55,18 +96,19 @@ void send_pads() {
 
 void remove(SDL_JoystickID id) {
     std::erase_if(g_pads, [&](SDL_Gamepad* p) { return SDL_GetGamepadID(p) == id && (SDL_CloseGamepad(p), true); });
+    if (id == g_used) use(g_pads.empty() ? 0 : SDL_GetGamepadID(g_pads.back()));
     if (id == g_sensing) g_sensing = 0, g_sensed = 0, live::controls().no_motion();
     send_pads();
 }
 
 void send_keys() {
     uint32_t buttons = 0;
-    bool shake = false;
+    bool shake = false, point = false;
     const bool* down = SDL_GetKeyboardState(nullptr);
     const bool alt = SDL_GetModState() & SDL_KMOD_ALT;  // with Enter: the whole screen
     for (const auto& k : input::kKeyLayout)
-        if (down[k.key] && !(alt && k.key == SDL_SCANCODE_RETURN)) buttons |= k.action.buttons, shake |= k.action.shake;
-    live::controls().keys(buttons, shake);
+        if (down[k.key] && !(alt && k.key == SDL_SCANCODE_RETURN)) buttons |= k.action.buttons, shake |= k.action.shake, point |= k.action.point;
+    live::controls().keys(buttons, shake, point);
 }
 
 void sense(const SDL_GamepadSensorEvent& e) {
@@ -102,11 +144,11 @@ void event(const SDL_Event& e) {
     switch (e.type) {
     case SDL_EVENT_GAMEPAD_ADDED: return add(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_REMOVED: return remove(e.gdevice.which);
-    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN: use(e.gbutton.which); [[fallthrough]];
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: return send_pads();
     case SDL_EVENT_GAMEPAD_SENSOR_UPDATE: return sense(e.gsensor);
-    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_DOWN: use(0); [[fallthrough]];
     case SDL_EVENT_KEY_UP: return e.key.repeat ? void() : send_keys();
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
