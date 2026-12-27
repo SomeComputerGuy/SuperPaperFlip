@@ -28,6 +28,7 @@ constexpr size_t kFailures = 3;                // in a row: then it is the graph
 // pictures can cause, so it is the driver.
 constexpr int kEnded = 2 * kDeaths + 1, kEndedEarly = 10;
 constexpr size_t kSteady = 100;
+constexpr uint64_t kDeadPart = 4;               // when more than 1/4 of the file does not count any more, it is written again
 
 bool storage_has(const std::string& path, uint64_t bytes) {
     std::error_code none;
@@ -500,6 +501,12 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         if (!pictures->gave_up(note)) return std::to_string(unread.size()) + " files of the game can't be read";
     }
     if (!pictures->finish(all_of(version))) return "can't write their file";
+    const uint64_t size = pictures->size(), dead = pictures->dead();
+    pictures.reset();
+    if (dead > size / kDeadPart && storage_has(path, size - dead + limits.reserve)) {
+        const bool done = Pictures::tidy(path, cancel);
+        LOG("[redraw] %.0f MB of their file did not count any more: %s", double(dead) / 1e6, done ? "written again" : "it stays as it is");
+    }
     progress = 10000;
     return "";
 }

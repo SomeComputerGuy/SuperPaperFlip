@@ -135,7 +135,7 @@ std::string layers(const Picture& p, const Sign& s) {
             t.oval(28, 28, 26 - in, 26 - in, color);
             t.add(" P 0 3 %.3f 48 %.3f 48 28 %.3f f %06xff", 19.0f + in * 0.9f, 37.0f - in * 0.9f, 69.5f - in * 3.2f, color);
         }
-    if (p.around > 0) t.oval(p.x, p.top + p.half, p.around, p.around, 0), t.oval(p.x, p.top + p.half, p.half, p.half, 0x313131);
+    if (p.around > 0) t.oval(p.x, (p.top + p.bottom) / 2, p.around, p.around, 0), t.oval(p.x, (p.top + p.bottom) / 2, p.half, p.half, 0x313131);
     const bool disc = p.face == 0;
     const float dark = p.bubble || !disc ? 1 : 0;
     const uint32_t edge = dark ? 0x313131 : 0x393939;

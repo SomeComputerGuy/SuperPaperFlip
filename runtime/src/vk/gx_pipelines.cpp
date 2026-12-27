@@ -203,9 +203,17 @@ Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
 
 using Code = std::span<const uint32_t>;
 
-// All that are made into those for one state. shader_id() counts on the order: new ones go to the end.
-constexpr Code kSources[] = {kVertexSmall, kVertexLarge, kSmall, kSmallAll, kSmallDepth, kSmallEarly, kLarge4, kLarge4Early, kLarge4Depth,
-                             kLarge8, kLarge8Early, kLarge8Depth, kLarge16, kLarge16Early, kLarge16Depth, kLayers, kStub};
+// All that are made into those for one state. The names are part of what the finished ones are found by.
+struct Source {
+    std::string_view name;
+    Code code;
+};
+constexpr Source kSources[] = {
+    {"VertexSmall", kVertexSmall}, {"VertexLarge", kVertexLarge}, {"Small", kSmall}, {"SmallAll", kSmallAll}, {"SmallDepth", kSmallDepth},
+    {"SmallEarly", kSmallEarly}, {"Large4", kLarge4}, {"Large4Early", kLarge4Early}, {"Large4Depth", kLarge4Depth}, {"Large8", kLarge8},
+    {"Large8Early", kLarge8Early}, {"Large8Depth", kLarge8Depth}, {"Large16", kLarge16}, {"Large16Early", kLarge16Early},
+    {"Large16Depth", kLarge16Depth}, {"Layers", kLayers}, {"Stub", kStub},
+};
 
 // the shaders that are made into those for one state
 std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
@@ -268,9 +276,9 @@ GxPipelines::Key read_part(const GxPipelines::Key& key, bool vertex) {
 
 // `part`: from read_part(). The same whoever compiled the shaders of the app: compilers differ in their words.
 uint64_t shader_id(Code shader, const GxPipelines::Key& part) {
-    const auto place = std::ranges::find_if(kSources, [&](Code s) { return s.data() == shader.data(); }) - std::begin(kSources);
-    if (place == std::ssize(kSources)) fatal("a shader is not in the list of those for one state");
-    const uint64_t both[2] = {uint64_t(place), gx::hash64(&part, sizeof part)};
+    const auto source = std::ranges::find_if(kSources, [&](const Source& s) { return s.code.data() == shader.data(); });
+    if (source == std::end(kSources)) fatal("a shader is not in the list of those for one state");
+    const uint64_t both[2] = {gx::hash64(source->name.data(), source->name.size()), gx::hash64(&part, sizeof part)};
     return gx::hash64(both, sizeof both);
 }
 
@@ -286,7 +294,7 @@ std::map<uint32_t, uint32_t> instructions(const Words& shader) {
 // app brings those of the known states along: few are different, and they hold nothing of the game.
 class ShippedShaders {
 public:
-    static constexpr uint64_t kSource = uint64_t(SUPERPAPERFLIP_SHADER_SOURCE) + 2;  // + another number when the layout of this changes
+    static constexpr uint64_t kSource = uint64_t(SUPERPAPERFLIP_SHADER_SOURCE) + 3;  // + another number when the layout of this or shader_id() changes
     struct Head {
         uint64_t source;
         uint32_t ids, shaders;
@@ -507,8 +515,9 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
         // Notes what is being built, so that a state that kills the driver is left to the general shader from the next
         // start on. Other shaders or another driver: everything is tried again.
         std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
-        for (const Code code : kSources)
-            build += "/" + std::to_string(gx::hash64(code.data(), code.size_bytes()));
+        for (const Source& s : kSources)
+            build += "/" + std::to_string(gx::hash64(s.code.data(), s.code.size_bytes()));
+        build += "/" + std::to_string(ShippedShaders::kSource);
         no_fast_ = compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, build) >= 3;
         shaders_.open(cache_file("gx-shaders.bin"), gx::hash64(build.data(), build.size()));
         if (no_fast_) LOG("[gx] the driver crashed over several fast shaders: only the general ones draw");
@@ -792,7 +801,7 @@ GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, con
 }
 
 void GxPipelines::expect(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers) {
-    if (shaders != Shaders::General && waits(shaders)) used(number, state, textures, six_bits, shaders, layers, true);
+    if (waits(shaders)) used(number, state, textures, six_bits, shaders, layers, true);
 }
 
 VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers) {

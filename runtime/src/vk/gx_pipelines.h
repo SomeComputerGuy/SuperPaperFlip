@@ -103,7 +103,7 @@ public:
     // `layers`: that many draws in one. There is no general one for them: VK_NULL_HANDLE until the fast one is ready.
     VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers = 0);
     // whether draws wait for their fast pipeline
-    bool waits(Shaders shaders) const { return shaders != Shaders::Game || (slow_general_ && !no_fast_); }
+    bool waits(Shaders shaders) const { return shaders == Shaders::Game ? slow_general_ && !no_fast_ : shaders != Shaders::General; }
     // Before the first find() of a frame, for each of its draws: where draws wait for their fast pipeline, the threads begin
     // with all the unknown ones at once.
     void expect(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers = 0);
