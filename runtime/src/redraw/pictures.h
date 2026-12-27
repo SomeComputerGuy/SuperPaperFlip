@@ -25,7 +25,8 @@ constexpr uint32_t kVersion = 3;  // another one when they are drawn in another 
 constexpr uint32_t kLevels = 3;  // of each drawing; the last one is as large as the original
 
 // The file: a head, then one record after the other, a picture or a note about the work. It only grows, so what was made before the
-// app was closed stays.
+// app was closed stays. Beside it lies a list of the records, so that a start does not have to look at each: it is written now and then,
+// only what was added after it is looked at.
 class Pictures {
 public:
     struct Entry {
@@ -55,19 +56,24 @@ public:
     // all that can be redrawn of this version of the game is; the versions share the file, as most of theirs are the same
     bool finish(const std::string& version);
     bool finished(const std::string& version) const;
-    // This graphics chip with this driver could not redraw a single one. After the second time it is not asked again.
-    bool failed(const std::string& chip);
-    bool gave_up(const std::string& chip) const;
+    // It did not work with this, such as a graphics chip with its driver. After the second time, or if it is certain, it is not tried again.
+    bool failed(const std::string& with, bool certain = false);
+    bool gave_up(const std::string& with) const;
     bool gave_up() const { return !unable_.empty(); }
 
 private:
     enum class Record : uint32_t;
     bool take_over(uint64_t size);
+    void take_list(uint64_t size);
+    void write_list();
     bool write(Record kind, uint64_t name, uint32_t w = 0, uint32_t h = 0, const std::vector<uint8_t>& stored = {});
     void note(Record kind, uint64_t name);
     mutable std::mutex mutex_;
     FILE* file_ = nullptr;
-    uint64_t end_ = 0;
+    std::string path_;
+    uint64_t end_ = 0, last_ = 0;  // of the last record, where it begins
+    int unlisted_ = 0;  // so many records the list does not have; only counted when the file is written
+    bool writes_ = false;
     Packing packing_{};
     std::map<uint64_t, Entry> entries_;
     std::map<uint64_t, int> begun_;

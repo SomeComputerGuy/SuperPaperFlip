@@ -88,6 +88,43 @@ void notes(const std::string& path) {
     check(other && !other->count() && !other->finished("A"), "another packing begins anew, for all versions of the game");
 }
 
+// the list beside the file: right, too old, of another file, cut off
+void list(const std::string& path) {
+    const std::vector<uint8_t> levels(packed_bytes(4 * kTimes, 4 * kTimes, kLevels), 7);
+    const std::string beside = path + ".list", old = path + ".old";
+    auto same = [&](size_t count) {
+        const auto p = Pictures::open(path);
+        if (!p || p->count() != count || p->deaths(9000) != 1 || !p->gave_up("chip")) return false;
+        for (uint64_t n = 0; n < count; n++)
+            if (const Pictures::Entry* e = p->find(n); !e || p->read(*e) != levels) return false;
+        return true;
+    };
+    Pictures::remove(path);
+    {
+        const auto p = Pictures::make(path, Packing::BC7);
+        p->begin(9000), p->failed("chip", true);
+        for (uint64_t n = 0; n < 600; n++) p->add(n, 4, 4, levels);
+        check(std::filesystem::exists(beside), "the list is written on the way");
+        check(same(600), "what is not in the list yet is found");
+        std::filesystem::copy_file(beside, old);
+    }
+    check(same(600), "the list has everything");
+    std::filesystem::rename(old, beside);
+    check(same(600), "an old list is enough");
+    std::filesystem::resize_file(beside, std::filesystem::file_size(beside) - 5);
+    check(same(600), "a damaged list is left aside");
+    { Pictures::make(path, Packing::BC7)->add(600, 4, 4, levels); }
+    check(same(601), "it is written again");
+    std::filesystem::copy_file(beside, old);
+    Pictures::remove(path);
+    check(!std::filesystem::exists(beside), "the list goes with the file");
+    { const auto p = Pictures::make(path, Packing::BC7); p->begin(9000), p->failed("chip", true), p->add(0, 4, 4, levels); }
+    std::filesystem::copy_file(old, beside, std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::remove(old);
+    check(same(1), "the list of another file is left aside");
+    Pictures::remove(path);
+}
+
 // a disc with files of two pictures each; `readable`: so many of them can be read
 class Disc : public disc::Partition {
 public:
@@ -137,15 +174,12 @@ void work(const std::string& path) {
     Disc disc;
     if (chip.empty()) {
         printf("no graphics chip here: only its absence is tried\n");
-        for (int n = 0; n < 2; n++) {
-            check(!Pictures::open(path) || !Pictures::open(path)->gave_up(chip), "it is asked a second time");
-            check(!make_pictures(disc, path, "A", limits, progress, never).empty(), "without a chip there is a reason");
-        }
-        check(Pictures::open(path)->gave_up(chip), "it is not asked a third time");
+        check(!make_pictures(disc, path, "A", limits, progress, never).empty(), "without a chip there is a reason");
+        check(done(path, "A"), "it is not asked again");
         return;
     }
     disc.readable = 1;
-    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 && !complete(path, "A"), "a disc that can't be read any more is no finished one");
+    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 && !done(path, "A"), "a disc that can't be read any more is no finished one");
     disc.readable = Disc::kFiles;
     check(!make_pictures(disc, path, "A", {limits.memory, limits.jobs, ~0ull}, progress, never).empty() && count() == 2, "it stops when the storage is full");
     // cancelled at the n-th time that it asks
@@ -154,11 +188,11 @@ void work(const std::string& path) {
         disc.readable = Disc::kFiles;
         const size_t before = count();
         const std::string why = make_pictures(disc, path, "B", limits, progress, [&] { return ++asked >= stop; });
-        check(count() >= before && !why.empty() == !complete(path, "B"), "what is there when it is stopped stays");
+        check(count() >= before && !why.empty() == !done(path, "B"), "what is there when it is stopped stays");
         if (why.empty()) break;
     }
     disc.readable = Disc::kFiles;
-    check(make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 * Disc::kFiles && progress == 10000 && complete(path, "A"), "then it goes on to the end");
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && count() == 2 * Disc::kFiles && progress == 10000 && done(path, "A"), "then it goes on to the end");
     const auto p = Pictures::open(path);
     Disc whole;
     for (int n = 0; n < Disc::kFiles; n++) {
@@ -200,6 +234,7 @@ int main(int n, char** v) {
     const std::string path = std::string(v[1]) + "/pictures";
     half_files(path);
     notes(path);
+    list(path);
     work(path);
     for (const auto& [size, count] : {std::pair{64, 30}, {160, 38}, {160, 700}, {600, 700}, {600, 20000}}) specks(size, count);
     printf(g_wrong ? "%d WRONG\n" : "all right\n", g_wrong);

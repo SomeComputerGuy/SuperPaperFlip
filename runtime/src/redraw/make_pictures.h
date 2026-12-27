@@ -8,8 +8,10 @@
 
 namespace redraw {
 
-// Whether `path` has all that this device can redraw of the game's version `version` with the storage it has.
-bool complete(const std::string& path, const std::string& version);
+// Whether `path` has all that this device can redraw of the game's version `version`.
+bool done(const std::string& path, const std::string& version);
+// Whether there is storage for a good part of them.
+bool room(const std::string& path);
 
 constexpr uint64_t kReserve = 600ull << 20;  // of the storage: for the game's code, saves, updates of the app and the system itself
 
