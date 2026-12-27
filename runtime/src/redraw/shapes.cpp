@@ -39,8 +39,8 @@ float from_mixtures(const Color& c, const std::vector<Color>& colors) {
 
 // `made` seen from as far as the drawing is the drawing: flat places have their colour, and a texel at an edge lies between the
 // colours around it, as the edge may move a little. One texel in `few` may differ, one in `very_few` plainly: faults of the packing.
-bool same_picture(const Drawing& d, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& made, int few, int very_few) {
-    constexpr float kSeen = 7, kPlain = 25, kMissing = 19;
+bool same_picture(const Drawing& d, const std::vector<Color>& colors, const std::vector<Color>& cleaned, const std::vector<uint8_t>& whole, const std::vector<Color>& made, int few, int very_few) {
+    constexpr float kSeen = 7, kPlain = 25, kMissing = 14, kMixed = 19, kExact = 0.1f;
     std::vector<Color> small(cleaned.size());
     for (size_t i = 0; i < made.size(); i++) {
         const size_t wide = size_t(d.w) * kTimes, at = i / wide / kTimes * d.w + i % wide / kTimes;
@@ -62,7 +62,8 @@ bool same_picture(const Drawing& d, const std::vector<Color>& cleaned, const std
             for (int k = 0; k < 3; k++) wanted[k] = std::clamp(wanted[k], low[k], high[k]);
             const float off = difference(wanted, cleaned[i]);
             all++, seen += off > kSeen, plain += off > kPlain;
-            wrong[i] = off > kMissing;
+            // the packing leaves exact mixtures of two flat colours beside edges, which nobody drew: less is asked of them than of a shade
+            wrong[i] = off > kMissing && (off > kMixed || from_mixtures(cleaned[i], colors) > kExact);
             // four alike beside each other are a detail that is missing
             if (x && y && std::ranges::all_of(std::array{i, i - 1, i - d.w, i - d.w - 1}, [&](size_t j) { return wrong[j] && difference(cleaned[j], cleaned[i]) < kSame / 2; })) return false;
         }
@@ -283,7 +284,7 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     if (!pieces.empty()) {
         std::vector<Color> made(large.size(), colors[size_t(order[0])]);
         for (const Piece& p : pieces) paint(made, p.cover, order[size_t(p.color)]);
-        if (same_picture(d, cleaned, whole, made, 12, 15)) {
+        if (same_picture(d, colors, cleaned, whole, made, 12, 15)) {
             large = std::move(made);
             return true;
         }
@@ -295,7 +296,7 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
         if (cover.empty()) return false;
         paint(made, cover, order[size_t(n)]);
     }
-    if (!same_picture(d, cleaned, whole, made, 16, 50)) return false;
+    if (!same_picture(d, colors, cleaned, whole, made, 16, 50)) return false;
     large = std::move(made);
     return true;
 }

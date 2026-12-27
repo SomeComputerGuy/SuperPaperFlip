@@ -1051,6 +1051,7 @@ struct Known {
 const std::vector<Known>& known() {
     static const std::vector<Known> all = [] {
         const Point dark{22, 5}, red{22, 14}, ink{20, 26}, white{20, 22};
+        const std::vector<Known::Shape> block{{0, {{0, 0}, {31, 0}, {0, 31}}, {2, 2}}, {0, {{5, 5}, {25.4, 5}, {25.4, 25.4}, {5, 25.4}}, {12, 12}}};
         const Line finger = through({{5, 37.5}, {6.4, 33.2}, {9, 27.6}, {13, 20}, {18, 13.2}, {23.6, 8.4}, {29, 6.1}, {33.4, 6.4}, {35.5, 9.6}, {35.4, 15}, {33.6, 21.6}, {30.2, 29.4}, {25.8, 36.4}, {20.4, 43.2}, {15.4, 47.8}, {10.6, 49.8}, {6.8, 48.6}, {5.1, 44.8}, {5, 37.5}});
         return std::vector<Known>{
             // a/n_koburon- 4: a round nose, two bent lines, a lip; the red lies inside
@@ -1086,6 +1087,19 @@ const std::vector<Known>& known() {
              {12, 2},
              {{0, circle({11.7, 11.6}, 6.8, 6.8), {17, 10}}, {0, circle({10.7, 10.6}, 5.7, 5.7), {6, 11}}, {0, circle({11.8, 11.9}, 3.9, 3.9), {12, 12}}},
              {}},
+            // a/e_ntl_b-, _r-, _y- 6: a block, its light and its dark side cut from corner to corner
+            {0x56077c4a4e680d10, {28, 28}, block, {}},
+            {0x637a1d2c1c994be, {28, 28}, block, {}},
+            {0x2ed9acaa8f94954, {28, 28}, block, {}},
+            // a/e_2D_manera9- 12: two coins, one behind the other, each with a border and its shade below
+            {0x29fb5f445969ac47,
+             {14, 4},
+             {{0, circle({10.28, 13.72}, 4.65, 4.65), {7, 13}},
+              {0, through({{6.23, 16}, {7.2, 17.2}, {10.28, 18.37}, {13.36, 17.2}, {14.33, 16}}) + through({{14.33, 16}, {10.28, 16.6}, {6.23, 16}}), {9, 17}},
+              {0, circle({14.7, 10.1}, 7.15, 7.15), {14, 4}},
+              {0, circle({14.7, 10.1}, 4.65, 4.65), {11, 9}},
+              {0, through({{10.46, 12}, {11.9, 13.8}, {14.7, 14.75}, {17.5, 13.8}, {18.94, 12}}) + through({{18.94, 12}, {14.7, 12.6}, {10.46, 12}}), {13, 12}}},
+             {{0, circle({14.7, 10.1}, 7.15, 7.15), {}}, {0, circle({10.28, 13.72}, 7.15, 7.15), {}}}},
         };
     }();
     return all;
