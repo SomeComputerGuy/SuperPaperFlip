@@ -316,6 +316,18 @@ void shapes() {
     const auto [white, disc] = shapes(640, 480, 0xFFFFFF, [](int x, int y) { return std::hypot(x - 320, y - 240) < 200; });
     check(std::ranges::all_of(white, [](float c) { return std::abs(c - 255) < 0.01f; }), "a large white shape is white");
     check(std::abs(disc / (200 * 200 * std::numbers::pi) - 1) < 0.01, "and as large as it was");
+    {
+        // a yellow ring with a few dark texels at its edge, as a/e_kozun- has it
+        Drawing d{24, 24, std::vector<uint32_t>(24 * 24)};
+        for (int i = 0; i < 24 * 24; i++) {
+            const double far = std::hypot(i % 24 - 11.5, i / 24 - 11.5);
+            if (far > 4 && far < 8.5) d.texels[size_t(i)] = far > 8 && i % 3 ? 0xFF000000 : 0xFF08FFFF;
+        }
+        const std::vector<Color> clean = cleaned(d);
+        bool same = true;
+        for (size_t i = 0; i < clean.size(); i++) same &= d.texels[i] != 0xFF08FFFF || difference(clean[i], {255, 255, 8}) < 1;
+        check(same, "a figure's own colour is not taken for the one that it lies on");
+    }
     check(shapes(16, 16, 0x2080FF, [](int, int y) { return y % 4 == 0; }).second == 64, "stripes of one texel stay whole");
     check(shapes(32, 32, 0x2080FF, [](int x, int y) { return x % 8 && y % 8; }).second == 28 * 28, "tiles stay boxes");
 }

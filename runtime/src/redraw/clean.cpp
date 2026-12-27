@@ -281,10 +281,14 @@ std::optional<Color> find_ground(std::vector<Color>& color, const std::vector<ui
     for (size_t i = 0; i < edge.size(); i++)
         if (const float far = difference(color[edge[i].at], edge[i].line); explained[i] * 10 >= most * 9 && far > farthest) farthest = far, ground = color[edge[i].at];
     if (most * 2 < int(edge.size())) return {};
-    int inside = 0, deep = 0;
-    for (int i = 0; i < w * h; i++)
-        if (drawn[i] && !depth[i]) deep++, inside += difference(color[i], ground) < kOff;
-    if (inside * 20 > deep) return {};
+    // it must be rare in what lies behind the edge, and deep inside, if there is such a place
+    int all[2]{}, like[2]{};
+    for (int i = 0; i < w * h; i++) {
+        if (!drawn[i] || depth[i] == 1) continue;
+        const bool deep = !depth[i], is = difference(color[i], ground) < kOff;
+        all[0]++, like[0] += is, all[1] += deep, like[1] += deep && is;
+    }
+    if (like[0] * 20 > all[0] || like[1] * 20 > all[1]) return {};
     std::vector<uint8_t> soft(color.size());
     for (const Mixture& m : edge) soft[m.at] = 1;
     for (const Mixture& m : inner) {
