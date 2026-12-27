@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The player's changes to the game: "Game changes" in the settings. Each one runs before single instructions
+// The player's changes to the game: "Game changes" and "Cheats" in the settings. Each one runs before single instructions
 // of the program, where the game decides, and asks its switch there: it acts at once in the running game, and with
 // the switch off the game goes on as it is.
 #pragma once
@@ -12,11 +12,13 @@
 
 namespace mods {
 
-// Before the instruction at `offset` in a function. It has to be `code` where `mask` has bits.
+// Before the instruction at `offset` in a function, or at `other` in some versions of the game. It has to be `code` where
+// `mask` has bits.
 struct Place {
     const char* function;
     uint32_t offset, code, mask;
     PpcFunc run;
+    uint32_t other = 0;
 };
 extern const std::vector<Place> kPlaces;
 

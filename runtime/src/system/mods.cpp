@@ -12,13 +12,19 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
-    {"skip_fade", &skip_fade}, {"intro_skip", &intro_skip}, {"instant_text", &instant_text}};
+    {"skip_fade", &skip_fade}, {"intro_skip", &intro_skip}, {"instant_text", &instant_text},
+    {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
+    {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
+    {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens}};
 
-uint32_t g_story;  // where the program has it
+uint32_t g_pouch, g_story;  // where the program has them
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
+bool cheat(const std::atomic<int>& option) { return on(cheats) && on(option); }
+int times(const std::atomic<int>& option, int normal) { return on(cheats) ? option.load(std::memory_order_relaxed) : normal; }
 
 // ---- the screens before the game: health and safety, "hold the Wii Remote sideways"
 
@@ -56,7 +62,73 @@ void write_page(Cpu* c) {
     if (on(instant_text) && !(c->r[3] & 0x80)) c->r[3] |= 4;
 }
 
-constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003;
+// ---- cheats
+
+void add_hp(Cpu* c) {
+    if (cheat(hp) && (int32_t)c->r[3] < 0) c->r[3] = 0;
+}
+void can_be_hurt(Cpu* c) {  // the answer, at the end
+    if (cheat(hits)) c->r[3] = 0;
+}
+// "Has the player the card that stops the flip gauge?" Then the game fills it and lets it stand.
+void flip_card(Cpu* c) {
+    if (cheat(flip)) c->r[3] = 1;
+}
+
+// Bosses and what belongs to them, and characters whose scenes count on a fight of some length.
+bool fights_on(uint32_t tribe) {
+    return (tribe >= 262 && tribe <= 264)      // Underhands
+           || tribe == 203 || tribe == 204      // Cragnons under a spell, who cost points
+           || (tribe >= 270 && tribe <= 337)   // from O'Chunks to the shadow heroes, with their blocks, hands, missiles and shots
+           || tribe == 437                     // King Sammer
+           || (tribe >= 453 && tribe <= 461)   // the figures of the arcade's games
+           || (tribe >= 511 && tribe <= 514);  // Brobot L-type's hands and feet
+}
+void enemy_hp(Cpu* c) {  // r23 is the damage, r24 the enemy, r0 what it has left
+    if (cheat(strike) && (int32_t)c->r[23] > 0 && (int32_t)c->r[0] > 0 && !fights_on(ld32(c->r[24] + 0x49C))) c->r[0] = 0;
+}
+
+void used_item(Cpu* c) {  // the branch around taking it out of the bag, for things that are not items
+    if (cheat(keep)) c->cr[0] = 1;
+}
+void every_step(Cpu*) {
+    if (cheat(coins)) st32(g_pouch + 0x1C, 999);
+    if (cheat(tokens)) st32(g_pouch + 0x688, 9999);
+}
+void picked_coins(Cpu* c) { c->r[3] *= times(pickup, 1); }
+void enemy_points(Cpu* c) {
+    if ((int32_t)c->r[31] > 0) c->r[31] *= times(xp, 1);
+}
+void price(Cpu* c) {  // of what a shop sells: for its list, for the question and for paying
+    if (cheat(shop)) c->r[5] = 0;
+}
+void speed_factor(Cpu* c) {
+    if (const int percent = times(speed, 100); percent != 100) c->f[31].ps0 = (float)(c->f[31].ps0 * percent / 100);
+}
+
+// A jump is a curve over its time. As soon as the player rises more slowly than kRise, time stands still while the button
+// is held, and the player goes on at that speed. Then the curve ends as the game's own.
+constexpr float kRise = 3;  // in a sixtieth of a second
+float g_rise = 0;           // of this step; 0: the game's
+void jump_time(Cpu* c) {    // r31 is the player, f1 the length of the step in sixtieths
+    const uint32_t player = c->r[31];
+    const bool held = ld16(player + 0x30C) & 0x100, started = ldf32(player + 0xCD8) > 0;
+    const float rise = kRise * (float)c->f[1].ps0;
+    g_rise = cheat(moon) && held && started && ldf32(player + 0xCE0) <= rise ? rise : 0;
+    if (g_rise) c->f[1].ps0 = 0;
+}
+void jump_height(Cpu* c) {
+    if (g_rise) c->f[0].ps0 = g_rise;
+}
+
+void new_status(Cpu* c) {  // poison, slow, no skills, no jump, reversed controls
+    if (cheat(status)) c->r[3] &= ~0x1Fu;
+}
+void clock_second(Cpu* c) {  // the branch for "not yet"
+    if (cheat(clock)) c->cr[2] = 1;
+}
+
+constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
 
 }  // namespace
 
@@ -64,7 +136,24 @@ const std::vector<Place> kPlaces = {
     {"seq_logoMain", 0x128, 0x48000001, kCall, first_fade}, {"seq_logoMain", 0x1C4, 0x7C662010, kAll, button_time},
     {"seq_logoMain", 0x1E8, 0x41820014, kAll, button_pressed}, {"seq_logoMain", 0x1F0, 0x38030001, kAll, next_screen},
     {"seq_loadMain", 0x8C, 0x48000001, kCall, new_game}, {"seq_loadMain", 0xF4, 0x48000001, kCall, new_game},
-    {"msgMain", 0x1C4, 0x5460077B, kAll, write_page}, {"msgMain", 0x3C0, 0x5460077B, kAll, write_page}};
+    {"msgMain", 0x1C4, 0x5460077B, kAll, write_page}, {"msgMain", 0x3C0, 0x5460077B, kAll, write_page},
+    {"pouchAddHp", 0, 0x3CA00000, kUpper, add_hp}, {"marioCheckIfCanTakeDamage", 0x164, 0x4E800020, kAll, can_be_hurt, 0x184},
+    {"pouchMain", 0, 0x9421FFE0, kAll, every_step}, {"pouchMain", 0x18, 0x2C030000, kAll, flip_card}, {"pouchMain", 0x60, 0x2C030000, kAll, flip_card},
+    {"npcTakeDamage", 0xBFC, 0x901804F0, kAll, enemy_hp},
+    {"pausewinUpdate", 0x4F0, 0x41800010, kAll, used_item},
+    {"itemHandlePickupEffect", 0x8C, 0x48000001, kCall, picked_coins}, {"itemHandlePickupEffect", 0x120, 0x48000001, kCall, picked_coins},
+    {"itemBlkGiveContainingItem", 0x150, 0x48000001, kCall, picked_coins}, {"itemBlkGiveContainingItem", 0x15C, 0x48000001, kCall, picked_coins},
+    {"mobj_blk", 0x444, 0x48000001, kCall, picked_coins},
+    {"mobj_blk_multicoin", 0x184, 0x48000001, kCall, picked_coins}, {"mobj_blk_multicoin", 0x2B8, 0x48000001, kCall, picked_coins},
+    {"npcHandleHitXp", 0x98, 0x80030010, kAll, enemy_points},
+    {"evt_shop_howzit_select_item", 0x1B8, 0x7F83E378, kAll, price}, {"evt_shop_get_buy_price", 0x40, 0x48000001, kCall, price},
+    {"evt_shop_get_card_bag", 0x134, 0x7EE3BB78, kAll, price}, {"evt_shop_select_card", 0x1A8, 0x48000001, kCall, price},
+    {"evt_shop_get_map_info", 0xF8, 0x7F83E378, kAll, price}, {"evt_shop_flimm_select_item", 0xF8, 0x7F83E378, kAll, price},
+    {"evt_shop_select_item", 0xF8, 0x7F83E378, kAll, price}, {"select_disp", 0x850, 0x4CC63182, kAll, price, 0x85C},
+    {"marioSpeedFactor", 0x98, 0xFC20F890, kAll, speed_factor},
+    {"marioJump", 0xA8, 0xC01F0CD8, kAll, jump_time}, {"marioJump", 0x1D4, 0xD01F0CE0, kAll, jump_height},
+    {"marioStatusApplyStatuses", 0, 0x9421FFE0, kAll, new_status},
+    {"hudMain", 0x468, 0x41820118, kAll, clock_second}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();
@@ -73,14 +162,15 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (it == map.end()) return err = std::string("the program's map has no ") + name, false;
         return at = it->second, true;
     };
-    if (!find("story", g_story)) return false;
+    if (!find("pouch", g_pouch) || !find("story", g_story)) return false;
     const auto word = [&](uint32_t a) { return program.inText(a) ? program.word(a) : 0; };
     uint32_t at = 0;
     for (const Place& s : kPlaces) {
         if (!find(s.function, at)) return false;
         const auto good = [&](uint32_t offset) { return (word(at + offset) & s.mask) == s.code; };
-        if (!good(s.offset)) return err = std::string("the program is not as expected in ") + s.function, false;
-        sites.push_back({at + s.offset, s.run});
+        const uint32_t offset = s.other && !good(s.offset) ? s.other : s.offset;
+        if (!good(offset)) return err = std::string("the program is not as expected in ") + s.function, false;
+        sites.push_back({at + offset, s.run});
     }
     std::sort(sites.begin(), sites.end(), [](const auto& a, const auto& b) { return a.address < b.address; });
     return true;

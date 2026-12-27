@@ -71,7 +71,8 @@ final class OptionsMenu extends Dialog {
     private static final Random SIDES = new Random();
     private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
     private static final float CHOSEN_TEXT = 1.12f, CHOSEN_PLATE = 1.08f, CHOSEN_HEIGHT = 1.2f;
-    private static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 22, HEAD_SIZE_BIG = 24, ROW_GAP = 8, SECTION_GAP = 16;
+    private static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 22, HEAD_SIZE_BIG = 24, ROW_GAP = 8, SECTION_GAP = 16, INDENT = 28;
+    private boolean indentNext;
     private static final int CARD_ALPHA = 0xF2, LOADING_MS = 500;
 
     private static final float CLOSER = 1.02f;  // so much larger than the window is the background, which drifts
@@ -770,6 +771,45 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, a.prefs.getBoolean("intro_skip", false), on -> set("intro_skip", on));
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, a.prefs.getBoolean("instant_text", false), on -> set("instant_text", on));
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, a.prefs.getBoolean("redrawn", true), on -> set("redrawn", on));
+        group(R.string.opt_group_cheats);
+        note(a.getString(R.string.cheats_backup));
+        boolean cheats = a.prefs.getBoolean("cheats", false);
+        toggle(R.string.opt_cheats, 0, cheats, on -> set("cheats", on));
+        if (cheats) {
+            String[] times = {a.getString(R.string.opt_off), "×2", "×5", "×10"};
+            int[] each = {1, 2, 5, 10};
+            cheat(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, "cheat_hp");
+            cheat(R.string.opt_cheat_hits, R.string.opt_cheat_hits_hint, "cheat_hits");
+            cheat(R.string.opt_cheat_flip, R.string.opt_cheat_flip_hint, "cheat_flip");
+            cheat(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, "cheat_strike");
+            cheat(R.string.opt_cheat_keep, R.string.opt_cheat_keep_hint, "cheat_keep");
+            cheat(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, "cheat_coins");
+            cheat(R.string.opt_cheat_pickup, R.string.opt_cheat_pickup_hint, "cheat_pickup", times, each);
+            cheat(R.string.opt_cheat_xp, R.string.opt_cheat_xp_hint, "cheat_xp", times, each);
+            cheat(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, "cheat_shop");
+            cheat(R.string.opt_cheat_speed, R.string.opt_cheat_speed_hint, "cheat_speed",
+                    new String[] {a.getString(R.string.opt_off), "×1.5", "×2"}, new int[] {100, 150, 200});
+            cheat(R.string.opt_cheat_moon, R.string.opt_cheat_moon_hint, "cheat_moon");
+            cheat(R.string.opt_cheat_status, R.string.opt_cheat_status_hint, "cheat_status");
+            cheat(R.string.opt_cheat_clock, R.string.opt_cheat_clock_hint, "cheat_clock");
+            cheat(R.string.opt_cheat_tokens, R.string.opt_cheat_tokens_hint, "cheat_tokens");
+        }
+    }
+
+    private void cheat(int label, int hint, String key) {
+        indentNext = true;
+        toggle(label, hint, a.prefs.getBoolean(key, false), on -> set(key, on));
+    }
+
+    /** One of several values, the first one is the game's own. */
+    private void cheat(int label, int hint, String key, String[] names, int[] values) {
+        indentNext = true;
+        int now = a.prefs.getInt(key, values[0]), at = 0;
+        for (int i = 0; i < values.length; i++) if (values[i] == now) at = i;
+        choice(label, hint, names, at, i -> {
+            a.prefs.edit().putInt(key, values[i]).apply();
+            Native.setOption(key, values[i]);
+        });
     }
 
     private void set(String key, boolean on) {
@@ -944,6 +984,8 @@ final class OptionsMenu extends Dialog {
         r.addView(text, tlp);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = px(ROW_GAP);
+        if (indentNext) lp.leftMargin = px(INDENT);
+        indentNext = false;
         rows.addView(r, lp);
         return r;
     }

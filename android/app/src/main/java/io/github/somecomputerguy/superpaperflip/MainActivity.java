@@ -150,8 +150,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyAspect();
         if (prefs.contains("vsync")) Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         Native.setOption("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
-        for (String name : new String[] {"skip_fade", "intro_skip", "instant_text"})
+        for (String name : new String[] {"skip_fade", "intro_skip", "instant_text", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep",
+                "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens"})
             if (prefs.contains(name)) Native.setOption(name, prefs.getBoolean(name, false) ? 1 : 0);
+        for (String name : new String[] {"cheat_pickup", "cheat_xp", "cheat_speed"})
+            if (prefs.contains(name)) Native.setOption(name, prefs.getInt(name, 0));
         Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         applySound();
     }

@@ -12,7 +12,8 @@
 
 namespace {
 
-constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kStory = 0x80601000;
+constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kPouch = 0x80600000, kStory = 0x80601000, kEnemy = 0x80602000,
+                   kPlayer = 0x80604000;
 
 uint32_t at(const console::Map& map, const char* function, uint32_t offset) { return map.at(function) + offset; }
 
@@ -36,10 +37,50 @@ void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& si
     check(good && c.r[3] == 0x80, "a page is written at once where the text allows it");
 }
 
+void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
+    Cpu c = {};
+    const auto run = [&](const char* function, uint32_t offset) { sites.at(at(map, function, offset))(&c); };
+    const auto r = [&](const char* function, uint32_t offset, int reg, uint32_t value) { return c.r[reg] = value, run(function, offset), c.r[reg]; };
+    const char* const names[] = {"cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep", "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens"};
+    for (const char* name : names) mods::set_option(name, 1);
+    mods::set_option("cheat_pickup", 10), mods::set_option("cheat_xp", 5), mods::set_option("cheat_speed", 150);
+    check(r("pouchAddHp", 0, 3, -5) == (uint32_t)-5 && r("mobj_blk", 0x444, 3, 1) == 1 && r("npcHandleHitXp", 0x98, 31, 100) == 100, "cheats need their main switch");
+    mods::set_option("cheats", 1);
+
+    check(!r("pouchAddHp", 0, 3, -5) && r("pouchAddHp", 0, 3, 5) == 5, "HP is only added");
+    check(!r("marioCheckIfCanTakeDamage", 0x164, 3, 1), "the player can't be hit");
+    check(r("pouchMain", 0x18, 3, 0) == 1 && r("pouchMain", 0x60, 3, 0) == 1, "the flip gauge stays full");
+    c.r[24] = kEnemy;
+    const auto left = [&](uint32_t tribe, uint32_t damage) { return st32(kEnemy + 0x49C, tribe), c.r[23] = damage, r("npcTakeDamage", 0xBFC, 0, 7); };
+    check(!left(1, 1) && left(1, 0) == 7 && left(270, 1) == 7 && left(204, 1) == 7 && !left(338, 1), "one hit is enough, but not for bosses");
+    run("pausewinUpdate", 0x4F0);
+    check(c.cr[0] == 1, "a used item is kept");
+    st32(kPouch + 0x1C, 5), st32(kPouch + 0x688, 5);
+    run("pouchMain", 0);
+    check(ld32(kPouch + 0x1C) == 999 && ld32(kPouch + 0x688) == 9999, "coins and tokens are full");
+    check(r("mobj_blk", 0x444, 3, 1) == 10 && r("npcHandleHitXp", 0x98, 31, 100) == 500 && r("npcHandleHitXp", 0x98, 31, -100) == (uint32_t)-100, "coins and points are multiplied");
+    check(!r("evt_shop_howzit_select_item", 0x1B8, 5, 30) && !r("select_disp", 0x850, 5, 30), "shops are free");
+    c.f[31].ps0 = 2;
+    run("marioSpeedFactor", 0x98);
+    check(c.f[31].ps0 == 3, "the player is faster");
+    check(r("marioStatusApplyStatuses", 0, 3, 0x3F) == 0x20, "bad effects stay away");
+    run("hudMain", 0x468);
+    check(c.cr[2] == 1, "the clock of the Pit stands still");
+
+    c.r[31] = kPlayer;
+    const auto jump = [&](uint32_t buttons, float rise) {
+        st32(kPlayer + 0x30C, buttons << 16), stf32(kPlayer + 0xCD8, 5), stf32(kPlayer + 0xCE0, rise);
+        c.f[1].ps0 = 1, c.f[0].ps0 = rise;
+        run("marioJump", 0xA8), run("marioJump", 0x1D4);
+        return c.f[1].ps0 == 0 && c.f[0].ps0 == 3;
+    };
+    check(jump(0x100, 2) && !jump(0, 2) && !jump(0x100, 8), "the player rises while the button is held");
+}
+
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"story", kStory}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};
@@ -63,17 +104,18 @@ void mods_tests() {
     mods::set_option("skip_fade", 0);
     Cpu before = {};
     for (int i = 0; i < 32; i++) before.r[i] = 0x80600000 + 0x100 * i, before.f[i] = {1.5 + i, 2.5 + i}, before.cr[i] = i & 1;
-    std::vector<uint8_t> memory(ppc_ptr(kStory), ppc_ptr(kStory) + 0x8000);
+    std::vector<uint8_t> memory(ppc_ptr(kPouch), ppc_ptr(kPouch) + 0x8000);
     bool same = true;
     for (const recomp::Site& s : found) {
         Cpu c = before;
         s.run(&c);
         same &= !memcmp(&c, &before, sizeof c);
     }
-    check(same && !memcmp(memory.data(), ppc_ptr(kStory), memory.size()), "with every switch off nothing changes");
+    check(same && !memcmp(memory.data(), ppc_ptr(kPouch), memory.size()), "with every switch off nothing changes");
     check(!mods::set_option("no such switch", 1), "an unknown switch is refused");
 
     std::map<uint32_t, PpcFunc> sites;
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     game_changes(map, sites);
+    cheats(map, sites);
 }

@@ -78,7 +78,7 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | Instant text | Now, on Android, tried on Linux |
 | Intro Skip | Now, on Android, tried on Linux |
 | Mods that replace game files | Planned |
-| Cheats, such as unlimited HP, unlimited flipping, free shops and more experience | Planned |
+| Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, on Android, tried on Linux |
 
 ## Saves
 

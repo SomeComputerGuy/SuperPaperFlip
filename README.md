@@ -151,7 +151,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 - **Frame rate:** 60 fps, also with a European disc
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
-- **Mods (Android):** instant text, and a new game without the story at the beginning
+- **Mods and cheats (Android):** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
 - **Adreno drivers:** the Turnip graphics driver is built in
 
 **Planned**
@@ -160,7 +160,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 - **Two screens:** a map and the HUD on the lower one
 - **Button pictures:** the game shows the buttons of your controller
 - **Saves:** save states, picking up right where you left off, backups, and saves from a Wii or Dolphin
-- **Cheats and mods:** cheats such as unlimited HP, HD textures, and your own mods
+- **Mods:** HD textures, and your own mods
 - **Rumble**
 
 See the [full list](docs/FEATURES.md) for every feature.
@@ -223,7 +223,7 @@ On Android, **+** opens the options and **−** is the game's **+**. "Easy butto
 </details>
 
 <details>
-<summary><b>Mods</b></summary>
+<summary><b>Mods and cheats</b></summary>
 
 **Game changes** (**Mods** in the options, on Android)
 
@@ -231,6 +231,25 @@ On Android, **+** opens the options and **−** is the game's **+**. "Easy butto
 - **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
+
+**Cheats** (**Mods > Enable cheats**, off from the start)
+
+Switch them on and off while you play. Back up your save first.
+
+- **Unlimited HP**
+- **Enemies can't hurt you**
+- **Unlimited flip:** stay in 3D as long as you like
+- **One-hit wins:** any hit that does damage defeats a normal enemy. Bosses fight as usual.
+- **Never use up items**
+- **999 coins**
+- **More coins:** each one counts 2, 5 or 10 times
+- **More points:** defeated enemies give 2, 5 or 10 times the points
+- **Free shops:** items, cards and maps in shops cost 0 coins
+- **Move faster:** 1.5 or 2 times as fast
+- **Moon jump:** hold the jump button to keep rising
+- **No bad effects:** poison, slowness, reversed controls and the like
+- **No countdown** in the Pit of 100 Trials
+- **9999 arcade tokens**
 
 </details>
 

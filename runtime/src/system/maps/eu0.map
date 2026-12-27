@@ -1,5 +1,6 @@
 program d8cf137e3daad40c3efe1e878ed7d0c2a3444fc779659f1370c69f38ebc995e9
 program 367e2a521110079aec0dd52ceccd1b99887a16fbf4fb22973638ef5239edc185
+pouch data 80511A28
 story data 80525690
 RunQueue data 80549030
 IdleContext data 80549130
@@ -9,11 +10,33 @@ Reschedule data 805AEB88
 RunQueueHint data 805AEB8C
 RunQueueBits data 805AEB90
 msgMain func 8002F51C
+select_disp func 8003D2AC
+itemHandlePickupEffect func 800777A8
+itemBlkGiveContainingItem func 8007CFC0
+mobj_blk func 800F6888
+mobj_blk_multicoin func 800F71D8
+evt_shop_howzit_select_item func 8010E3B0
+evt_shop_get_card_bag func 8010F08C
+evt_shop_select_card func 8010F5B8
+evt_shop_get_buy_price func 80110358
+evt_shop_get_map_info func 80110558
+evt_shop_flimm_select_item func 80110F50
+evt_shop_select_item func 80111858
+marioSpeedFactor func 80118E88
+marioCheckIfCanTakeDamage func 8012B090
+marioJump func 80145398
+pouchMain func 8014CD90
+pouchAddHp func 8014D468
+marioStatusApplyStatuses func 80154F3C
 seq_logoMain func 80179140
 seqTitleInitLayout func 8017B4A0
 seq_loadMain func 8017C13C
+pausewinUpdate func 801855BC
+hudMain func 801994E0
 __assert2 func 8019C54C
 OSPanic func 8019E33C
+npcTakeDamage func 801C65E8
+npcHandleHitXp func 801C82A8
 DecrementerExceptionCallback func 8026F594
 DCInvalidateRange func 80270024
 DCFlushRange func 80270050
