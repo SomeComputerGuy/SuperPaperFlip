@@ -117,10 +117,9 @@ void Scene::place(float w, float h, float side, const std::vector<Place>& all, f
     below_.scale = row / kFigureTall;
     below_.feet = h - gap;
     below_.shift = 0;
-    sky_top_ = 0;
-    sky_tall_ = card_top_;
-
     const float row_top = row > 0 ? h - gap - row : h, low = upright ? logo_middle_ - logo * logo_up_ : card_top_;
+    sky_top_ = 0;
+    sky_tall_ = row_top;
     float middle = upright ? 0 : logo_wide_ * logo_half_ * 1.01f;
     if (upright)
         for (const Place& p : taken[0])
@@ -414,7 +413,8 @@ void Scene::peek() {
     figure(*guest_, std::max(0.0f, into - kPeekIn) * kFps, guest_->pose, side ? w_ - x : x, spot_[side].middle, guest_->wide * s, side ? -kTilt : kTilt, side == 0);
 }
 
-// Count Bleck crosses the page, as Kamek does in Paint Splash: each time at another height, from the other side.
+// Count Bleck crosses the page, as Kamek does in Paint Splash: each time at another height, from the other side. On the pages
+// he has all of it above the row, behind the box as well; on the second screen Kamek's part between the rows.
 void Scene::flight() {
     const auto who = studio_->flyer();
     if (!who || sky_tall_ <= 0) return;
@@ -422,7 +422,9 @@ void Scene::flight() {
     const int last = (int)(now_ / kPass);
     const auto place = [&](int n, float t) {
         const auto some = [&](float by) { return std::fmod((float)(n % 1000) * by + 0.5f, 1.0f); };
-        const float height = sky_top_ + sky_tall_ * (kFlyLow + (kFlyHigh - kFlyLow) * some(0.618034f)), slope = kSlope * (2 * some(0.381966f) - 1);
+        const float slope = kSlope * (2 * some(0.7548777f) - 1), edge = tall / 2 + std::abs(slope) * w_ / 2 + kFlyBob * k_;
+        const float from = alone_ ? kFlyLow * sky_tall_ : std::min(edge, sky_tall_ / 2), to = alone_ ? kFlyHigh * sky_tall_ : sky_tall_ - from;
+        const float height = sky_top_ + from + (to - from) * some(0.618034f);
         const float x = (n % 2 ? -1.0f : 1.0f) * (w_ + wide) * (t / kAcross - 0.5f);
         return std::pair{w_ / 2 + x, height + slope * x + kFlyBob * k_ * std::sin(t * 2 * kPi / 1.2f)};
     };
