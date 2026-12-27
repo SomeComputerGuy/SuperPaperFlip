@@ -187,14 +187,10 @@ int Stage::event(const SDL_Event& e) {
         case SDL_GAMEPAD_BUTTON_DPAD_UP: move(0, -1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
-        default:
-            switch (SDL_GetGamepadButtonLabel(SDL_GetGamepadFromID(e.gbutton.which), (SDL_GamepadButton)e.gbutton.button)) {
-            case SDL_GAMEPAD_BUTTON_LABEL_A:
-            case SDL_GAMEPAD_BUTTON_LABEL_CROSS: return press();
-            case SDL_GAMEPAD_BUTTON_LABEL_B:
-            case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: return kBack;
-            default: break;
-            }
+        case SDL_GAMEPAD_BUTTON_EAST: return press();  // which jumps in the game
+        case SDL_GAMEPAD_BUTTON_SOUTH:                 // back, if the player surely knows that: A is on the right. Others may be used to this one
+            return SDL_GetGamepadButtonLabel(SDL_GetGamepadFromID(e.gbutton.which), SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A ? kBack : press();
+        default: break;
         }
         break;
     default: break;
