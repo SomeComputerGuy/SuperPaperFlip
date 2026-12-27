@@ -85,7 +85,8 @@ target_link_libraries(redraw_parts PRIVATE ncnn)
 file(GLOB REDRAW_SOURCES CONFIGURE_DEPENDS runtime/src/redraw/*.cpp)
 list(FILTER REDRAW_SOURCES EXCLUDE REGEX "/enlarge\\.cpp$")
 
-set(REDRAWN_SOURCES runtime/src/redraw/pictures.cpp runtime/src/redraw/packed.cpp)  # only to read them
+# only to read them, and what is painted while the game runs
+set(REDRAWN_SOURCES runtime/src/redraw/pictures.cpp runtime/src/redraw/packed.cpp runtime/src/redraw/buttons.cpp runtime/src/redraw/painted.cpp)
 function(redraws target)
   target_sources(${target} PRIVATE ${REDRAW_SOURCES})
   target_include_directories(${target} PRIVATE ${stb_truetype_SOURCE_DIR})

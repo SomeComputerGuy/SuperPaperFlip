@@ -112,22 +112,23 @@
     <string name="opt_buttons_reset">Repor predefinição</string>
     <string name="cs_buttons_for">Para: %1$s</string>
     <string-array name="pad_functions">
-        <item>Saltar, confirmar (2)</item>
-        <item>Pixl, cancelar (1)</item>
+        <item>Saltar / Confirmar</item>
+        <item>Cancelar / Usar Pixl</item>
         <item></item>
-        <item>Menu rápido (1+2)</item>
-        <item>Mudar entre 2D e 3D (A)</item>
+        <item>Menu rápido</item>
+        <item>Mudar 2D/3D</item>
         <item>Agitar o comando Wii</item>
         <item></item>
-        <item>Ponteiro ligado ou não</item>
-        <item>Botão –</item>
-        <item>Botão + (manter: definições)</item>
+        <item>Usar a Tippi</item>
+        <item>Definições</item>
+        <item>Menu</item>
         <item></item>
         <item>D-pad para cima</item>
         <item>D-pad para baixo</item>
         <item>D-pad para a esquerda</item>
         <item>D-pad para a direita</item>
     </string-array>
+    <string name="pad_right_stick">Manípulo direito</string>
     <string name="pad_second">%1$s, segundo botão</string>
     <string name="opt_group_touch">Ecrã tátil</string>
     <string name="opt_onscreen">Controlos no ecrã</string>

@@ -112,22 +112,23 @@
     <string name="opt_buttons_reset">Сбросить на умолчания</string>
     <string name="cs_buttons_for">Для: %1$s</string>
     <string-array name="pad_functions">
-        <item>Прыжок, выбор (2)</item>
-        <item>Пиксл, отмена (1)</item>
+        <item>Прыжок / Выбор</item>
+        <item>Отмена / Пиксл</item>
         <item></item>
-        <item>Быстрое меню (1+2)</item>
-        <item>Переключение 2D и 3D (A)</item>
+        <item>Быстрое меню</item>
+        <item>Смена 2D/3D</item>
         <item>Встряхнуть пульт</item>
         <item></item>
-        <item>Указатель вкл. или выкл.</item>
-        <item>Кнопка –</item>
-        <item>Кнопка + (удерживать: настройки)</item>
+        <item>Типпи</item>
+        <item>Настройки</item>
+        <item>Меню</item>
         <item></item>
         <item>Крестовина вверх</item>
         <item>Крестовина вниз</item>
         <item>Крестовина влево</item>
         <item>Крестовина вправо</item>
     </string-array>
+    <string name="pad_right_stick">Правый стик</string>
     <string name="pad_second">%1$s, вторая кнопка</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_onscreen">Кнопки на экране</string>

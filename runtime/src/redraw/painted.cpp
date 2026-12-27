@@ -227,6 +227,8 @@ void heart_glare(uint64_t texture, int w, int h, std::vector<Color>& large) {
         }
 }
 
+std::vector<uint32_t> paint(int w, int h, const char* layers) { return paint({0, w, h, layers}); }
+
 std::vector<uint32_t> paint(const Painting& p) {
     const int w = p.w * kTimes, h = p.h * kTimes;
     std::vector<Rgba> all(size_t(w) * h);  // the colours times the opacity

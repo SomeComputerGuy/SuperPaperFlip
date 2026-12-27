@@ -58,6 +58,8 @@ final class Native {
     static native void stop();
     static native String reportInfo();
 
+    /** what is printed on the buttons for 2, 1 and A; empty: the game shows its own. `brand`: 0 plain letters, 1 Xbox, 2 PlayStation */
+    static native void setButtonMarks(String two, String one, String flip, int brand);
     static native void setPad(int buttons, float lx, float ly, float rx, float ry, boolean oneStick);
     static native void setTouchButtons(int held);
     static native void setPointer(boolean down, float x, float y);

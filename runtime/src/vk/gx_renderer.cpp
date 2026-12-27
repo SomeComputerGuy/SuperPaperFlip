@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "gx/same_layers.h"
+#include "redraw/buttons.h"
 #include "letters.h"
 #include "shapes.h"
 #include "runtime.h"
@@ -309,10 +310,11 @@ GxRenderer::~GxRenderer() {
         if (t.bytes) vmaDestroyBuffer(R.vma, t.bytes, t.bytes_memory);
         drop(t.image);
     }
-    for (auto& [hash, l] : sharp_) {
-        vkDestroyImageView(R.device, l.view, nullptr);
-        drop(l.image);
-    }
+    for (auto* all : {&sharp_, &buttons_})
+        for (auto& [hash, l] : *all) {
+            vkDestroyImageView(R.device, l.view, nullptr);
+            drop(l.image);
+        }
     drop(color_);
     drop(depth_);
     drop(picture_);
@@ -411,6 +413,15 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
     vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, 0, 0, nullptr, 1, &b, 0, nullptr);
 }
 
+void GxRenderer::want_button(uint64_t texture, Sharp& l) {
+    l.made = std::async(std::launch::async, [texture] {
+        const std::vector<uint32_t> all = redraw::buttons::picture(texture);
+        std::vector<uint8_t> bytes(all.size() * 4);
+        std::memcpy(bytes.data(), all.data(), bytes.size());
+        return bytes;
+    });
+}
+
 void GxRenderer::take_textures(const gx::Frame& f) {
     if (f.new_textures.empty()) return;
     const Upload u = upload(f.texels.data(), VkDeviceSize(f.texels.size()) * 4);
@@ -432,6 +443,14 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         vkCmdCopyBufferToImage(command_buffer(), u.buf, to.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, t.levels, regions.data());
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
+        if (redraw::buttons::known(t.name.texture, t.width, t.height)) {
+            const auto [button, fresh] = buttons_.try_emplace(t.name.texture);
+            to.button = &button->second;
+            to.button->steps = redraw::kLevels - 1;
+            to.button->width = uint32_t(t.width) * redraw::kTimes, to.button->height = uint32_t(t.height) * redraw::kTimes;
+            to.button->format = kColor;
+            if (fresh) want_button(t.name.texture, button->second);
+        }
         const bool shape = t.levels == 1 && shapes::known(t.name.texture);
         if (!shape && !t.letters && take_drawing(t, &f.texels[t.first_texel], to)) continue;
         if (t.letters || shape) {
@@ -480,10 +499,7 @@ void GxRenderer::take_sharp() {
         if (l.unread && options_.redrawn) l.made = reader_->read(*std::exchange(l.unread, nullptr));
         const bool ready = l.made.valid() && l.made.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
         if (l.drawing && !l.users && (ready || !l.made.valid())) {
-            if (l.image.image) {
-                retire_image(l.image);
-                on_complete([view = l.view] { vkDestroyImageView(R.device, view, nullptr); });
-            }
+            drop_sharp(l);
             i = sharp_.erase(i);
             continue;
         }
@@ -493,23 +509,47 @@ void GxRenderer::take_sharp() {
         const std::vector<uint8_t> all = l.made.get();
         if (all.empty()) continue;  // the original stays
         taken += all.size();
-        const bool blocks = l.drawing;
-        const Upload u = upload(all.data(), all.size(), 16);  // a block
-        make_image(l.image, l.format, l.width, l.height, l.steps + 1 + l.smaller, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
-        prepare(l.image, Use::COPY_DST);
-        std::vector<VkBufferImageCopy> regions(l.steps + 1 + l.smaller);
-        VkDeviceSize at = u.offset;
-        for (uint32_t n = 0; n < regions.size(); ++n) {
-            const uint32_t w = std::max(l.width >> n, 1u), h = std::max(l.height >> n, 1u);
-            regions[n].bufferOffset = at;
-            regions[n].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, n, 0, 1};
-            regions[n].imageExtent = {w, h, 1};
-            at += blocks ? VkDeviceSize(redraw::blocks(w, h)) * 16 : VkDeviceSize(w) * h * (l.format == kColor ? 4 : 1);
-        }
-        vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(regions.size()), regions.data());
-        prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-        constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
-        l.view = l.format != VK_FORMAT_R8_UNORM ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
+        put_sharp(l, all);
+    }
+}
+
+void GxRenderer::put_sharp(Sharp& l, const std::vector<uint8_t>& all) {
+    const bool blocks = l.drawing;
+    const Upload u = upload(all.data(), all.size(), 16);  // a block
+    make_image(l.image, l.format, l.width, l.height, l.steps + 1 + l.smaller, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    prepare(l.image, Use::COPY_DST);
+    std::vector<VkBufferImageCopy> regions(l.steps + 1 + l.smaller);
+    VkDeviceSize at = u.offset;
+    for (uint32_t n = 0; n < regions.size(); ++n) {
+        const uint32_t w = std::max(l.width >> n, 1u), h = std::max(l.height >> n, 1u);
+        regions[n].bufferOffset = at;
+        regions[n].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, n, 0, 1};
+        regions[n].imageExtent = {w, h, 1};
+        at += blocks ? VkDeviceSize(redraw::blocks(w, h)) * 16 : VkDeviceSize(w) * h * (l.format == kColor ? 4 : 1);
+    }
+    vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(regions.size()), regions.data());
+    prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
+    l.view = l.format != VK_FORMAT_R8_UNORM ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
+}
+
+void GxRenderer::drop_sharp(Sharp& l) {
+    if (!l.image.image) return;
+    retire_image(l.image);
+    on_complete([view = l.view] { vkDestroyImageView(R.device, view, nullptr); });
+    l.image = {}, l.view = VK_NULL_HANDLE;
+}
+
+void GxRenderer::take_buttons() {
+    if (const uint32_t now = redraw::buttons::version(); now != buttons_version_) {
+        buttons_version_ = now;
+        for (auto& [hash, l] : buttons_) want_button(hash, l);
+    }
+    for (auto& [hash, l] : buttons_) {
+        if (!l.made.valid() || l.made.wait_for(std::chrono::seconds(0)) != std::future_status::ready) continue;
+        const std::vector<uint8_t> all = l.made.get();
+        drop_sharp(l);
+        if (!all.empty()) put_sharp(l, all);
     }
 }
 
@@ -1090,6 +1130,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
     take_vertices(f, cached);
     take_textures(f);
     take_sharp();
+    take_buttons();
     prepare_copies(f);
 
     // what a copy clears: only what draws may change, and alpha only if the memory has it

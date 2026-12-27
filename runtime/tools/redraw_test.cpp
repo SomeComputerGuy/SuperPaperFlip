@@ -9,6 +9,7 @@
 #include <random>
 
 #include "../src/art/picture.h"
+#include "../src/redraw/buttons.h"
 #include "../src/redraw/enlarge.h"
 #include "../src/redraw/heads.h"
 #include "../src/redraw/make_pictures.h"
@@ -418,12 +419,30 @@ void shapes() {
     check(shapes(32, 32, 0x2080FF, [](int x, int y) { return x % 8 && y % 8; }).second == 28 * 28, "tiles stay boxes");
 }
 
+void button_pictures() {
+    using namespace redraw::buttons;
+    constexpr uint64_t kA = 0x42BCA1C8AB4B3DFB;  // 48 x 48
+    check(known(kA, 48, 48) && !known(kA, 48, 40) && !known(1, 48, 48), "the game's pictures of buttons are known by name and size");
+    check(picture(kA).empty(), "without a controller the game shows its own");
+    use({"A", "B", "X"});
+    const uint32_t before = version();
+    use({"A", "B", "X"});
+    const std::vector<uint32_t> x = picture(kA);
+    check(version() == before && x.size() == 192 * 192 + 96 * 96 + 48 * 48, "a button has all its sizes");
+    use({"A", "B", "Y"});
+    check(version() != before && picture(kA) != x, "another letter is another picture");
+    use({"A", "B", "Select"});
+    check(picture(kA).empty(), "a word does not fit on a button");
+    for (const char* mark : {"\u2715", "\u25CB", "\u25A1", "\u25B3", "L1", "R2", "LB", "RT", "ZL"}) use({"A", "B", mark}), check(!picture(kA).empty(), mark);
+}
+
 int main(int n, char** v) {
     if (n < 2) return fprintf(stderr, "redraw_test NEW_FOLDER [without-chip]\n"), 2;
     if (!std::filesystem::create_directory(v[1])) return fprintf(stderr, "%s is there already\n", v[1]), 2;
     check(Enlarger::chip().empty() == (n > 2), n > 2 ? "there is no graphics chip" : "there is a graphics chip to try");
     const std::string path = std::string(v[1]) + "/pictures";
     shapes();
+    button_pictures();
     half_files(path);
     outdated(path);
     notes(path);

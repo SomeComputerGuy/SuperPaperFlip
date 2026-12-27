@@ -7,12 +7,10 @@ import android.view.MotionEvent;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Consumer;
 
 /** The controllers: their buttons go to the game as InputMapper says, and their sticks. */
 final class Pads {
     private static final int NOBODY = -1;
-    private static final long TAP_MS = 80;
 
     private static final class Pad {
         InputMapper map;
@@ -20,7 +18,7 @@ final class Pads {
         final Map<Integer, Integer> keys = new HashMap<>();  // the buttons held and what they do; a change of `map` does not let go of them
         int axes;            // the same button may come as a key, as an axis or as both
         float lx, ly, rx, ry;
-        boolean plusKey, plusAxis;  // the button for "+" is held, in the game or in a menu
+        boolean optionsAxis;  // an axis with the button for the options is held, in the game or in a menu
     }
 
     private final Map<Integer, Pad> pads = new HashMap<>();
@@ -60,13 +58,13 @@ final class Pads {
     }
 
     private final SharedPreferences prefs;
-    private final Consumer<Boolean> plus;
+    private final Runnable options;
     private int last = NOBODY;  // the controller used last
 
-    /** `plus` hears when the button for "+" is pressed (true) and let go of; the game does not */
-    Pads(SharedPreferences prefs, Consumer<Boolean> plus) {
+    /** `options` hears when the button for them is pressed */
+    Pads(SharedPreferences prefs, Runnable options) {
         this.prefs = prefs;
-        this.plus = plus;
+        this.options = options;
     }
 
     private Pad pad(int device) {
@@ -97,22 +95,34 @@ final class Pads {
     }
 
     /** they were changed */
-    void changed() { for (Pad p : pads.values()) p.map = null; }
+    void changed() {
+        for (Pad p : pads.values()) p.map = null;
+        show();
+    }
+
+    /** the game's texts show the buttons of device() */
+    void show() {
+        if (device() == null) InputMapper.hide();
+        else map().show();
+    }
+
+    private void used(int device) {
+        if (device == last) return;
+        last = device;
+        show();
+    }
 
     private int bits(Pad p, int code) {
+        return InputMapper.bits(p.map.function(code));
+    }
+
+    private static boolean opensOptions(Pad p, int code) {
         final int f = p.map.function(code);
-        return f == InputMapper.PLUS ? 0 : p.map.bits(f);
+        return f == InputMapper.OPTIONS || f == InputMapper.OPTIONS_TOO;
     }
 
-    private void plusHeld(Pad p, boolean key, boolean axis) {
-        final boolean before = p.plusKey || p.plusAxis, now = key || axis;
-        p.plusKey = key;
-        p.plusAxis = axis;
-        if (now != before) plus.accept(now);
-    }
-
-    private static boolean plusAxis(Pad p, MotionEvent e) {
-        for (int code : InputMapper.analogButtons(e)) if (p.map.function(code) == InputMapper.PLUS) return true;
+    private static boolean optionsAxis(Pad p, MotionEvent e) {
+        for (int code : InputMapper.analogButtons(e)) if (opensOptions(p, code)) return true;
         return false;
     }
 
@@ -120,24 +130,13 @@ final class Pads {
     boolean key(KeyEvent e) {
         final int code = e.getKeyCode();
         if (!isPad(e.getDevice()) || !InputMapper.assignable(code) || (e.getAction() != KeyEvent.ACTION_DOWN && e.getAction() != KeyEvent.ACTION_UP)) return false;
-        final Pad p = pad(last = e.getDeviceId());
+        final Pad p = pad(e.getDeviceId());
+        used(e.getDeviceId());
         if (e.getAction() == KeyEvent.ACTION_UP) p.keys.remove(code);
         else if (e.getRepeatCount() == 0) p.keys.put(code, bits(p, code));
         send();
-        if (p.map.function(code) == InputMapper.PLUS && e.getRepeatCount() == 0) plusHeld(p, e.getAction() == KeyEvent.ACTION_DOWN, p.plusAxis);
+        if (opensOptions(p, code) && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) options.run();
         return true;
-    }
-
-    private int pressed;  // for a moment
-
-    /** Presses a function's button for as long as the game needs to see it. */
-    void tap(int function, android.os.Handler handler) {
-        pressed = map().bits(function);
-        send();
-        handler.postDelayed(() -> {
-            pressed = 0;
-            send();
-        }, TAP_MS);
     }
 
     /** true if a stick or a trigger was moved */
@@ -154,7 +153,9 @@ final class Pads {
         p.axes = 0;
         for (int code : InputMapper.analogButtons(e)) p.axes |= bits(p, code);
         send();
-        plusHeld(p, p.plusKey, plusAxis(p, e));
+        final boolean before = p.optionsAxis;
+        p.optionsAxis = optionsAxis(p, e);
+        if (p.optionsAxis && !before) options.run();
         return true;
     }
 
@@ -162,25 +163,26 @@ final class Pads {
     void movedInMenu(MotionEvent e) {
         if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return;
         final Pad p = pad(e.getDeviceId());
-        p.plusAxis = plusAxis(p, e);
+        p.optionsAxis = optionsAxis(p, e);
     }
 
     void gone(int device) {
         if (pads.remove(device) != null) send();
+        show();
     }
 
     /** nothing is held any more: the app does not hear of it while it is behind others */
     void release() {
         pads.replaceAll((device, p) -> {
             final Pad now = new Pad();
-            now.plusAxis = p.plusAxis;
+            now.optionsAxis = p.optionsAxis;
             return now;
         });
         send();
     }
 
     private void send() {
-        int buttons = pressed;
+        int buttons = 0;
         float lx = 0, ly = 0, rx = 0, ry = 0;
         boolean oneStick = false;
         for (Pad p : pads.values()) {

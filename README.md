@@ -182,9 +182,7 @@ This is the current button layout. It is new, has not been tried with a real con
 | L | Point | Only without a right stick: pointer on or off, the D-pad moves it |
 | Right stick | Point | Move the pointer; it stays for 2 seconds |
 | + | + | The game's menu |
-| − | − | Show the controls |
-
-On Android, holding **+** opens the options. Every button can be changed there.
+| − | − | Android: the settings, where every button can be changed. Computers: the game's page of controls |
 
 **Xbox and PlayStation:** the buttons follow their place on the controller, whatever is printed on them.
 

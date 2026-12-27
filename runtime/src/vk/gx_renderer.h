@@ -81,6 +81,7 @@ private:
         const uint8_t* mapped = nullptr;
         gx::EmptyCells cells;  // not for a copy
         Sharp* sharp = nullptr;
+        Sharp* button = nullptr;  // the same button of the player's controller, see redraw/buttons.h
         gx::Copy copy{};               // the last one that made its picture
         uint64_t made = 0, bytes_of = 0;  // number of that copy, and of the one whose bytes are in `bytes`
     };
@@ -107,9 +108,14 @@ private:
     void take_textures(const gx::Frame& frame);
     void drop_textures(const gx::Frame& frame);
     void take_sharp();
+    void take_buttons();
+    void want_button(uint64_t texture, Sharp& l);
+    void put_sharp(Sharp& l, const std::vector<uint8_t>& all);
+    void drop_sharp(Sharp& l);
     bool take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to);  // false: there is none
     // the larger picture that draws see, if there is one, also where the game doesn't smooth its own (the page of the save files)
     const Sharp* sharp_of(const Texture& t) const {
+        if (t.button && t.button->view) return t.button;
         const Sharp* s = t.sharp;
         return s && s->view && (options_.redrawn || s->format == VK_FORMAT_R8_UNORM) ? s : nullptr;
     }
@@ -153,6 +159,8 @@ private:
     size_t vertex_words_ = 0;
     std::vector<Texture> textures_;  // by number
     std::map<uint64_t, Sharp> sharp_;  // by the hash of the original
+    std::map<uint64_t, Sharp> buttons_;  // the same
+    uint32_t buttons_version_ = 0;
     std::shared_ptr<const redraw::Pictures> pictures_;
     std::unique_ptr<redraw::Reader> reader_;
     Texture white_;                  // for those that a draw does not use

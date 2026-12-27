@@ -65,6 +65,7 @@ namespace {
           "  --sound <file>             what the console plays, as WAV\n"
           "  --press <n>                holds 2 in 3 of n readings of the remote\n"
           "  --saves <folder>           keeps the save files there\n"
+          "  --own-options              as in an app whose settings take the place of the game's page of controls\n"
           "  --record <file> <n> <m>    m pictures from picture n on, for gx_replay\n"
           "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n"
 #ifdef HEADLESS_DRAWS
@@ -317,6 +318,7 @@ int run(int argc, char** argv) {
         else if (option == "--place") watched.push_back({next(), 0, 0, false, (uint32_t)std::max(1, atoi(next())), ""});
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
+        else if (option == "--own-options") start.settings.own_options = true;
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }

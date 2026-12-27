@@ -51,7 +51,6 @@ constexpr struct { const char* label; float x, y, radius; Action action; } kTouc
     {"A", -0.18f, 0.44f, 0.09f, {kA}},
     {"B", -0.18f, 0.66f, 0.07f, {kB}},
     {"\u2248", -0.38f, 0.56f, 0.07f, {.shake = true}},
-    {"\u2212", 0.16f, 0.90f, 0.06f, {kMinus}},
     {"+", -0.16f, 0.90f, 0.06f, {kPlus}},
 };
 

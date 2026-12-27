@@ -112,22 +112,23 @@
     <string name="opt_buttons_reset">Ripristina predefiniti</string>
     <string name="cs_buttons_for">Per: %1$s</string>
     <string-array name="pad_functions">
-        <item>Salta, conferma (2)</item>
-        <item>Pixl, annulla (1)</item>
+        <item>Salta / Conferma</item>
+        <item>Usa un Pixl / Annulla</item>
         <item></item>
-        <item>Menu rapido (1+2)</item>
-        <item>Passa tra 2D e 3D (A)</item>
+        <item>Menu veloce</item>
+        <item>Svolta</item>
         <item>Scuoti il telecomando Wii</item>
         <item></item>
-        <item>Puntatore sì o no</item>
-        <item>Tasto –</item>
-        <item>Tasto + (tenere premuto: impostazioni)</item>
+        <item>Chiedi aiuto a Consilia</item>
+        <item>Impostazioni</item>
+        <item>Menu</item>
         <item></item>
         <item>Croce su</item>
         <item>Croce giù</item>
         <item>Croce sinistra</item>
         <item>Croce destra</item>
     </string-array>
+    <string name="pad_right_stick">Levetta destra</string>
     <string name="pad_second">%1$s, secondo tasto</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Comandi su schermo</string>

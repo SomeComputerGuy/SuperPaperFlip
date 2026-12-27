@@ -17,6 +17,7 @@ struct Settings {
     bool progressive = true;
     uint8_t sound = 1;          // 0 mono, 1 stereo, 2 surround
     uint32_t seconds = 0;       // the date and time at the start, counted from 1 January 2000
+    bool own_options = false;   // "-" opens the app's settings instead of the game's page of controls
     std::string save_folder;    // for all discs; the game's own files go to <save_folder>/<game ID>. "": they are not kept
 };
 uint8_t default_language(Region region);

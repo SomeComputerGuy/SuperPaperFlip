@@ -17,6 +17,7 @@
 #include "fifo_recording.h"
 #include "gx/frame_builder.h"
 #include "recomp_table.h"
+#include "redraw/buttons.h"
 #include "runtime.h"
 #include "vk/gx_renderer.h"
 #include "vk/vk_window.h"
@@ -283,7 +284,10 @@ int main(int argc, char** argv) {
             options.scale_x = float(std::atof(next()) / 608);
             options.scale_y = float(std::atof(next()) / 480);
         } else if (a == "--filter") options.copy_filter = true;
-        else if (a == "--small-indices") g_largest_index = 0xFFFFFF;
+        else if (a == "--buttons") {  // what is printed on those for 2, 1 and A
+            const std::string two = next(), one = next();
+            redraw::buttons::use({two, one, next()});
+        } else if (a == "--small-indices") g_largest_index = 0xFFFFFF;
         else if (a == "--six-bits") options.six_bits = true;
         else if (a == "--all-pixels") options.skip_empty = options.join_layers = false;
         else if (a == "--place") options.sample_place = float(std::atof(next()));
