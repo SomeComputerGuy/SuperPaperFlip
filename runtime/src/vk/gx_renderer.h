@@ -54,10 +54,12 @@ public:
     uint64_t waits() const { return waits_; }  // of copy_bytes(), since the start
 
 private:
-    // A sheet of the game's font, enlarged by a thread of its own; the original is shown until then.
-    struct Letters {
-        std::future<std::vector<uint8_t>> made;
-        uint32_t width = 0, height = 0;
+    // A sheet of the game's font or a piece of its boxes, drawn larger by a thread of its own; the original is shown until
+    // then. Its smaller levels end with the original, for pictures that show it no larger than the console does.
+    struct Sharp {
+        std::future<std::vector<uint8_t>> made;  // the bytes of all levels
+        uint32_t width = 0, height = 0, steps = 0;  // of the largest one; how many are larger than the original
+        VkFormat format{};
         Image image;
         VkImageView view = VK_NULL_HANDLE;
     };
@@ -70,7 +72,7 @@ private:
         VmaAllocation bytes_memory = nullptr;
         const uint8_t* mapped = nullptr;
         gx::EmptyCells cells;  // not for a copy
-        Letters* letters = nullptr;
+        Sharp* sharp = nullptr;
         gx::Copy copy{};               // the last one that made its picture
         uint64_t made = 0, bytes_of = 0;  // number of that copy, and of the one whose bytes are in `bytes`
     };
@@ -92,8 +94,10 @@ private:
     void take_vertices(const gx::Frame& frame, const std::vector<uint32_t>& cached);
     void take_textures(const gx::Frame& frame);
     void drop_textures(const gx::Frame& frame);
-    void take_letters();
-    static VkImageView seen(const Texture& t) { return t.letters && t.letters->view ? t.letters->view : t.view; }
+    void take_sharp();
+    // the larger picture that a draw sees with this filter, if there is one
+    static const Sharp* sharp_of(const Texture& t, uint32_t mode0) { return t.sharp && t.sharp->view && mode0 >> 4 & 1 ? t.sharp : nullptr; }
+    uint32_t sharp_steps(const gx::TextureSet& textures, uint32_t slot) const;
     void resize(const Options& options);
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);
     VkDescriptorSet texture_set(const gx::TextureSet& textures);
@@ -126,7 +130,7 @@ private:
     VmaAllocation vertices_memory_ = nullptr;
     size_t vertex_words_ = 0;
     std::vector<Texture> textures_;  // by number
-    std::map<uint64_t, Letters> letters_;  // by the hash of the sheet; the game has a few
+    std::map<uint64_t, Sharp> sharp_;  // by the hash of the original; the game has a few
     Texture white_;                  // for those that a draw does not use
 
     VkDescriptorSetLayout state_layout_ = VK_NULL_HANDLE, texture_layout_ = VK_NULL_HANDLE, copy_set_layout_ = VK_NULL_HANDLE;

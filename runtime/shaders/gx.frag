@@ -80,6 +80,13 @@ vec4 texel(uint n, vec2 at, vec2 from) {
         if (smaller) level = max(level, 1.0 / 512.0);
         linear = (use.x >> (smaller ? 7 : 4) & 1u) != 0u;
     }
+    // a picture of ours in place of the game's: that many of its levels are larger
+    uint larger = bits(use.x, 24, 2);
+    if (larger != 0u) {
+        vec4 change = abs(vec4(dFdx(from), dFdy(from)));
+        float most = max(max(change.x, change.z), max(change.y, change.w));
+        level = most > 0.0 ? clamp(log2(most) + float(larger), 0.0, float(larger)) : 0.0;
+    }
     // nearest: not on the border of two texels
     vec2 p = (at + (linear ? 0.0 : 0.5)) / uintBitsToFloat(use.zw);
     return floor(read_texture(n, p, level) * 255.0 + 0.5);
@@ -416,7 +423,9 @@ void main() {
     if (!colored(result)) discard;
 #endif
 
-    int depth = clamp(16777216 - int(ceil(gl_FragCoord.z * 16777216.0)), 0, 16777215);  // turned round, see gx.vert
+    // turned round, see gx.vert; some chips keep it from a half to one
+    float start = draw.frozen_depth.w;
+    int depth = 16777215 - int(clamp(floor((gl_FragCoord.z - start) / (1.0 - start) * 16777215.0 + 0.5), 0.0, 16777215.0));
 #ifdef WRITES_DEPTH
     if (frozen()) depth = int(clamp(dot(vec3(gl_FragCoord.xy, 1.0), draw.frozen_depth.xyz), 0.0, 16777215.0));
     if (depth_texture() >> 2 != 0u) {
@@ -426,7 +435,7 @@ void main() {
         if (depth_texture() >> 2 == 1u) z += depth;
         depth = z & 0xFFFFFF;
     }
-    gl_FragDepth = float(16777216 - depth) / 16777216.0;
+    gl_FragDepth = start + (1.0 - start) * (float(16777215 - depth) / 16777215.0);
 #endif
 
     if (fog_mode() != 0u) {

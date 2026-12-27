@@ -115,6 +115,7 @@ const char* fmt_name(VkFormat f) {
     case VK_FORMAT_R16G16_SFLOAT: return "RG16F";
     case VK_FORMAT_R32_SFLOAT: return "R32F";
     case VK_FORMAT_D16_UNORM: return "D16";
+    case VK_FORMAT_X8_D24_UNORM_PACK32: return "D24";
     case VK_FORMAT_D32_SFLOAT: return "D32";
     case VK_FORMAT_D24_UNORM_S8_UINT: return "D24S8";
     case VK_FORMAT_D32_SFLOAT_S8_UINT: return "D32S8";

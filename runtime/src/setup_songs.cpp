@@ -10,9 +10,9 @@
 namespace setup_songs {
 namespace {
 
-// the title theme, Flipside, the first road of each chapter, then the other places
+// Flipside, the title theme, the first road of each chapter, then the other places
 constexpr const char* kSongs[] = {
-    "sys_title1_44k_lp",      "map_town_omote1_44k_lp",  "map_stg1_1_44k_e_lp",     "map_stg2_1_e3_44k_lp",   "map_stg3_1_e6_44k_lp", "map_stg4_44k_lp",
+    "map_town_omote1_44k_lp", "sys_title1_44k_lp",       "map_stg1_1_44k_e_lp",     "map_stg2_1_e3_44k_lp",   "map_stg3_1_e6_44k_lp", "map_stg4_44k_lp",
     "map_stg5_1_e5_lp",       "map_stg6_44k_lp",         "map_stg7_44k_lp",         "map_stg1_sabaku_lp",     "map_stg2_yakata_e6_lp", "map_stg3_water1_22k_lp",
     "map_stg4_4d1_44k_lp",    "map_stg5_2_e14_lp",       "map_stg7_3_44k_lp",       "map_town_ura1_44k_lp",   "map_stg3_castle1_22k_lp", "map_stg5_truck2_44k_lp",
     "map_stg6_2_44k_lp",      "map_100f_44k_lp",         "map_dungeon1_22k_lp",     "map_stg8_1_44k_lp"};
