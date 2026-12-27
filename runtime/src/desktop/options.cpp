@@ -1,5 +1,6 @@
 #include "options.h"
 
+#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -39,7 +40,11 @@ void apply(const std::string& name) {
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0));
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
-    else mods::set_option(name, number(name, 0));
+    else {
+        const std::string value = word(name, "");
+        int n = 0;
+        if (std::from_chars(value.data(), value.data() + value.size(), n).ec == std::errc()) mods::set_option(name, n);
+    }
 }
 
 }  // namespace
