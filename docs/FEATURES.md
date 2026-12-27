@@ -30,8 +30,8 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | Feature | State |
 | --- | --- |
 | One screen, in 16:9 | Now |
-| While the game is prepared: its own logo, characters and music | Now |
-| Two screens: the game's characters on the lower one | Now, not tried yet |
+| While the game is prepared: its own logo, characters and music | Now, tried on Android TV and Linux |
+| Two screens: the game's characters on the lower one while the game is prepared, then a still picture | Now, not tried yet |
 | Two screens: the game on top, a map and the HUD below | Planned |
 | TV over USB-C | Planned |
 
@@ -40,8 +40,8 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | Feature | State |
 | --- | --- |
 | Higher resolution than on the Wii | Now |
-| Turnip driver for Adreno | Now |
-| Choose the resolution, up to 4K | Now, on Android |
+| Turnip driver for Adreno | Now, not tried yet |
+| Choose the resolution, up to 4K | Now, on Android, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
 | HD texture packs | Planned |
 | Your own Adreno driver package | Planned |
 | Profiles for each device | Planned |
