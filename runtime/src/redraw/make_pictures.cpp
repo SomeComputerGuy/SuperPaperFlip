@@ -503,6 +503,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     if (!pictures->finish(all_of(version))) return "can't write their file";
     const uint64_t size = pictures->size(), dead = pictures->dead();
     pictures.reset();
+    Pictures::remove(path + ".new");  // the app was closed while it was written: its place is needed now
     if (dead > size / kDeadPart && storage_has(path, size - dead + limits.reserve)) {
         const bool done = Pictures::tidy(path, cancel);
         LOG("[redraw] %.0f MB of their file did not count any more: %s", double(dead) / 1e6, done ? "written again" : "it stays as it is");

@@ -105,6 +105,12 @@ void Pictures::take_list(uint64_t size) {
     if (!read || head.file.magic != kMagic || head.file.version != kVersion || head.file.packing != packing_ || head.end > size || head.last.at + sizeof last + head.last.record.size != head.end ||
         fseeko(file_, (long long)head.last.at, SEEK_SET) || fread(&last, sizeof last, 1, file_) != 1 || memcmp(&last, &head.last.record, sizeof last))
         return;
+    // after a power cut a part of it may be empty: then the file itself is read
+    const auto good = [&](const ListLine& l) {
+        const auto kind = Record(l.record.kind);
+        return kind == Record::Picture ? l.at >= sizeof(FileHead) + sizeof(RecordHead) && l.at + l.record.size <= head.end : kind == Record::Begun || kind == Record::Unable || kind == Record::Finished;
+    };
+    if (!std::ranges::all_of(lines, good)) return;
     for (const ListLine& l : lines) {
         if (Record(l.record.kind) == Record::Picture) entries_[l.record.name] = {l.at, l.record.size, l.record.w, l.record.h, l.record.smaller, l.record.rules};
         note(Record(l.record.kind), l.record.name);

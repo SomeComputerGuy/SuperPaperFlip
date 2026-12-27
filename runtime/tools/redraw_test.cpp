@@ -169,6 +169,12 @@ void rules(const std::string& path) {
         check(p->find(1)->smaller == 0, "but one by newer rules does");
     }
     Pictures::remove(path + "-levels");
+    {
+        std::fstream list(path + ".list", std::ios::in | std::ios::out | std::ios::binary);
+        const std::vector<char> nothing(32);  // a line of it
+        list.seekp(-std::streamoff(nothing.size()), std::ios::end).write(nothing.data(), std::streamsize(nothing.size()));
+    }
+    check(right(), "a list with an empty part does not count");
     std::filesystem::remove(path + ".list");
     check(right(), "and so does the file");
     const uint64_t before = bytes(), dead = Pictures::open(path)->dead();
@@ -535,6 +541,8 @@ void button_pictures() {
     check(version() == before && x.size() == 192 * 192 + 96 * 96 + 48 * 48, "a button has all its sizes");
     use({"A", "B", "Y"});
     check(version() != before && picture(kA) != x, "another letter is another picture");
+    const std::vector<uint32_t> title = picture(0x169F2321518EAFA5);  // 48 x 48
+    check(title.size() == x.size() && title[94 * 192 + 16] == 0xFF000000 && !(title[2 * 192 + 2] >> 24), "the title's button lies on its black disc");
     use({"A", "B", "Select"});
     check(picture(kA).empty(), "a word does not fit on a button");
     for (const char* mark : {"\u2715", "\u25CB", "\u25A1", "\u25B3", "L1", "R2", "LB", "RT", "ZL"}) use({"A", "B", mark}), check(!picture(kA).empty(), mark);
