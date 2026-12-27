@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace art {
 namespace {
@@ -12,6 +13,7 @@ constexpr float kPi = 3.14159265f, kFps = 60, kGap = 24, kLeast = 60, kLogoTall 
 constexpr float kSpeed = 80, kLead = 0.75f, kAppear = 0.4f, kStop = 1.6f, kStopEvery = 7.5f, kFirstStop = 3;
 constexpr float kPeekIn = 0.6f, kPeekHold = 2.6f, kPeek = 2 * kPeekIn + kPeekHold, kPeekEvery = 8, kPeekFirst = 2, kPeekGap = 14, kPeekScale = 1.49f, kPeekOut = 0.8f, kPeekLeastOut = 0.5f,
                 kTilt = 10, kPeekLeast = 0.6f, kFigure = 180, kLow = 90;
+constexpr float kMenuPeek = 225, kMenuOut = 0.6f;  // in the menu: how tall at most, how much of it is to be seen
 // of the height, as on the game's title: a row of hills is 290 of 480 high and 344 wide, one of clouds 160 and 860
 constexpr float kHillsTall = 290 / 480.0f, kHillsWide = 344 / 480.0f, kCloudsTall = 160 / 480.0f, kCloudsWide = 860 / 480.0f;
 
@@ -48,6 +50,7 @@ void Scene::place(float w, float h, Place left, Place right, float card_wide, fl
     const float gap = kGap * k_, least = kLeast * k_, spare = std::max(0.0f, h - card_tall - 4 * gap);
     float row = std::min(kFigureTall * k_, kRowShare * spare);
     if (row < least) row = 0;
+    menu_ = false;
     alone_ = false;
     below_.scale = row / kFigureTall;
     below_.feet = h - gap;
@@ -75,24 +78,18 @@ void Scene::place(float w, float h, Place left, Place right, float card_wide, fl
     for (int s = 0; s < 2; s++) spot_[s] = spot({(w - card_wide) / 2, card_top_, card_wide, card_tall}, row_top, taken[s]);
 }
 
-void Scene::place_menu(float w, float h, Place card) {
-    alone_ = false;
+void Scene::place_menu(float w, float h, Place card, Place below) {
+    if (!menu_) leave();
+    menu_ = true;
     w_ = w;
     h_ = h;
     k_ = std::min(h, 1.5f * w) / 1080;
-    const float gap = kGap * k_ / 2, row = std::min(kFigureTall * k_, h - card.bottom() - 2 * gap);
-    below_.scale = row < kLeast * k_ ? 0 : row / kFigureTall;
-    below_.feet = h - gap;
-    above_.scale = 0;
-    logo_wide_ = 0;
-    sky_top_ = 0;
-    sky_tall_ = card.y;
-    const std::vector<Place> none[2];
-    lay_hearts(card.bottom(), card.w / 2, false, none);
-    for (Spot& s : spot_) s = spot(card, card.bottom(), {});
+    card_ = card;
+    room_ = below;
 }
 
 void Scene::place_alone(float w, float h) {
+    menu_ = false;
     alone_ = true;
     w_ = w;
     h_ = h;
@@ -258,6 +255,64 @@ void Scene::leave() {
     }
     if (guest_) let_go(guest_);
     guest_ = nullptr;
+    for (const Standing& f : group_) let_go(f.who);
+    group_.clear();
+    for (auto& f : side_)
+        if (f.who) let_go(std::exchange(f.who, nullptr));
+}
+
+// where a picture is not empty
+static Place seen(const Picture& p) {
+    int x0 = p.w, x1 = 0, y0 = p.h, y1 = 0;
+    for (int y = 0; y < p.h; y++)
+        for (int x = 0; x < p.w; x++)
+            if (p.pixels[(size_t)y * p.w + x] >> 24 > 32) x0 = std::min(x0, x), x1 = std::max(x1, x + 1), y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
+    return {(float)x0, (float)y0, (float)(x1 - x0), (float)(y1 - y0)};
+}
+
+// All of them in one size, evenly over the room and never beyond it.
+void Scene::stand(std::vector<Sprite>& out) {
+    while (group_.size() < kStanding) {
+        auto who = studio_->next_walker();
+        if (!who) return;
+        const Place s = who->pixl ? Place{} : seen(who->pose.at(0));
+        if (s.w <= 0) {
+            let_go(who);
+            continue;
+        }
+        group_.push_back({who, s});
+        group_since_ = now_;
+    }
+    const float least = kGap * k_;
+    float tallest = 0, wide = 0;
+    for (const Standing& f : group_) {
+        const float one = f.who->wide / (float)f.who->pose.at(0).w;
+        tallest = std::max(tallest, f.seen.h * one), wide += f.seen.w * one;
+    }
+    const float k = std::min(room_.h / tallest, (room_.w - (kStanding + 1) * least) / wide), gap = (room_.w - wide * k) / (kStanding + 1);
+    if (!(k > 0)) return;
+    float x = room_.x + gap;
+    for (const Standing& f : group_) {
+        const Picture& p = f.who->pose.at(0);
+        const float one = k * f.who->wide / (float)p.w;
+        out.push_back({&p, x + ((float)p.w / 2 - f.seen.x) * one, room_.bottom() + ((float)p.h / 2 - f.seen.bottom()) * one, (float)p.w * one, (float)p.h * one, 0,
+                       std::min(1.0f, (now_ - group_since_) / kAppear)});
+        x += f.seen.w * one + gap;
+    }
+}
+
+void Scene::look_in(std::vector<Sprite>& out) {
+    for (int s = 0; s < 2; s++) {
+        auto& f = side_[s];
+        if (!f.who) {
+            if (!(f.who = studio_->next_guest())) return;
+            f.since = now_;
+            f.height = std::uniform_real_distribution<float>()(chance_);
+        }
+        const float room = s ? w_ - card_.right() : card_.x, part = 2 * kMenuOut * half_wide(*f.who), k = std::min(room / part, kMenuPeek * k_ / f.who->tall);
+        const float tall = f.who->tall * k, a = std::min(1.0f, (now_ - f.since) / kPeekIn), x = part * k * a * a * (3 - 2 * a) - half_wide(*f.who) * k;
+        out.push_back({&f.who->pose.at((now_ - f.since) * kFps), s ? w_ - x : x, std::lerp(card_.y + tall, card_.bottom() - tall, f.height), f.who->wide * k, tall, s ? -kTilt : kTilt, 1, s == 0});
+    }
 }
 
 void Scene::peek(std::vector<Sprite>& out) {
@@ -356,9 +411,14 @@ void Scene::draw(float seconds, std::vector<Sprite>& out) {
     const auto strip = [&](const Picture& p, float middle, float wide, float tall, float from, float alpha) {
         for (float x = -std::fmod(from, wide); x < w_; x += wide) out.push_back({&p, x + wide / 2, middle, wide, tall, 0, alpha});
     };
-    strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (now_ * 0.008f + 0.5f) * h_, 0.5f);
-    strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
+    const float blown = menu_ ? 0 : now_;
+    strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (blown * 0.008f + 0.5f) * h_, 0.5f);
+    strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, blown * 0.016f * h_, 0.9f);
     strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
+    if (menu_) {
+        look_in(out);
+        return stand(out);
+    }
     hearts(out);
     if (!alone_) peek(out);
     if (logo_wide_ > 0) {

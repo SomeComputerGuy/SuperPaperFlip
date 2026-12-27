@@ -195,7 +195,7 @@ JNI_FN(jint, scene)(JNIEnv*, jclass) {
         g_page.disc = std::move(disc);
     }
     if (g_page.disc && !g_page.studio) {
-        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages");
+        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages);
         g_page.number++;
     }
     return g_page.studio && g_page.studio->backdrop() ? g_page.number : 0;
@@ -209,8 +209,12 @@ JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray 
     return scene.card_top();
 }
 JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h); }
-// In place of placeScene(): behind the menu, `x` to `tall`: its card.
-JNI_FN(void, placeMenuScene)(JNIEnv*, jclass, jfloat w, jfloat h, jfloat x, jfloat y, jfloat wide, jfloat tall) { page_scene(0).place_menu(w, h, {x, y, wide, tall}); }
+// In place of placeScene(), behind the menu. `places`: x, y, width, height of its card, then of the room between the buttons below.
+JNI_FN(void, placeMenuScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray places) {
+    jfloat p[8];
+    env->GetFloatArrayRegion(places, 0, 8, p);
+    page_scene(0).place_menu(w, h, {p[0], p[1], p[2], p[3]}, {p[4], p[5], p[6], p[7]});
+}
 // `at`, here and below: 0 the pages and the menu, 1 the second screen.
 // Eight numbers for each sprite: its picture, the x and y of its middle, width, height, degrees, alpha, 1 if mirrored. Returns how many sprites.
 JNI_FN(jint, drawScene)(JNIEnv* env, jclass, jint at, jfloat seconds, jfloatArray to) {

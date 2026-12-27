@@ -117,13 +117,35 @@ final class OptionsMenu extends Dialog {
 
     /** The game's cast behind everything (Scene::place_menu). */
     private final class Cast extends View {
+        private final float[] places = new float[8];
+        private final Rect box = new Rect();
+
         Cast() { super(OptionsMenu.this.getContext()); }
+
+        private Rect box(View v) {
+            box.set(0, 0, v.getWidth(), v.getHeight());
+            root.offsetDescendantRectToMyCoords(v, box);
+            return box;
+        }
+
+        private void place() {
+            places[0] = pageArea.left;
+            places[1] = pageArea.top + scroll.getTop();
+            places[2] = pageArea.width();
+            places[3] = scroll.getHeight();
+            Rect quit = box(feet[0]);
+            places[4] = quit.right;
+            places[5] = quit.top;
+            places[7] = Math.min(quit.bottom, getHeight()) - quit.top;
+            places[6] = box(feet[1]).left - places[4];
+            Native.placeMenuScene(getWidth(), getHeight(), places);
+        }
 
         @Override
         protected void onDraw(Canvas canvas) {
             float t = PageMotion.seconds(), shown = PageScene.shown(t);
             if (shown > 0) {
-                Native.placeMenuScene(getWidth(), getHeight(), pageArea.left, pageArea.top + scroll.getTop(), pageArea.width(), scroll.getHeight());
+                place();
                 PageScene.draw(PageScene.PAGES, canvas, t, shown);
             }
             postInvalidateDelayed(PageMotion.EVERY_MS);

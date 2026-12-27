@@ -4,6 +4,7 @@
 #pragma once
 #include <deque>
 #include <memory>
+#include <random>
 #include <utility>
 #include <vector>
 
@@ -33,9 +34,9 @@ public:
     // Instead of place(), for the second screen of a device, which has no card: a row above and one below, the logo between them
     // with the Pixls and the Pure Hearts all around it. Both screens may take their figures from the same studio.
     void place_alone(float w, float h);
-    // Instead of place(), behind the menu in the game: it has no logo and little room round its card. The cast walks below the
-    // card, the hearts rise and the others look in beside it, Count Bleck flies above it.
-    void place_menu(float w, float h, Place card);
+    // Instead of place(), behind the menu in the game, which is calm: nothing but the backdrop, some who stand still in `below`
+    // (between the menu's buttons), and one who looks in at each side of the card and stays.
+    void place_menu(float w, float h, Place card, Place below);
     void leave();  // it draws no more: gone() tells the pictures of its figures
     const Picture& cross() const { return backdrop_->cross; }  // once it is ready
     const std::string& lettering() const { return backdrop_->lettering; }  // the same
@@ -67,6 +68,8 @@ private:
     void peek(std::vector<Sprite>& out);
     void flight(std::vector<Sprite>& out) const;
     void around(std::vector<Sprite>& out);
+    void stand(std::vector<Sprite>& out);
+    void look_in(std::vector<Sprite>& out);
     void row(Row& r, std::vector<Sprite>& out);
     void let_go(const std::shared_ptr<const Walker>& who);
 
@@ -77,7 +80,19 @@ private:
     std::vector<int> gone_;
     float w_ = 0, h_ = 0, k_ = 1, card_top_ = 0, logo_middle_ = 0, logo_wide_ = 0;
     float sky_top_ = 0, sky_tall_ = 0;  // where Count Bleck flies
-    bool alone_ = false;
+    bool alone_ = false, menu_ = false;
+    Place card_, room_;  // the menu's
+    struct Standing {
+        std::shared_ptr<const Walker> who;
+        Place seen;  // what is to be seen of its picture
+    };
+    std::vector<Standing> group_;
+    struct {
+        std::shared_ptr<const Walker> who;
+        float since = 0, height = 0;  // height: 0 at the card's top, 1 at its bottom
+    } side_[2];
+    float group_since_ = 0;
+    std::mt19937 chance_{std::random_device()()};
     Spot spot_[2];
     struct Way {
         std::vector<std::pair<float, float>> points;  // evenly apart; the right one is mirrored

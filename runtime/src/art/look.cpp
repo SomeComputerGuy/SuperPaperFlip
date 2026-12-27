@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <random>
 #include <string>
 #include <utility>
 
@@ -75,6 +76,7 @@ constexpr Role kCast[] = {
     {"n_stg1_monban_m", "stg1_monban_m_"}, {"e_gii"}, {"n_G_ang_w"},
 };
 constexpr int kCount = (int)std::size(kCast);
+bool flies(int who) { return std::string_view(kCast[who].file).starts_with("FRY_"); }  // a Pixl
 constexpr const char* kPixls[] = {"FRY_infom", "FRY_bakudan", "FRY_slit", "FRY_hummr", "FRY_throw", "FRY_mekri", "FRY_mini", "FRY_hipat", "FRY_count", "FRY_dash", "FRY_move", "FRY_pkyrn"};
 constexpr Role kFlyer = {"e_jigen", "", "S_2", "W_2"};  // with his cape spread
 constexpr int kFlyerAfter = 6;                                 // so many of the row come first
@@ -302,7 +304,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
     return b;
 }
 
-Studio::Studio(std::shared_ptr<disc::Partition> disc, std::string folder) : disc_(std::move(disc)), folder_(std::move(folder)), thread_([this] { work(); }) {}
+Studio::Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what) : disc_(std::move(disc)), folder_(std::move(folder)), for_(what), thread_([this] { work(); }) {}
 
 Studio::~Studio() {
     {
@@ -363,6 +365,29 @@ bool add_hearts(disc::Partition& disc, const Backdrop& b, std::unique_ptr<HeartA
     return done + 1 < kHeartPictures;
 }
 
+// Some are hardly to be seen when they stand still.
+static bool solid(const Picture& p) {
+    size_t some = 0, full = 0;
+    for (const uint32_t c : p.pixels) some += c >> 24 > 32, full += c >> 24 > 200;
+    return 2 * full > some;
+}
+
+// From those that everybody knows: they are kept in files, so they are there at once.
+void Studio::work_for_menu() {
+    std::vector<int> who;
+    for (int i = 0; i < kKept; i++)
+        if (!flies(i)) who.push_back(i);
+    std::shuffle(who.begin(), who.end(), std::mt19937(std::random_device()()));
+    int made = 0;
+    for (size_t i = 0; i < who.size() && made < kStanding + 2 && !stop_; i++) {
+        std::shared_ptr<Walker> w = make_walker(*disc_, who[i], folder_, stop_);
+        if (!w || !solid(w->pose.at(0))) continue;
+        for (Picture& p : w->pose.pictures) number(p);
+        const std::scoped_lock lock(mutex_);
+        (made++ < kStanding ? row_ : guests_).push_back(std::move(w));
+    }
+}
+
 void Studio::work() {
     platform::set_thread_name("pages");
     const platform::LowPriority low;
@@ -376,6 +401,10 @@ void Studio::work() {
     for (Picture& p : b->dash.pictures) number(p);
     std::unique_lock lock(mutex_);
     backdrop_ = b;
+    if (for_ == For::Menu) {
+        lock.unlock();
+        return work_for_menu();
+    }
     using Clock = std::chrono::steady_clock;
     int row = 0, again = 0, guest = kCount / 2;  // the guests come from the other half, so nobody is there twice at once
     int known = 0, failed = 0, made = 0, pixl = 0;
@@ -425,7 +454,7 @@ void Studio::work() {
         const uint64_t took = platform::thread_cpu_us(pthread_self()) - start;
         if (draws) rest = Clock::now() + kRest * std::chrono::microseconds(took);
         others = made > kFlyerAfter && took > kQuickUs;
-        if (w) w->pixl = !flying && std::string_view(kCast[who].file).starts_with("FRY_");
+        if (w) w->pixl = !flying && flies(who);
         lock.lock();
         if (w && who == known && who < kKept) known++;
         failed = w ? 0 : failed + 1;

@@ -31,7 +31,7 @@ final class Native {
     static native int scene();
     static native float placeScene(float w, float h, float[] corners, float cardWide, float cardTall);
     static native void placeSecondScene(float w, float h);
-    static native void placeMenuScene(float w, float h, float cardX, float cardY, float cardWide, float cardTall);
+    static native void placeMenuScene(float w, float h, float[] places);
     static native int drawScene(int at, float seconds, float[] sprites);
     static native int[] scenePicture(int at, int sprite);
     static native int[] sceneCross();
