@@ -158,6 +158,17 @@ void rules(const std::string& path) {
         p->add(1, 4, 4, levels), p->add(2, 4, 4, levels), p->add(3, 4, 4, levels), p->add(2, 4, 4, later, 0, 3), p->begin(5), p->finish("all");
     }
     check(std::filesystem::exists(path + ".list") && right(), "the list knows the rules");
+    {
+        const std::string other = path + "-levels";
+        const auto p = Pictures::make(other, Packing::BC7);
+        const std::vector<uint8_t> more(packed_bytes(4 * kTimes, 4 * kTimes, kLevels + 1), 5);
+        p->add(1, 4, 4, more, 1, 1), p->begin(1), p->add(1, 4, 4, levels, 0, 1);
+        const auto one = p->find(1);
+        check(one && one->smaller == 1 && p->read(*one) == more && !p->deaths(1), "one with fewer smaller levels does not count instead");
+        p->add(1, 4, 4, levels, 0, 2);
+        check(p->find(1)->smaller == 0, "but one by newer rules does");
+        Pictures::remove(other);
+    }
     std::filesystem::remove(path + ".list");
     check(right(), "and so does the file");
     const uint64_t before = bytes(), dead = Pictures::open(path)->dead();

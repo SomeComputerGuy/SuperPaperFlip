@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
+#include <span>
 
 #ifdef _WIN32
 #include <io.h>
@@ -143,8 +144,13 @@ void Pictures::note(Record kind, uint64_t name) {
     }
 }
 
-bool Pictures::write(Record kind, uint64_t name, uint32_t w, uint32_t h, const std::vector<uint8_t>& stored, uint32_t smaller, uint32_t rules) {
+bool Pictures::write(Record kind, uint64_t name, uint32_t w, uint32_t h, const std::vector<uint8_t>& picture, uint32_t smaller, uint32_t rules) {
     const std::scoped_lock lock(mutex_);
+    // the same one with more of its smaller levels, from another file of the disc, was ready first
+    const auto there = entries_.find(name);
+    const bool late = kind == Record::Picture && there != entries_.end() && there->second.rules >= rules && there->second.smaller > smaller;
+    if (late) kind = Record::GivenBack;
+    const std::span<const uint8_t> stored(picture.data(), late ? 0 : picture.size());
     const RecordHead head{name, uint16_t(w), uint16_t(smaller), uint16_t(h), uint16_t(rules), uint32_t(stored.size()), uint32_t(kind)};
     if (fseeko(file_, (long long)end_, SEEK_SET) || fwrite(&head, sizeof head, 1, file_) != 1 || (!stored.empty() && fwrite(stored.data(), stored.size(), 1, file_) != 1) || fflush(file_)) return false;
     if (kind == Record::Picture) entries_[name] = {end_ + sizeof head, head.size, w, h, smaller, rules};

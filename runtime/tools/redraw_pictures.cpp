@@ -37,7 +37,7 @@ private:
 int write_changed(uint32_t rules, int n, char** files) {
     std::map<uint64_t, uint32_t> all;
     for (const redraw::Changed& c : redraw::kChanged)
-        if (c.texture) all[c.texture] = c.rules;
+        if (c.texture && c.rules != rules) all[c.texture] = c.rules;  // those of this change are looked for again
     for (; n > 1; n -= 2, files += 2) {
         const auto before = redraw::Pictures::open(files[0]), after = redraw::Pictures::open(files[1]);
         if (!before || !after || before->packing() != after->packing()) return fprintf(stderr, "can't compare %s with %s\n", files[0], files[1]), 1;
