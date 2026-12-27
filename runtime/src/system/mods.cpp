@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <string_view>
 
 #include "../guest_map.h"
 
@@ -11,11 +12,11 @@ namespace mods {
 
 namespace {
 
-std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0};
+std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
 std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
-    {"skip_fade", &skip_fade}, {"intro_skip", &intro_skip}, {"instant_text", &instant_text},
+    {"skip_fade", &skip_fade}, {"intro_skip", &intro_skip}, {"instant_text", &instant_text}, {"one_is_no", &one_is_no},
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens}};
@@ -60,6 +61,24 @@ void new_game(Cpu* c) {
 // As if the player held the button that writes a page at once (4), except where the text does not allow it (0x80).
 void write_page(Cpu* c) {
     if (on(instant_text) && !(c->r[3] & 0x80)) c->r[3] |= 4;
+}
+
+// ---- questions
+
+// "<select FIRST CANCEL WIDTH HEIGHT>" and the answers, a line each: what button 1 chooses is CANCEL, and with -1 it does
+// nothing. That is so in most questions of the game, also where the answers are Yes and No, in the words of its languages:
+constexpr std::string_view kYesNo[] = {"Yes\nNo", "Oui\nNon", "Ja\nNein", "S\xEC\nNo", "S\xED\nNo", "\x82\xCD\x81\x40\x82\xA2\n\x82\xA2\x82\xA2\x82\xA6",
+                                        "\xEC\x98\x88\n\xEC\x95\x84\xEB\x8B\x88\xEC\x9A\x94"};
+// Button 1 was pressed: r0 and r5 are CANCEL, the window's text is 64 KB before r4.
+void no_button(Cpu* c) {
+    if (!on(one_is_no) || c->r[0] != 0xFFFFFFFF) return;
+    const uint32_t text = ld32(c->r[4] - 0x10000);
+    if (text < 0x80000000 || text >= 0x94000000 - 64) return;  // no memory of the game
+    std::string_view answers((const char*)ppc_ptr(text), 64);
+    answers = answers.substr(0, answers.find('\0'));
+    const size_t end = answers.find(">\n");
+    if (!answers.starts_with("<select ") || end == answers.npos) return;
+    if (std::ranges::find(kYesNo, answers.substr(end + 2)) != std::end(kYesNo)) c->r[0] = c->r[5] = 1;
 }
 
 // ---- cheats
@@ -137,6 +156,7 @@ const std::vector<Place> kPlaces = {
     {"seq_logoMain", 0x1E8, 0x41820014, kAll, button_pressed}, {"seq_logoMain", 0x1F0, 0x38030001, kAll, next_screen},
     {"seq_loadMain", 0x8C, 0x48000001, kCall, new_game}, {"seq_loadMain", 0xF4, 0x48000001, kCall, new_game},
     {"msgMain", 0x1C4, 0x5460077B, kAll, write_page}, {"msgMain", 0x3C0, 0x5460077B, kAll, write_page},
+    {"selectWindow_Main", 0x200, 0x2C00FFFF, kAll, no_button},
     {"pouchAddHp", 0, 0x3CA00000, kUpper, add_hp}, {"marioCheckIfCanTakeDamage", 0x164, 0x4E800020, kAll, can_be_hurt, 0x184},
     {"pouchMain", 0, 0x9421FFE0, kAll, every_step}, {"pouchMain", 0x18, 0x2C030000, kAll, flip_card}, {"pouchMain", 0x60, 0x2C030000, kAll, flip_card},
     {"npcTakeDamage", 0xBFC, 0x901804F0, kAll, enemy_hp},

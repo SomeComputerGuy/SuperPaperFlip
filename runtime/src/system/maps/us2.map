@@ -9,6 +9,7 @@ Reschedule data 8056D588
 RunQueueHint data 8056D58C
 RunQueueBits data 8056D590
 msgMain func 8002F3A0
+selectWindow_Main func 800343AC
 select_disp func 8003D134
 itemHandlePickupEffect func 80077630
 itemBlkGiveContainingItem func 8007CE48

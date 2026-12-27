@@ -37,6 +37,7 @@ npcTakeDamage func 801BF044
 npcHandleHitXp func 801C0B34
 evt_choco_machine_get_bar func 818167EC
 msgMain func 80251ABC
+selectWindow_Main func 80256EE8
 DecrementerExceptionCallback func 80271980
 DCInvalidateRange func 80272410
 DCFlushRange func 8027243C

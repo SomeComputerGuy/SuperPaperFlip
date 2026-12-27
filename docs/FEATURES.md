@@ -76,6 +76,7 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | --- | --- |
 | Skips the safety screens at the start | Now, can be turned off on Android |
 | Instant text | Now, on Android, tried on Linux |
+| Button 1 answers No | Now, on Android, tried on Linux |
 | Intro Skip | Now, on Android, tried on Linux |
 | Mods that replace game files | Planned |
 | Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, on Android, tried on Linux |

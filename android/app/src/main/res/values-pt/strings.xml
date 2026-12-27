@@ -159,6 +159,8 @@
     <string name="opt_intro_skip_hint">Um novo jogo começa em Flipside, sem a história do início.</string>
     <string name="opt_instant_text">Texto instantâneo</string>
     <string name="opt_instant_text_hint">Os balões mostram o texto todo de uma vez.</string>
+    <string name="opt_one_is_no">O botão 1 responde Não</string>
+    <string name="opt_one_is_no_hint">Nas perguntas de Sim e Não, o botão 1 escolhe Não. Na Wii não faz nada aí.</string>
     <string name="opt_redrawn">Imagens redesenhadas</string>
     <string name="opt_redrawn_hint">Desligado mostra as imagens como estão no disco. As redesenhadas são mantidas.</string>
     <string name="opt_group_cheats">Batotas</string>

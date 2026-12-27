@@ -159,6 +159,8 @@
     <string name="opt_intro_skip_hint">Ein neues Spiel beginnt in Flipstadt, ohne die Geschichte am Anfang.</string>
     <string name="opt_instant_text">Text sofort anzeigen</string>
     <string name="opt_instant_text_hint">Sprechblasen zeigen den ganzen Text auf einmal.</string>
+    <string name="opt_one_is_no">Taste 1 antwortet Nein</string>
+    <string name="opt_one_is_no_hint">Bei Fragen mit Ja und Nein wählt Taste 1 Nein. Auf der Wii tut sie dort nichts.</string>
     <string name="opt_redrawn">Neu gezeichnete Bilder</string>
     <string name="opt_redrawn_hint">Aus zeigt die Bilder, wie sie auf der Disc sind. Die neu gezeichneten bleiben erhalten.</string>
     <string name="opt_group_cheats">Cheats</string>

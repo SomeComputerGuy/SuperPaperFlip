@@ -159,6 +159,8 @@
     <string name="opt_intro_skip_hint">Een nieuw spel begint in Flipside, zonder het verhaal aan het begin.</string>
     <string name="opt_instant_text">Tekst meteen tonen</string>
     <string name="opt_instant_text_hint">Tekstballonnen laten alles in één keer zien.</string>
+    <string name="opt_one_is_no">Knop 1 antwoordt Nee</string>
+    <string name="opt_one_is_no_hint">Bij vragen met Ja en Nee kiest knop 1 Nee. Op de Wii doet die daar niets.</string>
     <string name="opt_redrawn">Opnieuw getekende beelden</string>
     <string name="opt_redrawn_hint">Uit toont de beelden zoals ze op de disc staan. De opnieuw getekende blijven bewaard.</string>
     <string name="opt_group_cheats">Cheats</string>

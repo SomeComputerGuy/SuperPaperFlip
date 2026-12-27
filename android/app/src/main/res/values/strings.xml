@@ -162,6 +162,8 @@
     <string name="opt_intro_skip_hint">A new game starts in Flipside, without the story at the beginning.</string>
     <string name="opt_instant_text">Instant text</string>
     <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
+    <string name="opt_one_is_no">Button 1 answers No</string>
+    <string name="opt_one_is_no_hint">In questions with Yes and No, button 1 chooses No. On the Wii it does nothing there.</string>
     <string name="opt_redrawn">Redrawn pictures</string>
     <string name="opt_redrawn_hint">Off shows the pictures as they are on the disc. The redrawn ones are kept.</string>
     <string name="opt_group_cheats">Cheats</string>

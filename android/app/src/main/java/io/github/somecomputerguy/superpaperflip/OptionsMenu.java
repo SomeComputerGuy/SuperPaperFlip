@@ -770,6 +770,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true), on -> set("skip_fade", on));
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, a.prefs.getBoolean("intro_skip", false), on -> set("intro_skip", on));
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, a.prefs.getBoolean("instant_text", false), on -> set("instant_text", on));
+        toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, a.prefs.getBoolean("one_is_no", false), on -> set("one_is_no", on));
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, a.prefs.getBoolean("redrawn", true), on -> set("redrawn", on));
         group(R.string.opt_group_cheats);
         note(a.getString(R.string.cheats_backup));
