@@ -153,6 +153,12 @@
     <string name="opt_low_latency_audio_hint">Уменьшает задержку звука, но на некоторых устройствах может трещать. Вступает в силу после перезапуска.</string>
     <string name="opt_mods">Моды</string>
     <string name="opt_group_mods">Изменения игры</string>
+    <string name="opt_skip_fade">Пропускать плавное появление заставки</string>
+    <string name="opt_skip_fade_hint">Экраны с предупреждениями в начале и их плавная смена не показываются. Вступает в силу после перезапуска.</string>
+    <string name="opt_intro_skip">Пропускать вступление</string>
+    <string name="opt_intro_skip_hint">Новая игра начинается во Флипсайде, без вступительной истории.</string>
+    <string name="opt_instant_text">Мгновенный текст</string>
+    <string name="opt_instant_text_hint">Реплики сразу появляются целиком.</string>
     <string name="opt_redrawn">Перерисованные изображения</string>
     <string name="opt_redrawn_hint">Выкл.: изображения как на диске. Перерисованные сохраняются.</string>
     <string name="opt_group_text">Текст и меню</string>

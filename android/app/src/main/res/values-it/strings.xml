@@ -153,6 +153,12 @@
     <string name="opt_low_latency_audio_hint">Riduce il ritardo del suono, ma su alcuni dispositivi può crepitare. Ha effetto dopo un riavvio.</string>
     <string name="opt_mods">Mod</string>
     <string name="opt_group_mods">Modifiche al gioco</string>
+    <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>
+    <string name="opt_skip_fade_hint">Le schermate di sicurezza iniziali e le loro dissolvenze vengono saltate. Ha effetto dopo un riavvio.</string>
+    <string name="opt_intro_skip">Salta l\'introduzione</string>
+    <string name="opt_intro_skip_hint">Una nuova partita comincia a Svoltadilà, senza la storia iniziale.</string>
+    <string name="opt_instant_text">Testo istantaneo</string>
+    <string name="opt_instant_text_hint">I fumetti mostrano subito tutto il testo.</string>
     <string name="opt_redrawn">Immagini ridisegnate</string>
     <string name="opt_redrawn_hint">Se disattivato, le immagini appaiono come sul disco. Quelle ridisegnate restano.</string>
     <string name="opt_group_text">Testo e menu</string>

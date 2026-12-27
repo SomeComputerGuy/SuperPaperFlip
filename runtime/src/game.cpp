@@ -12,6 +12,7 @@
 #include "recomp/wii_program.h"
 #include "runtime.h"
 #include "system/devices.h"
+#include "system/mods.h"
 #include "system/system.h"
 #include "vk/vk_window.h"
 
@@ -104,6 +105,7 @@ private:
         recomp::set_code_patch(&changes);
         program_.change(changes);
         source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
+        if (!mods::find_sites(program_, map_, source_.sites, error)) return false;
         source_.load = [main = std::move(main), packed = std::move(packed)](recomp::Program& p, std::string& err) { return wii::load_program(main, packed, p, err) && p.discover(err); };
         return true;
     }

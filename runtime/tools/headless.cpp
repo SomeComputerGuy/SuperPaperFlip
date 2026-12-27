@@ -35,6 +35,7 @@
 #include "recomp/wii_program.h"
 #include "runtime.h"
 #include "system/devices.h"
+#include "system/mods.h"
 #include "system/system.h"
 #include "system/trace.h"
 #ifdef HEADLESS_DRAWS
@@ -52,7 +53,8 @@ namespace {
     fputs("headless <disc folder or image> <map> [options]\n"
           "  --code <folder>            compiled code, made there if it is missing (default: interpreted)\n"
           "  --interpret                interprets all the same; with the functions that runs with that code found missing\n"
-          "  --changed                  the program with our changes, as the app runs it (natives.h)\n"
+          "  --changed                  the program with our changes, as the app runs it (natives.h, mods.h)\n"
+          "  --option <name=value@n>    with --changed: a setting of the player (mods.cpp), from field n on; without @n from the start\n"
           "  --fields <n>               stops after n television fields (default 2000)\n"
           "  --rate <n>                 60 or 120 of them in a second\n"
           "  --log <file>               everything that happens, with its time\n"
@@ -90,6 +92,7 @@ std::string g_memory_file;
 std::map<std::string, uint64_t> g_counts;
 struct Watched { std::string name; uint32_t address, value; bool text; uint32_t each; std::string last; };
 std::vector<Watched> g_watched;
+std::multimap<uint32_t, std::pair<std::string, int>> g_options;  // by field
 uint32_t g_press_every = 0, g_readings = 0;
 struct { FILE* file = nullptr; uint32_t rate = 32000, bytes = 0; } g_sound;
 input::Recording g_input;
@@ -197,7 +200,16 @@ void note(uint64_t time, const char* what, uint32_t a, uint32_t b) {
     g_counts[name]++;
 }
 
+void set_options(uint32_t fields) {
+    for (; !g_options.empty() && g_options.begin()->first <= fields; g_options.erase(g_options.begin())) {
+        const auto& [name, value] = g_options.begin()->second;
+        if (!mods::set_option(name, value)) fatal("there is no option %s", name.c_str());
+        printf("field %u: option %s %d\n", fields, name.c_str(), value);
+    }
+}
+
 void retrace(uint32_t fields) {
+    set_options(fields);
     for (Watched& w : g_watched) {
         if (w.each) {
             if (fields % w.each == 0) printf("field %u: %s %.1f %.1f %.1f\n", fields, w.name.c_str(), ldf32(w.address), ldf32(w.address + 4), ldf32(w.address + 8));
@@ -315,6 +327,12 @@ int run(int argc, char** argv) {
         else if (option == "--watch") watched.push_back({next(), 0, 0, false, 0, ""});
         else if (option == "--text") watched.push_back({next(), 0, 0, true, 0, ""});
         else if (option == "--place") watched.push_back({next(), 0, 0, false, (uint32_t)std::max(1, atoi(next())), ""});
+        else if (option == "--option") {
+            const std::string given = next();
+            const size_t value = given.find('='), field = given.find('@');
+            if (value == given.npos) usage();
+            g_options.insert({field == given.npos ? 0 : (uint32_t)atoi(given.c_str() + field + 1), {given.substr(0, value), atoi(given.c_str() + value + 1)}});
+        }
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
         else if (option == "--saves") start.settings.save_folder = next();
@@ -337,6 +355,7 @@ int run(int argc, char** argv) {
         else usage();
     }
     if (start.pictures != 60 && start.pictures != 120) usage();
+    set_options(0);
 
     std::unique_ptr<disc::Partition> disc;
     if (std::filesystem::exists(folder + "/sys/boot.bin")) disc = disc::open_folder(folder, error);
@@ -354,12 +373,13 @@ int run(int argc, char** argv) {
     const std::string id = program.sha256;
     const recomp::CodePatch changes = changed ? console::changes(names) : recomp::CodePatch();
     if (changed) recomp::set_code_patch(&changes), program.change(changes);
-    recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names)};
+    recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names), {}};
+    if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {
         recomp::g_interpret_all = true;
-        recomp::set_natives(source.natives);
+        recomp::set_natives(source.natives), recomp::set_sites(source.sites);
         recomp::Program complete;
         if (!source.load(complete, error)) fatal("%s", error.c_str());
         mark_functions(complete);

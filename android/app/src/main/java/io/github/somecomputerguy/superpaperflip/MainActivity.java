@@ -150,6 +150,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyAspect();
         if (prefs.contains("vsync")) Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         Native.setOption("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
+        for (String name : new String[] {"skip_fade", "intro_skip", "instant_text"})
+            if (prefs.contains(name)) Native.setOption(name, prefs.getBoolean(name, false) ? 1 : 0);
         Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         applySound();
     }

@@ -24,6 +24,7 @@
 #include "../prepare.h"
 #include "../runtime.h"
 #include "../setup_songs.h"
+#include "../system/mods.h"
 #include "../vk/vk_window.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
@@ -311,7 +312,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "volume") audio::set_volume(value);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);
-    else LOG("[settings] there is no %s", n.c_str());
+    else if (!mods::set_option(n, value)) LOG("[settings] there is no %s", n.c_str());
 }
 JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }
 

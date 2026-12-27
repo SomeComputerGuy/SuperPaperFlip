@@ -153,6 +153,12 @@
     <string name="opt_low_latency_audio_hint">音のズレを減らしますが、機種によってはノイズが出ることがあります。再起動後に有効になります。</string>
     <string name="opt_mods">Mod</string>
     <string name="opt_group_mods">ゲームの調整</string>
+    <string name="opt_skip_fade">起動フェードを省略</string>
+    <string name="opt_skip_fade_hint">最初の注意画面とそのフェードを表示しません。再起動後に有効になります。</string>
+    <string name="opt_intro_skip">オープニングを省略</string>
+    <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初の物語が流れず、ハザマタウンから始まります。</string>
+    <string name="opt_instant_text">メッセージを一気に表示</string>
+    <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
     <string name="opt_redrawn">描き直した画像</string>
     <string name="opt_redrawn_hint">オフにするとディスクの元の画像を表示します。描き直した画像は残ります。</string>
     <string name="opt_group_text">文字とメニュー</string>

@@ -151,6 +151,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 - **Frame rate:** 60 fps, also with a European disc
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
+- **Mods (Android):** instant text, and a new game without the story at the beginning
 - **Adreno drivers:** the Turnip graphics driver is built in
 
 **Planned**
@@ -218,6 +219,18 @@ On Android, **+** opens the options and **−** is the game's **+**. "Easy butto
 
 - Hold the left mouse button to point.
 - Letters are for a US keyboard. On other keyboards, the keys in the same places work.
+
+</details>
+
+<details>
+<summary><b>Mods</b></summary>
+
+**Game changes** (**Mods** in the options, on Android)
+
+- **Skip the opening fade** (on from the start): the safety screens at the start are left out
+- **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
+- **Instant text** (off from the start): speech bubbles show all their text at once
+- **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
 
 </details>
 

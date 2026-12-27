@@ -1,5 +1,6 @@
 program d8cf137e3daad40c3efe1e878ed7d0c2a3444fc779659f1370c69f38ebc995e9
 program 367e2a521110079aec0dd52ceccd1b99887a16fbf4fb22973638ef5239edc185
+story data 80525690
 RunQueue data 80549030
 IdleContext data 80549130
 SwitchThreadCallback data 805AE280
@@ -7,8 +8,10 @@ AlarmQueue data 805AEB10
 Reschedule data 805AEB88
 RunQueueHint data 805AEB8C
 RunQueueBits data 805AEB90
+msgMain func 8002F51C
 seq_logoMain func 80179140
 seqTitleInitLayout func 8017B4A0
+seq_loadMain func 8017C13C
 __assert2 func 8019C54C
 OSPanic func 8019E33C
 DecrementerExceptionCallback func 8026F594

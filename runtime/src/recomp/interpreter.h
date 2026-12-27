@@ -15,6 +15,8 @@ void interpret(Cpu* c, uint32_t pc);
 
 // The natives of the program, for g_interpret_all; compiled code has them built in.
 void set_natives(const std::vector<Native>& natives);
+// The sites of the program, for all code that is interpreted.
+void set_sites(const std::vector<Site>& sites);
 
 // for tests: calls and jumps don't use the compiled code, but the natives. g_ppc_text_table still says where functions
 // start, so that both ways check for a thread change at the same places.

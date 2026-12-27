@@ -766,6 +766,9 @@ final class OptionsMenu extends Dialog {
 
     private void mods() {
         group(R.string.opt_group_mods);
+        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true), on -> set("skip_fade", on));
+        toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, a.prefs.getBoolean("intro_skip", false), on -> set("intro_skip", on));
+        toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, a.prefs.getBoolean("instant_text", false), on -> set("instant_text", on));
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, a.prefs.getBoolean("redrawn", true), on -> set("redrawn", on));
     }
 

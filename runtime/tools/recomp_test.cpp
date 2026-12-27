@@ -188,10 +188,22 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.branch("draw", true);
     c.branch("replaced", true);
     c.load(9, kData), c.d(36, 3, 9, 220);
+    c.branch("sited", true);
+    c.d(36, 3, 9, 260);
     c.leave();
 
     c.label("replaced");  // by our function "native"
     c.d(14, 3, 0, 1);
+    c.put(0x4E800020);
+
+    c.label("sited");
+    c.d(48, 1, 9, 16), c.d(11, 0, 3, 0);
+    c.label("site_branch");  // not taken without our function
+    c.branch_if(12, 2, "site_float");
+    c.d(14, 3, 0, 1);
+    c.label("site_float");
+    c.d(52, 1, 9, 256);
+    c.label("site_end");
     c.put(0x4E800020);
 
     c.label("fib");
@@ -362,13 +374,19 @@ bool test_program(recomp::Program& p, std::string& err) {
 
 void native(Cpu* c) { c->r[3] = 42; }
 
-recomp::Source g_source{"test", "test program 1", test_program, {}};
+void take_branch(Cpu* c) { c->cr[2] = 1; }
+void triple(Cpu* c) { c->f[1].ps0 *= 3; }
+void add_one(Cpu* c) { c->r[3]++; }
 
-// finds out where the function "replaced" is
+recomp::Source g_source{"test", "test program 1", test_program, {}, {}};
+
+// finds out where the function "replaced" and the instructions of "sited" are
 void add_native() {
     recomp::Program p;
     std::string error;
-    if (test_program(p, error)) g_source.natives = {{g_labels.at("replaced"), native}};
+    if (!test_program(p, error)) return;
+    g_source.natives = {{g_labels.at("replaced"), native}};
+    g_source.sites = {{g_labels.at("site_branch"), take_branch}, {g_labels.at("site_float"), triple}, {g_labels.at("site_end"), add_one}};
 }
 
 uint32_t read32(uint32_t at) {
@@ -653,6 +671,7 @@ int tests(const char* self, const std::string& folder) {
         check("a display list recorded into memory", list_recorded() && read32(kData + 200) == ((kList & 0x1FFFFFFF) | 0x20000040));
         check("registers at computed and passed addresses", read32(kData + 204) == (kList & 0x1FFFFFFF) && read32(kData + 208) == (kList & 0x1FFFFFFF) + 0x40);
         check("a native function in place of one of the program", read32(kData + 220) == 42);
+        check("our functions before instructions of the program", read32(kData + 260) == 43 && std::bit_cast<float>(read32(kData + 256)) == 3 * std::bit_cast<float>(read32(kData + 16)));
         check("special registers", g_special[1008] == 0x108);
         check("reservation", read32(kData + 128) == 0x9033 && read32(kData + 136) >> 28 == 2 && read32(kData + 140) >> 28 == 0);
     }

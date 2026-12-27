@@ -153,6 +153,12 @@
     <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_group_mods">Alterações ao jogo</string>
+    <string name="opt_skip_fade">Saltar o desvanecimento inicial</string>
+    <string name="opt_skip_fade_hint">Os ecrãs de segurança do início e os seus desvanecimentos não aparecem. Aplica-se após reiniciar.</string>
+    <string name="opt_intro_skip">Saltar a introdução</string>
+    <string name="opt_intro_skip_hint">Um novo jogo começa em Flipside, sem a história do início.</string>
+    <string name="opt_instant_text">Texto instantâneo</string>
+    <string name="opt_instant_text_hint">Os balões mostram o texto todo de uma vez.</string>
     <string name="opt_redrawn">Imagens redesenhadas</string>
     <string name="opt_redrawn_hint">Desligado mostra as imagens como estão no disco. As redesenhadas são mantidas.</string>
     <string name="opt_group_text">Texto e menu</string>

@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MPL-2.0
+// The player's changes to the game: "Game changes" in the settings. Each one runs before single instructions
+// of the program, where the game decides, and asks its switch there: it acts at once in the running game, and with
+// the switch off the game goes on as it is.
+#pragma once
+#include <string>
+#include <vector>
+
+#include "../recomp/program.h"
+#include "../recomp/source.h"
+#include "natives.h"
+
+namespace mods {
+
+// Before the instruction at `offset` in a function. It has to be `code` where `mask` has bits.
+struct Place {
+    const char* function;
+    uint32_t offset, code, mask;
+    PpcFunc run;
+};
+extern const std::vector<Place> kPlaces;
+
+// The instructions in this program, sorted. false: its map or its code is not what we know.
+bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err);
+
+// A switch by its name in the settings, from any thread. false: there is no such switch
+bool set_option(const std::string& name, int value);
+
+}  // namespace mods

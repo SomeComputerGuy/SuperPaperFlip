@@ -156,6 +156,12 @@
     <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Applies after a restart.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_group_mods">Game changes</string>
+    <string name="opt_skip_fade">Skip the opening fade</string>
+    <string name="opt_skip_fade_hint">The safety screens at the start and their fades are left out. Applies after a restart.</string>
+    <string name="opt_intro_skip">Intro Skip</string>
+    <string name="opt_intro_skip_hint">A new game starts in Flipside, without the story at the beginning.</string>
+    <string name="opt_instant_text">Instant text</string>
+    <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
     <string name="opt_redrawn">Redrawn pictures</string>
     <string name="opt_redrawn_hint">Off shows the pictures as they are on the disc. The redrawn ones are kept.</string>
     <string name="opt_group_text">Text and menu</string>

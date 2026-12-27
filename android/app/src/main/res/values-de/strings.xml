@@ -153,6 +153,12 @@
     <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt nach einem Neustart.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_group_mods">Spieländerungen</string>
+    <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>
+    <string name="opt_skip_fade_hint">Die Sicherheitshinweise am Anfang und ihre Überblendungen entfallen. Wirkt nach einem Neustart.</string>
+    <string name="opt_intro_skip">Intro überspringen</string>
+    <string name="opt_intro_skip_hint">Ein neues Spiel beginnt in Flipstadt, ohne die Geschichte am Anfang.</string>
+    <string name="opt_instant_text">Text sofort anzeigen</string>
+    <string name="opt_instant_text_hint">Sprechblasen zeigen den ganzen Text auf einmal.</string>
     <string name="opt_redrawn">Neu gezeichnete Bilder</string>
     <string name="opt_redrawn_hint">Aus zeigt die Bilder, wie sie auf der Disc sind. Die neu gezeichneten bleiben erhalten.</string>
     <string name="opt_group_text">Text und Menü</string>

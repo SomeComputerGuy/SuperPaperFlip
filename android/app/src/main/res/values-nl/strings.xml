@@ -153,6 +153,12 @@
     <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Werkt na een herstart.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_group_mods">Spelwijzigingen</string>
+    <string name="opt_skip_fade">Openingsovergang overslaan</string>
+    <string name="opt_skip_fade_hint">De veiligheidsschermen aan het begin en hun overgangen worden overgeslagen. Werkt na een herstart.</string>
+    <string name="opt_intro_skip">Intro overslaan</string>
+    <string name="opt_intro_skip_hint">Een nieuw spel begint in Flipside, zonder het verhaal aan het begin.</string>
+    <string name="opt_instant_text">Tekst meteen tonen</string>
+    <string name="opt_instant_text_hint">Tekstballonnen laten alles in één keer zien.</string>
     <string name="opt_redrawn">Opnieuw getekende beelden</string>
     <string name="opt_redrawn_hint">Uit toont de beelden zoals ze op de disc staan. De opnieuw getekende blijven bewaard.</string>
     <string name="opt_group_text">Tekst en menu</string>

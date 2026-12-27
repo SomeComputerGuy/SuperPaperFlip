@@ -1,4 +1,5 @@
 program 5989832e69984bd1ddd193985a5e713b3ce1669a564d104d9c89e1f53bfdbee4
+story data 8055CFF0
 RunQueue data 80570DF0
 IdleContext data 80570EF0
 SwitchThreadCallback data 805D7AA0
@@ -8,8 +9,10 @@ RunQueueHint data 805D8324
 RunQueueBits data 805D8328
 seq_logoMain func 80174CE0
 seqTitleInitLayout func 801771F0
+seq_loadMain func 80177E8C
 __assert2 func 80198620
 OSPanic func 8019A410
+msgMain func 80251ABC
 DecrementerExceptionCallback func 80271980
 DCInvalidateRange func 80272410
 DCFlushRange func 8027243C

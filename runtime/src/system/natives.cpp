@@ -131,17 +131,9 @@ std::vector<recomp::Native> find_natives(const Map& map) {
 
 recomp::CodePatch changes(const Map& map) {
     recomp::CodePatch patch;
-    const auto screens = map.find("seq_logoMain"), title = map.find("seqTitleInitLayout");
-    if (screens == map.end() || title == map.end()) return patch;
+    const auto title = map.find("seqTitleInitLayout");
+    if (title == map.end()) return patch;
     const auto write = [&](uint32_t at, uint32_t code) { patch.writes.push_back({at, {uint8_t(code >> 24), uint8_t(code >> 16), uint8_t(code >> 8), uint8_t(code)}}); };
-    // Step 0 fades the first screen in: now it makes the picture black at once. Step 2 lets the game load its common files
-    // and shows the screen until a button is pressed: now it goes on to step 9 without waiting. That one waits until the
-    // files are there, and then looks for the save file.
-    write(screens->second + 0x108, 0x38600012);  // li r3, 18: the fade of step 8, to black
-    write(screens->second + 0x110, 0x38800001);  // li r4, 1: ms
-    write(screens->second + 0x1B8, 0x38C00000);  // li r6, 0: ms until a button counts
-    write(screens->second + 0x1E8, 0x60000000);  // nop: as if one was pressed
-    write(screens->second + 0x1F0, 0x38030007);  // addi r0, r3, 7: the next step
     // The title screen's sky is 460 lines high in the middle of 480: 10 at the top stay black, which televisions of the time
     // did not show. It is the first pane of the layout: where the game looks for two others, it now makes this one 480 high.
     // The room comes from two addresses that were loaded twice.
@@ -153,7 +145,7 @@ recomp::CodePatch changes(const Map& map) {
     write(title->second + 0x324, 0x80630010);  // lwz r3, 16(r3): its root pane
     write(title->second + 0x328, 0x81830014);  // lwz r12, 20(r3): the first pane in it, from its link at 4 on
     write(title->second + 0x32C, 0x93AC004C);  // stw r29, 76(r12): its height, at 80
-    patch.key = "start-up screens 1, title screen 1";
+    patch.key = "title screen 1";
     return patch;
 }
 

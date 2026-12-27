@@ -344,6 +344,7 @@ int main(int argc, char** argv) {
     input_tests();
     sound_tests();
     save_tests(std::string(argv[1]) + "/saves");
+    mods_tests();
     interrupts();
     threads();
     printf("%s\n", g_failed ? "FAILED" : "all ok");

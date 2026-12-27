@@ -153,6 +153,12 @@
     <string name="opt_low_latency_audio_hint">Reduce el retardo del sonido, pero puede crepitar en algunos dispositivos. Se aplica tras reiniciar.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_group_mods">Cambios en el juego</string>
+    <string name="opt_skip_fade">Saltar el fundido inicial</string>
+    <string name="opt_skip_fade_hint">Se omiten las pantallas de seguridad del principio y sus fundidos. Se aplica tras reiniciar.</string>
+    <string name="opt_intro_skip">Saltar la introducción</string>
+    <string name="opt_intro_skip_hint">Una partida nueva empieza en Villacara, sin la historia del principio.</string>
+    <string name="opt_instant_text">Texto instantáneo</string>
+    <string name="opt_instant_text_hint">Los bocadillos muestran todo el texto de una vez.</string>
     <string name="opt_redrawn">Imágenes redibujadas</string>
     <string name="opt_redrawn_hint">Desactivado: las imágenes se ven como en el disco. Las redibujadas se conservan.</string>
     <string name="opt_group_text">Texto y menú</string>
