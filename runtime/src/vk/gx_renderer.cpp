@@ -458,16 +458,13 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         if (t.letters || shape) {
             to.sharp = &sharp_[t.name.texture];
             if (Sharp& l = *to.sharp; !l.width) {
-                l.steps = shape ? shapes::kSteps : 1;
+                l.steps = shape ? shapes::kSteps : letters::kSteps;
                 l.width = uint32_t(t.width) << l.steps, l.height = uint32_t(t.height) << l.steps;
                 l.format = shape ? kColor : VK_FORMAT_R8_UNORM;
                 std::vector<uint32_t> small(&f.texels[t.first_texel], &f.texels[t.first_texel] + size_t(t.width) * t.height);
                 l.made = std::async(std::launch::async, [small = std::move(small), w = int(t.width), h = int(t.height), shape, hash = t.name.texture] {
                     if (shape) return shapes::levels(hash, small.data(), w, h);
-                    std::vector<uint8_t> grey(small.begin(), small.end()), all(5 * small.size());  // red, as all are the same
-                    letters::enlarge(grey.data(), w, h, all.data());
-                    std::copy(grey.begin(), grey.end(), all.begin() + ptrdiff_t(4 * grey.size()));
-                    return all;
+                    return letters::levels({small.begin(), small.end()}, w, h);  // red, as all are the same
                 });
             }
             continue;  // where the original is empty the larger one may not be
