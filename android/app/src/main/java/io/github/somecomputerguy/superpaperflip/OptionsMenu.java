@@ -468,7 +468,10 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        a.pads().movedInMenu(e);
+        if (a.pads().movedInMenu(e)) {
+            closeToGame();
+            return true;
+        }
         return super.dispatchGenericMotionEvent(e);
     }
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <clocale>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -123,8 +124,11 @@ struct Text {
     void add(const char* format, T... values) {
         char line[160];
         std::snprintf(line, sizeof line, format, values...);
-        std::replace(line, line + std::strlen(line), ',', '.');  // a library of the desktop may have set a language that writes numbers so
-        all += line;
+        // a library of the desktop may have set a language that writes numbers with another point, which may be several bytes long
+        const std::string_view point = std::localeconv()->decimal_point;
+        std::string_view rest = line;
+        for (size_t at; point != "." && !point.empty() && (at = rest.find(point)) != rest.npos; rest.remove_prefix(at + point.size())) all.append(rest.substr(0, at)) += '.';
+        all += rest;
     }
     void oval(float x, float y, float a, float b, uint32_t color) { add(" E %.3f %.3f %.3f %.3f 0 f %06xff", x, y, a, b, color); }
 };
