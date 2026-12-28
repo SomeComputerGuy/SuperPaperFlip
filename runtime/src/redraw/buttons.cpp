@@ -122,6 +122,7 @@ struct Text {
     void add(const char* format, T... values) {
         char line[160];
         std::snprintf(line, sizeof line, format, values...);
+        std::ranges::replace(line, ',', '.');  // a library of the desktop may have set a language that writes numbers so
         all += line;
     }
     void oval(float x, float y, float a, float b, uint32_t color) { add(" E %.3f %.3f %.3f %.3f 0 f %06xff", x, y, a, b, color); }
