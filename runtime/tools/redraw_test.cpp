@@ -446,6 +446,14 @@ void shapes() {
         // a white box at the right edge: what is empty at the left one is next to it where the picture repeats
         const std::vector<uint32_t> box = paint(16, 16, "P 0 4 12 4 16 4 16 12 12 12 f ffffffff ");
         check(box[size_t(32) * 64 + 63] == 0xFFFFFFFF && box[size_t(32) * 64] == 0x00FFFFFF, "an empty edge has the colour of the other side");
+        std::vector<Color> logo(size_t(360) * 184 * 16, Color{9, 9, 9});
+        cardboard(0xA12EEC40894A28DA, 360, 184, logo);
+        const auto row = [&](float y) {
+            int turns = 0;
+            for (size_t x = 60 * 4, at = size_t(y * 4) * 360 * 4; x < 300 * 4; x++) turns += logo[at + x - 1][0] < 125 && logo[at + x][0] >= 125;
+            return turns;
+        };
+        check(row(147) == 29 && row(148.25f) == 58 && logo[size_t(146) * 4 * 1440 + 400][0] == 9 && logo[size_t(150) * 4 * 1440 + 400][0] == 9, "the logo stands on corrugated cardboard");
         std::vector<uint8_t> packed;
         pack(box, 64, 64, Packing::BC7, packed);
         const std::vector<uint32_t> bc7 = unpack(packed.data(), 64, 64, Packing::BC7);

@@ -22,5 +22,7 @@ std::vector<uint32_t> paint(int w, int h, const char* layers);
 std::vector<uint8_t> heart_outline(uint64_t texture, int w, int h);
 // Gives a Pure Heart, drawn kTimes as large, a glare along its edge in place of the white bar and dot.
 void heart_glare(uint64_t texture, int w, int h, std::vector<Color>& large);
+// Draws the edge of corrugated cardboard that the game's logo stands on, which is three texels high, kTimes as large.
+void cardboard(uint64_t texture, int w, int h, std::vector<Color>& large);
 
 }  // namespace redraw

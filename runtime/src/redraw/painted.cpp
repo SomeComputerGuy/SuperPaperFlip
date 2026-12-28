@@ -195,6 +195,35 @@ std::vector<uint8_t> heart_outline(uint64_t texture, int w, int h) {
     return out;
 }
 
+void cardboard(uint64_t texture, int w, int h, std::vector<Color>& large) {
+    // measured in the originals: a wave between two sheets of paper
+    struct Edge {
+        uint64_t texture;
+        int w, h, left, right, top;
+        float length, crest, middle;
+        Color paper, dark;
+    };
+    constexpr float kHeight = 1.41f, kThick = 0.9f;
+    constexpr int kHigh = 3;
+    constexpr Edge kEdges[] = {
+        {0xA12EEC40894A28DA, 360, 184, 15, 337, 147, 8.2454f, 6.788f, 148.27f, {146, 122, 86}, {104, 75, 28}},
+        {0xAC44373CA564ED3D, 360, 184, 15, 337, 147, 8.2454f, 6.788f, 148.27f, {146, 122, 86}, {104, 75, 28}},   // Japanese
+        {0x7AA7A81C222CCFBA, 368, 192, 22, 347, 152, 8.3374f, 5.026f, 153.54f, {200, 178, 125}, {142, 108, 30}},  // Korean
+    };
+    const auto e = std::ranges::find(kEdges, texture, &Edge::texture);
+    if (e == std::end(kEdges) || w != e->w || h != e->h) return;
+    const float whole = 2 * std::numbers::pi_v<float> / e->length;
+    for (int y = e->top * kTimes; y < (e->top + kHigh) * kTimes; y++)
+        for (int x = e->left * kTimes; x < e->right * kTimes; x++) {
+            const float u = (float(x) + 0.5f) / kTimes, v = (float(y) + 0.5f) / kTimes, turn = whole * (u - e->crest);
+            const float slope = whole * kHeight * std::sin(turn);
+            const float far = std::abs(v - e->middle - kHeight * std::cos(turn)) / std::sqrt(1 + slope * slope);
+            const float paper = std::clamp((kThick / 2 - far) * kTimes + 0.5f, 0.0f, 1.0f);
+            Color& to = large[size_t(y) * size_t(w) * kTimes + size_t(x)];
+            for (size_t k = 0; k < 3; k++) to[k] = e->dark[k] + (e->paper[k] - e->dark[k]) * paper;
+        }
+}
+
 void heart_glare(uint64_t texture, int w, int h, std::vector<Color>& large) {
     const auto heart = std::ranges::find(kHearts, texture, &Heart::texture);
     if (heart == std::end(kHearts) || w != kHeartSize || h != kHeartSize) return;

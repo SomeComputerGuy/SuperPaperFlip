@@ -205,6 +205,7 @@ std::vector<uint32_t> draw(Job& j) {
     if (edge.empty()) return {};
     if (j.emblem) put_on(*j.emblem, j.drawing, j.large, edge);
     heart_glare(j.texture, j.drawing.w, j.drawing.h, j.large);
+    cardboard(j.texture, j.drawing.w, j.drawing.h, j.large);
     const int w = (j.drawing.w - 2 * j.beside) * kTimes, h = (j.drawing.h - 2 * j.above) * kTimes;
     std::vector<uint32_t> now(size_t(w) * h);
     for (int y = 0; y < h; y++)
