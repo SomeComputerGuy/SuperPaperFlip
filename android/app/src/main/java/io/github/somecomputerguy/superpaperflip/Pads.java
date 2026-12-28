@@ -162,11 +162,16 @@ final class Pads {
         return true;
     }
 
-    /** It was moved in a menu: a trigger that is still held when the menu closes was not pressed in the game. */
-    void movedInMenu(MotionEvent e) {
-        if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return;
+    /**
+     * It was moved in a menu: a trigger that is still held when the menu closes was not pressed in the game.
+     * true: a trigger that opens the options was pressed.
+     */
+    boolean movedInMenu(MotionEvent e) {
+        if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
         final Pad p = pad(e.getDeviceId());
+        final boolean before = p.optionsAxis;
         p.optionsAxis = optionsAxis(p, e);
+        return p.optionsAxis && !before;
     }
 
     void gone(int device) {
