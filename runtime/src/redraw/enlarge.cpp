@@ -4,6 +4,7 @@
 #include <net.h>
 
 #include <algorithm>
+#include <cmath>
 
 extern const char redraw_param[], redraw_param_end[];  // cmake/redraw.cmake
 extern const unsigned char redraw_model[];
@@ -36,26 +37,68 @@ Enlarger::~Enlarger() {
 bool Enlarger::reads_bc7() const { return net_->vulkan_device()->info.physicalDevicefeatures().textureCompressionBC; }
 bool Enlarger::reads_astc() const { return net_->vulkan_device()->info.physicalDevicefeatures().textureCompressionASTC_LDR; }
 
-std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
-    if (ncnn::get_gpu_count() < 1) return nullptr;
-    std::unique_ptr<Enlarger> e(new Enlarger);
-    e->net_ = std::make_unique<ncnn::Net>();
-    ncnn::Net& net = *e->net_;
-    net.opt.use_vulkan_compute = true;
-    net.opt.use_fp16_packed = net.opt.use_fp16_storage = net.opt.use_fp16_arithmetic = true;
-    net.opt.num_threads = 1;
-    net.set_vulkan_device(ncnn::get_default_gpu_index());
+// The driver that the app brings can't drive every chip.
+static int chips() {
+    int n = ncnn::get_gpu_count();
+#ifdef __ANDROID__
+    if (n < 1 && superpaperflip_vulkan) {
+        superpaperflip_vulkan = nullptr;
+        ncnn::destroy_gpu_instance();
+        n = ncnn::get_gpu_count();
+    }
+#endif
+    return n;
+}
+
+static std::unique_ptr<ncnn::Net> load(bool by_chip) {
+    auto net = std::make_unique<ncnn::Net>();
+    net->opt.use_vulkan_compute = by_chip;
+    net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip;
+    net->opt.num_threads = 1;
+    if (by_chip) net->set_vulkan_device(ncnn::get_default_gpu_index());
     const std::string param(redraw_param, redraw_param_end);
-    if (net.load_param_mem(param.c_str()) || !net.load_model(redraw_model)) {
+    if (net->load_param_mem(param.c_str()) || !net->load_model(redraw_model)) return nullptr;
+    return net;
+}
+
+// Some drivers calculate nonsense without an error (Qualcomm's for the Adreno 740): does this one agree with the processor about a small drawing?
+static bool right(const ncnn::Net& chip) {
+    constexpr int kSide = 40, kMost = 32;  // of 255; right ones are off by less than 5
+    const std::unique_ptr<ncnn::Net> processor = load(false);
+    if (!processor) return false;
+    ncnn::Mat in(kSide, kSide, 3), results[2];
+    for (int c = 0; c < 3; c++)
+        for (int y = 0; y < kSide; y++)
+            for (int x = 0; x < kSide; x++) {
+                const int dx = x - kSide / 2, dy = y - kSide / 2;
+                in.channel(c).row(y)[x] = dx * dx + dy * dy < 100 + 60 * c ? 0.9f - 0.2f * c : (x / 8 + y / 8) % 2 ? 0.3f : 0.1f * c;
+            }
+    const ncnn::Net* const nets[] = {&chip, processor.get()};
+    for (int i = 0; i < 2; i++) {
+        ncnn::Extractor e = nets[i]->create_extractor();
+        if (e.input("data", in) || e.extract("output", results[i]) || results[i].w != kSide * kTimes || results[i].h != kSide * kTimes || results[i].c != 3) return false;
+    }
+    for (int c = 0; c < 3; c++)
+        for (int y = 0; y < kSide * kTimes; y++)
+            for (int x = 0; x < kSide * kTimes; x++)
+                if (!(std::abs(results[0].channel(c).row(y)[x] - results[1].channel(c).row(y)[x]) * 255 < kMost)) return false;  // nor if it is no number
+    return true;
+}
+
+std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
+    if (chips() < 1) return nullptr;
+    std::unique_ptr<Enlarger> e(new Enlarger);
+    if (!(e->net_ = load(true))) {
         error = "the network can't be loaded";
         return nullptr;
     }
+    if (!right(*e->net_)) return nullptr;
     return e;
 }
 
 std::string Enlarger::chip() {
     std::string name;
-    if (ncnn::get_gpu_count() > 0) {
+    if (chips() > 0) {
         const VkPhysicalDeviceProperties& p = ncnn::get_gpu_info().physicalDeviceProperties();
         name = std::string(p.deviceName) + " " + std::to_string(p.driverVersion) + " " + std::to_string(p.apiVersion);
     }

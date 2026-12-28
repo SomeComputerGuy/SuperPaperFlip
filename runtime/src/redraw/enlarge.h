@@ -10,11 +10,15 @@ namespace ncnn {
 class Net;
 }
 
+#ifdef __ANDROID__
+extern "C" void* (*superpaperflip_vulkan)();  // opens another Vulkan library than the system's; set before anything here is used, nullptr: the system's (cmake/patch_ncnn.cmake)
+#endif
+
 namespace redraw {
 
 class Enlarger {
 public:
-    // null: this device has no graphics chip that can do it, or with `error` why it failed this time
+    // null: this device has no graphics chip that can do it and does it right, or with `error` why it failed this time
     static std::unique_ptr<Enlarger> open(std::string& error);
     static std::string chip();  // the graphics chip and its driver, "" without one
     ~Enlarger();

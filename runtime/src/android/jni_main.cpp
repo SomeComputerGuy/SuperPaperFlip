@@ -1,6 +1,10 @@
 // The app's calls into the native library (Native.java).
 #include <android/native_window_jni.h>
 #include <jni.h>
+#ifdef __aarch64__
+#include <adrenotools/driver.h>
+#endif
+#include <dlfcn.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -23,6 +27,7 @@
 #include "../platform.h"
 #include "../prepare.h"
 #include "../redraw/buttons.h"
+#include "../redraw/enlarge.h"
 #include "../runtime.h"
 #include "../states.h"
 #include "../setup_songs.h"
@@ -62,7 +67,7 @@ struct Shown {
 };
 struct {
     std::shared_ptr<disc::Partition> disc;
-    std::shared_ptr<art::Studio> studio;
+    std::shared_ptr<art::Studio> studio, second;  // the second screen's: before the game starts the same one
     Shown at[2], bar, front;  // the pages or the menu, the second screen; the head of the progress bar; what flies in front of the pages
     int number = 0;
 } g_page;
@@ -72,7 +77,7 @@ Shown& shown(int at) { return at < 2 ? g_page.at[at] : at == 2 ? g_page.bar : g_
 art::Scene& page_scene(int at) {
     auto& scene = g_page.at[at].scene;
     if (!scene) {
-        scene = std::make_unique<art::Scene>(g_page.studio);
+        scene = std::make_unique<art::Scene>(at == 1 ? g_page.second : g_page.studio);
         scene->ready();
     }
     return *scene;
@@ -105,6 +110,13 @@ JNI_FN(void, init)(JNIEnv* env, jclass, jstring workDir, jstring saveDir, jstrin
     for (const std::string& d : {config::save_dir, config::cache_dir, config::code_dir}) mkdir(d.c_str(), 0777);
     if (chdir(jstr(env, workDir).c_str()) != 0) LOG("[boot] cannot use the work folder");
     install_crash_handler();
+#ifdef __aarch64__
+    if (getenv("SUPERPAPERFLIP_REDRAW_DRIVER_DIR"))
+        superpaperflip_vulkan = [] {
+            return adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, nullptr, getenv("SUPERPAPERFLIP_REDRAW_HOOK_DIR"), getenv("SUPERPAPERFLIP_REDRAW_DRIVER_DIR"),
+                                              getenv("SUPERPAPERFLIP_REDRAW_DRIVER_LIB"), nullptr, nullptr);
+        };
+#endif
 }
 
 // the crash log's context from the app ("app": version, device), see crash_info.h
@@ -189,18 +201,28 @@ JNI_FN(jbyteArray, menuSound)(JNIEnv* env, jclass, jint which) {
 
 // ---- the pages' picture (art/scene.h)
 
+static void look_at_disc() {
+    std::shared_ptr<disc::Partition> disc = song_disc();
+    if (disc == g_page.disc) return;
+    for (Shown* s : {&g_page.at[0], &g_page.at[1], &g_page.bar, &g_page.front}) *s = {};
+    g_page.studio = g_page.second = nullptr;
+    g_page.disc = std::move(disc);
+}
 // Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.
 JNI_FN(jint, scene)(JNIEnv*, jclass) {
-    if (std::shared_ptr<disc::Partition> disc = song_disc(); disc != g_page.disc) {
-        for (Shown* s : {&g_page.at[0], &g_page.at[1], &g_page.bar, &g_page.front}) *s = {};
-        g_page.studio = nullptr;
-        g_page.disc = std::move(disc);
-    }
+    look_at_disc();
     if (g_page.disc && !g_page.studio) {
         g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages);
         g_page.number++;
     }
     return g_page.studio && g_page.studio->backdrop() ? g_page.number : 0;
+}
+// the same for the second screen, which has the whole cast while the menu of the running game has its own few figures
+JNI_FN(jboolean, secondScene)(JNIEnv* env, jclass self) {
+    if (!g_started) Java_io_github_somecomputerguy_superpaperflip_Native_scene(env, self);
+    else look_at_disc();
+    if (g_page.disc && !g_page.second) g_page.second = g_started ? std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages") : g_page.studio;
+    return g_page.second && g_page.second->backdrop();
 }
 JNI_FN(jboolean, sceneFailed)(JNIEnv*, jclass) { return g_page.studio && g_page.studio->failed(); }  // there will be none
 // `taken`: x, y, width, height of each button in a corner and of what else covers the page. Returns where the card's top belongs.
@@ -280,9 +302,11 @@ JNI_FN(jintArray, closeScene)(JNIEnv* env, jclass, jint at) {
         gone = scene->gone();
     }
     g_page.at[at] = {};
-    if (g_page.at[1 - at].scene) return numbers(env, gone);
-    g_page.studio = nullptr;
-    return nullptr;
+    const std::shared_ptr<art::Studio> its = std::move(at == 1 ? g_page.second : g_page.studio), other = at == 1 ? g_page.studio : g_page.second;
+    if (!g_page.at[1 - at].scene) return nullptr;
+    if (const auto b = its && its != other ? its->backdrop() : nullptr)
+        for (const art::Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross, &b->hearts}) gone.push_back(p->id);
+    return numbers(env, gone);
 }
 
 // ---- the running game

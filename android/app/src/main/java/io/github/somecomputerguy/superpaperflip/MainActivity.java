@@ -137,6 +137,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // the library reads these once (recomp/build_code.cpp, vk/vk_dynres.cpp)
         if (isTv(c)) setenv("SUPERPAPERFLIP_TV", "1");
         if (CrashLogs.memory(c).totalMem >> 20 < LOW_MEMORY_MB) setenv("SUPERPAPERFLIP_LOW_MEMORY", "1");
+        // The phone's own driver for these chips may enlarge the pictures wrongly: that is done with the one of the app, whichever the game uses.
+        GpuDrivers.Driver ours = GpuDrivers.supported() ? GpuDrivers.bundled(c) : null;
+        if (ours != null && GpuDrivers.prepareHooks(c)) {
+            setenv("SUPERPAPERFLIP_REDRAW_DRIVER_DIR", ours.dir.getAbsolutePath() + "/");
+            setenv("SUPERPAPERFLIP_REDRAW_DRIVER_LIB", ours.library);
+            setenv("SUPERPAPERFLIP_REDRAW_HOOK_DIR", GpuDrivers.hookDir(c).getAbsolutePath() + "/");
+        }
         System.loadLibrary("superpaperflip");
         File work = CrashLogs.work(c);
         // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
@@ -1315,7 +1322,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void atFirstPicture() {
         getWindow().setBackgroundDrawableResource(android.R.color.black);
-        second.rest();
         MenuSounds.prepare(this);
     }
 

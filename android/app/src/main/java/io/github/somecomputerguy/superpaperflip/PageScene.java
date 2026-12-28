@@ -128,5 +128,8 @@ final class PageScene {
         int[] gone = Native.closeScene(at);
         if (gone != null) forget(gone);
         else forget();
+        if (at != PAGES) return;
+        cross = null;
+        number = 0;
     }
 }

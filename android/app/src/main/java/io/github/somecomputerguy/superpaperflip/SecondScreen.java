@@ -19,8 +19,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
-/** The other screen of a handheld with two: the app's own picture, and once a game is open its cast, its logo and its Pure Hearts (PageScene),
- *  until the game runs: the processor and the disc are the game's then. */
+/** The other screen of a handheld with two: the app's own picture, and once a game is open its cast, its logo and its Pure Hearts (PageScene). */
 final class SecondScreen implements DisplayManager.DisplayListener {
     private static final int EXTERNAL = 2, WIFI = 3;  // Display.getType()
     private static final float WIDE = 1.45f;
@@ -29,7 +28,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private final Activity activity;
     private final DisplayManager displays;
     private Picture picture;
-    private boolean wanted, still;
+    private boolean wanted;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable again = this::update;
     private int failed = -1, tries;  // the display that did not take the picture, and how often
@@ -54,12 +53,6 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         update();
     }
 
-    /** The game runs: from now on the app's own picture, which does not move. */
-    void rest() {
-        still = true;
-        if (picture != null) picture.rest();
-    }
-
     private void update() {
         handler.removeCallbacks(again);
         Display d = wanted ? second() : null;
@@ -69,7 +62,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             old.dismiss();
         }
         if (picture != null || d == null || d.getDisplayId() == failed && tries >= TRIES) return;
-        Picture p = new Picture(activity, d, still);
+        Picture p = new Picture(activity, d);
         p.setOnDismissListener(x -> {
             if (picture != p) return;
             picture = null;  // Android does that when the display changes
@@ -119,21 +112,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     private static final class Picture extends Presentation {
-        private final boolean rests;
-        private FrameLayout all;
-        private View own, alive;
-
-        Picture(Context outer, Display d, boolean rests) {
-            super(outer, d);
-            this.rests = rests;
-        }
-
-        void rest() {
-            if (alive == null) return;
-            all.removeView(alive);
-            alive = null;
-            own.setVisibility(View.VISIBLE);
-        }
+        Picture(Context outer, Display d) { super(outer, d); }
 
         @Override
         protected void onCreate(Bundle state) {
@@ -141,14 +120,13 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             setCancelable(false);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             getWindow().setBackgroundDrawableResource(android.R.color.black);
-            all = new FrameLayout(getContext());
+            FrameLayout all = new FrameLayout(getContext());
             ImageView still = new ImageView(getContext());
             android.graphics.Rect size = getWindow().getWindowManager().getMaximumWindowMetrics().getBounds();
             still.setImageResource(size.width() > WIDE * size.height() ? R.drawable.second_screen_wide : R.drawable.second_screen);
             still.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            own = still;
-            all.addView(own);
-            if (!rests) all.addView(alive = new Alive(getContext(), own));
+            all.addView(still);
+            all.addView(new Alive(getContext(), still));
             setContentView(all);
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
@@ -168,7 +146,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
 
         @Override
         void move() {
-            if (!there && PageScene.there()) {
+            if (!there && Native.secondScene()) {
                 there = true;
                 setAlpha(0);
                 animate().alpha(1).setDuration(PageMotion.FADE_MS).withEndAction(() -> still.setVisibility(INVISIBLE));
@@ -178,7 +156,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (!PageScene.there()) return;
+            if (!Native.secondScene()) return;
             Native.placeSecondScene(getWidth(), getHeight());
             PageScene.draw(PageScene.SECOND, canvas, PageMotion.seconds());
         }

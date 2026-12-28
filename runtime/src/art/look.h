@@ -99,7 +99,7 @@ private:
     std::vector<std::shared_ptr<const Walker>> pixls_;
     bool pixls_wanted_ = false;
     Queue row_, guests_;
-    int last_id_ = 0;  // the thread's
+    static inline std::atomic<int> last_id_ = 0;  // of all studios: the screens may have different ones
     std::atomic<bool> stop_ = false, failed_ = false;
     std::thread thread_;
 };

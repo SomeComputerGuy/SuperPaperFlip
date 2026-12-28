@@ -32,6 +32,7 @@ final class Native {
 
     // the picture behind the pages and the menu, and the one on the second screen (PageScene)
     static native int scene();
+    static native boolean secondScene();
     static native boolean sceneFailed();
     static native float placeScene(float w, float h, float side, float[] taken, float cardWide, float cardTall);
     static native void placeSecondScene(float w, float h);
