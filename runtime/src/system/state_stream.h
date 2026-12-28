@@ -34,6 +34,8 @@ struct FullStateHeader {
     uint32_t console_size;  // the data: this many bytes from save_state(), the numbers of the memory's blocks, these blocks
     uint32_t memory_blocks;
     uint32_t unused;
+    uint64_t saves;         // which contents the player's save files had: nand::saves_key()
+    uint64_t order;         // higher than that of all states made before, whatever the clock said
 };
 inline constexpr uint32_t kBlockRun = 16;
 struct Piece { const void* data; size_t size; };

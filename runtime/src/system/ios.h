@@ -60,6 +60,7 @@ int32_t control(uint32_t command, const std::vector<Vector>& in, const std::vect
 std::vector<std::string> names();
 // for save states (state.h): all but the player's saves, which stay as the device has them
 std::vector<uint8_t> save_files();
+uint64_t saves_key();  // of the names and contents of the player's save files
 bool files_fit(const std::vector<uint8_t>& from);
 void load_files(const std::vector<uint8_t>& from);
 }  // namespace nand

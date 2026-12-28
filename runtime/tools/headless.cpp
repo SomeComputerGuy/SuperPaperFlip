@@ -47,6 +47,7 @@
 #include <random>
 
 #include "live.h"
+#include "states.h"
 #include "vk/vk_window.h"
 #include "without_window.h"
 #endif
@@ -78,6 +79,8 @@ namespace {
           "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n"
 #ifdef HEADLESS_DRAWS
           "  as well as <folder>/<field>.png, as it was drawn; with --record <file>.<number>.png for each picture\n"
+          "  --slots <folder> <n> <m>   as the app does it: saves in slot 1 at field n, while the game is paused, and loads it at\n"
+          "                             field m; n 0: the game waits at its start and goes on from the newest state\n"
           "  --size <w> <h>             of the pictures, default 608 480\n"
           "  --paced                    not faster than the console\n"
           "  --shaders <which>          general or fast, only these (gx_replay)\n"
@@ -273,7 +276,7 @@ void take_state(Cpu* c, uint32_t function) {
         for (const auto& [at, size] : console::kStateMemory) g_state.memory.insert(g_state.memory.end(), ppc_ptr(at), ppc_ptr(at) + size);
     } else {
         const auto began = std::chrono::steady_clock::now();
-        if (!console::write_state_file(g_state.file, g_state.game, "", g_state.console, why)) fatal("the state cannot be kept: %s", why.c_str());
+        if (!console::write_state_file(g_state.file, g_state.game, {}, g_state.console)()) fatal("the state cannot be written");
         printf("written in %.0f ms, %llu bytes\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(), (unsigned long long)std::filesystem::file_size(g_state.file));
     }
     printf("field %u: state taken at %08X after %u refusals, %zu bytes and the memory\n", console::machine.video.fields, function, refused, g_state.console.size());
@@ -281,7 +284,47 @@ void take_state(Cpu* c, uint32_t function) {
     if (g_state.load && g_state.load <= console::machine.video.fields) load_state(c, function);
 }
 
+#ifdef HEADLESS_DRAWS
+// The player's part, on a thread of its own.
+struct {
+    std::string folder;
+    uint32_t save = 0, load = 0;
+} g_slots;
+
+void wait_for(const char* what, const std::function<bool()>& done) {
+    const auto began = std::chrono::steady_clock::now();
+    while (!done()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    printf("slots: %s after %.0f ms, result %d\n", what, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(), (int)states::last_result().result);
+}
+
+void go_on() {
+    wait_for("waits at its start", states::waits_at_start);
+    const int newest = states::newest();
+    printf("slots: the newest is %d, %s\n", newest, states::slot(newest).place.c_str());
+    states::load(newest);
+    wait_for("loaded", [] { return states::last_result().number != 0; });
+    if (states::last_result().result != states::Result::Loaded) states::hold_start(false);
+}
+
+void use_slots(uint32_t fields) {
+    if (fields == g_slots.save) {
+        live::pause(true);
+        std::thread([] {
+            const unsigned before = states::last_result().number;
+            states::save(1);
+            wait_for("saved", [&] { return states::last_result().number != before; });
+            wait_for("all written", [] { return !states::working(); });
+            live::pause(false);
+        }).detach();
+    }
+    if (g_slots.save && fields == g_slots.load) g_slots.load = 0, states::load(1);
+}
+#endif
+
 void retrace(uint32_t fields) {
+#ifdef HEADLESS_DRAWS
+    use_slots(fields);
+#endif
     set_options(fields);
     for (Watched& w : g_watched) {
         if (w.each) {
@@ -427,6 +470,7 @@ int run(int argc, char** argv) {
         }
 #ifdef HEADLESS_DRAWS
         else if (option == "--size") g_live.options.width = atoi(next()), g_live.options.height = atoi(next());
+        else if (option == "--slots") g_slots.folder = next(), g_slots.save = (uint32_t)atoi(next()), g_slots.load = (uint32_t)atoi(next());
         else if (option == "--paced") g_live.options.fields = -1;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;
         else if (option == "--delay") g_live.delay = atoi(next());
@@ -486,7 +530,16 @@ int run(int argc, char** argv) {
     if (g_live.options.fields) g_live.options.fields = start.pictures * 1000 / 1001.0;
     if (g_live.delay > 0) g_live.options.delay = wait_at_random;
     g_live.options.commands = commands, g_live.options.drawn = keep_picture;
+    g_live.options.loaded = [] {
+        g_parser.load(gx::Registers(g_parser.registers()));
+        if (g_log) fprintf(g_log, "state loaded\n");
+        g_state.loaded = true;
+    };
     live::connect(g_live.options);
+    if (!g_slots.folder.empty()) {
+        states::open(g_slots.folder, g_state.game, names.count("mapName") ? names["mapName"] : 0);
+        if (!g_slots.save) states::hold_start(true), std::thread(go_on).detach();
+    }
     static const auto live_retrace = console::g_on_retrace;
     console::g_on_retrace = [](uint32_t fields) { live_retrace(fields), retrace(fields); };
 #else

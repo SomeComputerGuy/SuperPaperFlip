@@ -2,15 +2,24 @@
 // Save states as files.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace console {
 
+struct StateInfo {
+    uint64_t created = 0;
+    std::string room;    // the game's name of it
+    uint64_t saves = 0;  // which contents the player's save files had: nand::saves_key()
+    uint64_t order = 0;  // higher than that of all states made before, whatever the clock said
+};
+
 // Writes the game's memory as it is now and `state` from save_state(); the game has to stand still until it returns.
-// The file at `path` is the one before or the new one at any moment.
-bool write_state_file(const std::string& path, uint64_t game, const std::string& room, const std::vector<uint8_t>& state, std::string& why);
+// What it returns ends the writing, on any thread, and has to be called once: only then the new file takes the place of
+// the one at `path`. False: it could not be written, and the one before is still there.
+std::function<bool()> write_state_file(const std::string& path, uint64_t game, const StateInfo& info, const std::vector<uint8_t>& state);
 
 class StateFile {
 public:
@@ -29,7 +38,6 @@ private:
     std::vector<uint8_t> state_;
 };
 
-struct StateInfo { uint64_t created = 0; std::string room; };
 // false: no file, or one that this app or game cannot load
 bool state_info(const std::string& path, uint64_t game, StateInfo& info, std::string& why);
 

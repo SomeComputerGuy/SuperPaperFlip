@@ -18,9 +18,11 @@
 #include "hardware.h"
 #include "platform.h"
 #include "runtime.h"
+#include "states.h"
 #include "system/devices.h"
 #include "system/machine.h"
 #include "system/state.h"
+#include "system/threads.h"
 #include "vk/vk.h"
 #include "vk/vk_window.h"
 
@@ -122,16 +124,24 @@ bool file_open() {
 }
 
 void rest() {
-    static uint32_t quiet = 0;
+    static uint32_t quiet = kSaveSteps;
     quiet = file_open() ? 0 : quiet + 1;
     g_saving = g_drawn && quiet <= kSaveSteps;
     std::unique_lock<std::mutex> lock(g_mutex);
-    if (g_stopping && quiet > kSaveSteps) {
+    const bool paused = g_paused;
+    lock.unlock();
+    states::played(paused);
+    lock.lock();
+    // a state is taken or loaded at the next function of the game, which then comes back here
+    const auto goes_on = [] { return states::wanted() || g_stopping || (!g_paused && !states::holds()); };
+    g_changed.wait(lock, goes_on);
+    if (quiet <= kSaveSteps) return;
+    if (states::wanted()) return console::at_next_function(states::carry_out);
+    if (g_stopping) {
         g_stopped = true;
         g_changed.notify_all();
         g_changed.wait(lock, [] { return false; });
     }
-    if (!g_stopping) g_changed.wait(lock, [] { return !g_paused || g_stopping; });
 }
 
 // The one place where the game waits for the clock of this device. A picture stays as long as the console shows it; what
@@ -194,6 +204,7 @@ bool graphics_fit(const std::vector<uint8_t>& part) {
 }
 
 void load_graphics(const std::vector<uint8_t>& part, void (*memory)()) {
+    if (g_options.loaded) g_options.loaded();
     FixedState fixed;
     memcpy((void*)&fixed, part.data(), sizeof fixed);
     const auto palettes = part.begin() + sizeof fixed;
@@ -261,6 +272,15 @@ void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_paused = on;
     g_changed.notify_all();
+}
+
+void look_again() {
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    g_changed.notify_all();
+}
+
+void save_picture(const std::string& path) {
+    g_graphics->run_there([&] { gfx::save_picture(path); });
 }
 
 void stop() {

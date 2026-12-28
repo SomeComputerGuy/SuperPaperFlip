@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "states.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <ctime>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "hardware.h"
+#include "live.h"
+#include "platform.h"
+#include "runtime.h"
+#include "system/ios.h"
+#include "system/state.h"
+#include "system/threads.h"
+#include "system/state_file.h"
+#include "vk/vk.h"
+#include "vk/vk_window.h"
+
+namespace states {
+namespace {
+
+using Clock = std::chrono::steady_clock;
+constexpr int kTries = 30;               // to save, one at each retrace: the game may be in the middle of a picture
+constexpr double kAgain = 15;            // seconds of play after an automatic state that could not be taken
+constexpr int kMemoryLeft = 96;          // MB above the device's low-memory line
+constexpr auto kLeave = std::chrono::seconds(1);
+
+std::string g_folder;
+uint64_t g_game = 0;
+uint32_t g_room = 0;
+
+std::mutex g_mutex;
+std::condition_variable g_changed;
+int g_save = 0;       // the slot that is wanted
+bool g_quiet = false;  // the player has not asked for it: only success counts
+int g_tries = 0;
+int g_loading = 0;                            // the slot that is read or waits to be loaded
+std::unique_ptr<console::StateFile> g_ready;  // read and checked
+bool g_hold = false, g_holds = false;
+uint64_t g_order = 0;
+Last g_last;
+
+std::atomic<bool> g_writing{false};
+std::atomic<int> g_minutes{0};
+double g_played = 0, g_due = 0;  // the game's thread: seconds of play since the last automatic state, and when the next one is due
+
+double ms_since(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
+
+std::string path_of(int slot, const char* kind) {
+    const std::string name = slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
+    return g_folder + "/" + name + kind;
+}
+
+// with g_mutex
+void tell(Result result, int slot) { g_last = {result, slot, g_last.number + 1}; }
+
+// The rooms of the levels are named by chapter and level: ta3_07 belongs to 3-3.
+std::string place_of(const std::string& room) {
+    constexpr std::string_view kChapters[] = {"he", "mi", "ta", "sp", "gn", "wa", "an", "ls"};
+    if (room.size() < 4 || room[2] < '1' || room[2] > '4' || room[3] != '_') return "";
+    for (size_t i = 0; i < std::size(kChapters); i++)
+        if (room.starts_with(kChapters[i])) return std::to_string(i + 1) + "-" + room[2];
+    return "";
+}
+
+std::string room_now() {
+    std::string name;
+    for (uint32_t i = 0; g_room && i < 31; i++) {
+        const char c = (char)ld8(g_room + i);
+        if (c <= ' ' || c > '~') break;
+        name += c;
+    }
+    return name;
+}
+
+// the automatic slot to write next: an empty one, else the older one
+int older_auto_slot() {
+    int best = 0;
+    uint64_t least = 0;
+    for (int n = kSlots + 1; n <= kSlots + kAutoSlots; n++) {
+        const Slot s = slot(n);
+        if (!s.compatible) return n;
+        if (!best || s.order < least) best = n, least = s.order;
+    }
+    return best;
+}
+
+void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
+    const auto began = Clock::now();
+    const bool written = finish();
+    LOG("[states] slot %d: %s after %.0f ms", slot, written ? "written" : "could not be written", ms_since(began));
+    {
+        const std::lock_guard lock(g_mutex);
+        if (!quiet || !written) tell(written ? Result::Saved : Result::NotWritten, slot);
+        g_writing = false;
+        g_changed.notify_all();
+    }
+    live::look_again();
+}
+
+void take(Cpu* c, uint32_t function, int slot, bool quiet) {
+    const auto began = Clock::now();
+    const int left = gfx::memory_headroom();
+    std::vector<uint8_t> state;
+    std::string why;
+    const bool room = left < 0 || left >= kMemoryLeft;
+    if (!room) why = "only " + std::to_string(left) + " MB of memory are left";
+    else if (!console::save_state(c, function, state, why)) {
+        const std::lock_guard lock(g_mutex);
+        if (g_save != slot || ++g_tries < kTries) return;  // at the next retrace again
+    }
+    std::function<bool()> finish;
+    if (why.empty()) {
+        live::save_picture(path_of(slot, ".png"));
+        finish = console::write_state_file(path_of(slot, ".state"), g_game, {(uint64_t)time(nullptr), room_now(), console::nand::saves_key(), ++g_order}, state);
+        LOG("[states] slot %d: taken, the game stood still for %.0f ms", slot, ms_since(began));
+    } else LOG("[states] slot %d: not taken: %s", slot, why.c_str());
+    if (slot > kSlots && slot != kLastSlot) g_played = 0, g_due = finish ? 0 : kAgain;
+    {
+        const std::lock_guard lock(g_mutex);
+        if (g_save == slot) g_save = 0;
+        g_tries = 0;
+        if (finish) g_writing = true;
+        else if (!quiet) tell(room ? Result::NotSaved : Result::NoMemory, slot);
+        g_changed.notify_all();
+    }
+    if (finish) std::thread(end_save, slot, quiet, std::move(finish)).detach();
+}
+
+std::unique_ptr<console::StateFile> g_loaded;  // load_state() leaves by a jump: nothing that needs an end may be on the stack
+
+void load_memory() {
+    if (!g_loaded->load_memory()) fatal("a save state can't be read any more");
+    g_loaded = nullptr;
+}
+
+// False: it cannot be loaded, and nothing has changed.
+bool can_load() {
+    std::string why;
+    const bool good = g_loaded->unchanged() && console::state_fits(g_loaded->state(), why);
+    const std::lock_guard lock(g_mutex);
+    LOG("[states] slot %d: %s", g_loading, good ? "loaded" : why.empty() ? "its file has changed" : why.c_str());
+    tell(good ? Result::Loaded : Result::NotLoaded, g_loading);
+    g_loading = 0, g_hold = false;
+    g_played = 0, g_due = 0;
+    return good;
+}
+
+void want(int slot, bool quiet) {
+    {
+        const std::lock_guard lock(g_mutex);
+        if (g_save && !g_quiet) {
+            if (quiet) return;  // the player's own comes first
+            tell(Result::NotSaved, g_save);
+        }
+        g_save = slot, g_quiet = quiet, g_tries = 0;
+    }
+    live::look_again();
+}
+
+}  // namespace
+
+void open(const std::string& folder, uint64_t game, uint32_t room) {
+    std::error_code e;
+    std::filesystem::create_directories(folder, e);
+    if (e) LOG("[states] cannot use the folder %s", folder.c_str());
+    g_folder = folder, g_game = game, g_room = room;
+    for (int n = 1; n <= kAllSlots; n++) g_order = std::max(g_order, slot(n).order);
+}
+
+Slot slot(int slot) {
+    Slot s;
+    if (slot < 1 || slot > kAllSlots) return s;
+    const std::string path = path_of(slot, ".state");
+    std::error_code e;
+    s.used = std::filesystem::exists(path, e);
+    console::StateInfo info;
+    std::string why;
+    s.compatible = s.used && console::state_info(path, g_game, info, why);
+    s.created = info.created, s.place = place_of(info.room), s.picture = path_of(slot, ".png");
+    s.saves = info.saves, s.order = info.order;
+    return s;
+}
+
+void save(int slot) {
+    if (slot >= 1 && slot <= kSlots) want(slot, false);
+}
+
+void load(int slot) {
+    if (slot < 1 || slot > kAllSlots) return;
+    {
+        const std::lock_guard lock(g_mutex);
+        if (g_loading) return;
+        g_loading = slot;
+    }
+    std::thread([slot] {
+        const auto began = Clock::now();
+        std::string why;
+        std::unique_ptr<console::StateFile> file = console::StateFile::open(path_of(slot, ".state"), g_game, why);
+        LOG("[states] slot %d: %s after %.0f ms", slot, file ? "read" : why.c_str(), ms_since(began));
+        {
+            const std::lock_guard lock(g_mutex);
+            if (!file) tell(Result::NotLoaded, slot), g_loading = 0, g_hold = false;
+            g_ready = std::move(file);
+        }
+        live::look_again();
+    }).detach();
+}
+
+Last last_result() {
+    const std::lock_guard lock(g_mutex);
+    return g_last;
+}
+
+void set_auto(int minutes) { g_minutes = std::max(minutes, 0); }
+
+bool working() {
+    const std::lock_guard lock(g_mutex);
+    return g_save || g_writing || gfx::pictures_pending();
+}
+
+void hold_start(bool on) {
+    {
+        const std::lock_guard lock(g_mutex);
+        g_hold = on;
+    }
+    live::look_again();
+}
+
+bool waits_at_start() {
+    const std::lock_guard lock(g_mutex);
+    return g_hold && g_holds;
+}
+
+int newest() {
+    const uint64_t saves = console::nand::saves_key();
+    int best = 0;
+    uint64_t order = 0;
+    for (int n = 1; n <= kAllSlots; n++)
+        if (const Slot s = slot(n); s.compatible && s.saves == saves && (!best || s.order > order)) best = n, order = s.order;
+    return best;
+}
+
+void save_on_leave() {
+    {
+        const std::lock_guard lock(g_mutex);
+        if (g_hold || g_loading) return;
+    }
+    want(kLastSlot, true);
+    std::unique_lock lock(g_mutex);
+    if (!g_changed.wait_for(lock, kLeave, [] { return !g_save; })) LOG("[states] leaving: the game has not come to a place for a state yet");
+}
+
+void played(bool held) {
+    static Clock::time_point last = Clock::now();
+    const auto now = Clock::now();
+    if (!held) g_played += std::min(std::chrono::duration<double>(now - last).count(), 0.25);
+    last = now;
+    const int minutes = g_minutes;
+    if (!minutes) g_played = 0, g_due = 0;
+    else if (g_played >= (g_due ? g_due : minutes * 60.0) && !g_writing) want(older_auto_slot(), true);
+}
+
+bool wanted() {
+    const std::lock_guard lock(g_mutex);
+    return (g_save && !g_writing) || g_ready;
+}
+
+bool holds() {
+    const std::lock_guard lock(g_mutex);
+    return g_holds = g_hold;
+}
+
+void carry_out(Cpu* c, uint32_t function) {
+    console::at_next_function(nullptr);
+    hardware::flush_pipe(c);
+    int slot = 0;
+    bool quiet = false;
+    {
+        const std::lock_guard lock(g_mutex);
+        if (!g_writing) slot = g_save, quiet = g_quiet;
+        if (!slot) g_loaded = std::move(g_ready);
+    }
+    if (slot) take(c, function, slot, quiet);
+    else if (g_loaded && can_load()) console::load_state(g_loaded->state(), load_memory);
+    g_loaded = nullptr;
+}
+
+}  // namespace states

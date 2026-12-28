@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 
 #include "input/controls.h"
 #include "vk/gx_renderer.h"
@@ -13,6 +14,7 @@ namespace live {
 
 struct Options {
     double fields = 60 * 1000 / 1001.0;  // a second, as in console::Start::pictures; 0: as fast as it goes
+    std::function<void()> loaded;     // on the game's thread, when a state takes the place of what was played
     // for tests
     double width = 0, height = 0;                                     // of the pictures, without a window
     gfx::GxPipelines::Shaders shaders = gfx::GxPipelines::Shaders::Game;
@@ -25,6 +27,9 @@ void connect(const Options& options);
 // The graphics thread, after gfx::init(): draws until the end.
 void run_graphics();
 
+// The game's thread: writes the picture that is shown as a PNG file, on a thread of its own.
+void save_picture(const std::string& path);
+
 input::Controls& controls();  // for the window system
 // Finger or mouse at a place of the window, 0 to 1 from its left and from its top.
 void point(bool down, float x, float y);
@@ -36,6 +41,7 @@ void set_lines(int lines);
 void set_redrawn(bool on);  // false: the game's own pictures; the redrawn ones are kept
 bool saving();        // the game writes a file: it should not be held now
 void pause(bool on);  // the game stands still from its next retrace on
+void look_again();    // states::wanted() or states::holds() has changed
 void stop();          // holds it for good; a save that is being written is finished first
 
 }  // namespace live

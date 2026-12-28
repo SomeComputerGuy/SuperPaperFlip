@@ -68,6 +68,7 @@ void show_again();
 uint64_t frame_count();
 uint64_t frames_completed();
 void wait_frames_completed(uint64_t frames, std::chrono::microseconds longest);
-void request_tv_dump(const std::string& path, int frames_ahead);  // the picture as a PNG file
+void save_picture(const std::string& path);  // the last picture as a PNG file, between two frames
+int pictures_pending();                      // files that are being written
 
 }  // namespace gfx

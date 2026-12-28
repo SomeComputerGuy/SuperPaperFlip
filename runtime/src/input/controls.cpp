@@ -111,6 +111,7 @@ Remote Controls::read(uint64_t time) {
     }
     if (dx != 0 || dy != 0) pointer_until_ = time + kPointerStays;
     else if (r.buttons & (kLeft | kRight | kUp | kDown)) pointer_until_ = 0;  // walking on
+    pointer_until_ = std::min(pointer_until_, time + kPointerStays);  // a state may be from an earlier time
     r.pointing = touched_ || !touch_seen_ || pointer_on_ || time < pointer_until_;
     if (!touched_ && touch_seen_) {
         x_ += dx * seconds * kPointerSpeed, y_ += dy * seconds * kPointerSpeed;

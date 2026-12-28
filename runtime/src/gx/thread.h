@@ -47,6 +47,8 @@ public:
     // until the frames up to there are handed to the graphics chip
     void wait_until_drawn(uint64_t position);
 
+    void run_there(std::function<void()> wish);  // on the graphics thread, which has read all that was sent; waits for it
+
     // For save states, while the game stands still. A state is only possible between two pictures, else false; afterwards
     // memory has the bytes of all copies.
     struct State {
@@ -74,7 +76,6 @@ private:
     void wake_all();
 
     void take_written();
-    void run_there(std::function<void()> wish);  // on the graphics thread, which has read all that was sent; waits for it
 
     Flushed flushed_;
     const Memory memory_;       // as the game sees it

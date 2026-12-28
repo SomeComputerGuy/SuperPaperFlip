@@ -3270,22 +3270,11 @@ void signal_frame_end() {
 }  // namespace
 
 // dumps of the picture requested ahead of time (thumbnails and checks)
-static std::mutex g_tv_dump_mu;
-static std::vector<std::pair<uint64_t, std::string>> g_tv_dumps;
 uint64_t frame_count() { return __atomic_load_n(&R.frame, __ATOMIC_RELAXED); }
-void request_tv_dump(const std::string& path, int frames_ahead) {
-    std::lock_guard<std::mutex> lk(g_tv_dump_mu);
-    g_tv_dumps.push_back({frame_count() + frames_ahead, path});
-}
-static void service_tv_dumps() {
-    std::lock_guard<std::mutex> lk(g_tv_dump_mu);
-    for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end();)
-        if (it->first <= R.frame && R.tv.img.image) {
-            dump_texture(R.tv.img, it->second.c_str(), true, R.tv.srgb, &R.tv.part);
-            it = g_tv_dumps.erase(it);
-        } else {
-            ++it;
-        }
+void save_picture(const std::string& path) {
+    if (!R.tv.img.image) return;
+    dump_texture(R.tv.img, path.c_str(), true, R.tv.srgb, &R.tv.part);
+    wait_idle();  // no other frame may come to look whether it is done: the game may stand still
 }
 
 // performance overlay: game frame times over one-second windows, and running totals for the average
@@ -3484,7 +3473,6 @@ void swap() {
         if (const char* probe = getenv("SUPERPAPERFLIP_GPU_DRIVER_PROBE"); probe && *probe) remove(probe);
     look_for_light();
     if (g_dump_frames.count(R.frame)) dump_tv(R.frame);
-    service_tv_dumps();
     present_drc_window();
     const unsigned window = g_first_picture.window();
     if (page_over_game() || !present()) submit();

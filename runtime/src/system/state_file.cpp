@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "state_file.h"
 
-#include <ctime>
-
 #include "../runtime.h"
 #include "saves.h"
 #include "state.h"
@@ -47,23 +45,22 @@ FILE* open_checked(const std::string& path, uint64_t game, FullStateHeader& h, s
 
 }  // namespace
 
-bool write_state_file(const std::string& path, uint64_t game, const std::string& room, const std::vector<uint8_t>& state, std::string& why) {
+std::function<bool()> write_state_file(const std::string& path, uint64_t game, const StateInfo& info, const std::vector<uint8_t>& state) {
     std::vector<uint32_t> parts;
     for (uint32_t i = 0; i < part_count(); i++)
         if (!zero(part_at(i))) parts.push_back(i);
     FullStateHeader h{};
     memcpy(h.magic, kMagic, sizeof kMagic);
     h.version = kVersion, h.header_size = sizeof h;
-    h.created = (uint64_t)time(nullptr), h.game = game;
-    snprintf(h.room, sizeof h.room, "%s", room.c_str());
+    h.created = info.created, h.game = game, h.saves = info.saves, h.order = info.order;
+    snprintf(h.room, sizeof h.room, "%s", info.room.c_str());
     h.console_size = (uint32_t)state.size(), h.memory_blocks = (uint32_t)parts.size();
     std::vector<Piece> pieces = {{state.data(), state.size()}, {parts.data(), 4 * parts.size()}};
     for (const uint32_t i : parts) pieces.push_back({part_at(i), kPart});
     const std::string part = path + ".new";
     FILE* f = fopen(part.c_str(), "wb");
     const bool written = f && write_full_state(f, h, pieces);
-    if (saves::put_in_place(f, written, part, path)) return true;
-    return why = "it could not be written", false;
+    return [=] { return saves::put_in_place(f, written, part, path); };
 }
 
 struct StateFile::Parts {
@@ -129,7 +126,7 @@ bool state_info(const std::string& path, uint64_t game, StateInfo& info, std::st
     FILE* f = open_checked(path, game, h, why);
     if (!f) return false;
     fclose(f);
-    info.created = h.created, info.room = h.room;
+    info = {h.created, h.room, h.saves, h.order};
     return true;
 }
 

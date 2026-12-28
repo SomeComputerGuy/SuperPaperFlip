@@ -1,5 +1,6 @@
 program 5ce053690f1d45bdbeb4e76c49935660e4f970ac3018a79804e59c0add4858fb
 pouch data 804D02A8
+mapName data 804E3E14
 story data 804E3F10
 RunQueue data 805078B0
 IdleContext data 805079B0

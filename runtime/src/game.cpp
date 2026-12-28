@@ -11,6 +11,7 @@
 #include "recomp/loader.h"
 #include "recomp/wii_program.h"
 #include "runtime.h"
+#include "states.h"
 #include "system/devices.h"
 #include "system/mods.h"
 #include "system/system.h"
@@ -68,7 +69,9 @@ public:
     std::shared_ptr<disc::Partition> disc() const override { return disc_; }
 
     void prepare() override {
-        live::connect({});
+        live::Options options;
+        options.loaded = audio::flush;
+        live::connect(options);
         audio::init();
         console::g_on_sound = audio::play;
         console::set_module(std::move(module_));
@@ -82,6 +85,8 @@ public:
 #endif
         std::string error;
         if (!console::prepare(start, error)) fatal("the game can't be started: %s", error.c_str());
+        const auto room = map_.find("mapName");
+        states::open(config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states", std::stoull(program_.sha256.substr(0, 16), nullptr, 16), room == map_.end() ? 0 : room->second);
     }
 
     void run() override {

@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 
+#include "../gx/hash.h"
 #include "../runtime.h"
 #include "ios.h"
 #include "saves.h"
@@ -87,6 +88,16 @@ std::vector<uint8_t> save_files() {
     for (const auto& [path, data] : g_files)
         if (!saved(path)) add(path.data(), path.size()), add(data.data(), data.size());
     return out;
+}
+
+uint64_t saves_key() {
+    uint64_t key = 0;
+    for (const auto& [path, data] : g_files)
+        if (saved(path)) {
+            const uint64_t all[] = {key, gx::hash64(path.data(), path.size()), gx::hash64(data.data(), data.size())};
+            key = gx::hash64(all, sizeof all);
+        }
+    return key;
 }
 
 static bool read_files(const std::vector<uint8_t>& from, std::set<std::string>& folders, std::map<std::string, std::vector<uint8_t>>& files) {
