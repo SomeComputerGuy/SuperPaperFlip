@@ -1500,7 +1500,10 @@ VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, u
         compile_journal::Scope journal(compile_journal::kPipeline, journalId);
         r = create_graphics_pipeline(&pi, &p);
     }
-    if (r != VK_SUCCESS) return VK_NULL_HANDLE;
+    if (r != VK_SUCCESS) {
+        LOG("[gfx] a pipeline for the screen could not be made: %d", (int)r);
+        return VK_NULL_HANDLE;
+    }
     return p;
 }
 
