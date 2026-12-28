@@ -53,6 +53,9 @@ final class Native {
     static native void setPaused(boolean on);
     static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();
+    static native String gpuDriver();         // name and version of the one that runs, "" before the game starts
+    static native boolean gpuDriverFailed();  // the chosen one could not be loaded: the system's runs
+
     // save states: slots 1 to 5 are the player's, 6 and 7 the automatic ones, 8 the last session (runtime/src/states.h)
     static native void saveState(int slot);
     static native void loadState(int slot);

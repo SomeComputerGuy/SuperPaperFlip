@@ -72,7 +72,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final String TAG = "superpaperflip", GAME = "game", GAME_NAME = "game_name";
     private static final long SAVE_WAIT_MS = 15000;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
-    private static final int CHOOSE = 1, NOTIFICATIONS = 3, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
+    private static final int CHOOSE = 1, NOTIFICATIONS = 3, CHOOSE_DRIVER = 4, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
             ".zst", ".tar", ".tgz"};
@@ -207,6 +207,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             crashOffered = true;
             boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
             if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart)) return;
+        }
+        if (!gpuLossSeen) {
+            gpuLossSeen = true;
+            if (offerDriverAfterLoss(this::checkAndStart)) return;
         }
         if (!complete || PrepareService.Job.goesOn(this)) {
             runCompile();
@@ -362,6 +366,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == ALLOW_FILES && filePage != null) filePage.show();
+        if (request == CHOOSE_DRIVER) {
+            if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
+            else driverChosen();
+            return;
+        }
         if (request != CHOOSE || result != RESULT_OK || data == null || data.getData() == null) return;
         try {
             getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -383,31 +392,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(new File(folder, f.getName()))) {
                         FileUtils.copy(in, out);
                     }
-                return true;
-            }, ok -> new GameDialog(this).title(R.string.backup_save_file)
-                    .message(ok ? getString(R.string.folder_now, filePage.shown(folder)) : getString(R.string.folder_not_written)).cancelable(false)
-                    .button(R.string.opt_ok, ok ? saved : cancelled).show());
+                return folder;
+            }, there -> new GameDialog(this).title(R.string.backup_save_file)
+                    .message(there != null ? getString(R.string.folder_now, filePage.shown(folder)) : getString(R.string.folder_not_written)).cancelable(false)
+                    .button(R.string.opt_ok, there != null ? saved : cancelled).show());
         });
         filePage.ask();
     }
 
-    private void withProgress(int message, Callable<Boolean> work, Consumer<Boolean> done) {
+    /** `done` gets what `work` returned, or null when it failed. */
+    private <T> void withProgress(int message, Callable<T> work, Consumer<T> done) {
         GameDialog progress = new GameDialog(this).message(message).cancelable(false);
         progress.show();
         new Thread(() -> {
-            boolean ok = false;
+            T got = null;
             try {
-                ok = work.call();
+                got = work.call();
             } catch (Exception e) {
-                Log.w(TAG, "copy", e);
+                Log.w(TAG, "files", e);
             }
-            final boolean result = ok;
+            final T result = got;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 progress.dismiss();
                 done.accept(result);
             });
-        }, "copy").start();
+        }, "files").start();
     }
 
     // ---- the pages: our banner, below its title a card with text, a progress bar and buttons
@@ -1076,6 +1086,159 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         d.show();
     }
 
+    // ---- the graphics driver, on Adreno chips
+
+    private static boolean gpuLossSeen;
+
+    /** The driver that lost the chip in the last run (vk_note_device_lost), or null: its name and, when it was not the system's, its folder. */
+    private String[] gpuLoss() {
+        File note = new File(CrashLogs.work(this), "gpu_lost");
+        if (!note.exists()) return null;
+        List<String> lines = new ArrayList<>();
+        try {
+            lines = java.nio.file.Files.readAllLines(note.toPath());
+        } catch (IOException e) {
+            Log.w(TAG, "gpu_lost", e);
+        }
+        //noinspection ResultOfMethodCallIgnored
+        note.delete();
+        while (lines.size() < 3) lines.add("");
+        return GpuDrivers.supported() ? new String[] {lines.get(1).trim(), lines.get(2).trim()} : null;
+    }
+
+    /** After such a run: another driver can be chosen before the game starts. `then` goes on with the start, unless a new driver restarts the app. */
+    private boolean offerDriverAfterLoss(Runnable then) {
+        final String[] loss = gpuLoss();
+        if (loss == null) return false;
+        String driver = loss[0].isEmpty() ? getString(R.string.gpu_lost_unknown_driver) : loss[0];
+        GameDialog d = new GameDialog(this).title(R.string.gpu_lost_title).cancelable(false).button(R.string.gpu_lost_start, then);
+        if (loss[1].isEmpty()) d.message(getString(R.string.gpu_lost_system, driver)).button(R.string.gpu_lost_choose, () -> chooseDriverThen(then));
+        else d.message(getString(R.string.gpu_lost_custom, driver)).button(R.string.gpu_lost_choose_other, () -> chooseDriverThen(then))
+                .button(R.string.gpu_lost_system_driver, () -> {
+                    prefs.edit().putString("gpu_driver", "").commit();
+                    then.run();
+                });
+        d.show();
+        return true;
+    }
+
+    /** Has the renderer load the chosen driver. Returns the name of one that did not work at its last start: the system's runs from now on. */
+    private String applyDriver() {
+        if (!GpuDrivers.supported()) return null;
+        GpuDrivers.Driver d = GpuDrivers.find(this, GpuDrivers.chosenId(this, prefs));
+        if (d == null) return null;
+        final boolean bundled = d.id.startsWith(GpuDrivers.BUNDLED_PREFIX);
+        if (bundled) GpuDrivers.removeOldBundled(this, d.id);
+        File probe = new File(d.dir, GpuDrivers.PROBE);
+        if (probe.delete() && CrashLogs.lastRunDriverFailed(this)) {
+            prefs.edit().putString("gpu_driver", "").commit();
+            return d.name;
+        }
+        if (!GpuDrivers.prepareHooks(this)) return null;
+        setenv("SUPERPAPERFLIP_GPU_DRIVER_DIR", d.dir.getAbsolutePath() + "/");
+        setenv("SUPERPAPERFLIP_GPU_DRIVER_LIB", d.library);
+        setenv("SUPERPAPERFLIP_GPU_HOOK_DIR", GpuDrivers.hookDir(this).getAbsolutePath() + "/");
+        if (d.turnip()) {
+            String gpu = GpuDrivers.gpuModel(), debug = gpu.startsWith("Adreno6") ? "noubwc" : bundled || !d.library.contains("freedreno") ? "" : "gmem";
+            if (!debug.isEmpty()) setenv("TU_DEBUG", debug);
+            if (bundled && !gpu.startsWith("Adreno6")) setenv("TU_AUTOTUNE_ALGO", "bandwidth");
+            boolean hint = bundled && GpuDrivers.needsUbwcHint(prefs);
+            if (hint) setenv("FD_DEV_FEATURES", "enable_tp_ubwc_flag_hint=1");
+            Log.i(TAG, "Turnip on " + (gpu.isEmpty() ? "an unknown chip" : gpu) + ", TU_DEBUG=" + debug + (hint ? ", with the UBWC hint" : ""));
+        }
+        try {
+            //noinspection ResultOfMethodCallIgnored
+            probe.createNewFile();
+            setenv("SUPERPAPERFLIP_GPU_DRIVER_PROBE", probe.getAbsolutePath());
+        } catch (IOException e) {
+            Log.w(TAG, "cannot create " + probe, e);
+        }
+        return null;
+    }
+
+    String driverLabel() {
+        GpuDrivers.Driver d = GpuDrivers.find(this, driverId());
+        return d != null ? d.name : getString(R.string.gpu_driver_system);
+    }
+
+    String driverId() { return GpuDrivers.chosenId(this, prefs); }
+
+    /** Uses this driver ("": the system's) from a restart on, after asking. */
+    void useDriver(String id, String name) {
+        if (id.equals(driverId())) return;
+        new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_switch, name)).button(R.string.opt_cancel, null)
+                .button(R.string.res_restart_now, () -> restartWithDriver(id)).show();
+    }
+
+    private void restartWithDriver(String id) {
+        prefs.edit().putString("gpu_driver", id).commit();
+        restart(null, false);
+    }
+
+    void removeDriver(String id, Runnable refresh) {
+        if (!id.equals(driverId())) {
+            GpuDrivers.remove(this, id);
+            refresh.run();
+            return;
+        }
+        new GameDialog(this).title(R.string.opt_gpu_driver).message(R.string.gpu_driver_remove_active).button(R.string.opt_cancel, null)
+                .button(R.string.res_restart_now, () -> {
+                    prefs.edit().remove("gpu_driver").commit();
+                    File cache = GpuDrivers.pipelineCache(this, id);  // written once more while the game closes
+                    GpuDrivers.remove(this, id);                      // the game goes on with what it has loaded
+                    restart(cache, false);
+                }).destructive().show();
+    }
+
+    private Runnable afterDriver;  // goes on with the start once the choice is over without a restart
+
+    private void chooseDriverThen(Runnable then) {
+        afterDriver = then;
+        chooseDriver();
+    }
+
+    private void driverChosen() {
+        Runnable then = afterDriver;
+        afterDriver = null;
+        if (then != null) then.run();
+    }
+
+    void chooseDriver() {
+        if (hasPicker())
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOOSE_DRIVER);
+                return;
+            } catch (ActivityNotFoundException e) {
+                Log.w(TAG, "no file chooser: " + e);
+            }
+        filePage = new FilePage(this, R.string.gpu_driver_install, new String[] {".zip"}, true, f -> {
+            if (f != null) installDriver(Uri.fromFile(f));
+            else driverChosen();
+        });
+        filePage.ask();
+    }
+
+    private void installDriver(Uri file) {
+        final String[] why = {getString(R.string.gpu_driver_not_package)};
+        withProgress(R.string.gpu_driver_installing, () -> {
+            try {
+                return GpuDrivers.install(this, file);
+            } catch (IOException e) {
+                why[0] = e.getMessage();
+                throw e;
+            }
+        }, id -> {
+            GpuDrivers.Driver d = GpuDrivers.find(this, id);
+            if (d == null) {
+                new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_install_failed, why[0])).cancelable(false)
+                        .button(R.string.opt_ok, this::driverChosen).show();
+                return;
+            }
+            new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_installed, d.version.isEmpty() ? d.name : d.name + " (" + d.version + ")"))
+                    .cancelable(false).button(R.string.gpu_driver_later, this::driverChosen).button(R.string.gpu_driver_use_now, () -> restartWithDriver(id)).show();
+        });
+    }
+
     Pads pads() { return pads; }
 
     void applyControlsLook() { touch.look(prefs, tv); }
@@ -1119,6 +1282,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void play() {
         if (isDestroyed()) return;
+        final boolean first = !begun;
+        final String failedDriver = first ? applyDriver() : null;  // before anything draws
         playing = true;
         screenRoot = null;
         final FrameLayout all = new FrameLayout(this);
@@ -1140,11 +1305,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
         markFront();
         pauseGame();
-        final boolean first = !begun;
         begun = true;
         if (first && leaveState()) goOnWhereLeft();
         Native.start();
         handler.post(memoryCheck);
+        if (failedDriver != null)
+            new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver)).button(R.string.opt_ok, null).show();
     }
 
     private void atFirstPicture() {

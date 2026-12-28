@@ -209,6 +209,14 @@ final class CrashLogs {
         return new ArrayList<>();
     }
 
+    /** Whether the game's last run ended so that its graphics driver may be the cause; when nothing is known, too. */
+    static boolean lastRunDriverFailed(Activity a) {
+        android.app.ApplicationExitInfo e = null;
+        for (android.app.ApplicationExitInfo x : exits(a))
+            if (isGame(a, x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
+        return e == null || ExitVerdict.driverMayHaveFailed(e.getReason(), e.getStatus());
+    }
+
     // not RestartActivity's process, and not PrepareService's
     private static boolean isGame(Activity a, android.app.ApplicationExitInfo x) { return a.getApplicationInfo().processName.equals(x.getProcessName()); }
 

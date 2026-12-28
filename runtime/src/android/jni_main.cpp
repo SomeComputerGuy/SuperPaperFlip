@@ -369,6 +369,9 @@ JNI_FN(jstring, reportInfo)(JNIEnv* env, jclass) {
                               "\n  " + place + "\n" + crash_info::text()).c_str());
 }
 
+JNI_FN(jstring, gpuDriver)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::driver_info()); }
+JNI_FN(jboolean, gpuDriverFailed)(JNIEnv*, jclass) { return gfx::driver_fallback(); }
+
 // ---- what the player does; the tables of input/layout.h say what it means
 
 JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jboolean oneStick) { live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry, oneStick != 0}); }

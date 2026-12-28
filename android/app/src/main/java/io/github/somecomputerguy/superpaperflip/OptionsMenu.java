@@ -764,15 +764,86 @@ final class OptionsMenu extends Dialog {
                 a.applyAspect();
             });
         group(R.string.opt_group_more);
-        pageRow(R.string.opt_page_advanced, R.string.opt_page_advanced_hint, this::advancedPage);
+        pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, this::advancedPage);
     }
 
     private void advancedPage() {
         pageTitle(R.string.opt_page_advanced);
+        if (GpuDrivers.supported()) pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, this::driverPage);
         if (Native.vsyncMatters()) toggle(R.string.opt_vsync, R.string.opt_vsync_hint, a.prefs.getBoolean("vsync", false), on -> set("vsync", on));
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, a.prefs.getBoolean("detailed_log", false), on -> set("detailed_log", on));
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);
+    }
+
+    private void driverPage() {
+        pageTitle(R.string.opt_gpu_driver);
+        note(a.getString(R.string.gpu_driver_about));
+        String running = Native.gpuDriver(), chosen = a.driverId();
+        if (!running.isEmpty()) note(a.getString(R.string.gpu_driver_running, running));
+        if (Native.gpuDriverFailed()) note(a.getString(R.string.gpu_driver_fell_back, a.driverLabel()));
+        String system = a.getString(R.string.gpu_driver_system);
+        driverRow(system, a.getString(R.string.gpu_driver_system_hint), chosen.isEmpty(), () -> a.useDriver("", system), null);
+        GpuDrivers.Driver ours = GpuDrivers.bundled(getContext());
+        if (ours != null) driverRow(ours.name + " (" + a.getString(R.string.gpu_driver_bundled) + ")", ours.version, ours.id.equals(chosen), () -> showDriver(ours, chosen, false), null);
+        for (GpuDrivers.Driver d : GpuDrivers.list(getContext()))
+            driverRow(d.name, d.version, d.id.equals(chosen), () -> showDriver(d, chosen, true), () -> askRemoveDriver(d, chosen));
+        submenu(row(R.string.gpu_driver_install, R.string.gpu_driver_install_hint), a::chooseDriver);
+    }
+
+    private void showDriver(GpuDrivers.Driver d, String chosen, boolean own) {
+        GameDialog dialog = new GameDialog(getContext()).title(d.name).message(d.version + (d.description.isEmpty() ? "" : "\n\n" + d.description));
+        if (own) dialog.button(R.string.gpu_driver_remove, () -> askRemoveDriver(d, chosen)).destructive();
+        if (!d.id.equals(chosen)) dialog.button(R.string.gpu_driver_use, () -> a.useDriver(d.id, d.name)).primary();
+        dialog.button(R.string.opt_cancel, null).show();
+    }
+
+    private void askRemoveDriver(GpuDrivers.Driver d, String chosen) {
+        if (d.id.equals(chosen)) {
+            a.removeDriver(d.id, this::fill);
+            return;
+        }
+        new GameDialog(getContext()).title(a.getString(R.string.gpu_driver_remove_named, d.name)).message(R.string.gpu_driver_remove_confirm)
+                .button(R.string.opt_cancel, null).button(R.string.gpu_driver_remove, () -> a.removeDriver(d.id, this::fill)).destructive().show();
+    }
+
+    /** `remove`: for the trash can beside the arrow, or null */
+    private void driverRow(String label, String hint, boolean chosen, Runnable press, Runnable remove) {
+        LinearLayout r = rowText(label, hint.isEmpty() ? null : hint);
+        r.setOnClickListener(x -> {
+            sound(MenuSounds.DECIDE);
+            press.run();
+        });
+        int wide = Math.round(valueH() * 1.6f);
+        if (remove != null) {
+            TextView trash = valueButton("", false, false);
+            icon(trash, R.drawable.opt_trash, wide);
+            trash.setContentDescription(a.getString(R.string.gpu_driver_remove_named, label));
+            trash.setDuplicateParentStateEnabled(false);
+            trash.setFocusable(true);
+            trash.setOnClickListener(x -> {
+                sound(MenuSounds.DECIDE);
+                remove.run();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(wide, valueH());
+            lp.rightMargin = px(10);
+            r.addView(trash, lp);
+            ((OptionRow) r).reach(trash);
+        }
+        TextView mark = valueButton("", false, !chosen);
+        if (chosen) {
+            icon(mark, R.drawable.opt_check, wide);
+            mark.setContentDescription("\u2713");
+        }
+        r.addView(mark, new LinearLayout.LayoutParams(wide, valueH()));
+    }
+
+    private void icon(TextView on, int picture, int wide) {
+        Drawable d = getContext().getDrawable(picture);
+        int high = Math.round(valueH() * 0.8f), across = high * d.getIntrinsicWidth() / d.getIntrinsicHeight();
+        d.setBounds(0, 0, across, high);
+        on.setCompoundDrawables(d, null, null, null);
+        on.setPadding((wide - across) / 2, 0, 0, 0);
     }
 
     private void mods() {

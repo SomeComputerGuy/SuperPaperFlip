@@ -10,11 +10,11 @@ import java.io.File;
 
 /**
  * Starts the game in a fresh process. Runs in its own process: ends the game's process, waits until it is gone so the
- * two never run side by side, empties a folder of its files if asked to, then launches the game again.
+ * two never run side by side, empties a folder of its files or deletes a file if asked to, then launches the game again.
  */
 public final class RestartActivity extends Activity {
     static final String EXTRA_PID = "pid";
-    static final String EXTRA_CLEAR = "clear";  // a folder to empty once the game can no longer write to it
+    static final String EXTRA_CLEAR = "clear";  // a folder to empty, or a file to delete, once the game can no longer write to it
     static final String EXTRA_ALL = "all";      // with the folders in it
 
     @Override
@@ -51,6 +51,7 @@ public final class RestartActivity extends Activity {
     }
 
     private static void empty(File folder, boolean all) {
+        if (folder.isFile() && !folder.delete()) Log.w("superpaperflip", "not deleted: " + folder);
         File[] files = folder.listFiles();
         if (files == null) return;
         for (File f : files) {
