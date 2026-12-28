@@ -73,7 +73,7 @@ final class OptionsMenu extends Dialog {
         }
     }
 
-    private final Tab[] tabs = {new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game), new Tab(R.string.opt_saves, this::saves), new Tab(R.string.opt_mods, this::mods)};
+    private final Tab[] tabs = {new Tab(R.string.opt_saves, this::saves), new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game), new Tab(R.string.opt_mods, this::mods)};
 
     private static final Random SIDES = new Random();
     private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
