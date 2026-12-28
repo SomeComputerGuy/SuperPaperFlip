@@ -38,7 +38,7 @@ bool read(const Bytes& state, Parts& p) {
         memcpy(&has, &state[at], 4);
         at += 4;
         if (has != size || state.size() - at < size) return false;
-        memcpy(to, &state[at], size);
+        if (size) memcpy(to, &state[at], size);
         at += size;
         return true;
     };

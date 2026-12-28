@@ -152,7 +152,7 @@ void GraphicsThread::memory_written(uint32_t address, uint32_t size) {
 
 void GraphicsThread::will_read(uint32_t address, uint32_t size) {
     if (!size || !memory_.at(address, size) || !builder_.copy_waits(address & 0x3FFFFFFF, size)) return;
-    run_there([&] { builder_.cpu_will_read(address, size); });
+    run_there([&] { take_written(), builder_.cpu_will_read(address, size); });
 }
 
 void GraphicsThread::run_there(std::function<void()> wish) {
@@ -171,6 +171,7 @@ bool GraphicsThread::save_state(State& to) {
     run_there([&] {
         possible = builder_.between_pictures() && !parser_.unfinished();
         if (!possible) return;
+        take_written();  // a copy does not come back over what the game has written since
         builder_.cpu_will_read(0, memory_.mem1_size);
         builder_.cpu_will_read(kMem2, memory_.mem2_size);
         const TextureCache& t = builder_.texture_cache();

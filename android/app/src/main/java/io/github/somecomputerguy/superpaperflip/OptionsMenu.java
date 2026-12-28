@@ -1023,7 +1023,7 @@ final class OptionsMenu extends Dialog {
         final boolean used = !info[0].isEmpty(), loads = !info[1].isEmpty();
         String about = a.getString(R.string.opt_slot_empty);
         if (loads) about = info[3].isEmpty() ? date(Long.parseLong(info[2])) : date(Long.parseLong(info[2])) + " · " + info[3];
-        else if (used) about = a.getString(R.string.opt_slot_incompatible, date(new File(info[4]).lastModified() / 1000));
+        else if (used) about = a.getString(R.string.opt_slot_incompatible, date(new File(info[4].replace(".png", ".state")).lastModified() / 1000));
         LinearLayout r = rowText(a.stateLabel(slot), about);
         r.setFocusable(false);
         r.setBackground(null);
@@ -1072,7 +1072,8 @@ final class OptionsMenu extends Dialog {
         a.saveState(slot, () -> {
             if (!isShowing()) return;
             fill();
-            rows.postDelayed(() -> { if (isShowing()) fill(); }, PICTURE_LATER_MS);  // its picture is written after it
+            final Runnable shown = page;
+            rows.postDelayed(() -> { if (isShowing() && page == shown) fill(); }, PICTURE_LATER_MS);  // its picture is written after it
         });
     }
 

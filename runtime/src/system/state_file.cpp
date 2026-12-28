@@ -13,6 +13,7 @@ namespace {
 constexpr char kMagic[8] = {'S', 'P', 'F', 'S', 'T', 'A', 'T', 'E'};
 constexpr uint32_t kVersion = 1;  // another one when anything in a state means something else than before
 
+constexpr uint32_t kMaxConsole = 64 << 20;  // save_state() gives far less
 constexpr uint32_t kPart = 16384;  // of the memory: all of it if it is not zero
 
 // the parts of the memory, counted through all its ranges
@@ -33,11 +34,12 @@ bool zero(const uint8_t* p) { return !*p && !memcmp(p, p + 1, kPart - 1); }
 FILE* open_checked(const std::string& path, uint64_t game, FullStateHeader& h, std::string& why) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return why = "there is none", nullptr;
-    const uint64_t rest = fread(&h, sizeof h, 1, f) == 1 ? h.console_size + (uint64_t)h.memory_blocks * (4 + kPart) : 0;
-    if (!rest || memcmp(h.magic, kMagic, sizeof kMagic)) why = "it is damaged";
+    const bool whole = fread(&h, sizeof h, 1, f) == 1;
+    const uint64_t rest = h.console_size + (uint64_t)h.memory_blocks * (4 + kPart);
+    if (!whole || memcmp(h.magic, kMagic, sizeof kMagic)) why = "it is damaged";
     else if (h.version != kVersion || h.header_size != sizeof h) why = "it is from another version of the app";
     else if (h.game != game) why = "it is from another version of the game";
-    else if (h.memory_blocks > part_count() || h.raw_size != rest || !memchr(h.room, 0, sizeof h.room)) why = "it is damaged";
+    else if (h.console_size > kMaxConsole || h.memory_blocks > part_count() || h.raw_size != rest || !memchr(h.room, 0, sizeof h.room)) why = "it is damaged";
     else return f;
     fclose(f);
     return nullptr;

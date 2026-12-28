@@ -151,8 +151,8 @@ void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint6
     c.texture = c.to_display() ? Copies::kNone : copies_.add(c, frame_.old_textures);
     frame_.copies.push_back(c);
     joined_ = false;
-    between_ = c.to_display();
-    if (!between_) return;
+    between_ = c.to_display() && bits(value, 11, 1);  // it is cleared, too
+    if (!c.to_display()) return;
     last_ = c;
     end_frame();
 }

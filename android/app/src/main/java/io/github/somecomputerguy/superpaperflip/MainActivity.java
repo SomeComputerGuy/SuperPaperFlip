@@ -918,7 +918,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
             R.string.state_not_written, R.string.state_not_loaded};
-    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, LAST_SESSION = 8;
+    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, LAST_SESSION = 8;
     private static final long RUNS_FINE_MS = 20000, WRITE_WAIT_MS = 60000;
     private static boolean begun;  // the game, in this process
     private boolean leaveSaved;
@@ -932,7 +932,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void saveState(int slot, Runnable then) {
         final GameDialog saving = new GameDialog(this).title(stateLabel(slot)).message(R.string.state_saving).cancelable(false);
         saving.show();
-        whenStateDone(700, 30000, () -> Native.saveState(slot), r -> {
+        whenStateDone(slot, 700, 30000, () -> Native.saveState(slot), r -> {
             if (isFinishing() || isDestroyed()) return;
             final int result = r == null ? STATE_NOT_SAVED : r[2];
             GameDialog done = new GameDialog(this).message(stateText(slot, result)).button(R.string.opt_ok, null);
@@ -943,14 +943,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    void loadState(int slot) {
-        whenStateDone(0, 15000, () -> Native.loadState(slot), r -> { if (r != null) tell(stateText(r[1], r[2])); });
+    void loadState(int slot) { loadState(slot, () -> {}); }
+
+    private void loadState(int slot, Runnable notLoaded) {
+        whenStateDone(slot, 0, 15000, () -> Native.loadState(slot), r -> {
+            if (r == null || r[2] == STATE_NOT_LOADED) notLoaded.run();
+            tell(stateText(slot, r == null ? STATE_NOT_LOADED : r[2]));
+        });
     }
 
     private void tell(String text) { Toast.makeText(getApplicationContext(), text, Toast.LENGTH_LONG).show(); }
 
-    /** `then` gets Native.stateResult(), or null when there is none after `atMost`. */
-    private void whenStateDone(long atLeast, long atMost, Runnable start, Consumer<int[]> then) {
+    /** `then` gets Native.stateResult() for this slot, or null when there is none after `atMost`. */
+    private void whenStateDone(int slot, long atLeast, long atMost, Runnable start, Consumer<int[]> then) {
         final int before = Native.stateResult()[0];
         final long begun = SystemClock.uptimeMillis();
         start.run();
@@ -959,8 +964,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             public void run() {
                 int[] r = Native.stateResult();
                 long passed = SystemClock.uptimeMillis() - begun;
-                if (r[0] == before ? passed < atMost : passed < atLeast) handler.postDelayed(this, 100);
-                else then.accept(r[0] != before ? r : null);
+                boolean done = r[0] != before && r[1] == slot;
+                if (passed < (done ? atLeast : atMost)) handler.postDelayed(this, 100);
+                else then.accept(done ? r : null);
             }
         }, 100);
     }
@@ -973,6 +979,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         handler.post(new Runnable() {
             @Override
             public void run() {
+                if (isFinishing() || isDestroyed()) return;
                 if (!Native.waitsAtStart()) {
                     handler.postDelayed(this, 100);
                     return;
@@ -988,7 +995,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 } else {
                     prefs.edit().putString("start_trying", made).commit();
                     tell(getString(R.string.start_last_loading));
-                    loadState(slot);
+                    loadState(slot, () -> prefs.edit().putString("start_skip", made).commit());
                     handler.postDelayed(MainActivity.this::runsFine, RUNS_FINE_MS);
                 }
             }

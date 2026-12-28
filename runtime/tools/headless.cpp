@@ -69,6 +69,7 @@ namespace {
           "  --text <name>              the same for a text of the game\n"
           "  --state <n> <m>            takes a state at field n and loads it at field m; the same number: at once; 0: not\n"
           "  --state-file <file>        keeps it there instead of in memory\n"
+          "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
@@ -233,6 +234,8 @@ struct {
     std::string file;      // where it is kept; empty: in memory
     uint64_t game = 0;
     bool loaded = false;
+    bool again = false;  // once more, right after the first was loaded
+    gx::Registers registers;
     std::string why;
     wii::Bytes memory, console;
     std::unique_ptr<console::StateFile> open;
@@ -250,10 +253,12 @@ void load_memory() {
     for (const auto& [at, size] : console::kStateMemory) memcpy(ppc_ptr(at), from, size), from += size;
 }
 
+void take_state(Cpu* c, uint32_t function);
+
 void load_state(Cpu* c, uint32_t) {
     hardware::flush_pipe(c);
     console::at_next_function(nullptr);
-    g_state.load = 0;
+    const uint32_t at = std::exchange(g_state.load, 0);
     std::string why;
     const auto began = std::chrono::steady_clock::now();
     if (!g_state.file.empty()) {
@@ -267,7 +272,8 @@ void load_state(Cpu* c, uint32_t) {
     if (g_log) fprintf(g_log, "state loaded\n");
     g_state.loaded = true;
     if (g_parser.unfinished()) printf("a command of %zu bytes was on its way\n", g_parser.unfinished());
-    g_parser.load(gx::Registers(g_parser.registers()));  // the rest of a command that was on its way never comes
+    g_parser.load(gx::Registers(g_state.file.empty() ? g_state.registers : g_parser.registers()));  // the rest of a command that was on its way never comes
+    if (std::exchange(g_state.again, false)) g_state.load = at, console::at_next_function(take_state);
     console::load_state(g_state.console, load_memory);
 }
 
@@ -281,7 +287,9 @@ void take_state(Cpu* c, uint32_t function) {
     }
     console::at_next_function(nullptr);
     g_state.take = 0;
+    g_state.registers = g_parser.registers();
     if (g_state.file.empty()) {
+        g_state.memory.clear();
         for (const auto& [at, size] : console::kStateMemory) g_state.memory.insert(g_state.memory.end(), ppc_ptr(at), ppc_ptr(at) + size);
     } else {
         const auto began = std::chrono::steady_clock::now();
@@ -310,6 +318,7 @@ void go_on() {
     wait_for("waits at its start", states::waits_at_start);
     const int newest = states::newest();
     printf("slots: the newest is %d, %s\n", newest, states::slot(newest).place.c_str());
+    if (!newest) return states::hold_start(false);
     states::load(newest);
     wait_for("loaded", [] { return states::last_result().number != 0; });
     if (states::last_result().result != states::Result::Loaded) states::hold_start(false);
@@ -468,6 +477,7 @@ int run(int argc, char** argv) {
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
+        else if (option == "--state-again") g_state.again = true;
         else if (option == "--state-file") g_state.file = next();
         else if (option == "--press") g_press_every = whole<uint32_t>(next());
         else if (option == "--record") g_record.file = next(), g_record.from = whole<uint32_t>(next()), g_record.count = whole<uint32_t>(next());

@@ -135,7 +135,8 @@ void remove_parts(const std::string& folder) {
 bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path) {
     bool ok = f && written && finish(f);
     if (f) ok &= fclose(f) == 0;
-    if (ok && rename_over(part, path)) return write_folder(fs::path(path).parent_path().string());
+    const fs::path folder = fs::path(path).parent_path();
+    if (ok && rename_over(part, path)) return write_folder(folder.empty() ? "." : folder.string());
     unlink(part.c_str());
     return false;
 }

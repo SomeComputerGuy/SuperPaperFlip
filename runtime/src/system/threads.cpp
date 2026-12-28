@@ -211,7 +211,7 @@ void arrive(Cpu* c) {
     GuestThread& t = *g_running;
     *c = t.left;
     c->budget = t.cpu_budget, c->preempt = g_at_function ? kAtFunction : 0;
-    t.again = false;
+    t.again = false, t.at = kInSelect;
 }
 
 // The start of a function while the calls of the running thread are made again. What ppc_entry returns.
@@ -233,8 +233,8 @@ uint32_t go_on(Cpu* c, uint32_t function) {
         return address;
     }
     arrive(c);
-    if (std::exchange(t.took_state, false)) give_way(c, function);
-    else take_interrupts(c);
+    if (!std::exchange(t.took_state, false)) take_interrupts(c);
+    else if (t.left.preempt & kGiveWay) c->preempt |= kGiveWay, give_way(c, function);
     return 0;
 }
 
@@ -323,9 +323,10 @@ void give_way(Cpu* c, uint32_t function) {
     c->msr &= ~PPC_MSR_EE;
     select_thread(c);
     const int32_t budget = c->budget;
+    const uint32_t preempt = c->preempt;  // a save state may be wanted since
     *c = me->left;
     me->at = kInSelect;
-    c->budget = budget;
+    c->budget = budget, c->preempt = preempt;
     take_interrupts(c);
 }
 
@@ -355,7 +356,8 @@ bool save_threads(Cpu* c, uint32_t function, std::vector<uint8_t>& out, std::str
     for (const auto& [address, t] : threads) {
         if (t != g_running) {
             // the game has ended that thread, or made a new one of it: host_thread()
-            if (ld32(address + kPc) != t->pc || ld32(address + 4) != t->stack) continue;
+            const uint16_t is = ld16(address + kState);
+            if (is == Exited || is == Moribund || ld32(address + kPc) != t->pc || ld32(address + 4) != t->stack) continue;
             if (t->at == kInLoop || t->nested != 1) { why = "a thread waits where it cannot be entered again", good = false; break; }
         }
         std::vector<uint32_t> chain;
@@ -381,8 +383,8 @@ bool read_threads(const std::vector<uint8_t>& data, std::map<uint32_t, GuestThre
             auto* t = new GuestThread;
             t->at = s.at, t->start = s.start, t->after = s.after, t->pc = s.pc, t->stack = s.stack, t->left = s.left;
             t->chain.resize(s.calls);
-            memcpy(t->chain.data(), &data[at], 4 * s.calls);
-            t->again = true;
+            if (s.calls) memcpy(t->chain.data(), &data[at], 4 * s.calls);
+            t->again = true, t->nested = 1;
             (*threads)[s.thread] = t;
         }
         at += 4 * s.calls;

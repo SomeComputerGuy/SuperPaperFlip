@@ -32,9 +32,10 @@ constexpr int kTries = 30;               // to save, one at each retrace: the ga
 constexpr double kAgain = 15;            // seconds of play after an automatic state that could not be taken
 constexpr int kMemoryLeft = 96;          // MB
 constexpr auto kLeave = std::chrono::seconds(1);
+constexpr const char* kNewPicture = ".new.png";
 
 std::string g_folder;
-uint64_t g_game = 0;
+std::atomic<uint64_t> g_game{0};
 uint32_t g_room = 0;
 
 std::mutex g_mutex;
@@ -55,6 +56,7 @@ double g_played = 0, g_due = 0;  // the game's thread: seconds of play since the
 double ms_since(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
 
 std::string path_of(int slot, const char* kind) {
+    const std::lock_guard lock(g_mutex);  // the menu may ask while the game is opened
     const std::string name = slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
     return g_folder + "/" + name + kind;
 }
@@ -100,6 +102,15 @@ void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
     {
         const std::lock_guard lock(g_mutex);
         if (!quiet || !written) tell(written ? Result::Saved : Result::NotWritten, slot);
+    }
+    live::look_again();
+    // the picture is written beside it and only takes the place of the one before when the state has
+    while (gfx::pictures_pending()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    std::error_code e;
+    if (written) std::filesystem::rename(path_of(slot, kNewPicture), path_of(slot, ".png"), e);
+    if (!written || e) std::filesystem::remove(path_of(slot, written ? ".png" : kNewPicture), e);
+    {
+        const std::lock_guard lock(g_mutex);
         g_writing = false;
         g_changed.notify_all();
     }
@@ -119,7 +130,9 @@ void take(Cpu* c, uint32_t function, int slot, bool quiet) {
     }
     std::function<bool()> finish;
     if (why.empty()) {
-        live::save_picture(path_of(slot, ".png"));
+        std::error_code e;
+        std::filesystem::remove(path_of(slot, kNewPicture), e);
+        live::save_picture(path_of(slot, kNewPicture));
         finish = console::write_state_file(path_of(slot, ".state"), g_game, {(uint64_t)time(nullptr), room_now(), console::nand::saves_key(), ++g_order}, state);
         LOG("[states] slot %d: taken, the game stood still for %.0f ms", slot, ms_since(began));
     } else LOG("[states] slot %d: not taken: %s", slot, why.c_str());
@@ -154,9 +167,18 @@ bool can_load() {
     return good;
 }
 
+bool busy() {
+    const std::lock_guard lock(g_mutex);
+    return g_save || g_writing || g_loading;
+}
+
 void want(int slot, bool quiet) {
     {
         const std::lock_guard lock(g_mutex);
+        if (g_loading) {
+            if (!quiet) tell(Result::NotSaved, slot);
+            return;
+        }
         if (g_save && !g_quiet) {
             if (quiet) return;  // the player's own comes first
             tell(Result::NotSaved, g_save);
@@ -172,7 +194,11 @@ void open(const std::string& folder, uint64_t game, uint32_t room) {
     std::error_code e;
     std::filesystem::create_directories(folder, e);
     if (e) LOG("[states] cannot use the folder %s", folder.c_str());
-    g_folder = folder, g_game = game, g_room = room;
+    {
+        const std::lock_guard lock(g_mutex);
+        g_folder = folder;
+    }
+    g_game = game, g_room = room;
     for (int n = 1; n <= kAllSlots; n++) g_order = std::max(g_order, slot(n).order);
 }
 
@@ -202,6 +228,10 @@ void load(int slot) {
         g_loading = slot;
     }
     std::thread([slot] {
+        {
+            std::unique_lock lock(g_mutex);  // it may be the slot that is saved
+            g_changed.wait(lock, [] { return !g_save && !g_writing; });
+        }
         const auto began = Clock::now();
         std::string why;
         std::unique_ptr<console::StateFile> file = console::StateFile::open(path_of(slot, ".state"), g_game, why);
@@ -267,7 +297,7 @@ void played(bool held) {
     last = now;
     const int minutes = g_minutes;
     if (!minutes) g_played = 0, g_due = 0;
-    else if (g_played >= (g_due ? g_due : minutes * 60.0) && !g_writing) want(older_auto_slot(), true);
+    else if (g_played >= (g_due ? g_due : minutes * 60.0) && !busy()) want(older_auto_slot(), true);
 }
 
 bool wanted() {

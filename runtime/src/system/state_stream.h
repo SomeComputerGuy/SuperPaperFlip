@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cerrno>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -184,6 +185,7 @@ public:
         raw.resize(kStreamBlock);
         for (size_t have = 0; have < in.size();) {
             const auto n = pread(fileno(file), in.data() + have, in.size() - have, off_t(starts[from] + have));
+            if (n < 0 && errno == EINTR) continue;
             if (n <= 0) return false;
             have += size_t(n);
         }

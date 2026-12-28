@@ -136,7 +136,7 @@ void rest() {
     const auto goes_on = [] { return states::wanted() || g_stopping || (!g_paused && !states::holds()); };
     g_changed.wait(lock, goes_on);
     if (quiet <= kSaveSteps) return;
-    if (states::wanted()) return console::at_next_function(states::carry_out);
+    if (states::wanted() && !g_stopping) return console::at_next_function(states::carry_out);
     if (g_stopping) {
         g_stopped = true;
         g_changed.notify_all();
