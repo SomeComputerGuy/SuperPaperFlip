@@ -282,11 +282,23 @@ uint64_t shader_id(Code shader, const GxPipelines::Key& part) {
     return gx::hash64(both, sizeof both);
 }
 
-// how often each instruction is in a shader, without the constants
-std::map<uint32_t, uint32_t> instructions(const Words& shader) {
-    std::map<uint32_t, uint32_t> count;
-    for (size_t at = 5; at < shader.size() && shader[at] >> 16; at += shader[at] >> 16)
-        if (const uint32_t op = shader[at] & 0xFFFF; op < 41 || op > 52) ++count[op];
+// How often each instruction is in a shader, with the values of constants and the parts that it takes out of vectors.
+// The order says nothing: it depends on which constants are the same as a part of the state.
+std::map<Words, uint32_t> instructions(const Words& shader) {
+    spvtools::Optimizer o(SPV_ENV_VULKAN_1_1);
+    o.RegisterPass(spvtools::CreateEliminateDeadConstantPass());
+    spvtools::OptimizerOptions options;
+    options.set_run_validator(false);
+    Words used;
+    if (!o.Run(shader.data(), shader.size(), &used, options)) return {};
+    constexpr uint32_t kConstant = 43, kShuffle = 79, kExtract = 81;
+    std::map<Words, uint32_t> count;
+    for (size_t at = 5; at < used.size() && used[at] >> 16; at += used[at] >> 16) {
+        const uint32_t op = used[at] & 0xFFFF, size = used[at] >> 16, literals = op == kConstant ? 3 : op == kShuffle ? 5 : op == kExtract ? 4 : size;
+        Words what{used[at]};
+        what.insert(what.end(), &used[at] + literals, &used[at] + size);
+        ++count[what];
+    }
     return count;
 }
 
@@ -371,7 +383,7 @@ bool GxPipelines::write_known(const char* path) {
                     const Key part = read_part(keys[i], !k);
                     ids[2 * i + k] = shader_id(from, part);
                     made[2 * i + k] = made_for(from, part);
-                    if (instructions(made[2 * i + k]) == instructions(made_for(from, keys[i]))) continue;
+                    if (const auto has = instructions(made[2 * i + k]); !has.empty() && has == instructions(made_for(from, keys[i]))) continue;
                     std::fprintf(stderr, "state %zu: read_part() leaves out something that its %s shader reads\n", i, k ? "fragment" : "vertex");
                     failed = true;
                 }
