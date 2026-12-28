@@ -45,8 +45,10 @@ int write_changed(uint32_t rules, int n, char** files) {
         for (const uint64_t texture : before->textures()) gone += !after->find(texture);
         for (const uint64_t texture : after->textures()) {
             const auto was = before->find(texture), is = after->find(texture);
+            const auto now = after->read(*is), old = was ? before->read(*was) : now;
+            if (now.empty() || old.empty()) return fprintf(stderr, "%016llX cannot be read\n", (unsigned long long)texture), 1;
             if (!was) all[texture] = rules, more++;
-            else if (before->read(*was) != after->read(*is)) all[texture] = rules, changed++;
+            else if (old != now) all[texture] = rules, changed++;
         }
         if (gone) return fprintf(stderr, "%zu pictures are not drawn any more: devices would keep them\n", gone), 1;
         fprintf(stderr, "%s: %zu of %zu changed, %zu more\n", files[1], changed, after->count(), more);
