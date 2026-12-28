@@ -57,6 +57,7 @@ final class Native {
     static native void saveState(int slot);
     static native void loadState(int slot);
     static native String[] stateInfo(int slot);  // "1": used, "1": can be loaded, seconds since 1970, place, picture
+    static native int savesNotWritten();         // how often a save file of the game could not be written
     static native int[] stateResult();           // number of the result, slot, one of MainActivity.STATE_RESULTS
     static native boolean statesWorking();
     static native void holdStart(boolean on);

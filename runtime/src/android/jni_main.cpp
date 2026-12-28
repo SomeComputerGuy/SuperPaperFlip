@@ -26,6 +26,7 @@
 #include "../runtime.h"
 #include "../states.h"
 #include "../setup_songs.h"
+#include "../system/ios.h"
 #include "../system/mods.h"
 #include "../vk/vk_window.h"
 
@@ -321,6 +322,7 @@ JNI_FN(jobjectArray, stateInfo)(JNIEnv* env, jclass, jint slot) {
     }
     return out;
 }
+JNI_FN(jint, savesNotWritten)(JNIEnv*, jclass) { return (jint)console::nand::not_kept(); }
 JNI_FN(jintArray, stateResult)(JNIEnv* env, jclass) {
     const states::Last r = states::last_result();
     const jint all[] = {(jint)r.number, r.slot, (jint)r.result};

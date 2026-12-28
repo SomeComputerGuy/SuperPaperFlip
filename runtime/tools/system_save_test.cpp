@@ -77,8 +77,10 @@ void save_tests(const std::string& folder) {
     // a folder where the new file should go: the write fails, and nothing else changes
     fs::create_directories(folder + "/slot.new/in the way");
     nand::add("/tmp/slot", Bytes(9, 9));
+    const uint32_t told = nand::not_kept();
     check(move("/tmp/slot", "/title/data/slot") == nand::kBroken && read(folder + "/slot") == Bytes(100, 14) && *nand::find("/title/data/slot") == Bytes(100, 14) && nand::find("/tmp/slot"),
           "the game is told when a save file cannot be written, and the old one stays");
+    check(nand::not_kept() == told + 1, "so is the player");
     fs::remove_all(folder + "/slot.new");
     check(move("/tmp/slot", "/title/data/slot") == 0 && read(folder + "/slot") == Bytes(9, 9), "it can be written again afterwards");
     nand::clear();

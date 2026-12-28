@@ -231,6 +231,7 @@
     <string name="state_no_memory">%1$s: nicht gespeichert, zu wenig freier Arbeitsspeicher. Schließe andere Apps und versuch es noch einmal.</string>
     <string name="state_not_saved">%1$s: nicht gespeichert, das Spiel war beschäftigt. Versuch es gleich noch einmal.</string>
     <string name="state_not_written">%1$s: nicht gespeichert. Ist genug Speicherplatz frei?</string>
+    <string name="game_not_saved">Dein Spiel wurde nicht gespeichert. Prüfe den freien Speicherplatz und speichere noch einmal.</string>
     <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
     <string name="start_last_loading">Letzte Sitzung wird geladen...</string>
     <string name="start_last_unusable">Deine letzte Sitzung lässt sich nicht laden. Das Spiel startet wie gewohnt.</string>

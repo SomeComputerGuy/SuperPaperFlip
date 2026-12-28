@@ -231,6 +231,7 @@
     <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere apps en probeer opnieuw.</string>
     <string name="state_not_saved">%1$s: niet opgeslagen, het spel was bezig. Probeer het zo opnieuw.</string>
     <string name="state_not_written">%1$s: niet opgeslagen. Is er genoeg vrije ruimte?</string>
+    <string name="game_not_saved">Je spel is niet opgeslagen. Controleer de vrije ruimte en sla opnieuw op.</string>
     <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
     <string name="start_last_loading">Laatste sessie laden...</string>
     <string name="start_last_unusable">Je laatste sessie kan niet worden geladen. Het spel start zoals altijd.</string>

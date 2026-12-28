@@ -145,6 +145,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 - **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
 - **Controls:** play with a controller, by touch, or with keyboard and mouse
 - **Options (Android):** a menu in the game for the resolution, the volume, the language and the buttons, which you can change
+- **Save states (Android):** save and load at any moment in five slots, have one made at intervals, and go on right where you left off
 - **Button pictures:** the texts and the title screen show the buttons of your Nintendo, Xbox, PlayStation or NVIDIA controller
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
@@ -159,7 +160,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 
 - **Frame rate:** up to 120 fps, at up to 4K if your device can keep up
 - **Two screens:** a map and the HUD on the lower one
-- **Saves:** save states, picking up right where you left off, backups, and saves from a Wii or Dolphin
+- **Saves:** backups, and saves from a Wii or Dolphin
 - **Mods:** HD textures, and your own mods
 - **Rumble**
 

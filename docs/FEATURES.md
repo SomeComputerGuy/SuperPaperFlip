@@ -87,8 +87,9 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | --- | --- |
 | The game's own save files | Now |
 | Portable mode on a computer | Now |
-| Save states | Planned |
-| Continue where I left off | Planned |
+| Save states: five slots, and two that are filled at intervals | Now, on Android |
+| Continue where I left off | Now, on Android |
+| A message when a save file could not be written | Now, on Android |
 | Backup and restore | Planned |
 | Saves from a Wii or Dolphin | Planned |
 | Your own folders | Planned |

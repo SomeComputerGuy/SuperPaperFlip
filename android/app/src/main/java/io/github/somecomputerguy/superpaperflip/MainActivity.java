@@ -1019,10 +1019,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, 100);
     }
 
+    private static int notWritten;  // Native.savesNotWritten(), as the player was told
+
     private final Runnable memoryCheck = new Runnable() {
         @Override
         public void run() {
             if (isDestroyed()) return;
+            final int now = Native.savesNotWritten();
+            if (now != notWritten) tell(getString(R.string.game_not_saved));
+            notWritten = now;
             if (resumed) {
                 android.app.ActivityManager.MemoryInfo m = CrashLogs.memory(MainActivity.this);
                 Native.setOption("memory_left", (int) Math.max(0, (m.availMem - m.threshold) >> 20));

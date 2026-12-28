@@ -231,6 +231,7 @@
     <string name="state_no_memory">%1$s: no guardado, falta memoria libre. Cierra otras apps e inténtalo de nuevo.</string>
     <string name="state_not_saved">%1$s: no guardado, el juego estaba ocupado. Inténtalo de nuevo en un momento.</string>
     <string name="state_not_written">%1$s: no guardado. ¿Hay espacio libre suficiente?</string>
+    <string name="game_not_saved">La partida no se ha guardado. Comprueba el espacio libre y vuelve a guardar.</string>
     <string name="state_not_loaded">%1$s: no se pudo cargar</string>
     <string name="start_last_loading">Cargando la última sesión...</string>
     <string name="start_last_unusable">No se puede cargar tu última sesión. El juego empieza como siempre.</string>

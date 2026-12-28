@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <map>
 #include <set>
@@ -15,6 +16,7 @@ namespace {
 std::map<std::string, std::vector<uint8_t>> g_files;
 std::set<std::string> g_folders;
 std::string g_saves, g_save_folder;  // the folder that is kept on the device, and where
+std::atomic<uint32_t> g_not_kept{0};  // times that the device did not take a file of it
 std::set<std::string> g_changed;     // files in it that were written to and not closed yet
 
 std::string path_at(uint32_t address) { return {(const char*)ppc_ptr(address), strnlen((const char*)ppc_ptr(address), 64)}; }
@@ -28,7 +30,11 @@ bool inside(const std::string& path, const std::string& folder) { return folder 
 // The device gets a file of the save folder when it is complete: put there under its name, or closed after a change.
 // The empty file that the game makes before it saves for the first time is not complete.
 bool saved(const std::string& path) { return !g_saves.empty() && folder_of(path) == g_saves; }
-bool keep(const std::string& path, const std::vector<uint8_t>& contents) { return !saved(path) || saves::write(g_save_folder, path.substr(g_saves.size() + 1), contents); }
+bool keep(const std::string& path, const std::vector<uint8_t>& contents) {
+    if (!saved(path) || saves::write(g_save_folder, path.substr(g_saves.size() + 1), contents)) return true;
+    g_not_kept++;
+    return false;
+}
 
 int32_t rename(const std::string& from, const std::string& to) {
     if (!exists(from) || !g_folders.count(folder_of(to))) return kMissing;
@@ -89,6 +95,8 @@ std::vector<uint8_t> save_files() {
         if (!saved(path)) add(path.data(), path.size()), add(data.data(), data.size());
     return out;
 }
+
+uint32_t not_kept() { return g_not_kept; }
 
 uint64_t saves_key() {
     uint64_t key = 0;
