@@ -196,6 +196,13 @@ void Copies::drop(const std::vector<Made>& copies, std::vector<uint32_t>& gone) 
     publish();
 }
 
+void Copies::drop_all(std::vector<uint32_t>& gone) {
+    for (const Made& m : made_) textures_.release(m.number, gone);
+    made_.clear();
+    ++version_;
+    publish();
+}
+
 void Copies::publish() {
     std::lock_guard lock(mutex_);
     waiting_.clear();

@@ -47,6 +47,18 @@ public:
     // until the frames up to there are handed to the graphics chip
     void wait_until_drawn(uint64_t position);
 
+    // For save states, while the game stands still. A state is only possible between two pictures, else false; afterwards
+    // memory has the bytes of all copies.
+    struct State {
+        gx::Registers registers;
+        Copy last_picture;
+        BoundingBox::State box;
+        std::vector<uint8_t> palettes, preloaded;
+    };
+    bool save_state(State& to);
+    // `memory` puts the state's memory into place when nothing here needs the one before any more.
+    void load_state(const State& from, const std::function<void()>& memory);
+
     // ---- any thread
     void stop() { ring_.stop(""); wake_all(); }
     std::string error() const { return ring_.error(); }
@@ -62,6 +74,7 @@ private:
     void wake_all();
 
     void take_written();
+    void run_there(std::function<void()> wish);  // on the graphics thread, which has read all that was sent; waits for it
 
     Flushed flushed_;
     const Memory memory_;       // as the game sees it
@@ -93,7 +106,8 @@ private:
     // of the graphics thread
     std::vector<Written> to_take_;
     size_t taken_ = 0;
-    uint32_t read_address_ = 0, read_size_ = 0;  // size 0: nothing
+    std::function<void()> wish_;  // run_there()
+    bool at_wish_ = false;
     std::atomic<uint64_t> drawn_{0};
     std::atomic<uint64_t> waits_for_copies_{0};
 };

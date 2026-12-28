@@ -11,6 +11,7 @@ namespace {
 constexpr uint8_t kLoadBp = 0x61, kLoadBpBytes = 5;
 // What is written in larger pieces comes from the disc or is a texture, which stays as it is until it was used.
 constexpr uint32_t kKeepBytes = 64 << 10, kMostWritten = 4 << 20;
+constexpr uint32_t kMem2 = 0x10000000;
 constexpr uint32_t kSpin = 50;  // microseconds; several waits follow each other while the game measures its characters
 
 bool reports(uint8_t reg) { return reg == bp::kDrawDone || reg == bp::kToken || reg == bp::kTokenInterrupt; }
@@ -94,16 +95,17 @@ void GraphicsThread::write_copy(const Copies::Made& c) {
 
 void GraphicsThread::before() {
     if (host_.delay) host_.delay();
-    uint32_t address, size;
+    std::function<void()> wish;
     {
         const std::lock_guard<std::mutex> lock(mutex_);
-        address = read_address_, size = read_size_;
+        wish.swap(wish_);
+        at_wish_ = wish != nullptr;
     }
-    if (!size) return;
-    builder_.cpu_will_read(address, size);
+    if (!wish) return;
+    wish();
     {
         const std::lock_guard<std::mutex> lock(mutex_);
-        read_size_ = 0;
+        at_wish_ = false;
     }
     changed_.notify_all();
 }
@@ -150,12 +152,51 @@ void GraphicsThread::memory_written(uint32_t address, uint32_t size) {
 
 void GraphicsThread::will_read(uint32_t address, uint32_t size) {
     if (!size || !memory_.at(address, size) || !builder_.copy_waits(address & 0x3FFFFFFF, size)) return;
+    run_there([&] { builder_.cpu_will_read(address, size); });
+}
+
+void GraphicsThread::run_there(std::function<void()> wish) {
     std::unique_lock<std::mutex> lock(mutex_);
-    read_address_ = address, read_size_ = size;
+    wish_ = std::move(wish);
     lock.unlock();
     ring_.call();
     lock.lock();
-    changed_.wait(lock, [&] { return !read_size_ || ring_.stopped(); });
+    changed_.wait(lock, [&] { return !at_wish_ && (!wish_ || ring_.stopped()); });
+    wish_ = nullptr;
+}
+
+bool GraphicsThread::save_state(State& to) {
+    ring_.wait(ring_.position());
+    bool possible = false;
+    run_there([&] {
+        possible = builder_.between_pictures() && !parser_.unfinished();
+        if (!possible) return;
+        builder_.cpu_will_read(0, memory_.mem1_size);
+        builder_.cpu_will_read(kMem2, memory_.mem2_size);
+        const TextureCache& t = builder_.texture_cache();
+        to = {parser_.registers(), builder_.last_picture(), box_.state(), t.palettes().data(), t.preloaded().data()};
+    });
+    return possible;
+}
+
+void GraphicsThread::load_state(const State& from, const std::function<void()>& memory) {
+    ring_.wait(ring_.position());
+    run_there([&] {
+        builder_.leave_memory();
+        draw_waiting();
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            written_.clear(), written_bytes_ = 0;
+            any_written_.store(false, std::memory_order_relaxed);
+        }
+        to_take_.clear(), taken_ = 0;
+        flushed_.clear();
+        memory();
+        parser_.load(from.registers);
+        box_.load_state(from.box, from.palettes, from.preloaded);
+        builder_.load_state(from.last_picture, from.palettes, from.preloaded);
+    });
+    last_byte_ = 0, signals_until_ = 0;
 }
 
 void GraphicsThread::wait_until_drawn(uint64_t position) {

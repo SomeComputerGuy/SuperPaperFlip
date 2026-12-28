@@ -51,6 +51,14 @@ public:
     // would do nothing. The commands before it have to be read already; a game waits for them before it reads a copy.
     bool copy_waits(uint32_t address, uint32_t size) const { return copies_.waiting(address, size); }
 
+    // For a save state, which is only taken between two pictures: what was drawn on is empty then, as the last copy to the
+    // display has left it.
+    bool between_pictures() const { return between_; }
+    const Copy& last_picture() const { return last_; }
+    // Afterwards memory may change into that of the state, then load_state().
+    void leave_memory();
+    void load_state(const Copy& last_picture, const std::vector<uint8_t>& palettes, const std::vector<uint8_t>& preloaded);
+
     // An index holds the object's number in its draw call above the vertex's 16 bits. Every device takes indices of 24 bits;
     // `largest`: the one that this device takes.
     void set_largest_index(uint32_t largest) { objects_in_one_ = std::min((uint64_t(largest) + 1) >> 16, uint64_t(0x10000)); }
@@ -122,6 +130,8 @@ private:
     Seen fog_seen_, lights_seen_, indirect_seen_, all_positions_seen_, all_normals_seen_;
 
     uint32_t draws_ = 0;   // commands of this frame
+    bool between_ = true;  // nothing drawn or copied since the last copy to the display
+    Copy last_{};          // that one
     bool joined_ = false;  // the next draw may continue the last draw call
     uint32_t objects_in_one_ = 256;  // draw call
     std::string why_;

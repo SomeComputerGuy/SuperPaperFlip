@@ -151,7 +151,25 @@ void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint6
     c.texture = c.to_display() ? Copies::kNone : copies_.add(c, frame_.old_textures);
     frame_.copies.push_back(c);
     joined_ = false;
-    if (c.to_display()) end_frame();
+    between_ = c.to_display();
+    if (!between_) return;
+    last_ = c;
+    end_frame();
+}
+
+void FrameBuilder::leave_memory() {
+    end_frame();  // whatever it has: the textures it knows are needed or given back
+    copies_.drop_all(frame_.old_textures);
+}
+
+void FrameBuilder::load_state(const Copy& last_picture, const std::vector<uint8_t>& palettes, const std::vector<uint8_t>& preloaded) {
+    textures_.load_state(palettes, preloaded);
+    look_again();
+    // only its clearing is needed: to nowhere instead of the display
+    Copy c = last_ = last_picture;
+    c.draws = 0, c.control &= ~(1u << 14), c.texture = Copies::kNone;
+    frame_.copies.push_back(c);
+    between_ = true;
 }
 
 const VertexReader& FrameBuilder::reader(const Registers& r, unsigned format) {
@@ -505,6 +523,7 @@ void FrameBuilder::update_state(const Registers& r, uint16_t matrix_bits) {
 
 void FrameBuilder::draw(const Registers& r, const Draw& d) {
     const uint32_t number = draws_++;
+    between_ = false;
     if (!d.count) return;
     const VertexReader& reader = this->reader(r, d.format);
     if (reader.error) return fail(reader.error);

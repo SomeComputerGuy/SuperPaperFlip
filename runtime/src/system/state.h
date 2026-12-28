@@ -18,8 +18,16 @@ extern const MemoryRange kStateMemory[3];
 bool save_state(Cpu* c, uint32_t function, std::vector<uint8_t>& out, std::string& why);
 // Is it one of this program? Nothing has changed when it is not.
 bool state_fits(const std::vector<uint8_t>& state, std::string& why);
-// Likewise within such a function, when the memory is that of the state and state_fits(). The game goes on there. The
-// player's save files stay as they are on the device.
-[[noreturn]] void load_state(const std::vector<uint8_t>& state);
+// Likewise within such a function, after state_fits(); `memory` puts the state's memory into place. The game goes on there.
+// The player's save files stay as they are on the device. It leaves by a jump: the caller's objects never end.
+[[noreturn]] void load_state(const std::vector<uint8_t>& state, void (*memory)());
+
+// What draws the pictures has a part of its own in a state (live.cpp); without: the state cannot be shown.
+struct GraphicsPart {
+    bool (*save)(std::vector<uint8_t>& out, std::string& why);
+    bool (*fits)(const std::vector<uint8_t>& part);
+    void (*load)(const std::vector<uint8_t>& part, void (*memory)());
+};
+extern GraphicsPart g_graphics_part;
 
 }  // namespace console

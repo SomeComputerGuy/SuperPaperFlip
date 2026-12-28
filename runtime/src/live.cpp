@@ -20,6 +20,7 @@
 #include "runtime.h"
 #include "system/devices.h"
 #include "system/machine.h"
+#include "system/state.h"
 #include "vk/vk.h"
 #include "vk/vk_window.h"
 
@@ -166,6 +167,39 @@ void retrace(uint32_t fields) {
     went_on = Clock::now();
 }
 
+// ---- save states
+
+// the parts of gx::GraphicsThread::State that always have the same size; the palettes and the preloaded textures follow
+struct FixedState {
+    gx::Registers registers;
+    gx::Copy last_picture;
+    gx::BoundingBox::State box;
+};
+static_assert(std::is_trivially_copyable_v<FixedState>);
+constexpr size_t kPalettes = 32768;
+
+bool save_graphics(std::vector<uint8_t>& out, std::string& why) {
+    gx::GraphicsThread::State s;
+    if (!g_graphics->save_state(s)) return why = "the game is in the middle of a picture", false;
+    const FixedState fixed{s.registers, s.last_picture, s.box};
+    out.assign((const uint8_t*)&fixed, (const uint8_t*)&fixed + sizeof fixed);
+    out.insert(out.end(), s.palettes.begin(), s.palettes.end());
+    out.insert(out.end(), s.preloaded.begin(), s.preloaded.end());
+    return true;
+}
+
+bool graphics_fit(const std::vector<uint8_t>& part) {
+    const size_t least = sizeof(FixedState) + kPalettes;
+    return part.size() == least || part.size() == least + gx::PreloadedTextures::kBytes;
+}
+
+void load_graphics(const std::vector<uint8_t>& part, void (*memory)()) {
+    FixedState fixed;
+    memcpy((void*)&fixed, part.data(), sizeof fixed);
+    const auto palettes = part.begin() + sizeof fixed;
+    g_graphics->load_state({fixed.registers, fixed.last_picture, fixed.box, {palettes, palettes + kPalettes}, {palettes + kPalettes, part.end()}}, memory);
+}
+
 }  // namespace
 
 void connect(const Options& options) {
@@ -188,6 +222,7 @@ void connect(const Options& options) {
     console::g_before_signals = wait_for_signals;
     console::g_cache_written = [](uint32_t address, uint32_t size) { g_graphics->memory_written(address, size); };
     console::g_cache_dropped = [](uint32_t address, uint32_t size) { g_graphics->will_read(address, size); };
+    console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
     console::g_player = [](uint64_t time) { return g_controls.read(time); };
     if (options.fields) gfx::set_game_step((int64_t)(1e9 / options.fields));

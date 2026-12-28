@@ -59,6 +59,16 @@ void graphics_signal(uint32_t signal, const DrawnBox& box) {
     g_seen.push_back({signal, box});
 }
 
+bool graphics_signals_wait() {
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    return !g_seen.empty();
+}
+
+void graphics_loaded() {
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    g_seen.clear();
+}
+
 void look_for_signals(Cpu* c) {
     if (g_before_signals) g_before_signals();
     const std::lock_guard<std::mutex> lock(g_mutex);

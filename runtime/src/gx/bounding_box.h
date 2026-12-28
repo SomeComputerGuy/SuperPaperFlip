@@ -31,6 +31,14 @@ public:
     struct Box { uint16_t left, right, top, bottom; };
     Box box() const { return box_; }
 
+    // For a save state. The texture memory is the same one that the FrameBuilder has.
+    struct State { Box box; bool on; };
+    State state() const { return {box_, on_}; }
+    void load_state(const State& s, const std::vector<uint8_t>& palettes, const std::vector<uint8_t>& preloaded) {
+        box_ = s.box, on_ = s.on;
+        palettes_.set_data(palettes), preloaded_.set_data(preloaded);
+    }
+
     // Draws whose box may be too large, since something in their alpha is not worked out here.
     uint32_t unsure() const { return unsure_; }
 

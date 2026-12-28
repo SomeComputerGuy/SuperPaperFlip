@@ -81,6 +81,9 @@ constexpr uint32_t kWithInterrupt = 0x10000, kDrawn = 0x20000;
 void graphics_signal(uint32_t signal, const DrawnBox& box = {});
 // Takes the signals of all commands so far. They arrive a fixed time later, whenever the stream is really read.
 void look_for_signals(Cpu* c);
+// for save states: signals that nobody has taken yet; the ones from before a state was loaded are gone
+bool graphics_signals_wait();
+void graphics_loaded();
 // If the stream is read on another thread: waits until all signals of the commands so far are there.
 extern void (*g_before_signals)();
 // The processor has memory of its own for what it reads and writes (its cache), so the game tells when the graphics chip

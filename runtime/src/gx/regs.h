@@ -168,6 +168,13 @@ public:
     // 3 to 5 place in texture memory (even, odd) and address, 6 palette.
     uint32_t texture(unsigned slot, unsigned what) const { return bp_[bp::kTexture + (slot & 4) * 8 + (slot & 3) + what * 4]; }
 
+    // The registers of a save state. All of them count as changed.
+    void load(const Registers& saved) {
+        const auto before = revisions_;
+        *this = saved;
+        for (size_t i = 0; i < revisions_.size(); ++i) revisions_[i] = before[i] + 1;
+    }
+
     // How often values in the group have changed. Writing the value that is there already is no change.
     uint32_t revision(Group g) const { return revisions_[size_t(g)]; }
 

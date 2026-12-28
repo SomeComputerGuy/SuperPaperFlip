@@ -43,6 +43,9 @@ public:
     // `entries` entries from the place in a texture's palette register on; valid until the next call
     const uint8_t* read(uint32_t place, uint32_t entries);
     uint32_t version() const { return version_; }  // moves when a load changes something
+    // for a save state; always of the same size
+    const std::vector<uint8_t>& data() const { return data_; }
+    void set_data(const std::vector<uint8_t>& data) { data_ = data, ++version_; }
 
 private:
     // A place counts 16 entries, 32 bytes. The chip keeps them 16 times as wide, so 1024 places fill 512 KB.
@@ -63,9 +66,13 @@ public:
     // levels; valid until the next call. nullptr: it does not fit in.
     const uint8_t* read(const Registers& r, unsigned slot, TextureFormat format, uint32_t width, uint32_t height, uint32_t levels, uint32_t size);
     uint32_t version() const { return version_; }  // moves with every load
+    // for a save state: kBytes, or nothing yet
+    static constexpr uint32_t kBytes = 1u << 20;
+    const std::vector<uint8_t>& data() const { return data_; }
+    void set_data(const std::vector<uint8_t>& data) { data_ = data, ++version_; }
 
 private:
-    static constexpr uint32_t kLine = 32, kBytes = 1u << 20;
+    static constexpr uint32_t kLine = 32;
     std::vector<uint8_t> data_;  // only there once the game loads something
     std::vector<uint8_t> joined_;
     uint32_t version_ = 1;
@@ -98,6 +105,9 @@ public:
 
     bool load_palette(uint32_t source, uint32_t control) { return palettes_.load(watch_.memory(), source, control); }
     bool preload(const Registers& r, uint32_t control) { return preloaded_.load(watch_.memory(), r, control); }
+    const Palettes& palettes() const { return palettes_; }
+    const PreloadedTextures& preloaded() const { return preloaded_; }
+    void load_state(const std::vector<uint8_t>& palettes, const std::vector<uint8_t>& preloaded) { palettes_.set_data(palettes), preloaded_.set_data(preloaded); }
     uint32_t memory_version() const { return palettes_.version() + preloaded_.version(); }  // moves when a load changes something
 
     struct Stats {

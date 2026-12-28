@@ -71,6 +71,8 @@ public:
     std::vector<Made> next_frame();
     void drop(const std::vector<Made>& copies, std::vector<uint32_t>& gone);
 
+    void drop_all(std::vector<uint32_t>& gone);  // the memory becomes that of a save state
+
     uint32_t frame() const { return frame_; }
     uint32_t version() const { return version_; }  // changes when the answers of find() can change
     size_t size() const { return made_.size(); }

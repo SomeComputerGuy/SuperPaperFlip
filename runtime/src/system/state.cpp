@@ -7,6 +7,7 @@
 #include "../guest_map.h"
 #include "../hardware.h"
 #include "../runtime.h"
+#include "devices.h"
 #include "interrupts.h"
 #include "ios.h"
 #include "machine.h"
@@ -17,6 +18,8 @@ namespace console {
 const MemoryRange kStateMemory[3] = {
     {guestmap::kTextBase, guestmap::kTextSize}, {guestmap::kMem2Base, guestmap::kMem2Size}, {guestmap::kLockedCache, guestmap::kLockedCacheSize}};
 
+GraphicsPart g_graphics_part{};
+
 namespace {
 
 using Bytes = std::vector<uint8_t>;
@@ -24,7 +27,7 @@ using Bytes = std::vector<uint8_t>;
 struct Parts {
     std::unique_ptr<Machine> machine = std::make_unique<Machine>();
     gx::Pipe::State pipe;
-    Bytes files, threads;
+    Bytes files, graphics, threads;
 };
 
 bool read(const Bytes& state, Parts& p) {
@@ -47,15 +50,18 @@ bool read(const Bytes& state, Parts& p) {
         to.resize(has);
         return part(to.data(), has);
     };
-    return part(p.machine.get(), sizeof(Machine)) && part(&p.pipe, sizeof p.pipe) && bytes(p.files) && bytes(p.threads) && at == state.size() && threads_fit(p.threads) && nand::files_fit(p.files);
+    return part(p.machine.get(), sizeof(Machine)) && part(&p.pipe, sizeof p.pipe) && bytes(p.files) && bytes(p.graphics) && bytes(p.threads) && at == state.size() && threads_fit(p.threads) && nand::files_fit(p.files) &&
+           (!g_graphics_part.fits || g_graphics_part.fits(p.graphics));
 }
 
 }  // namespace
 
 bool save_state(Cpu* c, uint32_t function, Bytes& out, std::string& why) {
     hardware::flush_pipe(c);
-    Bytes threads;
+    Bytes threads, graphics;
     if (!save_threads(c, function, threads, why)) return false;
+    if (g_graphics_part.save && !g_graphics_part.save(graphics, why)) return false;
+    if (graphics_signals_wait()) return why = "a report of the graphics chip is on its way", false;
     out.clear();
     const auto part = [&](const void* data, size_t size) {
         const uint32_t n = (uint32_t)size;
@@ -63,7 +69,7 @@ bool save_state(Cpu* c, uint32_t function, Bytes& out, std::string& why) {
         out.insert(out.end(), (const uint8_t*)data, (const uint8_t*)data + size);
     };
     const Bytes files = nand::save_files();
-    part(&machine, sizeof machine), part(&hardware::pipe().state(), sizeof(gx::Pipe::State)), part(files.data(), files.size()), part(threads.data(), threads.size());
+    part(&machine, sizeof machine), part(&hardware::pipe().state(), sizeof(gx::Pipe::State)), part(files.data(), files.size()), part(graphics.data(), graphics.size()), part(threads.data(), threads.size());
     return true;
 }
 
@@ -74,12 +80,15 @@ bool state_fits(const Bytes& state, std::string& why) {
     return true;
 }
 
-void load_state(const Bytes& state) {
+void load_state(const Bytes& state, void (*memory)()) {
     // load_threads() leaves by a jump: what this function has made ends before
     static Bytes threads;
     {
         Parts p;
         if (!read(state, p)) fatal("a state that does not fit is loaded");
+        if (g_graphics_part.load) g_graphics_part.load(p.graphics, memory);
+        else memory();
+        graphics_loaded();
         machine = *p.machine;
         hardware::pipe().set_state(p.pipe);
         nand::load_files(p.files);

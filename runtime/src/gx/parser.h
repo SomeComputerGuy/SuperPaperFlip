@@ -72,6 +72,13 @@ public:
     // bytes at the end of the stream so far that are only a part of a command
     size_t unfinished() const { return partial_.size(); }
 
+    // A save state is loaded: the stream goes on with another command, whatever the last one was.
+    void load(const Registers& saved) {
+        registers_.load(saved);
+        position_ += partial_.size();
+        partial_.clear();
+    }
+
     const std::string& error() const { return error_; }  // empty: none
     const Counts& counts() const { return counts_; }
     const Registers& registers() const { return registers_; }

@@ -221,8 +221,22 @@ struct {
     std::string file;      // where it is kept; empty: in memory
     uint64_t game = 0;
     bool loaded = false;
+    std::string why;
     wii::Bytes memory, console;
+    std::unique_ptr<console::StateFile> open;
 } g_state;
+
+extern gx::Parser g_parser;
+
+void load_memory() {
+    if (!g_state.file.empty()) {
+        if (!g_state.open->load_memory()) fatal("the state cannot be read");
+        g_state.open = nullptr;
+        return;
+    }
+    const uint8_t* from = g_state.memory.data();
+    for (const auto& [at, size] : console::kStateMemory) memcpy(ppc_ptr(at), from, size), from += size;
+}
 
 void load_state(Cpu* c, uint32_t) {
     hardware::flush_pipe(c);
@@ -231,27 +245,26 @@ void load_state(Cpu* c, uint32_t) {
     std::string why;
     const auto began = std::chrono::steady_clock::now();
     if (!g_state.file.empty()) {
-        const auto file = console::StateFile::open(g_state.file, g_state.game, why);
-        if (!file) fatal("the state cannot be loaded: %s", why.c_str());
-        g_state.console = file->state();
-        if (!console::state_fits(g_state.console, why) || !file->load_memory()) fatal("the state cannot be loaded: %s", why.c_str());
-        printf("loaded in %.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+        g_state.open = console::StateFile::open(g_state.file, g_state.game, why);
+        if (!g_state.open) fatal("the state cannot be loaded: %s", why.c_str());
+        g_state.console = g_state.open->state();
+        printf("checked in %.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
     }
     if (!console::state_fits(g_state.console, why)) fatal("the state cannot be loaded: %s", why.c_str());
-    const uint8_t* from = g_state.memory.data();
-    if (g_state.file.empty())
-    for (const auto& [at, size] : console::kStateMemory) memcpy(ppc_ptr(at), from, size), from += size;
     printf("field %u: state loaded\n", console::machine.video.fields);
     if (g_log) fprintf(g_log, "state loaded\n");
     g_state.loaded = true;
-    console::load_state(g_state.console);
+    if (g_parser.unfinished()) printf("a command of %zu bytes was on its way\n", g_parser.unfinished());
+    g_parser.load(gx::Registers(g_parser.registers()));  // the rest of a command that was on its way never comes
+    console::load_state(g_state.console, load_memory);
 }
 
 void take_state(Cpu* c, uint32_t function) {
     std::string why;
     static uint32_t refused = 0;
     if (!console::save_state(c, function, g_state.console, why)) {
-        if (!refused++) printf("field %u: no state yet: %s\n", console::machine.video.fields, why.c_str());
+        if (!refused++ || why != g_state.why) printf("field %u: no state yet: %s\n", console::machine.video.fields, why.c_str());
+        g_state.why = why;
         return;
     }
     console::at_next_function(nullptr);
