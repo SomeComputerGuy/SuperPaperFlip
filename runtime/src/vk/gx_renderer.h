@@ -139,7 +139,7 @@ private:
     VkRect2D scaled(const Rect& r) const;
     VkExtent2D memory_size() const;  // of color_ and depth_
     void make_color();
-    VkSampler sampler(uint32_t mode);
+    VkSampler sampler(uint32_t mode, uint32_t larger = 0);
 
     Options options_;
     Image color_, depth_, picture_;
@@ -184,7 +184,7 @@ private:
     };
     std::vector<Join> joins_;  // layers that are drawn as one, of this frame
     const std::vector<uint32_t>* cached_ = nullptr;  // vertices, during draw()
-    VkSampler samplers_[128]{};
+    VkSampler samplers_[512]{};
 };
 
 }  // namespace gfx

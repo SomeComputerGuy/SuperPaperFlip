@@ -8,7 +8,7 @@
 // ---- one draw call
 layout(std140, set = 0, binding = 0) uniform DrawCall {
     uvec4 pipeline[22];  // gx::Pipeline
-    uvec4 texture_use[8];  // of each texture: filter and wrap (from bit 24 on: levels of ours, larger than the game's), levels, width and height in 1/128 texels (floats)
+    uvec4 texture_use[8];  // of each texture: filter and wrap (from bit 24 on: levels of ours, larger than the game's), levels, 1 / width and 1 / height in 1/128 texels (floats)
     vec4 projection[2];  // six numbers, then 1 for orthographic
     vec4 screen;         // pixels of the game: from clip space to the middle of the viewport, x and y; size of one of
                          // our pixels, x and y
@@ -21,6 +21,9 @@ layout(std140, set = 0, binding = 0) uniform DrawCall {
     uvec4 fog[3];        // gx::Fog; the first and the last parameter as floats
     vec4 fog_color;
     uvec4 indirect[3];   // gx::Indirect
+    vec4 low_colors[4], low_constants[4];        // the low eight bits of tev_colors and tev_constants
+    vec4 color_weights[4], constant_weights[4];  // the same as weights in a mix, 0 to 1 in steps of 1/256
+    vec4 texture_steps[8];  // of each texture: steps that a texel has for its coordinate, 1 / width and 1 / height in these
 } draw;
 
 // With shifts: not every compiler works out a bitfieldExtract() or bitCount() of constants.

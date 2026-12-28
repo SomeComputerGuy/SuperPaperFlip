@@ -40,6 +40,28 @@ vec4 read_texture(uint n, vec2 at, float level) {
     }
 }
 
+#if defined FAST && !defined LAYERS
+// The chip chooses the level. The sampler lets it see only those of a picture of ours that are larger than the game's.
+vec4 read_plain_texture(uint n, vec2 at) {
+    switch (n) {
+    case 0u: return texture(textures[0], at);
+    case 1u: return texture(textures[1], at);
+    case 2u: return texture(textures[2], at);
+    case 3u: return texture(textures[3], at);
+    case 4u: return texture(textures[4], at);
+    case 5u: return texture(textures[5], at);
+    case 6u: return texture(textures[6], at);
+    default: return texture(textures[7], at);
+    }
+}
+
+// `at` in whole steps
+vec4 plain_texel(uint n, vec2 at, vec2 size) {
+    // nearest: not on the border of two texels
+    return floor(read_plain_texture(n, (at + (texture_kind(n) == 1u ? 0.0 : 0.5)) * size) * 255.0 + 0.5);
+}
+#endif
+
 // in texels
 vec2 coordinate(uint n) {
     vec3 c = coords[0];
@@ -90,7 +112,7 @@ vec4 texel(uint n, vec2 at, vec2 from) {
         else level = most > 0.0 ? clamp(log2(most) + float(larger), 0.0, float(larger)) : 0.0;
     }
     // nearest: not on the border of two texels
-    vec2 p = (at + (linear ? 0.0 : 0.5)) / uintBitsToFloat(use.zw);
+    vec2 p = (at + (linear ? 0.0 : 0.5)) * uintBitsToFloat(use.zw);
     return floor(read_texture(n, p, level) * 255.0 + 0.5);
 }
 
@@ -102,16 +124,16 @@ vec4 swapped(vec4 c, uint table) {
 
 float eighths(uint n) { return float((8u - n) * 32u) - (n < 4u ? 1.0 : 0.0); }  // of 255 or 256
 // No index may be too large, not even where its value is not used.
-vec3 constant_color(uint choice) {
+vec3 constant_color(uint choice, vec4 constants[4]) {
     if (choice < 8u) return vec3(eighths(choice));
     if (choice < 12u) return vec3(0.0);
-    vec4 c = draw.tev_constants[choice & 3u];
+    vec4 c = constants[choice & 3u];
     return choice < 16u ? c.rgb : vec3(c[choice >> 2 & 3u]);
 }
-float constant_alpha(uint choice) {
+float constant_alpha(uint choice, vec4 constants[4]) {
     if (choice < 8u) return eighths(choice);
     if (choice < 16u) return 0.0;
-    return draw.tev_constants[choice & 3u][choice >> 2 & 3u];
+    return constants[choice & 3u][choice >> 2 & 3u];
 }
 
 vec4 reg0, reg1, reg2, reg3;  // not an array: some chips keep one in slow memory if its index is not known
@@ -131,6 +153,12 @@ void put(uint color, vec3 rgb, uint alpha, float a) {
     }
 }
 vec4 tex, raster, konst;
+#ifdef FAST
+// The low eight bits of the registers and of konst, and these as weights in a mix. Those that a draw begins with come ready.
+vec4 low0, low1, low2, low3, low_konst, weight0, weight1, weight2, weight3, konst_weight;
+vec4 get_low(uint n) { return n == 0u ? low0 : n == 1u ? low1 : n == 2u ? low2 : low3; }
+vec4 get_weight(uint n) { return n == 0u ? weight0 : n == 1u ? weight1 : n == 2u ? weight2 : weight3; }
+#endif
 vec4 raw;         // the last texture, for a depth texture
 vec2 last_at;     // the texture coordinate of the stage before
 #ifdef FAST
@@ -164,19 +192,33 @@ float alpha_input(uint n) {
     if (n < 4u) return get(n).a;
     return n == 4u ? tex.a : n == 5u ? raster.a : n == 6u ? konst.a : 0.0;
 }
+vec4 as_weight(vec4 low) { return (low + step(128.0, low)) / 256.0; }
+
 // a, b and c have only eight bits
-vec4 short_input(uint color, uint alpha) {
-    vec4 v = vec4(color_input(color), alpha_input(alpha)), s = low_eight_bits(v);
 #ifdef FAST
-    // textures and constants of the shader have no more; a constant register can
-    if (color < 8u ? is_short((color >> 1) + (color & 1u) * 4u) : color != 14u) s.rgb = v.rgb;
-    if (alpha < 4u ? is_short(alpha + 4u) : alpha != 6u) s.a = v.a;
-#endif
-    return s;
+vec4 short_input(uint color, uint alpha) {
+    vec4 v = vec4(color_input(color), alpha_input(alpha));
+    if (color < 8u) v.rgb = (color & 1u) == 0u ? get_low(color >> 1).rgb : get_low(color >> 1).aaa;
+    else if (color == 14u) v.rgb = low_konst.rgb;
+    if (alpha < 4u) v.a = get_low(alpha).a;
+    else if (alpha == 6u) v.a = low_konst.a;
+    return v;
 }
+vec4 weight_input(uint color, uint alpha, vec4 low) {
+    vec4 w = as_weight(low);
+    if (color < 8u) w.rgb = (color & 1u) == 0u ? get_weight(color >> 1).rgb : get_weight(color >> 1).aaa;
+    else if (color == 14u) w.rgb = konst_weight.rgb;
+    if (alpha < 4u) w.a = get_weight(alpha).a;
+    else if (alpha == 6u) w.a = konst_weight.a;
+    return w;
+}
+#else
+vec4 short_input(uint color, uint alpha) { return low_eight_bits(vec4(color_input(color), alpha_input(alpha))); }
+vec4 weight_input(uint color, uint alpha, vec4 low) { return as_weight(low); }
+#endif
 
 // d + mix(a, b, c), with bias, scale and minus; `control` is the register of colour or alpha from bit 16 on.
-// `only`: the mix is a (1) or b (2) whatever the numbers are
+// `only`: the mix is a (1) or b (2) whatever the numbers are; c: as weights
 vec4 combine(vec4 a, vec4 b, vec4 c, vec4 d, uint control, uint only) {
     uint how = control >> 4 & 3u, add = control & 3u;
     float scale = how == 1u ? 2.0 : how == 2u ? 4.0 : 1.0;
@@ -185,8 +227,7 @@ vec4 combine(vec4 a, vec4 b, vec4 c, vec4 d, uint control, uint only) {
     if (only == 1u) m = a * scale;
     else if (only == 2u) m = b * scale;
     else {
-        c += step(128.0, c);
-        m = floor(((a * 256.0 + (b - a) * c) * scale + (half_of_it ? 0.0 : minus ? 127.0 : 128.0)) / 256.0);
+        m = a * scale + floor((b - a) * c * scale + (half_of_it ? 0.0 : minus ? 127.0 / 256.0 : 0.5));
     }
     vec4 r = (d + (add == 1u ? 128.0 : add == 2u ? -128.0 : 0.0)) * scale + (minus ? -m : m);
     return half_of_it ? floor(r / 2.0) : r;
@@ -205,9 +246,13 @@ vec4 compare(vec4 a, vec4 b, vec4 c, vec4 d, uint control) {
     return d + mix(vec4(0.0), c, yes);
 }
 
-vec4 calculate(vec4 a, vec4 b, vec4 c, vec4 d, uint control, uint only) {
-    vec4 v = (control & 3u) == 3u ? compare(a, b, c, d, control) : combine(a, b, c, d, control, only);
-    return (control & 8u) != 0u ? clamp(v, 0.0, 255.0) : clamp(v, -1024.0, 1023.0);
+// `within`: d is from 0 to 255 (1), and one of d and the mix is 0 (2), not known (0)
+vec4 calculate(vec4 a, vec4 b, vec4 c, vec4 w, vec4 d, uint control, uint only, uint within) {
+    vec4 v = (control & 3u) == 3u ? compare(a, b, c, d, control) : combine(a, b, w, d, control, only);
+    // without bias and minus: what cannot be too small or too large need not be compared
+    bool plain = (control & 7u) == 0u && within != 0u, once = (control >> 4 & 3u) == 0u;
+    if ((control & 8u) == 0u) return plain && once ? v : clamp(v, -1024.0, 1023.0);
+    return !plain ? clamp(v, 0.0, 255.0) : once && within == 2u ? v : min(v, 255.0);
 }
 
 // ---- indirect textures
@@ -216,7 +261,12 @@ ivec3 offsets0 = ivec3(0), offsets1 = ivec3(0), offsets2 = ivec3(0), offsets3 = 
 ivec3 indirect_offset(int i) {
     uint from = indirect_order() >> 6 * i, c = bits(from, 3, 3), scale = indirect_word(9 + i / 2) >> i % 2 * 8;
     vec2 at = coordinate(c < coord_count() ? c : 0u);
-    return ivec3(texel(bits(from, 0, 3), vec2(ivec2(at * 128.0) >> ivec2(scale & 15u, scale >> 4 & 15u)), at).abg);
+    uint n = bits(from, 0, 3);
+    vec2 here = vec2(ivec2(at * 128.0) >> ivec2(scale & 15u, scale >> 4 & 15u));
+#ifdef FAST
+    if (texture_kind(n) != 0u) return ivec3(plain_texel(n, here, uintBitsToFloat(draw.texture_use[n].zw)).abg);
+#endif
+    return ivec3(texel(n, here, at).abg);
 }
 
 int wrapped(int v, uint how) { return how == 0u ? v : how >= 6u ? 0 : v & ((1 << (15 - int(how) + 1)) - 1); }
@@ -269,7 +319,12 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
 #ifdef LAYERS
             raw = layer_texel;
 #else
-            raw = coord_count() != 0u ? texel(bits(from, 0, 3), here, at) : vec4(0.0);
+            uint t = bits(from, 0, 3);
+            if (coord_count() == 0u) raw = vec4(0.0);
+#ifdef FAST
+            else if (texture_kind(t) != 0u && move == 0u) raw = plain_texel(t, trunc(at * draw.texture_steps[t].x), draw.texture_steps[t].yz);
+#endif
+            else raw = texel(t, here, at);
 #endif
             tex = swapped(raw, bits(ac, 2, 2));
         }
@@ -279,36 +334,62 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
 #endif
     }
     uint channel = bits(from, 7, 3);
-    if (channel < 2u) {  // a colour of 255 at all corners can arrive a little below it
+    if (channel < 2u) {  // from 0 to 255 at the corners, but it can arrive a little beside that
 #ifdef LAYERS
         uint c = state_word(kSecondRows + int(layer));
         raster = swapped(vec4(c >> 24, c >> 16 & 255u, c >> 8 & 255u, c & 255u), bits(ac, 0, 2));
 #else
-        raster = swapped(floor(clamp(channel == 0u ? colors[0] : colors[1], 0.0, 255.0) + 1.0 / 32.0), bits(ac, 0, 2));
+        raster = swapped(floor((channel == 0u ? colors[0] : colors[1]) + 1.0 / 32.0), bits(ac, 0, 2));
 #endif
     } else {
         raster = vec4(channel == 5u ? bump : channel == 6u ? bump | bump >> 5 : 0);
     }
-    konst = vec4(constant_color(k & 31u), constant_alpha(bits(k, 5, 5)));
+    konst = vec4(constant_color(k & 31u, draw.tev_constants), constant_alpha(bits(k, 5, 5), draw.tev_constants));
+#ifdef FAST
+    low_konst = vec4(constant_color(k & 31u, draw.low_constants), constant_alpha(bits(k, 5, 5), draw.low_constants));
+    konst_weight = as_weight(low_konst);
+    if ((k & 31u) >= 12u) konst_weight.rgb = constant_color(k & 31u, draw.constant_weights);
+    if (bits(k, 5, 5) >= 16u) konst_weight.a = constant_alpha(bits(k, 5, 5), draw.constant_weights);
+#endif
 
     uint ca = bits(cc, 12, 4), cb = bits(cc, 8, 4), cm = bits(cc, 4, 4), aa = bits(ac, 13, 3), ab = bits(ac, 10, 3), am = bits(ac, 7, 3);
-    vec4 a = short_input(ca, aa), b = short_input(cb, ab), m = short_input(cm, am);
-    vec4 d = vec4(color_input(bits(cc, 0, 4)), alpha_input(bits(ac, 4, 3)));
-    uint only_color = 0u, only_alpha = 0u;
+    vec4 a = short_input(ca, aa), b = short_input(cb, ab), m = short_input(cm, am), w = weight_input(cm, am, m);
+    uint cd = bits(cc, 0, 4), ad = bits(ac, 4, 3);
+    vec4 d = vec4(color_input(cd), alpha_input(ad));
+    uint only_color = 0u, only_alpha = 0u, color_within = 0u, alpha_within = 0u;
 #ifdef FAST
     only_color = cm == 15u || ca == cb ? 1u : cm == 12u ? 2u : 0u;
     only_alpha = am == 7u || aa == ab ? 1u : 0u;
+    color_within = cd == 15u ? 2u : (cd < 8u ? is_short((cd >> 1) + (cd & 1u) * 4u) : cd != 14u) ? (ca == 15u && only_color == 1u ? 2u : 1u) : 0u;
+    alpha_within = ad == 7u ? 2u : (ad < 4u ? is_short(ad + 4u) : ad != 6u) ? (aa == 7u && only_alpha == 1u ? 2u : 1u) : 0u;
 #endif
-    vec3 rgb = calculate(a, b, m, d, cc >> 16, only_color).rgb;
-    float alpha = calculate(a, b, m, d, ac >> 16, only_alpha).a;
+    vec3 rgb = calculate(a, b, m, w, d, cc >> 16, only_color, color_within).rgb;
+    float alpha = calculate(a, b, m, w, d, ac >> 16, only_alpha, alpha_within).a;
     uint to_color = bits(cc, 22, 2), to_alpha = bits(ac, 22, 2);
     put(to_color, rgb, to_alpha, alpha);
 #ifdef FAST
+    vec4 low = vec4(rgb, alpha), all = low_eight_bits(low);
+    if (bits(cc, 19, 1) == 0u) low.rgb = all.rgb;
+    if (bits(ac, 19, 1) == 0u) low.a = all.a;
+    vec4 weight = as_weight(low);
+    switch (to_color) {
+    case 0u: low0.rgb = low.rgb, weight0.rgb = weight.rgb; break;
+    case 1u: low1.rgb = low.rgb, weight1.rgb = weight.rgb; break;
+    case 2u: low2.rgb = low.rgb, weight2.rgb = weight.rgb; break;
+    default: low3.rgb = low.rgb, weight3.rgb = weight.rgb;
+    }
+    switch (to_alpha) {
+    case 0u: low0.a = low.a, weight0.a = weight.a; break;
+    case 1u: low1.a = low.a, weight1.a = weight.a; break;
+    case 2u: low2.a = low.a, weight2.a = weight.a; break;
+    default: low3.a = low.a, weight3.a = weight.a;
+    }
     short_colors = short_colors & ~(1u << to_color | 16u << to_alpha) | bits(cc, 19, 1) << to_color | bits(ac, 19, 1) << (to_alpha + 4u);
 #endif
 }
 
 bool passes(int value, int reference, uint how) {
+    if (how == 7u) return true;
     return (how & 1u) != 0u && value < reference || (how & 2u) != 0u && value == reference || (how & 4u) != 0u && value > reference;
 }
 
@@ -346,6 +427,12 @@ bool colored(out vec4 result) {
     reg1 = draw.tev_colors[1];
     reg2 = draw.tev_colors[2];
     reg3 = draw.tev_colors[3];
+#ifdef FAST
+    low0 = draw.low_colors[0], weight0 = draw.color_weights[0];
+    low1 = draw.low_colors[1], weight1 = draw.color_weights[1];
+    low2 = draw.low_colors[2], weight2 = draw.color_weights[2];
+    low3 = draw.low_colors[3], weight3 = draw.color_weights[3];
+#endif
     tex = raw = vec4(0.0);
     last_at = vec2(0.0);
 #ifdef FAST
@@ -400,10 +487,11 @@ bool colored(out vec4 result) {
     uvec2 last = uvec2(WORD_AT(7 + int(stage_count())), WORD_AT(23 + int(stage_count())));
 #endif
     uint color = bits(last.x, 22, 2), alpha = bits(last.y, 22, 2);
-    result = vec4(get(color).rgb, get(alpha).a);
-    vec4 low = low_eight_bits(result);
-    if (!is_short(color)) result.rgb = low.rgb;
-    if (!is_short(alpha + 4u)) result.a = low.a;
+#ifdef FAST
+    result = vec4(get_low(color).rgb, get_low(alpha).a);
+#else
+    result = low_eight_bits(vec4(get(color).rgb, get(alpha).a));
+#endif
 
 #ifdef KEEPS_ALL
     return true;
@@ -418,7 +506,7 @@ bool colored(out vec4 result) {
 
 void main() {
 #ifdef STUB
-    color_out = texture(textures[0], coords[0].xy * 128.0 / uintBitsToFloat(draw.texture_use[0].zw));
+    color_out = texture(textures[0], coords[0].xy * 128.0 * uintBitsToFloat(draw.texture_use[0].zw));
 #else
     vec4 result;
 #ifdef LAYERS

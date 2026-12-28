@@ -56,8 +56,10 @@ struct Call {
     uint32_t fog[12];
     float fog_color[4];
     uint32_t indirect[12];
+    float low_colors[4][4], low_constants[4][4], color_weights[4][4], constant_weights[4][4];
+    float texture_steps[8][4];
 };
-static_assert(sizeof(Call) == 268 * 4 && offsetof(Call, state) == 148 * 4);
+static_assert(sizeof(Call) == 364 * 4 && offsetof(Call, state) == 148 * 4);
 // the places that gx_state.glsl uses
 using gx::Pipeline;
 static_assert(sizeof(Pipeline) == 85 * 4 && offsetof(Pipeline, topology) == 4 && offsetof(Pipeline, indirect_stages) == 8 && offsetof(Pipeline, alpha_test) == 12 &&
@@ -586,7 +588,7 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
         const Texture& t = used ? textures_[s.slot[i].texture] : white_;
         const Sharp* l = sharp_of(t);
         constexpr uint32_t kSmooth = 1 << 4 | 1 << 7;  // larger and smaller
-        images[i] = {sampler(s.slot[i].mode0 | (l ? kSmooth : 0)), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        images[i] = {sampler(s.slot[i].mode0 | (l ? kSmooth : 0), l ? l->steps : 0), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     }
     const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
@@ -676,11 +678,15 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         std::memcpy(c.pipeline, &p, sizeof p);
         for (int i = 0; i < 8; ++i) {
             const gx::TextureUse& use = f.textures[d.textures].slot[i];
-            c.textures[i][0] = (use.mode0 & 0xFFFFFF) | sharp_steps(f.textures[d.textures], uint32_t(i)) << 24;
+            const uint32_t larger = sharp_steps(f.textures[d.textures], uint32_t(i));
+            c.textures[i][0] = (use.mode0 & 0xFFFFFF) | larger << 24;
             c.textures[i][1] = use.mode1;
-            const float width = float(bits(use.image, 0, 10) + 1) * 128, height = float(bits(use.image, 10, 10) + 1) * 128;
+            const float width = 1 / (float(bits(use.image, 0, 10) + 1) * 128), height = 1 / (float(bits(use.image, 10, 10) + 1) * 128);
             std::memcpy(&c.textures[i][2], &width, 4);
             std::memcpy(&c.textures[i][3], &height, 4);
+            // The console's 128 steps. For a larger picture they would be so coarse that its level jumped from pixel to pixel.
+            const float finer = larger ? 64 : 1;
+            c.texture_steps[i][0] = 128 * finer, c.texture_steps[i][1] = width / finer, c.texture_steps[i][2] = height / finer;
         }
         std::memcpy(c.projection, view.projection, 6 * 4);
         c.projection[6] = float(view.projection[6]);
@@ -704,6 +710,11 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             const float constant[4] = {signed_part(k[0], 0), signed_part(k[1], 12), signed_part(k[1], 0), signed_part(k[0], 12)};
             std::memcpy(c.tev_colors[i], color, sizeof color);
             std::memcpy(c.tev_constants[i], constant, sizeof constant);
+            for (int k = 0; k < 4; ++k) {
+                const int low = int(color[k]) & 255, low_constant = int(constant[k]) & 255;
+                c.low_colors[i][k] = float(low), c.color_weights[i][k] = float(low + (low >> 7)) / 256;
+                c.low_constants[i][k] = float(low_constant), c.constant_weights[i][k] = float(low_constant + (low_constant >> 7)) / 256;
+            }
         }
         if (layers != t.layers.end() && layers->first == n) {
             // all have textures of one size; the shader finds them and the colours by the number of the layer
@@ -756,9 +767,11 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     return t;
 }
 
-VkSampler GxRenderer::sampler(uint32_t mode) {
+VkSampler GxRenderer::sampler(uint32_t mode, uint32_t larger) {
     // wrap s and t, larger, between levels, smaller; the shader does what is left: levels, their limits and the bias
-    const uint32_t key = bits(mode, 0, 5) | (bits(mode, 5, 2) == 2) << 5 | bits(mode, 7, 1) << 6;
+    // Without the game's smaller levels and with one filter for both ways the shader leaves the level to the chip: only the levels of ours that are larger.
+    const bool plain = bits(mode, 5, 2) == 0 && bits(mode, 4, 1) == bits(mode, 7, 1);
+    const uint32_t key = bits(mode, 0, 5) | (bits(mode, 5, 2) == 2) << 5 | bits(mode, 7, 1) << 6 | (plain ? larger + 1 : 0) << 7;
     VkSampler& s = samplers_[key];
     if (s) return s;
     auto wrap = [](uint32_t how) { return how == 1 ? VK_SAMPLER_ADDRESS_MODE_REPEAT : how == 2 ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE; };
@@ -769,7 +782,7 @@ VkSampler GxRenderer::sampler(uint32_t mode) {
     i.magFilter = key >> 4 & 1 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
     i.mipmapMode = key >> 5 & 1 ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
     i.minFilter = key >> 6 & 1 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
-    i.maxLod = VK_LOD_CLAMP_NONE;
+    i.maxLod = plain ? float(larger) : VK_LOD_CLAMP_NONE;
     VK_CHECK(vkCreateSampler(R.device, &i, nullptr, &s));
     return s;
 }
