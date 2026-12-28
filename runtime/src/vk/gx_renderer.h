@@ -64,6 +64,7 @@ private:
         std::future<std::vector<uint8_t>> made;  // the bytes of all levels
         uint32_t width = 0, height = 0, steps = 0;  // of the largest one; how many are larger than the original
         uint32_t smaller = 0;  // how many are smaller
+        uint32_t version = 0;  // of a button: the controller that it was drawn for (redraw::buttons::version()) and 1
         VkFormat format{};
         Image image;
         VkImageView view = VK_NULL_HANDLE;
@@ -165,7 +166,6 @@ private:
     std::vector<Texture> textures_;  // by number
     std::map<uint64_t, Sharp> sharp_;  // by the hash of the original
     std::map<uint64_t, Sharp> buttons_;  // the same
-    uint32_t buttons_version_ = 0;
     std::shared_ptr<const redraw::Pictures> pictures_;
     std::unique_ptr<redraw::Reader> reader_;
     Texture white_;                  // for those that a draw does not use

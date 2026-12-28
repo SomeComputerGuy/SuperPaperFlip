@@ -1364,7 +1364,8 @@ const uint32_t kPresentPlainFS[] = {
 
 struct PresentPipelines {
     VkPipeline full = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;  // plain: for a picture that is neither enlarged nor changed
-    explicit operator bool() const { return full && plain; }
+    explicit operator bool() const { return full; }
+    VkPipeline copy() const { return plain ? plain : full; }  // full can do it too, if the driver does not take the other
 };
 
 struct Swapchain {
@@ -1877,7 +1878,7 @@ void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen&
     w.pImageInfo = &ii;
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
     const bool enlarged = std::max(pc[14] / (pc[2] * ext.width), pc[15] / (pc[3] * ext.height)) < 0.95f;  // as in present.frag
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, enlarged || scr.srgb ? pipelines.full : pipelines.plain);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, enlarged || scr.srgb ? pipelines.full : pipelines.copy());
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
@@ -2306,7 +2307,7 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    if (VkPipeline pipe = (noClear ? g_sc.pipelineNoClear : g_sc.pipeline).plain) {
+    if (VkPipeline pipe = (noClear ? g_sc.pipelineNoClear : g_sc.pipeline).copy()) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     float pc[16] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);

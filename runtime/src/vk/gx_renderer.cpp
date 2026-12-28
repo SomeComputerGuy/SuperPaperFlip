@@ -448,12 +448,10 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
         if (redraw::buttons::known(t.name.texture, t.width, t.height)) {
-            const auto [button, fresh] = buttons_.try_emplace(t.name.texture);
-            to.button = &button->second;
+            to.button = &buttons_[t.name.texture];
             to.button->steps = redraw::kLevels - 1;
             to.button->width = uint32_t(t.width) * redraw::kTimes, to.button->height = uint32_t(t.height) * redraw::kTimes;
             to.button->format = kColor;
-            if (fresh) want_button(t.name.texture, button->second);
         }
         const bool shape = t.levels == 1 && shapes::known(t.name.texture);
         if (!shape && !t.letters && take_drawing(t, &f.texels[t.first_texel], to)) continue;
@@ -474,7 +472,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
             }
             continue;  // where the original is empty the larger one may not be
         }
-        if (t.levels == 1) to.cells = gx::EmptyCells::of(&f.texels[t.first_texel], t.width, t.height);
+        if (t.levels == 1 && !to.button) to.cells = gx::EmptyCells::of(&f.texels[t.first_texel], t.width, t.height);
     }
 }
 
@@ -492,7 +490,7 @@ bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, T
     }
     l.users++;
     to.sharp = &l;
-    if (t.levels == 1) to.cells = gx::EmptyCells::of(texels, t.width, t.height, true);  // its edge is a curve between the texels
+    if (t.levels == 1 && !to.button) to.cells = gx::EmptyCells::of(texels, t.width, t.height, true);  // its edge is a curve between the texels
     return true;
 }
 
@@ -545,11 +543,9 @@ void GxRenderer::drop_sharp(Sharp& l) {
 }
 
 void GxRenderer::take_buttons() {
-    if (const uint32_t now = redraw::buttons::version(); now != buttons_version_) {
-        buttons_version_ = now;
-        for (auto& [hash, l] : buttons_) want_button(hash, l);
-    }
+    const uint32_t now = redraw::buttons::version() + 1;
     for (auto& [hash, l] : buttons_) {
+        if (l.version != now && !l.made.valid()) l.version = now, want_button(hash, l);
         if (!l.made.valid() || l.made.wait_for(std::chrono::seconds(0)) != std::future_status::ready) continue;
         const std::vector<uint8_t> all = l.made.get();
         drop_sharp(l);
@@ -772,6 +768,7 @@ VkSampler GxRenderer::sampler(uint32_t mode, uint32_t larger) {
     // Without the game's smaller levels and with one filter for both ways the shader leaves the level to the chip: only the levels of ours that are larger.
     const bool plain = bits(mode, 5, 2) == 0 && bits(mode, 4, 1) == bits(mode, 7, 1);
     const uint32_t key = bits(mode, 0, 5) | (bits(mode, 5, 2) == 2) << 5 | bits(mode, 7, 1) << 6 | (plain ? larger + 1 : 0) << 7;
+    static_assert(redraw::kLevels <= 3 && shapes::kSteps <= 2 && std::size(decltype(samplers_){}) == 512);  // `larger` is at most 2
     VkSampler& s = samplers_[key];
     if (s) return s;
     auto wrap = [](uint32_t how) { return how == 1 ? VK_SAMPLER_ADDRESS_MODE_REPEAT : how == 2 ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE; };
