@@ -23,6 +23,7 @@
 #include "system/boot.h"
 #include "system/ios.h"
 #include "system/machine.h"
+#include "system/natives.h"
 #include "system/own_words.h"
 #include "system/settings.h"
 #include "system/threads.h"
@@ -333,6 +334,33 @@ static void threads() {
     check(g_log == std::vector<uint32_t>{0, 0x10, 0x20, 1, 0x11, 0x21, 2, 0x12, 0x22, 0x50, 0x51, 0x52}, "threads of the same priority take turns, less urgent ones wait");
 }
 
+// the game's own functions that ours take the place of: comparing texts, and the shapes of a room by name
+void searches() {
+    Cpu c{};
+    const auto run = [&](uint32_t address, uint32_t a, uint32_t b) {
+        for (const auto& n : console::find_natives({{"strcmp", 1}, {"hitNameToPtr", 2}, {"mapWork", kData}}))
+            if (n.address == address) c.r[3] = a, c.r[4] = b, n.run(&c);
+        return c.r[3];
+    };
+    const auto text = [](uint32_t at, const char* t) { std::strcpy((char*)ppc_ptr(at), t); return at; };
+    const uint32_t a = text(kData + 0x100, "wall_1"), b = text(kData + 0x111, "wall_1"), longer = text(kData + 0x120, "wall_10"), high = text(kData + 0x130, "\xE9"), none = text(kData + 0x140, "");
+    check(!run(1, a, b) && (int32_t)run(1, a, longer) < 0 && (int32_t)run(1, longer, a) > 0 && (int32_t)run(1, high, a) > 0 && !run(1, none, none) && (int32_t)run(1, none, a) < 0,
+          "texts compare as the game's do");
+
+    // the second group in use, with two rooms: shapes "wall_10" and "wall_1" (gone); then "wall_1" and another "wall_1"
+    const uint32_t work = kData + 0x1000, group = work + 0x34C, shapes = kData + 0x3000, parts = kData + 0x4000;
+    st32(kData, work), st32(work + 0x698, 1), st32(group, 2);
+    const uint32_t names[] = {longer, a, a, a};
+    for (uint32_t i = 0; i < 4; i++) {
+        const uint32_t shape = shapes + i * 0x114, part = parts + i * 4;
+        st32(shape, i == 1 ? 0x00800000 : 0), st32(shape + 8, part), st32(part, names[i]);
+    }
+    for (uint32_t i = 0; i < 2; i++) st32(group + i * 0x1A4 + 0x188, 2), st32(group + i * 0x1A4 + 0x18C, shapes + 2 * i * 0x114);
+    check(run(2, b, 0) == shapes + 2 * 0x114 && run(2, longer, 0) == shapes && !run(2, high, 0) && !run(2, 0, 0), "the first shape with a name that is not gone");
+    st32(group, 0);
+    check(!run(2, b, 0), "no rooms, no shape");
+}
+
 void own_words() {
     const auto changed = [](const char* language, std::string text) { return console::own_words::change(language, text.data(), text.size()), text; };
     const std::string before("sousa_01\0Menu\0sousa_02\0", 23), after("\0sousa_03\0Flip\0", 15);
@@ -347,6 +375,7 @@ int main(int argc, char** argv) {
     if (!mem::init()) return printf("no room for the console's memory\n"), 1;
     settings_files();
     own_words();
+    searches();
     start_state(argv[1]);
     gx::Pipe pipe([](const uint8_t*, size_t) {}, ppc_ptr(guestmap::kTextBase));
     hardware::connect(&pipe);

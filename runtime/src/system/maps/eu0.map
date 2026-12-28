@@ -5,6 +5,7 @@ mapName data 80525594
 story data 80525690
 RunQueue data 80549030
 IdleContext data 80549130
+mapWork data 805ADFF0
 SwitchThreadCallback data 805AE280
 AlarmQueue data 805AEB10
 Reschedule data 805AEB88
@@ -14,6 +15,7 @@ memcpy func 80004000
 msgMain func 8002F51C
 msgReadTags func 80030C34
 select_disp func 8003D2AC
+hitNameToPtr func 8006F920
 itemHandlePickupEffect func 800777A8
 itemBlkGiveContainingItem func 8007CFC0
 mobj_blk func 800F6888
@@ -40,6 +42,7 @@ __assert2 func 8019C54C
 OSPanic func 8019E33C
 npcTakeDamage func 801C65E8
 npcHandleHitXp func 801C82A8
+strcmp func 8025EA78
 evt_choco_machine_get_bar func 818167E4
 DecrementerExceptionCallback func 8026F594
 DCInvalidateRange func 80270024

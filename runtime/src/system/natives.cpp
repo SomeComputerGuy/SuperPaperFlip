@@ -80,9 +80,42 @@ void copy_memory(Cpu* c) {
     std::memmove(ppc_ptr(to), ppc_ptr(from), size);
 }
 
+// strcmp (a, b)
+int32_t compare(uint32_t a, uint32_t b) {
+    const uint8_t *x = ppc_ptr(a), *y = ppc_ptr(b);
+    while (*x == *y && *x) x++, y++;
+    return *x - *y;
+}
+void compare_texts(Cpu* c) { c->r[3] = (uint32_t)compare(c->r[3], c->r[4]); }
+
+uint32_t g_map_work = 0;  // where the game keeps the address of its rooms
+
+// hitNameToPtr (name): the first shape of the room to run into that has this name, or 0. The game's scripts ask for them by name all the
+// time, and it compares the name with that of each: a quarter of what a room costs.
+void find_shape(Cpu* c) {
+    constexpr uint32_t kGroup = 0x34C, kActive = 0x698;                     // the two groups of rooms; the number of the one in use
+    constexpr uint32_t kRoom = 0x1A4, kCount = 0x188, kShapes = 0x18C;      // a room in the group; its shapes
+    constexpr uint32_t kShape = 0x114, kGone = 0x80, kPart = 8;             // a shape: its flags at 0, its part of the room's file, whose first word is the name
+    const uint32_t name = c->r[3];
+    c->r[3] = 0;
+    if (!name) return;
+    const uint32_t work = ld32(g_map_work), group = work + ld32(work + kActive) * kGroup, rooms = ld32(group);
+    const uint8_t first = ld8(name);
+    for (uint32_t i = 0; (int32_t)i < (int32_t)rooms; i++) {
+        const uint32_t room = group + i * kRoom, count = ld32(room + kCount);
+        uint32_t shape = ld32(room + kShapes);
+        for (uint32_t n = 0; (int32_t)n < (int32_t)count; n++, shape += kShape) {
+            if (ld16(shape) & kGone) continue;
+            const uint32_t its = ld32(ld32(shape + kPart));
+            if (ld8(its) == first && !compare(its, name)) return void(c->r[3] = shape);
+        }
+    }
+}
+
 const struct { const char* name; PpcFunc run; } kNatives[] = {
     {"SelectThread", select_thread}, {"OSLoadContext", load_context}, {"OSLink", link_module},
     {"DCFlushRange", cache_written}, {"DCFlushRangeNoSync", cache_written}, {"DCInvalidateRange", cache_dropped}, {"memcpy", copy_memory},
+    {"strcmp", compare_texts}, {"hitNameToPtr", find_shape},
     {"RealMode", does_nothing},  // sets up the address translation
     {"OSPanic", panic}, {"__assert2", panic}, {"OSFatal", fatal_message}};
 
@@ -120,13 +153,14 @@ bool find_addresses(const Map& map, Addresses& a, std::string& err) {
         if (it == map.end()) return err = std::string("the program's map has no ") + w.name, false;
         *w.to = it->second;
     }
-    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode", "DCFlushRange", "DCInvalidateRange", "memcpy"})
+    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode", "DCFlushRange", "DCInvalidateRange", "memcpy", "strcmp", "hitNameToPtr", "mapWork"})
         if (!map.count(name)) return err = std::string("the program's map has no ") + name, false;
     return true;
 }
 
 std::vector<recomp::Native> find_natives(const Map& map) {
     std::vector<recomp::Native> found;
+    if (const auto work = map.find("mapWork"); work != map.end()) g_map_work = work->second;
     for (const auto& [name, address] : map) {
         PpcFunc run = nullptr;
         for (const auto& n : kNatives) if (name == n.name) run = n.run;
