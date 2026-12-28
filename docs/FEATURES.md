@@ -40,10 +40,10 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | Feature | State |
 | --- | --- |
 | Higher resolution than on the Wii | Now |
-| Turnip driver for Adreno | Now, not tried yet |
+| Turnip driver for Adreno, or the system's | Now, not tried yet |
 | Choose the resolution, up to 4K | Now, on Android, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
 | HD texture packs | Planned |
-| Your own Adreno driver package | Planned |
+| Your own Adreno driver package | Now, not tried yet |
 | Profiles for each device | Planned |
 | Performance overlay | Planned |
 

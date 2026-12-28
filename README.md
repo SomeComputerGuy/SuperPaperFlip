@@ -154,7 +154,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats (Android):** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
-- **Adreno drivers:** the Turnip graphics driver is built in
+- **Adreno drivers:** the Turnip graphics driver is built in; you can also use the one of your device or install another
 
 **Planned**
 
