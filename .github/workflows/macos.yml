@@ -84,7 +84,8 @@ jobs:
           build/macos/loader_test build/loader-test
           build/macos/system_test build/system-test
           build/macos/gx_test
-          NCNN_VULKAN_DRIVER="$PWD/build/macos/libMoltenVK.dylib" build/macos/redraw_test build/redraw-test
+          # the graphics chip of these machines is not a real one: Metal ends the program when MoltenVK asks it for argument buffers
+          build/macos/redraw_test build/redraw-test without-chip
 
       - name: Package and legal check
         run: tools/macos/package.sh build/macos out "$VERSION"
