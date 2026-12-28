@@ -526,7 +526,7 @@ void drawn_rules() {
     // a line of a shade along a whole box
     const auto shade = [](int x, int y) -> uint32_t { return x < 4 || x >= 28 || y < 7 || y >= 24 ? 0 : y == 7 ? 0x1E009F : 0x3000FF; };
     const Color line = boxes(shade, 16, 7);
-    check(line[0] < 0 || (line[0] > 140 && line[0] < 215), "a line of a shade stays");
+    check(line[0] > 140 && line[0] < 215, "a line of a shade stays");
 }
 
 void button_pictures() {
