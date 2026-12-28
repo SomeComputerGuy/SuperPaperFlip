@@ -10,9 +10,9 @@ on Android, Windows, Linux and Mac.
 - **Native port:** runs the game's own code, translated on your device.
 - **Every release:** the game starts from all eight Wii discs (USA, Europe, Japan and Korea).
 
-> [!NOTE]
-> Work in progress: there is no release yet, so there is nothing to download.
-> The game already runs with picture and sound in our tests, on an NVIDIA Shield TV Pro (2019) and on Linux.
+> [!IMPORTANT]
+> **This is an alpha build.** Official testing begins next week, the week of January 4, 2027.
+> Expect bugs, and back up your save. You can try it already: [get the alpha](https://github.com/SomeComputerGuy/SuperPaperFlip/releases).
 
 ## Legal
 
@@ -53,7 +53,7 @@ All artwork in this repository, including the app icon, was made for this projec
 <details>
 <summary><b>2. Get the app for your device</b></summary>
 
-There is no release yet. The first one will be on the [releases page](https://github.com/SomeComputerGuy/SuperPaperFlip/releases), for these systems:
+The alpha build is on the [releases page](https://github.com/SomeComputerGuy/SuperPaperFlip/releases), which also says which file is for which device:
 
 | System | Needs |
 | --- | --- |
@@ -64,20 +64,20 @@ There is no release yet. The first one will be on the [releases page](https://gi
 
 Every device also needs a graphics driver with Vulkan (on Android, Vulkan 1.1).
 
-Don't want to wait? You can [build it yourself](docs/BUILD.md).
+You can also [build it yourself](docs/BUILD.md).
 
 <details>
 <summary>Devices it has been played on</summary>
 
 **Runs in our tests:**
 - **NVIDIA Shield TV Pro** (2019): the opening, Flipside and the first levels have been played
+- **AYN Thor:** the first levels have been played
 - **Linux PC:** most of our tests are done here
+- **Raspberry Pi 4** and **Orange Pi 5** (Linux): the first level
 
-**Not tried yet:**
-- AYN Thor (only drawing single scenes was tested)
+**The game was not tried yet on:**
 - Other Android phones and handhelds
-- Windows
-- Mac
+- Windows and Mac: only the start of the program is tested
 
 </details>
 
@@ -140,7 +140,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 
 ## Features
 
-**In our test builds today**
+**In the alpha build**
 
 - **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
 - **Controls:** play with a controller, by touch, or with keyboard and mouse
@@ -256,6 +256,7 @@ Switch them on and off while you play. Back up your save first.
 
 ## Known problems
 
+- **Raspberry Pi 4:** the game does not always hold 60 fps at 720p.
 - **Shield TV Pro:** the picture sometimes stops for a moment, and the sound can drop out briefly.
 - **Android TV:** Back on the remote closes the app without asking while the game is still starting. In the game, it opens the options.
 - Nobody has played the game through to the end with it yet.
