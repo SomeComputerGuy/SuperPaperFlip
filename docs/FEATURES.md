@@ -58,7 +58,7 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 
 | Feature | State |
 | --- | --- |
-| Nintendo, Xbox and PlayStation controllers | Now, not tried yet |
+| Nintendo, Xbox and PlayStation controllers | Now, tried with a Nintendo one |
 | Keyboard and mouse | Now |
 | Touch | Now, not tried yet |
 | TV remote in the app's pages and the options menu | Now |
@@ -76,7 +76,7 @@ There is no release yet. **Now** means that it is in our test builds, **planned*
 | --- | --- |
 | Skips the safety screens at the start | Now, can be turned off on Android |
 | Instant text | Now, on Android, tried on Linux |
-| Button 1 answers No | Now, on Android, tried on Linux |
+| “Cancel” answers No | Now, on Android, tried on Linux |
 | Intro Skip | Now, on Android, tried on Linux |
 | Mods that replace game files | Planned |
 | Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, on Android, tried on Linux |

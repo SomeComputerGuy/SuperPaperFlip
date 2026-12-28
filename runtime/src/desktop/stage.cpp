@@ -19,6 +19,7 @@ namespace {
 
 constexpr Uint64 kPicture = SDL_NS_PER_SECOND / 60, kSlack = SDL_NS_PER_MS;
 constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3;
+constexpr Uint16 kNintendo = 0x057E;
 constexpr float kFade = 400;
 constexpr ui::Color kDim = 0x99203448;
 }  // namespace
@@ -188,7 +189,8 @@ int Stage::event(const SDL_Event& e) {
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
         case SDL_GAMEPAD_BUTTON_EAST: return press();  // which jumps in the game, the lower one cancels
-        case SDL_GAMEPAD_BUTTON_SOUTH: return kBack;
+        // Players of other controllers than Nintendo's are used to selecting with it (Android's Pads.pageKey).
+        case SDL_GAMEPAD_BUTTON_SOUTH: return SDL_GetGamepadVendorForID(e.gbutton.which) == kNintendo ? kBack : press();
         default: break;
         }
         break;

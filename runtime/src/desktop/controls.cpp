@@ -16,6 +16,8 @@ namespace desktop::controls {
 namespace {
 
 constexpr int kTriggerDown = 16384;
+constexpr int kStickUsed = 16384;
+constexpr Uint16 kNvidia = 0x0955;  // whose controllers SDL has no type for
 constexpr float kStandardGravity = SDL_STANDARD_GRAVITY;
 
 constexpr struct { SDL_GamepadButton sdl; input::PadButton button; } kButtons[] = {
@@ -52,7 +54,9 @@ void use(SDL_JoystickID id) {
     Brand brand = Brand::Plain;
     switch (p ? SDL_GetGamepadType(p) : SDL_GAMEPAD_TYPE_UNKNOWN) {
     case SDL_GAMEPAD_TYPE_UNKNOWN:
-    case SDL_GAMEPAD_TYPE_STANDARD: return redraw::buttons::use({});
+    case SDL_GAMEPAD_TYPE_STANDARD:
+        if (p && SDL_GetGamepadVendor(p) == kNvidia) break;
+        return redraw::buttons::use({});
     case SDL_GAMEPAD_TYPE_XBOX360:
     case SDL_GAMEPAD_TYPE_XBOXONE: brand = Brand::Xbox; break;
     case SDL_GAMEPAD_TYPE_PS3:
@@ -101,6 +105,12 @@ void remove(SDL_JoystickID id) {
     send_pads();
 }
 
+// Is it one of the game's keys?
+bool plays(SDL_Scancode key, SDL_Keymod with) {
+    if (key == SDL_SCANCODE_RETURN && with & SDL_KMOD_ALT) return false;
+    return std::ranges::any_of(input::kKeyLayout, [&](const auto& k) { return k.key == key; });
+}
+
 void send_keys() {
     uint32_t buttons = 0;
     bool shake = false, point = false;
@@ -145,10 +155,14 @@ void event(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_ADDED: return add(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_REMOVED: return remove(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: use(e.gbutton.which); [[fallthrough]];
-    case SDL_EVENT_GAMEPAD_BUTTON_UP:
-    case SDL_EVENT_GAMEPAD_AXIS_MOTION: return send_pads();
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: return send_pads();
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        if (std::abs((int)e.gaxis.value) > kStickUsed) use(e.gaxis.which);
+        return send_pads();
     case SDL_EVENT_GAMEPAD_SENSOR_UPDATE: return sense(e.gsensor);
-    case SDL_EVENT_KEY_DOWN: use(0); [[fallthrough]];
+    case SDL_EVENT_KEY_DOWN:
+        if (plays(e.key.scancode, e.key.mod)) use(0);
+        [[fallthrough]];
     case SDL_EVENT_KEY_UP: return e.key.repeat ? void() : send_keys();
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:

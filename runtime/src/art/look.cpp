@@ -97,6 +97,20 @@ constexpr struct {
     {"n_noko_2", "Q_1 K_1 X_1 T_1"}, {"n_stg2_syuuzin", "K_1 T_2"}, {"n_G_ang", "H_1 Y_1B T_2 T_1"},
     {"FRY_", "O_2 N_1 T_1"}, {"e_kmoon_g", "K_1 T_1 N_1"}, {"e_", "Q_1 K_1 T_1 N_1 X_1"}, {"n_", "H_1 O_1 O_3b O_2b O_2 T_3 T_2 T_1"},
 };
+// Written out by hand: the library's searches take more steps than compilers allow here.
+consteval bool all_pose() {
+    for (const Role& role : kCast) {
+        bool found = false;
+        for (const auto& p : kPoses) {
+            size_t n = 0;
+            while (n < p.file.size() && role.file[n] == p.file[n]) n++;
+            if ((found = n == p.file.size())) break;
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+static_assert(all_pose());
 constexpr std::string_view kFlights = "W_1 O_3c O_7a O_7b O_7c";  // as Flying has them
 // parts that the game shows only at times: an item's hat, and the sprout of its sixth chapter
 constexpr const char* kTakenOff[] = {"Sp_boushi", "Kinome"};
