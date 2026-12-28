@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "own_words.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@ constexpr Word kWords[] = {
     {"JP", "\x82\xBB\x82\xA4\x82\xB3<r>\x95\xFB\x96\x40<R\x82\xD9\x82\xA4\x82\xD9\x82\xA4>", "\x82\xB9\x82\xC1\x82\xC4\x82\xA2<r>\x89\xE6\x96\xCA<R\x82\xAA\x82\xDF\x82\xF1>"},
     {"KR", "\uC870\uC791 \uBC29\uBC95", "\uC124\uC815"},
 };
+static_assert(std::ranges::all_of(kWords, [](const Word& w) { return w.own.size() <= w.old.size(); }));
 constexpr std::string_view kName("\0sousa_02\0", 10);
 
 struct File {

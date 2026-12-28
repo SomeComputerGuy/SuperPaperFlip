@@ -227,7 +227,7 @@ This is the current button layout. It is new, has not been tried with a real con
 - **Skip the opening fade** (on from the start): the safety screens at the start are left out
 - **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
 - **Instant text** (off from the start): speech bubbles show all their text at once
-- **Button 1 answers No** (off from the start): in questions with Yes and No, button 1 chooses No; on the Wii it does nothing there
+- **“Cancel” answers No** (off from the start): in questions with Yes and No, the button for “Cancel” chooses No; on the Wii it does nothing there
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
 
 **Cheats** (**Mods > Enable cheats**, off from the start)
