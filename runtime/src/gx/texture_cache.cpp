@@ -136,6 +136,19 @@ void TextureCache::forget_twin(uint32_t number) {
     std::erase_if(twins_, [&](const Twin& t) { return t.number == number; });
 }
 
+// The sheets of the Korean game's font (Asia2_s.brfna). It unpacks them one by one, so nothing in front of them tells what they are.
+constexpr uint64_t kKoreanSheets[] = {
+    0x014ECCE3E3AAFCF0, 0x0371A257C95CAF28, 0x096CE5B90DF2CF46, 0x11E4E2B3982A12AD, 0x20D5F317EC646AD8,
+    0x27D426B594494C0A, 0x28667EF532E698F3, 0x2D996C4AA2897D81, 0x476319626B01BEDA, 0x4B567FE2F34B07FD,
+    0x5F809FCBD29CD5A5, 0x6073F4877D9852E1, 0x63EB8DCEF082F614, 0x643484A93011AAD5, 0x7939B6FDA4397464,
+    0x7A262AF9E2DF99B4, 0x8347CBB7562DA2CD, 0x981E43B8F5B65AD4, 0x98CE3CF03A92BF53, 0x9E33DCD6B6862CD1,
+    0x9F5343C624B95C5E, 0xAB0ADE1DA95DC93D, 0xB03A1152B3FDA811, 0xB356A944D039237B, 0xBD159FC71364F88C,
+    0xC5CC5C4789E150F8, 0xCFFB03C62754E9C4, 0xD60C4E6F7604584F, 0xD947A7D183F627A3, 0xDCF0A1F497DF39AF,
+    0xEB03E50A8E697DC5, 0xEB3E04B834E11330, 0xF1566C8775ADE224, 0xF31A6D50C37B32BC, 0xF708D246BA733ADE,
+    0xF898A0FA50FB10EC, 0xFE41A9F3FDFDE654,
+};
+static_assert(std::ranges::is_sorted(kKoreanSheets));
+
 // The game loads its font files (BFN) whole and uses the picture in them, so the head of the file's part is in front of it.
 static bool font_sheet(const Memory& memory, uint32_t address, TextureFormat format, uint32_t width, uint32_t height) {
     constexpr uint32_t kHead = 32;
@@ -231,7 +244,7 @@ uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTe
         name.palette = hash64(palette + 2 * low, 2 * (high + 1 - low));
     }
     const size_t at = texels.size();
-    fresh.push_back({e.number, uint32_t(at), uint16_t(width), uint16_t(height), levels, name, !preloaded && levels == 1 && font_sheet(watch_.memory(), address, format, width, height)});
+    fresh.push_back({e.number, uint32_t(at), uint16_t(width), uint16_t(height), levels, name, !preloaded && levels == 1 && (font_sheet(watch_.memory(), address, format, width, height) || std::ranges::binary_search(kKoreanSheets, name.texture))});
     texels.resize(at + count);
     uint32_t* out = texels.data() + at;
     for (uint32_t l = 0; l < levels; ++l) {
