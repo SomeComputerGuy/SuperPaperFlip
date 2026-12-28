@@ -432,6 +432,7 @@ bool colored(out vec4 result) {
     low1 = draw.low_colors[1], weight1 = draw.color_weights[1];
     low2 = draw.low_colors[2], weight2 = draw.color_weights[2];
     low3 = draw.low_colors[3], weight3 = draw.color_weights[3];
+    short_colors = 0u;
 #endif
     tex = raw = vec4(0.0);
     last_at = vec2(0.0);
