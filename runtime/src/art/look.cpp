@@ -23,6 +23,7 @@ namespace art {
 namespace {
 
 constexpr uint32_t kMagic = 0x53504C4B, kVersion = 2, kRun = 0x80000000;
+constexpr int kFigureFiner = 2;                   // times as large as the game's, where they are redrawn: a figure is this tall on a 4K screen
 constexpr float kScale = 6;                        // pixels for one of the game's units
 constexpr float kLeastTall = 125;                  // small ones are drawn larger
 constexpr int kHeartWide = 120, kHeartTall = 105, kHeartRim = 2, kHeartsAcross = 16;  // pixels; pictures beside each other in the sheet
@@ -73,7 +74,7 @@ constexpr Role kCast[] = {
 };
 constexpr int kCount = (int)std::size(kCast);
 bool flies(int who) { return std::string_view(kCast[who].file).starts_with("FRY_"); }  // a Pixl
-constexpr const char* kPixls[] = {"FRY_infom", "FRY_bakudan", "FRY_slit", "FRY_hummr", "FRY_throw", "FRY_mekri", "FRY_mini", "FRY_hipat", "FRY_count", "FRY_dash", "FRY_move", "FRY_pkyrn"};
+constexpr const char* kPixls[kPixlCount] = {"FRY_infom", "FRY_bakudan", "FRY_slit", "FRY_hummr", "FRY_throw", "FRY_mekri", "FRY_mini", "FRY_hipat", "FRY_count", "FRY_dash", "FRY_move", "FRY_pkyrn"};
 constexpr const char* kMarioPoses[] = {"mario_S_1", "mario_T_6", "mario_P_1", "mario_E_4", "mario_I_1", "mario_AC_1", "mario_AC_2", "mario_AC_5", "mario_AC_7"};  // in the menu
 constexpr Role kFlyer = {"e_jigen", "", "S_2", "W_2"};  // with his cape spread
 // What they do when the row stops: up to kMostPoses of these that they have, by the first line that their file's name begins with.
@@ -115,7 +116,7 @@ constexpr std::string_view kFlights = "W_1 O_3c O_7a O_7b O_7c";  // as Flying h
 // parts that the game shows only at times: an item's hat, and the sprout of its sixth chapter
 constexpr const char* kTakenOff[] = {"Sp_boushi", "Kinome"};
 
-std::unique_ptr<Walker> make(disc::Partition& disc, const std::string& name, const std::string& prefix, const std::string& walk, const std::string& pose, std::string_view poses = {}, size_t most = 0) {
+std::unique_ptr<Walker> make(disc::Partition& disc, const Larger& larger, const std::string& name, const std::string& prefix, const std::string& walk, const std::string& pose, std::string_view poses = {}, size_t most = 0) {
     std::vector<uint8_t> file, textures;
     if (!disc.file("a/" + name, file) || !disc.file("a/" + Figure::texture_file(Bytes(file)) + "-", textures)) return nullptr;
     auto w = std::make_unique<Walker>();
@@ -137,7 +138,7 @@ std::unique_ptr<Walker> make(disc::Partition& disc, const std::string& name, con
         w->poses.push_back(one);
         motions.push_back(one.motion);
     }
-    if (!w->figure->prepare(Bytes(textures), motions, 2, w->box, w->sheet)) return nullptr;
+    if (!w->figure->prepare(Bytes(textures), motions, 2, w->box, w->sheet, larger, kFigureFiner)) return nullptr;
     const float tall = w->box.top - w->box.bottom, wide = w->box.right - w->box.left;
     const float scale = std::min({std::max(kScale, kLeastTall / tall), kFigureTall / tall, kFigureWide / wide});
     w->wide = wide * scale, w->tall = tall * scale;
@@ -220,14 +221,14 @@ static std::string kept(const std::string& file) {
     return {std::istreambuf_iterator<char>(in), {}};
 }
 
-std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number) {
+std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const Larger& larger) {
     const Role& role = number == kFlying ? kFlyer : kCast[number];
     if (number == kFlying) {
-        auto w = make(disc, role.file, role.prefix, role.walk, role.pose, kFlights, std::string_view::npos);
+        auto w = make(disc, larger, role.file, role.prefix, role.walk, role.pose, kFlights, std::string_view::npos);
         return w && w->poses.size() == kLowers + 1 ? std::move(w) : nullptr;
     }
     const auto poses = std::ranges::find_if(kPoses, [&](const auto& p) { return std::string_view(role.file).starts_with(p.file); });
-    auto w = make(disc, role.file, role.prefix, role.walk, role.pose, poses->motions, kMostPoses);
+    auto w = make(disc, larger, role.file, role.prefix, role.walk, role.pose, poses->motions, kMostPoses);
     if (w) w->pixl = flies(number);
     return w;
 }
@@ -235,7 +236,7 @@ std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number) {
 // The Pure Hearts, one pose after the other: with all of them it takes seconds, and figures are wanted in between.
 class HeartMaker {
 public:
-    HeartMaker(disc::Partition& disc, const std::string& folder) : folder_(folder), file_(folder + "/hearts") {
+    HeartMaker(disc::Partition& disc, const std::string& folder, const Larger& larger) : folder_(folder), file_(folder + (larger ? "/hearts-redrawn" : "/hearts")) {
         std::vector<uint8_t> models, textures;
         if (!disc.file("eff/effdata.dat", models) || !disc.file("eff/effdata.tpl", textures)) return;
         key_ = key_of(models.data(), models.size());
@@ -244,7 +245,7 @@ public:
         Reader r{b};
         if (r.number() == kMagic && r.number() == kVersion && r.number() == (uint32_t)(key_ >> 32) && r.number() == (uint32_t)key_ && r.picture(hearts_->sheet) && !b.bad()) return;
         Picture& sheet = hearts_->sheet;
-        art_ = std::make_unique<HeartArt>(Bytes(models), Bytes(textures), kHeartWide, kHeartTall);
+        art_ = std::make_unique<HeartArt>(Bytes(models), Bytes(textures), kHeartWide, kHeartTall, larger);
         sheet.w = kHeartsAcross * (kHeartWide + 2 * kHeartRim);
         sheet.h = (2 * kHeartPoses + kHeartsAcross - 1) / kHeartsAcross * (kHeartTall + 2 * kHeartRim);
         sheet.pixels.assign((size_t)sheet.w * (size_t)sheet.h, 0);
@@ -281,7 +282,7 @@ Place Hearts::at(float frame, bool tint) {
     return {(float)(i % kHeartsAcross * (kHeartWide + 2 * kHeartRim) + kHeartRim), (float)(i / kHeartsAcross * (kHeartTall + 2 * kHeartRim) + kHeartRim), kHeartWide, kHeartTall};
 }
 
-std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder) {
+std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder, const Larger& larger) {
     uint8_t id[4];
     std::vector<uint8_t> packed, title;
     std::string error;
@@ -291,19 +292,20 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
     const std::string logo = country == "kr" ? "logo_img_Korean" : country == "jp" ? "logo_img" : "logo_img_e";
     auto b = std::make_unique<Backdrop>();
     for (const auto& [to, name] : {std::pair<Picture&, std::string>{b->sky, "t_sora_02"}, {b->hills, "t_yama"}, {b->clouds, "t_kumo"}, {b->logo, logo}})
-        if (!picture(packed_file(Bytes(title), "arc/timg/" + name + ".tpl"), 0, to)) return nullptr;
-    b->logo = enlarged(b->logo, 3);  // it is small for a large screen
+        if (!picture(packed_file(Bytes(title), "arc/timg/" + name + ".tpl"), 0, larger, 4, to)) return nullptr;
+    if (!larger) b->logo = enlarged(b->logo, 3);  // it is small for a large screen
     if (std::vector<uint8_t> icons; disc.file("wicon.tpl", icons)) {
         constexpr uint32_t kHeart = 60;
         const uint32_t cross = id[3] == 'P' ? 360 : id[3] == 'K' ? 363 : 347;
-        if (picture(Bytes(icons), cross, b->cross)) b->cross = enlarged(b->cross, 4);
+        if (picture(Bytes(icons), cross, larger, 4, b->cross) && !larger) b->cross = enlarged(b->cross, 4);
         for (uint32_t i = 0; i < kPureHearts; i++) {
             Picture one, &all = b->hearts;
-            if (!picture(Bytes(icons), kHeart + i, one) || one.w != one.h || (i && one.w * 3 != all.h)) {
+            const bool there = picture(Bytes(icons), kHeart + i, larger, 4, one);
+            if (there && !larger) one = enlarged(one, 3);
+            if (!there || one.w != one.h || (i && one.w != all.h)) {
                 all = {};
                 break;
             }
-            one = enlarged(one, 3);
             if (!i) all.w = kPureHearts * one.w, all.h = one.h, all.pixels.resize((size_t)all.w * (size_t)all.h);
             for (int line = 0; line < one.h; line++) std::copy_n(&one.pixels[(size_t)(line * one.w)], one.w, &all.pixels[(size_t)(line * all.w + (int)i * one.w)]);
         }
@@ -314,11 +316,11 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
         b->lettering = lettering(Bytes(font), before);
         if (!folder.empty() && !b->lettering.empty() && b->lettering != before) keep(folder, file, b->lettering);
     }
-    b->dash = make(disc, "FRY_dash", "", "W_1", "W_1");
+    b->dash = make(disc, larger, "FRY_dash", "", "W_1", "W_1");
     return b;
 }
 
-Studio::Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what) : disc_(std::move(disc)), folder_(std::move(folder)), for_(what), thread_([this] { work(); }) {}
+Studio::Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what, Larger larger) : disc_(std::move(disc)), folder_(std::move(folder)), for_(what), larger_(std::move(larger)), thread_([this] { work(); }) {}
 
 Studio::~Studio() {
     {
@@ -401,10 +403,10 @@ void Studio::work_for_menu(std::shared_ptr<const Backdrop> b) {
         if (to == &guests_) w = make_walker(*disc_, next(enemies, enemy));
         else if (place == kStanding / 2) {
             const std::string pose = next(poses, mario);
-            w = make(*disc_, "p_mario", "", pose, pose);
+            w = make(*disc_, larger_, "p_mario", "", pose, pose);
         } else {
             const std::string name = next(pixls, pixl);
-            w = make(*disc_, name, "", "W_1", "W_1");
+            w = make(*disc_, larger_, name, "", "W_1", "W_1");
         }
         const bool good = w && stands(*w);
         lock.lock();
@@ -419,7 +421,7 @@ void Studio::work_for_menu(std::shared_ptr<const Backdrop> b) {
 void Studio::work() {
     platform::set_thread_name("pages");
     const platform::LowPriority low;
-    std::shared_ptr<Backdrop> b = make_backdrop(*disc_, folder_);
+    std::shared_ptr<Backdrop> b = make_backdrop(*disc_, folder_, larger_);
     if (!b) {
         LOG("[setup] the title's pictures cannot be read");
         failed_ = true;
@@ -440,7 +442,7 @@ void Studio::work() {
             const bool flying = !to;
             const int who = flying ? kFlying : to == &guests_ ? std::exchange(guest, (guest + 1) % kCount) : std::exchange(row, (row + 1) % kCount);
             lock.unlock();
-            std::shared_ptr<Walker> w = make_walker(*disc_, who);
+            std::shared_ptr<Walker> w = make_walker(*disc_, who, larger_);
             if (!w) LOG("[setup] %s cannot be read", (flying ? kFlyer : kCast[who]).file);
             lock.lock();
             failed = w || flying ? 0 : failed + 1;
@@ -451,14 +453,14 @@ void Studio::work() {
             backdrop_ = b;  // now the first picture is complete
         } else if (pixls_wanted_ && pixl < std::size(kPixls)) {
             lock.unlock();
-            std::shared_ptr<Walker> w = make(*disc_, kPixls[pixl++], "", "W_1", "W_1");
+            std::shared_ptr<Walker> w = make(*disc_, larger_, kPixls[pixl++], "", "W_1", "W_1");
             lock.lock();
             if (!w) continue;
             w->sheet.id = ++last_id_;
             pixls_.push_back(std::move(w));
         } else if (!hearts) {
             lock.unlock();
-            if (!maker) maker = std::make_unique<HeartMaker>(*disc_, folder_);
+            if (!maker) maker = std::make_unique<HeartMaker>(*disc_, folder_, larger_);
             const bool more = maker->step();
             std::shared_ptr<Hearts> h = more ? nullptr : maker->take();
             lock.lock();

@@ -48,7 +48,7 @@ public:
     bool pose(int motion, float time);
     // Once, before pieces(): the box of all that is seen in the first `measured` of `motions`, in the game's units, the feet at
     // 0, 0; and one picture with the textures for all of them, from a/<texture_file()>-. false: one of the files is damaged.
-    bool prepare(const Bytes& textures, const std::vector<int>& motions, size_t measured, Box& box, Picture& sheet);
+    bool prepare(const Bytes& textures, const std::vector<int>& motions, size_t measured, Box& box, Picture& sheet, const Larger& larger = {}, int most = 1);
     // Adds the pose as the game's camera sees it from the front, what is behind first; three corners for a triangle.
     void pieces(std::vector<Corner>& out) const;
     Box seen() const;  // the pose's

@@ -20,6 +20,9 @@ constexpr size_t packed_bytes(uint32_t w, uint32_t h, uint32_t levels) {
 std::vector<uint8_t> without_empty(const std::vector<uint8_t>& blocks);
 bool with_empty(const std::vector<uint8_t>& stored, Packing packing, std::vector<uint8_t>& blocks);  // `blocks` has the right size
 
+// The texels of one level, red in the lowest byte.
+std::vector<uint32_t> unpack(const uint8_t* blocks, uint32_t w, uint32_t h, Packing packing);
+
 // A block without a drawn texel in it or beside it becomes 16 bytes of 0.
 void pack(const std::vector<uint32_t>& texels, int w, int h, Packing packing, std::vector<uint8_t>& out);  // appends
 

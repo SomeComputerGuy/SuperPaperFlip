@@ -127,6 +127,16 @@ bool picture(const Bytes& tpl, uint32_t index, Picture& out) {
     return !tpl.bad();
 }
 
+bool picture(const Bytes& tpl, uint32_t index, const Larger& larger, int most, Picture& out) {
+    if (!picture(tpl, index, out)) return false;
+    Picture now;
+    if (!larger || !larger(out.texture, most, now)) return true;
+    out.w = now.w, out.h = now.h;
+    out.pixels = std::move(now.pixels);
+    out.smaller.clear();
+    return true;
+}
+
 std::vector<Bytes> packed_pictures(const Bytes& a, int deep) {
     std::vector<Bytes> out;
     if (a.size() < 32 || a.u32(0) != 0x55AA382D) return out;

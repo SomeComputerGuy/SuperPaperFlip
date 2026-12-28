@@ -311,6 +311,21 @@ bool done(const std::string& path, const std::string& version) {
     return pictures && (pictures->finished(all_of(version)) || (pictures->gave_up() && pictures->gave_up(Enlarger::chip())));
 }
 
+art::Larger larger(const std::string& path, const std::string& version) {
+    const std::shared_ptr<Pictures> pictures = done(path, version) ? Pictures::open(path) : nullptr;
+    if (!pictures || !pictures->count()) return {};
+    return [pictures](uint64_t texture, int most, art::Picture& out) {
+        const std::optional<Pictures::Entry> e = pictures->find(texture);
+        const std::vector<uint8_t> all = e ? pictures->read(*e) : std::vector<uint8_t>();
+        if (all.empty()) return false;
+        const uint32_t level = most >= 4 ? 0 : most >= 2 ? 1 : 2;
+        const uint32_t w = e->w * kTimes >> level, h = e->h * kTimes >> level;
+        out.w = int(w), out.h = int(h);
+        out.pixels = unpack(&all[packed_bytes(e->w * kTimes, e->h * kTimes, level)], w, h, pictures->packing());
+        return true;
+    };
+}
+
 void try_again(const std::string& path) {
     if (const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt)) pictures->try_again();
 }

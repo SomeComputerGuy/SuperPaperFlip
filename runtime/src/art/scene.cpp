@@ -33,6 +33,8 @@ constexpr float kHeart = 120, kHeartShare = 0.34f, kHeartSpeed = 65, kHeartsApar
 
 // the second screen, after Paint Splash's MenuLineup
 constexpr float kAloneTop = 28, kAloneGap = 40, kAloneWide = 0.72f, kAloneFill = 0.62f, kAloneShift = 3.75f, kPixl = 105, kAloneHeart = 76;
+// the same while the game runs: only the logo in a ring of Pixls and hearts, which barely move
+constexpr float kRingPixl = 150, kRingHeart = 105, kRingEdge = 24, kRingCorner = 0.3f, kRingLogo = 0.9f, kSweep = 0.5f;
 constexpr int kTogether = 4;  // each so many-th stop both rows stop at once
 
 float stop_at(int n, float shift) { return kFirstStop + (float)n * kStopEvery + (n % kTogether == kTogether - 1 ? 0 : shift); }
@@ -143,12 +145,23 @@ void Scene::place_menu(float w, float h, Place card, Place below, float gap) {
     room_gap_ = gap;
 }
 
-void Scene::place_alone(float w, float h) {
+void Scene::place_alone(float w, float h, bool calm) {
+    if (calm && !calm_) leave();
     menu_ = false;
     alone_ = true;
+    calm_ = calm;
     w_ = w;
     h_ = h;
     k_ = std::min(h, 1.5f * w) / 1080;
+    if (calm) {
+        below_.scale = above_.scale = 0;
+        sky_top_ = 0;
+        sky_tall_ = h;
+        const float ring = 2 * (kRingPixl + 2 * kRingEdge) * k_;  // what it takes of the width and the height
+        logo_wide_ = std::max(0.0f, kRingLogo * std::min(w - ring, (h - ring) * (float)backdrop_->logo.w / (float)backdrop_->logo.h));
+        logo_middle_ = h / 2;
+        return;
+    }
     below_.scale = above_.scale = k_;
     below_.feet = h - kAloneGap * k_;
     above_.feet = (kAloneTop + kFigureTall) * k_;
@@ -310,9 +323,53 @@ void Scene::around() {
     draw_hearts(hearts);
 }
 
+// All the Pixls evenly around the logo along the screen's edge, and the Pure Hearts between them.
+void Scene::ring() {
+    const auto known = studio_->pixls();
+    while (pixls_.size() < known.size()) pixls_.emplace_back(known[pixls_.size()], now_);
+    constexpr int kAll = kPixlCount + kPureHearts;
+    const float inset = (kRingPixl / 2 + kRingEdge) * k_, wide = w_ - 2 * inset, tall = h_ - 2 * inset;
+    if (wide <= 0 || tall <= 0) return;
+    // clockwise from the middle of the top: straight sides and round corners
+    const float r = kRingCorner * std::min(wide, tall), across = wide - 2 * r, down = tall - 2 * r, bow = kPi / 2 * r, whole = 2 * (across + down) + 4 * bow;
+    const auto place = [&](float at) {
+        float x = 0, y = -tall / 2, turn = 0;  // turn: where it goes, 0 to the right
+        const auto on = [&](float by) { x += by * std::cos(turn), y += by * std::sin(turn); };
+        for (const float side : {across / 2, down, across, down, across / 2}) {
+            on(std::min(at, side));
+            if ((at -= side) <= 0) break;
+            const float angle = std::min(at, bow) / r, from = turn;
+            x += r * (std::sin(from + angle) - std::sin(from));
+            y += r * (std::cos(from) - std::cos(from + angle));
+            turn += angle;
+            if ((at -= bow) <= 0) break;
+        }
+        return std::pair{w_ / 2 + x, h_ / 2 + y};
+    };
+    const float most = 0.95f * whole / (float)kAll;
+    std::vector<Heart> hearts;
+    for (int i = 0; i < kAll; i++) {
+        const int before = i * kPureHearts / kAll;
+        const bool is_pixl = (i + 1) * kPureHearts / kAll == before;
+        const float turn = 2 * kPi * std::fmod((float)(i + 1) * 0.618034f, 1.0f), size = std::min((is_pixl ? kRingPixl : kRingHeart) * k_, most);
+        auto [x, y] = place((float)i * whole / (float)kAll);
+        x += 5 * k_ * std::sin(now_ * 0.5f + turn);
+        y += 6 * k_ * std::sin(now_ * 0.7f + 2 * turn);
+        if (!is_pixl) {
+            if (turning_) hearts.push_back({x, y, size, 0, now_ * kFps / 2 + (float)i * 11, before});
+            continue;
+        }
+        const auto n = (size_t)(i - before);
+        if (n >= pixls_.size()) continue;
+        const Walker& who = *pixls_[n].first;
+        figure(who, now_ * kFps / 2 + (float)i * 7, who.walk, x, y, size * std::min(1.0f, who.wide / who.tall), 3 * std::sin(now_ * 0.4f + turn), x < w_ / 2, std::min(1.0f, (now_ - pixls_[n].second) / kLate));
+    }
+    draw_hearts(hearts);
+}
+
 void Scene::hearts() {
     if (!turning_ && (turning_ = studio_->hearts())) hearts_since_ = now_ > 0 ? now_ : -kLate;
-    if (alone_) return around();
+    if (alone_) return calm_ ? ring() : around();
     if (apart_ <= 0 || !turning_) return;
     const float moved = now_ * kHeartSpeed * k_, step = kStep * k_;
     std::vector<Heart> all;
@@ -435,6 +492,13 @@ void Scene::flight() {
     };
     const auto place = [&](float t) {
         const auto some = [&](float by) { return std::fmod((float)(n % 1000) * by + 0.5f, 1.0f); };
+        if (calm_) {
+            // Nothing else changes the picture much, so he wipes all of it in some passes, against burn-in: side by side, those
+            // next to each other not in a row.
+            const int lanes = std::max(1, (int)std::ceil(h_ / (kSweep * tall))) | 1, lane = n * 2 % lanes;
+            const float x = (to_left ? -1.0f : 1.0f) * (w_ + wide) * (flown(t) / kAcross - 0.5f);
+            return std::pair{w_ / 2 + x, h_ * ((float)lane + 0.5f) / (float)lanes + kFlyBob * k_ * std::sin(t * 2 * kPi / 1.2f)};
+        }
         const float slope = kSlope * (2 * some(0.7548777f) - 1), edge = tall / 2 + std::abs(slope) * w_ / 2 + kFlyBob * k_;
         const float from = alone_ ? kFlyLow * sky_tall_ : std::min(edge, sky_tall_ / 2), to = alone_ ? kFlyHigh * sky_tall_ : sky_tall_ - from;
         const float height = sky_top_ + from + (to - from) * some(0.618034f);

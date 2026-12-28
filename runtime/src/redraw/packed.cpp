@@ -2,6 +2,7 @@
 
 #include <basisu_transcoder.h>
 #include <basisu_transcoder_internal.h>
+#include <basisu_astc_helpers.h>
 
 #include <algorithm>
 #include <array>
@@ -50,6 +51,19 @@ bool with_empty(const std::vector<uint8_t>& stored, Packing packing, std::vector
         else std::memcpy(&blocks[n * 16], nothing.data(), 16);
     }
     return at == stored.size();
+}
+
+std::vector<uint32_t> unpack(const uint8_t* from, uint32_t w, uint32_t h, Packing packing) {
+    std::vector<uint32_t> out(size_t(w) * h);
+    for (uint32_t y = 0; y < h; y += 4)
+        for (uint32_t x = 0; x < w; x += 4, from += 16) {
+            uint32_t block[16]{};
+            if (packing == Packing::BC7) basist::bc7u::unpack_bc7(from, reinterpret_cast<basist::color_rgba*>(block));
+            else if (astc_helpers::log_astc_block one; astc_helpers::unpack_block(from, one, 4, 4)) astc_helpers::decode_block(one, block, 4, 4, astc_helpers::cDecodeModeLDR8);
+            for (uint32_t i = 0; i < 16; i++)
+                if (x + i % 4 < w && y + i / 4 < h) out[size_t(y + i / 4) * w + x + i % 4] = block[i];
+        }
+    return out;
 }
 
 void pack(const std::vector<uint32_t>& texels, int w, int h, Packing packing, std::vector<uint8_t>& out) {

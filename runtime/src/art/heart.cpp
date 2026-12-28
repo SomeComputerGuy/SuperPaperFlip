@@ -38,7 +38,7 @@ enum Table { kModels, kScenes, kKeys, kLists, kTextures, kMaterials, kMatrices, 
 
 class Reader {
 public:
-    Reader(const Bytes& file, const Bytes& textures) : f_(file), textures_(textures) {}
+    Reader(const Bytes& file, const Bytes& textures, const Larger& larger) : f_(file), textures_(textures), larger_(larger) {}
 
     // the parts of a scene, one of the pictures of `model`
     bool scene(const std::string& model, const std::string& name, std::vector<Part>& out) {
@@ -82,7 +82,7 @@ private:
         const uint32_t texture = f_.u16(table(kTextures) + f_.u16(material + 12) * 28);
         out.glass = flags & 2;
         out.alpha = f_.u8(material + 3) / 255.0f;
-        if (!(flags & 1) || !(flags & 8) || (flags & 4) || !picture(textures_, texture, out.texture)) return false;
+        if (!(flags & 1) || !(flags & 8) || (flags & 4) || !picture(textures_, texture, larger_, kFiner, out.texture)) return false;
         uint64_t p = table(kLists) + f_.u32(at + 4);
         const uint64_t end = p + 32 + std::min<uint32_t>(f_.u32(p), 1 << 16);
         p += 32;
@@ -116,7 +116,9 @@ private:
 
     float coordinate(uint64_t at) const { return (int16_t)f_.u16(at) / 64.0f; }
 
+    static constexpr int kFiner = 4;
     const Bytes &f_, &textures_;
+    const Larger& larger_;
     int left_ = 0;  // nodes and parts that may still come: the file may lead in a circle
 };
 
@@ -246,9 +248,9 @@ struct HeartArt::Parts {
     float scale = 1, middle = 0;
 };
 
-HeartArt::HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall) : wide_(wide), tall_(tall) {
+HeartArt::HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall, const Larger& larger) : wide_(wide), tall_(tall) {
     auto p = std::make_unique<Parts>();
-    Reader reader(models, textures);
+    Reader reader(models, textures, larger);
     if (!reader.scene("pure_heart", "A", p->glass) || !reader.scene("pure_heart", "B", p->core) || !reader.scene("pure_heart", "C", p->little) ||
         !reader.scene("system", "EnvSpeculer0", p->reflected)) return;
     for (std::vector<Part>* parts : {&p->glass, &p->little, &p->reflected})

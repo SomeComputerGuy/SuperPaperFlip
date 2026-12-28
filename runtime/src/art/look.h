@@ -33,6 +33,7 @@ struct Place {
 constexpr float kFigureTall = 240, kFigureWide = 400;  // pixels, at most
 
 constexpr int kStanding = 5;  // so many stand in the menu (Scene::place_menu)
+constexpr int kPixlCount = 12;
 
 enum Flying { kClosed, kOpens, kPoints, kPointing, kLowers };  // Walker::poses of Count Bleck; his walk has the cape open
 
@@ -61,15 +62,17 @@ struct Hearts {  // the Pure Hearts as they turn (heart.h)
 
 int cast_size();
 constexpr int kFlying = -1;  // the one who flies across the page: Count Bleck
-std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number);  // one of the cast, or kFlying; nullptr: the disc has other files
-std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder);  // `folder` keeps the lettering ("": it is not kept)
+std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const Larger& larger = {});  // one of the cast, or kFlying; nullptr: the disc has other files
+std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder, const Larger& larger = {});  // `folder` keeps the lettering ("": it is not kept)
 
 // Makes them on a thread of its own, always a few more than are asked for.
 class Studio {
 public:
     // Menu: only as many figures as Scene::place_menu() shows, others each time
     enum class For { Pages, Menu };
-    Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages);
+    // `larger`: the game's pictures as the app has redrawn them, all of them, or nothing while it has not
+    Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages, Larger larger = {});
+    bool redrawn() const { return (bool)larger_; }
     ~Studio();
     std::shared_ptr<const Backdrop> backdrop();  // nullptr: not yet, or never; once it is there, so are the figures of a whole page
     bool failed() const { return failed_; }      // there will be none
@@ -91,6 +94,7 @@ private:
     const std::shared_ptr<disc::Partition> disc_;
     const std::string folder_;
     const For for_;
+    const Larger larger_;
     std::mutex mutex_;
     std::condition_variable wanted_;
     std::shared_ptr<const Backdrop> backdrop_;

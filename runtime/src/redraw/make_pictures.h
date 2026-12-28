@@ -4,12 +4,15 @@
 #include <functional>
 #include <string>
 
+#include "../art/picture.h"
 #include "../disc/partition.h"
 
 namespace redraw {
 
 // Whether `path` has all that this device can redraw of the game's version `version`.
 bool done(const std::string& path, const std::string& version);
+// The pictures in `path` for the app's own pages; nothing before all of that version are there.
+art::Larger larger(const std::string& path, const std::string& version);
 // Forgets what failed: the next make_pictures() tries it again. A picture that the app died of stays left out.
 void try_again(const std::string& path);
 // Whether there is storage for a good part of them.

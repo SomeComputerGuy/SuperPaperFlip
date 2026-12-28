@@ -30,7 +30,8 @@ public:
     void place(float w, float h, float side, const std::vector<Place>& taken, float card_wide, float card_tall);
     // Instead of place(), for the second screen of a device, which has no card: a row above and one below, the logo between them
     // with the Pixls and the Pure Hearts all around it. Both screens may take their figures from the same studio.
-    void place_alone(float w, float h);
+    // `calm`, beside the running game: no rows, and what is there barely moves; Count Bleck flies over every part of it in turn.
+    void place_alone(float w, float h, bool calm);
     // Instead of place(), in the menu in the game, over a background of its own: Mario between Pixls in `below` (between the
     // menu's buttons, at least `gap` apart), and an enemy who looks in at each side of the card. None of them moves.
     void place_menu(float w, float h, Place card, Place below, float gap);
@@ -77,6 +78,7 @@ private:
     void peek();
     void flight();
     void around();
+    void ring();
     void stand();
     void look_in();
     void row(Row& r);
@@ -91,7 +93,7 @@ private:
     float w_ = 0, h_ = 0, k_ = 1, card_top_ = 0, logo_middle_ = 0, logo_wide_ = 0;
     float logo_half_ = 0, logo_up_ = 0;  // how far what is to be seen of the logo reaches from its middle, of its width and height
     float sky_top_ = 0, sky_tall_ = 0;  // where Count Bleck flies
-    bool alone_ = false, menu_ = false;
+    bool alone_ = false, calm_ = false, menu_ = false;
     std::vector<float> laid_;  // what place() was given last
     Place card_, room_;  // the menu's
     float room_gap_ = 0;

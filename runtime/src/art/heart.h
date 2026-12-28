@@ -15,7 +15,7 @@ constexpr float kHeartTurn = 90;  // frames, after which they look the same agai
 class HeartArt {
 public:
     // eff/effdata.dat and eff/effdata.tpl; pictures of `wide` x `tall`
-    HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall);
+    HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall, const Larger& larger = {});
     ~HeartArt();
     bool good() const { return parts_ != nullptr; }  // false: the files are others
     // A heart of any colour: `own` is drawn first, then `tint` times the colour is added to it. Empty: the files are damaged.

@@ -31,6 +31,7 @@
 #include "../platform.h"
 #include "../recomp/build_code.h"
 #include "../recomp/loader.h"
+#include "../redraw/make_pictures.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
@@ -220,13 +221,16 @@ int run(int argc, char** argv) {
     if (!tell_of_crash(stage, a.windows, (state / "captures").string())) leave();
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
-    stage.use(game->disc());
+    const auto redrawn = [&] { return redraw::larger(config::pictures_file(), game->version()); };
+    const art::Larger larger = redrawn();
+    stage.use(game->disc(), larger);
     std::string software;
     // for tests on a computer without a graphics card
     const bool any = getenv("SUPERPAPERFLIP_SOFTWARE_GRAPHICS") != nullptr;
     if (const auto found = windows::graphics(software); found == windows::Graphics::None || (found == windows::Graphics::Software && !any))
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
     if (!prepare(stage, a.windows, *game)) leave();
+    if (art::Larger now = larger ? nullptr : redrawn()) stage.use(game->disc(), std::move(now));
 
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.show(starting());

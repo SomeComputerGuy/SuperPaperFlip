@@ -28,6 +28,7 @@
 #include "../prepare.h"
 #include "../redraw/buttons.h"
 #include "../redraw/enlarge.h"
+#include "../redraw/make_pictures.h"
 #include "../runtime.h"
 #include "../states.h"
 #include "../setup_songs.h"
@@ -69,6 +70,7 @@ struct {
     std::shared_ptr<disc::Partition> disc;
     std::shared_ptr<art::Studio> studio, second;  // the second screen's: before the game starts the same one
     Shown at[2], bar, front;  // the pages or the menu, the second screen; the head of the progress bar; what flies in front of the pages
+    std::shared_ptr<art::Studio> coming;  // with the redrawn pictures, in place of `studio` once its first picture is there
     int number = 0;
 } g_page;
 
@@ -201,27 +203,40 @@ JNI_FN(jbyteArray, menuSound)(JNIEnv* env, jclass, jint which) {
 
 // ---- the pages' picture (art/scene.h)
 
+static art::Larger larger() { return g_game ? redraw::larger(config::pictures_file(), g_game->version()) : art::Larger(); }
+
 static void look_at_disc() {
     std::shared_ptr<disc::Partition> disc = song_disc();
     if (disc == g_page.disc) return;
     for (Shown* s : {&g_page.at[0], &g_page.at[1], &g_page.bar, &g_page.front}) *s = {};
-    g_page.studio = g_page.second = nullptr;
+    g_page.studio = g_page.second = g_page.coming = nullptr;
     g_page.disc = std::move(disc);
 }
 // Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.
 JNI_FN(jint, scene)(JNIEnv*, jclass) {
     look_at_disc();
     if (g_page.disc && !g_page.studio) {
-        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages);
+        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages, larger());
+        g_page.number++;
+    }
+    if (g_page.coming && g_page.coming->backdrop()) {
+        for (Shown* s : {&g_page.at[0], &g_page.at[1], &g_page.bar, &g_page.front}) *s = {};
+        if (g_page.second) g_page.second = g_page.coming;
+        g_page.studio = std::move(g_page.coming);
         g_page.number++;
     }
     return g_page.studio && g_page.studio->backdrop() ? g_page.number : 0;
 }
-// the same for the second screen, which has the whole cast while the menu of the running game has its own few figures
+// The pictures were redrawn meanwhile: the pages show them, too.
+JNI_FN(void, picturesDone)(JNIEnv*, jclass) {
+    if (g_started || !g_page.studio || g_page.studio->redrawn()) return;
+    if (art::Larger now = larger()) g_page.coming = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, std::move(now));
+}
+// the same for the second screen, which has Pixls and hearts while the menu of the running game has its own few figures
 JNI_FN(jboolean, secondScene)(JNIEnv* env, jclass self) {
     if (!g_started) Java_io_github_somecomputerguy_superpaperflip_Native_scene(env, self);
     else look_at_disc();
-    if (g_page.disc && !g_page.second) g_page.second = g_started ? std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages") : g_page.studio;
+    if (g_page.disc && !g_page.second) g_page.second = g_started ? std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, larger()) : g_page.studio;
     return g_page.second && g_page.second->backdrop();
 }
 JNI_FN(jboolean, sceneFailed)(JNIEnv*, jclass) { return g_page.studio && g_page.studio->failed(); }  // there will be none
@@ -233,7 +248,7 @@ JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloat side,
     scene.place(w, h, side, all, cardWide, cardTall);
     return scene.card_top();
 }
-JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h); }
+JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h, g_started); }
 // In place of placeScene(), behind the menu. `places`: x, y, width, height of its card, then of the room between the buttons below, and the least gap there.
 JNI_FN(void, placeMenuScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray places) {
     jfloat p[9];

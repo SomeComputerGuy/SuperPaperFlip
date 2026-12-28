@@ -1,6 +1,7 @@
 // The game's pictures: textures in TPL files, and files packed into an archive.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,11 @@ constexpr int kMostSide = 1024;
 uint32_t pictures(const Bytes& tpl);
 // one of them; false: it is damaged
 bool picture(const Bytes& tpl, uint32_t index, Picture& out);
+
+// The picture with this name (gx::TextureName::texture) as the app has redrawn it, at most `most` times as large; false: it has none.
+using Larger = std::function<bool(uint64_t texture, int most, Picture& out)>;
+// the same as picture(), from `larger` if it is there. Its names and whether it repeats stay those of the game's own.
+bool picture(const Bytes& tpl, uint32_t index, const Larger& larger, int most, Picture& out);
 
 // `times` as large with sharp edges
 Picture enlarged(const Picture& p, int times);

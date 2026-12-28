@@ -361,7 +361,7 @@ int Figure::texture(const Part& part) const {
     return name < names_.size() ? (int)names_[name] : kNone;
 }
 
-bool Figure::prepare(const Bytes& textures, const std::vector<int>& motions, size_t measured, Box& box, Picture& sheet) {
+bool Figure::prepare(const Bytes& textures, const std::vector<int>& motions, size_t measured, Box& box, Picture& sheet, const Larger& larger, int most) {
     struct Loaded {
         Picture picture;
         uint32_t wrap;
@@ -384,7 +384,7 @@ bool Figure::prepare(const Bytes& textures, const std::vector<int>& motions, siz
                         continue;
                     }
                     to->second.wrap = bases_[(size_t)part.texture].wrap;
-                    if (!picture(textures, (uint32_t)name, to->second.picture)) return false;
+                    if (!picture(textures, (uint32_t)name, larger, most, to->second.picture)) return false;
                 }
         }
     }
@@ -393,7 +393,7 @@ bool Figure::prepare(const Bytes& textures, const std::vector<int>& motions, siz
     std::vector<std::pair<Seen, const Loaded*>> order;
     for (const auto& [seen, loaded] : all) order.emplace_back(seen, &loaded), sheet.w = std::max(sheet.w, loaded.picture.w + 2 * kRim);
     std::ranges::stable_sort(order, [](const auto& a, const auto& b) { return a.second->picture.h > b.second->picture.h; });
-    sheet.w = std::max(sheet.w, kSheet);
+    sheet.w = std::max(sheet.w, kSheet * (larger ? most : 1));
     int x = 0, y = 0, tall = 0;
     for (const auto& [seen, loaded] : order) {
         const Picture& p = loaded->picture;
@@ -403,7 +403,12 @@ bool Figure::prepare(const Bytes& textures, const std::vector<int>& motions, siz
         tall = std::max(tall, p.h + 2 * kRim);
     }
     sheet.h = y + tall;
-    if (sheet.h > kMostSheet) return false;
+    if (sheet.h > kMostSheet) {
+        if (!larger) return false;
+        cells_.clear();
+        box = {}, sheet = {};
+        return prepare(textures, motions, measured, box, sheet);
+    }
     sheet.pixels.assign((size_t)sheet.w * (size_t)sheet.h, 0);
     for (const auto& [seen, loaded] : order) {
         const Picture& p = loaded->picture;
