@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -330,9 +331,10 @@ int run(int argc, char** argv) {
         else if (option == "--place") watched.push_back({next(), 0, 0, false, (uint32_t)std::max(1, atoi(next())), ""});
         else if (option == "--option") {
             const std::string given = next();
-            const size_t value = given.find('='), field = given.find('@');
-            if (value == given.npos) usage();
-            g_options.insert({field == given.npos ? 0 : (uint32_t)atoi(given.c_str() + field + 1), {given.substr(0, value), atoi(given.c_str() + value + 1)}});
+            static const std::regex form("(\\w+)=(-?\\d{1,9})(@\\d{1,9})?");
+            std::smatch part;
+            if (!std::regex_match(given, part, form)) usage();
+            g_options.insert({part[3].matched ? (uint32_t)atoi(part.str(3).c_str() + 1) : 0, {part[1], atoi(part.str(2).c_str())}});
         }
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
