@@ -17,6 +17,7 @@
 
 #include <unistd.h>
 
+#include <spirv-tools/libspirv.h>
 #include <spirv-tools/optimizer.hpp>
 #include <zstd.h>
 
@@ -282,24 +283,44 @@ uint64_t shader_id(Code shader, const GxPipelines::Key& part) {
     return gx::hash64(both, sizeof both);
 }
 
-// How often each instruction is in a shader, with the values of constants and the parts that it takes out of vectors.
-// The order says nothing: it depends on which constants are the same as a part of the state.
-std::map<Words, uint32_t> instructions(const Words& shader) {
+// A shader without its numbering: types and constants stand for what they say, everything else is numbered in its order.
+// Two shaders that do the same with the same values are the same here, in whatever order their constants are listed.
+Words unnumbered(const Words& shader) {
     spvtools::Optimizer o(SPV_ENV_VULKAN_1_1);
     o.RegisterPass(spvtools::CreateEliminateDeadConstantPass());
     spvtools::OptimizerOptions options;
     options.set_run_validator(false);
+    struct Reader {
+        std::map<uint32_t, uint32_t> names;  // of the ids
+        uint32_t next = 0;
+        bool second = false;  // the first time over only names the ids: some are used before they are made
+        Words all;
+    } reader;
     Words used;
     if (!o.Run(shader.data(), shader.size(), &used, options)) return {};
-    constexpr uint32_t kConstant = 43, kShuffle = 79, kExtract = 81;
-    std::map<Words, uint32_t> count;
-    for (size_t at = 5; at < used.size() && used[at] >> 16; at += used[at] >> 16) {
-        const uint32_t op = used[at] & 0xFFFF, size = used[at] >> 16, literals = op == kConstant ? 3 : op == kShuffle ? 5 : op == kExtract ? 4 : size;
-        Words what{used[at]};
-        what.insert(what.end(), &used[at] + literals, &used[at] + size);
-        ++count[what];
-    }
-    return count;
+    const auto read = [](void* user, const spv_parsed_instruction_t* in) -> spv_result_t {
+        Reader& r = *(Reader*)user;
+        const bool says = in->opcode >= 19 && in->opcode <= 52;  // OpTypeVoid to OpSpecConstantOp
+        Words what{in->opcode};
+        for (uint32_t i = 0; i < in->num_operands; i++) {
+            const spv_parsed_operand_t& o = in->operands[i];
+            const uint32_t* words = in->words + o.offset;
+            const bool is_id = o.type == SPV_OPERAND_TYPE_ID || o.type == SPV_OPERAND_TYPE_TYPE_ID || o.type == SPV_OPERAND_TYPE_MEMORY_SEMANTICS_ID || o.type == SPV_OPERAND_TYPE_SCOPE_ID;
+            if (o.type == SPV_OPERAND_TYPE_RESULT_ID && !r.second) {
+                if (!says) r.names[*words] = r.next++;
+            } else if (o.type == SPV_OPERAND_TYPE_RESULT_ID ? !says : is_id) what.push_back(r.names[*words]);
+            else if (o.type != SPV_OPERAND_TYPE_RESULT_ID) what.insert(what.end(), words, words + o.num_words);
+        }
+        if (!r.second && says) r.names[in->result_id] = uint32_t(gx::hash64(what.data(), what.size() * 4)) | 1u << 31;
+        if (r.second && !says) r.all.push_back(uint32_t(what.size())), r.all.insert(r.all.end(), what.begin(), what.end());
+        return SPV_SUCCESS;
+    };
+    const spv_context context = spvContextCreate(SPV_ENV_VULKAN_1_1);
+    bool good = spvBinaryParse(context, &reader, used.data(), used.size(), nullptr, read, nullptr) == SPV_SUCCESS;
+    reader.second = true;
+    good = good && spvBinaryParse(context, &reader, used.data(), used.size(), nullptr, read, nullptr) == SPV_SUCCESS;
+    spvContextDestroy(context);
+    return good ? reader.all : Words{};
 }
 
 // Making a shader for one state takes a slow processor much longer than its driver takes to build it. So the
@@ -383,7 +404,7 @@ bool GxPipelines::write_known(const char* path) {
                     const Key part = read_part(keys[i], !k);
                     ids[2 * i + k] = shader_id(from, part);
                     made[2 * i + k] = made_for(from, part);
-                    if (const auto has = instructions(made[2 * i + k]); !has.empty() && has == instructions(made_for(from, keys[i]))) continue;
+                    if (const Words has = unnumbered(made[2 * i + k]); !has.empty() && has == unnumbered(made_for(from, keys[i]))) continue;
                     std::fprintf(stderr, "state %zu: read_part() leaves out something that its %s shader reads\n", i, k ? "fragment" : "vertex");
                     failed = true;
                 }

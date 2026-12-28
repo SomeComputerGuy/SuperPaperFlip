@@ -191,6 +191,7 @@ int Stage::event(const SDL_Event& e) {
         case SDL_GAMEPAD_BUTTON_EAST: return press();  // which jumps in the game, the lower one cancels
         // Players of other controllers than Nintendo's are used to selecting with it (Android's Pads.pageKey).
         case SDL_GAMEPAD_BUTTON_SOUTH: return SDL_GetGamepadVendorForID(e.gbutton.which) == kNintendo ? kBack : press();
+        case SDL_GAMEPAD_BUTTON_BACK: return kBack;
         default: break;
         }
         break;

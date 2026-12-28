@@ -317,7 +317,9 @@ void try_again(const std::string& path) {
 
 bool room(const std::string& path) {
     const uint64_t wanted = kReserve + kWorthIt;
-    return storage_has(path, wanted - std::min(Pictures::outdated(path), wanted));
+    std::error_code none;
+    const uint64_t left = std::filesystem::file_size(path + ".new", none);  // make_pictures() removes it
+    return storage_has(path, wanted - std::min(Pictures::outdated(path) + (none ? 0 : left), wanted));
 }
 
 std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel) {
