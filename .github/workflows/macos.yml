@@ -139,7 +139,7 @@ jobs:
   release:
     name: add to the release
     needs: macos
-    if: ${{ (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ !cancelled() && (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 240
     permissions:
