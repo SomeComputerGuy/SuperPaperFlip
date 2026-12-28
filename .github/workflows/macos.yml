@@ -3,10 +3,14 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release that gets the packages (for example v0.0.1-alpha); empty: build and test only"
+        default: ""
 permissions:
   contents: read
 env:
-  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
+  VERSION: ${{ inputs.tag || startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
   MACOSX_DEPLOYMENT_TARGET: "13.3"
 jobs:
   macos:
@@ -134,7 +138,7 @@ jobs:
   release:
     name: add to the release
     needs: macos
-    if: ${{ (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 240
     permissions:
@@ -145,21 +149,11 @@ jobs:
           pattern: superpaperflip-macos-*
           merge-multiple: true
 
-      - name: Package and note
+      - name: Add the packages
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          arm64: ${{ needs.macos.outputs.arm64 }}
-          x86_64: ${{ needs.macos.outputs.x86_64 }}
         run: |
-          until gh release view "$VERSION" --json body -q .body > notes.txt; do sleep 60; done
-          for CPU in arm64 x86_64; do
-            if [ "${!CPU}" != yes ]; then continue; fi
-            MAC="superpaperflip-macos-$CPU-$VERSION.zip"; ls -la "$MAC"
-            KIND="Apple silicon"; if [ "$CPU" = x86_64 ]; then KIND="Intel processor"; fi
-            gh release upload "$VERSION" "$MAC" --clobber
-            if ! grep -qF "$MAC" notes.txt; then
-              printf '\n%s\n' "Mac ($KIND, macOS 13.3 or newer): $MAC, built from commit ${GITHUB_SHA::8}. The first time, macOS refuses to open the app: choose Done, then Open Anyway in System Settings, Privacy & Security." >> notes.txt
-              gh release edit "$VERSION" --notes-file notes.txt
-            fi
-          done
+          until [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" = false ]; do sleep 60; done
+          ls -la superpaperflip-macos-*
+          gh release upload "$VERSION" superpaperflip-macos-*-"$VERSION".zip --clobber

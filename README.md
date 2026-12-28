@@ -53,7 +53,20 @@ All artwork in this repository, including the app icon, was made for this projec
 <details>
 <summary><b>2. Get the app for your device</b></summary>
 
-The alpha build is on the [releases page](https://github.com/SomeComputerGuy/SuperPaperFlip/releases), which also says which file is for which device:
+Download it from the [releases page](https://github.com/SomeComputerGuy/SuperPaperFlip/releases). The file name tells you which one is yours:
+
+| Your device | Look for |
+| --- | --- |
+| Android phone, handheld or TV box | `arm64-v8a` .apk |
+| Android with an Intel or AMD processor | `x86_64` .apk |
+| Windows PC | `windows-x86_64` .zip |
+| Windows 11 PC with an ARM processor | `windows-aarch64` .zip |
+| Linux PC | `linux-x86_64` .AppImage |
+| Linux on a 64-bit ARM processor | `linux-aarch64` .AppImage |
+| Mac with Apple silicon | `macos-arm64` .zip |
+| Mac with an Intel processor | `macos-x86_64` .zip |
+
+The Mac files take longer to build and are added to a release later.
 
 | System | Needs |
 | --- | --- |

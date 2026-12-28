@@ -4,7 +4,7 @@
 
 You build the Android and Linux versions on Linux, the Windows version on Windows and the Mac version on a Mac. No build contains game code.
 
-The releases are built on GitHub by the [workflow files](../.github/workflows), which also list the packages each system needs. `release.yml` builds the two APKs and, through `linux.yml` and `windows.yml`, the Linux and Windows packages; `macos.yml` adds the two Mac packages. `android.yml` builds the two APKs for every push.
+The releases are built on GitHub by the [workflow files](../.github/workflows), which also list the packages each system needs. `release.yml` builds the two APKs and, through `linux.yml` and `windows.yml`, the Linux and Windows packages; `macos.yml` adds the two Mac packages when they are ready, or later when it is run by hand with the name of the release. `android.yml` builds the two APKs for every push.
 
 Every build needs Rust 1.101.0 from [rustup](https://rustup.rs) for nod, the library that reads disc images: `rustup default 1.101.0`. The sections below name what to add to it.
 
