@@ -18,7 +18,7 @@ struct Remote {
     uint32_t buttons = 0;
     bool pointing = false;            // at the picture
     float x = 0, y = 0;               // where: -1 to 1 from its left to its right and from its top to its bottom
-    bool shake = false;               // each time it becomes true, the Remote is shaken once
+    bool shake = false;               // it is shaken, at least once and as long as this stays
     // What its sensor feels, in g: towards the player's right hand (z), away from the buttons (y), and the third
     // direction (x). Lying flat with the buttons up: 0, -1, 0. Turned like a steering wheel, z changes.
     float acceleration[3] = {0, -1, 0};

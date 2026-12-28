@@ -25,18 +25,20 @@ constexpr uint32_t kRepeated = 0x80000000;  // among the held buttons: it counts
 constexpr int32_t kNoRemote = -1;
 constexpr uint32_t kNoExtension = 253;
 constexpr float kLimit = 3.4f, kTurn = 0.05f;
+constexpr float kPush = 4.4f, kAcross = 0.6f;  // g, beside gravity; the part of it that goes across the Remote
 
 RemoteState& state() { return machine.remote; }
 
 float length(float x, float y, float z = 0) { return (float)std::sqrt((double)(x * x + y * y + z * z)); }
 
-// A shake: the sensor feels the Remote pushed down, up and down again within 0.2 s, with up to 2 g.
+// A shake: the sensor feels the Remote pushed down, up and down again within 0.2 s, as strongly as it can measure. The game's
+// gauges count each turn that goes beyond 1 g on both sides, most of them along any axis, one only across the Remote.
 bool shaking(uint64_t sample, float& push) {
     constexpr uint32_t kSamples = kSamplesPerSecond / 5;
     const uint64_t since = sample + 1 - state().shaken;
     if (!state().shaken || since >= kSamples) return false;
     const float part = 4 * (float)since / kSamples;
-    push = -2 * (part < 1 ? part : part < 3 ? 2 - part : part - 4);
+    push = -kPush * (part < 1 ? part : part < 3 ? 2 - part : part - 4);
     return true;
 }
 
@@ -45,7 +47,7 @@ void take_sample(const float* felt, float push) {
     const float before[] = {s.acceleration[0], s.acceleration[1], s.acceleration[2]};
     float a[3];
     for (int i = 0; i < 3; i++) {
-        a[i] = std::clamp(felt[i] + (i == 1 ? push : 0), -kLimit, kLimit);
+        a[i] = std::clamp(felt[i] + (i == 1 ? push : i == 2 ? kAcross * push : 0), -kLimit, kLimit);
         const float change = a[i] - s.acceleration[i], size = std::fabs(change);
         float part = 1;
         if (size < s.radius) part = size / s.radius, part *= part, part *= part;
@@ -73,7 +75,8 @@ uint32_t repeat(uint32_t held, uint32_t pressed, uint32_t released, uint32_t sam
     return kRepeated;
 }
 
-// KPADRead(channel, reports, how many fit): returns how many there are
+// KPADRead(channel, reports, how many fit): returns how many there are, one for each sample since the last call, the newest first.
+// The game takes the buttons from the newest, and adds up the acceleration of all.
 void read(Cpu* c) {
     constexpr uint32_t kReport = 0x84;
     enum : uint32_t { Held = 0, Pressed = 4, Released = 8, Acceleration = 0x0C, Size = 0x18, Change = 0x1C, Position = 0x20, Moved = 0x28, Speed = 0x30,
@@ -89,13 +92,23 @@ void read(Cpu* c) {
     const uint32_t samples = (uint32_t)std::clamp<uint64_t>(sample - s.sampled, 1, 16);
     s.sampled = sample;
     const input::Remote remote = g_player ? g_player(time) : input::Remote();
-    if (remote.shake && !s.shake_held) s.shaken = sample + 1;
+    float push = 0;
+    if (remote.shake && (!s.shake_held || !shaking(sample, push))) s.shaken = sample + 1;  // again and again while it is held
     s.shake_held = remote.shake;
     const float x = s.x, y = s.y;
-    for (uint32_t i = 0; i < samples; i++) {
-        float push = 0;
-        shaking(sample - (samples - 1 - i), push);
+    const uint32_t reports = std::min(samples, room);
+    for (uint32_t older = samples; older-- > 0;) {
+        push = 0;
+        shaking(sample - older, push);
         take_sample(remote.acceleration, push);
+        if (older >= reports) continue;
+        const uint32_t report = to + older * kReport;
+        memset(ppc_ptr(report), 0, kReport);
+        const float* a = s.acceleration;
+        for (uint32_t i = 0; i < 3; i++) stf32(report + Acceleration + 4 * i, a[i]);
+        stf32(report + Size, length(a[0], a[1], a[2]));
+        stf32(report + Change, s.change);
+        stf32(report + Upright, s.upright[0]), stf32(report + Upright + 4, s.upright[1]);
     }
     const bool pointed = s.points;
     s.points = remote.pointing && s.sees;
@@ -104,17 +117,16 @@ void read(Cpu* c) {
     const uint32_t held = remote.buttons & input::kButtons, pressed = held & ~s.held, released = s.held & ~held;
     s.held = held;
     st32(to + Held, held | repeat(held, pressed, released, samples)), st32(to + Pressed, pressed), st32(to + Released, released);
-    const float* a = s.acceleration;
-    for (uint32_t i = 0; i < 3; i++) stf32(to + Acceleration + 4 * i, a[i]);
-    stf32(to + Size, length(a[0], a[1], a[2]));
-    stf32(to + Change, s.change);
-    stf32(to + Position, s.x), stf32(to + Position + 4, s.y);
     if (s.points && pointed) stf32(to + Moved, s.x - x), stf32(to + Moved + 4, s.y - y), stf32(to + Speed, length(s.x - x, s.y - y));
-    stf32(to + Horizon, 1), stf32(to + Distance, 1);
-    stf32(to + Upright, s.upright[0]), stf32(to + Upright + 4, s.upright[1]);
-    st8(to + Seen, s.points ? 2 : 0);  // both ends of the sensor bar
-    st8(to + Format, 5);               // buttons, acceleration and pointer
-    c->r[3] = 1;
+    for (uint32_t i = 0; i < reports; i++) {
+        const uint32_t report = to + i * kReport;
+        if (i) st32(report + Held, held);
+        stf32(report + Position, s.x), stf32(report + Position + 4, s.y);
+        stf32(report + Horizon, 1), stf32(report + Distance, 1);
+        st8(report + Seen, s.points ? 2 : 0);  // both ends of the sensor bar
+        st8(report + Format, 5);               // buttons, acceleration and pointer
+    }
+    c->r[3] = reports;
 }
 
 // WPADProbe(channel, where to put the kind of the extension)

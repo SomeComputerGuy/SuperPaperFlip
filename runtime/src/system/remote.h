@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The libraries that talk to Wii Remotes (WPAD, KPAD), replaced as far as the game calls them. One Remote is there all
-// the time, without anything plugged in. The game asks once in each of its steps (KPADRead) and gets one report.
+// the time, without anything plugged in. The game asks once in each of its steps (KPADRead).
 #pragma once
 #include <cstdint>
 #include <vector>

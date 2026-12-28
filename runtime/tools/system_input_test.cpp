@@ -152,7 +152,7 @@ void reports() {
     call("KPADEnableDPD", 0, 0, 0);
 
     g_held.buttons = input::kTwo;
-    bool good = step() == 1 && ld32(kReport) == (input::kTwo | 0x80000000) && ld32(kReport + 4) == input::kTwo && !ld32(kReport + 8);
+    bool good = step() >= 1 && ld32(kReport) == (input::kTwo | 0x80000000) && ld32(kReport + 4) == input::kTwo && !ld32(kReport + 8);
     std::vector<int> repeats;
     for (int i = 1; i <= 60; i++) if (step(), ld32(kReport) & 0x80000000) repeats.push_back(i);
     g_held.buttons = 0, step();
@@ -182,6 +182,27 @@ void reports() {
         }
         check(shakes == 3, "each shake is felt once, at " + std::to_string(rate) + " steps a second");
         check(std::fabs(ldf32(kReport + 0x10) + 1) < 1e-3f, "the Remote lies still afterwards");
+    }
+    // The gauges of the action commands: all reports of a step, each time half of the sum so far, must go beyond 1 g on alternating sides.
+    for (int rate : {60, 120}) {
+        c = new_console((uint32_t)(kSecond / (uint32_t)rate)), remote_start(), g_held = {};
+        const auto turns = [&](int steps, int axis) {
+            int n = 0;
+            float side = 1;
+            for (int i = 0; i < steps; i++) {
+                const uint32_t reports = step();
+                float sum = 0;
+                for (uint32_t k = 0; k < reports; k++) sum = (sum + ldf32(kReport + k * 0x84 + 0x0C + 4 * (uint32_t)axis)) / 2;
+                if (sum * side > 1) side = -side, n++;
+            }
+            return n;
+        };
+        good = !turns(rate, 1) && !turns(rate, 2);
+        for (int axis : {1, 2}) {
+            g_held.shake = true, good &= turns(3 * rate, axis) >= 24;
+            g_held.shake = false, turns(rate, axis), good &= !turns(rate, axis);
+        }
+        check(good, "a held shake fills the gauges, at " + std::to_string(rate) + " steps a second");
     }
     g_held = {}, g_held.acceleration[1] = -0.8f, g_held.acceleration[2] = 0.6f;
     for (int i = 0; i < 240; i++) step();
