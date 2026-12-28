@@ -70,7 +70,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 <summary>Devices it has been played on</summary>
 
 **Runs in our tests:**
-- **NVIDIA Shield TV Pro** (2019): only the opening has been played so far
+- **NVIDIA Shield TV Pro** (2019): the opening, Flipside and the first levels have been played
 - **Linux PC:** most of our tests are done here
 
 **Not tried yet:**
@@ -145,6 +145,7 @@ Don't want to wait? You can [build it yourself](docs/BUILD.md).
 - **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
 - **Controls:** play with a controller, by touch, or with keyboard and mouse
 - **Options (Android):** a menu in the game for the resolution, the volume, the language and the buttons, which you can change
+- **Button pictures:** the texts and the title screen show the buttons of your Nintendo, Xbox, PlayStation or NVIDIA controller
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display
@@ -166,7 +167,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 ## Good to know
 
-This is the current button layout. It is new, has not been tried with a real controller yet, and may still change.
+This is the current button layout. It may still change.
 
 <details>
 <summary><b>Controller</b></summary>
@@ -179,7 +180,7 @@ This is the current button layout. It is new, has not been tried with a real con
 | X or R | A | Flip between 2D and 3D |
 | Y | 1 and 2 together | Quick menu |
 | ZL or ZR | Shake | Shake |
-| L | Point | Only without a right stick: pointer on or off, the D-pad moves it |
+| L | Point | Only without a right stick: pointer on or off, the left stick or the D-pad moves it |
 | Right stick | Point | Move the pointer; it stays for 2 seconds |
 | + | + | The game's menu |
 | − | − | Android: the settings, where every button can be changed. Computers: the game's page of controls |
@@ -194,6 +195,7 @@ This is the current button layout. It is new, has not been tried with a real con
 | A | Y or RB | Triangle or R1 |
 | Shake | LT or RT | L2 or R2 |
 | + and − | Start and Select | Start and Select |
+| Point | Right stick | Right stick |
 
 </details>
 
@@ -242,7 +244,7 @@ Switch them on and off while you play. Back up your save first.
 - **999 coins**
 - **More coins:** each one counts 2, 5 or 10 times
 - **More points:** defeated enemies give 2, 5 or 10 times the points
-- **Free shops:** items, cards and maps in shops cost 0 coins
+- **Free shops:** items, cards and maps in shops cost 0 coins, and so does the machine for Choco-bars
 - **Move faster:** 1.5 or 2 times as fast
 - **Moon jump:** hold the jump button to keep rising
 - **No bad effects:** poison, slowness, reversed controls and the like

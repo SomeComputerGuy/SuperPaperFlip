@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <charconv>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <optional>
 
 #include "../audio_out.h"
 #include "../live.h"
@@ -33,19 +33,22 @@ void save() {
     if (!ok || e) LOG("[settings] not written: %s", g_file.c_str());
 }
 
+std::optional<int> whole(const std::string& s) {
+    int n = 0;
+    const char* end = s.data() + s.size();
+    const auto r = std::from_chars(s.data(), end, n);
+    return r.ec == std::errc() && r.ptr == end ? std::optional(n) : std::nullopt;
+}
+
 void apply(const std::string& name) {
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
     if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0));
-    else if (name == "res_lines") live::set_lines(number(name, 0) ? std::clamp(number(name, 0), 240, 2160) : 0);
+    else if (name == "res_lines") live::set_lines(number(name, 0) > 0 ? std::clamp(number(name, 0), 240, 2160) : 0);
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
-    else {
-        const std::string value = word(name, "");
-        int n = 0;
-        if (std::from_chars(value.data(), value.data() + value.size(), n).ec == std::errc()) mods::set_option(name, n);
-    }
+    else if (const auto n = whole(word(name, ""))) mods::set_option(name, *n);
 }
 
 }  // namespace
@@ -54,15 +57,17 @@ void load(const std::string& file) {
     g_file = file;
     g_values.clear();
     std::ifstream in(file);
-    for (std::string line; std::getline(in, line);)
+    for (std::string line; std::getline(in, line);) {
+        if (line.ends_with('\r')) line.pop_back();  // from an editor on Windows
         if (const size_t at = line.find('='); at != line.npos) g_values[line.substr(0, at)] = line.substr(at + 1);
+    }
 }
 
 bool empty() { return g_values.empty(); }
 
 int number(const std::string& name, int otherwise) {
     const auto it = g_values.find(name);
-    return it == g_values.end() ? otherwise : atoi(it->second.c_str());
+    return it == g_values.end() ? otherwise : whole(it->second).value_or(otherwise);
 }
 
 std::string word(const std::string& name, const std::string& otherwise) {

@@ -85,7 +85,7 @@ jobs:
           build/macos/system_test build/system-test
           build/macos/gx_test
           # the graphics chip of these machines is not a real one: Metal ends the program when MoltenVK asks it for argument buffers
-          build/macos/redraw_test build/redraw-test without-chip
+          MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=0 NCNN_VULKAN_DRIVER="$PWD/build/macos/libMoltenVK.dylib" build/macos/redraw_test build/redraw-test
 
       - name: Package and legal check
         run: tools/macos/package.sh build/macos out "$VERSION"
