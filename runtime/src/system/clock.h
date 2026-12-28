@@ -14,9 +14,9 @@ namespace console {
 constexpr uint64_t kTicksPerSecond = 60'750'000;  // the processor's time base
 constexpr uint64_t kNever = ~0ull;
 
-// How much work fits in a tick. The console does about 12 instructions in one; ours count a quarter, so that a step that
-// was too long for the console's 1/60 s is not for ours.
-constexpr uint32_t kWorkPerTick = 48;
+// How much work fits in a tick. The console does about 12 instructions in one. Ours does 16 times as many: the game shows
+// every second picture only when a step is too long, and busy rooms would be with 4 times.
+constexpr uint32_t kWorkPerTick = 192;
 
 // Of two at the same time, the first comes first.
 enum class Event : uint32_t { Retrace, SoundTransfer, SoundMail, Reply, Drawn, Timer, Count };

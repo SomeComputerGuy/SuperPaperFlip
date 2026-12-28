@@ -291,7 +291,7 @@ static void interrupts() {
     // the handler writes its stack pointer down and takes the report of the retrace back
     put_code(machine.addresses.interrupt_handler, {0x3C80CC00, 0x38A00000, 0xB0A42030, 0x7C230B78, 0x7C0802A6, 0x7C0903A6, branch(kCode + 0x118, kCode + 0x800), 0x7C0902A6, 0x7C0803A6, 0x4E800020});
     // interrupts off, a long loop, a mark, interrupts on, a mark
-    put_code(kCode, {0x7CA802A6, 0x60000000, 0x3C000004, 0x7C0903A6, 0x42000000, 0x38600001, branch(kCode + 0x18, kCode + 0x800), 0x38008000, 0x5400043E, 0x7C000124,
+    put_code(kCode, {0x7CA802A6, 0x60000000, 0x3C000010, 0x7C0903A6, 0x42000000, 0x38600001, branch(kCode + 0x18, kCode + 0x800), 0x38008000, 0x5400043E, 0x7C000124,
                      0x38600002, branch(kCode + 0x2C, kCode + 0x800), 0x7CA803A6, 0x4E800020});
     register_write(&c, 0xCC002030, 0x10010001, 4);
     register_write(&c, 0xCC003004, 0x100, 4);
