@@ -75,6 +75,62 @@ bool keep_on_device(const std::string& folder, const std::string& where, std::st
 
 void changed(const std::string& path) { if (saved(path)) g_changed.insert(path); }
 
+std::vector<uint8_t> save_files() {
+    std::vector<uint8_t> out;
+    const auto add = [&](const void* data, size_t size) {
+        const uint32_t n = (uint32_t)size;
+        out.insert(out.end(), (const uint8_t*)&n, (const uint8_t*)&n + 4);
+        out.insert(out.end(), (const uint8_t*)data, (const uint8_t*)data + size);
+    };
+    for (const std::string& path : g_folders) add(path.data(), path.size());
+    add("", 0);
+    for (const auto& [path, data] : g_files)
+        if (!saved(path)) add(path.data(), path.size()), add(data.data(), data.size());
+    return out;
+}
+
+static bool read_files(const std::vector<uint8_t>& from, std::set<std::string>& folders, std::map<std::string, std::vector<uint8_t>>& files) {
+    size_t at = 0;
+    std::vector<uint8_t> next;
+    const auto take = [&] {
+        uint32_t n = 0;
+        if (from.size() - at < 4) return false;
+        memcpy(&n, &from[at], 4);
+        if (from.size() - at - 4 < n) return false;
+        next.assign(from.begin() + at + 4, from.begin() + at + 4 + n);
+        at += 4 + n;
+        return true;
+    };
+    for (;;) {
+        if (!take()) return false;
+        if (next.empty()) break;
+        folders.insert({next.begin(), next.end()});
+    }
+    while (at < from.size()) {
+        if (!take()) return false;
+        std::string path(next.begin(), next.end());
+        if (!take()) return false;
+        files[std::move(path)] = std::move(next);
+    }
+    return true;
+}
+
+bool files_fit(const std::vector<uint8_t>& from) {
+    std::set<std::string> folders;
+    std::map<std::string, std::vector<uint8_t>> files;
+    return read_files(from, folders, files);
+}
+
+void load_files(const std::vector<uint8_t>& from) {
+    std::set<std::string> folders;
+    std::map<std::string, std::vector<uint8_t>> files;
+    if (!read_files(from, folders, files)) return;
+    for (auto& [path, data] : g_files) if (saved(path)) files[path] = std::move(data);
+    g_files = std::move(files), g_folders = std::move(folders);
+    if (!g_saves.empty()) add_folder(g_saves);
+    g_changed.clear();
+}
+
 int32_t closed(const std::string& path) {
     if (!g_changed.erase(path) || !g_files.count(path)) return 0;
     return keep(path, g_files[path]) ? 0 : kBroken;

@@ -48,5 +48,6 @@ extern Machine machine;
 
 // Calls the function of the game at `address` with the registers in `c`.
 void call_game(Cpu* c, uint32_t address);
+uint32_t nested_calls();  // how many of these run on this host thread
 
 }  // namespace console

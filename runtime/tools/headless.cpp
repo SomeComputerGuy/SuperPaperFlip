@@ -36,7 +36,9 @@
 #include "runtime.h"
 #include "system/devices.h"
 #include "system/mods.h"
+#include "system/state.h"
 #include "system/system.h"
+#include "system/threads.h"
 #include "system/trace.h"
 #ifdef HEADLESS_DRAWS
 #include <atomic>
@@ -61,6 +63,7 @@ namespace {
           "  --watch <name>             a number of the game (in the map): its changes go to the log and the output\n"
           "  --memory <file>            the console's memory at the end\n"
           "  --text <name>              the same for a text of the game\n"
+          "  --state <n> <m>            takes a state at field n and loads it at field m; the same number: at once\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
@@ -209,6 +212,40 @@ void set_options(uint32_t fields) {
     }
 }
 
+// A state taken at one field and loaded at another. The log goes on as it did the first time.
+struct {
+    uint32_t take = 0, load = 0;
+    wii::Bytes memory, console;
+} g_state;
+
+void load_state(Cpu* c, uint32_t) {
+    hardware::flush_pipe(c);
+    console::at_next_function(nullptr);
+    g_state.load = 0;
+    std::string why;
+    if (!console::state_fits(g_state.console, why)) fatal("the state cannot be loaded: %s", why.c_str());
+    const uint8_t* from = g_state.memory.data();
+    for (const auto& [at, size] : console::kStateMemory) memcpy(ppc_ptr(at), from, size), from += size;
+    printf("field %u: state loaded\n", console::machine.video.fields);
+    if (g_log) fprintf(g_log, "state loaded\n");
+    console::load_state(g_state.console);
+}
+
+void take_state(Cpu* c, uint32_t function) {
+    std::string why;
+    static uint32_t refused = 0;
+    if (!console::save_state(c, function, g_state.console, why)) {
+        if (!refused++) printf("field %u: no state yet: %s\n", console::machine.video.fields, why.c_str());
+        return;
+    }
+    console::at_next_function(nullptr);
+    g_state.take = 0;
+    for (const auto& [at, size] : console::kStateMemory) g_state.memory.insert(g_state.memory.end(), ppc_ptr(at), ppc_ptr(at) + size);
+    printf("field %u: state taken at %08X after %u refusals, %zu bytes and the memory\n", console::machine.video.fields, function, refused, g_state.console.size());
+    if (g_log) fprintf(g_log, "state taken\n");
+    if (g_state.load <= console::machine.video.fields) load_state(c, function);
+}
+
 void retrace(uint32_t fields) {
     set_options(fields);
     for (Watched& w : g_watched) {
@@ -231,6 +268,8 @@ void retrace(uint32_t fields) {
         w.value = v;
     }
     if (g_single.fields.erase(fields)) g_single.next = fields;
+    if (g_state.take && fields >= g_state.take) console::at_next_function(take_state);
+    else if (g_state.load && fields >= g_state.load) console::at_next_function(load_state);
     if (fields >= g_last_field) finish(0);
 }
 
@@ -340,6 +379,7 @@ int run(int argc, char** argv) {
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
+        else if (option == "--state") g_state.take = (uint32_t)atoi(next()), g_state.load = (uint32_t)atoi(next());
         else if (option == "--press") g_press_every = (uint32_t)atoi(next());
         else if (option == "--record") g_record.file = next(), g_record.from = (uint32_t)atoi(next()), g_record.count = (uint32_t)atoi(next());
         else if (option == "--pictures") {

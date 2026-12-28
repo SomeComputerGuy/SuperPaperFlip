@@ -5,10 +5,15 @@
 
 #include <setjmp.h>
 
+#include <algorithm>
+#include <cstring>
 #include <map>
 #include <semaphore>
+#include <type_traits>
+#include <utility>
 
 #include "../deep_thread.h"
+#include "../guest_map.h"
 #include "../hardware.h"
 #include "../runtime.h"
 #include "clock.h"
@@ -24,17 +29,32 @@ constexpr uint32_t kCr = 0x80, kLr = 0x84, kCtr = 0x88, kXer = 0x8C, kFpr = 0x90
                    kPaired = 0x1C8, kState = 0x2C8, kPriority = 0x2D0, kQueue = 0x2DC, kNext = 0x2E0, kPrevious = 0x2E4;
 enum State : uint16_t { Exited = 0, Ready = 1, Running = 2, Waiting = 4, Moribund = 8 };
 
+constexpr uint32_t kInSelect = 0, kInLoop = 1;
+// Cpu::preempt: why functions call ppc_entry
+constexpr uint32_t kGiveWay = 1, kAtFunction = 2;
 struct GuestThread {
     Cpu cpu{};
     std::binary_semaphore turn{0};
     uint32_t pc = 0, stack = 0;  // what it left in its OSContext; other values there: the game has made a new thread of it
     bool over = false;           // nobody will go on with it
+    // where it waits, for a save state: at the start of this function; kInSelect: in SelectThread; kInLoop: a state cannot
+    // hold that. `left`: its registers there
+    uint32_t at = kInSelect;
+    Cpu left{};
+    uint32_t start = 0;          // the function of the game that this host thread runs: the thread's own, or OSExitThread after it
+    uint32_t after = 0;          // OSExitThread; 0 for the first thread
+    uint32_t nested = 0;         // calls of the game's functions by ours that have not returned
+    // while its calls are made again: the return addresses to go on at, the next one last
+    std::vector<uint32_t> chain;
+    bool again = false, took_state = false;  // took_state: it is the one that ran when the state was taken
+    int32_t cpu_budget = 0;      // the clock when its turn came
     jmp_buf end;
     uint32_t entry = 0;          // of the first thread
     void (*prepare)(Cpu*) = nullptr;
 };
 std::map<uint32_t, GuestThread*> g_threads;  // by the address of the OSThread; the ones that exist on the host
 GuestThread* g_running = nullptr;
+void (*g_at_function)(Cpu*, uint32_t) = nullptr;  // at_next_function()
 
 void save(const Cpu* c, uint32_t t) {
     for (uint32_t i = 0; i < 32; i++) {
@@ -66,13 +86,19 @@ void run(GuestThread* thread, uint32_t t) {
             thread->turn.acquire();
             if (thread->over) longjmp(thread->end, 1);
             Cpu* c = &thread->cpu;
-            load(c, t);
-            // c->budget is the one the thread before has passed on
-            const uint32_t after = c->lr;  // OSExitThread
-            call_game(c, ld32(t + kPc));
-            call_game(c, after);
+            if (thread->again) {
+                thread->cpu_budget = c->budget;
+                c->preempt = 1;  // every function asks ppc_entry where to go on
+            } else {
+                load(c, t);
+                // c->budget is the one the thread before has passed on
+                thread->start = ld32(t + kPc), thread->after = c->lr;
+            }
+            call_game(c, thread->start);
+            if (thread->start != thread->after) call_game(c, thread->start = thread->after);
         } else {
             thread->prepare(&thread->cpu);
+            thread->start = thread->entry;
             call_game(&thread->cpu, thread->entry);
         }
         fatal("a thread of the game (%08X) ran past its end", t);
@@ -100,7 +126,7 @@ void change_to(Cpu* c, uint32_t t) {
     trace(c, "thread", t);
     GuestThread *me = g_running, *next = host_thread(t);
     next->cpu.budget = c->budget;
-    next->cpu.preempt = 0;
+    next->cpu.preempt = g_at_function ? kAtFunction : 0;
     g_running = next;
     next->turn.release();
     if (!me->over) me->turn.acquire();
@@ -133,6 +159,85 @@ void tell_callback(Cpu* c, uint32_t from, uint32_t to) {
     c->lr = lr;
 }
 
+// ---- a thread's calls made again
+
+// the start of the function that the code at `address` belongs to, 0 if there is none
+uint32_t function_of(uint32_t address) {
+    for (uint32_t i = (address - guestmap::kTextBase) / 4; i < guestmap::kTextSize / 4; i--)
+        if (g_ppc_text_table[i]) return guestmap::kTextBase + 4 * i;
+    return 0;
+}
+
+// Does the function keep its return address where the caller's part of the stack has room for it, before the call at `site`?
+bool keeps_return_address(uint32_t function, uint32_t site) {
+    uint32_t link = 32, frame = 0;
+    for (uint32_t a = function; a < site; a += 4) {
+        const uint32_t w = ld32(a), op = w >> 26, reg = w >> 21 & 31, base = w >> 16 & 31, offset = w & 0xFFFF;
+        if ((w & 0xFC1FFFFF) == 0x7C0802A6) link = reg;                                      // mflr
+        else if (w >> 16 == 0x9421 && offset >= 0x8000) frame = 0x10000 - offset;            // stwu r1, -frame(r1)
+        else if (op == 36 && reg == link && base == 1 && offset == frame + 4) return true;   // stw link, frame + 4(r1)
+    }
+    return false;
+}
+
+// The return addresses of a thread that waits with these registers, the innermost first.
+bool find_chain(const GuestThread& t, std::vector<uint32_t>& chain, std::string& why) {
+    char text[120];
+    chain = {t.left.lr};
+    for (uint32_t frame = t.left.r[1];;) {
+        const uint32_t up = ld32(frame);
+        if (!up || up == ~0u) break;  // the first thread's stack ends with -1
+        if (up <= frame || up - frame > 0x100000 || chain.size() > 1000) return snprintf(text, sizeof text, "a stack that cannot be followed (%08X: %08X)", frame, up), why = text, false;
+        const uint32_t address = ld32(up + 4);
+        if (address == t.after || !address) break;
+        chain.push_back(address);
+        frame = up;
+    }
+    if (chain.front() == t.after) chain.clear();  // it waits at the start of its first function
+    for (const uint32_t& address : chain) {
+        const uint32_t site = address - 4, function = site - guestmap::kTextBase < guestmap::kTextSize && !(site & 3) ? function_of(site) : 0;
+        const uint32_t w = function ? ld32(site) : 0, op = w >> 26, more = w >> 1 & 0x3FF;
+        const bool call = (w & 1) && (op == 18 || op == 16 || (op == 19 && (more == 16 || more == 528)));
+        const bool returns = t.after || &address != &chain.back();  // the first function of the first thread does not
+        if (call && (!returns || keeps_return_address(function, site))) continue;
+        snprintf(text, sizeof text, call ? "the function of the call at %08X keeps its return address elsewhere" : "no call before %08X", call ? site : address);
+        return why = text, false;
+    }
+    return true;
+}
+
+// The running thread is where it was: with the registers it had, only the clock has gone on.
+void arrive(Cpu* c) {
+    GuestThread& t = *g_running;
+    *c = t.left;
+    c->budget = t.cpu_budget, c->preempt = g_at_function ? kAtFunction : 0;
+    t.again = false;
+}
+
+// The start of a function while the calls of the running thread are made again. What ppc_entry returns.
+uint32_t go_on(Cpu* c, uint32_t function) {
+    GuestThread& t = *g_running;
+    const bool last = t.chain.empty();
+    const uint32_t to = last ? t.at : function_of(t.chain.back() - 4);
+    if (last && to == kInSelect) fatal("a thread of the game cannot go on where it was (%08X)", function);
+    if (to != function) {  // this one jumps on into the other, which returns to the same place
+        c->pc = to;
+        ppc_dispatch(c);
+        return 1;
+    }
+    if (!last) {
+        const uint32_t address = t.chain.back();
+        t.chain.pop_back();
+        // a call through a register finds the next function there
+        c->lr = c->ctr = !t.chain.empty() ? function_of(t.chain.back() - 4) : t.at != kInSelect ? t.at : t.left.ctr;
+        return address;
+    }
+    arrive(c);
+    if (std::exchange(t.took_state, false)) give_way(c, function);
+    else take_interrupts(c);
+    return 0;
+}
+
 }  // namespace
 
 void start_first_thread(uint32_t entry, void (*prepare)(Cpu* c)) {
@@ -144,6 +249,7 @@ void start_first_thread(uint32_t entry, void (*prepare)(Cpu* c)) {
 
 void select_thread(Cpu* c) {
     const Addresses& at = machine.addresses;
+    if (g_running->again) return arrive(c), void(c->r[3] = 0);
     const bool yield = c->r[3] != 0;
     c->r[3] = 0;
     if ((int32_t)ld32(at.scheduler_off) > 0) return;
@@ -153,8 +259,8 @@ void select_thread(Cpu* c) {
     if (Cpu* below = interrupted()) {
         // A handler ends with this call when it has made a thread ready. The interrupted one changes to it at its next function.
         if (!from || ld16(from + kState) != Running || better()) {
-            if (!below->preempt) machine.interrupts.change_wanted = now(c);
-            below->preempt = 1;
+            if (!(below->preempt & kGiveWay)) machine.interrupts.change_wanted = now(c);
+            below->preempt |= kGiveWay;
         }
         return;
     }
@@ -197,30 +303,119 @@ void select_thread(Cpu* c) {
     tell_callback(c, ld32(kCurrentThread), next);
     st32(kCurrentThread, next);
     set_current_context(next);
-    if (next != from || g_running->over) change_to(c, next);
-    c->preempt = 0;
+    if (next != from || g_running->over) {
+        if (g_running->at == kInSelect) g_running->left = *c;
+        g_running->nested = nested_calls();
+        change_to(c, next);
+    }
+    c->preempt = g_at_function ? kAtFunction : 0;
     c->r[3] = 0;
 }
 
-void give_way(Cpu* c) {
+void give_way(Cpu* c, uint32_t function) {
     if (interrupted() || !(c->msr & PPC_MSR_EE) || (int32_t)ld32(machine.addresses.scheduler_off) > 0) return;  // later
     hardware::flush_pipe(c);
-    c->preempt = 0;
-    const Cpu before = *c;  // the function that runs does not know of this call
+    c->preempt = g_at_function ? kAtFunction : 0;
+    GuestThread* me = g_running;
+    me->left = *c;  // the function that runs does not know of this call
+    me->at = function ? function : kInLoop;
     c->r[3] = 0;
     c->msr &= ~PPC_MSR_EE;
     select_thread(c);
     const int32_t budget = c->budget;
-    *c = before;
+    *c = me->left;
+    me->at = kInSelect;
     c->budget = budget;
     take_interrupts(c);
 }
 
+void at_next_function(void (*run)(Cpu* c, uint32_t function)) {
+    g_at_function = run;
+    if (g_running) g_running->cpu.preempt |= kAtFunction;
+}
+
+namespace {
+struct Saved {  // a thread in a state; its return addresses follow, the innermost first
+    uint32_t thread, at, start, after, pc, stack, calls;
+    Cpu left;
+};
+static_assert(std::is_trivially_copyable_v<Saved>);
+}  // namespace
+
+bool save_threads(Cpu* c, uint32_t function, std::vector<uint8_t>& out, std::string& why) {
+    const uint32_t current = ld32(kCurrentThread);
+    if (interrupted() || nested_calls() != 1) return why = "one of its functions is called by ours", false;
+    if (!current || ld32(kCurrentContext) != current) return why = "no thread of its library runs", false;
+    g_running->left = *c, g_running->at = function;
+    const auto add = [&](const void* data, size_t size) { out.insert(out.end(), (const uint8_t*)data, (const uint8_t*)data + size); };
+    std::map<uint32_t, GuestThread*> threads = g_threads;
+    threads[current] = g_running;
+    out.clear();
+    bool good = true;
+    for (const auto& [address, t] : threads) {
+        if (t != g_running) {
+            // the game has ended that thread, or made a new one of it: host_thread()
+            if (ld32(address + kPc) != t->pc || ld32(address + 4) != t->stack) continue;
+            if (t->at == kInLoop || t->nested != 1) { why = "a thread waits where it cannot be entered again", good = false; break; }
+        }
+        std::vector<uint32_t> chain;
+        if (!find_chain(*t, chain, why)) { good = false; break; }
+        Saved s{address, t->at, t->start, t->after, t->pc, t->stack, (uint32_t)chain.size(), t->left};
+        s.left.thread = nullptr;
+        add(&s, sizeof s), add(chain.data(), 4 * chain.size());
+    }
+    g_running->at = kInSelect;
+    return good;
+}
+
+namespace {
+bool read_threads(const std::vector<uint8_t>& data, std::map<uint32_t, GuestThread*>* threads) {
+    size_t at = 0;
+    while (at < data.size()) {
+        Saved s;
+        if (data.size() - at < sizeof s) return false;
+        memcpy(&s, &data[at], sizeof s);
+        at += sizeof s;
+        if (s.calls > (data.size() - at) / 4) return false;
+        if (threads) {
+            auto* t = new GuestThread;
+            t->at = s.at, t->start = s.start, t->after = s.after, t->pc = s.pc, t->stack = s.stack, t->left = s.left;
+            t->chain.resize(s.calls);
+            memcpy(t->chain.data(), &data[at], 4 * s.calls);
+            t->again = true;
+            (*threads)[s.thread] = t;
+        }
+        at += 4 * s.calls;
+    }
+    return at > 0;
+}
+}  // namespace
+
+bool threads_fit(const std::vector<uint8_t>& data) { return read_threads(data, nullptr); }
+
+void load_threads(const std::vector<uint8_t>& data) {
+    GuestThread* me = g_running;
+    for (const auto& [address, t] : g_threads)
+        if (t != me) t->over = true, t->turn.release();
+    g_threads.clear();
+    read_threads(data, &g_threads);
+    for (const auto& [address, t] : g_threads) pthread_detach(platform::deep_thread([t, address] { run(t, address); }));
+    g_running = g_threads.at(ld32(kCurrentThread));
+    g_running->took_state = true;
+    g_running->cpu.budget = g_running->left.budget;
+    g_running->turn.release();
+    longjmp(me->end, 1);
+}
+
 }  // namespace console
 
-// The start of a function while c->preempt is set: an interrupt handler has made a more urgent thread ready.
-PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t, uint32_t) {
-    console::give_way(c);
+// The start of a function while c->preempt is set: an interrupt handler has made a more urgent thread ready, a save state
+// is wanted, or the thread's calls are made again after one was loaded.
+PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t function, uint32_t) {
+    if (console::g_running->again) return console::go_on(c, function);
+    if (console::g_at_function && !console::interrupted()) console::g_at_function(c, function);
+    if (c->preempt & console::kGiveWay) console::give_way(c, function);
+    else if (!console::g_at_function) c->preempt = 0;
     return 0;
 }
 void ppc_resume_failed(Cpu*) { fatal("a thread of the game cannot go on where it was"); }

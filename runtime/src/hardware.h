@@ -9,6 +9,7 @@
 namespace hardware {
 
 void connect(gx::Pipe* pipe);
+gx::Pipe& pipe();
 
 constexpr bool is_register(uint32_t address) { return address >> 25 == 0xCC >> 1; }
 

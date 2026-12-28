@@ -54,6 +54,11 @@ void start(disc::Partition* disc) {
     (void)started;
 }
 
+void forget() {
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    g_reads.clear();  // the one that is being read keeps its place until it is done (work)
+}
+
 void ask(uint64_t at, uint32_t size) {
     auto read = std::make_shared<Read>();
     read->at = at, read->data.resize(size);

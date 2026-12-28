@@ -28,6 +28,7 @@ struct IosState {
 
 // `disc` stays in use.
 void ios_start(disc::Partition* disc, uint32_t title);
+void ios_loaded();  // the machine is one from a save state: the disc is read again for the answers on their way
 uint32_t requests_read(Cpu* c, uint32_t at);
 void requests_write(Cpu* c, uint32_t at, uint32_t v);
 
@@ -57,6 +58,10 @@ std::vector<uint8_t>* find(const std::string& path);  // a file
 int32_t control(uint32_t command, uint32_t in, uint32_t out, uint32_t out_size);  // /dev/fs
 int32_t control(uint32_t command, const std::vector<Vector>& in, const std::vector<Vector>& out);
 std::vector<std::string> names();
+// for save states (state.h): all but the player's saves, which stay as the device has them
+std::vector<uint8_t> save_files();
+bool files_fit(const std::vector<uint8_t>& from);
+void load_files(const std::vector<uint8_t>& from);
 }  // namespace nand
 
 }  // namespace console

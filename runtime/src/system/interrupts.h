@@ -23,6 +23,7 @@ struct InterruptState {
 void set_line(Cpu* c, Line line, bool on);
 void set_mask(Cpu* c, uint32_t mask);
 void timer_ran_out(Cpu* c);
+void interrupts_loaded();  // the machine is one from a save state
 
 // Calls the handlers of what waits, if the code that uses `c` lets interrupts through.
 void take_interrupts(Cpu* c);

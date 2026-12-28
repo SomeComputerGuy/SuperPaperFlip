@@ -9,6 +9,7 @@
 namespace console::disc_reader {
 
 void start(disc::Partition* disc);  // forgets all reads
+void forget();                      // all reads
 void ask(uint64_t at, uint32_t size);
 // The data of the first read that was asked for and not taken. false: the disc cannot be read
 bool take(uint64_t at, uint32_t size, uint8_t* to);

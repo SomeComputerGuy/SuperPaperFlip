@@ -7,24 +7,24 @@
 namespace gx {
 
 void Pipe::write(const uint8_t* data, size_t size) {
-    if (held_) {
-        const size_t n = std::min(size, sizeof line_ - held_);
-        std::memcpy(line_ + held_, data, n);
-        held_ += n, data += n, size -= n;
-        if (held_ < sizeof line_) return;
-        send(line_, sizeof line_);
+    if (state_.held) {
+        const size_t n = std::min(size, sizeof state_.line - state_.held);
+        std::memcpy(state_.line + state_.held, data, n);
+        state_.held += n, data += n, size -= n;
+        if (state_.held < sizeof state_.line) return;
+        send(state_.line, sizeof state_.line);
     }
-    held_ = size % sizeof line_;
-    if (size > held_) send(data, size - held_);
-    std::memcpy(line_, data + size - held_, held_);
+    state_.held = size % sizeof state_.line;
+    if (size > state_.held) send(data, size - state_.held);
+    std::memcpy(state_.line, data + size - state_.held, state_.held);
 }
 
 void Pipe::send(const uint8_t* data, size_t size) {
-    if (linked_) commands_(data, size);
-    for (; size; data += sizeof line_, size -= sizeof line_) {
-        if (!linked_) std::memcpy(memory_ + position_, data, sizeof line_);
-        if (position_ == end_) position_ = base_, wrapped_ = true;
-        else position_ += sizeof line_;
+    if (state_.linked) commands_(data, size);
+    for (; size; data += sizeof state_.line, size -= sizeof state_.line) {
+        if (!state_.linked) std::memcpy(memory_ + state_.position, data, sizeof state_.line);
+        if (state_.position == state_.end) state_.position = state_.base, state_.wrapped = true;
+        else state_.position += sizeof state_.line;
     }
 }
 

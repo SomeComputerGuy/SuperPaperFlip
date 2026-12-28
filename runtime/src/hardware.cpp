@@ -10,6 +10,7 @@ gx::Pipe* g_pipe = nullptr;
 }
 
 void connect(gx::Pipe* pipe) { g_pipe = pipe; }
+gx::Pipe& pipe() { return *g_pipe; }
 
 }  // namespace hardware
 

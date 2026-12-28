@@ -19,15 +19,24 @@ public:
     void write(const uint8_t* data, size_t size);
 
     // the registers PI_FIFO_BASE, _END and _WPTR (0xCC00300C, 3010, 3014)
-    uint32_t base() const { return base_; }
-    uint32_t end() const { return end_; }
-    uint32_t position() const { return position_ | (wrapped_ ? kWrapped : 0); }
-    void set_base(uint32_t v) { base_ = v & kLine; }
-    void set_end(uint32_t v) { end_ = v & kLine; }
+    uint32_t base() const { return state_.base; }
+    uint32_t end() const { return state_.end; }
+    uint32_t position() const { return state_.position | (state_.wrapped ? kWrapped : 0); }
+    void set_base(uint32_t v) { state_.base = v & kLine; }
+    void set_end(uint32_t v) { state_.end = v & kLine; }
     // An unfinished line is dropped: the game fills it up with zeros before it changes the buffer.
-    void set_position(uint32_t v) { position_ = v & kLine, wrapped_ = false, held_ = 0; }
+    void set_position(uint32_t v) { state_.position = v & kLine, state_.wrapped = false, state_.held = 0; }
     // the graphics chip reads this buffer (bit 4 of its control register, 0xCC000002)
-    void set_linked(bool linked) { linked_ = linked; }
+    void set_linked(bool linked) { state_.linked = linked; }
+
+    struct State {
+        uint32_t base = 0, end = 0, position = 0;
+        bool wrapped = false, linked = false;
+        uint8_t line[32] = {};  // what has not left yet: the first `held` bytes
+        uint32_t held = 0;
+    };
+    const State& state() const { return state_; }  // for a save state
+    void set_state(const State& s) { state_ = s; }
 
 private:
     static constexpr uint32_t kLine = 0x1FFFFFE0, kWrapped = 0x20000000;
@@ -35,10 +44,7 @@ private:
 
     Commands commands_;
     uint8_t* memory_;
-    uint32_t base_ = 0, end_ = 0, position_ = 0;
-    bool wrapped_ = false, linked_ = false;
-    uint8_t line_[32];
-    size_t held_ = 0;
+    State state_;
 };
 
 }  // namespace gx

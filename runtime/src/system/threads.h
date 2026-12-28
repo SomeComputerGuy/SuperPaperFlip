@@ -4,6 +4,8 @@
 // own, and exactly one of them runs at any time.
 #pragma once
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "ppc.h"
 
@@ -14,6 +16,18 @@ namespace console {
 void start_first_thread(uint32_t entry, void (*prepare)(Cpu* c));
 
 void select_thread(Cpu* c);  // the game's SelectThread(yield)
-void give_way(Cpu* c);       // to the more urgent thread that an interrupt handler has made ready (c->preempt)
+// to the more urgent thread that an interrupt handler has made ready (c->preempt); at the start of `function`, or 0 in a loop
+void give_way(Cpu* c, uint32_t function);
+
+// ---- save states. Host stacks cannot be kept: the return addresses on the game's own stacks tell the calls, and every
+// thread makes them again, each function going on at its call (ppc_entry).
+
+// `run` is called at the start of every function from now on (not in interrupt handlers); null: no more
+void at_next_function(void (*run)(Cpu* c, uint32_t function));
+// Within `run`, with its arguments: all threads. False: not possible at this moment, `why` says it.
+bool save_threads(Cpu* c, uint32_t function, std::vector<uint8_t>& out, std::string& why);
+bool threads_fit(const std::vector<uint8_t>& data);
+// Within `run`, when memory and machine are those of the state: the game goes on there. Does not return.
+[[noreturn]] void load_threads(const std::vector<uint8_t>& data);
 
 }  // namespace console

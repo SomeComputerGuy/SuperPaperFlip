@@ -18,7 +18,7 @@ Cpu* g_interrupted = nullptr;
 InterruptState& state() { return machine.interrupts; }
 
 void update(Cpu* c) {
-    g_ppc_waiting = (state().cause & state().mask) || state().timer;
+    interrupts_loaded();
     if (g_ppc_waiting) stop_soon(c);
 }
 
@@ -68,6 +68,8 @@ void set_mask(Cpu* c, uint32_t mask) {
     state().mask = mask;
     update(c);
 }
+
+void interrupts_loaded() { g_ppc_waiting = (state().cause & state().mask) || state().timer; }
 
 void timer_ran_out(Cpu* c) {
     state().timer = 1;

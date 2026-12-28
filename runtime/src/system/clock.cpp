@@ -84,5 +84,5 @@ PPC_PRESERVE(preserve_most) void ppc_clock(Cpu* c) {
     console::run_events(c);
     console::take_interrupts(c);
     // Threads change at the start of a function. One that is in a loop without calls for so long waits for the other.
-    if (c->preempt && console::now(c) > console::machine.interrupts.change_wanted + console::machine.video.field_ticks) console::give_way(c);
+    if ((c->preempt & 1) && console::now(c) > console::machine.interrupts.change_wanted + console::machine.video.field_ticks) console::give_way(c, 0);
 }

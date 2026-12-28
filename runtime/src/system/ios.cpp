@@ -105,6 +105,12 @@ void ios_start(disc::Partition* disc, uint32_t title) {
     set_handler(Event::Reply, reply_due);
 }
 
+void ios_loaded() {
+    disc_reader::forget();
+    for (uint32_t i = state().waiting; i < state().reply_count; i++)
+        if (state().replies[i].length) disc_reader::ask(state().replies[i].offset, state().replies[i].length);
+}
+
 uint32_t requests_read(Cpu*, uint32_t at) {
     const IosState& s = state();
     switch (at) {

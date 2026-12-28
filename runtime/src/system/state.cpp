@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "state.h"
+
+#include <cstring>
+#include <memory>
+
+#include "../guest_map.h"
+#include "../hardware.h"
+#include "../runtime.h"
+#include "interrupts.h"
+#include "ios.h"
+#include "machine.h"
+#include "threads.h"
+
+namespace console {
+
+const MemoryRange kStateMemory[3] = {
+    {guestmap::kTextBase, guestmap::kTextSize}, {guestmap::kMem2Base, guestmap::kMem2Size}, {guestmap::kLockedCache, guestmap::kLockedCacheSize}};
+
+namespace {
+
+using Bytes = std::vector<uint8_t>;
+
+struct Parts {
+    std::unique_ptr<Machine> machine = std::make_unique<Machine>();
+    gx::Pipe::State pipe;
+    Bytes files, threads;
+};
+
+bool read(const Bytes& state, Parts& p) {
+    size_t at = 0;
+    const auto part = [&](void* to, size_t size) {
+        uint32_t has = 0;
+        if (state.size() - at < 4) return false;
+        memcpy(&has, &state[at], 4);
+        at += 4;
+        if (has != size || state.size() - at < size) return false;
+        memcpy(to, &state[at], size);
+        at += size;
+        return true;
+    };
+    const auto bytes = [&](Bytes& to) {
+        uint32_t has = 0;
+        if (state.size() - at < 4) return false;
+        memcpy(&has, &state[at], 4);
+        if (state.size() - at - 4 < has) return false;
+        to.resize(has);
+        return part(to.data(), has);
+    };
+    return part(p.machine.get(), sizeof(Machine)) && part(&p.pipe, sizeof p.pipe) && bytes(p.files) && bytes(p.threads) && at == state.size() && threads_fit(p.threads) && nand::files_fit(p.files);
+}
+
+}  // namespace
+
+bool save_state(Cpu* c, uint32_t function, Bytes& out, std::string& why) {
+    hardware::flush_pipe(c);
+    Bytes threads;
+    if (!save_threads(c, function, threads, why)) return false;
+    out.clear();
+    const auto part = [&](const void* data, size_t size) {
+        const uint32_t n = (uint32_t)size;
+        out.insert(out.end(), (const uint8_t*)&n, (const uint8_t*)&n + 4);
+        out.insert(out.end(), (const uint8_t*)data, (const uint8_t*)data + size);
+    };
+    const Bytes files = nand::save_files();
+    part(&machine, sizeof machine), part(&hardware::pipe().state(), sizeof(gx::Pipe::State)), part(files.data(), files.size()), part(threads.data(), threads.size());
+    return true;
+}
+
+bool state_fits(const Bytes& state, std::string& why) {
+    Parts p;
+    if (!read(state, p)) return why = "it is damaged or from another version of the app", false;
+    if (memcmp(&p.machine->addresses, &machine.addresses, sizeof machine.addresses)) return why = "it is from another version of the game", false;
+    return true;
+}
+
+void load_state(const Bytes& state) {
+    // load_threads() leaves by a jump: what this function has made ends before
+    static Bytes threads;
+    {
+        Parts p;
+        if (!read(state, p)) fatal("a state that does not fit is loaded");
+        machine = *p.machine;
+        hardware::pipe().set_state(p.pipe);
+        nand::load_files(p.files);
+        threads = std::move(p.threads);
+    }
+    interrupts_loaded();
+    ios_loaded();
+    load_threads(threads);
+}
+
+}  // namespace console
