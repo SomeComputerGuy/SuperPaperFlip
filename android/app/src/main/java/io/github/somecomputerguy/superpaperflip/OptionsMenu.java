@@ -792,7 +792,7 @@ final class OptionsMenu extends Dialog {
         if (ours != null) driverRow(ours.name + " (" + a.getString(R.string.gpu_driver_bundled) + ")", ours.version, ours.id.equals(chosen), () -> showDriver(ours, chosen, false), null);
         for (GpuDrivers.Driver d : GpuDrivers.list(getContext()))
             driverRow(d.name, d.version, d.id.equals(chosen), () -> showDriver(d, chosen, true), () -> askRemoveDriver(d, chosen));
-        submenu(row(R.string.gpu_driver_install, R.string.gpu_driver_install_hint), a::chooseDriver);
+        submenu(row(R.string.gpu_driver_install, R.string.gpu_driver_install_hint), () -> a.chooseDriver(this::showAgain));
     }
 
     private void showDriver(GpuDrivers.Driver d, String chosen, boolean own) {
@@ -997,7 +997,6 @@ final class OptionsMenu extends Dialog {
 
     private static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
     private static final int OWN_SLOTS = 5, ALL_SLOTS = 8;  // runtime/src/states.h
-    private static final long PICTURE_LATER_MS = 1500;
 
     private void saves() {
         group(R.string.opt_group_saving);
@@ -1071,12 +1070,11 @@ final class OptionsMenu extends Dialog {
     }
 
     private void saveTo(int slot) {
-        a.saveState(slot, () -> {
-            if (!isShowing()) return;
-            fill();
-            final Runnable shown = page;
-            rows.postDelayed(() -> { if (isShowing() && page == shown) fill(); }, PICTURE_LATER_MS);  // its picture is written after it
-        });
+        a.saveState(slot, this::showAgain);
+    }
+
+    private void showAgain() {
+        if (isShowing()) fill();
     }
 
     private String date(long seconds) {

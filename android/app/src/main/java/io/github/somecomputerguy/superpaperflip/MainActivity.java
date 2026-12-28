@@ -1165,8 +1165,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (loss == null) return false;
         String driver = loss[0].isEmpty() ? getString(R.string.gpu_lost_unknown_driver) : loss[0];
         GameDialog d = new GameDialog(this).title(R.string.gpu_lost_title).cancelable(false).button(R.string.gpu_lost_start, then);
-        if (loss[1].isEmpty()) d.message(getString(R.string.gpu_lost_system, driver)).button(R.string.gpu_lost_choose, () -> chooseDriverThen(then));
-        else d.message(getString(R.string.gpu_lost_custom, driver)).button(R.string.gpu_lost_choose_other, () -> chooseDriverThen(then))
+        if (loss[1].isEmpty()) d.message(getString(R.string.gpu_lost_system, driver)).button(R.string.gpu_lost_choose, () -> chooseDriver(then));
+        else d.message(getString(R.string.gpu_lost_custom, driver)).button(R.string.gpu_lost_choose_other, () -> chooseDriver(then))
                 .button(R.string.gpu_lost_system_driver, () -> {
                     prefs.edit().putString("gpu_driver", "").commit();
                     then.run();
@@ -1243,12 +1243,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }).destructive().show();
     }
 
-    private Runnable afterDriver;  // goes on with the start once the choice is over without a restart
-
-    private void chooseDriverThen(Runnable then) {
-        afterDriver = then;
-        chooseDriver();
-    }
+    private Runnable afterDriver;  // runs once the choice is over without a restart
 
     private void driverChosen() {
         Runnable then = afterDriver;
@@ -1256,7 +1251,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (then != null) then.run();
     }
 
-    void chooseDriver() {
+    void chooseDriver(Runnable then) {
+        afterDriver = then;
         if (hasPicker())
             try {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOOSE_DRIVER);
