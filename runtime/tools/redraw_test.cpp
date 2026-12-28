@@ -443,6 +443,9 @@ void shapes() {
             check(at(4, 4) == 0xFFFFFFFF && at(222, 100) == 0xFF000000 && at(100, 222) == 0xFF000000 && !(at(222, 1) >> 24), "it is painted");
             check((at(100, 20) >> 8 & 255) < 120 && (at(100, 200) >> 8 & 255) > 220, "with its run of colours");
         }
+        // white along the lower edge, green beside what is empty at the upper one: that is nearer than the other side
+        const std::vector<uint32_t> strip = paint(8, 8, " P 0 4 0 6 8 6 8 8 0 8 f ffffffff P 0 4 0 1 8 1 8 3 0 3 f 00ff00ff");
+        check((strip[16] & 0xFFFFFF) == 0x00FF00 && !(strip[16] >> 24), "what is empty has the colour beside it in the picture");
         // a white box at the right edge: what is empty at the left one is next to it where the picture repeats
         const std::vector<uint32_t> box = paint(16, 16, "P 0 4 12 4 16 4 16 12 12 12 f ffffffff ");
         check(box[size_t(32) * 64 + 63] == 0xFFFFFFFF && box[size_t(32) * 64] == 0x00FFFFFF, "an empty edge has the colour of the other side");

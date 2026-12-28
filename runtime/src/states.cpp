@@ -99,11 +99,6 @@ void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
     const auto began = Clock::now();
     const bool written = finish();
     LOG("[states] slot %d: %s after %.0f ms", slot, written ? "written" : "could not be written", ms_since(began));
-    {
-        const std::lock_guard lock(g_mutex);
-        if (!quiet || !written) tell(written ? Result::Saved : Result::NotWritten, slot);
-    }
-    live::look_again();
     // the picture is written beside it and only takes the place of the one before when the state has
     while (gfx::pictures_pending()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
     std::error_code e;
@@ -112,6 +107,7 @@ void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
     {
         const std::lock_guard lock(g_mutex);
         g_writing = false;
+        if (!quiet || !written) tell(written ? Result::Saved : Result::NotWritten, slot);  // now, as the menu shows the picture then
         g_changed.notify_all();
     }
     live::look_again();
@@ -196,15 +192,19 @@ void open(const std::string& folder, uint64_t game, uint32_t room) {
     if (e) LOG("[states] cannot use the folder %s", folder.c_str());
     {
         const std::lock_guard lock(g_mutex);
+        g_game = game, g_room = room;
         g_folder = folder;
     }
-    g_game = game, g_room = room;
     for (int n = 1; n <= kAllSlots; n++) g_order = std::max(g_order, slot(n).order);
 }
 
 Slot slot(int slot) {
     Slot s;
     if (slot < 1 || slot > kAllSlots) return s;
+    {
+        const std::lock_guard lock(g_mutex);
+        if (g_folder.empty()) return s;  // no game is open yet
+    }
     const std::string path = path_of(slot, ".state");
     std::error_code e;
     s.used = std::filesystem::exists(path, e);

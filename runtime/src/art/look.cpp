@@ -400,7 +400,7 @@ void Studio::work_for_menu(std::shared_ptr<const Backdrop> b) {
         }
         lock.unlock();
         std::shared_ptr<Walker> w;
-        if (to == &guests_) w = make_walker(*disc_, next(enemies, enemy));
+        if (to == &guests_) w = make_walker(*disc_, next(enemies, enemy), larger_);
         else if (place == kStanding / 2) {
             const std::string pose = next(poses, mario);
             w = make(*disc_, larger_, "p_mario", "", pose, pose);
