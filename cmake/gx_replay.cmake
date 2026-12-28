@@ -10,7 +10,7 @@ foreach(tool gx_replay gx_picture_test)
   target_include_directories(${tool} PRIVATE ${app_includes})
   target_compile_definitions(${tool} PRIVATE ${app_definitions})
   target_compile_options(${tool} PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-private-field -Wno-nullability-completeness -ffp-contract=off)
-  target_link_libraries(${tool} PRIVATE glslang glslang-default-resource-limits SPIRV SPIRV-Tools-opt SPIRV-Tools-static zstd_dec redraw_parts ${CMAKE_DL_LIBS})
+  target_link_libraries(${tool} PRIVATE glslang glslang-default-resource-limits SPIRV SPIRV-Tools-opt SPIRV-Tools-static zstd_all redraw_parts ${CMAKE_DL_LIBS})
   if(ANDROID)  # one file for /data/local/tmp, started from `adb shell`
     target_link_libraries(${tool} PRIVATE ${ADRENOTOOLS} android nativewindow log z)
     target_link_options(${tool} PRIVATE "-Wl,-z,max-page-size=16384")

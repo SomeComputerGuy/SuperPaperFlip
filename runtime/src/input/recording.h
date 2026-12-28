@@ -20,6 +20,7 @@ public:
     // How the Remote is held at `time`. A button that was pressed since the call before counts as pressed, however short
     // it was. The times must not go back.
     Remote at(uint64_t time);
+    void go_to(uint64_t time);  // a save state was loaded: what lies between is not given to the game
     uint64_t end() const { return lines_.empty() ? 0 : lines_.back().time; }
 
 private:

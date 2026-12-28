@@ -80,7 +80,7 @@ set(LIC_PARTS
   "Paper Cut (the music of the preparing page)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/paper-cut/LICENSE"
   "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (text below)|"
   ${SDL_LICENSE}
-  "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
+  "Zstandard (zstd: archives, disc images, save states)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
   "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
   "SPIRV-Tools|Apache-2.0|${spirv_tools_SOURCE_DIR}/LICENSE"
   "SPIRV-Headers|MIT|${spirv_headers_SOURCE_DIR}/LICENSE"

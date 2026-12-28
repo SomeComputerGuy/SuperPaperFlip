@@ -86,11 +86,7 @@ There there(const std::string& path) {
 bool replace(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents) {
     const std::string path = folder + name, part = path + kNew;
     FILE* f = fopen(part.c_str(), "wb");
-    bool ok = f && fwrite(contents.data(), 1, contents.size(), f) == contents.size() && finish(f);
-    if (f) ok &= fclose(f) == 0;
-    if (ok && rename_over(part, path)) return write_folder(folder);
-    unlink(part.c_str());
-    return false;
+    return put_in_place(f, f && fwrite(contents.data(), 1, contents.size(), f) == contents.size(), part, path);
 }
 
 // the numbers of the backups of a file, in order
@@ -135,6 +131,14 @@ void remove_parts(const std::string& folder) {
 }
 
 }  // namespace
+
+bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path) {
+    bool ok = f && written && finish(f);
+    if (f) ok &= fclose(f) == 0;
+    if (ok && rename_over(part, path)) return write_folder(fs::path(path).parent_path().string());
+    unlink(part.c_str());
+    return false;
+}
 
 bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err) {
     const std::lock_guard lock(g_one);

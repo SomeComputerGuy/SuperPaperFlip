@@ -59,9 +59,11 @@ bool Recording::read(const std::string& text, std::string& err) {
     return true;
 }
 
+void Recording::go_to(uint64_t time) {
+    for (next_ = 0; next_ < lines_.size() && lines_[next_].time <= time;) next_++;
+}
+
 Remote Recording::at(uint64_t time) {
-    if (next_ && lines_[next_ - 1].time > time)  // a save state was loaded
-        for (next_ = 0; lines_[next_].time <= time;) next_++;
     const size_t before = next_;
     while (next_ < lines_.size() && lines_[next_].time <= time) next_++;
     if (!next_) return {};

@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "state_file.h"
+
+#include <ctime>
+
+#include "../runtime.h"
+#include "saves.h"
+#include "state.h"
+#include "state_stream.h"
+
+namespace console {
+using namespace state_stream;
+namespace {
+
+constexpr char kMagic[8] = {'S', 'P', 'F', 'S', 'T', 'A', 'T', 'E'};
+constexpr uint32_t kVersion = 1;  // another one when anything in a state means something else than before
+
+constexpr uint32_t kPart = 16384;  // of the memory: all of it if it is not zero
+
+// the parts of the memory, counted through all its ranges
+uint32_t part_count() {
+    uint32_t n = 0;
+    for (const MemoryRange& r : kStateMemory) n += r.size / kPart;
+    return n;
+}
+uint8_t* part_at(uint32_t i) {
+    for (const MemoryRange& r : kStateMemory) {
+        if (i < r.size / kPart) return ppc_ptr(r.address + i * kPart);
+        i -= r.size / kPart;
+    }
+    return nullptr;
+}
+bool zero(const uint8_t* p) { return !*p && !memcmp(p, p + 1, kPart - 1); }
+
+FILE* open_checked(const std::string& path, uint64_t game, FullStateHeader& h, std::string& why) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return why = "there is none", nullptr;
+    const uint64_t rest = fread(&h, sizeof h, 1, f) == 1 ? h.console_size + (uint64_t)h.memory_blocks * (4 + kPart) : 0;
+    if (!rest || memcmp(h.magic, kMagic, sizeof kMagic)) why = "it is damaged";
+    else if (h.version != kVersion || h.header_size != sizeof h) why = "it is from another version of the app";
+    else if (h.game != game) why = "it is from another version of the game";
+    else if (h.memory_blocks > part_count() || h.raw_size != rest || !memchr(h.room, 0, sizeof h.room)) why = "it is damaged";
+    else return f;
+    fclose(f);
+    return nullptr;
+}
+
+}  // namespace
+
+bool write_state_file(const std::string& path, uint64_t game, const std::string& room, const std::vector<uint8_t>& state, std::string& why) {
+    std::vector<uint32_t> parts;
+    for (uint32_t i = 0; i < part_count(); i++)
+        if (!zero(part_at(i))) parts.push_back(i);
+    FullStateHeader h{};
+    memcpy(h.magic, kMagic, sizeof kMagic);
+    h.version = kVersion, h.header_size = sizeof h;
+    h.created = (uint64_t)time(nullptr), h.game = game;
+    snprintf(h.room, sizeof h.room, "%s", room.c_str());
+    h.console_size = (uint32_t)state.size(), h.memory_blocks = (uint32_t)parts.size();
+    std::vector<Piece> pieces = {{state.data(), state.size()}, {parts.data(), 4 * parts.size()}};
+    for (const uint32_t i : parts) pieces.push_back({part_at(i), kPart});
+    const std::string part = path + ".new";
+    FILE* f = fopen(part.c_str(), "wb");
+    const bool written = f && write_full_state(f, h, pieces);
+    if (saves::put_in_place(f, written, part, path)) return true;
+    return why = "it could not be written", false;
+}
+
+struct StateFile::Parts {
+    std::unique_ptr<FullStateFile> file;
+    std::vector<uint32_t> numbers;
+    uint64_t first = 0;  // where the first of them is in the data
+    uint32_t blocks = 0;
+};
+
+StateFile::StateFile() : parts_(std::make_unique<Parts>()) {}
+StateFile::~StateFile() = default;
+
+std::unique_ptr<StateFile> StateFile::open(const std::string& path, uint64_t game, std::string& why) {
+    FullStateHeader h;
+    FILE* f = open_checked(path, game, h, why);
+    if (!f) return nullptr;
+    std::unique_ptr<StateFile> s(new StateFile);
+    Parts& p = *s->parts_;
+    p.file = std::make_unique<FullStateFile>(f);
+    if (!check_full_state_size(f, h, why)) return nullptr;
+    FullStateBlockReader in(f, h);
+    s->state_.resize(h.console_size), p.numbers.resize(h.memory_blocks);
+    bool good = in.read(s->state_.data(), s->state_.size()) && in.read(p.numbers.data(), 4 * p.numbers.size());
+    p.first = h.console_size + 4ull * h.memory_blocks, p.blocks = h.blocks;
+    for (size_t i = 0; good && i < p.numbers.size(); i++) good = p.numbers[i] < part_count() && (!i || p.numbers[i - 1] < p.numbers[i]) && in.read(nullptr, kPart);
+    if (!good || !in.finish(why)) return why = "it is damaged", nullptr;
+    p.file->checked(h, in.block_starts());
+    return s;
+}
+
+bool StateFile::unchanged() const { return parts_->file->unchanged(); }
+
+bool StateFile::load_memory() const {
+    const Parts& p = *parts_;
+    for (uint32_t i = 0, next = 0; i < part_count(); i++) {
+        if (next < p.numbers.size() && p.numbers[next] == i) next++;
+        else if (!zero(part_at(i))) memset(part_at(i), 0, kPart);  // what is zero already need not take memory
+    }
+    std::atomic<uint32_t> next{(uint32_t)(p.first / kStreamBlock)};
+    std::atomic<bool> good{true};
+    const auto put = [&](uint64_t at, const uint8_t* data, size_t size) {
+        if (at < p.first) {
+            const size_t before = (size_t)std::min<uint64_t>(size, p.first - at);
+            at += before, data += before, size -= before;
+        }
+        while (size) {
+            const uint64_t from = at - p.first;
+            const size_t n = std::min<size_t>(size, kPart - from % kPart);
+            memcpy(part_at(p.numbers[from / kPart]) + from % kPart, data, n);
+            at += n, data += n, size -= n;
+        }
+    };
+    on_cores([&] {
+        std::vector<uint8_t> in, raw;
+        for (uint32_t from; good && (from = next.fetch_add(kBlockRun)) < p.blocks;)
+            if (!p.file->blocks(from, std::min(from + kBlockRun, p.blocks), in, raw, put)) good = false;
+    });
+    return good;
+}
+
+bool state_info(const std::string& path, uint64_t game, StateInfo& info, std::string& why) {
+    FullStateHeader h;
+    FILE* f = open_checked(path, game, h, why);
+    if (!f) return false;
+    fclose(f);
+    info.created = h.created, info.room = h.room;
+    return true;
+}
+
+}  // namespace console

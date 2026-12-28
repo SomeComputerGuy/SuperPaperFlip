@@ -4,6 +4,7 @@
 // the new one. The ones before are kept in the folder "backups" as <name>.<number>, the highest number being the latest.
 #pragma once
 #include <cstdint>
+#include <cstdio>
 #include <map>
 #include <string>
 #include <vector>
@@ -17,5 +18,9 @@ bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>
 // Both return false when it did not work; the file is then the one before.
 bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents);
 bool remove(const std::string& folder, const std::string& name);  // the last one stays as a backup
+
+// The last step for any file that changes in one step: `f` was written as `part` and takes the place of `path` when it
+// was `written` whole and the device has it. Closes it; when it does not work, `part` goes away and `path` stays.
+bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path);
 
 }  // namespace console::saves

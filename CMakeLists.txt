@@ -25,13 +25,13 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-# ---- vendored zstd 1.6.0 (BSD): Cemu .wua archives (runtime/src/disc/wua.cpp)
+# ---- vendored zstd 1.6.0 (BSD): archives and disc images, save states
 set(ZSTD_DIR ${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/lib)
-file(GLOB ZSTD_SOURCES CONFIGURE_DEPENDS ${ZSTD_DIR}/common/*.c ${ZSTD_DIR}/decompress/*.c)
-add_library(zstd_dec STATIC ${ZSTD_SOURCES})
-target_include_directories(zstd_dec PUBLIC ${ZSTD_DIR})
-target_compile_definitions(zstd_dec PRIVATE ZSTD_DISABLE_ASM ZSTD_LEGACY_SUPPORT=0)
-target_compile_options(zstd_dec PRIVATE -w -O2)
+file(GLOB ZSTD_SOURCES CONFIGURE_DEPENDS ${ZSTD_DIR}/common/*.c ${ZSTD_DIR}/decompress/*.c ${ZSTD_DIR}/compress/*.c)
+add_library(zstd_all STATIC ${ZSTD_SOURCES})
+target_include_directories(zstd_all PUBLIC ${ZSTD_DIR})
+target_compile_definitions(zstd_all PRIVATE ZSTD_DISABLE_ASM ZSTD_LEGACY_SUPPORT=0)
+target_compile_options(zstd_all PRIVATE -w -O2)
 
 set(SUPERPAPERFLIP_VERSION "" CACHE STRING "release version shown in reports and logs (default: from git describe)")
 set(SUPERPAPERFLIP_COMMIT "" CACHE STRING "commit reported by the build (default: from git, -dirty with local changes)")
@@ -144,7 +144,7 @@ if(ANDROID)
     "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
     "Paper Cut (the music of the preparing page)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/paper-cut/LICENSE"
     "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (text below)|"
-    "Zstandard (zstd: archives, disc images)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
+    "Zstandard (zstd: archives, disc images, save states)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
     "SPIRV-Tools|Apache-2.0|${spirv_tools_SOURCE_DIR}/LICENSE"
     "SPIRV-Headers|MIT|${spirv_headers_SOURCE_DIR}/LICENSE"
@@ -181,4 +181,4 @@ elseif(WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
 else()
   message(FATAL_ERROR "supported targets: Android, Linux, macOS and Windows (Vulkan); see README.md")
 endif()
-target_link_libraries(superpaperflip PRIVATE zstd_dec)
+target_link_libraries(superpaperflip PRIVATE zstd_all)

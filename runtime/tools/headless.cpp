@@ -4,6 +4,7 @@
 // the graphics commands. As `live` it also draws, with the app's graphics thread and renderer, but without a window.
 // Not part of the app.
 #include <algorithm>
+#include <chrono>
 #include <cinttypes>
 #include <cstdarg>
 #include <cstdio>
@@ -37,6 +38,7 @@
 #include "system/devices.h"
 #include "system/mods.h"
 #include "system/state.h"
+#include "system/state_file.h"
 #include "system/system.h"
 #include "system/threads.h"
 #include "system/trace.h"
@@ -63,7 +65,8 @@ namespace {
           "  --watch <name>             a number of the game (in the map): its changes go to the log and the output\n"
           "  --memory <file>            the console's memory at the end\n"
           "  --text <name>              the same for a text of the game\n"
-          "  --state <n> <m>            takes a state at field n and loads it at field m; the same number: at once\n"
+          "  --state <n> <m>            takes a state at field n and loads it at field m; the same number: at once; 0: not\n"
+          "  --state-file <file>        keeps it there instead of in memory\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
@@ -215,6 +218,9 @@ void set_options(uint32_t fields) {
 // A state taken at one field and loaded at another. The log goes on as it did the first time.
 struct {
     uint32_t take = 0, load = 0;
+    std::string file;      // where it is kept; empty: in memory
+    uint64_t game = 0;
+    bool loaded = false;
     wii::Bytes memory, console;
 } g_state;
 
@@ -223,11 +229,21 @@ void load_state(Cpu* c, uint32_t) {
     console::at_next_function(nullptr);
     g_state.load = 0;
     std::string why;
+    const auto began = std::chrono::steady_clock::now();
+    if (!g_state.file.empty()) {
+        const auto file = console::StateFile::open(g_state.file, g_state.game, why);
+        if (!file) fatal("the state cannot be loaded: %s", why.c_str());
+        g_state.console = file->state();
+        if (!console::state_fits(g_state.console, why) || !file->load_memory()) fatal("the state cannot be loaded: %s", why.c_str());
+        printf("loaded in %.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+    }
     if (!console::state_fits(g_state.console, why)) fatal("the state cannot be loaded: %s", why.c_str());
     const uint8_t* from = g_state.memory.data();
+    if (g_state.file.empty())
     for (const auto& [at, size] : console::kStateMemory) memcpy(ppc_ptr(at), from, size), from += size;
     printf("field %u: state loaded\n", console::machine.video.fields);
     if (g_log) fprintf(g_log, "state loaded\n");
+    g_state.loaded = true;
     console::load_state(g_state.console);
 }
 
@@ -240,10 +256,16 @@ void take_state(Cpu* c, uint32_t function) {
     }
     console::at_next_function(nullptr);
     g_state.take = 0;
-    for (const auto& [at, size] : console::kStateMemory) g_state.memory.insert(g_state.memory.end(), ppc_ptr(at), ppc_ptr(at) + size);
+    if (g_state.file.empty()) {
+        for (const auto& [at, size] : console::kStateMemory) g_state.memory.insert(g_state.memory.end(), ppc_ptr(at), ppc_ptr(at) + size);
+    } else {
+        const auto began = std::chrono::steady_clock::now();
+        if (!console::write_state_file(g_state.file, g_state.game, "", g_state.console, why)) fatal("the state cannot be kept: %s", why.c_str());
+        printf("written in %.0f ms, %llu bytes\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(), (unsigned long long)std::filesystem::file_size(g_state.file));
+    }
     printf("field %u: state taken at %08X after %u refusals, %zu bytes and the memory\n", console::machine.video.fields, function, refused, g_state.console.size());
     if (g_log) fprintf(g_log, "state taken\n");
-    if (g_state.load <= console::machine.video.fields) load_state(c, function);
+    if (g_state.load && g_state.load <= console::machine.video.fields) load_state(c, function);
 }
 
 void retrace(uint32_t fields) {
@@ -274,6 +296,7 @@ void retrace(uint32_t fields) {
 }
 
 input::Remote player(uint64_t time) {
+    if (std::exchange(g_state.loaded, false)) g_input.go_to(time - console::machine.video.field_ticks);  // where the reading before was
     input::Remote remote = g_input.at(time);
     if (g_press_every && ++g_readings % g_press_every < 3) remote.buttons |= input::kTwo;
     if (g_input_log) g_input_log->add(time, remote);
@@ -380,6 +403,7 @@ int run(int argc, char** argv) {
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = (uint32_t)atoi(next()), g_state.load = (uint32_t)atoi(next());
+        else if (option == "--state-file") g_state.file = next();
         else if (option == "--press") g_press_every = (uint32_t)atoi(next());
         else if (option == "--record") g_record.file = next(), g_record.from = (uint32_t)atoi(next()), g_record.count = (uint32_t)atoi(next());
         else if (option == "--pictures") {
@@ -414,6 +438,7 @@ int run(int argc, char** argv) {
         !wii::link_module(unpacked, guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module, error) || !console::read_map({map.begin(), map.end()}, names, error))
         fatal("%s", error.c_str());
     const std::string id = program.sha256;
+    g_state.game = std::stoull(id.substr(0, 16), nullptr, 16);
     const recomp::CodePatch changes = changed ? console::changes(names) : recomp::CodePatch();
     if (changed) recomp::set_code_patch(&changes), program.change(changes);
     recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names), {}};

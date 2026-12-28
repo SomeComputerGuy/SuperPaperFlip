@@ -4,6 +4,7 @@ add_executable(system_test EXCLUDE_FROM_ALL runtime/tools/system_test.cpp runtim
 target_include_directories(system_test PRIVATE runtime/include runtime/src)
 target_compile_options(system_test PRIVATE -ffp-contract=off)
 runs_interpreter(system_test)
+target_link_libraries(system_test PRIVATE zstd_all)
 if(WIN32)
   windows_program(system_test)
   target_sources(system_test PRIVATE runtime/src/platform_windows.cpp)
