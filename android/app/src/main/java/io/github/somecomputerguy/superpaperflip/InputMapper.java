@@ -116,11 +116,18 @@ final class InputMapper {
         save(p);
     }
 
-    /** Function i goes to the button `code`; the function that had it gets i's old button. */
+    /** Function i goes to the button `code`; the function that had it gets i's old button, or a free one when i had none. */
     void assign(SharedPreferences p, int i, int code) {
-        for (int j = 0; j < FUNCTIONS; j++) if (j != i && map[j] == code) map[j] = map[i];
+        final int before = map[i] != 0 ? map[i] : free(i);
+        for (int j = 0; j < FUNCTIONS; j++) if (j != i && map[j] == code) map[j] = before;
         map[i] = code;
         save(p);
+    }
+
+    private int free(int i) {
+        if (function(DEFAULT[i]) < 0) return DEFAULT[i];
+        for (int code : DEFAULT) if (function(code) < 0) return code;
+        return 0;
     }
 
     /** the function of a button, -1: none */

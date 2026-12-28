@@ -158,8 +158,8 @@
     <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初の物語が流れず、ハザマタウンから始まります。</string>
     <string name="opt_instant_text">メッセージを一気に表示</string>
     <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
-    <string name="opt_one_is_no">1ボタンで「いいえ」</string>
-    <string name="opt_one_is_no_hint">「はい」「いいえ」の質問で、1ボタンを押すと「いいえ」を選びます。Wiiでは何も起こりません。</string>
+    <string name="opt_one_is_no">キャンセルで「いいえ」</string>
+    <string name="opt_one_is_no_hint">「はい」「いいえ」の質問で、キャンセルのボタンを押すと「いいえ」を選びます。Wiiでは何も起こりません。</string>
     <string name="opt_redrawn">描き直した画像</string>
     <string name="opt_redrawn_hint">オフにするとディスクの元の画像を表示します。描き直した画像は残ります。</string>
     <string name="opt_group_cheats">チート</string>

@@ -121,6 +121,9 @@ final class Pads {
         return f == InputMapper.OPTIONS || f == InputMapper.OPTIONS_TOO;
     }
 
+    /** Does this button open the options? Then it closes them, too. */
+    boolean opensOptions(KeyEvent e) { return isPad(e.getDevice()) && opensOptions(pad(e.getDeviceId()), e.getKeyCode()); }
+
     private static boolean optionsAxis(Pad p, MotionEvent e) {
         for (int code : InputMapper.analogButtons(e)) if (opensOptions(p, code)) return true;
         return false;
