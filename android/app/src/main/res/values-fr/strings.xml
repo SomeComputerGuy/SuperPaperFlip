@@ -226,6 +226,7 @@
     <string name="opt_slot_save">Enregistrer</string>
     <string name="opt_slot_load">Charger</string>
     <string name="state_overwrite">Remplacer l\'état %1$d ?</string>
+    <string name="away_touch">Touchez cet écran pour continuer.</string>
     <string name="state_saving">Enregistrement de l\'état...</string>
     <string name="state_saved">État enregistré</string>
     <string name="state_loaded">%1$s : chargé</string>

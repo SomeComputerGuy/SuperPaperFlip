@@ -226,6 +226,7 @@
     <string name="opt_slot_save">Opslaan</string>
     <string name="opt_slot_load">Laden</string>
     <string name="state_overwrite">Save state %1$d vervangen?</string>
+    <string name="away_touch">Raak dit scherm aan om verder te spelen.</string>
     <string name="state_saving">Save state opslaan...</string>
     <string name="state_saved">Save state opgeslagen</string>
     <string name="state_loaded">%1$s: geladen</string>

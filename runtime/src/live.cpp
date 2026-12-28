@@ -32,6 +32,7 @@ namespace {
 using Clock = std::chrono::steady_clock;
 constexpr float kWidth = 608, kHeight = 480;         // of the game's picture
 constexpr double kShape = 16.0 / 9;                  // as the television shows it
+constexpr uint32_t kLongestSave = 900;               // fields that a pause waits for one
 constexpr uint32_t kSaveSteps = 10;                  // fields between the steps of a save
 constexpr auto kLongestStop = std::chrono::seconds(3);
 
@@ -133,7 +134,11 @@ void rest() {
     states::played(paused);
     lock.lock();
     // a state is taken or loaded at the next function of the game, which then comes back here
-    const auto goes_on = [] { return states::wanted() || g_stopping || (!g_paused && !states::holds()); };
+    // a pause lets the game finish the save that it is writing
+    static uint32_t late = 0;
+    late = paused && quiet <= kSaveSteps ? late + 1 : 0;
+    const bool writes = late && late < kLongestSave;
+    const auto goes_on = [writes] { return writes || states::wanted() || g_stopping || (!g_paused && !states::holds()); };
     g_changed.wait(lock, goes_on);
     if (quiet <= kSaveSteps) return;
     if (states::wanted() && !g_stopping) return console::at_next_function(states::carry_out);

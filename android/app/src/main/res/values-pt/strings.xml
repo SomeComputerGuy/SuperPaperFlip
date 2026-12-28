@@ -226,6 +226,7 @@
     <string name="opt_slot_save">Guardar</string>
     <string name="opt_slot_load">Carregar</string>
     <string name="state_overwrite">Substituir o estado guardado %1$d?</string>
+    <string name="away_touch">Toca neste ecrã para continuar.</string>
     <string name="state_saving">A guardar o estado...</string>
     <string name="state_saved">Estado guardado</string>
     <string name="state_loaded">%1$s: carregado</string>

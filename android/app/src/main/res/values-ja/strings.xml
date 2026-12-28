@@ -226,6 +226,7 @@
     <string name="opt_slot_save">セーブ</string>
     <string name="opt_slot_load">ロード</string>
     <string name="state_overwrite">途中セーブ %1$dを上書きしますか？</string>
+    <string name="away_touch">この画面をタッチすると続きます。</string>
     <string name="state_saving">途中セーブ中…</string>
     <string name="state_saved">途中セーブしました</string>
     <string name="state_loaded">%1$s：読み込みました</string>

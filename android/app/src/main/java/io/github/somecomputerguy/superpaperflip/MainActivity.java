@@ -311,6 +311,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         } else if (err == null) {
             complete = true;
+            Native.picturesDone();
             checkAndStart();
         } else if (ready && !cancelled) showPicturesLeft(err);
         else {
@@ -841,23 +842,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- the options menu
 
     private OptionsMenu openMenu;
-    private boolean menuWaiting;
     private int menusOpen, menusPausing;
 
     boolean inFront() { return resumed; }
 
-    /** The options open, or close again; while the game writes a save, once it has done so. */
+    /** The options open at once, whatever the game is doing, or close again. A save that it writes is finished behind them (live.cpp). */
     void onMenu() {
         if (openMenu != null && openMenu.isShowing()) {
             openMenu.closeToGame();
             return;
         }
-        if (menuWaiting || !playing || !Native.gameShown()) return;
-        menuWaiting = true;
-        afterGameSave(() -> {
-            menuWaiting = false;
-            if (!isFinishing() && !isDestroyed() && (openMenu == null || !openMenu.isShowing())) showMenu(new OptionsMenu(this));
-        });
+        if (playing && Native.gameShown() && !isFinishing() && !isDestroyed()) showMenu(new OptionsMenu(this));
     }
 
     void openOptions() { if (openDialogs.isEmpty()) onMenu(); }
@@ -903,6 +898,50 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void pauseGame() {
         if (playing) Native.setPaused(!resumed || menusPausing > 0);
+    }
+
+    // ---- another app has the buttons: on a second screen it does while this one is still shown
+
+    private static final long AWAY_MS = 300, AWAY_RESUME_MS = 1000;
+    private boolean topResumed = true;
+    private View away;  // the line that says so; the game stands still meanwhile
+    private final Runnable awayCheck = () -> setAway(playing && resumed && !topResumed && !isFinishing());
+
+    @Override
+    public void onTopResumedActivityChanged(boolean top) {
+        super.onTopResumedActivityChanged(top);
+        topResumed = top;
+        handler.removeCallbacks(awayCheck);
+        handler.postDelayed(awayCheck, AWAY_MS);
+    }
+
+    private void setAway(boolean on) {
+        if (on == (away != null)) return;
+        holdGame(on);
+        if (!on) {
+            ((ViewGroup) away.getParent()).removeView(away);
+            away = null;
+            return;
+        }
+        final Dialog top = openDialogs.isEmpty() ? null : openDialogs.get(openDialogs.size() - 1);
+        final ViewGroup over = (ViewGroup) (top != null ? top.getWindow() : getWindow()).getDecorView();
+        final TextView line = new TextView(this);
+        line.setText(R.string.away_touch);
+        line.setTextColor(0xFFFFFFFF);
+        line.setTextSize(24);
+        line.setPadding(GameUi.px(this, 24), GameUi.px(this, 10), GameUi.px(this, 24), GameUi.px(this, 10));
+        line.setBackground(GameUi.slot(this, 0xD0101820, 0));
+        final FrameLayout cover = new FrameLayout(this);
+        final FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        at.topMargin = GameUi.px(this, 24);
+        cover.addView(line, at);
+        Lettering.on(cover);
+        // the touch that brings the buttons back does nothing else
+        cover.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) setAway(false);
+            return true;
+        });
+        over.addView(away = cover, new ViewGroup.LayoutParams(-1, -1));
     }
 
     // who leaves the app comes back to the menu, not into the middle of a fight
@@ -1410,6 +1449,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         hideSystemBars();
         keepScreenOn();
         markFront();
+        handler.postDelayed(awayCheck, AWAY_RESUME_MS);
         if (playing) {
             motion.start();
             pauseGame();
@@ -1422,6 +1462,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onPause() {
         resumed = false;
+        handler.removeCallbacks(awayCheck);
+        setAway(false);
         markFront();
         if (!isChangingConfigurations()) SetupMusic.stop(this, false);
         if (playing) {

@@ -229,6 +229,7 @@
     <string name="opt_slot_save">Save</string>
     <string name="opt_slot_load">Load</string>
     <string name="state_overwrite">Replace save state %1$d?</string>
+    <string name="away_touch">Touch this screen to continue.</string>
     <string name="state_saving">Saving state...</string>
     <string name="state_saved">State saved</string>
     <string name="state_loaded">%1$s: loaded</string>

@@ -226,6 +226,7 @@
     <string name="opt_slot_save">Salva</string>
     <string name="opt_slot_load">Carica</string>
     <string name="state_overwrite">Sostituire lo stato %1$d?</string>
+    <string name="away_touch">Tocca questo schermo per continuare.</string>
     <string name="state_saving">Salvataggio dello stato...</string>
     <string name="state_saved">Stato salvato</string>
     <string name="state_loaded">%1$s: caricato</string>

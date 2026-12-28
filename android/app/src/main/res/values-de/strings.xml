@@ -226,6 +226,7 @@
     <string name="opt_slot_save">Speichern</string>
     <string name="opt_slot_load">Laden</string>
     <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
+    <string name="away_touch">Zum Weiterspielen diesen Bildschirm berühren.</string>
     <string name="state_saving">Speicherstand wird angelegt...</string>
     <string name="state_saved">Speicherstand angelegt</string>
     <string name="state_loaded">%1$s: geladen</string>

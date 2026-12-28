@@ -81,6 +81,7 @@ namespace {
           "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n"
 #ifdef HEADLESS_DRAWS
           "  as well as <folder>/<field>.png, as it was drawn; with --record <file>.<number>.png for each picture\n"
+          "  --pause-saves              pauses in the middle of each save of the game: it has to be finished, and then nothing moves\n"
           "  --slots <folder> <n> <m>   as the app does it: saves in slot 1 at field n, while the game is paused, and loads it at\n"
           "                             field m; n 0: the game waits at its start and goes on from the newest state\n"
           "  --size <w> <h>             of the pictures, default 608 480\n"
@@ -324,6 +325,26 @@ void go_on() {
     if (states::last_result().result != states::Result::Loaded) states::hold_start(false);
 }
 
+bool g_pause_saves = false;
+std::atomic<uint32_t> g_fields{0};
+
+void pause_saves(uint32_t fields) {
+    static std::atomic<bool> going{false};
+    g_fields = fields;
+    if (!g_pause_saves || !live::saving() || going.exchange(true)) return;
+    live::pause(true);
+    std::thread([fields] {
+        for (int i = 0; i < 20000 && live::saving(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const uint32_t then = g_fields;
+        std::this_thread::sleep_for(std::chrono::milliseconds(700));
+        printf("paused in the save at field %u: %s after %u fields, then %s\n", fields, live::saving() ? "NOT FINISHED" : "finished", then - fields, g_fields == then ? "it stands still" : "IT GOES ON");
+        live::pause(false);
+        for (int i = 0; i < 20000 && live::saving(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        going = false;
+    }).detach();
+}
+
 void use_slots(uint32_t fields) {
     if (fields == g_slots.save) {
         live::pause(true);
@@ -342,6 +363,7 @@ void use_slots(uint32_t fields) {
 void retrace(uint32_t fields) {
 #ifdef HEADLESS_DRAWS
     use_slots(fields);
+    pause_saves(fields);
 #endif
     set_options(fields);
     for (Watched& w : g_watched) {
@@ -490,6 +512,7 @@ int run(int argc, char** argv) {
 #ifdef HEADLESS_DRAWS
         else if (option == "--size") g_live.options.width = whole<int>(next()), g_live.options.height = whole<int>(next());
         else if (option == "--slots") g_slots.folder = next(), g_slots.save = whole<uint32_t>(next()), g_slots.load = whole<uint32_t>(next());
+        else if (option == "--pause-saves") g_pause_saves = true;
         else if (option == "--paced") g_live.options.fields = -1;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;
         else if (option == "--delay") g_live.delay = whole<int>(next());
