@@ -211,6 +211,36 @@
     <string name="reset_settings_title">Alle instellingen herstellen?</string>
     <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing en graphics, en de app start opnieuw. Je opgeslagen spel en de gamebestanden blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="reset_settings_go">Herstellen</string>
+    <string name="opt_saves">Saves</string>
+    <string name="opt_group_saving">Opslaan</string>
+    <string name="opt_page_states">Save states</string>
+    <string name="opt_auto_state">Automatische save state</string>
+    <string name="opt_auto_state_hint">Maakt tijdens het spelen met tussenpozen een save state. De twee automatische slots wisselen elkaar af.</string>
+    <string name="opt_leave_state">Verdergaan waar ik was</string>
+    <string name="opt_leave_state_hint">Onthoudt waar je bent als je de app verlaat en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
+    <string name="opt_slot">Save state %1$d</string>
+    <string name="opt_auto_slot">Automatisch opslaan %1$d</string>
+    <string name="opt_last_slot">Laatste sessie</string>
+    <string name="opt_slot_incompatible">%1$s · van een andere app-versie, kan niet worden geladen</string>
+    <string name="opt_slot_save">Opslaan</string>
+    <string name="opt_slot_load">Laden</string>
+    <string name="state_overwrite">Save state %1$d vervangen?</string>
+    <string name="state_saving">Save state opslaan...</string>
+    <string name="state_saved">Save state opgeslagen</string>
+    <string name="state_loaded">%1$s: geladen</string>
+    <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere apps en probeer opnieuw.</string>
+    <string name="state_not_saved">%1$s: niet opgeslagen, het spel was bezig. Probeer het zo opnieuw.</string>
+    <string name="state_not_written">%1$s: niet opgeslagen. Is er genoeg vrije ruimte?</string>
+    <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
+    <string name="start_last_loading">Laatste sessie laden...</string>
+    <string name="start_last_unusable">Je laatste sessie kan niet worden geladen. Het spel start zoals altijd.</string>
+    <string name="quit_saving">Laatste sessie opslaan...</string>
+    <string-array name="auto_state_modes">
+        <item>@string/opt_off</item>
+        <item>Elke 2 min</item>
+        <item>Elke 5 min</item>
+        <item>Elke 10 min</item>
+    </string-array>
     <string name="opt_delete_save">Save verwijderen</string>
     <string name="opt_delete_save_hint">Verwijdert je spel-saves (je voortgang). Instellingen en spelbestanden blijven.</string>
     <string name="delete_save_title">Save verwijderen</string>

@@ -24,6 +24,7 @@
 #include "../prepare.h"
 #include "../redraw/buttons.h"
 #include "../runtime.h"
+#include "../states.h"
 #include "../setup_songs.h"
 #include "../system/mods.h"
 #include "../vk/vk_window.h"
@@ -306,6 +307,32 @@ JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
 JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
     if (g_started) gfx::save_caches();
 }
+// save states: states.h
+JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { states::save(slot); }
+JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { states::load(slot); }
+JNI_FN(jobjectArray, stateInfo)(JNIEnv* env, jclass, jint slot) {
+    const states::Slot s = states::slot(slot);
+    const std::string all[] = {s.used ? "1" : "", s.compatible ? "1" : "", std::to_string(s.created), s.place, s.picture};
+    jobjectArray out = env->NewObjectArray((jsize)std::size(all), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; i < std::size(all); i++) {
+        jstring t = env->NewStringUTF(all[i].c_str());
+        env->SetObjectArrayElement(out, (jsize)i, t);
+        env->DeleteLocalRef(t);
+    }
+    return out;
+}
+JNI_FN(jintArray, stateResult)(JNIEnv* env, jclass) {
+    const states::Last r = states::last_result();
+    const jint all[] = {(jint)r.number, r.slot, (jint)r.result};
+    jintArray out = env->NewIntArray(3);
+    env->SetIntArrayRegion(out, 0, 3, all);
+    return out;
+}
+JNI_FN(jboolean, statesWorking)(JNIEnv*, jclass) { return g_started && states::working(); }
+JNI_FN(void, holdStart)(JNIEnv*, jclass, jboolean on) { states::hold_start(on); }
+JNI_FN(jboolean, waitsAtStart)(JNIEnv*, jclass) { return states::waits_at_start(); }
+JNI_FN(jint, newestState)(JNIEnv*, jclass) { return states::newest(); }
+JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leave(); }
 // the game writes a file now
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
 // ---- the player's settings; the running game takes them on at once
@@ -314,6 +341,8 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     const std::string n = jstr(env, name);
     if (n == "lines") live::set_lines(value);
     else if (n == "redrawn") live::set_redrawn(value != 0), preparing::want_pictures(value != 0);
+    else if (n == "auto_state") states::set_auto(value);
+    else if (n == "memory_left") states::set_memory_left(value);
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);

@@ -211,6 +211,36 @@
     <string name="reset_settings_title">すべての設定をリセットしますか？</string>
     <string name="reset_settings_text">操作とグラフィックを含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータとゲームファイルは残ります。セーブしていない進行状況は失われます。</string>
     <string name="reset_settings_go">リセット</string>
+    <string name="opt_saves">セーブ</string>
+    <string name="opt_group_saving">セーブ</string>
+    <string name="opt_page_states">途中セーブ</string>
+    <string name="opt_auto_state">自動途中セーブ</string>
+    <string name="opt_auto_state_hint">プレイ中、一定時間ごとに自動で途中セーブします。2つのオート枠を交互に使います。</string>
+    <string name="opt_leave_state">前回の続きから始める</string>
+    <string name="opt_leave_state_hint">アプリを離れるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
+    <string name="opt_slot">途中セーブ %1$d</string>
+    <string name="opt_auto_slot">オートセーブ %1$d</string>
+    <string name="opt_last_slot">前回の続き</string>
+    <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>
+    <string name="opt_slot_save">セーブ</string>
+    <string name="opt_slot_load">ロード</string>
+    <string name="state_overwrite">途中セーブ %1$dを上書きしますか？</string>
+    <string name="state_saving">途中セーブ中…</string>
+    <string name="state_saved">途中セーブしました</string>
+    <string name="state_loaded">%1$s：読み込みました</string>
+    <string name="state_no_memory">%1$s：メモリ不足で保存できませんでした。ほかのアプリを閉じてやり直してください。</string>
+    <string name="state_not_saved">%1$s：ゲームの処理中のため保存できませんでした。少し待ってやり直してください。</string>
+    <string name="state_not_written">%1$s：保存できませんでした。空き容量を確認してください。</string>
+    <string name="state_not_loaded">%1$s：読み込めませんでした</string>
+    <string name="start_last_loading">前回の続きを読み込み中…</string>
+    <string name="start_last_unusable">前回の続きを読み込めません。いつもどおり始めます。</string>
+    <string name="quit_saving">前回の続きを保存中…</string>
+    <string-array name="auto_state_modes">
+        <item>@string/opt_off</item>
+        <item>2分ごと</item>
+        <item>5分ごと</item>
+        <item>10分ごと</item>
+    </string-array>
     <string name="opt_delete_save">セーブデータを削除</string>
     <string name="opt_delete_save_hint">ゲームのセーブデータ（進行状況）を削除します。設定とゲームファイルは残ります。</string>
     <string name="delete_save_title">セーブデータを削除</string>

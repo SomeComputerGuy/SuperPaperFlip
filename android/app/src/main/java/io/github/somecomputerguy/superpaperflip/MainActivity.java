@@ -51,6 +51,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -156,6 +157,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (prefs.contains(name)) Native.setOption(name, prefs.getBoolean(name, false) ? 1 : 0);
         for (String name : new String[] {"cheat_pickup", "cheat_xp", "cheat_speed"})
             if (prefs.contains(name)) Native.setOption(name, prefs.getInt(name, 0));
+        Native.setOption("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         applySound();
     }
@@ -889,12 +891,150 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // who leaves the app comes back to the menu, not into the middle of a fight
     private void menuForReturn() { if (playing && openDialogs.isEmpty() && !isFinishing() && !isChangingConfigurations()) onMenu(); }
 
-    void quitApp() { finishAndRemoveTask(); }  // onDestroy() ends the game
+    /** onDestroy() ends the game; the last session is on the device by then. */
+    void quitApp() {
+        saveOnLeave();
+        whenWritten(this::finishAndRemoveTask);
+    }
+
+    // ---- save states
+
+    private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
+            R.string.state_not_written, R.string.state_not_loaded};
+    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, LAST_SESSION = 8;
+    private static final long RUNS_FINE_MS = 20000, WRITE_WAIT_MS = 60000;
+    private static boolean begun;  // the game, in this process
+    private boolean leaveSaved;
+
+    String stateLabel(int slot) {
+        return slot == LAST_SESSION ? getString(R.string.opt_last_slot) : slot > 5 ? getString(R.string.opt_auto_slot, slot - 5) : getString(R.string.opt_slot, slot);
+    }
+
+    private String stateText(int slot, int result) { return getString(STATE_RESULTS[result - 1], stateLabel(slot)); }
+
+    void saveState(int slot, Runnable then) {
+        final GameDialog saving = new GameDialog(this).title(stateLabel(slot)).message(R.string.state_saving).cancelable(false);
+        saving.show();
+        whenStateDone(700, 30000, () -> Native.saveState(slot), r -> {
+            if (isFinishing() || isDestroyed()) return;
+            final int result = r == null ? STATE_NOT_SAVED : r[2];
+            GameDialog done = new GameDialog(this).message(stateText(slot, result)).button(R.string.opt_ok, null);
+            if (result == STATE_SAVED) done.title(stateLabel(slot));
+            done.show();
+            saving.dismiss();
+            then.run();
+        });
+    }
+
+    void loadState(int slot) {
+        whenStateDone(0, 15000, () -> Native.loadState(slot), r -> { if (r != null) tell(stateText(r[1], r[2])); });
+    }
+
+    private void tell(String text) { Toast.makeText(getApplicationContext(), text, Toast.LENGTH_LONG).show(); }
+
+    /** `then` gets Native.stateResult(), or null when there is none after `atMost`. */
+    private void whenStateDone(long atLeast, long atMost, Runnable start, Consumer<int[]> then) {
+        final int before = Native.stateResult()[0];
+        final long begun = SystemClock.uptimeMillis();
+        start.run();
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                int[] r = Native.stateResult();
+                long passed = SystemClock.uptimeMillis() - begun;
+                if (r[0] == before ? passed < atMost : passed < atLeast) handler.postDelayed(this, 100);
+                else then.accept(r[0] != before ? r : null);
+            }
+        }, 100);
+    }
+
+    private boolean leaveState() { return prefs.getBoolean("leave_state", false); }
+
+    /** The game waits at its start for the state it goes on from. One that ended the app at once is not tried again. */
+    private void goOnWhereLeft() {
+        Native.holdStart(true);
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!Native.waitsAtStart()) {
+                    handler.postDelayed(this, 100);
+                    return;
+                }
+                final int slot = Native.newestState();
+                final String made = slot == 0 ? "" : Native.stateInfo(slot)[2];
+                if (slot == 0 || made.equals(prefs.getString("start_skip", ""))) {
+                    Native.holdStart(false);
+                } else if (made.equals(prefs.getString("start_trying", ""))) {
+                    prefs.edit().putString("start_skip", made).remove("start_trying").commit();
+                    tell(getString(R.string.start_last_unusable));
+                    Native.holdStart(false);
+                } else {
+                    prefs.edit().putString("start_trying", made).commit();
+                    tell(getString(R.string.start_last_loading));
+                    loadState(slot);
+                    handler.postDelayed(MainActivity.this::runsFine, RUNS_FINE_MS);
+                }
+            }
+        });
+    }
+
+    private void runsFine() { if (prefs.contains("start_trying")) prefs.edit().remove("start_trying").commit(); }
+
+    /** Android may end the app any time once it is left, without a word: this is the last chance for a state. */
+    private void saveOnLeave() {
+        if (!playing || !Native.gameShown()) return;
+        runsFine();
+        if (!leaveState()) return;
+        leaveSaved = true;
+        Native.saveOnLeave();
+        if (Native.statesWorking()) WorkService.keepForStates(this);
+    }
+
+    // the overview of all apps, from where this one can be swiped away, takes the focus first
+    private final Runnable leaveCheck = () -> {
+        if (leaveSaved || hasWindowFocus()) return;
+        for (Dialog d : openDialogs) if (d.isShowing() && d.getWindow() != null && d.getWindow().getDecorView().hasWindowFocus()) return;
+        saveOnLeave();
+    };
+
+    void focusMoved(boolean here) {
+        handler.removeCallbacks(leaveCheck);
+        if (here) leaveSaved = false;
+        else handler.postDelayed(leaveCheck, 200);
+    }
+
+    private void whenWritten(Runnable then) {
+        if (!Native.statesWorking()) {
+            then.run();
+            return;
+        }
+        new GameDialog(this).message(R.string.quit_saving).cancelable(false).show();
+        final long until = SystemClock.uptimeMillis() + WRITE_WAIT_MS;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (Native.statesWorking() && SystemClock.uptimeMillis() < until) handler.postDelayed(this, 100);
+                else then.run();
+            }
+        }, 100);
+    }
+
+    private final Runnable memoryCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (isDestroyed()) return;
+            if (resumed) {
+                android.app.ActivityManager.MemoryInfo m = CrashLogs.memory(MainActivity.this);
+                Native.setOption("memory_left", (int) Math.max(0, (m.availMem - m.threshold) >> 20));
+            }
+            handler.postDelayed(this, 2000);
+        }
+    };
 
     private void restart(File clear, boolean all) {
         holdGame(false);  // a save that is being written needs the game to go on
-        afterGameSave(() -> startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid())
-                .putExtra(RestartActivity.EXTRA_CLEAR, clear == null ? null : clear.getAbsolutePath()).putExtra(RestartActivity.EXTRA_ALL, all)));
+        afterGameSave(() -> whenWritten(() -> startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid())
+                .putExtra(RestartActivity.EXTRA_CLEAR, clear == null ? null : clear.getAbsolutePath()).putExtra(RestartActivity.EXTRA_ALL, all))));
     }
 
     private void askRestart(int title, int text, int go, Runnable first, File clear, boolean all) {
@@ -995,7 +1135,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
         markFront();
         pauseGame();
+        final boolean first = !begun;
+        begun = true;
+        if (first && leaveState()) goOnWhereLeft();
         Native.start();
+        handler.post(memoryCheck);
     }
 
     private void atFirstPicture() {
@@ -1078,6 +1222,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onResume() {
         super.onResume();
         resumed = true;
+        leaveSaved = false;
         hideSystemBars();
         keepScreenOn();
         markFront();
@@ -1096,6 +1241,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         if (!isChangingConfigurations()) SetupMusic.stop(this, false);
         if (playing) {
+            if (!leaveSaved) saveOnLeave();
             motion.stop();
             pads.release();
             touch.release();
@@ -1131,6 +1277,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        focusMoved(hasFocus);
         if (!hasFocus) return;
         hideSystemBars();
         if (notificationsPending) askNotifications();

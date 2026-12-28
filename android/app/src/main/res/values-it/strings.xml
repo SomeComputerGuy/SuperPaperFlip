@@ -211,6 +211,36 @@
     <string name="reset_settings_title">Ripristinare tutte le impostazioni?</string>
     <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi e grafica, e l\'app si riavvia. Salvataggi e file del gioco restano. I progressi non salvati vanno persi.</string>
     <string name="reset_settings_go">Ripristina</string>
+    <string name="opt_saves">Salvataggi</string>
+    <string name="opt_group_saving">Salvataggio</string>
+    <string name="opt_page_states">Stati</string>
+    <string name="opt_auto_state">Stato di salvataggio automatico</string>
+    <string name="opt_auto_state_hint">Crea uno stato di salvataggio a intervalli mentre giochi. I due slot automatici si alternano.</string>
+    <string name="opt_leave_state">Riprendi da dove ho lasciato</string>
+    <string name="opt_leave_state_hint">Memorizza dove sei quando esci dall\'app e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
+    <string name="opt_slot">Stato %1$d</string>
+    <string name="opt_auto_slot">Salvataggio auto %1$d</string>
+    <string name="opt_last_slot">Ultima sessione</string>
+    <string name="opt_slot_incompatible">%1$s · da un\'altra versione dell\'app, non si può caricare</string>
+    <string name="opt_slot_save">Salva</string>
+    <string name="opt_slot_load">Carica</string>
+    <string name="state_overwrite">Sostituire lo stato %1$d?</string>
+    <string name="state_saving">Salvataggio dello stato...</string>
+    <string name="state_saved">Stato salvato</string>
+    <string name="state_loaded">%1$s: caricato</string>
+    <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altre app e riprova.</string>
+    <string name="state_not_saved">%1$s: non salvato, il gioco era occupato. Riprova tra un attimo.</string>
+    <string name="state_not_written">%1$s: non salvato. C\'è abbastanza spazio libero?</string>
+    <string name="state_not_loaded">%1$s: impossibile caricare</string>
+    <string name="start_last_loading">Caricamento dell\'ultima sessione...</string>
+    <string name="start_last_unusable">Impossibile caricare l\'ultima sessione. Il gioco parte come al solito.</string>
+    <string name="quit_saving">Salvataggio dell\'ultima sessione...</string>
+    <string-array name="auto_state_modes">
+        <item>@string/opt_off</item>
+        <item>Ogni 2 min</item>
+        <item>Ogni 5 min</item>
+        <item>Ogni 10 min</item>
+    </string-array>
     <string name="opt_delete_save">Elimina salvataggio</string>
     <string name="opt_delete_save_hint">Elimina i tuoi salvataggi del gioco (i tuoi progressi). Impostazioni e file del gioco restano.</string>
     <string name="delete_save_title">Elimina salvataggio</string>

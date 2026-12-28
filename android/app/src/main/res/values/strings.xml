@@ -214,6 +214,36 @@
     <string name="reset_settings_title">Reset all settings?</string>
     <string name="reset_settings_text">Every setting goes back to its default, including controls and graphics, and the app restarts. Your saves and game files stay. Unsaved progress is lost.</string>
     <string name="reset_settings_go">Reset</string>
+    <string name="opt_saves">Saves</string>
+    <string name="opt_group_saving">Saving</string>
+    <string name="opt_page_states">Save states</string>
+    <string name="opt_auto_state">Auto save state</string>
+    <string name="opt_auto_state_hint">Makes a save state at intervals while you play. The two auto save slots take turns.</string>
+    <string name="opt_leave_state">Continue where I left off</string>
+    <string name="opt_leave_state_hint">Saves your place when you leave the app and starts there next time. If the game itself saved later, it starts as usual.</string>
+    <string name="opt_slot">Save state %1$d</string>
+    <string name="opt_auto_slot">Auto save %1$d</string>
+    <string name="opt_last_slot">Last session</string>
+    <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>
+    <string name="opt_slot_save">Save</string>
+    <string name="opt_slot_load">Load</string>
+    <string name="state_overwrite">Replace save state %1$d?</string>
+    <string name="state_saving">Saving state...</string>
+    <string name="state_saved">State saved</string>
+    <string name="state_loaded">%1$s: loaded</string>
+    <string name="state_no_memory">%1$s: not saved, too little free memory. Close other apps and try again.</string>
+    <string name="state_not_saved">%1$s: not saved, the game was busy. Try again in a moment.</string>
+    <string name="state_not_written">%1$s: not saved. Is there enough free space?</string>
+    <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
+    <string name="start_last_loading">Loading the last session...</string>
+    <string name="start_last_unusable">Your last session can\'t be loaded. The game starts as usual.</string>
+    <string name="quit_saving">Saving the last session...</string>
+    <string-array name="auto_state_modes">
+        <item>@string/opt_off</item>
+        <item>Every 2 min</item>
+        <item>Every 5 min</item>
+        <item>Every 10 min</item>
+    </string-array>
     <string name="opt_delete_save">Delete save</string>
     <string name="opt_delete_save_hint">Deletes your game saves (your progress). Settings and game files stay.</string>
     <string name="delete_save_title">Delete save</string>

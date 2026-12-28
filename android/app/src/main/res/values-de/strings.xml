@@ -211,6 +211,36 @@
     <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
     <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung und Grafik, und die App startet neu. Spielstände und Spieldateien bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="reset_settings_go">Zurücksetzen</string>
+    <string name="opt_saves">Speichern</string>
+    <string name="opt_group_saving">Speichern</string>
+    <string name="opt_page_states">Speicherstände</string>
+    <string name="opt_auto_state">Automatischer Speicherstand</string>
+    <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>
+    <string name="opt_leave_state">Da weitermachen, wo ich war</string>
+    <string name="opt_leave_state_hint">Merkt sich beim Verlassen der App, wo du bist, und startet beim nächsten Mal dort. Hat das Spiel danach noch gespeichert, startet es wie gewohnt.</string>
+    <string name="opt_slot">Speicherstand %1$d</string>
+    <string name="opt_auto_slot">Autospeicher %1$d</string>
+    <string name="opt_last_slot">Letzte Sitzung</string>
+    <string name="opt_slot_incompatible">%1$s · aus einer anderen App-Version, kann nicht geladen werden</string>
+    <string name="opt_slot_save">Speichern</string>
+    <string name="opt_slot_load">Laden</string>
+    <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
+    <string name="state_saving">Speicherstand wird angelegt...</string>
+    <string name="state_saved">Speicherstand angelegt</string>
+    <string name="state_loaded">%1$s: geladen</string>
+    <string name="state_no_memory">%1$s: nicht gespeichert, zu wenig freier Arbeitsspeicher. Schließe andere Apps und versuch es noch einmal.</string>
+    <string name="state_not_saved">%1$s: nicht gespeichert, das Spiel war beschäftigt. Versuch es gleich noch einmal.</string>
+    <string name="state_not_written">%1$s: nicht gespeichert. Ist genug Speicherplatz frei?</string>
+    <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
+    <string name="start_last_loading">Letzte Sitzung wird geladen...</string>
+    <string name="start_last_unusable">Deine letzte Sitzung lässt sich nicht laden. Das Spiel startet wie gewohnt.</string>
+    <string name="quit_saving">Letzte Sitzung wird gespeichert...</string>
+    <string-array name="auto_state_modes">
+        <item>@string/opt_off</item>
+        <item>Alle 2 Min.</item>
+        <item>Alle 5 Min.</item>
+        <item>Alle 10 Min.</item>
+    </string-array>
     <string name="opt_delete_save">Spielstand löschen</string>
     <string name="opt_delete_save_hint">Löscht deine Spielstände (deinen Fortschritt). Einstellungen und Spieldateien bleiben.</string>
     <string name="delete_save_title">Spielstand löschen</string>

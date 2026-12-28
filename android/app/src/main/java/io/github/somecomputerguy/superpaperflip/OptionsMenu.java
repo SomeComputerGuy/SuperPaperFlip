@@ -16,6 +16,7 @@ import android.graphics.drawable.Drawable;
 import android.hardware.input.InputManager;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.format.DateFormat;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -39,15 +40,21 @@ import android.widget.ScrollView;
 import android.widget.Space;
 import android.widget.TextView;
 
+import java.io.File;
 import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.IntConsumer;
 
 /** The options in the game: tabs above, a card with rows, below it "Quit" and "Back"; behind them the game's own cast (PageScene). */
@@ -66,7 +73,7 @@ final class OptionsMenu extends Dialog {
         }
     }
 
-    private final Tab[] tabs = {new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game), new Tab(R.string.opt_mods, this::mods)};
+    private final Tab[] tabs = {new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game), new Tab(R.string.opt_saves, this::saves), new Tab(R.string.opt_mods, this::mods)};
 
     private static final Random SIDES = new Random();
     private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
@@ -675,7 +682,7 @@ final class OptionsMenu extends Dialog {
         boolean[] can = new boolean[n], delete = new boolean[n];
         for (int i = 0; i < n; i++) {
             View v = rows.getChildAt(i);
-            can[i] = v.getTag() != TITLE && v.isEnabled() && v.isFocusable();
+            can[i] = v.getTag() != TITLE && v.isEnabled() && v.hasFocusable();
             delete[i] = v.getTag() == DELETE;
         }
         return new boolean[][] {can, delete};
@@ -906,8 +913,123 @@ final class OptionsMenu extends Dialog {
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
         group(R.string.opt_group_trouble);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
+    }
+
+    // ---- saves
+
+    private static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
+    private static final int OWN_SLOTS = 5, ALL_SLOTS = 8;  // runtime/src/states.h
+    private static final long PICTURE_LATER_MS = 1500;
+
+    private void saves() {
+        group(R.string.opt_group_saving);
+        pageRow(R.string.opt_page_states, 0, this::statesPage);
+        int minutes = a.prefs.getInt("auto_state", 0), cur = 0;
+        for (int i = 0; i < AUTO_STATE_MINUTES.length; i++) if (AUTO_STATE_MINUTES[i] == minutes) cur = i;
+        choice(R.string.opt_auto_state, R.string.opt_auto_state_hint, a.getResources().getStringArray(R.array.auto_state_modes), cur, i -> {
+            a.prefs.edit().putInt("auto_state", AUTO_STATE_MINUTES[i]).apply();
+            Native.setOption("auto_state", AUTO_STATE_MINUTES[i]);
+        });
+        toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, a.prefs.getBoolean("leave_state", false), on -> a.prefs.edit().putBoolean("leave_state", on).apply());
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
+    }
+
+    private void statesPage() {
+        pageTitle(R.string.opt_page_states);
+        for (int slot = 1; slot <= ALL_SLOTS; slot++) {
+            String[] info = Native.stateInfo(slot);
+            if (slot <= OWN_SLOTS || !info[0].isEmpty()) stateRow(slot, info);
+        }
+    }
+
+    private void stateRow(int slot, String[] info) {
+        final boolean used = !info[0].isEmpty(), loads = !info[1].isEmpty();
+        String about = a.getString(R.string.opt_slot_empty);
+        if (loads) about = info[3].isEmpty() ? date(Long.parseLong(info[2])) : date(Long.parseLong(info[2])) + " · " + info[3];
+        else if (used) about = a.getString(R.string.opt_slot_incompatible, date(new File(info[4]).lastModified() / 1000));
+        LinearLayout r = rowText(a.stateLabel(slot), about);
+        r.setFocusable(false);
+        r.setBackground(null);
+        ImageView picture = new ImageView(getContext());
+        picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        picture.setBackground(GameUi.slot(getContext(), 0x33000000, 0));
+        picture.setClipToOutline(true);
+        if (used) showPicture(new File(info[4]), picture);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(px(112), px(63));
+        plp.rightMargin = px(16);
+        r.addView(picture, 0, plp);
+        String save = a.getString(R.string.opt_slot_save), load = a.getString(R.string.opt_slot_load);
+        TextView[] buttons = {rowButton(save, slot <= OWN_SLOTS, () -> {
+            if (!used) saveTo(slot);
+            else new GameDialog(getContext()).title(a.stateLabel(slot)).message(a.getString(R.string.state_overwrite, slot)).button(R.string.opt_cancel, null).button(save, () -> saveTo(slot)).show();
+        }), rowButton(load, loads, () -> {
+            a.loadState(slot);
+            closeToGame();
+        })};
+        if (slot > OWN_SLOTS) buttons[0].setVisibility(View.INVISIBLE);
+        for (TextView b : buttons) {
+            values.put(b, new String[] {save, load});
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, valueH());
+            lp.leftMargin = px(10);
+            r.addView(b, lp);
+        }
+    }
+
+    /** One of several buttons in a row: it is selected and pressed itself, not the row. */
+    private TextView rowButton(String text, boolean enabled, Runnable run) {
+        TextView b = GameUi.artButton(getContext(), text, v -> {
+            sound(MenuSounds.DECIDE);
+            run.run();
+        }, false);
+        GameUi.grows(b);
+        look(b);
+        b.setDuplicateParentStateEnabled(false);
+        b.setClickable(enabled);
+        b.setFocusable(enabled);
+        b.setEnabled(enabled);
+        if (!enabled) b.setAlpha(0.4f);
+        return b;
+    }
+
+    private void saveTo(int slot) {
+        a.saveState(slot, () -> {
+            if (!isShowing()) return;
+            fill();
+            rows.postDelayed(() -> { if (isShowing()) fill(); }, PICTURE_LATER_MS);  // its picture is written after it
+        });
+    }
+
+    private String date(long seconds) {
+        Locale here = a.getResources().getConfiguration().getLocales().get(0);
+        return new SimpleDateFormat(DateFormat.getBestDateTimePattern(here, "MMMdHHmmss"), here).format(new Date(seconds * 1000));
+    }
+
+    private static final Map<String, Bitmap> pictures = new HashMap<>();  // by file and time; the user interface's thread only
+    private static final ExecutorService pictureReader = Executors.newSingleThreadExecutor();
+
+    private void showPicture(File f, ImageView in) {
+        final String key = f.getPath() + "@" + f.lastModified();
+        if (pictures.containsKey(key)) {
+            in.setImageBitmap(pictures.get(key));
+            return;
+        }
+        final int wide = px(112);
+        pictureReader.execute(() -> {
+            Bitmap b = null;
+            try {
+                b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), (d, info, source) -> d.setTargetSampleSize(Math.max(1, info.getSize().getWidth() / wide)));
+            } catch (IOException e) {
+                Log.w("superpaperflip", "no picture of a state", e);
+            }
+            final Bitmap shown = b;
+            rows.post(() -> {
+                if (shown == null) return;
+                pictures.keySet().removeIf(k -> k.startsWith(f.getPath() + "@"));
+                pictures.put(key, shown);
+                in.setImageBitmap(shown);
+            });
+        });
     }
 
     // ---- rows

@@ -211,6 +211,36 @@
     <string name="reset_settings_title">Сбросить все настройки?</string>
     <string name="reset_settings_text">Все настройки, включая управление и графику, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения и файлы игры останутся. Несохранённый прогресс теряется.</string>
     <string name="reset_settings_go">Сбросить</string>
+    <string name="opt_saves">Сохранения</string>
+    <string name="opt_group_saving">Сохранение</string>
+    <string name="opt_page_states">Слоты сохранений</string>
+    <string name="opt_auto_state">Автосохранение в слот</string>
+    <string name="opt_auto_state_hint">Сохраняет состояние игры в слот через промежутки времени. Два автослота используются по очереди.</string>
+    <string name="opt_leave_state">Продолжать с того же места</string>
+    <string name="opt_leave_state_hint">Запоминает место, когда вы выходите из приложения, и начинает с него в следующий раз. Если игра сохранилась позже, она запустится как обычно.</string>
+    <string name="opt_slot">Слот %1$d</string>
+    <string name="opt_auto_slot">Автосохранение %1$d</string>
+    <string name="opt_last_slot">Последний сеанс</string>
+    <string name="opt_slot_incompatible">%1$s · из другой версии приложения, загрузить нельзя</string>
+    <string name="opt_slot_save">Сохранить</string>
+    <string name="opt_slot_load">Загрузить</string>
+    <string name="state_overwrite">Заменить слот %1$d?</string>
+    <string name="state_saving">Сохранение состояния...</string>
+    <string name="state_saved">Состояние сохранено</string>
+    <string name="state_loaded">%1$s: загружено</string>
+    <string name="state_no_memory">%1$s: не сохранено, мало свободной памяти. Закройте другие приложения и повторите.</string>
+    <string name="state_not_saved">%1$s: не сохранено, игра была занята. Повторите чуть позже.</string>
+    <string name="state_not_written">%1$s: не сохранено. Достаточно ли свободного места?</string>
+    <string name="state_not_loaded">%1$s: не удалось загрузить</string>
+    <string name="start_last_loading">Загрузка последнего сеанса...</string>
+    <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
+    <string name="quit_saving">Сохранение последнего сеанса...</string>
+    <string-array name="auto_state_modes">
+        <item>@string/opt_off</item>
+        <item>Каждые 2 мин</item>
+        <item>Каждые 5 мин</item>
+        <item>Каждые 10 мин</item>
+    </string-array>
     <string name="opt_delete_save">Удалить сохранение</string>
     <string name="opt_delete_save_hint">Удаляет сохранения игры (ваш прогресс). Настройки и файлы игры остаются.</string>
     <string name="delete_save_title">Удалить сохранение</string>

@@ -124,6 +124,16 @@ public final class WorkService extends Service {
         }
     }
 
+    /** The app is left while a save state is still being written. */
+    static void keepForStates(Context c) {
+        forStates = true;
+        Work.show(c.getApplicationContext(), WorkService.class);
+    }
+
+    private static boolean forStates;
+
+    private static boolean opens() { return Work.running() == Work.OPEN || PrepareService.Job.begins(); }
+
     /** Both services have the same notification: it stays until the last one leaves the foreground. */
     static void show(Service s, Notification n) {
         NotificationManager nm = s.getSystemService(NotificationManager.class);
@@ -135,9 +145,12 @@ public final class WorkService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         started = startId;
-        show(this, opening(this));
-        if (!bound) bound = bindService(new Intent(this, PrepareService.class), prepare, BIND_AUTO_CREATE);
-        Work.show(this, PrepareService.class);
+        if (forStates && !opens()) show(this, notification(this, R.string.quit_saving, "", 0));
+        else {
+            show(this, opening(this));
+            if (!bound) bound = bindService(new Intent(this, PrepareService.class), prepare, BIND_AUTO_CREATE);
+            Work.show(this, PrepareService.class);
+        }
         handler.removeCallbacks(update);
         handler.postDelayed(update, 1000);
         return START_NOT_STICKY;
@@ -163,7 +176,8 @@ public final class WorkService extends Service {
     }
 
     private void update() {
-        if (Work.running() != Work.OPEN && !PrepareService.Job.begins()) {
+        forStates = forStates && Native.statesWorking();
+        if (!opens() && !forStates) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf(started);
             MainActivity a = MainActivity.instance;

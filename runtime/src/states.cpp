@@ -22,7 +22,6 @@
 #include "system/state.h"
 #include "system/threads.h"
 #include "system/state_file.h"
-#include "vk/vk.h"
 #include "vk/vk_window.h"
 
 namespace states {
@@ -31,7 +30,7 @@ namespace {
 using Clock = std::chrono::steady_clock;
 constexpr int kTries = 30;               // to save, one at each retrace: the game may be in the middle of a picture
 constexpr double kAgain = 15;            // seconds of play after an automatic state that could not be taken
-constexpr int kMemoryLeft = 96;          // MB above the device's low-memory line
+constexpr int kMemoryLeft = 96;          // MB
 constexpr auto kLeave = std::chrono::seconds(1);
 
 std::string g_folder;
@@ -50,7 +49,7 @@ uint64_t g_order = 0;
 Last g_last;
 
 std::atomic<bool> g_writing{false};
-std::atomic<int> g_minutes{0};
+std::atomic<int> g_minutes{0}, g_memory_left{-1};
 double g_played = 0, g_due = 0;  // the game's thread: seconds of play since the last automatic state, and when the next one is due
 
 double ms_since(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
@@ -109,7 +108,7 @@ void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
 
 void take(Cpu* c, uint32_t function, int slot, bool quiet) {
     const auto began = Clock::now();
-    const int left = gfx::memory_headroom();
+    const int left = g_memory_left;
     std::vector<uint8_t> state;
     std::string why;
     const bool room = left < 0 || left >= kMemoryLeft;
@@ -221,6 +220,7 @@ Last last_result() {
     return g_last;
 }
 
+void set_memory_left(int mb) { g_memory_left = mb; }
 void set_auto(int minutes) { g_minutes = std::max(minutes, 0); }
 
 bool working() {

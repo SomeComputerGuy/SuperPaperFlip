@@ -34,6 +34,7 @@ struct Last {
     unsigned number = 0;  // counts the results
 };
 Last last_result();
+void set_memory_left(int mb);  // above the device's low-memory line; -1: not known
 void set_auto(int minutes);  // of play between two automatic states, 0: none
 bool working();              // something is still being written: the app should not end yet
 
