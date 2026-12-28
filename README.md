@@ -22,7 +22,7 @@ This repository contains no game code and no game assets: no executables, no rec
 
 SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc or console. We do not condone piracy and will not help anyone obtain the game.
 
-All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy; for a few of them, such as the emblems on Mario's and Luigi's hats, `runtime/src/redraw` holds the shapes as coordinates.
+All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy; for about 2,000 of the simpler ones, such as frames, buttons, lettering and the emblems on Mario's and Luigi's hats, `runtime/src/redraw` holds the shapes as coordinates and colors.
 
 ## Installation
 

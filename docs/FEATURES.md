@@ -10,7 +10,7 @@
 | --- | --- |
 | Android TV | Now |
 | Linux, on x86-64 and ARM | Now |
-| Android phones and handhelds | Now, not tried yet |
+| Android phones and handhelds | Now, tried on the AYN Thor |
 | Windows, on x86-64 and ARM | Now, not tried yet |
 | Mac, on Apple silicon and Intel | Now, not tried yet |
 
@@ -40,7 +40,7 @@
 | Feature | State |
 | --- | --- |
 | Higher resolution than on the Wii | Now |
-| Turnip driver for Adreno, or the system's | Now, not tried yet |
+| Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | Choose the resolution, up to 4K | Now, on Android, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
 | HD texture packs | Planned |
 | Your own Adreno driver package | Now, not tried yet |
