@@ -412,7 +412,8 @@ final class OptionsMenu extends Dialog {
                 if (!again) closeToGame();
                 return true;
             // (Android would make other keys of X and Y)
-            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y:
+            case KeyEvent.KEYCODE_BUTTON_MODE: return true;
+            case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y:
                 if (!again && a.pads().opensOptions(e)) closeToGame();
                 return true;
             default:
@@ -424,9 +425,7 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public boolean onKeyUp(int code, KeyEvent e) {
-        if (code != KeyEvent.KEYCODE_BUTTON_MODE) return super.onKeyUp(code, e);
-        closeToGame();
-        return true;
+        return code == KeyEvent.KEYCODE_BUTTON_MODE || super.onKeyUp(code, e);  // Home / Guide only opens the settings, to pause the game
     }
 
     @Override
