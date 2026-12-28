@@ -137,6 +137,7 @@ private:
     bool can_be_seen(const gx::View& view) const;
     bool has_six_bits(const gx::Pipeline& p) const;  // each colour of the picture
     VkRect2D scaled(const Rect& r) const;
+    VkExtent2D memory_size() const;  // of color_ and depth_
     void make_color();
     VkSampler sampler(uint32_t mode);
 
@@ -145,8 +146,10 @@ private:
     struct Framebuffer {
         VkImage color;
         VkFramebuffer framebuffer;
+        VkExtent2D size;
     };
-    std::vector<Framebuffer> framebuffers_;  // of the one or two images that color_ is in turn (show)
+    VkFramebuffer framebuffer(VkExtent2D size);  // for color_ and depth_ from their upper left corner on
+    std::vector<Framebuffer> framebuffers_;  // of the one or two images that color_ is in turn (show): the first one of each is as large as it
     Rect changed_{};                         // what may have changed in them since they were made
     VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE;
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept

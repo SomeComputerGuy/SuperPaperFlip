@@ -796,6 +796,12 @@ VkRect2D GxRenderer::scaled(const Rect& r) const {
     return {{x0, y0}, {uint32_t(std::max(at(r.x1, options_.scale_x) - x0, 0)), uint32_t(std::max(at(r.y1, options_.scale_y) - y0, 0))}};
 }
 
+// Even: the chip of the Raspberry Pi 4 does not leave out hidden pixels where the depth is read into tiles from a picture with an odd side.
+VkExtent2D GxRenderer::memory_size() const {
+    const VkExtent2D size = scaled({0, 0, kWidth, kHeight}).extent;
+    return {size.width + size.width % 2, size.height + size.height % 2};
+}
+
 void GxRenderer::resize(const Options& o) {
     const bool same = color_.image && o.scale_x == options_.scale_x && o.scale_y == options_.scale_y;
     options_ = o;
@@ -808,8 +814,8 @@ void GxRenderer::resize(const Options& o) {
         if (i->image) retire_image(*i);
         *i = {};
     }
-    const VkRect2D size = scaled({0, 0, kWidth, kHeight});
-    make_image(depth_, depth_picture().format, size.extent.width, size.extent.height, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+    const VkExtent2D size = memory_size();
+    make_image(depth_, depth_picture().format, size.width, size.height, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
     make_color();
     // what was there is lost; the game's display copies clear it anyway
     clear_ = {};
@@ -820,14 +826,25 @@ void GxRenderer::resize(const Options& o) {
 
 // a black picture memory for depth_
 void GxRenderer::make_color() {
-    const VkRect2D size = scaled({0, 0, kWidth, kHeight});
-    make_image(color_, kColor, size.extent.width, size.extent.height, 1,
+    const VkExtent2D size = memory_size();
+    make_image(color_, kColor, size.width, size.height, 1,
                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
-    framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.extent.width, size.extent.height)});
+    framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.width, size.height), size});
     prepare(color_, Use::COPY_DST);
     const VkClearColorValue black{{0, 0, 0, 1}};
     const VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdClearColorImage(command_buffer(), color_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
+}
+
+VkFramebuffer GxRenderer::framebuffer(VkExtent2D size) {
+    const auto whole = std::ranges::find(framebuffers_, color_.image, &Framebuffer::color);
+    const auto part = std::find_if(whole + 1, framebuffers_.end(), [&](const Framebuffer& f) { return f.color == color_.image; });
+    for (const auto f : {whole, part})
+        if (f != framebuffers_.end() && f->size.width == size.width && f->size.height == size.height) return f->framebuffer;
+    const Framebuffer made{color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.width, size.height), size};
+    if (part == framebuffers_.end()) framebuffers_.push_back(made);
+    else retire_framebuffer(part->framebuffer), *part = made;
+    return made.framebuffer;
 }
 
 void GxRenderer::show() {
@@ -873,9 +890,11 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     const bool color = clear_.color && clear_.alpha, half = clear_.color != clear_.alpha, free = clear_.rect.contains(touched) && !clear_.rect.empty() && (color || clear_.depth);
     VkRenderPassBeginInfo i{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     const Rect area = free ? clear_.rect : Rect{0, 0, kWidth, kHeight};
+    i.renderArea = free ? scaled(area) : VkRect2D{{0, 0}, memory_size()};
     i.renderPass = passes_[free && color][free && clear_.depth][!(next.depth && next.rect.contains(area))];
-    i.framebuffer = std::ranges::find(framebuffers_, color_.image, &Framebuffer::color)->framebuffer;
-    i.renderArea = scaled(area);
+    // Chips that draw in tiles read every tile first when the area ends inside of one, but not where the framebuffer ends, too.
+    const bool corner = !i.renderArea.offset.x && !i.renderArea.offset.y;
+    i.framebuffer = framebuffer(corner ? i.renderArea.extent : memory_size());
     VkClearValue values[2];
     values[0].color = clear_.value;
     values[1].depthStencil = {clear_.depth_value, 0};
