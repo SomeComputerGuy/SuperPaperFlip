@@ -443,6 +443,15 @@ void shapes() {
             check(at(4, 4) == 0xFFFFFFFF && at(222, 100) == 0xFF000000 && at(100, 222) == 0xFF000000 && !(at(222, 1) >> 24), "it is painted");
             check((at(100, 20) >> 8 & 255) < 120 && (at(100, 200) >> 8 & 255) > 220, "with its run of colours");
         }
+        // a white box at the right edge: what is empty at the left one is next to it where the picture repeats
+        const std::vector<uint32_t> box = paint(16, 16, "P 0 4 12 4 16 4 16 12 12 12 f ffffffff ");
+        check(box[size_t(32) * 64 + 63] == 0xFFFFFFFF && box[size_t(32) * 64] == 0x00FFFFFF, "an empty edge has the colour of the other side");
+        std::vector<uint8_t> packed;
+        pack(box, 64, 64, Packing::BC7, packed);
+        const std::vector<uint32_t> bc7 = unpack(packed.data(), 64, 64, Packing::BC7);
+        packed.clear();
+        pack(box, 64, 64, Packing::ASTC, packed);
+        check(bc7[size_t(32) * 64 + 63] == 0xFFFFFFFF && bc7[size_t(32) * 64] >> 24 == 0 && unpack(packed.data(), 64, 64, Packing::ASTC)[size_t(32) * 64 + 63] == 0xFFFFFFFF, "packed blocks are read back");
     }
     {
         // an icon from a larger picture, here a green disc: with a rim of its own colour

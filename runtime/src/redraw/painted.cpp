@@ -276,8 +276,9 @@ std::vector<uint32_t> paint(const Painting& p) {
         std::vector<int> now;
         std::erase_if(empty, [&](int i) {
             const int x = i % w, y = i / w;
-            for (const auto& [u, v] : {std::pair{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}})
-                if (u >= 0 && v >= 0 && u < w && v < h && known[size_t(v) * w + u]) {
+            // the other side is next to an edge where the picture repeats; maps let some repeat whose file says they do not
+            for (const auto& [u, v] : {std::pair{(x + w - 1) % w, y}, {(x + 1) % w, y}, {x, (y + h - 1) % h}, {x, (y + 1) % h}})
+                if (known[size_t(v) * w + u]) {
                     out[size_t(i)] = out[size_t(v) * w + u] & 0xFFFFFF;
                     now.push_back(i);
                     return true;
