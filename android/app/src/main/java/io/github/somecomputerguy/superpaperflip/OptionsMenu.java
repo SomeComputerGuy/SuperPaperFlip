@@ -419,7 +419,9 @@ final class OptionsMenu extends Dialog {
                 if (!again) closeToGame();
                 return true;
             // (Android would make other keys of X and Y)
-            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: return true;
+            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y:
+                if (!again && a.pads().opensOptions(e)) closeToGame();
+                return true;
             default:
                 if (!a.pads().opensOptions(e)) return super.onKeyDown(code, e);
                 if (!again) closeToGame();

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cinttypes>
+#include <charconv>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -16,7 +17,6 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -90,6 +90,14 @@ namespace {
           ,
           stderr);
     exit(2);
+}
+
+// a number and nothing else
+template <class T> T whole(const std::string& text) {
+    T n = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), n);
+    if (error != std::errc() || end != text.data() + text.size()) usage();
+    return n;
 }
 
 wii::Bytes read_file(const std::string& path) {
@@ -441,18 +449,17 @@ int run(int argc, char** argv) {
         if (option == "--code") code = next();
         else if (option == "--interpret") interpret = true;
         else if (option == "--changed") changed = true;
-        else if (option == "--fields") g_last_field = (uint32_t)atoi(next());
-        else if (option == "--rate") start.pictures = (uint32_t)atoi(next());
+        else if (option == "--fields") g_last_field = whole<uint32_t>(next());
+        else if (option == "--rate") start.pictures = whole<uint32_t>(next());
         else if (option == "--log") { if (!(g_log = fopen(next(), "w"))) usage(); }
         else if (option == "--watch") watched.push_back({next(), 0, 0, false, 0, ""});
         else if (option == "--text") watched.push_back({next(), 0, 0, true, 0, ""});
-        else if (option == "--place") watched.push_back({next(), 0, 0, false, (uint32_t)std::max(1, atoi(next())), ""});
+        else if (option == "--place") watched.push_back({next(), 0, 0, false, std::max(1u, whole<uint32_t>(next())), ""});
         else if (option == "--option") {
             const std::string given = next();
-            static const std::regex form("(\\w+)=(-?\\d{1,9})(@\\d{1,9})?");
-            std::smatch part;
-            if (!std::regex_match(given, part, form)) usage();
-            g_options.insert({part[3].matched ? (uint32_t)atoi(part.str(3).c_str() + 1) : 0, {part[1], atoi(part.str(2).c_str())}});
+            const size_t is = given.find('='), at = given.find('@', is);
+            if (is == given.npos) usage();
+            g_options.insert({at == given.npos ? 0 : whole<uint32_t>(given.substr(at + 1)), {given.substr(0, is), whole<int>(given.substr(is + 1, at == given.npos ? at : at - is - 1))}});
         }
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
@@ -460,22 +467,22 @@ int run(int argc, char** argv) {
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
-        else if (option == "--state") g_state.take = (uint32_t)atoi(next()), g_state.load = (uint32_t)atoi(next());
+        else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
         else if (option == "--state-file") g_state.file = next();
-        else if (option == "--press") g_press_every = (uint32_t)atoi(next());
-        else if (option == "--record") g_record.file = next(), g_record.from = (uint32_t)atoi(next()), g_record.count = (uint32_t)atoi(next());
+        else if (option == "--press") g_press_every = whole<uint32_t>(next());
+        else if (option == "--record") g_record.file = next(), g_record.from = whole<uint32_t>(next()), g_record.count = whole<uint32_t>(next());
         else if (option == "--pictures") {
             g_single.folder = next();
             std::istringstream fields(next());
-            for (std::string f; std::getline(fields, f, ',');) g_single.fields.insert((uint32_t)atoi(f.c_str()));
+            for (std::string f; std::getline(fields, f, ',');) g_single.fields.insert(whole<uint32_t>(f));
             std::filesystem::create_directories(g_single.folder);
         }
 #ifdef HEADLESS_DRAWS
-        else if (option == "--size") g_live.options.width = atoi(next()), g_live.options.height = atoi(next());
-        else if (option == "--slots") g_slots.folder = next(), g_slots.save = (uint32_t)atoi(next()), g_slots.load = (uint32_t)atoi(next());
+        else if (option == "--size") g_live.options.width = whole<int>(next()), g_live.options.height = whole<int>(next());
+        else if (option == "--slots") g_slots.folder = next(), g_slots.save = whole<uint32_t>(next()), g_slots.load = whole<uint32_t>(next());
         else if (option == "--paced") g_live.options.fields = -1;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;
-        else if (option == "--delay") g_live.delay = atoi(next());
+        else if (option == "--delay") g_live.delay = whole<int>(next());
 #endif
         else usage();
     }
