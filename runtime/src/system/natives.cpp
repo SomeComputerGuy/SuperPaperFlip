@@ -71,9 +71,14 @@ void cache_dropped(Cpu* c) {
     if (g_cache_dropped) g_cache_dropped(c->r[3], c->r[4]);
 }
 
+// The game's own functions. A state may have been saved in one, before it was ours: the thread then goes on in it, as in any other (threads.h).
+PpcFunc g_own_copy = nullptr, g_own_compare = nullptr, g_own_find = nullptr;
+bool goes_on(Cpu* c, PpcFunc own) { return c->preempt && own && (own(c), true); }
+
 // memcpy (to, from, size); the ranges may overlap. The game copies a picture that the graphics chip has made without
 // DCInvalidateRange: the doors of Flipside Tower while they open. A Wii has it in memory by then.
 void copy_memory(Cpu* c) {
+    if (goes_on(c, g_own_copy)) return;
     const uint32_t to = c->r[3], from = c->r[4], size = c->r[5];
     if (!size) return;
     if (g_cache_dropped) g_cache_dropped(from, size);
@@ -86,13 +91,16 @@ int32_t compare(uint32_t a, uint32_t b) {
     while (*x == *y && *x) x++, y++;
     return *x - *y;
 }
-void compare_texts(Cpu* c) { c->r[3] = (uint32_t)compare(c->r[3], c->r[4]); }
+void compare_texts(Cpu* c) {
+    if (!goes_on(c, g_own_compare)) c->r[3] = (uint32_t)compare(c->r[3], c->r[4]);
+}
 
 uint32_t g_map_work = 0;  // where the game keeps the address of its rooms
 
 // hitNameToPtr (name): the first shape of the room to run into that has this name, or 0. The game's scripts ask for them by name all the
 // time, and it compares the name with that of each: a quarter of what a room costs.
 void find_shape(Cpu* c) {
+    if (goes_on(c, g_own_find)) return;
     constexpr uint32_t kGroup = 0x34C, kActive = 0x698;                     // the two groups of rooms; the number of the one in use
     constexpr uint32_t kRoom = 0x1A4, kCount = 0x188, kShapes = 0x18C;      // a room in the group; its shapes
     constexpr uint32_t kShape = 0x114, kGone = 0x80, kPart = 8;             // a shape: its flags at 0, its part of the room's file, whose first word is the name
@@ -112,10 +120,10 @@ void find_shape(Cpu* c) {
     }
 }
 
-const struct { const char* name; PpcFunc run; } kNatives[] = {
+const struct { const char* name; PpcFunc run; PpcFunc* own = nullptr; } kNatives[] = {
     {"SelectThread", select_thread}, {"OSLoadContext", load_context}, {"OSLink", link_module},
-    {"DCFlushRange", cache_written}, {"DCFlushRangeNoSync", cache_written}, {"DCInvalidateRange", cache_dropped}, {"memcpy", copy_memory},
-    {"strcmp", compare_texts}, {"hitNameToPtr", find_shape},
+    {"DCFlushRange", cache_written}, {"DCFlushRangeNoSync", cache_written}, {"DCInvalidateRange", cache_dropped}, {"memcpy", copy_memory, &g_own_copy},
+    {"strcmp", compare_texts, &g_own_compare}, {"hitNameToPtr", find_shape, &g_own_find},
     {"RealMode", does_nothing},  // sets up the address translation
     {"OSPanic", panic}, {"__assert2", panic}, {"OSFatal", fatal_message}};
 
@@ -163,10 +171,11 @@ std::vector<recomp::Native> find_natives(const Map& map) {
     if (const auto work = map.find("mapWork"); work != map.end()) g_map_work = work->second;
     for (const auto& [name, address] : map) {
         PpcFunc run = nullptr;
-        for (const auto& n : kNatives) if (name == n.name) run = n.run;
+        PpcFunc* own = nullptr;
+        for (const auto& n : kNatives) if (name == n.name) run = n.run, own = n.own;
         for (const auto& n : kRemoteFunctions) if (name == n.name) run = n.run;
         if (!run && (name.starts_with("WPAD") || name.starts_with("KPAD"))) run = does_nothing;
-        if (run) found.push_back({address, run});
+        if (run) found.push_back({address, run, own});
     }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.address < b.address; });
     return found;

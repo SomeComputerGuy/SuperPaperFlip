@@ -69,6 +69,8 @@ namespace {
           "  --text <name>              the same for a text of the game\n"
           "  --state <n> <m>            takes a state at field n and loads it at field m; the same number: at once; 0: not\n"
           "  --state-file <file>        keeps it there instead of in memory\n"
+          "  --state-at <name>          takes it at the start of this function of the map\n"
+          "  --without <name>           this function stays the game's own\n"
           "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
@@ -232,6 +234,7 @@ void set_options(uint32_t fields) {
 // A state taken at one field and loaded at another. The log goes on as it did the first time.
 struct {
     uint32_t take = 0, load = 0;
+    uint32_t function = 0;  // only at the start of this one; 0: any
     std::string file;      // where it is kept; empty: in memory
     uint64_t game = 0;
     bool loaded = false;
@@ -279,6 +282,7 @@ void load_state(Cpu* c, uint32_t) {
 }
 
 void take_state(Cpu* c, uint32_t function) {
+    if (g_state.function && function != g_state.function) return;
     std::string why;
     static uint32_t refused = 0;
     if (!console::save_state(c, function, g_state.console, why)) {
@@ -471,6 +475,8 @@ int run(int argc, char** argv) {
     if (argc < 3) usage();
     std::string code, error, folder = argv[1];
     bool interpret = false, changed = false;
+    std::string state_at;
+    std::vector<std::string> without;
     std::vector<Watched> watched;
     wii::Bytes text;
     console::Start start{};
@@ -501,6 +507,8 @@ int run(int argc, char** argv) {
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
         else if (option == "--state-again") g_state.again = true;
         else if (option == "--state-file") g_state.file = next();
+        else if (option == "--state-at") state_at = next();
+        else if (option == "--without") without.push_back(next());
         else if (option == "--press") g_press_every = whole<uint32_t>(next());
         else if (option == "--record") g_record.file = next(), g_record.from = whole<uint32_t>(next()), g_record.count = whole<uint32_t>(next());
         else if (option == "--pictures") {
@@ -541,6 +549,8 @@ int run(int argc, char** argv) {
     const recomp::CodePatch changes = changed ? console::changes(names) : recomp::CodePatch();
     if (changed) recomp::set_code_patch(&changes), program.change(changes);
     recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names), {}};
+    std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
+    if (!state_at.empty()) g_state.function = names.at(state_at);
     if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);

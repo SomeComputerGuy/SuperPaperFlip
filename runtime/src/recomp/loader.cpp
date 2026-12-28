@@ -520,6 +520,12 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
         snprintf(buf, sizeof buf, "%sf_%08X", kPrefix, a);
         names.push_back(es.intern(buf));
     }
+    std::vector<PpcFunc*> own;
+    for (const Native& n : source.natives) {
+        if (!n.own) continue;
+        snprintf(buf, sizeof buf, "%sf_%08X_orig", kPrefix, n.address);
+        names.push_back(es.intern(buf)), own.push_back(n.own);
+    }
     for (auto& n : names) want.add(n);
     auto syms = es.lookup(llvm::orc::makeJITDylibSearchOrder(&jd), std::move(want));
     if (!syms) {
@@ -537,6 +543,7 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     static std::vector<RecompEntry> funcs;
     funcs.clear();
     for (size_t i = 0; i < prog.entries.size(); i++) funcs.push_back({prog.entries[i], addr(i)});
+    for (size_t i = 0; i < own.size(); i++) *own[i] = addr(prog.entries.size() + i);
 
     static std::vector<RecompImport> imports;
     imports.clear();

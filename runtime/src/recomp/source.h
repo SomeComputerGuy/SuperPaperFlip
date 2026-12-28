@@ -15,6 +15,7 @@ struct Program;
 struct Native {
     uint32_t address;
     PpcFunc run;
+    PpcFunc* own = nullptr;  // if set: gets the translation of the game's function
 };
 // An instruction of the program that one of our functions runs before. It may read and change the registers, but not jump.
 struct Site {
