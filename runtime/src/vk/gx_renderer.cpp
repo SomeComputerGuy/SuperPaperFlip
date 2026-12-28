@@ -464,7 +464,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
                 std::vector<uint32_t> small(&f.texels[t.first_texel], &f.texels[t.first_texel] + size_t(t.width) * t.height);
                 l.made = std::async(std::launch::async, [small = std::move(small), w = int(t.width), h = int(t.height), shape, hash = t.name.texture] {
                     if (shape) return shapes::levels(hash, small.data(), w, h);
-                    return letters::levels({small.begin(), small.end()}, w, h);  // red, as all are the same
+                    return letters::levels(hash, {small.begin(), small.end()}, w, h);  // red, as all are the same
                 });
             }
             continue;  // where the original is empty the larger one may not be

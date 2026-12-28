@@ -1,5 +1,7 @@
 #include "letters.h"
 
+#include "kanji.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -108,7 +110,7 @@ float mean(const Grey& of, int x, int y, int times) {
     return sum / float(times * times);
 }
 
-void band(const std::vector<uint8_t>& in, int w, int h, int from, int to, uint8_t* large, uint8_t* half) {
+void band(const std::vector<uint8_t>& in, int w, int h, int from, int to, uint8_t* large) {
     const int first = std::max(0, from - kReach);
     Grey small(w, std::min(h, to + kReach) - first);
     for (size_t i = 0; i < small.v.size(); i++) small.v[i] = float(in[size_t(first) * size_t(w) + i]) / 255;
@@ -120,16 +122,13 @@ void band(const std::vector<uint8_t>& in, int w, int h, int from, int to, uint8_
                 for (int x = 0; x < w; x++) aim.row(y)[x] += kGain * (small.row(y)[x] - mean(out, x, y, kTimes));
         out = drawn(larger(weighed(aim, bell<5>(0.6f))), full);
     }
-    const auto byte = [](float v) { return uint8_t(255 * v + 0.5f); };
     for (int y = from * kTimes; y < to * kTimes; y++)
-        for (int x = 0; x < out.w; x++) large[size_t(y) * size_t(out.w) + size_t(x)] = byte(out.row(y - first * kTimes)[x]);
-    for (int y = from * kTimes / 2; y < to * kTimes / 2; y++)
-        for (int x = 0; x < out.w / 2; x++) half[size_t(y) * size_t(out.w / 2) + size_t(x)] = byte(mean(out, x, y - first * kTimes / 2, 2));
+        for (int x = 0; x < out.w; x++) large[size_t(y) * size_t(out.w) + size_t(x)] = uint8_t(255 * out.row(y - first * kTimes)[x] + 0.5f);
 }
 
 }  // namespace
 
-std::vector<uint8_t> levels(const std::vector<uint8_t>& in, int w, int h) {
+std::vector<uint8_t> levels(uint64_t texture, const std::vector<uint8_t>& in, int w, int h) {
     static_assert(kTimes == 4);  // three levels
     std::vector<uint8_t> out(21 * in.size());
     uint8_t *large = out.data(), *half = large + 16 * in.size();
@@ -137,8 +136,15 @@ std::vector<uint8_t> levels(const std::vector<uint8_t>& in, int w, int h) {
     for (int y = 0; y < h; y += kBand) {
         const int to = std::min(h, y + kBand);
         const auto row = [&](int i) { return in.begin() + std::ptrdiff_t(i) * w; };
-        if (std::any_of(row(std::max(0, y - 2)), row(std::min(h, to + 2)), [](uint8_t v) { return v != 0; })) band(in, w, h, y, to, large, half);
+        if (std::any_of(row(std::max(0, y - 2)), row(std::min(h, to + 2)), [](uint8_t v) { return v != 0; })) band(in, w, h, y, to, large);
     }
+    const size_t wide = size_t(w) * kTimes;
+    kanji::draw(texture, large, int(wide), kTimes);
+    for (size_t y = 0; y < size_t(h) * kTimes / 2; y++)
+        for (size_t x = 0; x < wide / 2; x++) {
+            const uint8_t* p = large + 2 * y * wide + 2 * x;
+            half[y * wide / 2 + x] = uint8_t((p[0] + p[1] + p[wide] + p[wide + 1] + 2) / 4);
+        }
     return out;
 }
 

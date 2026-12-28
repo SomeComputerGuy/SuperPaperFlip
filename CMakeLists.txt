@@ -141,6 +141,7 @@ if(ANDROID)
     "The Conduit Recomp (parts of the console below the game, in runtime/src/system)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-conduit.txt"
     "aurora (how the Wii Remote's library calculates, in runtime/src/system/remote.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-aurora.txt"
     "noclip.website (how the game's figures are stored and move, in runtime/src/art/figure.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-noclip.txt"
+    "Rounded M+ (the kanji of the game's letters, in runtime/src/vk/kanji.inc, Copyright 2016 The Rounded M+ Project Authors)|OFL-1.1|${CMAKE_SOURCE_DIR}/licenses/LICENSE-mplus.txt"
     "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
     "Paper Cut (the music of the preparing page)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/paper-cut/LICENSE"
     "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (text below)|"
