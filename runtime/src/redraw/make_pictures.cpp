@@ -111,7 +111,7 @@ struct Job {
     std::optional<Veil> veil;
     bool mask;  // the veil is all there is
     std::vector<Color> clean, large;
-    const Emblem* emblem;
+    std::shared_ptr<const Emblem> emblem;
     uint64_t bytes;  // of memory, taken from Room
     std::vector<std::vector<uint32_t>> smaller;  // levels, from the disc
     const Painting* painting = nullptr;          // made of simple shapes
@@ -200,10 +200,10 @@ std::vector<uint32_t> draw(Job& j) {
         std::vector<uint8_t> opaque;
         for (size_t i = 0; i < j.drawing.texels.size(); i++) opaque.push_back(j.veil ? uint8_t(j.veil->clean[i][0]) : j.drawing.texels[i] >> 24);
         if (std::vector<uint8_t> even = part_in_two(j.drawing, opaque, j.clean, j.large, fine == Fine::Number); !even.empty()) edge = std::move(even);
-    } else if (fine == Fine::No && !j.veil && !j.emblem && !draw_known(j.texture, j.drawing, j.clean, j.large, edge)) draw_shapes(j.drawing, j.clean, j.large, edge);
+    } else if (fine == Fine::No && !j.veil && !j.emblem) draw_shapes(j.drawing, j.clean, j.large, edge);
     if (edge.empty()) edge = outline(j.drawing);
     if (edge.empty()) return {};
-    if (j.emblem) put_on(*j.emblem, j.drawing, j.large, edge);
+    if (j.emblem) put_on(*j.emblem, j.drawing, j.large);
     heart_glare(j.texture, j.drawing.w, j.drawing.h, j.large);
     cardboard(j.texture, j.drawing.w, j.drawing.h, j.large);
     const int w = (j.drawing.w - 2 * j.beside) * kTimes, h = (j.drawing.h - 2 * j.above) * kTimes;

@@ -938,11 +938,6 @@ Line moved(Line l) {
     return l;
 }
 
-Line operator+(Line a, const Line& b) {
-    a.insert(a.end(), b.begin(), b.end());
-    return a;
-}
-
 // The cover of the lines `s` made evenly wider, if their edge is then `l`.
 std::vector<uint8_t> border(const Line& l, const Strokes& s, int w, int h) {
     std::vector<Line> lines;
@@ -1031,126 +1026,9 @@ std::vector<uint8_t> edge_of(const std::vector<uint8_t>& drawn, int w, int h, co
     return out;
 }
 
-Line circle(Point middle, double across, double down) {
-    Line out;
-    for (int i = 0; i < 96; i++) out.push_back({middle.x + across * std::cos(i * std::numbers::pi / 48), middle.y + down * std::sin(i * std::numbers::pi / 48)});
-    return out;
-}
-
-// Drawings whose texels don't tell enough: what they are, in texels.
-struct Known {
-    struct Shape {
-        double half;  // of a line's width; 0: filled
-        Line line;
-        Point from;  // a texel that has its colour
-    };
-    uint64_t texture;
-    Point ground;  // a texel that has the colour below all others
-    std::vector<Shape> shapes, edge;
-};
-const std::vector<Known>& known() {
-    static const std::vector<Known> all = [] {
-        const Point dark{22, 5}, red{22, 14}, ink{20, 26}, white{20, 22};
-        const std::vector<Known::Shape> block{{0, {{0, 0}, {31, 0}, {0, 31}}, {2, 2}}, {0, {{5, 5}, {25.4, 5}, {25.4, 25.4}, {5, 25.4}}, {12, 12}}};
-        const Line finger = through({{5, 37.5}, {6.4, 33.2}, {9, 27.6}, {13, 20}, {18, 13.2}, {23.6, 8.4}, {29, 6.1}, {33.4, 6.4}, {35.5, 9.6}, {35.4, 15}, {33.6, 21.6}, {30.2, 29.4}, {25.8, 36.4}, {20.4, 43.2}, {15.4, 47.8}, {10.6, 49.8}, {6.8, 48.6}, {5.1, 44.8}, {5, 37.5}});
-        return std::vector<Known>{
-            // a/n_koburon- 4: a round nose, two bent lines, a lip; the red lies inside
-            {0x621cad47d84b1c50,
-             {0, 0},
-             {{0, circle({22.4, 5}, 5.9, 2.7), dark},
-              {1.35, through({{3.1, 9.6}, {4.2, 12.4}, {7, 14.6}, {11, 15.5}, {15.5, 14.8}, {19.6, 12.2}, {22.4, 7.5}}), dark},
-              {1.35, through({{45.2, 9.6}, {44.1, 12.4}, {41, 14.6}, {36, 15.5}, {30, 14.8}, {25.2, 12.2}, {22.4, 7.5}}), dark},
-              {0, through({{12, 15.8}, {16.5, 20}, {23.2, 21.4}, {29.9, 20}, {34.4, 15.8}}) + Line{{28, 13.6}, {22.4, 10}, {17.2, 13.6}}, dark},
-              {0, through({{22.4, 11.6}, {20.6, 14.2}, {16.6, 16.6}}) + through({{16.6, 16.6}, {19.4, 18.3}, {22.4, 18.8}, {25.4, 18.3}, {28.2, 16.6}}) + through({{28.2, 16.6}, {24.2, 14.2}, {22.4, 11.6}}), red}},
-             {}},
-            // a/p_wii_luigi- 72: one line, evenly bent
-            {0x1db05e12f6fe7021, {0, 0}, {{2.1, through({{5.2, 32.2}, {7.4, 33.5}, {9.9, 34}, {12.4, 33.5}, {14.6, 32.2}}), {10, 34}}}, {}},
-            // a/e_borodo- 24: a mouth whose line goes past its corner; the teeth at its ends are quarters of a circle
-            {0x45a52bd2a791ab2f,
-             ink,
-             {{0, Line{{12.4, 20.9}, {14.3, 24.5}} + through({{14.3, 24.5}, {10.2, 23.8}, {6.3, 21.2}}), white},
-              {0, {{14.8, 20.2}, {21.8, 18.3}, {24.4, 24.7}, {17.4, 25.6}}, white},
-              {0, {{23.8, 17.4}, {29.5, 13.6}, {32.6, 18.5}, {26.4, 23.2}}, white},
-              {0, Line{{31.2, 12.5}} + through({{33.5, 9}, {35, 11}, {35.3, 13.6}, {34.5, 16.6}}), white}},
-             {{0, through({{2.6, 19.2}, {6.2, 24}, {12, 27.1}, {18.5, 28.1}, {25.5, 26.9}, {31.3, 23.4}, {35.6, 18.4}, {37.3, 12.6}, {36.2, 8.4}, {34, 5.6}}) +
-                      through({{33, 7.8}, {29.6, 11.4}, {24.4, 14.6}, {17.4, 17}, {9.6, 18.4}, {2.6, 18.4}}), {}},
-              {1.25, through({{31.2, 5}, {33.2, 6.2}, {34.8, 8}, {35.8, 10.6}}), {}},
-              {1.2, {{3.1, 19.1}, {5, 19.8}}, {}}}},
-            // a/p_kuppa- 107: a finger, its line drawn as far as the hand
-            {0x77176c01079db177,
-             {36, 20},
-             {{0, finger, {15, 30}}},
-             {{0, finger, {}},
-              {0, through({{2, 35.6}, {5, 28}, {10, 19.4}, {15, 12.6}, {21, 7.4}, {27, 5.1}, {32.4, 5.5}, {36.3, 9.2}, {38, 15}, {37.6, 21.8}, {35.5, 28.8}, {32, 35.6}, {28, 41.2}, {24.6, 44.9}}) + Line{{20.4, 44.9}, {17, 40}, {8, 34}, {4.8, 37}, {2.6, 36.8}}, {}}}},
-            // a/e_card_smrb1- 10: a ball of fire, one circle on the other
-            {0x65934ef0e91892c5,
-             {12, 2},
-             {{0, circle({11.7, 11.6}, 6.8, 6.8), {17, 10}}, {0, circle({10.7, 10.6}, 5.7, 5.7), {6, 11}}, {0, circle({11.8, 11.9}, 3.9, 3.9), {12, 12}}},
-             {}},
-            // a/e_ntl_b-, _r-, _y- 6: a block, its light and its dark side cut from corner to corner
-            {0x56077c4a4e680d10, {28, 28}, block, {}},
-            {0x637a1d2c1c994be, {28, 28}, block, {}},
-            {0x2ed9acaa8f94954, {28, 28}, block, {}},
-            // a/e_2D_manera9- 12: two coins, one behind the other, each with a border and its shade below
-            {0x29fb5f445969ac47,
-             {14, 4},
-             {{0, circle({10.28, 13.72}, 4.65, 4.65), {7, 13}},
-              {0, through({{6.23, 16}, {7.2, 17.2}, {10.28, 18.37}, {13.36, 17.2}, {14.33, 16}}) + through({{14.33, 16}, {10.28, 16.6}, {6.23, 16}}), {9, 17}},
-              {0, circle({14.7, 10.1}, 7.15, 7.15), {14, 4}},
-              {0, circle({14.7, 10.1}, 4.65, 4.65), {11, 9}},
-              {0, through({{10.46, 12}, {11.9, 13.8}, {14.7, 14.75}, {17.5, 13.8}, {18.94, 12}}) + through({{18.94, 12}, {14.7, 12.6}, {10.46, 12}}), {13, 12}}},
-             {{0, circle({14.7, 10.1}, 7.15, 7.15), {}}, {0, circle({10.28, 13.72}, 7.15, 7.15), {}}}},
-            // a/e_2D_manera9- 18: the same from the other side; the light falls on the one in front from the upper left
-            {0x6ddfca573f59107a,
-             {4, 9},
-             {{0, circle({14.7, 13.72}, 4.65, 4.65), {16, 16}},
-              {0, circle({14.7, 13.02}, 3.95, 3.95), {18, 13}},
-              {0, circle({10.25, 10.1}, 7.15, 7.15), {4, 9}},
-              {0, circle({10.25, 10.1}, 4.65, 4.65), {13, 12}},
-              {0, circle({9.95, 9.8}, 4.22, 4.22), {13, 9}},
-              {0, circle({9.35, 9.2}, 3.38, 3.38), {9, 9}}},
-             {{0, circle({10.25, 10.1}, 7.15, 7.15), {}}, {0, circle({14.7, 13.72}, 7.15, 7.15), {}}}},
-            // a/e_2D_manera9- 4: four beads, those in the middle in front
-            {0x9412f47dde6bc1b9,
-             {4, 11},
-             {{0, circle({8.55, 11.6}, 3.55, 3.55), {8, 11}},
-              {0, circle({31.45, 11.6}, 3.55, 3.55), {31, 11}},
-              {0, circle({15.5, 13.2}, 5.5, 5.5), {4, 11}},
-              {0, circle({24.5, 13.2}, 5.5, 5.5), {4, 11}},
-              {0, circle({15.5, 13.2}, 3.55, 3.55), {15, 13}},
-              {0, circle({24.5, 13.2}, 3.55, 3.55), {24, 13}}},
-             {{0, circle({8.55, 11.6}, 5.5, 5.5), {}},
-              {0, circle({15.5, 13.2}, 5.5, 5.5), {}},
-              {0, circle({24.5, 13.2}, 5.5, 5.5), {}},
-              {0, circle({31.45, 11.6}, 5.5, 5.5), {}}}},
-        };
-    }();
-    return all;
-}
-
 }  // namespace
 
 std::vector<uint8_t> simple_edge(const std::vector<uint8_t>& drawn, int w, int h) { return edge_of(drawn, w, h, {}, {}, {}); }
-
-bool draw_known(uint64_t texture, const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge) {
-    const auto k = std::ranges::find(known(), texture, &Known::texture);
-    if (k == known().end()) return false;
-    auto color = [&](Point p) { return cleaned[size_t(p.y) * d.w + size_t(p.x)]; };
-    auto cover = [&](const Known::Shape& s) { return s.half > 0 ? cover_of(s.line, s.half, d.w, d.h) : cover_of(s.line, d.w, d.h); };
-    std::ranges::fill(large, color(k->ground));
-    for (const Known::Shape& s : k->shapes) {
-        const std::vector<uint8_t> on = cover(s);
-        const Color c = color(s.from);
-        for (size_t i = 0; i < on.size(); i++)
-            for (int n = 0; n < 3; n++) large[i][n] += (c[n] - large[i][n]) * float(on[i]) / 255;
-    }
-    for (const Known::Shape& s : k->edge) join(edge, cover(s));
-    if (!k->edge.empty()) return true;
-    std::vector<uint8_t> drawn;
-    for (const uint32_t t : d.texels) drawn.push_back(t >> 31);
-    edge = simple_edge(drawn, d.w, d.h);
-    return true;
-}
 
 std::vector<Piece> fit(const FlatDrawing& d, const Trace& trace, std::vector<uint8_t>& edge) {
     constexpr float kLike = 45;  // colours of lines that belong together

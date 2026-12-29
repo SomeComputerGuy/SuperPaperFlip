@@ -52,10 +52,7 @@ std::vector<bool> touches(int w, int h, int steps, int side, const std::function
 // shapes tell it, otherwise as it was.
 bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge);
 
-// A few drawings whose texels don't tell enough have their shapes written down. False: `texture` is none of them.
-bool draw_known(uint64_t texture, const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge);
-
-// The same for a closed polygon; corners in texels of the small drawing.
+// The cover of a closed polygon, for the drawing kTimes as large; corners in texels of the small drawing.
 std::vector<uint8_t> filled(const std::vector<std::array<float, 2>>& corners, int w, int h);
 
 // How far two colours look apart.

@@ -18,18 +18,19 @@ on Android, Windows, Linux and Mac.
 
 SuperPaperFlip is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by Nintendo or Intelligent Systems. "Super Paper Mario", "Wii" and related names are trademarks of their owners and are used here only to say which game this software works with.
 
-This repository contains no game code and no game assets: no executables, no recompiled or disassembled game code, no textures, models, audio or text from the game, and no console keys. It contains only the tools and the runtime that run the game from files you supply.
+This repository contains no files of the game: no executables, no recompiled or disassembled game code, no textures, models or audio, and no console keys. It contains only the tools and the runtime that run the game from files you supply.
 
 SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc or console. We do not condone piracy and will not help anyone obtain the game.
 
-All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy; for about 2,000 of the simpler ones, such as frames, buttons, lettering and the emblems on Mario's and Luigi's hats, `runtime/src/redraw` holds the shapes as coordinates and colors.
+All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy. For about 370 plain ones, such as bars, frames and dots, `runtime/src/redraw` holds the shapes as coordinates and colors.
 
 ## Installation
 
 <details>
 <summary><b>1. Prepare your game files</b></summary>
 
-- **Format:** your own copy of the game as a disc image. It is read directly, so you don't have to unpack it.
+- **Your own disc:** you need a disc image that you made from it. [This guide shows how](https://wii.hacks.guide/dump-games.html).
+- **Format:** the disc image is read directly, so you don't have to unpack it.
 - **Supported releases:** all eight Wii discs work.
 - **On a TV:** put the file on a USB drive.
 
