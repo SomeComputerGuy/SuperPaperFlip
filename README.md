@@ -77,7 +77,7 @@ The Mac files take longer to build and are added to a release later.
 
 At its first start, SuperPaperFlip asks whether it may look for new versions on that page. If you say yes, it looks at every start, and always asks before it installs one.
 
-Use [RecompLauncher](https://github.com/elripalda/RecompLauncher)? It can set the game up and start it, on Windows, Linux and Mac; so far this is only tried on Linux. It then looks for new versions instead, and keeps your saves in its own folder.
+The packages for Windows, Linux and Mac are ready for [RecompLauncher](https://github.com/elripalda/RecompLauncher), but SuperPaperFlip is not in its list of games yet. Setting the game up and starting it from there is only tried on Linux.
 
 Use Obtainium? The **Add to Obtainium** button at the top of this page adds SuperPaperFlip to it, with alpha versions included.
 

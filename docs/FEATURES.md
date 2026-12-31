@@ -104,7 +104,7 @@
 | --- | --- |
 | Looks for a new version at the start and installs it, if you want that | Now, tried on Linux and in Android emulators; on Windows and Mac only in parts |
 | Obtainium | Now |
-| Setting the game up and starting it with [RecompLauncher](https://github.com/elripalda/RecompLauncher) | Now, tried on Linux |
+| Setting the game up and starting it with [RecompLauncher](https://github.com/elripalda/RecompLauncher) | Ready and tried on Linux, but not in its list of games yet |
 
 ## Sound
 
