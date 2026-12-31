@@ -108,6 +108,7 @@ Arguments read(int argc, char** argv) {
         if (s == "--prepare") a.prepare = true;
         else if (s.starts_with("--game=")) a.game = s.substr(7);
         else if (s == "--fullscreen") a.windows.fullscreen = true;
+        else if (s == "--maximized") a.windows.maximized = true;
         else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.width, &a.windows.height) == 2 && a.windows.width > 0 && a.windows.height > 0;
         else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.x, &a.windows.y) == 2;
         else if (s[0] != '-' && a.game.empty()) a.game = s;
@@ -319,7 +320,8 @@ int run(int argc, char** argv) {
         // not when the player wants to choose another copy
         if (!path.empty() && !options::word("game").empty()) words.push_back(path);
         if (place.fullscreen) words.push_back("--fullscreen");
-        else words.insert(words.end(), {"--size", std::to_string(place.width) + "x" + std::to_string(place.height), "--at", std::to_string(place.x) + "," + std::to_string(place.y)});
+        if (place.maximized) words.push_back("--maximized");
+        words.insert(words.end(), {"--size", std::to_string(place.width) + "x" + std::to_string(place.height), "--at", std::to_string(place.x) + "," + std::to_string(place.y)});
         std::vector<char*> again;
         for (std::string& w : words) again.push_back(w.data());
         again.push_back(nullptr);

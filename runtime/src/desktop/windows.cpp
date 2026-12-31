@@ -182,8 +182,19 @@ void destroy(ANativeWindow& w) {
     w.sdl = nullptr;
 }
 
-bool create(ANativeWindow& w, const char* title, const Options& o) {
-    w.sdl = SDL_CreateWindow(title, o.width, o.height, flags());
+bool on_a_display(const SDL_Rect& window) {
+    SDL_DisplayID* all = SDL_GetDisplays(nullptr);
+    bool found = false;
+    for (int i = 0; all && all[i] && !found; i++) {
+        SDL_Rect display;
+        found = SDL_GetDisplayBounds(all[i], &display) && SDL_HasRectIntersection(&window, &display);
+    }
+    SDL_free(all);
+    return found;
+}
+
+bool create(ANativeWindow& w, const Options& o) {
+    w.sdl = make(o, flags());
     if (!w.sdl) {
         LOG("[window] cannot open a window: %s", SDL_GetError());
         return false;
@@ -195,7 +206,6 @@ bool create(ANativeWindow& w, const char* title, const Options& o) {
         return false;
     }
 #endif
-    if (o.x != SDL_WINDOWPOS_CENTERED) SDL_SetWindowPosition(w.sdl, o.x, o.y);
     // Wayland tells on which of several displays a window is once it is shown: then show() looks
     if (o.fullscreen && ((flags() & SDL_WINDOW_HIDDEN) || !several_displays())) full_screen(true);
     else if (o.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);
@@ -249,9 +259,23 @@ Graphics graphics(std::string& name) {
     return found;
 }
 
+SDL_Window* make(const Options& o, SDL_WindowFlags flags) {
+    const bool placed = o.x != SDL_WINDOWPOS_CENTERED && on_a_display({o.x, o.y, o.width, o.height});
+    const SDL_PropertiesID p = SDL_CreateProperties();
+    SDL_SetStringProperty(p, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "SuperPaperFlip");
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_X_NUMBER, placed ? o.x : SDL_WINDOWPOS_CENTERED);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_Y_NUMBER, placed ? o.y : SDL_WINDOWPOS_CENTERED);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, o.width);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, o.height);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, (Sint64)(flags | (o.maximized ? SDL_WINDOW_MAXIMIZED : 0)));
+    SDL_Window* const window = SDL_CreateWindowWithProperties(p);
+    SDL_DestroyProperties(p);
+    return window;
+}
+
 bool open(const Options& options) {
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
-    if (!create(g_game, "SuperPaperFlip", options)) return false;
+    if (!create(g_game, options)) return false;
     gfx::set_window(&g_game);
     return true;
 }
@@ -277,13 +301,20 @@ void match_display_soon(Uint64 ms) { g_match_at = SDL_GetTicks() + ms; }
 // Windows and X11 minimise a window that switched the display once another one is used.
 void keep_shown(bool on) { SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, on ? "0" : "auto"); }
 
-Options place() {
-    Options o;
-    o.fullscreen = fullscreen();
+Options place_of(SDL_Window* window, Options o) {
+    const SDL_WindowFlags now = SDL_GetWindowFlags(window);
+    o.fullscreen = now & SDL_WINDOW_FULLSCREEN;
     if (o.fullscreen) return o;
-    SDL_GetWindowSize(g_game.sdl, &o.width, &o.height);
-    SDL_GetWindowPosition(g_game.sdl, &o.x, &o.y);
+    o.maximized = now & SDL_WINDOW_MAXIMIZED;
+    SDL_GetWindowPosition(window, &o.x, &o.y);
+    if (!o.maximized) SDL_GetWindowSize(window, &o.width, &o.height);
     return o;
+}
+
+Options place() {
+    Options before;
+    if (g_place.w) before.width = g_place.w, before.height = g_place.h, before.x = g_place.x, before.y = g_place.y;
+    return place_of(g_game.sdl, before);
 }
 
 bool other_shape() {

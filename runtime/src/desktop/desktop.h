@@ -13,10 +13,11 @@ namespace desktop {
 
 namespace windows {
 struct Options {
-    bool fullscreen = false;
+    bool fullscreen = false, maximized = false;
     int width = 1280, height = 720;
     int x = SDL_WINDOWPOS_CENTERED, y = SDL_WINDOWPOS_CENTERED;
 };
+SDL_Window* make(const Options& options, SDL_WindowFlags flags);  // at its place at once: moved to a display of another scale it would change its size
 enum class Graphics { None, Software, Card };
 Graphics graphics(std::string& name);
 bool open(const Options& options);
@@ -26,7 +27,8 @@ bool fullscreen();
 void set_fullscreen(bool on);
 void match_display_soon(Uint64 ms);  // to the resolution of the game (display_mode.h)
 void keep_shown(bool on);            // while a window of the system asks for a file
-Options place();
+Options place();                     // to open it there again; in full screen the size and place are those before
+Options place_of(SDL_Window* window, Options before);
 bool other_shape();    // than 16:9 has the window
 // For the menu over the game: the pointer stays while it has the window.
 SDL_Window* lend();
