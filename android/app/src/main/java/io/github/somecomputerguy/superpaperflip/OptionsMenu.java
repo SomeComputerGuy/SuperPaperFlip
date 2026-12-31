@@ -96,7 +96,7 @@ final class OptionsMenu extends Dialog {
     private int tab;
 
     private FrameLayout root;
-    private View infoRoom, loading;
+    private View musicRoom, infoRoom, loading;
     private LinearLayout rows;
     private ScrollView scroll;
     private HorizontalScrollView tabScroll;
@@ -224,7 +224,7 @@ final class OptionsMenu extends Dialog {
         addTabs(panel);
         addRows(panel);
         addFeet(panel);
-        addInfo();
+        addCorners();
         PageMotion.Mark mark = new PageMotion.Mark(getContext());
         root.addView(mark, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -270,6 +270,7 @@ final class OptionsMenu extends Dialog {
             lp.rightMargin = i < tabs.length - 1 ? Math.round(tabH * 0.12f) : 0;
             strip.addView(v, lp);
         }
+        top.addView(musicRoom = new Space(getContext()), new LinearLayout.LayoutParams(0, 0));
         top.addView(tabScroll, new LinearLayout.LayoutParams(0, -1, 1));
         top.addView(infoRoom = new Space(getContext()), new LinearLayout.LayoutParams(0, 0));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.round(tabH * CHOSEN_HEIGHT));
@@ -325,30 +326,41 @@ final class OptionsMenu extends Dialog {
         panel.addView(bottom, lp);
     }
 
-    private void addInfo() {
+    private void addCorners() {
         ImageView info = new ImageView(getContext());
         GameUi.pictureButton(info, R.drawable.setup_help);
         info.setContentDescription(a.getString(R.string.menu_about));
-        info.setOnClickListener(v -> {
+        addCorner(info, a::showLicenses, false);
+        if (!SetupMusic.there()) return;
+        GameUi.Speaker music = new GameUi.Speaker(getContext());
+        music.show(MenuMusic.wanted(a));
+        addCorner(music, () -> {
+            MenuMusic.tap(a);
+            music.show(MenuMusic.wanted(a));
+        }, true);
+    }
+
+    private void addCorner(View b, Runnable tap, boolean left) {
+        b.setOnClickListener(v -> {
             sound(MenuSounds.DECIDE);
-            a.showLicenses();
+            tap.run();
         });
-        int size = tabH;
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.RIGHT);
-        root.addView(info, lp);
-        info.setOnApplyWindowInsetsListener((v, in) -> {
-            infoAt(a.placeCorner(v, lp, in, false));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(tabH, tabH, Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));
+        root.addView(b, lp);
+        b.setOnApplyWindowInsetsListener((v, in) -> {
+            int x = a.placeCorner(v, lp, in, left);
+            cornerRoom(left ? musicRoom : infoRoom, left ? x + tabH - pageArea.left : pageArea.right - x);
             return in;
         });
     }
 
-    /** the tabs end where the button in the corner begins */
-    private void infoAt(int x) {
-        ViewGroup.LayoutParams lp = infoRoom.getLayoutParams();
-        int room = Math.max(0, Math.round(pageArea.right - x + tabH * 0.12f));
+    /** the tabs keep away from the buttons in the corners */
+    private void cornerRoom(View at, float taken) {
+        ViewGroup.LayoutParams lp = at.getLayoutParams();
+        int room = Math.max(0, Math.round(taken + tabH * 0.12f));
         if (lp.width == room) return;
         lp.width = room;
-        infoRoom.setLayoutParams(lp);
+        at.setLayoutParams(lp);
         sizeTabs();
     }
 
@@ -361,7 +373,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void sizeTabs() {
-        float avail = pageArea.width() - (tabs.length - 1) * tabH * 0.12f - infoRoom.getLayoutParams().width, margin = tabH * 0.3f;
+        float avail = pageArea.width() - (tabs.length - 1) * tabH * 0.12f - musicRoom.getLayoutParams().width - infoRoom.getLayoutParams().width, margin = tabH * 0.3f;
         float[] w = new float[tabs.length];
         for (int i = 0; i < tabs.length; i++) w[i] = wide(tabs[i].view);
         float cell = MenuRules.tabCell(w, avail, margin, tabH * 0.46f, CHOSEN_TEXT, CHOSEN_PLATE);

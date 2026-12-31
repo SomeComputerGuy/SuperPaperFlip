@@ -36,7 +36,7 @@ void SettingsView::set_background(ImagePtr picture, std::unique_ptr<art::Scene> 
 void SettingsView::start(int tab) {
     pages_.clear();
     asking_ = held_ = sliding_ = false;
-    on_info_ = false;
+    corner_ = Corner::None;
     tab_ = std::clamp(tab, 0, (int)tabs.size() - 1);
     zone_ = kTabs;
     row_ = -1;
@@ -98,9 +98,17 @@ void SettingsView::quit_asked() {
     on_quit();
 }
 
-void SettingsView::info_asked() {
+void SettingsView::corner_asked(Corner corner) {
     play(Sound::Decide);
-    on_info();
+    corner == Corner::Info ? on_info() : on_music();
+}
+
+// round in a circle: the music, the tabs, the information
+void SettingsView::step_tabs(int way) {
+    const int n = (int)tabs.size(), first = on_music ? -1 : 0, count = n + 1 - first;
+    const int at = corner_ == Corner::Music ? -1 : corner_ == Corner::Info ? n : tab_, to = first + (at - first + way + count) % count;
+    if (to >= 0 && to < n) return choose_tab(to);
+    corner_ = to < 0 ? Corner::Music : Corner::Info;
 }
 
 void SettingsView::go_back() {
@@ -122,7 +130,7 @@ void SettingsView::go_back() {
 void SettingsView::choose_tab(int t) {
     const int n = (int)tabs.size();
     t = (t + n) % n;
-    on_info_ = false;
+    corner_ = Corner::None;
     if (t == tab_ && pages_.empty()) return;
     play(Sound::Tab);
     slide_way_ = t > tab_ ? 1 : t < tab_ ? -1 : 0;
@@ -208,7 +216,7 @@ void SettingsView::move(int way) {
             return;
         }
     }
-    on_info_ = false;
+    corner_ = Corner::None;
     if (zone_ == kTabs) {
         if (way > 0) {
             for (int i = 0; i < (int)rows_.size(); i++)
@@ -241,7 +249,7 @@ void SettingsView::move(int way) {
 }
 
 void SettingsView::input(Input key) {
-    const auto place = [&] { return std::tuple(zone_, zone_ == kFoot ? foot_ : zone_ == kRows ? row_ : 0, sub_, on_info_, asking_, asking_ ? dialog_.focus : 0); };
+    const auto place = [&] { return std::tuple(zone_, zone_ == kFoot ? foot_ : zone_ == kRows ? row_ : 0, sub_, corner_, asking_, asking_ ? dialog_.focus : 0); };
     const auto was = place();
     played_ = false;
     handle(key);
@@ -273,16 +281,7 @@ void SettingsView::handle(Input key) {
     case Input::Right: {
         const int way = key == Input::Right ? 1 : -1;
         if (zone_ == kTabs) {
-            const int n = (int)tabs.size();
-            if (on_info_) {
-                on_info_ = false;
-                return choose_tab(way > 0 ? 0 : n - 1);
-            }
-            if (way > 0 ? tab_ == n - 1 : tab_ == 0) {
-                on_info_ = true;
-                return;
-            }
-            return choose_tab(tab_ + way);
+            return step_tabs(way);
         }
         if (zone_ == kFoot) {
             foot_ = way > 0;
@@ -300,7 +299,7 @@ void SettingsView::handle(Input key) {
         return;
     }
     case Input::Ok:
-        if (zone_ == kTabs) return on_info_ ? info_asked() : move(1);
+        if (zone_ == kTabs) return corner_ != Corner::None ? corner_asked(corner_) : move(1);
         if (zone_ == kFoot) return foot_ ? go_back() : quit_asked();
         if (row_ >= 0 && row_ < (int)rows_.size()) press(rows_[row_], sub_, 1);
     }
@@ -365,7 +364,8 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
     const bool click = !dragged_;
     held_ = dragged_ = false;
     if (!click) return;
-    if (info_at_.contains(x, y)) return info_asked();
+    if (info_at_.contains(x, y)) return corner_asked(Corner::Info);
+    if (on_music && music_at_.contains(x, y)) return corner_asked(Corner::Music);
     if (tab >= 0) return choose_tab(tab);
     if (foot >= 0) return foot ? go_back() : quit_asked();
     if (row < 0 || sub < 0) return;
@@ -490,7 +490,7 @@ void SettingsView::draw_row(Canvas& c, const Row& r, const Place& at, bool focus
     }
 }
 
-void SettingsView::draw_tabs(Canvas& c, Rect page, float tall, float end) {
+void SettingsView::draw_tabs(Canvas& c, Rect page, float tall, float start, float end) {
     const int n = (int)tabs.size();
     std::vector<std::u32string> names;
     std::vector<float> w;
@@ -498,7 +498,7 @@ void SettingsView::draw_tabs(Canvas& c, Rect page, float tall, float end) {
         names.push_back(wide(t.name));
         w.push_back(font(kGame, names.back()).width(names.back(), 1));
     }
-    const float margin = tall * 0.3f, gap = tall * kGap, avail = end - page.x - (float)(n - 1) * gap;
+    const float margin = tall * 0.3f, gap = tall * kGap, avail = end - start - (float)(n - 1) * gap;
     cell_ = tall * kTabText;
     for (int chosen = 0; chosen < n; chosen++) {
         float sum = 0, margins = 0;
@@ -509,9 +509,9 @@ void SettingsView::draw_tabs(Canvas& c, Rect page, float tall, float end) {
         cell_ = std::min(cell_, (avail - margins) / sum);
     }
     tab_at_.clear();
-    float x = page.x;
+    float x = start;
     for (int i = 0; i < n; i++) {
-        const bool on = i == tab_, focused = on && zone_ == kTabs && !on_info_;
+        const bool on = i == tab_, focused = on && zone_ == kTabs && corner_ == Corner::None;
         const float text = cell_ * (on ? kChosenText : 1), width = (w[i] * text + 2 * margin) * (on ? kChosenPlate : 1), h = tall * (on ? kChosenHeight : 1);
         const Rect at{x, page.y + (tall * kChosenHeight - h) / 2, width, h};
         art_button(c, {"", on ? Button::Main : Button::Normal}, at, 0, d_, focused, false);
@@ -522,11 +522,16 @@ void SettingsView::draw_tabs(Canvas& c, Rect page, float tall, float end) {
     }
 }
 
-void SettingsView::draw_info(Canvas& c, float tall) {
-    const bool chosen = zone_ == kTabs && on_info_;
+void SettingsView::draw_corners(Canvas& c, float tall) {
+    const Corner chosen = zone_ == kTabs ? corner_ : Corner::None;
     info_at_ = {c.width() - kEdge * d_ - tall, kEdge * d_, tall, tall};
-    art_button(c, {.picture = "setup_help.png"}, info_at_, 0, d_, chosen, false);
-    if (chosen) marked_ = info_at_;
+    art_button(c, {.picture = "setup_help.png"}, info_at_, 0, d_, chosen == Corner::Info, false);
+    if (chosen == Corner::Info) marked_ = info_at_;
+    music_at_ = {};
+    if (!on_music) return;
+    music_at_ = {kEdge * d_, kEdge * d_, tall, tall};
+    music_button(c, music_at_, music_on, chosen == Corner::Music ? kPictureChosen : kWhite, scene_ && scene_->ready() && scene_->cross().w ? sprites_.image(scene_->cross()) : nullptr);
+    if (chosen == Corner::Music) marked_ = music_at_;
 }
 
 void SettingsView::draw_foot(Canvas& c, Rect page, float tall) {
@@ -578,8 +583,8 @@ void SettingsView::draw(Canvas& c, float seconds) {
     const float card_top = page.y + tall * kChosenHeight + kTabTop * unit;
     const Rect frame{page.x, card_top, page.w, page.bottom() - tall - kFootGap * unit - card_top};
     draw_cast(c, frame);
-    draw_info(c, tall);
-    draw_tabs(c, page, tall, std::min(page.right(), info_at_.x - tall * kGap));
+    draw_corners(c, tall);
+    draw_tabs(c, page, tall, std::max(page.x, music_at_.right() + tall * kGap), std::min(page.right(), info_at_.x - tall * kGap));
     draw_foot(c, page, tall);
 
     Rect in = frame;

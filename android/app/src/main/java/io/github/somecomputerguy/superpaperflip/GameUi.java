@@ -204,6 +204,7 @@ final class GameUi {
         }
 
         void show(boolean now) {
+            setContentDescription(getContext().getString(R.string.setup_music, getContext().getString(now ? R.string.opt_on : R.string.opt_off)));
             if (now == on) return;
             on = now;
             android.graphics.ColorMatrix grey = new android.graphics.ColorMatrix();

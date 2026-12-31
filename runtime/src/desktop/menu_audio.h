@@ -14,7 +14,9 @@ void toggle_setup_music(const std::shared_ptr<disc::Partition>& disc);
 // of the options over the game
 void prepare(std::shared_ptr<disc::Partition> disc);
 void play(ui::Sound sound);
-void music(bool on);  // the game's title song
+void music(bool on);  // the game's title song, if the player wants it
+bool menu_music_on();
+void toggle_menu_music();
 void set_boost(int db);
 void set_volume(int percent);
 void end();

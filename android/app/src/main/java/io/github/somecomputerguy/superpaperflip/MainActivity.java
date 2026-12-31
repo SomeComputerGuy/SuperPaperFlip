@@ -694,9 +694,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** ON: it can be heard */
     private void musicShown() {
         if (musicButton == null) return;
-        boolean on = SetupMusic.playing();
-        musicButton.show(on);
-        musicButton.setContentDescription(getString(R.string.setup_music, getString(on ? R.string.opt_on : R.string.opt_off)));
+        musicButton.show(SetupMusic.playing());
     }
 
     /** Returns where it begins. */
@@ -946,7 +944,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             pads.release();
             touch.release();
         }
-        MenuMusic.play(menusOpen > 0 && resumed);
+        MenuMusic.play(this, menusOpen > 0 && resumed);
         if (menusOpen == 0) PageScene.close(PageScene.PAGES);
     }
 
@@ -1544,7 +1542,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (playing) {
             motion.start();
             pauseGame();
-            MenuMusic.play(menusOpen > 0);
+            MenuMusic.play(this, menusOpen > 0);
         }
         setupMusicGoesOn();
         WorkService.Work.showAgain(getApplicationContext());
@@ -1569,7 +1567,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             touch.release();
             pauseGame();
             Native.saveCaches();
-            MenuMusic.play(false);
+            MenuMusic.play(this, false);
         }
         super.onPause();
     }

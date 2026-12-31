@@ -202,9 +202,16 @@ void play(ui::Sound sound) {
     g_streams.push_back(std::move(s));
 }
 
+bool menu_music_on() { return options::number("menu_music", 1) != 0; }
+
 void music(bool on) {
-    if (on) start(g_disc, true);
+    if (on && menu_music_on()) start(g_disc, true);
     else if (g_music) g_music->fade_out();
+}
+
+void toggle_menu_music() {
+    options::set("menu_music", !menu_music_on());
+    music(true);
 }
 
 void set_boost(int db) { g_boost = std::pow(10.0f, (float)std::clamp(db, 0, 15) / 20); }

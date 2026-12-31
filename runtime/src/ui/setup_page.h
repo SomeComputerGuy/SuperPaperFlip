@@ -32,7 +32,7 @@ public:
 private:
     void banner(Canvas& c, const SetupPage& page, float d, float seconds);
     void banner_card(Canvas& c, const SetupPage& page, Rect area, float d, float seconds);
-    void corner(Canvas& c, Rect to, ImagePtr image);
+    Color corner(Rect to);
     void draw_scene(Canvas& c, float card_wide, float card_tall, float seconds);
 
     bool info_ = false, music_ = false;

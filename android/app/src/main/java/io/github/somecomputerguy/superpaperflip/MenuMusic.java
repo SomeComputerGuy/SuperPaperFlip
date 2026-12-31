@@ -22,11 +22,20 @@ final class MenuMusic {
 
     static volatile float gain = 1, volume = 1;  // what the player set (MenuRules.boostGain, volumeGain)
 
+    private static final String KEY = "menu_music";
+
     private static Player player;  // the menu's, not that of the pages
 
-    /** The game's title song while the menu is open. */
-    static synchronized void play(boolean on) {
-        if (!on) {
+    static boolean wanted(MainActivity a) { return a.prefs.getBoolean(KEY, true); }
+
+    static void tap(MainActivity a) {
+        a.prefs.edit().putBoolean(KEY, !wanted(a)).apply();
+        play(a, true);
+    }
+
+    /** The game's title song while the menu is open, if the player wants it. */
+    static synchronized void play(MainActivity a, boolean open) {
+        if (!open || !wanted(a)) {
             if (player != null) player.halt();
             player = null;
             return;

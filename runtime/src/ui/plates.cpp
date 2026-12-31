@@ -208,7 +208,7 @@ void ring(Canvas& c, Rect r, float radius, float wide, Color color) {
 Color faded(Color c, float a) { return (c & 0xFFFFFF) | (Color)std::lround((c >> 24) * a) << 24; }
 
 void art_button(Canvas& c, const Button& b, Rect to, float size, float d, bool focused, bool down, float dim, Color tint) {
-    constexpr Color kOnMain = 0xFF0B1A0B, kPictureDown = 0xFF9A9A9A, kPictureChosen = 0xFFB4B4B4;
+    constexpr Color kOnMain = 0xFF0B1A0B;
     if (b.picture) return c.image(picture(b.picture), to, down ? kPictureDown : focused ? kPictureChosen : kWhite);
     const bool red = b.look == Button::Red;
     const char* name = down ? (red ? "setup_btn_red_pressed.9.png" : "setup_btn_pressed.9.png") : focused ? "setup_btn_selected.9.png"
@@ -218,6 +218,13 @@ void art_button(Canvas& c, const Button& b, Rect to, float size, float d, bool f
     c.nine(patch, to, to.h / patch.image->h, faded(tint, dim));
     const std::u32string t = wide(b.text);
     centred(c, t, kGame, to.inset(14 * d, 0), size * font(kGame, t).height(1), faded(!down && (focused || (b.look == Button::Main && !red)) ? kOnMain : kWhite, dim), 0);
+}
+
+void music_button(Canvas& c, Rect to, bool on, Color tint, const ImagePtr& cross) {
+    constexpr float kCross = 0.55f;
+    c.image(on ? picture("setup_music.png") : grey_picture("setup_music.png"), to, tint);
+    const float wide = to.w * kCross;
+    if (!on && cross) c.image(cross, {to.right() - wide, to.bottom() - wide, wide, wide});
 }
 
 void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge, int style) {

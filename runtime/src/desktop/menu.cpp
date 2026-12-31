@@ -310,6 +310,11 @@ void show(bool bare) {
     g_view.on_sound = menu_audio::play;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
     g_view.on_info = [] { g_view.ask(about(), nullptr); };
+    g_view.music_on = menu_audio::menu_music_on();
+    if (menu_audio::has_music(*g_disc)) g_view.on_music = [] {
+        menu_audio::toggle_menu_music();
+        g_view.music_on = menu_audio::menu_music_on();
+    };
     g_view.text_scale = (float)kTextSizes[text_size()] / 100;
     g_view.bare = bare;
     if (!bare) g_view.set_background(g_background, std::make_unique<art::Scene>(std::make_shared<art::Studio>(g_disc, config::cache_dir + "/pages", art::Studio::For::Menu, g_larger)));
