@@ -35,7 +35,7 @@ struct Memory {
     Memory() {
         at.room = global + 0x44, at.story = global + 0x140;
         at.sequence = block(4), at.next_sequence = block(4), at.system_level = block(4), at.cameras = block(4 * 15);
-        at.shapes = at.people = at.objects = at.items = block(4);
+        at.shapes = at.people = at.objects = at.items = at.shops = at.lifts = block(4);
         for (int i = 0; i < 15; i++) st32(at.cameras + 4 * i, camera);
         go(kGame, 1), room("he1_01");
     }
@@ -65,12 +65,14 @@ void counters() {
     check(s.items[0] == 0x41 && s.items[1] == 0x4B && !s.items[2] && s.key_items[0] == 0x34 && s.maps_owned[0] == 6 && s.cards[7] == 1, "items, maps and cards");
     check(s.characters == 3 && s.pixls == 5, "characters and Pixls that can be chosen");
 
-    stf32(m.player + 0x5C, 12.5f), stf32(m.player + 0x64, -40), st8(m.player + 0x38, 2), st32(m.player + 0x1488, 222), st32(m.player + 0x120, 4), st16(m.camera + 0xA, 1);
+    stf32(m.player + 0x5C, 12.5f), stf32(m.player + 0x64, -40), st8(m.player + 0x38, 2), st32(m.player + 0x1488, 222), st32(m.player + 0x120, 4), st32(m.camera, 0x4000), st16(m.camera + 0xA, 1);
     st32(m.at.story, 58), strcpy((char*)ppc_ptr(m.global + 0x64), "doa1_l"), strcpy((char*)ppc_ptr(m.global + 0xA4), "mac_02");
     st32(m.global + 0x144 + 4 * 13, 1u << 5), st8(m.global + 0x544 + 351, 9);
     s = read(m.at);
     check(s.place[0] == 12.5f && s.place[2] == -40 && s.character == 2 && s.pixl == 222 && s.deep, "where the player is, who it is, and 3D");
     check(!strcmp(s.room, "he1_01") && !strcmp(s.door, "doa1_l") && !strcmp(s.before, "mac_02") && s.story == 58 && s.card && s.flag(421) && !s.flag(420) && !s.flag(5000) && s.numbers[351] == 9, "room, story and flags");
+    st32(m.camera, 0);
+    check(!read(m.at).card, "after the title comes the first scene of the chapter, with the same flag");
 
     std::string parts;
     for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp3_01", "gn4_01", "wa1_27", "an1_02", "ls4_13", "mac_02", "mg1_01", "dan_01", "he9_01"}) m.room(room), s = read(m.at), parts += std::to_string(s.chapter()) + std::to_string(s.part()) + " ";
@@ -172,12 +174,20 @@ void addresses() {
     small("levelUpWp", 0x80500030, "levelUpCheck", 0x10), small("charmWp", 0x80500034, "charmCheck", 0x14), small("caseWp", 0x80500038, "sceneCheck", 0x18), small("evtDoorWp", 0x8050003C, "doorMoving", 0);
     small("windowWp", 0x80500040, "windowCheckOpen", 0), small("hudWp", 0x80500044, "hudMain", 0x168), small("fadeWp", 0x80500048, "fadeIsFinish", 0), small("acWp", 0x8050004C, "acRunning", 0);
     small("npcWp", 0x80500050, "npcGetWorkPtr", 0), small("mobjWp", 0x80500054, "mobjReset", 0x10), small("itemWp", 0x80500058, "itemNameToPtr", 0x18);
+    small("shopWp", 0x80500060, "evt_shop_set_defs", 0x3C), wide("liftWp", 0x818E53D8, "evt_machi_set_elv_descs", 0x58, 0x60);
+    uint32_t runs = 0x80006100;
+    for (const auto& [name, many] : {std::pair{"evt_mobj_thako", 1}, {"evt_mobj_save_blk", 1}, {"evt_mobj_zyo", 1}, {"evt_mobj_eria_block", 1}, {"evt_mobj_hip_kui", 1}, {"evt_mobj_hunmer_blk", 1}, {"evt_mobj_jumpstand", 1}, {"evt_mobj_jump_kumo", 2}, {"evt_mobj_sui", 2}}) {
+        const uint32_t f = map.insert({name, 0x80007000 + 0x400 * (uint32_t)map.size()}).first->second;
+        for (uint32_t i = 0; i < (uint32_t)many; i++, runs += 4) put(code, f + 12 * i, 0x3C608000), put(code, f + 12 * i + 4, 0x38030000 | (runs & 0xFFFF)), put(code, f + 12 * i + 8, 0x901E0240);
+        put(code, f + 12 * (uint32_t)many, 0x4E800020);
+    }
     map["mapWork"] = 0x8050005C, map["mapName"] = 0x804E3F94, map["story"] = 0x804E4090, put(data, 0x80500010, 0x804E3F50);
     recomp::Program program;
     program.add(code), program.add(data);
     Addresses found{};
     std::string err;
-    check(find(program, map, found, err) && found.player == 0x8049EE58 && found.fades == 0x80500048 && found.global == 0x804E3F50 && found.room == 0x804E3F94, "the addresses are found " + err);
+    check(find(program, map, found, err) && found.player == 0x8049EE58 && found.fades == 0x80500048 && found.global == 0x804E3F50 && found.room == 0x804E3F94 && found.shops == 0x80500060 && found.lifts == 0x818E53D8, "the addresses are found " + err);
+    check(found.chest == 0x80006100 && found.save == 0x80006104 && found.places[0] == 0x80006108 && found.places[8] == 0x80006128, "and what each kind of object runs");
     console::Map other = map;
     other["fadeWp"] += 4;
     check(!find(program, other, found, err) && err.find("fadeWp") != err.npos, "a program that has one elsewhere is refused");

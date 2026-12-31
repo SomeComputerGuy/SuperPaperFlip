@@ -13,14 +13,78 @@ namespace {
 constexpr int kEvery = 6, kStands = 20;  // steps between two looks; looks without a change until something stands still again
 constexpr uint32_t kMostShapes = 8192, kMostTriangles = 20000;
 
-void beings(std::vector<Live::Being>& to, const Part& work, uint32_t count, uint32_t list, uint32_t size, uint32_t flags, uint32_t hidden, uint32_t name, uint32_t length, uint32_t place) {
-    const uint32_t many = (uint32_t)std::clamp(work.word(count), 0, 1024), from = (uint32_t)work.word(list);
-    for (uint32_t i = 0; i < many; i++) {
-        const Part e(from + i * size, size);
-        if (!(e.word(flags) & 1)) continue;
-        const char* const text = (const char*)ppc_ptr(e.at + name);
-        to.push_back({std::string(text, strnlen(text, length)), {e.number(place), e.number(place + 4), e.number(place + 8)}, (e.word(flags) & (int32_t)hidden) != 0});
+constexpr uint64_t kMix = 0x9E3779B97F4A7C15u;
+
+std::shared_ptr<Shape> read_shape(const Part& e) {
+    constexpr uint32_t kEach = 84;
+    const uint32_t many = (uint32_t)std::clamp<int32_t>((int16_t)e.half(0xD8), 0, (int32_t)kMostTriangles);
+    const Part corners((uint32_t)e.word(0xDC), std::max(4u, many * kEach));
+    auto shape = std::make_shared<Shape>();
+    char name[48];
+    text(name, (uint32_t)Part((uint32_t)e.word(8), 4).word(0));
+    shape->name = name;
+    if (!corners) return shape;
+    shape->triangles.resize(many);
+    for (uint32_t t = 0; t < many; t++) {
+        Triangle& to = shape->triangles[t];
+        for (uint32_t c = 0; c < 9; c++) to.at[c / 3][c % 3] = (float)ldf32(corners.at + t * kEach + 4 * c);
+        for (const auto& c : to.at) shape->box.add(c);
     }
+    return shape;
+}
+
+int flag_of(int32_t variable) { return variable >= -130000000 && variable < -120000000 ? variable + 130000000 : -1; }
+
+void read_ways(std::vector<Live::Way>& to, const Addresses& from) {
+    const auto rows = [&](Live::Way::Kind kind, uint32_t table, int32_t many, uint32_t size, uint32_t shapes, uint32_t on) {
+        for (uint32_t i = 0; i < (uint32_t)std::clamp(many, 0, 32); i++) {
+            const Part row(table + i * size, size);
+            if (!row || !(on >> i & 1)) continue;
+            char flat[48], deep[48];
+            text(flat, (uint32_t)row.word(shapes)), text(deep, (uint32_t)row.word(shapes + 4));
+            to.push_back({kind, {flat, deep}});
+        }
+    };
+    const Part doors = behind(from.doors, 0x57C), lifts = behind(from.lifts, 12);
+    rows(Live::Way::Door, (uint32_t)doors.word(0x36C), doors.word(0x370), 0x20, 0xC, (uint32_t)doors.word(0x474));
+    rows(Live::Way::Pipe, (uint32_t)doors.word(0x2DC), doors.word(0x2E0), 0x20, 0x10, (uint32_t)doors.word(0x364));
+    rows(Live::Way::Lift, (uint32_t)lifts.word(8), lifts.word(4), 0x2C, 0x14, ~0u);  // of the last room that had some; the shapes say whether it is this one
+}
+
+void read_things(std::vector<Live::Thing>& to, const Addresses& from) {
+    const auto each = [](const Part& work, uint32_t count, uint32_t list, uint32_t size, auto&& take) {
+        for (uint32_t i = 0; i < (uint32_t)std::clamp(work.word(count), 0, 1024); i++)
+            if (const Part e((uint32_t)work.word(list) + i * size, size); e) take(e);
+    };
+    const auto put = [&](Live::Thing::Kind kind, const Part& e, uint32_t place, int flag = -1) { to.push_back({kind, {e.number(place), e.number(place + 4), e.number(place + 8)}, flag}); };
+
+    std::vector<std::string> keepers;
+    each(behind(from.shops, 8), 4, 0, 20, [&](const Part& e) {
+        char name[32];
+        text(name, (uint32_t)e.word(4));
+        if (name[0]) keepers.push_back(name);
+    });
+    each(behind(from.people, 12), 4, 8, 0x748, [&](const Part& e) {
+        // Enemies come from the room's setup file or from a template, and belong to a tribe. What another camera sees is laid over the picture.
+        constexpr int32_t kRoomCamera = 5;
+        if (!(e.word(8) & 1) || e.word(4) || e.word(0x348) || e.word(0x49C) || e.word(0x298) != kRoomCamera) return;
+        const char* const name = (const char*)ppc_ptr(e.at + 0x24);
+        if (std::ranges::count(keepers, std::string_view(name, strnlen(name, 32)))) put(Live::Thing::Keeper, e, 0x2A0);
+        else if (!(e.word(8) & 0x40000000)) put(Live::Thing::Person, e, 0x2A0);
+    });
+    each(behind(from.objects, 8), 0, 4, 0x2A8, [&](const Part& e) {
+        const uint32_t runs = (uint32_t)e.word(0x240);
+        if (!(e.word(0) & 1) || e.word(0) & 0x4000 || !runs) return;
+        if (runs == from.chest) {
+            constexpr int32_t kOpen = 100;  // since the room was entered
+            if (e.word(0x24C) != kOpen) put(Live::Thing::Chest, e, 0x18, flag_of(e.word(0x254)));
+        }
+        if (runs == from.save) put(Live::Thing::Save, e, 0x18);
+        else if (std::ranges::count(from.places, runs)) put(Live::Thing::Place, e, 0x18);
+    });
+    each(behind(from.items, 8), 0, 4, 0x88, [&](const Part& e) {
+        if (const int flag = flag_of(e.word(0x2C)); e.word(0) & 1 && !(e.word(0) & 0x802) && flag >= 0) put(Live::Thing::Item, e, 0x14, flag);
+    });
 }
 
 }  // namespace
@@ -44,13 +108,8 @@ Box Live::box(const std::string& shape) const {
     return b;
 }
 
-const Live::Being* Live::find(const std::vector<Being>& all, const std::string& name) const {
-    const auto at = std::ranges::find(all, name, &Being::name);
-    return at == all.end() || name.empty() ? nullptr : &*at;
-}
-
 std::shared_ptr<const Live> LiveReader::read(const Addresses& from, const State& s) {
-    if (!s.in_room() || s.sequence != kGame) return known_.clear(), wait_ = 0, last_ = nullptr;
+    if (!s.in_room() || s.sequence != kGame) return forget(), nullptr;
     const bool fresh = !last_ || strcmp(last_->room, s.room) != 0;
     if (!fresh && wait_-- > 0) return last_;
     wait_ = kEvery - 1;
@@ -62,51 +121,34 @@ std::shared_ptr<const Live> LiveReader::read(const Addresses& from, const State&
     const Part work = behind(from.shapes, kActive + 4);
     const Part group(work ? work.at + ((uint32_t)work.word(kActive) & 1) * kGroup : 0, kGroup);
     std::unordered_map<uint32_t, int> index;
-    bool changed = fresh;
     for (uint32_t r = 0; r < std::min<uint32_t>((uint32_t)group.word(0), 2); r++) {
         const Part room(group.at + r * kRoom, kRoom);
         const uint32_t count = std::min((uint32_t)room.word(0x188), kMostShapes), list = (uint32_t)room.word(0x18C);
         for (uint32_t i = 0; i < count; i++) {
             const Part e(list + i * kSize, kSize);
-            const uint32_t flags = e.half(0), many = (uint32_t)std::clamp<int32_t>((int16_t)e.half(0xD8), 0, (int32_t)kMostTriangles);
-            constexpr uint32_t kEach = 84;
-            const Part corners((uint32_t)e.word(0xDC), std::max(4u, many * kEach));
+            const uint32_t flags = e.half(0), attributes = (uint32_t)e.word(4);
             if (!e || flags & 0x80) continue;
-            uint64_t hash = many;
-            for (uint32_t t = 0; t < many && corners; t++) hash = (hash ^ gx::hash64(ppc_ptr(corners.at + t * kEach), 36)) * 0x9E3779B97F4A7C15u;
-            const uint32_t attributes = (uint32_t)e.word(4);
+            // The game works its corners out again only when its place (a matrix) is another: so they need not be looked at.
+            const uint64_t place = (gx::hash64(ppc_ptr(e.at + 8), 0x34) ^ gx::hash64(ppc_ptr(e.at + 0xD8), 8)) * kMix;
             const bool on = !(flags & 1);
             Known& k = known_[e.at];
-            const bool is_new = !k.shape, moved = !is_new && k.corners != hash, stood = k.still == kStands;
-            const auto counts = [&] { return k.shape->counts(true) || k.shape->counts(false); };
+            const bool is_new = !k.shape, moved = !is_new && k.place != place;
             if (is_new || moved || k.shape->on != on || k.shape->attributes != attributes) {
-                // One that starts to move leaves the map; one that is switched is another at once.
-                changed |= !is_new && (!moved || stood) && counts();
-                auto shape = std::make_shared<Shape>();
-                char name[48];
-                text(name, (uint32_t)Part((uint32_t)e.word(8), 4).word(0));
-                shape->name = name, shape->attributes = attributes, shape->on = on;
-                for (uint32_t t = 0; t < many && corners; t++) {
-                    Triangle& to = shape->triangles.emplace_back();
-                    for (uint32_t c = 0; c < 9; c++) to.at[c / 3][c % 3] = (float)ldf32(corners.at + t * kEach + 4 * c);
-                    for (const auto& c : to.at) shape->box.add(c);
-                }
-                k = {hash, moved ? 0 : is_new ? kStands : k.still, std::move(shape)};
-                changed |= !moved && counts();
-            } else if (!stood) {
-                changed |= ++k.still == kStands && counts();
+                auto shape = moved || is_new ? read_shape(e) : std::make_shared<Shape>(*k.shape);
+                shape->attributes = attributes, shape->on = on;
+                k = {place, moved ? 0 : is_new ? kStands : k.still, std::move(shape)};
+            } else if (k.still < kStands) {
+                k.still++;
             }
             const auto above = index.find((uint32_t)e.word(0x104));
             now->parents.push_back(above == index.end() ? -1 : above->second);
             index.emplace(e.at, (int)now->shapes.size());
-            now->shapes.push_back(k.shape), now->moves.push_back(k.still < kStands);
+            const bool moves = k.still < kStands;
+            if (!moves && (k.shape->counts(true) || k.shape->counts(false))) now->look = (now->look ^ place ^ attributes) * kMix + e.at;
+            now->shapes.push_back(k.shape), now->moves.push_back(moves);
         }
     }
-    changed |= last_ && last_->shapes.size() != now->shapes.size();
-    now->look = changed ? ++look_ : look_;
-    beings(now->people, behind(from.people, 12), 4, 8, 0x748, 8, 0x40000000, 0x24, 32, 0x2A0);
-    beings(now->objects, behind(from.objects, 8), 0, 4, 0x2A8, 0, 0x4000, 8, 16, 0x18);
-    beings(now->items, behind(from.items, 8), 0, 4, 0x88, 0, 0x802, 4, 12, 0x14);
+    read_ways(now->ways, from), read_things(now->things, from);
     return last_ = now;
 }
 

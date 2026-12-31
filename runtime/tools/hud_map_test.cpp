@@ -16,7 +16,7 @@ namespace {
 
 using namespace hud;
 
-constexpr uint32_t kBase = guestmap::kTextBase + 0x600000, kWork = kBase, kGroup = kWork + 0x34C, kList = kBase + 0x1000, kNames = kBase + 0x4000, kCorners = kBase + 0x5000, kPeople = kBase + 0x9000;
+constexpr uint32_t kBase = guestmap::kTextBase + 0x600000, kWork = kBase, kGroup = kWork + 0x34C, kList = kBase + 0x1000, kNames = kBase + 0x4000, kCorners = kBase + 0x5000, kPeople = kBase + 0x9000, kObjects = kBase + 0xA000, kRows = kBase + 0xB000;
 constexpr uint32_t kEachShape = 0x114;
 
 void real(uint32_t at, float v) { st32(at, std::bit_cast<uint32_t>(v)); }
@@ -27,11 +27,17 @@ struct Memory {
     int shapes = 0;
     Memory() {
         memset(ppc_ptr(kBase), 0, 0x10000);
-        at.shapes = kBase + 0xF000, at.people = kBase + 0xF004, at.objects = kBase + 0xF008, at.items = kBase + 0xF00C;
+        at.shapes = kBase + 0xF000, at.people = kBase + 0xF004, at.objects = kBase + 0xF008, at.items = kBase + 0xF00C, at.doors = kBase + 0xF010, at.shops = kBase + 0xF014, at.lifts = kBase + 0xF018;
+        at.chest = 0x80006100, at.save = 0x80006104, at.places[8] = 0x80006108;
         st32(at.shapes, kWork), st32(kWork + 0x698, 1), st32(kGroup, 1), st32(kGroup + 0x18C, kList);
         st32(at.people, kPeople), st32(kPeople + 4, 1), st32(kPeople + 8, kPeople + 0x100);
-        st32(kPeople + 0x100 + 8, 1), strcpy((char*)ppc_ptr(kPeople + 0x100 + 0x24), "man1"), real(kPeople + 0x100 + 0x2A0, 40);
+        st32(kPeople + 0x100 + 8, 1), st32(kPeople + 0x100 + 0x298, 5), strcpy((char*)ppc_ptr(kPeople + 0x100 + 0x24), "man1"), real(kPeople + 0x100 + 0x2A0, 40);
     }
+    uint32_t word(const char* s) {  // where a text is
+        const uint32_t a = texts;
+        return strcpy((char*)ppc_ptr(a), s), texts += 32, a;
+    }
+    uint32_t texts = kRows + 0x1000;
     uint32_t shape(int i) const { return kList + (uint32_t)i * kEachShape; }
     void corners(int i, float x0, float x1, float low, float high, float z0, float z1) {
         const float sides[4][4] = {{x0, high, x1, high}, {x1, high, x1, low}, {x1, low, x0, low}, {x0, low, x0, high}};
@@ -82,17 +88,28 @@ void live() {
     check(l && l->shapes.size() == 3 && l->shapes[0]->name == "jimen" && l->shapes[0]->triangles.size() == 8 && l->shapes[0]->counts(true) && !l->shapes[1]->counts(true) && l->shapes[1]->counts(false), "the shapes of a room, in 3D and in 2D");
     const Box b = l->box("A2D_doa");
     check(b.there() && b.low[0] == 100 && b.high[0] == 160 && b.high[1] == 60 && !l->box("nothing").there() && !l->box("").there(), "a door with all its parts");
-    check(l->people.size() == 1 && l->people[0].name == "man1" && l->people[0].place[0] == 40 && !l->people[0].hidden && l->objects.empty(), "who is there");
-    const uint32_t look = l->look;
+    check(l->things.size() == 1 && l->things[0].kind == Live::Thing::Person && l->things[0].place[0] == 40 && l->ways.empty(), "who is there");
+    const uint64_t look = l->look;
     check(looks(5)->look == look, "nothing new");
     st16(m.shape(part), 1);
     l = looks(1);
     check(l->look != look && !l->shapes[2]->on && !l->moves[2], "one that is switched off is another at once");
-    const uint32_t then = l->look;
-    for (int i = 0; i < 8; i++) m.corners(0, -500, 500 + (float)i, -100, 0, -100, 100), l = looks(1);
-    check(l->look == then + 1 && l->moves[0], "one that moves leaves the map once");
+    const uint64_t then = l->look;
+    const auto move = [&](float far) { m.corners(0, -500, 500 + far, -100, 0, -100, 100), real(m.shape(0) + 0xC, far), l = looks(1); };
+    move(1);
+    const uint64_t without = l->look;
+    for (int i = 2; i < 8; i++) move((float)i);
+    check(without != then && l->look == without && l->moves[0], "one that moves leaves the map once");
     l = looks(30);
-    check(l->look == then + 2 && !l->moves[0] && l->shapes[0]->box.high[0] == 507, "and comes back when it stands");
+    check(l->look != without && l->look != then && !l->moves[0] && l->shapes[0]->box.high[0] == 507, "and comes back when it stands");
+    move(0), l = looks(30);
+    check(l->look == then, "where it was before, it is the same map");
+    m.corners(0, -500, 600, -100, 0, -100, 100), real(m.shape(0) + 0xC, 9), reader.forget();
+    l = reader.read(m.at, s);
+    check(!l->moves[0] && l->shapes[0]->box.high[0] == 600, "after a state was loaded all is as if it always stood there, at once");
+    move(0);
+    reader.forget();
+    looks(1);
     st32(m.shape(0) + 0xDC, 0x12345678), st32(m.shape(1) + 8, 3);
     check(looks(1)->shapes[0]->triangles.empty() && looks(1)->shapes.size() == 3, "pointers that lead nowhere");
     st32(kGroup + 0x188, 0xFFFFFFFF), st32(kPeople + 4, 0x7FFFFFFF);
@@ -100,6 +117,29 @@ void live() {
     State away = s;
     away.sequence = kChange;
     check(!reader.read(m.at, away), "between two rooms there is none");
+}
+
+void ways_and_things() {
+    Memory m;
+    const uint32_t doors = kRows, lifts = kRows + 0x600, shops = kRows + 0x620, door = kRows + 0x680, pipe = door + 0x40, lift = pipe + 0x40, shop = lift + 0x40, items = kRows + 0x800;
+    st32(m.at.doors, doors), st32(m.at.lifts, lifts), st32(m.at.shops, shops);
+    st32(doors + 0x36C, door), st32(doors + 0x370, 2), st32(doors + 0x474, 2), st32(door + 0x2C, m.word("A2_doa")), st32(door + 0x30, m.word("A3_doa"));
+    st32(doors + 0x2DC, pipe), st32(doors + 0x2E0, 1), st32(doors + 0x364, 1), st32(pipe + 0x10, m.word("A2_dokan")), st32(pipe + 0x14, 0x12345678);
+    st32(lifts + 4, 1), st32(lifts + 8, lift), st32(lift + 0x14, m.word("A2_ere")), st32(lift + 0x18, m.word("A2_ere"));
+    st32(shops, shop), st32(shops + 4, 2), st32(shop + 4, m.word("mise")), st32(shop + 24, m.word(""));
+    st32(kPeople + 4, 3);
+    const uint32_t keeper = kPeople + 0x100 + 0x748, enemy = keeper + 0x748;
+    st32(keeper + 8, 0x40000001), st32(keeper + 0x298, 5), st32(enemy + 0x298, 5), strcpy((char*)ppc_ptr(keeper + 0x24), "mise"), st32(enemy + 8, 1), st32(enemy + 0x49C, 125), strcpy((char*)ppc_ptr(enemy + 0x24), "npc_00000001");
+    st32(m.at.objects, kObjects), st32(kObjects, 5), st32(kObjects + 4, kObjects + 0x10);
+    const uint32_t runs[5] = {0x80006100, 0x80006104, 0x80006108, 0x8000610C, 0x80006100};
+    for (uint32_t i = 0; i < 5; i++) st32(kObjects + 0x10 + i * 0x2A8, i < 4 ? 1 : 0x4001), st32(kObjects + 0x10 + i * 0x2A8 + 0x240, runs[i]), st32(kObjects + 0x10 + i * 0x2A8 + 0x254, (uint32_t)(-130000000 + 527));
+    st32(m.at.items, items), st32(items, 3), st32(items + 4, items + 0x10);
+    for (uint32_t i = 0; i < 3; i++) st32(items + 0x10 + i * 0x88, i == 1 ? 3 : 1), st32(items + 0x10 + i * 0x88 + 0x2C, i == 2 ? 0u : (uint32_t)(-130000000 + 611));
+    const auto l = LiveReader().read(m.at, in_room());
+    check(l->ways.size() == 3 && l->ways[0].kind == Live::Way::Door && l->ways[0].shape[0] == "A2_doa" && l->ways[0].shape[1] == "A3_doa" && l->ways[1].kind == Live::Way::Pipe && l->ways[1].shape[0] == "A2_dokan" && l->ways[1].shape[1].empty() && l->ways[2].shape[1] == "A2_ere", "the ways that are open");
+    std::string all;
+    for (const Live::Thing& t : l->things) all += std::to_string(t.kind) + ":" + std::to_string(t.flag) + " ";
+    check(all == "0:-1 1:-1 2:527 3:-1 4:-1 5:611 ", "a person, a shopkeeper, a chest, a save block, a place and an item: " + all);
 }
 
 void ground() {
@@ -143,11 +183,12 @@ void ground() {
 
 void map() {
     Memory m;
+    st32(kPeople + 4, 0);
     State s = in_room();
     m.add("jimen", 0, -500, 500, -100, 0, -100, 100);
     LiveReader reader;
     auto l = reader.read(m.at, s);
-    RoomMap map([](Rooms&) { return true; }, [] {
+    RoomMap map([] {
         art::Signs signs;
         for (art::Picture& p : signs) p.w = p.h = 8, p.pixels.assign(64, 0xFF0000FF);
         return signs;
@@ -174,6 +215,15 @@ void map() {
     check(all.size() == 3 && all[0].alpha > 0.5f && map.describe().starts_with("3D"), "one view fades into the other " + map.describe());
     shows("he1_01", 60);
     check(all.size() == 2 && all[0].alpha == 1, "until it is there");
+    const int drawn = map.drawn();
+    for (int i = 0; i < 4; i++) s.deep = !s.deep, shows("he1_01", 60);
+    check(map.drawn() == drawn && drawn == 2 && all[0].alpha == 1 && map.describe().starts_with("3D"), "turning again and again draws nothing anew: " + std::to_string(map.drawn()));
+    m.add("hasi", 0, 0, 100, 20, 40, -100, 100);
+    for (int i = 0; i < 6; i++) l = reader.read(m.at, s);
+    shows("he1_01", 60);
+    check(map.drawn() == drawn + 1, "something new in the room is drawn, in the view that is seen");
+    s.deep = false, shows("he1_01", 60), s.deep = true, shows("he1_01", 60);
+    check(map.drawn() == drawn + 2, "and in the other when it is");
     s.place[0] = 5000;
     shows("he1_01", 60);
     check(all.size() == 2, "for a moment outside");
@@ -190,6 +240,7 @@ void map() {
 
 void hud_map_tests() {
     live();
+    ways_and_things();
     ground();
     map();
 }

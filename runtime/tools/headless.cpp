@@ -21,6 +21,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "disc/image.h"
 #include "fifo_writer.h"
@@ -200,6 +201,8 @@ void wait_at_random() {
 }
 #endif
 
+struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud::RoomMap> map; std::string last, last_plan, last_map; std::vector<float> costs; } g_hud;
+
 [[noreturn]] void finish(int status) {
 #ifdef HEADLESS_DRAWS
     if (!status) while (g_live.drawn < g_pictures) std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -208,6 +211,12 @@ void wait_at_random() {
     for (const auto& [what, n] : g_counts) printf("  %s: %" PRIu64 "\n", what.c_str(), n);
     for (const std::string& f : console::nand::names()) printf("  file %s\n", f.c_str());
     print_threads();
+    if (auto& c = g_hud.costs; !c.empty()) {
+        std::ranges::sort(c);
+        float all = 0;
+        for (float one : c) all += one;
+        printf("  what the second screen reads takes in a step: %.1f microseconds, 1 in 10 more than %.1f, 1 in 100 more than %.1f, at most %.1f\n", all / (float)c.size(), c[c.size() * 9 / 10], c[c.size() * 99 / 100], c.back());
+    }
     if (!g_memory_file.empty()) {
         std::ofstream file(g_memory_file, std::ios::binary);
         file.write((const char*)ppc_ptr(guestmap::kTextBase), guestmap::kTextSize);
@@ -370,7 +379,6 @@ void use_slots(uint32_t fields) {
 
 // What a second screen would show. The text of what stays the same is not written again.
 constexpr const char* kPages[] = {"none", "black", "title", "level"};
-struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud::RoomMap> map; std::string last, last_plan, last_map; } g_hud;
 
 void follow_hud(uint32_t fields) {
 #ifdef HEADLESS_DRAWS
@@ -386,7 +394,7 @@ void follow_hud(uint32_t fields) {
         << " hp " << s.hp << '/' << s.most_hp << " coins " << s.coins << " score " << s.score << '/' << s.next_score << " shown " << s.shown_hp << ' ' << s.shown_coins << ' ' << s.shown_score << " level " << s.level << " attack " << s.attack << " tokens " << s.tokens
         << " as " << (int)s.character << " of " << (int)s.characters << " pixl " << s.pixl << " of " << s.pixls << " effects " << s.effects << " menu " << s.menu << '.' << s.menu_page
         << (s.card ? " card" : "") << (s.held ? " held" : "") << " fade " << (s.dark >= 1 ? "black" : s.dark > 0 ? "dark" : "no") << '/' << (s.covered >= 1 ? "whole" : s.covered > 0 ? "part" : "no") << '/' << s.effect
-        << " doors " << s.doors_on << " pipes " << s.pipes_on << " items";
+        << " items";
     for (int16_t i : s.items) if (i) now << ' ' << i;
     now << " keys";
     for (int16_t i : s.key_items) if (i) now << ' ' << i;
@@ -605,11 +613,7 @@ int run(int argc, char** argv) {
     if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (g_hud.on)
-        g_hud.map = std::make_unique<hud::RoomMap>([&](hud::Rooms& rooms) {
-            console::Map all;
-            std::string why;
-            return (console::map_of(id, all) && rooms.open(program, all, why)) || (fatal("%s", why.c_str()), false);
-        }, [&disc] { return art::read_signs(*disc); }), g_hud.map->finish();
+        g_hud.map = std::make_unique<hud::RoomMap>([&disc] { return art::read_signs(*disc); }), g_hud.map->finish();
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {
@@ -660,10 +664,19 @@ int run(int argc, char** argv) {
     console::set_module(std::move(module));
     console::g_trace = note, console::g_player = player;
 #ifdef HEADLESS_DRAWS
-    if (g_hud.on) hud::connect(g_hud.at, live::sent), hud::watch(true);
+    if (g_hud.on) hud::connect(g_hud.at, live::sent);
 #else
-    if (g_hud.on) hud::connect(g_hud.at, nullptr), hud::watch(true);
+    if (g_hud.on) hud::connect(g_hud.at, nullptr);
 #endif
+    if (g_hud.on) {
+        hud::watch(true);
+        static const auto read = console::g_on_step;
+        console::g_on_step = [] {
+            const auto from = std::chrono::steady_clock::now();
+            read();
+            g_hud.costs.push_back(std::chrono::duration<float, std::micro>(std::chrono::steady_clock::now() - from).count());
+        };
+    }
     start.disc = disc.get(), start.program = &program, start.map = names;
     if (!console::prepare(start, error)) fatal("%s", error.c_str());
 #ifdef HEADLESS_DRAWS

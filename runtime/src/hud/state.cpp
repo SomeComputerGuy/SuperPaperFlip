@@ -2,13 +2,16 @@
 #include "state.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstring>
 #include <deque>
 #include <mutex>
 #include <string_view>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "../system/remote.h"
 #include "live.h"
@@ -30,6 +33,7 @@ constexpr Use kUses[] = {
     {"charmWp", &Addresses::charm, "charmCheck", 0x14}, {"caseWp", &Addresses::bars, "sceneCheck", 0x18}, {"camPtrTbl", &Addresses::cameras, "camCheck3d", 0, 8},
     {"evtDoorWp", &Addresses::doors, "doorMoving", 0}, {"windowWp", &Addresses::windows, "windowCheckOpen", 0}, {"hudWp", &Addresses::own_hud, "hudMain", 0x168},
     {"npcWp", &Addresses::people, "npcGetWorkPtr", 0}, {"mobjWp", &Addresses::objects, "mobjReset", 0x10}, {"itemWp", &Addresses::items, "itemNameToPtr", 0x18},
+    {"shopWp", &Addresses::shops, "evt_shop_set_defs", 0x3C}, {"liftWp", &Addresses::lifts, "evt_machi_set_elv_descs", 0x58, 0x60},
     {"fadeWp", &Addresses::fades, "fadeIsFinish", 0}, {"acWp", &Addresses::actions, "acRunning", 0}};
 constexpr uint32_t kRoom = 0x44, kStory = 0x140;  // in the global work
 
@@ -76,6 +80,20 @@ bool acts(const Part& actions) {
     return false;
 }
 
+// What a function of the scripts gives the object that it makes to run in each step
+std::vector<uint32_t> runs(const recomp::Program& program, uint32_t function) {
+    constexpr uint32_t kRuns = 0x240, kEnd = 0x4E800020;
+    std::array<uint32_t, 32> r{};
+    std::vector<uint32_t> out;
+    for (uint32_t a = function; a < function + 0x800 && program.inText(a) && program.word(a) != kEnd; a += 4) {
+        const uint32_t w = program.word(a), op = w >> 26, d = w >> 21 & 31, s = w >> 16 & 31;
+        if (op == 15 && !s) r[d] = w << 16;
+        else if (op == 14) r[d] = s && r[s] ? with(r[s], w) : 0;
+        else if (op == 36 && (w & 0xFFFF) == kRuns) out.push_back(r[d]);
+    }
+    return out;
+}
+
 void read_fades(const Part& all, State& s) {
     constexpr uint32_t kEach = 0x90, kFirst = 8;
     for (uint32_t i = 0; i < 2; i++) {  // the second is laid over the first
@@ -95,6 +113,9 @@ void read_fades(const Part& all, State& s) {
     }
 }
 
+// The camera that the scripts keep for a show, such as a chapter's title
+bool stage(const Addresses& at) { return Part(ld32(at.cameras + 4 * 11), 4).word(0) & 0x4000; }
+
 Moment moment(const Addresses& at, const State& s, const Part& doors) {
     if (behind(at.home, 8).half(4) & 0x30) return Moment::Home;
     switch (s.sequence) {
@@ -113,8 +134,7 @@ Moment moment(const Addresses& at, const State& s, const Part& doors) {
     if (ld32(at.system_level)) return Moment::Message;
     if (doors.half(0) & 0x73CF) return Moment::Door;
     if (talks(behind(at.windows, 7 * 0x48))) return Moment::Talk;
-    const Part flat(ld32(at.cameras + 4 * 11), 4);
-    if (behind(at.bars, 0x38).word(0x34) || acts(behind(at.actions, 8)) || (s.held && !(flat.word(0) & 0x4000))) return Moment::Scene;
+    if (behind(at.bars, 0x38).word(0x34) || acts(behind(at.actions, 8)) || (s.held && !stage(at))) return Moment::Scene;
     return Moment::Play;
 }
 
@@ -133,7 +153,7 @@ LiveReader g_reader;                  // the game's thread
 uint32_t g_count = 0, g_loads = 0;  // only the game's thread writes them
 
 void step() {
-    if (!g_watched.load(std::memory_order_relaxed)) return;
+    if (!g_watched.load(std::memory_order_relaxed)) return g_reader.forget();
     State s = read(g_at);
     s.steps = ++g_count, s.loads = g_loads;
     const uint64_t position = g_position ? g_position() : 0;
@@ -177,6 +197,13 @@ bool find(const recomp::Program& program, const console::Map& map, Addresses& to
     const uint32_t global = data_word(program, to.global);
     if (global + kRoom != to.room || global + kStory != to.story) return err = "the program has its global work elsewhere", false;
     to.global = global;
+    for (const auto& [name, many, first] : {std::tuple{"evt_mobj_thako", 1u, &to.chest}, {"evt_mobj_save_blk", 1u, &to.save}, {"evt_mobj_zyo", 1u, &to.places[0]}, {"evt_mobj_eria_block", 1u, &to.places[1]},
+                                            {"evt_mobj_hip_kui", 1u, &to.places[2]}, {"evt_mobj_hunmer_blk", 1u, &to.places[3]}, {"evt_mobj_jumpstand", 1u, &to.places[4]}, {"evt_mobj_jump_kumo", 2u, &to.places[5]}, {"evt_mobj_sui", 2u, &to.places[7]}}) {
+        if (!at(name, function)) return false;
+        const std::vector<uint32_t> all = runs(program, function);
+        if (all.size() != many || !std::ranges::all_of(all, [&](uint32_t a) { return program.inText(a); })) return err = std::string("the program has another ") + name, false;
+        std::ranges::copy(all, first);
+    }
     return true;
 }
 
@@ -188,7 +215,7 @@ State read(const Addresses& at) {
     s.story = (int32_t)ld32(at.story);
     for (uint32_t i = 0; i < std::size(s.flags); i++) s.flags[i] = ld32(at.global + 0x144 + 4 * i);
     memcpy(s.numbers, ppc_ptr(at.global + 0x544), sizeof s.numbers);
-    s.card = s.flag(421);
+    s.card = s.flag(421) && stage(at);  // the flag alone stays until the first scene is over
 
     const Part player(at.player, 0x1490), bag(at.bag, 0x68C), hud = behind(at.own_hud, 0x64);
     for (uint32_t i = 0; i < 3; i++) s.place[i] = player.number(0x5C + 4 * i);
@@ -209,10 +236,8 @@ State read(const Addresses& at) {
 
     s.menu = behind(at.pause, 0x40).word(0x1C);
     if (s.menu == kPlusMenu) s.menu_page = behind(at.plus_menu, 0x88).word(0x84);
-    const Part doors = behind(at.doors, 0x57C);
-    if (s.in_room()) s.pipes_on = (uint32_t)doors.word(0x364), s.doors_on = (uint32_t)doors.word(0x474);
     read_fades(behind(at.fades, 0x25C), s);
-    s.moment = moment(at, s, doors);
+    s.moment = moment(at, s, behind(at.doors, 0x57C));
     return s;
 }
 
@@ -230,6 +255,7 @@ void watch(bool on) {
 void forget() {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_loads++;
+    g_reader.forget();
     g_steps.clear(), g_live = nullptr, g_shown = {}, g_shown.loads = g_loads;
 }
 

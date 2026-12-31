@@ -33,7 +33,7 @@ struct State {
     Moment moment;
     bool went_black;   // the picture was covered since the last look, if only for a moment
     bool deep;         // 3D
-    bool card;         // a chapter's title is shown
+    bool card;         // a chapter's title is shown, not its first scene
     bool held;         // the player cannot act
     int32_t sequence, stage, menu, menu_page;
     char room[32], door[32], before[32], next[32];  // the door it was entered by; the room before; while it changes, the one asked for
@@ -53,7 +53,6 @@ struct State {
     float covered;     // the same for one of any colour
     int32_t effect;    // a fade that is a moving picture and has no such number: 1 it covers the room, 2 it opens it; 0: none
 
-    uint32_t doors_on, pipes_on;  // a bit for each row of the room's tables (Way::row)
     uint32_t flags[42];           // GSWF
     uint8_t numbers[512];         // GSW, from 1 on
 
@@ -69,7 +68,8 @@ struct Live;  // the room around the player (live.h)
 
 struct Addresses {
     uint32_t player, bag, room, story, global, sequence, next_sequence, sequence_work, system_level, home, pause, plus_menu, search, level_up, charm, bars, cameras, doors, windows, own_hud,
-        fades, actions, people, objects, items, shapes;
+        fades, actions, people, objects, items, shapes, shops, lifts;
+    uint32_t chest, save, places[9];  // the functions that such objects run in each step
 };
 // From the program's map, each checked against an instruction that uses it. false: this is not the program we know
 bool find(const recomp::Program& program, const console::Map& map, Addresses& to, std::string& err);

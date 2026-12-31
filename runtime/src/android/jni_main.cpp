@@ -374,7 +374,7 @@ JNI_FN(jint, secondMap)(JNIEnv* env, jclass, jint w, jint h, jfloat unit, jint c
     auto& all = g_second.sprites;
     if (!g_game || !g_started) return 0;
     if (!g_second.map)
-        g_second.map = std::make_unique<hud::RoomMap>([](hud::Rooms& rooms) { return g_game->rooms(rooms); }, [disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); });
+        g_second.map = std::make_unique<hud::RoomMap>([disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); });
     const uint32_t c = (uint32_t)colour & 0xFFFFFF;
     all = g_second.map->show(g_second.plan.room, g_second.state, g_second.live, {hud::mix(c, 0, 0.2f), hud::mix(c, 0xFFFFFF, 0.5f), hud::mix(c, 0, 0.65f)}, (float)w, (float)h, unit, seconds);
     all.resize(std::min(all.size(), (size_t)env->GetArrayLength(to) / kEach));

@@ -22,6 +22,7 @@ namespace {
 constexpr float kLost = -1e9f, kPin = 34, kHeadTall = 60, kHeadUp = 30, kHead = 25, kSignTall = 54, kFadeEdge = 60;
 constexpr float kStoreyFade = 0.35f, kStoreyWait = 0.25f, kFaint = 0.35f, kSure = 2, kFoot = 0.4f, kGone = -900;
 constexpr int kGroups = 6;
+constexpr size_t kKept = 4;  // from the side and from above, and one more of each: another storey, or how it was before something moved
 constexpr uint32_t kWhite = 0xFFFFFF;
 
 enum Icon : int { kPipe = art::kSigns, kLift, kIcons };
@@ -141,8 +142,7 @@ private:
 };
 
 struct View {  // a drawn map
-    uint32_t look = 0;
-    uint64_t depth = 0;
+    uint64_t look = 0, depth = 0;
     bool deep = false;
     Ground ground;
     std::shared_ptr<const Storeys> storeys;
@@ -194,20 +194,19 @@ float within(float v, float edge, float room) { return std::max(edge, std::min(r
 }  // namespace
 
 struct RoomMap::Page {
-    Rooms rooms;  // the map's thread
-    bool open = false;
     Icons icons{};
     std::array<ImagePtr, 4> edges{edge(0), edge(1), edge(2), edge(3)};
     ImagePtr mover;
     uint32_t mover_tone = 0;
 
     char room[32] = {};
-    std::shared_ptr<const Room> its;           // ways and things
     std::shared_ptr<const Live> live;
     State now{};
     float w = 0, h = 0, unit = 0;
     Tones tones{};
     std::shared_ptr<const View> view, before;
+    std::deque<std::shared_ptr<const View>> kept;  // the last ones, the newest first
+    int drawn = 0;
     bool building = false, off_map = false;
     float fade = 1, waited = 0, astray = 0, mx = kLost, mz = 0, gather = 1;
     int storey = 0;
@@ -220,7 +219,10 @@ struct RoomMap::Page {
 
     void enter(const char* name);
     void look(float seconds);
-    void build(int to);
+    void show_storey(int to);
+    void keep(const std::shared_ptr<const View>& v);
+    void stand(std::shared_ptr<const View> v);
+    void build(std::shared_ptr<const View> same, int to);
     std::vector<Want> wants(bool persons) const;
     void mark();
     void crowd();
@@ -233,29 +235,51 @@ struct RoomMap::Page {
 void RoomMap::Page::enter(const char* name) {
     memset(room, 0, sizeof room);
     strncpy(room, name, sizeof room - 1);
-    its = nullptr, live = peopled = nullptr, view = before = nullptr, now = {};
+    live = peopled = nullptr, view = before = nullptr, now = {}, kept.clear();
     building = off_map = false, fade = 1, waited = astray = 0, mx = kLost, gather = 1, storey = 0;
     wanted.clear(), markers.clear(), people.clear(), people_shown = 0, marked = nullptr;
-    if (!has_map(room)) return;
-    work.run([this, name = std::string(room)]() -> std::function<void()> {
-        auto r = std::make_shared<Room>();
-        if (open) rooms.read(name, *r);
-        return [this, r, name, there = open] {
-            if (there && name == room) its = r;
-        };
-    });
 }
 
-void RoomMap::Page::build(int to) {
-    building = true;
+// The map of how it is now, from the player's storey or from another one: a kept one, or one that is drawn.
+void RoomMap::Page::show_storey(int to) {
+    const Point p = on_map(now.deep, now.place);
+    const uint64_t depth = now.deep ? 0 : depth_key(*live, now.place[2]);
+    std::shared_ptr<const View> same;  // the same ground
+    for (const auto& v : kept) {
+        if (v->deep != now.deep || v->look != live->look || v->depth != depth) continue;
+        if (!same) same = v, to = to < 0 ? v->storeys->storey(p.x, p.y, p.z, 0, 0) : to;
+        if (v->plan.storey == to) return stand(v);
+    }
+    build(std::move(same), to);
+}
+
+void RoomMap::Page::keep(const std::shared_ptr<const View>& v) {
+    std::erase(kept, v);
+    kept.push_front(v);
+    if (kept.size() > kKept) kept.pop_back();
+}
+
+void RoomMap::Page::stand(std::shared_ptr<const View> v) {
+    keep(v);
+    storey = v->plan.storey, waited = 0;
+    // A view that becomes another one without anything to see stays away; so does the first one.
+    before = v->plan.image && view && view->plan.image ? view : nullptr;
+    fade = before ? 0 : 1;
+    if (!view || view->deep != v->deep || view->plan.scale != v->plan.scale || view->plan.x != v->plan.x || view->plan.z != v->plan.z) mx = kLost, people_shown = 0;
+    view = std::move(v), peopled = nullptr;
+}
+
+void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
+    building = true, drawn++;
     // The field stays where it is when something of the room changes.
-    const std::optional<Rect> was = view && view->deep == now.deep ? std::optional(view->extent) : std::nullopt;
-    work.run([this, live = live, s = now, was, to, name = std::string(room), w = w, h = h, unit = unit, tones = tones, old = view]() -> std::function<void()> {
+    const auto last = std::ranges::find(kept, now.deep, [](const auto& v) { return v->deep; });
+    const std::optional<Rect> was = last != kept.end() ? std::optional((*last)->extent) : std::nullopt;
+    work.run([this, live = live, s = now, was, to, name = std::string(room), w = w, h = h, unit = unit, tones = tones, same = std::move(same)]() -> std::function<void()> {
         auto v = std::make_shared<View>();
-        v->look = live->look, v->deep = s.deep, v->depth = depth_key(*live, s.place[2]);
+        v->look = live->look, v->deep = s.deep, v->depth = s.deep ? 0 : depth_key(*live, s.place[2]);
         std::vector<uint8_t> fate;
-        if (old && old->deep && s.deep && old->look == v->look) {
-            v->ground = old->ground, v->storeys = old->storeys;
+        if (same && s.deep) {
+            v->ground = same->ground, v->storeys = same->storeys;
         } else {
             v->ground = s.deep ? ground_from_above(*live) : side_view(*live, s.place[2], fate);
             v->storeys = s.deep ? std::make_shared<const Storeys>(v->ground) : std::make_shared<const Storeys>();
@@ -266,17 +290,13 @@ void RoomMap::Page::build(int to) {
             v->extent = {x, y, std::max(was->right(), v->extent.right()) - x, std::max(was->bottom(), v->extent.bottom()) - y};
         }
         const Point p = on_map(s.deep, s.place);
-        const int storey = !s.deep ? 0 : to >= 0 ? std::min(to, (int)v->storeys->cuts().size()) : v->storeys->storey(p.x, p.y, p.z, 0, 0);
-        if (v->extent.w > 0) v->plan = room_plan(v->ground, v->extent, *v->storeys, storey, s.deep ? nullptr : &fate, tones, w, h, unit);
-        return [this, v, name, storey] {
+        v->plan.storey = !s.deep ? 0 : to >= 0 ? std::min(to, (int)v->storeys->cuts().size()) : v->storeys->storey(p.x, p.y, p.z, 0, 0);
+        if (v->extent.w > 0) v->plan = room_plan(v->ground, v->extent, *v->storeys, v->plan.storey, s.deep ? nullptr : &fate, tones, w, h, unit);
+        return [this, v, name] {
             if (name != room) return;
             building = false;
-            this->storey = storey, waited = 0;
-            // A view that becomes another one without anything to see stays away; so does the first one.
-            before = v->plan.image && view && view->plan.image ? view : nullptr;
-            fade = before ? 0 : 1;
-            if (!view || view->deep != v->deep || view->plan.scale != v->plan.scale || view->plan.x != v->plan.x || view->plan.z != v->plan.z) mx = kLost, people_shown = 0;
-            view = v, peopled = nullptr;
+            if (view && v->deep != now.deep) keep(v);  // meanwhile the player turned back
+            else stand(v);
         };
     });
 }
@@ -284,43 +304,31 @@ void RoomMap::Page::build(int to) {
 void RoomMap::Page::look(float seconds) {
     if (fade < 1 && (fade = std::min(1.0f, fade + seconds / kStoreyFade)) == 1) before = nullptr;
     if (!live || building || fade < 1) return;
-    if (!view || view->look != live->look || view->deep != now.deep || (!now.deep && view->depth != depth_key(*live, now.place[2]))) return build(-1);
+    if (!view || view->look != live->look || view->deep != now.deep || (!now.deep && view->depth != depth_key(*live, now.place[2]))) return show_storey(-1);
     if (!view->deep || view->storeys->cuts().empty()) return;
     const Point p = player();
     const int at = view->storeys->storey(p.x, p.y, p.z, storey, Storeys::kSlack);
     waited = at == storey ? 0 : waited + seconds;
-    if (waited >= kStoreyWait) build(at);
+    if (waited >= kStoreyWait) show_storey(at);
 }
 
 std::vector<Want> RoomMap::Page::wants(bool persons) const {
+    using Way = Live::Way;
+    using Thing = Live::Thing;
     std::vector<Want> out;
     const auto put = [&](int icon, const float (&p)[3]) {
         if (p[1] > kGone) out.push_back({icon, {std::round(p[0]), std::round(p[1]), std::round(p[2])}});
     };
-    const auto done = [&](const Thing& t) { return t.flag >= 0 && now.flag((uint32_t)t.flag); };
-    if (persons) {
-        for (const Live::Being& b : live->people) {
-            const auto is = [&](Thing::Kind kind) { return std::ranges::any_of(its->things, [&](const Thing& t) { return t.kind == kind && !b.name.empty() && t.name == b.name; }); };
-            if (!b.hidden && is(Thing::Person) && !is(Thing::Shop)) put((int)art::Sign::People, b.place);
-        }
-        return out;
-    }
-    for (const Way& w : its->ways) {
-        // What the story hasn't opened yet isn't shown, nor what only Tippi finds.
-        const uint32_t on = w.kind == Way::Pipe ? now.pipes_on : now.doors_on;
-        if ((w.kind != Way::Door && w.kind != Way::Pipe && w.kind != Way::Lift) || (w.kind != Way::Lift && w.row >= 0 && w.row < 32 && !(on >> w.row & 1))) continue;
+    for (const Way& w : live->ways) {
+        if (persons) break;
         Box b = live->box(w.shape[view->deep]);
         if (!b.there()) b = live->box(w.shape[!view->deep]);
         if (b.there()) put(w.kind == Way::Door ? (int)art::Sign::Door : w.kind == Way::Pipe ? (int)kPipe : (int)kLift, {b.middle(0), b.low[1], b.middle(2)});
     }
-    std::vector<std::string_view> had;  // the script names some twice, for different times
-    for (const Thing& t : its->things) {
-        const bool item = t.kind == Thing::Item, keeper = t.kind == Thing::Shop;
-        if (t.kind == Thing::Block || t.kind == Thing::Person || done(t) || (item && t.flag < 0) || std::ranges::count(had, t.name)) continue;
-        const Live::Being* const b = live->find(keeper ? live->people : item ? live->items : live->objects, t.name);
-        if (!b || (b->hidden && !keeper)) continue;
-        had.push_back(t.name);
-        put((int)(keeper ? art::Sign::Shop : item || t.kind == Thing::Chest ? art::Sign::Things : t.kind == Thing::Save ? art::Sign::Save : art::Sign::Places), b->place);
+    for (const Thing& t : live->things) {
+        if ((t.kind == Thing::Person) != persons || (t.flag >= 0 && now.flag((uint32_t)t.flag))) continue;
+        constexpr art::Sign kSign[] = {art::Sign::People, art::Sign::Shop, art::Sign::Things, art::Sign::Save, art::Sign::Places, art::Sign::Things};  // Thing::Kind
+        put((int)kSign[t.kind], t.place);
     }
     return out;
 }
@@ -433,7 +441,7 @@ void RoomMap::Page::place(float seconds) {
 
 std::vector<Sprite> RoomMap::Page::draw(float seconds) {
     std::vector<Sprite> out;
-    if (!view || !view->plan.image || !its) return out;
+    if (!view || !view->plan.image) return out;
     const RoomPlan& p = view->plan;
     const float u = unit, iw = (float)p.image->w, ih = (float)p.image->h;
     // Until the map of the new view is there, the old one stays as it was.
@@ -484,9 +492,8 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
     return out;
 }
 
-RoomMap::RoomMap(std::function<bool(Rooms&)> open, std::function<art::Signs()> signs) : page_(std::make_unique<Page>()) {
-    page_->work.run([page = page_.get(), open = std::move(open), signs = std::move(signs)]() -> std::function<void()> {
-        page->open = open(page->rooms);
+RoomMap::RoomMap(std::function<art::Signs()> signs) : page_(std::make_unique<Page>()) {
+    page_->work.run([page = page_.get(), signs = std::move(signs)]() -> std::function<void()> {
         auto all = std::make_shared<Icons>();
         const art::Signs from = signs();
         for (size_t i = 0; i < from.size(); i++)
@@ -498,14 +505,15 @@ RoomMap::RoomMap(std::function<bool(Rooms&)> open, std::function<art::Signs()> s
 RoomMap::~RoomMap() = default;
 
 void RoomMap::finish() { page_->work.finish(); }
+int RoomMap::drawn() const { return page_->drawn; }
 
 std::string RoomMap::describe() const {
     const Page& p = *page_;
-    if (!has_map(p.room) || !p.view || !p.view->plan.image || !p.its) return "no map";
+    if (!has_map(p.room) || !p.view || !p.view->plan.image) return "no map";
     constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "pipe", "lift"};
     const View& v = *p.view;
     const Point at = on_map(v.deep, p.now.place);
-    std::string out = std::string(v.deep ? "3D" : "2D") + " look " + std::to_string(v.look) + " faces " + std::to_string(v.ground.kinds.size()) + " pale " + std::to_string(std::ranges::count(v.plan.fate, Storeys::Other)) + " storey " + std::to_string(p.storey) + " of " +
+    std::string out = std::string(v.deep ? "3D" : "2D") + " drawn " + std::to_string(p.drawn) + " faces " + std::to_string(v.ground.kinds.size()) + " pale " + std::to_string(std::ranges::count(v.plan.fate, Storeys::Other)) + " storey " + std::to_string(p.storey) + " of " +
                       std::to_string(v.storeys->cuts().size() + 1) + " field " + std::to_string(v.plan.image->w) + 'x' + std::to_string(v.plan.image->h) + " scale " + std::to_string((int)std::lround(v.plan.scale * 10)) + " from " + std::to_string((int)v.extent.x) + ' ' + std::to_string((int)v.extent.y) + " to " + std::to_string((int)v.extent.right()) + ' ' + std::to_string((int)v.extent.bottom()) + " at " + std::to_string((int)std::lround(at.x / 5) * 5) + ' ' + std::to_string((int)std::lround(at.z / 5) * 5) + (p.off_map ? " off" : "") + (v.hides(at.x, at.y, at.z) ? " hidden" : "");
     const auto tell = [&](const Marker& k) {
         for (size_t i = 0; i < kIcons; i++)

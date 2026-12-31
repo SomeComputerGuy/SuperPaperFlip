@@ -13,5 +13,4 @@ void sound_tests();                             // system_sound_test.cpp
 void save_tests(const std::string& new_folder);  // system_save_test.cpp
 void mods_tests();                              // system_mods_test.cpp
 void hud_tests();                               // hud_test.cpp
-void hud_rooms_tests();                         // hud_rooms_test.cpp
 void hud_map_tests();                           // hud_map_test.cpp

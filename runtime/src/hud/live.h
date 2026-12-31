@@ -33,26 +33,27 @@ struct Shape {
 
 struct Live {
     char room[32] = {};
-    uint32_t look = 0;                 // another number when something that stands still has changed
+    uint64_t look = 0;                 // of all that stands still: the same number, the same map
     std::vector<std::shared_ptr<const Shape>> shapes;
     std::vector<bool> moves;           // which of them
     std::vector<int> parents;          // what each belongs to, among those before it; -1: nothing
-    struct Being { std::string name; float place[3]; bool hidden; };
-    std::vector<Being> people, objects, items;
+    struct Way { enum Kind : uint8_t { Door, Pipe, Lift } kind; std::string shape[2]; };  // its shape in 2D and in 3D
+    std::vector<Way> ways;             // those that the game has switched on
+    struct Thing { enum Kind : uint8_t { Person, Keeper, Chest, Save, Place, Item } kind; float place[3]; int flag; };  // flag: the GSWF that says that it is done, or -1
+    std::vector<Thing> things;         // without what isn't to be seen
 
     Box box(const std::string& shape) const;  // with all that belongs to it
-    const Being* find(const std::vector<Being>& all, const std::string& name) const;
 };
 
 class LiveReader {
 public:
     std::shared_ptr<const Live> read(const Addresses& from, const State& s);  // once in each step; null: no room
+    void forget() { known_.clear(), last_ = nullptr; }
 private:
-    struct Known { uint64_t corners; int still; std::shared_ptr<const Shape> shape; };
+    struct Known { uint64_t place; int still; std::shared_ptr<const Shape> shape; };
     std::unordered_map<uint32_t, Known> known_;
     std::shared_ptr<const Live> last_;
     int wait_ = 0;
-    uint32_t look_ = 0;
 };
 
 }  // namespace hud
