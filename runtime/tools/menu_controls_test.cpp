@@ -35,7 +35,8 @@ bool set(const std::string& name, int value) { return set(name, std::to_string(v
 }  // namespace desktop::options
 
 namespace desktop::shortcuts { void run(int) {} }
-namespace redraw::buttons { void use(const Marks&) {} }
+static redraw::buttons::Marks g_marks;
+namespace redraw::buttons { void use(const Marks& m) { g_marks = m; } }
 
 namespace ui {
 std::string text(const std::string& name, const std::vector<std::string>&) { return name; }
@@ -137,6 +138,16 @@ void controllers(void (*check)(bool ok, const char* what)) {
     m.assign(pad_map::kFast, SDL_GAMEPAD_BUTTON_START, pad_map::usual(true));
     controls::keep(controls::last(), m);
     check(controls::settings_in_use() == "R3", "the button that opens the settings is named, also the second one");
+
+    controls::keep(controls::last(), pad_map::usual(true));  // of the Pro Controller, which was used last
+    const auto shown = [](int pictures) {
+        g_options["button_pictures"] = std::to_string(pictures);
+        controls::show_marks();
+        return g_marks.two + g_marks.one + g_marks.flip;
+    };
+    check(shown(0) == "ABX" && shown(1).empty() && shown(4) == "ABX", "the game shows the buttons of the controller, its own, or a Nintendo one's");
+    check(shown(2) == "BAY" && g_marks.brand == redraw::buttons::Brand::Xbox && shown(3) == "\u25CB\u2715\u25B3" && g_marks.brand == redraw::buttons::Brand::PlayStation, "or those in the same places of an Xbox or PlayStation one");
+    shown(0);
 
     constexpr int kPulses = 20;
     std::thread game([] {
