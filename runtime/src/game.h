@@ -26,8 +26,8 @@ struct Game {
 };
 
 // The disc reader: opens the player's copy of the game. nullptr: it can't be played, and `why` is
-// the name of the text that tells the player (android/app/src/main/res/values/strings.xml).
-std::unique_ptr<Game> open(const std::string& path, std::string& why);
+// the name of the text that tells the player (android/app/src/main/res/values/strings.xml); `file` is what it names.
+std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file = nullptr);
 
 // loads the prepared code (config::code_dir), starts the renderer and then the game, and returns when it has ended
 void boot(Game& game);

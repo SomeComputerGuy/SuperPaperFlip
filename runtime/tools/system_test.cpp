@@ -129,6 +129,14 @@ static void start_state(const std::string& folder) {
     check(close && close->read(0x10020, 0x20, got.data()) && std::equal(got.begin(), got.begin() + 0x20, want.begin()), "and when the next one is close");
     check(close && close->read(0x10028, 4, got.data()) && got[0] == 0xBB, "which is read, too");
     make_disc(folder);
+    std::string bad;
+    fs::resize_file(folder + "/files/setup/odd.dat", 36);
+    check(!disc::open_folder(folder, err, &bad) && bad == "files/setup/odd.dat", "a file that is too short is named: " + bad);
+    fs::remove(folder + "/files/setup/odd.dat");
+    check(!disc::open_folder(folder, err, &bad) && bad == "files/setup/odd.dat", "one that is missing, too: " + bad);
+    fs::remove(folder + "/sys/main.dol");
+    check(!disc::open_folder(folder, err, &bad) && bad == "sys/main.dol", "and the main program: " + bad);
+    make_disc(folder);
     check(disc->read(0x8000, 0x60, got.data()) && got == Bytes(0x60, 0xDD), "the main program at its place on the disc");
 
     recomp::Program program;

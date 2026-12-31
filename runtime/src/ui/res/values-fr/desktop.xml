@@ -2,6 +2,7 @@
 <resources>
     <string name="pc_cannot_write">Impossible d\'écrire les fichiers du jeu dans %1$s. Vérifiez l\'espace libre.</string>
     <string name="pc_running">SuperPaperFlip est déjà lancé.</string>
+    <string name="pc_incomplete">Le jeu extrait n\'est pas complet : %1$s est absent ou trop court. Veuillez extraire à nouveau votre disque.</string>
     <string name="pc_no_vulkan">Aucun pilote graphique avec Vulkan n\'a été trouvé. Installez ou mettez à jour le pilote de votre carte graphique, puis relancez SuperPaperFlip.</string>
     <string name="pc_slow_graphics">SuperPaperFlip ne peut pas utiliser votre carte graphique. Seul un rendu logiciel lent a été trouvé (%1$s).\n\nInstallez ou mettez à jour le pilote de votre carte graphique. S\'il est à jour, vérifiez que votre compte utilisateur peut utiliser la carte graphique, puis relancez SuperPaperFlip.</string>
     <string name="compile_info">Le jeu se prépare pour votre ordinateur. Cela peut prendre plusieurs minutes, et certaines nouvelles versions de SuperPaperFlip le demandent à nouveau.\n\nVous pouvez utiliser d\'autres programmes en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>

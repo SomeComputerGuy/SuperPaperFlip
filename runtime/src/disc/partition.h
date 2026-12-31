@@ -44,7 +44,7 @@ private:
 };
 
 // A partition unpacked to a folder, as Dolphin does it: sys/boot.bin, bi2.bin, apploader.img, main.dol and fst.bin,
-// the files in files/, and tmd.bin.
-std::unique_ptr<Partition> open_folder(const std::string& folder, std::string& err);
+// the files in files/, and tmd.bin. `incomplete`: the file that is missing or too short, if that is why it can't be opened
+std::unique_ptr<Partition> open_folder(const std::string& folder, std::string& err, std::string* incomplete = nullptr);
 
 }  // namespace disc

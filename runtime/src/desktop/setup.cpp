@@ -39,12 +39,12 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
         ui::SetupPage page;
         page.info = text("setup_welcome");
         if (!path.empty()) {
-            std::string why;
-            if (auto opened = game::open(path, why)) {
+            std::string why, file;
+            if (auto opened = game::open(path, why, &file)) {
                 options::set(kGame, path);
                 return opened;
             }
-            page.words = path + "\n" + text(why);
+            page.words = path + "\n" + text(why, {file});
             page.problem = true;
         }
         if (places::from_hidden_copy()) page.info += "\n\n" + text("portable_hidden");
