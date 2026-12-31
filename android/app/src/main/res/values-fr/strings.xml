@@ -37,7 +37,8 @@
     <string name="game_gone">« %1$s » est introuvable. Le fichier a été déplacé ou supprimé, ou son support n\'est pas connecté. Veuillez choisir à nouveau votre jeu.</string>
     <string name="game_unknown">SuperPaperFlip ne connaît pas cette version du jeu.</string>
     <string name="game_changed_title">Cette copie du jeu a été modifiée</string>
-    <string name="game_changed">« %1$s » est bien Super Paper Mario, mais son programme n\'est pas l\'original. Cela peut venir d\'un mod ou d\'un défaut.\n\nIl marchera peut-être. Il peut aussi planter, se bloquer quelque part ou abîmer vos sauvegardes. Faites-en d\'abord une copie.</string>
+    <string name="game_changed">« %1$s » est bien Super Paper Mario, mais son programme n\'est pas l\'original. Cela peut venir d\'un mod ou d\'un défaut.\n\nIl marchera peut-être. Il peut aussi planter, se bloquer quelque part ou abîmer vos sauvegardes. Votre sauvegarde actuelle est d\'abord gardée ; vous la trouverez dans « Sauvegardes précédentes ».</string>
+    <string name="save_not_kept">« %1$s » n\'a pas été ouvert : votre sauvegarde n\'a pas pu être copiée avant. Y a-t-il assez d\'espace libre ?</string>
     <string name="load_anyway">Charger quand même</string>
     <string name="work_channel">Installation du jeu</string>
     <string name="work_compiling">Préparation du code du jeu</string>
@@ -781,7 +782,7 @@
     <string name="folder_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
     <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, le fichier précédent est gardé : les dix derniers de chacun. Toute votre sauvegarde d\'avant une restauration l\'est aussi. Vous pouvez en reprendre une ici.</string>
     <string name="folders_hint">Où sont gardés vos sauvegardes, états et réglages</string>
-    <string name="kept_save_whole">Sauvegarde entière d\'avant une restauration</string>
+    <string name="kept_save_whole">Sauvegarde entière d\'avant une restauration ou une copie modifiée</string>
     <string name="kept_save_file">Fichier %1$d, niveau %2$d</string>
     <string name="save_played">temps de jeu %s</string>
     <string name="backup_import_more">Des fichiers seuls conviennent aussi : ceux du jeu (wiimario00 à wiimario03), data.bin d\'une Wii, ou slot1–5.state et .png des états. Choisissez-les ensemble : appui long sur le premier, puis touchez les autres.</string>

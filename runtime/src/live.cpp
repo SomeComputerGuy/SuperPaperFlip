@@ -48,6 +48,7 @@ constexpr int kFaster = 8;                           // a scene, at most
 constexpr auto kFastPicture = std::chrono::milliseconds(50);  // then the time between two pictures that are shown
 
 Options g_options;
+std::atomic<uint64_t> g_display{0};
 std::unique_ptr<gx::GraphicsThread> g_graphics;
 std::unique_ptr<gx::Pipe> g_pipe;
 std::unique_ptr<gfx::GxRenderer> g_renderer;
@@ -413,8 +414,11 @@ void show_page() { g_graphics->run_soon(gfx::show_page); }
 
 int frame_rate() { return rate::wanted(); }
 
+void set_display(int width, int height) { g_display = (uint64_t)width << 32 | (uint32_t)height; }
+
 double display_lines() {
     double w = g_options.width, h = g_options.height;
+    if (const uint64_t own = g_display; own && !w) w = (double)(own >> 32), h = (double)(uint32_t)own;
     if (!w && !gfx::picture_area(w, h)) return kHeight;
     return std::min(w, h * kShape) / kShape;
 }

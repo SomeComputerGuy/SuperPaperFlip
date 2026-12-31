@@ -351,20 +351,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** A changed copy of the game that fits: whether to play it is for the player to say. */
     private void askChanged(String text) {
         new GameDialog(this).title(R.string.game_changed_title).message(text).cancelable(false).button(R.string.opt_cancel, null)
-                .button(R.string.load_anyway, () -> {
-                    prefs.edit().putString(ACCEPTED, Native.changedGame()).commit();
-                    open(tried);
-                }).destructive().show();
+                .button(R.string.load_anyway, () -> open(tried, Native.changedGame())).destructive().show();
     }
 
-    private void open(Uri file) {
+    private void open(Uri file) { open(file, null); }
+
+    /** `accepted`: the changed program that the player has just said yes to; the save from before is kept */
+    private void open(Uri file, String accepted) {
         Context app = getApplicationContext();
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (WorkService.Work.start(this, WorkService.Work.OPEN, () -> {
             SharedPreferences p = app.getSharedPreferences("settings", MODE_PRIVATE);
             tried = file;
-            Native.acceptGame(p.getString(ACCEPTED, ""));
+            Native.acceptGame(accepted != null ? accepted : p.getString(ACCEPTED, ""));
             int why = openGame(app, file, language);
+            if (why == 0 && accepted != null) {
+                if (Native.keepSave()) p.edit().putString(ACCEPTED, accepted).commit();
+                else why = R.string.save_not_kept;
+            }
             if (why == 0) {
                 ready = Native.isPrepared();
                 complete = Native.isComplete();

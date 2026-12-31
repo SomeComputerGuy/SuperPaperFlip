@@ -57,6 +57,7 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
             continue;
         }
         if (finished) return true;
+        if (result != Stage::Work::Cancelled) options::forget("game_accepted");  // a changed copy: at the next start the player is asked again, and can choose another
         if (!try_again(stage, ui::text(result == Stage::Work::Cancelled ? "compile_cancelled" : "compile_failed", {error}))) return false;
     }
 }

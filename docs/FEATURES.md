@@ -24,7 +24,7 @@
 | Korea | Now |
 | RVZ, WBFS, ISO, WIA, CISO, GCZ and NFS | Now |
 | Disc images inside archives | Now |
-| “Load anyway” for a copy whose program was changed but still fits a known version | Now, not tried with such a copy yet |
+| “Load anyway” for a copy whose program was changed but still fits a known version; the save from before is kept | Now, tried on Linux with one changed copy |
 
 ## Screens
 
@@ -56,7 +56,7 @@
 | A crash of the game alone doesn't switch the driver back | Now, not tried on a device yet |
 | Drawing on a thread of its own, can be switched off | Now, the switch is not tried on a device yet |
 | Screen orientation: automatic or fixed, on Android | Now, not tried on a device yet |
-| Profiles for each device | Now, for the Raspberry Pi 4, the Orange Pi 5, the AYN Thor, the Pixel 10 and 11, and Android TV boxes with a 4K TV (1440p at first); with Android on the two boards, and on a TV at the Thor and the Pixels, not tried yet |
+| Profiles for each device | Now, for the Raspberry Pi 4, the Orange Pi 5, and Android TV boxes with a 4K TV (1440p at first); with Android on the two boards not tried yet |
 | Performance overlay | Now, not tried on a device yet |
 | Performance overlay on the second screen of a handheld | Now, not tried on a device yet |
 

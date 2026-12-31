@@ -57,6 +57,7 @@ void stop();          // holds it for good; a save that is being written is fini
 
 // ---- "Find the best settings" (best_settings.h)
 int frame_rate();        // pictures a second that the game is to draw
+void set_display(int width, int height);  // of the desktop while the display is switched to another mode; 0: it is not
 double display_lines();  // of the largest picture that has room
 // the last second of play
 struct Play {

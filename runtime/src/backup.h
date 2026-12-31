@@ -71,6 +71,7 @@ struct Kept {
     std::vector<Of> files;
 };
 std::vector<Kept> kept();  // the newest first
+bool keep_save();          // all files of the game that plays as they are now, among the earlier saves; true also if there are none, or they are there already
 int free_file();           // 1 to 4, the first of the game's files without a save; 0: there is none
 
 // Before the game runs: ends a restore, or puts back what one that failed has changed, and removes what is left of it.

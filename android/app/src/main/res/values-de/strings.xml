@@ -37,7 +37,8 @@
     <string name="game_gone">„%1$s“ ist nicht mehr zu finden. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht verbunden. Bitte wähle dein Spiel noch einmal.</string>
     <string name="game_unknown">SuperPaperFlip kennt diese Version des Spiels nicht.</string>
     <string name="game_changed_title">Diese Kopie des Spiels wurde verändert</string>
-    <string name="game_changed">„%1$s“ ist Super Paper Mario, aber das Programm darin ist nicht das Original. Das kann an einer Mod oder an einem Schaden liegen.\n\nVielleicht läuft es. Es kann aber auch abstürzen, an einer Stelle hängen bleiben oder deine Spielstände beschädigen. Sichere sie vorher.</string>
+    <string name="game_changed">„%1$s“ ist Super Paper Mario, aber das Programm darin ist nicht das Original. Das kann an einer Mod oder an einem Schaden liegen.\n\nVielleicht läuft es. Es kann aber auch abstürzen, an einer Stelle hängen bleiben oder deine Spielstände beschädigen. Dein jetziger Spielstand wird vorher aufgehoben; er steht dann unter „Spielstände“, „Frühere Spielstände“.</string>
+    <string name="save_not_kept">„%1$s“ wurde nicht geöffnet: Dein Spielstand konnte vorher nicht kopiert werden. Ist genug Platz frei?</string>
     <string name="load_anyway">Trotzdem laden</string>
     <string name="work_channel">Spiel einrichten</string>
     <string name="work_compiling">Spielcode wird vorbereitet</string>
@@ -781,7 +782,7 @@
     <string name="folder_not_deleted">Einige Dateien konnten nicht gelöscht werden. Versuche es noch einmal.</string>
     <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird die vorherige Datei aufbewahrt, von jeder die letzten zehn. Ebenso dein ganzer Spielstand von vor einer Wiederherstellung. Hier kannst du einen zurückholen.</string>
     <string name="folders_hint">Wo deine Spielstände, Speicherstände und Einstellungen liegen</string>
-    <string name="kept_save_whole">Ganzer Spielstand von vor einer Wiederherstellung</string>
+    <string name="kept_save_whole">Ganzer Spielstand von vor einer Wiederherstellung oder einer geänderten Kopie</string>
     <string name="kept_save_file">Datei %1$d, Level %2$d</string>
     <string name="save_played">Spielzeit %s</string>
     <string name="backup_import_more">Einzelne Dateien gehen auch: die Spielstände des Spiels (wiimario00 bis wiimario03), data.bin von einer Wii oder slot1–5.state und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen.</string>

@@ -608,6 +608,25 @@ static void from_consoles() {
     check(backup::read_folder((g_at / "in").string()).error == "backup_wii_wrong_key" && backup::read_folder((g_at / "states").string()).error == "backup_nothing_folder", "a folder of an SD card, and one without a save");
 }
 
+static void before_a_changed_copy() {
+    const auto whole = [] {
+        auto all = backup::kept();
+        std::erase_if(all, [](const backup::Kept& k) { return !k.whole; });
+        return all;
+    };
+    const size_t others = whole().size();
+    fs::remove_all(g_at / "save" / "R8PE");
+    check(backup::keep_save() && whole().size() == others, "without a save there is nothing to keep");
+    start_with({5, 0, 7, 0});
+#ifdef __linux__
+    g_steps = 0, g_then = Then::FailOnce;
+    check(!backup::keep_save() && whole().empty(), "a save that could not be kept is said, and leaves no half");
+    g_then = Then::Nothing;
+#endif
+    check(backup::keep_save() && whole().size() == 1 && whole()[0].files.size() == 2 && whole()[0].files[1].look.level == 7, "before a changed copy of the game runs, the whole save is kept");
+    check(backup::keep_save() && whole().size() == 1, "once");
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return printf("backup_test NEW_FOLDER\n"), 2;
     g_at = fs::path(argv[1]) / "app";
@@ -625,6 +644,7 @@ int main(int argc, char** argv) {
     older_backup();
     of_files();
     from_consoles();
+    before_a_changed_copy();
     fs::remove_all(argv[1]);
     printf("%s\n", g_failed ? "FAILED" : "all ok");
     return g_failed != 0;

@@ -16,6 +16,7 @@ final class Native {
     // after openGame() said "game_changed": the number of the changed program; openGame() opens it after acceptGame() with that
     static native String changedGame();
     static native void acceptGame(String program);
+    static native boolean keepSave();  // the opened game's, as it is now, among the earlier saves; false: it could not be written
     static native String gameVersion();
     static native String unpackedGame();
     static native boolean isPrepared();
