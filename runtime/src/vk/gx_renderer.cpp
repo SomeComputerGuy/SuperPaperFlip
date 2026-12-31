@@ -398,7 +398,6 @@ void GxRenderer::create_passes() {
 
 void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& cached) {
     ++vertex_frame_;
-    if (vertices_mapped_ && vertex_frame_ - *vertex_frame_done_ > gx::WordPool::kKeep) end_pass(), wait_idle();  // the chip may still read what is written now
     on_complete([done = vertex_frame_done_, before = vertex_frame_ - 1] { *done = before; });
     std::vector<VkBufferCopy> regions;
     VkDeviceSize size = 0;
@@ -433,6 +432,7 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
     }
     if (regions.empty()) return;
     if (vertices_mapped_) {
+        if (vertex_frame_ - *vertex_frame_done_ > gx::WordPool::kKeep) end_pass(), wait_idle();  // the chip may still read what was there
         for (const VkBufferCopy& r : regions) write_upload(vertices_mapped_ + r.dstOffset, cached.data() + r.dstOffset / 4, r.size);
         return;
     }
