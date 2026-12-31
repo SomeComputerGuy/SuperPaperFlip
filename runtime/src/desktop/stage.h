@@ -17,9 +17,10 @@ class Stage {
 public:
     static constexpr int kNothing = -1, kClosed = -2, kBack = -3;
 
-    Stage() = default;
+    explicit Stage(bool windowless) : windowless_(windowless) {}  // then it says everything on stdout, and each question is answered with kClosed
     ~Stage() { close(); }
     bool open(const windows::Options& options);
+    bool windowless() const { return windowless_; }
     bool is_open() const { return window_ != nullptr; }
     void close();
     int ask(const ui::SetupPage& page);
@@ -56,6 +57,7 @@ private:
     void turn_to(const ui::SetupPage& page);
     float seconds() const { return (float)(SDL_GetTicks() - started_) / 1000; }
 
+    const bool windowless_;
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
     std::unique_ptr<SdlPainter> painter_;

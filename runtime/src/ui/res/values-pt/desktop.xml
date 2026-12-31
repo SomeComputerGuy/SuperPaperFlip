@@ -19,4 +19,5 @@
     <string name="pc_fullscreen_mac">Opção+Return</string>
     <string name="pc_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
     <string name="pc_update_curl">Para procurar atualizações, o SuperPaperFlip precisa da biblioteca de sistema libcurl, que não foi encontrada. Instala-a ou transfere as novas versões do GitHub:\n%1$s</string>
+    <string name="update_launcher">O RecompLauncher mantém o SuperPaperFlip atualizado.</string>
 </resources>

@@ -19,4 +19,5 @@
     <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
     <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>
+    <string name="update_launcher">SuperPaperFlipのアップデートはRecompLauncherが行います。</string>
 </resources>

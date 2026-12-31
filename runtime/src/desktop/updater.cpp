@@ -33,7 +33,7 @@ constexpr const char *kWait = "update_wait", *kSkipped = "update_skip", *kLooked
 constexpr Uint64 kQuick = 700, kLongest = 2000;
 constexpr uint64_t kSpare = 50ull << 20;
 #ifdef SUPERPAPERFLIP_UPDATES
-constexpr bool kRelease = true;
+const bool kRelease = !places::by_launcher();
 #else
 constexpr bool kRelease = false;
 #endif

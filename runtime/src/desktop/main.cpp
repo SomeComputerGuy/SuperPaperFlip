@@ -60,7 +60,7 @@ constexpr auto kCloseTime = std::chrono::seconds(5), kWriteTime = std::chrono::s
 struct Arguments {
     std::string game;
     windows::Options windows;
-    bool ok = true;
+    bool prepare = false, ok = true;
 };
 
 int fail(const std::string& why) {
@@ -105,7 +105,9 @@ Arguments read(int argc, char** argv) {
     for (int i = 1; i < argc; i++) {
         const std::string s = argv[i];
         const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
-        if (s == "--fullscreen") a.windows.fullscreen = true;
+        if (s == "--prepare") a.prepare = true;
+        else if (s.starts_with("--game=")) a.game = s.substr(7);
+        else if (s == "--fullscreen") a.windows.fullscreen = true;
         else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.width, &a.windows.height) == 2 && a.windows.width > 0 && a.windows.height > 0;
         else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.x, &a.windows.y) == 2;
         else if (s[0] != '-' && a.game.empty()) a.game = s;
@@ -136,11 +138,13 @@ void watch_display() {
 }
 #endif
 
+int g_left = 0;
+
 [[noreturn]] void leave() {
     menu_audio::end();
     log_flush();
     SDL_Quit();
-    _exit(0);
+    _exit(g_left);
 }
 
 #ifndef _WIN32
@@ -182,7 +186,7 @@ ui::SetupPage starting() {
 }
 
 int say(Stage& stage, const windows::Options& options, const std::string& problem) {
-    fprintf(stderr, "superpaperflip: %s\n", problem.c_str());
+    if (!stage.windowless()) fprintf(stderr, "superpaperflip: %s\n", problem.c_str());
     if (!stage.open(options)) return 1;
     ui::SetupPage page;
     page.words = problem;
@@ -204,7 +208,8 @@ int run(int argc, char** argv) {
     }
 #endif
     Arguments a = read(argc, argv);
-    if (!a.ok) return fail("usage: superpaperflip [GAME] [--size WIDTHxHEIGHT] [--fullscreen]");
+    if (!a.ok) return fail("usage: superpaperflip [GAME] [--size WIDTHxHEIGHT] [--fullscreen] [--prepare --game=GAME]");
+    g_left = a.prepare;
 #ifdef _WIN32
     const fs::path data = folder("data"), cache = folder("cache"), state = folder("state");
     std::error_code made;
@@ -226,13 +231,13 @@ int run(int argc, char** argv) {
 #ifndef _WIN32
     if (!has_desktop_files()) SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR, "0");
 #endif
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
+    if (!SDL_Init(a.prepare ? 0 : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
 #ifdef __linux__
     watch_display();
 #endif
     options::load((data / "settings").string());
     use_texts(options::word("language"));
-    Stage stage;
+    Stage stage(a.prepare);
     std::error_code e;
     const fs::path code = places::portable().empty() ? cache / "code" : cache / "code" / recomp::machine_name();
     for (const fs::path& p : {data, cache / "shaders", code, state}) {
@@ -255,12 +260,16 @@ int run(int argc, char** argv) {
     install_crash_handler();
     crash_info::set("app", "SuperPaperFlip " + std::string(build::version()) + " (" + build::commit() + ")");
     if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
-    if (!tell_of_crash(stage, a.windows, (state / "captures").string())) leave();
+    if (!a.prepare && !tell_of_crash(stage, a.windows, (state / "captures").string())) leave();
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
     const auto redrawn = [&] { return redraw::larger(config::pictures_file(), game->version()); };
     const art::Larger larger = redrawn();
     stage.use(game->disc(), larger);
+    if (a.prepare) {
+        if (!prepare(stage, a.windows, *game)) leave();
+        return 0;
+    }
     std::string software;
     // for tests on a computer without a graphics card
     const bool any = getenv("SUPERPAPERFLIP_SOFTWARE_GRAPHICS") != nullptr;

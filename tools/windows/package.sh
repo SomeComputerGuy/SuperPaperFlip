@@ -14,7 +14,7 @@ APP=$WORK/$NAME
 umask 022
 mkdir "$APP"
 "$LLVM_MINGW/bin/llvm-strip" --strip-all -o "$APP/SuperPaperFlip.exe" "$BUILD/SuperPaperFlip.exe"
-install -m 644 "$BUILD/licenses.txt" "$APP/"
+install -m 644 "$BUILD/licenses.txt" "$SRC/recomplauncher.json" "$APP/"
 python3 "$SRC/tools/release/guard.py" --abi "$ABI" "$APP"
 DATE=${SOURCE_DATE_EPOCH:-$(git -C "$SRC" log -1 --format=%ct 2>/dev/null || date +%s)}
 rm -f "$OUT/$NAME.zip"

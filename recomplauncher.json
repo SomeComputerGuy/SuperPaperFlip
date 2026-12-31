@@ -1,0 +1,45 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "SomeComputerGuy/SuperPaperFlip",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Super Paper Mario (Wii disc image)",
+      "help": "Your own copy of the disc. The USA, European, Japanese and Korean releases all work.",
+      "formats": [{ "type": "file", "extensions": ["rvz", "wbfs", "iso", "wia", "ciso", "gcz"] }],
+      "check": { "ids": ["R8P"] }
+    }
+  ],
+  "prepare": {
+    "program": ["SuperPaperFlip.exe", "superpaperflip.AppImage", "superpaperflip"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Preparing the game"
+  },
+  "start": {
+    "program": ["SuperPaperFlip.exe", "superpaperflip.AppImage", "superpaperflip"],
+    "args": ["--game={input:game}"],
+    "opens": "game"
+  },
+  "saves": ["{data}/data/save", "{data}/data/settings"],
+  "folders": {
+    "logs": [{ "path": "{data}/state/captures" }]
+  },
+  "config": [{ "format": "ini", "file": [{ "path": "{data}/data/settings" }] }],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Full Screen",
+      "choices": [
+        { "label": "Off", "set": { "fullscreen": "0" } },
+        { "label": "On", "set": { "fullscreen": "1" } }
+      ],
+      "defaults": { "fullscreen": "0" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.35" },
+    "notes": "Every computer also needs a graphics driver with Vulkan."
+  }
+}

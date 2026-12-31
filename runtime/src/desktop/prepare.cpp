@@ -52,7 +52,7 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
         if (result == Stage::Work::Closed) return false;
         if (preparing::draws() && !preparing::cancelled()) {
             if (finished) return true;
-            if (const int answer = ask_for_pictures(stage, error); answer != 1) return answer == 0;
+            if (const int answer = ask_for_pictures(stage, error); answer != 1) return answer == 0 || stage.windowless();  // the game asks again when it starts
             preparing::try_pictures_again();
             continue;
         }

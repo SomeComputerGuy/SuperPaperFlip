@@ -19,4 +19,5 @@
     <string name="pc_fullscreen_mac">Option+Retour</string>
     <string name="pc_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
     <string name="pc_update_curl">Pour rechercher des mises à jour, SuperPaperFlip a besoin de la bibliothèque système libcurl, qui est introuvable. Installez-la ou téléchargez les nouvelles versions sur GitHub :\n%1$s</string>
+    <string name="update_launcher">RecompLauncher garde SuperPaperFlip à jour.</string>
 </resources>

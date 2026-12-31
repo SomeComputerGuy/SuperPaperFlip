@@ -61,6 +61,7 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
             page.problem = true;
         }
         if (places::from_hidden_copy()) page.info += "\n\n" + text("portable_hidden");
+        if (stage.windowless()) page.words = "wrong-input game " + page.words;
         page.buttons = {{text("menu_about"), Button::Normal}, {text("opt_quit"), Button::Normal}, {text("setup_choose"), Button::Main}};
         for (;;) {
             const int pressed = stage.ask(page);

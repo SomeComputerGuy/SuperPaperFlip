@@ -21,6 +21,7 @@
 #include "desktop.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
+#include "places.h"
 #include "resolutions.h"
 #include "rows.h"
 #include "update_menu.h"
@@ -218,13 +219,17 @@ std::vector<Row> game() {
              g_view.text_scale = (float)kTextSizes[i] / 100;
              g_view.refill();
          }},
-        heading("opt_group_files"),
-        {.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
-             sure("opt_other_game", text("other_game_text"), "res_restart_now", [] {
-                 options::set("game", "");
-                 g_wish = Wish::Restart;
-             });
-         }}};
+    };
+    // The launcher gives its own copy of the game at every start.
+    if (!places::by_launcher()) {
+        rows.push_back(heading("opt_group_files"));
+        rows.push_back({.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
+            sure("opt_other_game", text("other_game_text"), "res_restart_now", [] {
+                options::set("game", "");
+                g_wish = Wish::Restart;
+            });
+        }});
+    }
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
     rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", options::clear));

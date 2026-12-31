@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <utility>
 
 #include "../build_info.h"
@@ -22,6 +23,13 @@ constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3
 constexpr Uint16 kNintendo = 0x057E;
 constexpr float kFade = 400;
 constexpr ui::Color kDim = 0x99203448;
+
+void say(std::string words) {
+    std::replace(words.begin(), words.end(), '\n', ' ');
+    printf("%s\n", words.c_str());
+    fflush(stdout);
+}
+
 }  // namespace
 
 ui::Dialog about() {
@@ -34,7 +42,7 @@ ui::Dialog about() {
 }
 
 bool Stage::open(const windows::Options& o) {
-    if (window_) return true;
+    if (window_ || windowless_) return true;
     window_ = SDL_CreateWindow("SuperPaperFlip", o.width, o.height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     renderer_ = window_ ? SDL_CreateRenderer(window_, nullptr) : nullptr;
     if (!renderer_) {
@@ -55,6 +63,7 @@ void Stage::toggle_fullscreen() {
 }
 
 void Stage::use(std::shared_ptr<disc::Partition> disc, art::Larger larger) {
+    if (windowless_) return;
     coming_ = std::make_unique<art::Scene>(std::make_shared<art::Studio>(std::move(disc), config::cache_dir + "/pages", art::Studio::For::Pages, std::move(larger)));
 }
 
@@ -254,11 +263,13 @@ int Stage::frame(const ui::SetupPage& page) {
 }
 
 int Stage::ask(const ui::SetupPage& page) {
+    if (windowless_) return say(page.words), kClosed;
     for (;;)
         if (const int result = frame(page); result != kNothing) return result;
 }
 
 int Stage::ask(ui::Dialog dialog) {
+    if (windowless_) return say(dialog.title + ": " + dialog.text), kClosed;
     dialog.within = true;
     over_.open(dialog);
     dialog_ = std::move(dialog);
@@ -281,6 +292,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     page.info = job.info;
     page.buttons = {job.stop.empty() ? Button{ui::text("opt_cancel"), Button::Red} : Button{job.stop, Button::Cancel}};
     disc_ = job.disc;
+    int told = -1;
     while (!finished) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
         if (job.optional && job.optional() && page.status != job.rest && !page.stopping) {
@@ -289,6 +301,11 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             if (dialog_ && !told_) dialog_.reset();
         }
         page.done = job.progress();
+        if (windowless_) {
+            if (const int now = std::min((int)(page.done * 100), 99); now != told) say("progress " + std::to_string((told = now) / 100.0f) + " " + page.status);
+            SDL_Delay(kFrame);
+            continue;
+        }
         if (job.fixed && job.fixed()) page.stopping = true;
         page.detail = job.detail ? job.detail() : ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         const bool asking = dialog_ && !told_;
