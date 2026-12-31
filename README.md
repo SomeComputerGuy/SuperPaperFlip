@@ -17,7 +17,7 @@ on Android, Windows, Linux and Mac.
 - **Every release:** the game starts from all eight Wii discs (USA, Europe, Japan and Korea).
 
 > [!IMPORTANT]
-> **This is an alpha build.** Official testing begins next week, the week of January 4, 2027.
+> **This is an alpha build.** Official testing begins in the week of January 4, 2027.
 > Expect bugs, and back up your save. You can try it already: [get the alpha](https://github.com/SomeComputerGuy/SuperPaperFlip/releases).
 
 ## Legal
@@ -155,10 +155,10 @@ You can also [build it yourself](docs/BUILD.md).
 <details>
 <summary><b>Updating, and keeping your save safe</b></summary>
 
-1. Save in the game. Close it before you copy or replace files.
-2. Copy the `save` folder somewhere safe. The list above says where it is.
+1. Save in the game.
+2. Copy the whole `save` folder somewhere safe. The list above says where it is.
    - **Android phone or handheld:** connect it to a computer to reach the folder.
-   - **Android TV:** open the options, choose the **?** at the top right and **Share game logs**. Turn on **Include save files** and save the .zip to a USB drive. Or copy the folder with `adb pull`.
+   - **Android TV:** open the options, choose the **?** at the top right and **Share game logs**. Turn on **Include save files** and save the .zip to a USB drive. The `save` folder is in it. Or copy the folder with `adb pull /sdcard/Android/data/io.github.somecomputerguy.superpaperflip/files/save`.
 3. Install the new version over the old one. On a computer, just start the new one.
 
 **After updating:**
@@ -166,7 +166,7 @@ You can also [build it yourself](docs/BUILD.md).
 - If the new version changes how the game is translated, the first start prepares it again. This can take as long as the first time.
 - Pictures that a new version draws better are redrawn. You can play meanwhile and let it go on later.
 - Save states from an older version may not load, so save in the game, too.
-- **To put a save back:** close the game and copy the files back into the `save` folder, on an Android TV with `adb push`.
+- **To put a save back:** close the game and replace the whole `save` folder with your copy, with the folder inside it (`R8PE`, for example). On an Android TV: `adb push save /sdcard/Android/data/io.github.somecomputerguy.superpaperflip/files/`
 - Android won't let you go back to an older version without uninstalling, and that can delete your save.
 
 </details>

@@ -5,6 +5,9 @@ on:
     paths-ignore: ["README.md", "docs/**"]
   workflow_call:
   workflow_dispatch:
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 permissions:
   contents: read
 jobs:
@@ -129,4 +132,5 @@ jobs:
           name: superpaperflip-linux-${{ matrix.cpu }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
+          retention-days: 3
           compression-level: 0

@@ -5,6 +5,9 @@ on:
     paths-ignore: ["README.md", "docs/**"]
   workflow_call:
   workflow_dispatch:
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 permissions:
   contents: read
 jobs:
@@ -119,6 +122,7 @@ jobs:
           name: superpaperflip-windows-${{ matrix.arch }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
+          retention-days: 3
           compression-level: 0
 
       - name: Self-test without a game
