@@ -365,7 +365,7 @@ JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
 }
 // save states: states.h
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { states::save(slot); }
-JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { states::load(slot); }
+JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot, jboolean keep) { states::load(slot, keep); }
 JNI_FN(jboolean, removeState)(JNIEnv*, jclass, jint slot) { return states::remove(slot); }
 JNI_FN(jobjectArray, stateInfo)(JNIEnv* env, jclass, jint slot) {
     const states::Slot s = states::slot(slot);
@@ -404,6 +404,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);
+    else if (n == "muted") audio::set_muted(value != 0);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);
     else if (!mods::set_option(n, value)) LOG("[settings] there is no %s", n.c_str());
@@ -430,7 +431,9 @@ JNI_FN(jboolean, gpuDriverFailed)(JNIEnv*, jclass) { return gfx::driver_fallback
 
 // ---- what the player does; the tables of input/layout.h say what it means
 
-JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jboolean oneStick) { live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry, oneStick != 0}); }
+JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jboolean oneStick, jboolean keys) {
+    live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry, oneStick != 0, keys != 0});
+}
 JNI_FN(void, setButtonMarks)(JNIEnv* env, jclass, jstring two, jstring one, jstring flip, jint brand) {
     redraw::buttons::use({jstr(env, two), jstr(env, one), jstr(env, flip), redraw::buttons::Brand(brand)});
 }

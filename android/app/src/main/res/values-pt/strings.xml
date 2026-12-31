@@ -108,9 +108,23 @@
     <string name="opt_group_controller">Comando</string>
     <string name="opt_buttons">Botões do comando</string>
     <string name="opt_buttons_hint">O que faz cada botão do comando no jogo</string>
-    <string name="opt_buttons_note">Escolhe uma ação e depois prime o botão do comando para ela. Se esse botão do comando já estiver em uso, os dois trocam, para cada ação manter um botão. Home / Guide abre sempre o menu.</string>
+    <string name="opt_buttons_note">Escolhe uma ação e depois prime o botão do comando para ela. Se esse botão do comando já estiver em uso, os dois trocam; se algo ficasse sem botão, és avisado antes. Home / Guide abre sempre o menu.</string>
     <string name="opt_buttons_press">Prime o botão do comando para %1$s (agora: %2$s).\n\nHome / Guide ou Cancelar mantém-no como está.</string>
     <string name="opt_buttons_reset">Repor predefinição</string>
+    <string name="opt_buttons_default">Predefinição</string>
+    <string name="opt_buttons_custom">Personalizado</string>
+    <string name="btn_bottom">Botão de baixo (%1$s)</string>
+    <string name="btn_right">Botão da direita (%1$s)</string>
+    <string name="btn_left">Botão da esquerda (%1$s)</string>
+    <string name="btn_top">Botão de cima (%1$s)</string>
+    <string name="btn_cross">Cruz</string>
+    <string name="btn_circle">Círculo</string>
+    <string name="btn_square">Quadrado</string>
+    <string name="btn_triangle">Triângulo</string>
+    <string name="button_taken">%1$s é agora «%2$s». Se o usares para «%3$s», «%2$s» fica sem ele.</string>
+    <string name="button_back">«%1$s» volta a ter %2$s quando o tirares de «%3$s».</string>
+    <string name="button_take">Usar</string>
+    <string name="button_settings_stay">%1$s abre as definições. Escolhe primeiro outro botão para «%2$s», depois este fica livre.</string>
     <string name="cs_buttons_for">Para: %1$s</string>
     <string-array name="pad_functions">
         <item>Saltar / Confirmar</item>
@@ -131,6 +145,54 @@
     </string-array>
     <string name="pad_right_stick">Manípulo direito</string>
     <string name="pad_second">%1$s, segundo botão</string>
+    <string-array name="pad_point_ways">
+        <item>Apontar para cima</item>
+        <item>Apontar para baixo</item>
+        <item>Apontar para a esquerda</item>
+        <item>Apontar para a direita</item>
+    </string-array>
+    <string name="opt_page_controller">Configurar botões</string>
+    <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Zona morta e curso, para sticks gastos</string>
+    <string name="sticks_note">Mexe um stick: a imagem mostra quanto está inclinado e o que o jogo recebe. Nesta página os sticks não movem o menu, isso faz o botão direcional.</string>
+    <string name="stick_left">Stick esquerdo</string>
+    <string name="stick_right">Stick direito</string>
+    <string name="stick_dead">Zona morta</string>
+    <string name="stick_dead_hint">Quanto é preciso inclinar o stick até o jogo reagir. Aumenta se o Mario andar sozinho.</string>
+    <string name="stick_full">No máximo a partir de</string>
+    <string name="stick_full_hint">A partir daqui o jogo vê o stick todo inclinado. Diminui se o Mario não atingir a velocidade máxima.</string>
+    <string name="stick_shows">Inclinado %1$s · no jogo %2$s</string>
+    <string name="opt_group_shortcuts">Atalhos</string>
+    <string name="shortcuts_note">Aqui não há nada definido até escolheres. Se escolheres o mesmo outra vez, é retirado e o botão volta a fazer o que fazia antes. O estado guardado aqui tem um lugar próprio; o seguinte substitui-o sem perguntar. Antes de carregar esse estado, o momento em que estás também é guardado: «Antes do último carregamento» na lista de estados.</string>
+    <string name="act_save_state">Guardar um estado</string>
+    <string name="act_load_state">Carregar esse estado</string>
+    <string name="act_mute">Desligar e ligar o som</string>
+    <string name="sound_off">Som desligado</string>
+    <string name="sound_on">Som ligado</string>
+    <string name="opt_group_keys">Teclado e rato</string>
+    <string name="opt_keys">Teclas e botões do rato</string>
+    <string name="opt_keys_hint">O que faz cada tecla ou botão do rato no jogo</string>
+    <string name="opt_keys_press">Prime a tecla ou o botão do rato para %1$s, ou roda a roda do rato (agora: %2$s).\n\nEsc ou Cancelar deixa como está.</string>
+    <string name="keys_note">Escolhe uma ação e prime a tecla para ela. Se essa tecla já estiver em uso, as duas trocam; se algo ficasse sem tecla, és avisado antes. Esc abre sempre as definições.</string>
+    <string name="mouse_note">O rato também serve: os botões direito, do meio e laterais e a roda. O botão esquerdo aponta sempre para a imagem.</string>
+    <string name="mouse_right">Botão direito do rato</string>
+    <string name="mouse_middle">Botão do meio do rato</string>
+    <string name="mouse_other">Botão %1$s do rato</string>
+    <string name="wheel_up">Roda do rato para cima</string>
+    <string name="wheel_down">Roda do rato para baixo</string>
+    <string name="cs_title">Configurar comando</string>
+    <string name="cs_menu_hint">Vê o que cada botão faz no jogo e experimenta-os</string>
+    <string name="cs_no_controller">Nenhum comando ligado. Liga um (ou prime um dos botões dele) e tenta outra vez.</string>
+    <string name="cs_face_text">Como devem funcionar os quatro botões da direita?\n\nPor posição: o da direita salta e confirma, o de baixo usa o Pixl e cancela. O da esquerda abre o menu rápido, o de cima muda entre 2D e 3D.\n\nPor letras: A salta e confirma, B usa o Pixl e cancela, X muda entre 2D e 3D e Y abre o menu rápido.</string>
+    <string name="cs_face_letters">Por letras</string>
+    <string name="cs_face_position">Por posição</string>
+    <string name="cs_try_title">Experimenta</string>
+    <string name="cs_try_text">Prime qualquer botão para ver o que faz e depois %1$s quando terminares, ou %2$s para mudar os botões.</string>
+    <string name="cs_try_only">Prime qualquer botão para ver o que faz e depois %1$s quando terminares.</string>
+    <string name="cs_change">Mudar</string>
+    <string name="cs_done">Concluído</string>
+    <string name="cs_nothing">nada</string>
     <string name="opt_group_touch">Ecrã tátil</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder.</string>
@@ -231,6 +293,8 @@
     <string name="opt_slot">Estado guardado %1$d</string>
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>
     <string name="opt_last_slot">Última sessão</string>
+    <string name="opt_quick_slot">Atalho</string>
+    <string name="opt_before_slot">Antes do último carregamento</string>
     <string name="opt_slot_incompatible">%1$s · de outra versão da aplicação, não pode ser carregado</string>
     <string name="opt_slot_save">Guardar</string>
     <string name="opt_slot_load">Carregar</string>

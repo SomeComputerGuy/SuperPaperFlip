@@ -105,7 +105,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
-        pads = new Pads(prefs, this::openOptions);
+        pads = new Pads(prefs, this::openOptions, this::shortcut);
         getWindow().setDecorFitsSystemWindows(false);
         load();
         pads.show();
@@ -1014,12 +1014,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
             R.string.state_not_written, R.string.state_not_loaded};
-    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, LAST_SESSION = 8;
+    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, LAST_SESSION = 8, QUICK_SLOT = 9, BEFORE_SLOT = 10;
     private static final long RUNS_FINE_MS = 20000, WRITE_WAIT_MS = 60000;
     private static boolean begun;  // the game, in this process
     private boolean leaveSaved;
 
     String stateLabel(int slot) {
+        if (slot == QUICK_SLOT || slot == BEFORE_SLOT) return getString(slot == QUICK_SLOT ? R.string.opt_quick_slot : R.string.opt_before_slot);
         return slot == LAST_SESSION ? getString(R.string.opt_last_slot) : slot > 5 ? getString(R.string.opt_auto_slot, slot - 5) : getString(R.string.opt_slot, slot);
     }
 
@@ -1042,7 +1043,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void loadState(int slot) { loadState(slot, 15000, loaded -> {}); }
 
     private void loadState(int slot, long atMost, Consumer<Boolean> done) {
-        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot), r -> {
+        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot, slot == QUICK_SLOT), r -> {
             done.accept(r != null && r[2] != STATE_NOT_LOADED);
             tell(stateText(slot, r == null ? STATE_NOT_LOADED : r[2]));
         });
@@ -1066,6 +1067,34 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         }, 100);
     }
+
+    // ---- shortcuts
+
+    private static boolean muted;
+
+    private void shortcut(int function) {
+        if (!openDialogs.isEmpty() || !Native.gameShown()) return;
+        switch (function) {
+            case InputMapper.SAVE_STATE:
+                whenStateDone(QUICK_SLOT, 0, 30000, () -> Native.saveState(QUICK_SLOT), r -> say(stateText(QUICK_SLOT, r == null ? STATE_NOT_SAVED : r[2])));
+                break;
+            case InputMapper.LOAD_STATE:
+                if (Native.stateInfo(QUICK_SLOT)[0].equals("1")) loadState(QUICK_SLOT);
+                else say(stateLabel(QUICK_SLOT) + ": " + getString(R.string.opt_slot_empty));
+                break;
+            case InputMapper.MUTE:
+                muted = !muted;
+                Native.setOption("muted", muted ? 1 : 0);
+                MenuSounds.release();
+                say(getString(muted ? R.string.sound_off : R.string.sound_on));
+                break;
+            default: break;
+        }
+    }
+
+    static boolean muted() { return muted; }
+
+    private void say(String words) { if (!isFinishing() && !isDestroyed()) Toast.makeText(this, words, Toast.LENGTH_SHORT).show(); }
 
     private boolean leaveState() { return prefs.getBoolean("leave_state", false); }
 
@@ -1629,6 +1658,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return true;
         }
         if (code == KeyEvent.KEYCODE_BACK && !Pads.isPad(e.getDevice())) {
+            if (pads.keys().ownBack(e)) return true;
             if (!Native.gameShown()) return false;
             if (up && backDown && !e.isCanceled()) onMenu();
             backDown = first || down && backDown;
@@ -1640,7 +1670,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override
-    public boolean dispatchGenericMotionEvent(MotionEvent e) { return playing && pads.motion(e) || super.dispatchGenericMotionEvent(e); }
+    public boolean dispatchGenericMotionEvent(MotionEvent e) { return playing && (pads.motion(e) || pads.mouse(e)) || super.dispatchGenericMotionEvent(e); }
+
+    private boolean ownClick;  // of the mouse, until the button is up again
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) ownClick = playing && pads.keys().ownClick(e);
+        return ownClick || super.dispatchTouchEvent(e);
+    }
 
     @Override
     public void onInputDeviceAdded(int id) {

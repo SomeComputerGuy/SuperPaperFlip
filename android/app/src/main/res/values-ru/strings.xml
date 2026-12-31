@@ -108,9 +108,23 @@
     <string name="opt_group_controller">Геймпад</string>
     <string name="opt_buttons">Кнопки геймпада</string>
     <string name="opt_buttons_hint">Что делает каждая кнопка геймпада в игре</string>
-    <string name="opt_buttons_note">Выберите действие, затем нажмите кнопку геймпада для него. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждого действия остаётся своя. Home / Guide всегда открывает меню.</string>
+    <string name="opt_buttons_note">Выберите действие, затем нажмите кнопку геймпада для него. Если эта кнопка геймпада уже занята, кнопки меняются местами; если что-то останется без кнопки, сначала будет вопрос. Home / Guide всегда открывает меню.</string>
     <string name="opt_buttons_press">Нажмите кнопку геймпада для %1$s (сейчас: %2$s).\n\nHome / Guide или «Отмена» оставят как есть.</string>
     <string name="opt_buttons_reset">Сбросить на умолчания</string>
+    <string name="opt_buttons_default">По умолчанию</string>
+    <string name="opt_buttons_custom">Свои</string>
+    <string name="btn_bottom">Нижняя кнопка (%1$s)</string>
+    <string name="btn_right">Правая кнопка (%1$s)</string>
+    <string name="btn_left">Левая кнопка (%1$s)</string>
+    <string name="btn_top">Верхняя кнопка (%1$s)</string>
+    <string name="btn_cross">Крест</string>
+    <string name="btn_circle">Круг</string>
+    <string name="btn_square">Квадрат</string>
+    <string name="btn_triangle">Треугольник</string>
+    <string name="button_taken">%1$s сейчас: «%2$s». Если назначить её для «%3$s», «%2$s» останется без неё.</string>
+    <string name="button_back">%2$s вернётся к «%1$s», когда вы снимете её с «%3$s».</string>
+    <string name="button_take">Назначить</string>
+    <string name="button_settings_stay">%1$s открывает настройки. Сначала выберите другую кнопку для «%2$s», тогда эта освободится.</string>
     <string name="cs_buttons_for">Для: %1$s</string>
     <string-array name="pad_functions">
         <item>Прыжок / Выбор</item>
@@ -131,6 +145,54 @@
     </string-array>
     <string name="pad_right_stick">Правый стик</string>
     <string name="pad_second">%1$s, вторая кнопка</string>
+    <string-array name="pad_point_ways">
+        <item>Указать вверх</item>
+        <item>Указать вниз</item>
+        <item>Указать влево</item>
+        <item>Указать вправо</item>
+    </string-array>
+    <string name="opt_page_controller">Настройка кнопок</string>
+    <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её</string>
+    <string name="opt_sticks">Стики</string>
+    <string name="opt_sticks_hint">Мёртвая зона и ход, для изношенных стиков</string>
+    <string name="sticks_note">Отклоните стик: на картинке видно, насколько он отклонён и что получает игра. На этой странице стики не двигают меню, выбирайте крестовиной.</string>
+    <string name="stick_left">Левый стик</string>
+    <string name="stick_right">Правый стик</string>
+    <string name="stick_dead">Мёртвая зона</string>
+    <string name="stick_dead_hint">Насколько нужно отклонить стик, чтобы игра это заметила. Увеличьте, если Марио идёт сам.</string>
+    <string name="stick_full">Полный ход с</string>
+    <string name="stick_full_hint">С этого места игра считает стик отклонённым полностью. Уменьшите, если Марио не бежит на полной скорости.</string>
+    <string name="stick_shows">Отклонён на %1$s · в игре %2$s</string>
+    <string name="opt_group_shortcuts">Быстрые действия</string>
+    <string name="shortcuts_note">Здесь ничего не назначено, пока вы не выберете. Повторный выбор того же снимает назначение, и кнопка снова делает то, что делала раньше. У сохранения отсюда своё место, следующее заменяет его без вопроса. Перед загрузкой этого состояния сохраняется и текущий момент: «Перед последней загрузкой» в списке состояний.</string>
+    <string name="act_save_state">Сохранить состояние</string>
+    <string name="act_load_state">Загрузить это состояние</string>
+    <string name="act_mute">Выключить и включить звук</string>
+    <string name="sound_off">Звук выключен</string>
+    <string name="sound_on">Звук включён</string>
+    <string name="opt_group_keys">Клавиатура и мышь</string>
+    <string name="opt_keys">Клавиши и кнопки мыши</string>
+    <string name="opt_keys_hint">Что делает каждая клавиша или кнопка мыши в игре</string>
+    <string name="opt_keys_press">Нажмите клавишу или кнопку мыши для %1$s либо покрутите колесо (сейчас: %2$s).\n\nEsc или «Отмена» — оставить как есть.</string>
+    <string name="keys_note">Выберите действие, затем нажмите клавишу для него. Если клавиша уже занята, они меняются местами; если что-то останется без клавиши, сначала будет вопрос. Esc всегда открывает настройки.</string>
+    <string name="mouse_note">Мышь тоже подходит: правая, средняя и боковые кнопки и колесо. Левая кнопка всегда указывает на картинку.</string>
+    <string name="mouse_right">Правая кнопка мыши</string>
+    <string name="mouse_middle">Средняя кнопка мыши</string>
+    <string name="mouse_other">Кнопка мыши %1$s</string>
+    <string name="wheel_up">Колесо мыши вверх</string>
+    <string name="wheel_down">Колесо мыши вниз</string>
+    <string name="cs_title">Настройка геймпада</string>
+    <string name="cs_menu_hint">Посмотреть, что делает каждая кнопка в игре, и попробовать их</string>
+    <string name="cs_no_controller">Геймпад не подключён. Подключите его (или нажмите любую его кнопку) и попробуйте снова.</string>
+    <string name="cs_face_text">Как должны работать четыре кнопки справа?\n\nПо расположению: правая — прыжок и выбор, нижняя — пиксл и отмена. Левая открывает быстрое меню, верхняя переключает 2D/3D.\n\nПо буквам: A — прыжок и выбор, B — пиксл и отмена, X переключает 2D/3D, Y открывает быстрое меню.</string>
+    <string name="cs_face_letters">По буквам</string>
+    <string name="cs_face_position">По положению</string>
+    <string name="cs_try_title">Проверка</string>
+    <string name="cs_try_text">Нажмите любую кнопку, чтобы увидеть, что она делает; когда закончите, нажмите %1$s, а чтобы изменить кнопки — %2$s.</string>
+    <string name="cs_try_only">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, нажмите %1$s.</string>
+    <string name="cs_change">Изменить</string>
+    <string name="cs_done">Готово</string>
+    <string name="cs_nothing">ничего</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад».</string>
@@ -231,6 +293,8 @@
     <string name="opt_slot">Слот %1$d</string>
     <string name="opt_auto_slot">Автосохранение %1$d</string>
     <string name="opt_last_slot">Последний сеанс</string>
+    <string name="opt_quick_slot">Быстрое действие</string>
+    <string name="opt_before_slot">Перед последней загрузкой</string>
     <string name="opt_slot_incompatible">%1$s · из другой версии приложения, загрузить нельзя</string>
     <string name="opt_slot_save">Сохранить</string>
     <string name="opt_slot_load">Загрузить</string>

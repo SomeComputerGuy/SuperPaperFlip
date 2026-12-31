@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Which button, key, mouse button and place on a touch screen does what. This is the one place to change it.
+// Which button and which place on a touch screen does what. Which key: desktop/pad_map.cpp.
 #pragma once
 #include <cstdint>
 
@@ -23,20 +23,6 @@ constexpr struct { PadButton button; Action action; } kPadLayout[] = {
     {kTriggerRight, {.shake = true}},
     {kPadUp, {kUp}}, {kPadDown, {kDown}}, {kPadLeft, {kLeft}}, {kPadRight, {kRight}},
     {kSelect, {kMinus}},
-};
-
-// Keys by their place, as USB keyboards (and SDL_Scancode) number them. The mouse points while its left button is down.
-constexpr struct { uint16_t key; Action action; } kKeyLayout[] = {
-    {82, {kUp}}, {81, {kDown}}, {80, {kLeft}}, {79, {kRight}},  // arrows
-    {26, {kUp}}, {22, {kDown}}, {4, {kLeft}}, {7, {kRight}},    // W S A D
-    {44, {kTwo}}, {14, {kTwo}},                                 // space, K
-    {13, {kOne}},                                               // J
-    {15, {kOne | kTwo}},                                        // L
-    {9, {kA}}, {12, {kA}},                                      // F, I
-    {24, {kB}},                                                 // U
-    {21, {.shake = true}},                                      // R
-    {20, {.point = true}},                                      // Q
-    {40, {kMinus}}, {88, {kMinus}}, {42, {kMinus}},             // enter, enter of the number pad, backspace; escape opens the app's options
 };
 
 // The buttons on a touch screen. Places and sizes in heights of the screen: to the middle, from the left side (or, below 0,

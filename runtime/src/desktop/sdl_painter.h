@@ -9,7 +9,7 @@ namespace desktop {
 
 class SdlPainter final : public ui::Painter {
 public:
-    explicit SdlPainter(SDL_Renderer* renderer) : renderer_(renderer) {}
+    explicit SdlPainter(SDL_Renderer* renderer, bool see_through = false) : renderer_(renderer), see_through_(see_through) {}
     ~SdlPainter() override;
     void paint(const ui::Canvas& canvas) override;
     // this picture stays over the next ones, `share` of it (0 to 1)
@@ -25,6 +25,7 @@ private:
     void draw(const ui::Canvas& canvas);
 
     SDL_Renderer* renderer_;
+    const bool see_through_;
     std::unordered_map<uint64_t, Texture> textures_;
     uint64_t frame_ = 0;
     SDL_Texture* kept_ = nullptr;

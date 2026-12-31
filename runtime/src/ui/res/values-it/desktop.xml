@@ -17,6 +17,7 @@
     <string name="pc_update_ask_text">Vuoi che SuperPaperFlip cerchi una nuova versione su GitHub a ogni avvio? Ti chiederà conferma prima di installarla.\n\nNon viene inviato nulla su di te o sul tuo gioco.</string>
     <string name="pc_fullscreen">Schermo intero</string>
     <string name="pc_fullscreen_mac">Opzione+Invio</string>
+    <string name="pc_keys_note">Scegli un\'azione, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Esc apre sempre le impostazioni, %1$s lo schermo intero. Nelle impostazioni funzionano sempre le frecce, Invio ed Esc, oltre ai tasti scelti qui.</string>
     <string name="pc_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
     <string name="pc_update_curl">Per cercare aggiornamenti, SuperPaperFlip ha bisogno della libreria di sistema libcurl, che non è stata trovata. Installala oppure scarica le nuove versioni da GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher tiene aggiornato SuperPaperFlip.</string>

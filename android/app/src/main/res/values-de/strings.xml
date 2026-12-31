@@ -108,9 +108,23 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controller-Tasten</string>
     <string name="opt_buttons_hint">Welche Controller-Taste was im Spiel macht</string>
-    <string name="opt_buttons_note">Wähle eine Aktion und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Aktion eine Taste. Home / Guide öffnet immer das Menü.</string>
+    <string name="opt_buttons_note">Wähle eine Aktion und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden; bliebe dabei etwas ohne Taste, wirst du vorher gefragt. Home / Guide öffnet immer das Menü.</string>
     <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
     <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
+    <string name="opt_buttons_default">Standard</string>
+    <string name="opt_buttons_custom">Eigene</string>
+    <string name="btn_bottom">Untere Taste (%1$s)</string>
+    <string name="btn_right">Rechte Taste (%1$s)</string>
+    <string name="btn_left">Linke Taste (%1$s)</string>
+    <string name="btn_top">Obere Taste (%1$s)</string>
+    <string name="btn_cross">Kreuz</string>
+    <string name="btn_circle">Kreis</string>
+    <string name="btn_square">Quadrat</string>
+    <string name="btn_triangle">Dreieck</string>
+    <string name="button_taken">%1$s ist jetzt „%2$s“. Nimmst du sie für „%3$s“, verliert „%2$s“ sie.</string>
+    <string name="button_back">„%1$s“ bekommt %2$s zurück, wenn du sie „%3$s“ wieder wegnimmst.</string>
+    <string name="button_take">Verwenden</string>
+    <string name="button_settings_stay">%1$s öffnet die Einstellungen. Wähle zuerst eine andere Taste für „%2$s“, dann ist diese frei.</string>
     <string name="cs_buttons_for">Für: %1$s</string>
     <string-array name="pad_functions">
         <item>Springen / Bestätigen</item>
@@ -131,6 +145,54 @@
     </string-array>
     <string name="pad_right_stick">Rechter Stick</string>
     <string name="pad_second">%1$s, zweite Taste</string>
+    <string-array name="pad_point_ways">
+        <item>Zeigen: oben</item>
+        <item>Zeigen: unten</item>
+        <item>Zeigen: links</item>
+        <item>Zeigen: rechts</item>
+    </string-array>
+    <string name="opt_page_controller">Tasten einrichten</string>
+    <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Totzone und Weg, für abgenutzte Sticks</string>
+    <string name="sticks_note">Bewege einen Stick: Das Bild zeigt, wie weit er gedrückt ist und was im Spiel ankommt. Auf dieser Seite bewegen die Sticks nicht das Menü, das macht das Steuerkreuz.</string>
+    <string name="stick_left">Linker Stick</string>
+    <string name="stick_right">Rechter Stick</string>
+    <string name="stick_dead">Totzone</string>
+    <string name="stick_dead_hint">So weit lässt sich der Stick drücken, bevor das Spiel es bemerkt. Größer, wenn Mario von selbst läuft.</string>
+    <string name="stick_full">Voll gedrückt ab</string>
+    <string name="stick_full_hint">Ab hier gilt der Stick im Spiel als ganz gedrückt. Kleiner, wenn Mario nicht das volle Tempo erreicht.</string>
+    <string name="stick_shows">Gedrückt %1$s · im Spiel %2$s</string>
+    <string name="opt_group_shortcuts">Schnellzugriff</string>
+    <string name="shortcuts_note">Hier ist nichts belegt, bis du etwas wählst. Wählst du dieselbe Taste noch einmal, tut sie wieder, was sie vorher tat. Der Speicherstand von hier hat einen eigenen Platz, der nächste ersetzt ihn ohne Rückfrage. Bevor dieser Stand geladen wird, wird auch der Moment davor gespeichert: „Vor dem letzten Laden“ in der Liste der Speicherstände.</string>
+    <string name="act_save_state">Speicherstand anlegen</string>
+    <string name="act_load_state">Diesen Speicherstand laden</string>
+    <string name="act_mute">Ton aus und an</string>
+    <string name="sound_off">Ton aus</string>
+    <string name="sound_on">Ton an</string>
+    <string name="opt_group_keys">Tastatur und Maus</string>
+    <string name="opt_keys">Tasten und Maustasten</string>
+    <string name="opt_keys_hint">Welche Taste oder Maustaste was im Spiel macht</string>
+    <string name="opt_keys_press">Drücke die Taste oder Maustaste für %1$s oder dreh das Mausrad (jetzt: %2$s).\n\nEsc oder Abbrechen lässt sie, wie sie ist.</string>
+    <string name="keys_note">Wähle eine Aktion und drücke dann die Taste dafür. Ist diese Taste schon belegt, tauschen die beiden; bliebe dabei etwas ohne Taste, wirst du vorher gefragt. Esc öffnet immer die Einstellungen.</string>
+    <string name="mouse_note">Auch die Maus geht: die rechte, die mittlere und die seitlichen Tasten und das Mausrad. Die linke Taste zeigt immer auf das Bild.</string>
+    <string name="mouse_right">Rechte Maustaste</string>
+    <string name="mouse_middle">Mittlere Maustaste</string>
+    <string name="mouse_other">Maustaste %1$s</string>
+    <string name="wheel_up">Mausrad nach oben</string>
+    <string name="wheel_down">Mausrad nach unten</string>
+    <string name="cs_title">Controller einrichten</string>
+    <string name="cs_menu_hint">Sehen, was jede Taste im Spiel tut, und alle ausprobieren</string>
+    <string name="cs_no_controller">Kein Controller verbunden. Verbinde einen (oder drücke eine seiner Tasten) und versuche es noch einmal.</string>
+    <string name="cs_face_text">Wie sollen die vier Tasten rechts belegt sein?\n\nNach Lage: Die rechte springt und bestätigt, die untere setzt den Pixl ein und geht zurück. Die linke öffnet das Schnellmenü, die obere dreht.\n\nNach Buchstaben: A springt und bestätigt, B setzt den Pixl ein und geht zurück, X dreht und Y öffnet das Schnellmenü.</string>
+    <string name="cs_face_letters">Nach Buchstaben</string>
+    <string name="cs_face_position">Nach Lage</string>
+    <string name="cs_try_title">Ausprobieren</string>
+    <string name="cs_try_text">Drücke eine beliebige Taste, um zu sehen, was sie tut, dann %1$s, wenn du fertig bist, oder %2$s, um die Tasten zu ändern.</string>
+    <string name="cs_try_only">Drücke eine beliebige Taste, um zu sehen, was sie tut, dann %1$s, wenn du fertig bist.</string>
+    <string name="cs_change">Ändern</string>
+    <string name="cs_done">Fertig</string>
+    <string name="cs_nothing">nichts</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste.</string>
@@ -231,6 +293,8 @@
     <string name="opt_slot">Speicherstand %1$d</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_last_slot">Letzte Sitzung</string>
+    <string name="opt_quick_slot">Schnellzugriff</string>
+    <string name="opt_before_slot">Vor dem letzten Laden</string>
     <string name="opt_slot_incompatible">%1$s · aus einer anderen App-Version, kann nicht geladen werden</string>
     <string name="opt_slot_save">Speichern</string>
     <string name="opt_slot_load">Laden</string>

@@ -17,6 +17,7 @@
     <string name="pc_update_ask_text">起動のたびにGitHubで新しいバージョンを探しますか？インストールする前に確認します。\n\nあなたやゲームについての情報は送りません。</string>
     <string name="pc_fullscreen">全画面表示</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_keys_note">操作を選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わります。キーのない操作ができる場合は、先に確認します。Escは常に設定、%1$sは全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
     <string name="pc_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
     <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>
     <string name="update_launcher">SuperPaperFlipのアップデートはRecompLauncherが行います。</string>

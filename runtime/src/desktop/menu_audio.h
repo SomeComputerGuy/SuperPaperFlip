@@ -19,6 +19,7 @@ bool menu_music_on();
 void toggle_menu_music();
 void set_boost(int db);
 void set_volume(int percent);
+void set_muted(bool on);
 void end();
 
 }  // namespace desktop::menu_audio

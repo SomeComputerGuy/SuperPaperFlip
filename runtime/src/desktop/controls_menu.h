@@ -1,15 +1,18 @@
 #pragma once
 #include <SDL3/SDL.h>
 
+#include <functional>
 #include <vector>
 
 #include "../ui/settings_view.h"
+#include "button_names.h"
 
 namespace desktop::controls_menu {
 
 std::vector<ui::Row> rows();
-bool takes(const SDL_Event& e);  // it is for the button that is being chosen, not for the menu
+bool event(const SDL_Event& e);  // true: it is for the button or key that is being chosen or tried, not for the menu
 void tick();
 void reset();
+bool sticks_shown();             // their page is open: they do not move through the menu
 
 }  // namespace desktop::controls_menu

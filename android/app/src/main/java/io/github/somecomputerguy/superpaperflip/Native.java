@@ -60,7 +60,7 @@ final class Native {
 
     // save states: slots 1 to 5 are the player's, 6 and 7 the automatic ones, 8 the last session (runtime/src/states.h)
     static native void saveState(int slot);
-    static native void loadState(int slot);
+    static native void loadState(int slot, boolean keep);  // keep: the moment before is saved, too
     static native boolean removeState(int slot);
     static native String[] stateInfo(int slot);  // "1": used, "1": can be loaded, seconds since 1970, place, picture
     static native int savesNotWritten();         // how often a save file of the game could not be written
@@ -85,7 +85,7 @@ final class Native {
 
     /** what is printed on the buttons for 2, 1 and A; empty: the game shows its own. `brand`: 0 plain letters, 1 Xbox, 2 PlayStation */
     static native void setButtonMarks(String two, String one, String flip, int brand);
-    static native void setPad(int buttons, float lx, float ly, float rx, float ry, boolean oneStick);
+    static native void setPad(int buttons, float lx, float ly, float rx, float ry, boolean oneStick, boolean keys);
     static native void setTouchButtons(int held);
     static native void setPointer(boolean down, float x, float y);
     /** turning: null without a gyroscope */

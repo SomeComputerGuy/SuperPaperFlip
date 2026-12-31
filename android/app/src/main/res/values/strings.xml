@@ -111,9 +111,23 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controller buttons</string>
     <string name="opt_buttons_hint">Which controller button does what in the game</string>
-    <string name="opt_buttons_note">Choose an action, then press the controller button for it. If that controller button is already in use, the two swap, so every action keeps a button. Home / Guide always opens the menu.</string>
+    <string name="opt_buttons_note">Choose an action, then press the controller button for it. If that controller button is already in use, the two swap; if one would be left without a button, you are asked first. Home / Guide always opens the menu.</string>
     <string name="opt_buttons_press">Press the controller button for %1$s (now: %2$s).\n\nHome / Guide or Cancel keeps it as it is.</string>
     <string name="opt_buttons_reset">Reset to default</string>
+    <string name="opt_buttons_default">Default</string>
+    <string name="opt_buttons_custom">Custom</string>
+    <string name="btn_bottom">Bottom face button (%1$s)</string>
+    <string name="btn_right">Right face button (%1$s)</string>
+    <string name="btn_left">Left face button (%1$s)</string>
+    <string name="btn_top">Top face button (%1$s)</string>
+    <string name="btn_cross">Cross</string>
+    <string name="btn_circle">Circle</string>
+    <string name="btn_square">Square</string>
+    <string name="btn_triangle">Triangle</string>
+    <string name="button_taken">%1$s is “%2$s” now. If you use it for “%3$s”, “%2$s” loses it.</string>
+    <string name="button_back">“%1$s” gets %2$s back when you take it away from “%3$s”.</string>
+    <string name="button_take">Use it</string>
+    <string name="button_settings_stay">%1$s opens the settings. Choose another button for “%2$s” first, then this one is free.</string>
     <string name="cs_buttons_for">For: %1$s</string>
     <string-array name="pad_functions">
         <item>Jump / Confirm</item>
@@ -134,6 +148,54 @@
     </string-array>
     <string name="pad_right_stick">Right stick</string>
     <string name="pad_second">%1$s, second button</string>
+    <string-array name="pad_point_ways">
+        <item>Point up</item>
+        <item>Point down</item>
+        <item>Point left</item>
+        <item>Point right</item>
+    </string-array>
+    <string name="opt_page_controller">Set up buttons</string>
+    <string name="opt_page_controller_hint">See and try what each button does, or change it</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Dead zone and range, for worn sticks</string>
+    <string name="sticks_note">Move a stick: the picture shows how far it is pushed and what the game gets. On this page the sticks do not move through the menu, the D-pad does.</string>
+    <string name="stick_left">Left stick</string>
+    <string name="stick_right">Right stick</string>
+    <string name="stick_dead">Dead zone</string>
+    <string name="stick_dead_hint">How far the stick is pushed before the game notices. Larger if Mario walks by himself.</string>
+    <string name="stick_full">Full push at</string>
+    <string name="stick_full_hint">From here on the game sees a full push. Smaller if Mario does not reach full speed.</string>
+    <string name="stick_shows">Pushed %1$s · in the game %2$s</string>
+    <string name="opt_group_shortcuts">Shortcuts</string>
+    <string name="shortcuts_note">Nothing is set here until you choose it. Choosing the same one again takes it away, and the button does again what it did before. The save state made here has a place of its own; the next one replaces it without asking. Before that state is loaded, the moment you are at is saved too: “Before the last load” in the list of save states.</string>
+    <string name="act_save_state">Save a state</string>
+    <string name="act_load_state">Load that state</string>
+    <string name="act_mute">Sound off and on</string>
+    <string name="sound_off">Sound off</string>
+    <string name="sound_on">Sound on</string>
+    <string name="opt_group_keys">Keyboard and mouse</string>
+    <string name="opt_keys">Keys and mouse buttons</string>
+    <string name="opt_keys_hint">Which key or mouse button does what in the game</string>
+    <string name="opt_keys_press">Press the key or mouse button for %1$s, or turn the wheel (now: %2$s).\n\nEsc or Cancel keeps it as it is.</string>
+    <string name="keys_note">Choose an action, then press the key for it. If that key is already in use, the two swap; if one would be left without a key, you are asked first. Esc always opens the settings.</string>
+    <string name="mouse_note">The mouse works too: the right, middle and side buttons and the wheel. The left button always points at the picture.</string>
+    <string name="mouse_right">Right mouse button</string>
+    <string name="mouse_middle">Middle mouse button</string>
+    <string name="mouse_other">Mouse button %1$s</string>
+    <string name="wheel_up">Mouse wheel up</string>
+    <string name="wheel_down">Mouse wheel down</string>
+    <string name="cs_title">Set up controller</string>
+    <string name="cs_menu_hint">See what each button does in the game and try them out</string>
+    <string name="cs_no_controller">No controller is connected. Connect one (or press one of its buttons) and try again.</string>
+    <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: the right one jumps and confirms, the bottom one uses the Pixl and cancels. The left one opens the Quick Menu, the top one flips.\n\nBy letters: A jumps and confirms, B uses the Pixl and cancels, X flips and Y opens the Quick Menu.</string>
+    <string name="cs_face_letters">By letters</string>
+    <string name="cs_face_position">By position</string>
+    <string name="cs_try_title">Try it</string>
+    <string name="cs_try_text">Press any button to see what it does, then %1$s when you are done or %2$s to change the buttons.</string>
+    <string name="cs_try_only">Press any button to see what it does, then %1$s when you are done.</string>
+    <string name="cs_change">Change</string>
+    <string name="cs_done">Done</string>
+    <string name="cs_nothing">nothing</string>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture.</string>
@@ -234,6 +296,8 @@
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_last_slot">Last session</string>
+    <string name="opt_quick_slot">Shortcut</string>
+    <string name="opt_before_slot">Before the last load</string>
     <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>
     <string name="opt_slot_save">Save</string>
     <string name="opt_slot_load">Load</string>

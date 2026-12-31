@@ -3,14 +3,15 @@
 #include <SDL3/SDL.h>
 
 #include <string>
-#include <vector>
 
+#include "button_names.h"
 #include "pad_map.h"
 
 namespace desktop::controls {
 
 void init();
 void event(const SDL_Event& e);
+void tick();
 bool options_wanted();  // since the last call: the button or key for the options was pressed
 
 // While the options are open the game hears nothing, and what is still held when they close was not pressed in the game.
@@ -22,13 +23,21 @@ struct Press {
 };
 bool next(Press& press);  // of the controllers while hold() is on
 
-// The controller whose buttons the options show: the one used last. Without one: those of every controller that has none of its own.
-std::string name();  // empty: there is none
-pad_map::Map map();
+// The controller whose settings the options show: the one used last. Without one: those of every controller that has none of its own.
+button_names::Pad last();
+pad_map::Map map(const button_names::Pad& pad);
 pad_map::Map map_of(SDL_JoystickID pad);
-pad_map::Map usual();
-void keep(const pad_map::Map& map);
-std::vector<std::string> function_names();
-std::string mark(int function);  // what is printed on its button
+void keep(const button_names::Pad& pad, const pad_map::Map& map);
+pad_map::Sticks sticks(const button_names::Pad& pad);
+void keep(const button_names::Pad& pad, const pad_map::Sticks& sticks);
+pad_map::Push stick(SDL_JoystickID pad, bool right);  // as it is pushed, +y = down
+
+pad_map::Map keys();
+void keep_keys(const pad_map::Map& map);
+int function_of_key(int code);  // with those that do it too
+int wheel_code(const SDL_MouseWheelEvent& wheel);
+
+// The name of the button or key that does it, on what the player uses now; `none` if nothing does.
+std::string in_use(int function, const char* none);
 
 }  // namespace desktop::controls

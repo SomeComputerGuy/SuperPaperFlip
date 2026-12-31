@@ -136,9 +136,10 @@ final class GameDialog extends Dialog {
 
     GameDialog info(Runnable tap) { info = tap; return this; }
 
-    interface Capture { void got(int keyCode); }
+    interface Capture { void got(int keyCode, android.view.InputDevice from); }
     private Capture capture;
     private int captureCode;  // the controller button pressed, taken when it is released
+    private android.view.InputDevice captureFrom;
 
     /**
      * Waits for a controller button (InputMapper.assignable; triggers and a hat count as their buttons) and passes it on
@@ -147,16 +148,53 @@ final class GameDialog extends Dialog {
      */
     GameDialog captureButton(Capture c) { capture = c; return this; }
 
+    private boolean ofKeys;  // the capture is for a key or a mouse button; Esc and Back cancel
+
+    GameDialog captureKey(Capture c) {
+        ofKeys = true;
+        return captureButton(c);
+    }
+
+    private boolean capturesKey(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && e.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) return true;
+        if (!KeyMap.assignable(e)) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && captureCode == 0) captureCode = e.getKeyCode();
+        else if (e.getAction() == KeyEvent.ACTION_UP && e.getKeyCode() == captureCode) captured();
+        return true;
+    }
+
+    private boolean capturesMouse(android.view.MotionEvent e) {
+        int button = KeyMap.mouseButton(e), wheel = KeyMap.wheel(e);
+        if (wheel != 0 && captureCode == 0) {
+            captureCode = wheel;
+            captured();
+            return true;
+        }
+        if (button == 0) return false;
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_BUTTON_PRESS && captureCode == 0) captureCode = button;
+        else if (e.getActionMasked() == android.view.MotionEvent.ACTION_BUTTON_RELEASE && button == captureCode) captured();
+        return true;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        boolean other = capture != null && ofKeys && e.isFromSource(android.view.InputDevice.SOURCE_MOUSE) && (captureCode > KeyMap.MOUSE || (e.getButtonState() & ~android.view.MotionEvent.BUTTON_PRIMARY) != 0);
+        return other || super.dispatchTouchEvent(e);
+    }
+
+    private boolean ofCapture(android.view.InputEvent e) { return captureFrom == null || captureFrom.getId() == e.getDeviceId(); }
+
     private void captured() {
         Capture c = capture;
         dismiss();
-        c.got(captureCode);
+        c.got(captureCode, captureFrom);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (MainActivity.instance != null) MainActivity.instance.pads().optionsPressed(e);
         int code = e.getKeyCode();
+        if (capture != null && ofKeys) return capturesKey(e) || super.dispatchKeyEvent(e);
         if (capture == null || !(Pads.isPad(e.getDevice()) || KeyEvent.isGamepadButton(code))) return scrollWords(e) || super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
@@ -164,13 +202,16 @@ final class GameDialog extends Dialog {
             return true;
         }
         if (!InputMapper.assignable(code)) return true;
-        if (e.getAction() == KeyEvent.ACTION_DOWN && captureCode == 0 && e.getRepeatCount() == 0) captureCode = code;
-        else if (e.getAction() == KeyEvent.ACTION_UP && code == captureCode) captured();
+        if (e.getAction() == KeyEvent.ACTION_DOWN && captureCode == 0 && e.getRepeatCount() == 0) {
+            captureCode = code;
+            captureFrom = e.getDevice();
+        } else if (e.getAction() == KeyEvent.ACTION_UP && code == captureCode && ofCapture(e)) captured();
         return true;
     }
 
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if (capture != null && ofKeys) return capturesMouse(e) || super.dispatchGenericMotionEvent(e);
         if (!Pads.isPad(e.getDevice())) return super.dispatchGenericMotionEvent(e);
         if (MainActivity.instance != null) MainActivity.instance.pads().movedInMenu(e);
         if (capture == null) {
@@ -178,8 +219,10 @@ final class GameDialog extends Dialog {
             return super.dispatchGenericMotionEvent(e);
         }
         List<Integer> held = InputMapper.analogButtons(e);
-        if (captureCode == 0 && !held.isEmpty()) captureCode = held.get(0);
-        else if (captureCode != 0 && !held.contains(captureCode) && isAnalog(captureCode)) captured();
+        if (captureCode == 0 && !held.isEmpty()) {
+            captureCode = held.get(0);
+            captureFrom = e.getDevice();
+        } else if (captureCode != 0 && !held.contains(captureCode) && isAnalog(captureCode) && ofCapture(e)) captured();
         return true;
     }
 

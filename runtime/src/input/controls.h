@@ -32,8 +32,9 @@ struct Mapping {
 
 struct Pad {
     uint32_t buttons = 0;           // PadButton
-    float lx = 0, ly = 0, rx = 0, ry = 0;  // sticks, -1 to 1, to the right and down
+    float lx = 0, ly = 0, rx = 0, ry = 0;  // sticks, -1 to 1, to the right and down, without their dead zones
     bool one_stick = false;                // the one whose button turns the pointer on has no right stick
+    bool keys = false;                     // a key does it
 };
 
 class Controls {
@@ -43,7 +44,7 @@ public:
     void set_mapping(const Mapping& mapping);
 
     void pad(const Pad& state);                   // when something changes
-    void keys(uint32_t buttons, bool shake, bool point = false);  // the Remote's buttons that keys or buttons on the screen hold down
+    void keys(uint32_t buttons, bool shake, bool point = false);  // the Remote's buttons that buttons on the screen hold down
     void touch(bool down, float x, float y);      // finger or mouse, as Remote::x and y
     // The controller's sensors: turning in degrees a second and acceleration in g, to the right, up and towards the
     // player; lying flat it feels 0, 1, 0. `seconds` since the report before.

@@ -27,6 +27,9 @@ constexpr size_t kStreams = 4, kWavHeader = 44, kWavRate = 24;
 constexpr float kCeiling = 31000, kRelease = 2.1e-4f;  // as in audio_queue.cpp
 
 std::atomic<float> g_boost{1}, g_volume{1};
+std::atomic<bool> g_muted{false};
+
+float loudness() { return g_muted ? 0 : g_volume.load(); }
 
 struct FreeStream { void operator()(SDL_AudioStream* s) const { SDL_DestroyAudioStream(s); } };
 using Stream = std::unique_ptr<SDL_AudioStream, FreeStream>;
@@ -106,7 +109,7 @@ private:
                 m.waiting_.erase(m.waiting_.begin(), m.waiting_.begin() + n * 2);
             }
             if (n == 0) return;
-            const float boost = g_boost, volume = g_volume;
+            const float boost = g_boost, volume = loudness();
             for (int i = 0; i < n; i++) {
                 if (m.leaves_) m.left_ = std::max(0.0f, m.left_ - 1000.0f / ((float)kFade * (float)m.rate_));
                 const float peak = std::max(std::abs((float)pairs[i * 2]), std::abs((float)pairs[i * 2 + 1])) * boost;
@@ -196,7 +199,7 @@ void play(ui::Sound sound) {
     const SDL_AudioSpec spec{SDL_AUDIO_S16LE, 1, (int)SDL_Swap32LE(rate)};
     Stream s(device() ? SDL_CreateAudioStream(&spec, nullptr) : nullptr);
     if (!s || !SDL_BindAudioStream(device(), s.get())) return;
-    SDL_SetAudioStreamGain(s.get(), g_boost * g_volume);
+    SDL_SetAudioStreamGain(s.get(), g_boost * loudness());
     SDL_PutAudioStreamData(s.get(), &w[kWavHeader], (int)(w.size() - kWavHeader));
     SDL_FlushAudioStream(s.get());
     g_streams.push_back(std::move(s));
@@ -220,6 +223,8 @@ void set_volume(int percent) {
     const float part = (float)std::clamp(percent, 0, 100) / 100;
     g_volume = part * part;
 }
+
+void set_muted(bool on) { g_muted = on; }
 
 void end() {
     g_music.reset();

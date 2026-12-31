@@ -39,6 +39,7 @@
 #include "menu.h"
 #include "menu_audio.h"
 #include "options.h"
+#include "overlay.h"
 #include "places.h"
 #include "profiles.h"
 #include "stage.h"
@@ -300,6 +301,7 @@ int run(int argc, char** argv) {
             while (SDL_PollEvent(&event));
         }
         windows::tick();
+        controls::tick();
         last_session::tick();
         const bool wanted = controls::options_wanted();
         if (!windows::shown()) {
@@ -312,6 +314,7 @@ int run(int argc, char** argv) {
         } else {
             if (wanted) menu::open();
             wish = menu::tick();
+            overlay::tick();
             windows::look_for_cover();
             updater::clean_up();
         }
@@ -323,6 +326,7 @@ int run(int argc, char** argv) {
         end_process(0);
     }
     menu::close(false);
+    overlay::hide();
     last_session::leave();
     windows::keep_answering([&] { finish_writing(*game); });
     std::thread([] {

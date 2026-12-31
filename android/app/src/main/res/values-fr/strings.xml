@@ -108,9 +108,23 @@
     <string name="opt_group_controller">Manette</string>
     <string name="opt_buttons">Boutons de la manette</string>
     <string name="opt_buttons_hint">Ce que fait chaque bouton de la manette dans le jeu</string>
-    <string name="opt_buttons_note">Choisissez une action, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque action garde un bouton. Home / Guide ouvre toujours le menu.</string>
+    <string name="opt_buttons_note">Choisissez une action, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent ; si l\'un devait rester sans bouton, on vous le demande d\'abord. Home / Guide ouvre toujours le menu.</string>
     <string name="opt_buttons_press">Appuyez sur le bouton de la manette pour %1$s (actuellement : %2$s).\n\nHome / Guide ou Annuler le laisse tel quel.</string>
     <string name="opt_buttons_reset">Rétablir les réglages par défaut</string>
+    <string name="opt_buttons_default">Par défaut</string>
+    <string name="opt_buttons_custom">Personnalisé</string>
+    <string name="btn_bottom">Bouton du bas (%1$s)</string>
+    <string name="btn_right">Bouton de droite (%1$s)</string>
+    <string name="btn_left">Bouton de gauche (%1$s)</string>
+    <string name="btn_top">Bouton du haut (%1$s)</string>
+    <string name="btn_cross">Croix</string>
+    <string name="btn_circle">Cercle</string>
+    <string name="btn_square">Carré</string>
+    <string name="btn_triangle">Triangle</string>
+    <string name="button_taken">%1$s est maintenant « %2$s ». Si vous le prenez pour « %3$s », « %2$s » le perd.</string>
+    <string name="button_back">« %1$s » récupère %2$s quand vous le retirez à « %3$s ».</string>
+    <string name="button_take">Utiliser</string>
+    <string name="button_settings_stay">%1$s ouvre les réglages. Choisissez d\'abord un autre bouton pour « %2$s », celui-ci sera alors libre.</string>
     <string name="cs_buttons_for">Pour : %1$s</string>
     <string-array name="pad_functions">
         <item>Sauter / Confirmer</item>
@@ -131,6 +145,54 @@
     </string-array>
     <string name="pad_right_stick">Stick droit</string>
     <string name="pad_second">%1$s, deuxième bouton</string>
+    <string-array name="pad_point_ways">
+        <item>Pointer vers le haut</item>
+        <item>Pointer vers le bas</item>
+        <item>Pointer à gauche</item>
+        <item>Pointer à droite</item>
+    </string-array>
+    <string name="opt_page_controller">Configurer les boutons</string>
+    <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Zone morte et course, pour les sticks usés</string>
+    <string name="sticks_note">Bougez un stick : l\'image montre son inclinaison et ce que le jeu reçoit. Sur cette page, les sticks ne déplacent pas le menu ; utilisez la croix directionnelle.</string>
+    <string name="stick_left">Stick gauche</string>
+    <string name="stick_right">Stick droit</string>
+    <string name="stick_dead">Zone morte</string>
+    <string name="stick_dead_hint">Inclinaison à partir de laquelle le jeu réagit. Augmentez-la si Mario marche tout seul.</string>
+    <string name="stick_full">À fond dès</string>
+    <string name="stick_full_hint">À partir d\'ici, le jeu voit le stick incliné à fond. Réduisez si Mario n\'atteint pas sa vitesse maximale.</string>
+    <string name="stick_shows">Incliné %1$s · dans le jeu %2$s</string>
+    <string name="opt_group_shortcuts">Raccourcis</string>
+    <string name="shortcuts_note">Rien n\'est attribué ici tant que vous ne choisissez rien. Choisir de nouveau la même touche la libère, et elle refait ce qu\'elle faisait avant. L\'état enregistré ici a son propre emplacement ; le suivant le remplace sans demander. Avant de charger cet état, le moment où vous êtes est enregistré aussi : « Avant le dernier chargement » dans la liste des états.</string>
+    <string name="act_save_state">Enregistrer un état</string>
+    <string name="act_load_state">Charger cet état</string>
+    <string name="act_mute">Couper et remettre le son</string>
+    <string name="sound_off">Son coupé</string>
+    <string name="sound_on">Son rétabli</string>
+    <string name="opt_group_keys">Clavier et souris</string>
+    <string name="opt_keys">Touches et boutons de la souris</string>
+    <string name="opt_keys_hint">Ce que fait chaque touche ou bouton de la souris dans le jeu</string>
+    <string name="opt_keys_press">Appuyez sur la touche ou le bouton de la souris pour %1$s, ou tournez la molette (actuellement : %2$s).\n\nÉchap ou Annuler ne change rien.</string>
+    <string name="keys_note">Choisissez une action, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées ; si l\'une devait rester sans touche, on vous le demande d\'abord. Échap ouvre toujours les réglages.</string>
+    <string name="mouse_note">La souris convient aussi : les boutons droit, central et latéraux et la molette. Le bouton gauche pointe toujours sur l\'image.</string>
+    <string name="mouse_right">Bouton droit de la souris</string>
+    <string name="mouse_middle">Bouton central de la souris</string>
+    <string name="mouse_other">Bouton %1$s de la souris</string>
+    <string name="wheel_up">Molette vers le haut</string>
+    <string name="wheel_down">Molette vers le bas</string>
+    <string name="cs_title">Configurer la manette</string>
+    <string name="cs_menu_hint">Voir ce que fait chaque bouton dans le jeu et les essayer</string>
+    <string name="cs_no_controller">Aucune manette n\'est connectée. Connectez-en une (ou appuyez sur un de ses boutons) et réessayez.</string>
+    <string name="cs_face_text">Comment les quatre boutons de droite doivent-ils fonctionner ?\n\nPar position : celui de droite saute et confirme, celui du bas utilise le Pixel et annule. Celui de gauche ouvre le menu rapide, celui du haut active le système D.\n\nPar lettres : A saute et confirme, B utilise le Pixel et annule, X active le système D et Y ouvre le menu rapide.</string>
+    <string name="cs_face_letters">Par lettres</string>
+    <string name="cs_face_position">Par position</string>
+    <string name="cs_try_title">Essayer</string>
+    <string name="cs_try_text">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé, ou sur %2$s pour changer les boutons.</string>
+    <string name="cs_try_only">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé.</string>
+    <string name="cs_change">Modifier</string>
+    <string name="cs_done">Terminé</string>
+    <string name="cs_nothing">rien</string>
     <string name="opt_group_touch">Écran tactile</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
     <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour.</string>
@@ -231,6 +293,8 @@
     <string name="opt_slot">État %1$d</string>
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>
     <string name="opt_last_slot">Dernière session</string>
+    <string name="opt_quick_slot">Raccourci</string>
+    <string name="opt_before_slot">Avant le dernier chargement</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de l\'application, ne peut pas être chargé</string>
     <string name="opt_slot_save">Enregistrer</string>
     <string name="opt_slot_load">Charger</string>

@@ -1,0 +1,11 @@
+// Notes over the running game.
+#pragma once
+#include <string>
+
+namespace desktop::overlay {
+
+void tick();
+void hide();
+void say(const std::string& words);  // for a moment
+
+}  // namespace desktop::overlay

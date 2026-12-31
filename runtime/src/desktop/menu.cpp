@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "../audio_out.h"
-#include "../input/layout.h"
 #include "../live.h"
 #include "../runtime.h"
 #include "../states.h"
@@ -22,6 +21,7 @@
 #include "last_session.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
+#include "overlay.h"
 #include "places.h"
 #include "resolutions.h"
 #include "rows.h"
@@ -62,7 +62,7 @@ uint32_t g_not_kept = 0;
 std::optional<uint64_t> g_place;  // while the place is saved for a restart: which state it had before
 
 std::string slot_name(int slot) {
-    return slot == states::kLastSlot ? text("opt_last_slot") : slot > states::kSlots ? text("opt_auto_slot", {std::to_string(slot - states::kSlots)}) : text("opt_slot", {std::to_string(slot)});
+    return slot == states::kBeforeSlot ? text("opt_before_slot") : slot == states::kQuickSlot ? text("opt_quick_slot") : slot == states::kLastSlot ? text("opt_last_slot") : slot > states::kSlots ? text("opt_auto_slot", {std::to_string(slot - states::kSlots)}) : text("opt_slot", {std::to_string(slot)});
 }
 
 std::string result_text(const states::Last& r) {
@@ -218,12 +218,7 @@ std::vector<Row> graphics() {
         rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = std::clamp(options::number("tv_aspect", 0), 0, (int)modes.size() - 1),
                         .act = [](int i) { options::set("tv_aspect", i); }, .usual = 0});
     }
-#ifdef __APPLE__
-    const std::string key = text("pc_fullscreen_mac");
-#else
-    const std::string key = "F11";
-#endif
-    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = key, .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
+    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
     rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
     return rows;
@@ -390,7 +385,7 @@ void press(ui::Input key, bool repeats) {
     g_repeat_at = repeats && g_same_page ? SDL_GetTicks() + kRepeatAfter : 0;
 }
 
-// What a key does here: those of every program, and those of the game.
+// What a key does here: those of every program, and those that the player chose for the game.
 std::optional<ui::Input> way(SDL_Scancode key) {
     using ui::Input;
     switch (key) {
@@ -400,21 +395,21 @@ std::optional<ui::Input> way(SDL_Scancode key) {
     case SDL_SCANCODE_KP_ENTER: return Input::Ok;
     case SDL_SCANCODE_ESCAPE:
     case SDL_SCANCODE_BACKSPACE: return Input::Back;
+    case SDL_SCANCODE_LEFT: return Input::Left;
+    case SDL_SCANCODE_RIGHT: return Input::Right;
+    case SDL_SCANCODE_UP: return Input::Up;
+    case SDL_SCANCODE_DOWN: return Input::Down;
     default: break;
     }
-    for (const auto& k : input::kKeyLayout) {
-        if (k.key != key) continue;
-        switch (k.action.buttons) {
-        case input::kTwo: return Input::Ok;
-        case input::kOne: return Input::Back;
-        case input::kLeft: return Input::Left;
-        case input::kRight: return Input::Right;
-        case input::kUp: return Input::Up;
-        case input::kDown: return Input::Down;
-        default: return std::nullopt;
-        }
+    switch (controls::function_of_key(key)) {
+    case pad_map::kJump: return Input::Ok;
+    case pad_map::kPixl: return Input::Back;
+    case pad_map::kLeft: return Input::Left;
+    case pad_map::kRight: return Input::Right;
+    case pad_map::kUp: return Input::Up;
+    case pad_map::kDown: return Input::Down;
+    default: return std::nullopt;
     }
-    return std::nullopt;
 }
 
 void pad_button(const SDL_GamepadButtonEvent& e) {
@@ -437,7 +432,7 @@ void pad_button(const SDL_GamepadButtonEvent& e) {
 }
 
 void pad_stick(const SDL_GamepadAxisEvent& e) {
-    if (e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
+    if ((e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) || controls_menu::sticks_shown()) return;
     const int side = e.axis == SDL_GAMEPAD_AXIS_LEFTX ? 1 : 2;
     if (abs(e.value) < kRest && g_axis == side) {
         g_axis = 0;
@@ -459,6 +454,7 @@ void watch_results() {
         if (r.result == states::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
     } else if (r.number == g_result) return;
     g_result = r.number;
+    if (r.slot == states::kQuickSlot && !is_open()) return overlay::say(result_text(r));
     if (r.result == states::Result::Loaded) return;
     if (r.result != states::Result::Saved) {
         if (is_open()) tell_now(result_text(r));
@@ -505,7 +501,7 @@ bool is_open() { return g_window != nullptr; }
 void want(Wish wish) { g_wish = wish; }
 
 void event(const SDL_Event& e) {
-    if (controls_menu::takes(e)) return;
+    if (controls_menu::event(e)) return;
     const auto point = [&](float x, float y, bool down) {
         const float density = SDL_GetWindowPixelDensity(g_window);
         g_view.pointer(x * density, y * density, down, std::exchange(g_mouse_down, down));

@@ -32,6 +32,7 @@ constexpr int kTries = 30;               // to save, one at each retrace: the ga
 constexpr double kAgain = 15;            // seconds of play after an automatic state that could not be taken
 constexpr int kMemoryLeft = 96;          // MB
 constexpr auto kLeave = std::chrono::seconds(1);
+constexpr auto kKeptLately = std::chrono::seconds(10);  // loading again at once does not replace the moment before
 constexpr const char* kNewPicture = ".new.png";
 
 std::string g_folder;
@@ -44,6 +45,7 @@ int g_save = 0;       // the slot that is wanted
 bool g_quiet = false;  // the player has not asked for it: only success counts
 int g_tries = 0;
 int g_loading = 0;                            // the slot that is read or waits to be loaded
+int g_keeping = 0;                            // the slot that is loaded when the moment before it is saved
 std::unique_ptr<console::StateFile> g_ready;  // read and checked
 bool g_hold = false, g_holds = false;
 uint64_t g_order = 0;
@@ -57,7 +59,7 @@ double ms_since(Clock::time_point t) { return std::chrono::duration<double, std:
 
 std::string path_of(int slot, const char* kind) {
     const std::lock_guard lock(g_mutex);  // the menu may ask while the game is opened
-    const std::string name = slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
+    const std::string name = slot == kBeforeSlot ? "before" : slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
     return g_folder + "/" + name + kind;
 }
 
@@ -132,7 +134,7 @@ void take(Cpu* c, uint32_t function, int slot, bool quiet) {
         finish = console::write_state_file(path_of(slot, ".state"), g_game, {(uint64_t)time(nullptr), room_now(), console::nand::saves_key(), ++g_order}, state);
         LOG("[states] slot %d: taken, the game stood still for %.0f ms", slot, ms_since(began));
     } else LOG("[states] slot %d: not taken: %s", slot, why.c_str());
-    if (slot > kSlots && slot != kLastSlot) g_played = 0, g_due = finish ? 0 : kAgain;
+    if (slot > kSlots && slot < kLastSlot) g_played = 0, g_due = finish ? 0 : kAgain;
     {
         const std::lock_guard lock(g_mutex);
         if (g_save == slot) g_save = 0;
@@ -237,17 +239,40 @@ bool remove(int slot) {
 }
 
 void save(int slot) {
-    if (slot >= 1 && slot <= kSlots) want(slot, false);
+    if ((slot >= 1 && slot <= kSlots) || slot == kQuickSlot) want(slot, false);
 }
 
-void load(int slot) {
+// The moment that load() leaves behind. False: it could not be saved.
+static bool keep_moment() {
+    static Clock::time_point last{};  // the player's shortcut: never two at a time (g_keeping)
+    const Slot before = slot(kBeforeSlot);
+    if (before.compatible && last != Clock::time_point{} && Clock::now() - last < kKeptLately) return true;
+    want(kBeforeSlot, true);
+    {
+        std::unique_lock lock(g_mutex);
+        g_changed.wait(lock, [] { return !g_save && !g_writing; });
+    }
+    if (slot(kBeforeSlot).order == before.order) return false;
+    last = Clock::now();
+    return true;
+}
+
+void load(int slot, bool keep) {
     if (slot < 1 || slot > kAllSlots) return;
     {
         const std::lock_guard lock(g_mutex);
-        if (g_loading) return;
-        g_loading = slot;
+        if (g_loading || g_keeping) return;
+        (keep ? g_keeping : g_loading) = slot;
     }
-    std::thread([slot] {
+    std::thread([slot, keep] {
+        if (keep) {
+            const bool kept = keep_moment();
+            const std::lock_guard lock(g_mutex);
+            g_keeping = 0;
+            if (!kept) return tell(Result::NotLoaded, slot);
+            if (g_loading) return;
+            g_loading = slot;
+        }
         {
             std::unique_lock lock(g_mutex);  // it may be the slot that is saved
             g_changed.wait(lock, [] { return !g_save && !g_writing; });
@@ -295,7 +320,7 @@ int newest() {
     const uint64_t saves = console::nand::saves_key();
     int best = 0;
     uint64_t order = 0;
-    for (int n = 1; n <= kAllSlots; n++)
+    for (int n = 1; n < kBeforeSlot; n++)
         if (const Slot s = slot(n); s.compatible && s.saves == saves && (!best || s.order > order)) best = n, order = s.order;
     return best;
 }

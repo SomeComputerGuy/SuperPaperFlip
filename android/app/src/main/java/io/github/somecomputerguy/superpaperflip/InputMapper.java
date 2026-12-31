@@ -7,147 +7,142 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
-/** Which button of one controller does what in the game: `map` has a key code for each function, 0 for none. */
+/** Which button of one controller does what in the game, how far its sticks are pushed, and what its maker calls its buttons. */
 final class InputMapper {
     static final int JUMP = 0, PIXL = 1, FLIP_TOO = 2, QUICK = 3, FLIP = 4, SHAKE = 5, SHAKE_TOO = 6, POINTER = 7, OPTIONS = 8, PLUS = 9, OPTIONS_TOO = 10,
-            UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, FUNCTIONS = 15;
-    private static final int[] DEFAULT = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X,
-            KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_START,
-            KeyEvent.KEYCODE_BUTTON_SELECT, 0, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT};
-    // the four on the right, where the key codes say what is printed on them instead of where they are
-    private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X};
+            UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, POINT_UP = 15, POINT_DOWN = 16, POINT_LEFT = 17, POINT_RIGHT = 18, SAVE_STATE = 19, LOAD_STATE = 20, MUTE = 21, FUNCTIONS = 22;
     // the bits of input::PadButton that do it (runtime/src/input/layout.h). PLUS is the game's menu. The game's code is
     // changed for that: its "-" opens the menu, as "+" does on a Wii, and the page of the Remote's buttons is left out
     private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 2, 1 << 3, 1 << 10, 1 << 11, 1 << 8, 0, 1 << 13, 0, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
 
     // as the options list them
-    static final int[] ORDER = {JUMP, PIXL, FLIP, FLIP_TOO, QUICK, POINTER, SHAKE, SHAKE_TOO, PLUS, OPTIONS, OPTIONS_TOO, UP, DOWN, LEFT, RIGHT};
+    static final int[] ORDER = {JUMP, PIXL, FLIP, FLIP_TOO, QUICK, POINTER, SHAKE, SHAKE_TOO, PLUS, OPTIONS, OPTIONS_TOO, UP, DOWN, LEFT, RIGHT,
+            POINT_UP, POINT_DOWN, POINT_LEFT, POINT_RIGHT, SAVE_STATE, LOAD_STATE, MUTE};
 
-    static final String SETTING = "buttons";
+    static final String SETTING = "buttons", STICKS = "sticks";
     // before a saved map; an older one is from when "+" opened the game's menu, "-" the options and the left stick, pressed, the options, too
     private static final String NOW = "3:";
 
-    final int[] map = new int[FUNCTIONS];
-    private final boolean letters, nintendo, sony, xbox, shield, rightStick;
-    private final String key;  // of the setting
+    static final int OTHER = 0, SONY = 1, NINTENDO = 2, GAMECUBE = 3, NUMBERED = 4, XBOX = 5, XBOX_360 = 6, PS4 = 7, PS3 = 8;
+
+    final ButtonMap map;
+    final int maker;
+    final int[] sticks = {15, 100, 15, 100};  // dead zone and full push of the left stick, then of the right one, percent
+    private final boolean letters, known, any, rightStick;
+    private final String own;  // of its settings, after their names
 
     /** `d`: the controller, or null */
     InputMapper(SharedPreferences p, InputDevice d) {
         letters = letters(d);
-        nintendo = nintendo(d);
-        sony = sony(d);
-        xbox = xbox(d);
-        shield = d != null && d.getVendorId() == 0x0955;  // NVIDIA's own
+        maker = maker(d);
+        known = maker != OTHER || (d != null && d.getVendorId() == 0x0955);  // NVIDIA's own
+        any = d == null;
         rightStick = d != null && rightStick(d);
-        key = d == null ? SETTING : SETTING + "@" + d.getDescriptor();
-        load(p.getString(key, d == null || letters ? "" : p.getString(SETTING, "")));
+        own = d == null ? "" : "@" + d.getDescriptor();
+        map = new ButtonMap(usual());
+        load(p.getString(SETTING + own, d == null || letters ? "" : p.getString(SETTING, "")));
+        loadSticks(p.getString(STICKS + own, p.getString(STICKS, "")));
     }
+
+    private int[] usual() {
+        final int[] u = new int[FUNCTIONS];
+        System.arraycopy(new int[] {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L2,
+                KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, 0, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT}, 0, u, 0, ButtonMap.OLDER);
+        if (letters) {  // its key codes say what is printed on the buttons instead of where they are: A is on the right
+            u[JUMP] = KeyEvent.KEYCODE_BUTTON_A;
+            u[PIXL] = KeyEvent.KEYCODE_BUTTON_B;
+            u[QUICK] = KeyEvent.KEYCODE_BUTTON_Y;
+            u[FLIP] = KeyEvent.KEYCODE_BUTTON_X;
+        }
+        if (rightStick) u[POINTER] = 0;  // the stick points
+        return u;
+    }
+
+    /** the usual map, but the four on the right by what is printed on them */
+    int[] byLetters() {
+        final int[] m = map.usual.clone();
+        final int a = marked("A"), b = marked("B"), x = marked("X"), y = marked("Y");
+        if (a == 0 || b == 0 || x == 0 || y == 0) return m;
+        m[JUMP] = a;
+        m[PIXL] = b;
+        m[FLIP] = x;
+        m[QUICK] = y;
+        return m;
+    }
+
+    private int marked(String letter) {
+        for (int code : FACE) if (shortMark(code).equals(letter)) return code;
+        return 0;
+    }
+
+    private static final int[] FACE = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y};
 
     // The buttons of the AYN Thor and Odin say what is printed on them, not where they are: A is on the right.
     static boolean letters(InputDevice d) { return d != null && d.getVendorId() == 0x2020 && d.getProductId() == 0x0111; }
 
     // Android names the buttons of Nintendo's controllers by their place, so that the A on the right is its BUTTON_B.
-    static boolean nintendo(InputDevice d) { return d != null && d.getVendorId() == 0x057E; }
+    static boolean nintendo(InputDevice d) { return d != null && d.getVendorId() == 0x057E && !gameCube(d); }
 
-    private static boolean xbox(InputDevice d) {
-        if (d == null) return false;
-        return d.getVendorId() == 0x045E || (d.getName() != null && d.getName().toLowerCase(java.util.Locale.ROOT).contains("xbox"));
+    private static boolean named(InputDevice d, String part) { return d.getName() != null && d.getName().toLowerCase(Locale.ROOT).contains(part); }
+
+    private static boolean gameCube(InputDevice d) { return (d.getVendorId() == 0x057E && (d.getProductId() == 0x0337 || d.getProductId() == 0x2073)) || named(d, "gamecube"); }
+
+    private static int maker(InputDevice d) {
+        if (d == null) return OTHER;
+        if (d.getVendorId() == 0x054C || named(d, "dualsense") || named(d, "dualshock") || named(d, "playstation")) return sonyModel(d);
+        if (gameCube(d)) return GAMECUBE;
+        if (nintendo(d)) return NINTENDO;
+        if (letters(d) || d.getVendorId() == 0x28DE) return NUMBERED;  // L1, R1, L2, R2; Valve
+        if (d.getVendorId() != 0x045E) return named(d, "xbox 360") ? XBOX_360 : named(d, "xbox") ? XBOX : OTHER;
+        switch (d.getProductId()) {  // as SDL tells them apart
+            case 0x028E: case 0x028F: case 0x0291: case 0x02A0: case 0x02A1: case 0x02A2: case 0x02A9: case 0x0719: return XBOX_360;
+            default: return XBOX;
+        }
     }
+
+    private static int sonyModel(InputDevice d) {
+        final int product = d.getVendorId() == 0x054C ? d.getProductId() : 0;
+        if (product == 0x0268 || named(d, "dualshock 3") || named(d, "playstation 3") || named(d, "playstation(r)3")) return PS3;
+        return product == 0x05C4 || product == 0x05C5 || product == 0x09CC || product == 0x0BA0 || named(d, "dualshock") || named(d, "playstation 4") ? PS4 : SONY;
+    }
+
+    boolean sony() { return maker == SONY || maker == PS4 || maker == PS3; }
 
     /** Has the game show this controller's buttons, or its own for one whose letters are not known. */
     void show() {
-        if (!nintendo && !sony && !xbox && !shield && !letters) {
-            hide();
-            return;
-        }
-        Native.setButtonMarks(shown(JUMP), shown(PIXL), shown(map[FLIP] != 0 ? FLIP : FLIP_TOO), xbox ? 1 : sony ? 2 : 0);
+        if (known) Native.setButtonMarks(shortMark(map.code[JUMP]), shortMark(map.code[PIXL]), shortMark(map.code[map.code[FLIP] != 0 ? FLIP : FLIP_TOO]), maker == XBOX || maker == XBOX_360 ? 1 : sony() ? 2 : 0);
+        else hide();
     }
 
     static void hide() { Native.setButtonMarks("", "", "", 0); }
-
-    private String shown(int i) { return map[i] == 0 ? "" : mark(i); }
 
     static boolean rightStick(InputDevice d) {
         return (d.getMotionRange(MotionEvent.AXIS_Z) != null && d.getMotionRange(MotionEvent.AXIS_RZ) != null)
                 || (d.getMotionRange(MotionEvent.AXIS_RX) != null && d.getMotionRange(MotionEvent.AXIS_RY) != null);
     }
 
-    private static boolean sony(InputDevice d) {
-        if (d == null) return false;
-        String n = d.getName() == null ? "" : d.getName().toLowerCase(java.util.Locale.ROOT);
-        return d.getVendorId() == 0x054C || n.contains("dualsense") || n.contains("dualshock") || n.contains("playstation");
-    }
-
-    private void preset() {
-        System.arraycopy(DEFAULT, 0, map, 0, FUNCTIONS);
-        if (letters) System.arraycopy(LETTERS, 0, map, 0, LETTERS.length);
-        if (rightStick) map[POINTER] = 0;  // the stick points
-    }
-
     private void load(String s) {
-        preset();
-        final boolean older = !s.startsWith(NOW);
-        String[] f = s.substring(s.indexOf(':') + 1).split(",");
-        if (f.length != FUNCTIONS) return;
-        try {
-            for (int i = 0; i < FUNCTIONS; i++) map[i] = Integer.parseInt(f[i].trim());
-        } catch (NumberFormatException e) {
-            preset();
-            return;
+        if (!map.load(s.substring(s.indexOf(':') + 1)) || s.startsWith(NOW)) return;
+        final int[] m = map.code;
+        if (m[OPTIONS] == KeyEvent.KEYCODE_BUTTON_SELECT && m[PLUS] == KeyEvent.KEYCODE_BUTTON_START) {
+            m[OPTIONS] = map.usual[OPTIONS];
+            m[PLUS] = map.usual[PLUS];
         }
-        if (older && map[OPTIONS] == KeyEvent.KEYCODE_BUTTON_SELECT && map[PLUS] == KeyEvent.KEYCODE_BUTTON_START) {
-            map[OPTIONS] = DEFAULT[OPTIONS];
-            map[PLUS] = DEFAULT[PLUS];
-        }
-        if (older && map[OPTIONS_TOO] == KeyEvent.KEYCODE_BUTTON_THUMBL) map[OPTIONS_TOO] = 0;
+        if (m[OPTIONS_TOO] == KeyEvent.KEYCODE_BUTTON_THUMBL) m[OPTIONS_TOO] = 0;
     }
 
-    private void save(SharedPreferences p) {
-        StringBuilder b = new StringBuilder(NOW);
-        for (int i = 0; i < FUNCTIONS; i++) b.append(i == 0 ? "" : ",").append(map[i]);
-        p.edit().putString(key, b.toString()).apply();
-    }
+    void save(SharedPreferences p) { p.edit().putString(SETTING + own, NOW + map.stored()).apply(); }
 
-    boolean isDefault() {
-        int[] now = map.clone();
-        preset();
-        boolean same = Arrays.equals(now, map);
-        System.arraycopy(now, 0, map, 0, FUNCTIONS);
-        return same;
-    }
-
-    void reset(SharedPreferences p) {
-        preset();
-        save(p);
-    }
-
-    /** Function i goes to the button `code`; the function that had it gets i's old button, or a free one when i had none. */
-    void assign(SharedPreferences p, int i, int code) {
-        final int before = map[i] != 0 ? map[i] : free(i);
-        for (int j = 0; j < FUNCTIONS; j++) if (j != i && map[j] == code) map[j] = before;
-        map[i] = code;
-        save(p);
-    }
-
-    private int free(int i) {
-        if (DEFAULT[i] != 0 && function(DEFAULT[i]) < 0) return DEFAULT[i];
-        for (int code : DEFAULT) if (code != 0 && function(code) < 0) return code;
-        for (int code : new int[] {KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR}) if (function(code) < 0) return code;
-        return 0;
-    }
+    void reset() { map.set(map.usual); }
 
     /** the function of a button, -1: none */
-    int function(int code) {
-        if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;  // some controllers send BACK for View
-        for (int i = 0; i < FUNCTIONS; i++) if (code != 0 && map[i] == code) return i;
-        return -1;
-    }
+    int function(int code) { return map.owner(code == KeyEvent.KEYCODE_BACK ? KeyEvent.KEYCODE_BUTTON_SELECT : code); }  // some controllers send BACK for View
 
-    static int bits(int function) { return function < 0 ? 0 : BITS[function]; }
+    static int bits(int function) { return function < 0 || function >= BITS.length ? 0 : BITS[function]; }
 
     /** a button that a function can have (not Home / Guide, which opens the menu) */
     static boolean assignable(int code) {
@@ -171,39 +166,130 @@ final class InputMapper {
         return l;
     }
 
+    // ---- the sticks
+
+    static final int STICK_LEFT = 0, STICK_RIGHT = 2, STICK_STEP = 5, DEAD_MOST = 45, FULL_LEAST = 50;
+    static final int[] USUAL_STICKS = {15, 100, 15, 100};
+
+    private void loadSticks(String s) {
+        final String[] f = s.split(",");
+        if (f.length != 4) return;
+        final int[] n = new int[4];
+        try {
+            for (int i = 0; i < 4; i++) {
+                n[i] = Integer.parseInt(f[i].trim());
+                if (i % 2 == 0 ? n[i] < 0 || n[i] > DEAD_MOST : n[i] < FULL_LEAST || n[i] > 100) return;
+            }
+        } catch (NumberFormatException e) {
+            return;
+        }
+        System.arraycopy(n, 0, sticks, 0, 4);
+    }
+
+    void setStick(SharedPreferences p, int which, int percent) {
+        sticks[which] = percent;
+        p.edit().putString(STICKS + own, sticks[0] + "," + sticks[1] + "," + sticks[2] + "," + sticks[3]).apply();
+    }
+
+    boolean usualSticks() { return java.util.Arrays.equals(sticks, USUAL_STICKS); }
+
+    /** left x, y, right x, y as they are pushed, y down */
+    static float[] pushed(MotionEvent e) {
+        final InputDevice d = e.getDevice();
+        // the right stick is Z and RZ on most controllers, RX and RY on some
+        final boolean z = d.getMotionRange(MotionEvent.AXIS_Z) != null && d.getMotionRange(MotionEvent.AXIS_RZ) != null;
+        return new float[] {e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), e.getAxisValue(z ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX), e.getAxisValue(z ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY)};
+    }
+
+    /** what the game gets of a push of the stick at `stick`, for each part of it */
+    float scale(float x, float y, int stick) {
+        final float length = (float) Math.hypot(x, y), dead = sticks[stick] / 100f;
+        return length <= dead ? 0 : Math.min(1, (length - dead) / (sticks[stick + 1] / 100f - dead)) / length;
+    }
+
+    // ---- names
+
     /** what each function is called */
     static String[] names(Context c) {
-        String[] n = c.getResources().getStringArray(R.array.pad_functions);
+        final String[] n = java.util.Arrays.copyOf(c.getResources().getStringArray(R.array.pad_functions), FUNCTIONS);
         n[FLIP_TOO] = c.getString(R.string.pad_second, n[FLIP]);
         n[SHAKE_TOO] = c.getString(R.string.pad_second, n[SHAKE]);
         n[OPTIONS_TOO] = c.getString(R.string.pad_second, n[OPTIONS]);
+        System.arraycopy(c.getResources().getStringArray(R.array.pad_point_ways), 0, n, POINT_UP, 4);
+        n[SAVE_STATE] = c.getString(R.string.act_save_state);
+        n[LOAD_STATE] = c.getString(R.string.act_load_state);
+        n[MUTE] = c.getString(R.string.act_mute);
         return n;
     }
 
-    /** the same, and the right stick where it does it */
-    String mark(Context c, int i) { return i == POINTER && map[i] == 0 && rightStick ? c.getString(R.string.pad_right_stick) : mark(i); }
+    boolean stickPoints(int function) { return function == POINTER && map.code[POINTER] == 0 && rightStick; }
 
-    /** what is printed on the button of function i */
-    String mark(int i) {
-        switch (map[i]) {
-            case 0: return "\u2014";
-            case KeyEvent.KEYCODE_BUTTON_A: return sony ? "\u2715" : nintendo ? "B" : "A";
-            case KeyEvent.KEYCODE_BUTTON_B: return sony ? "\u25CB" : nintendo ? "A" : "B";
-            case KeyEvent.KEYCODE_BUTTON_X: return sony ? "\u25A1" : nintendo ? "Y" : "X";
-            case KeyEvent.KEYCODE_BUTTON_Y: return sony ? "\u25B3" : nintendo ? "X" : "Y";
-            case KeyEvent.KEYCODE_BUTTON_L1: return nintendo ? "L" : sony ? "L1" : "LB";
-            case KeyEvent.KEYCODE_BUTTON_R1: return nintendo ? "R" : sony ? "R1" : "RB";
-            case KeyEvent.KEYCODE_BUTTON_L2: return nintendo ? "ZL" : sony ? "L2" : "LT";
-            case KeyEvent.KEYCODE_BUTTON_R2: return nintendo ? "ZR" : sony ? "R2" : "RT";
-            case KeyEvent.KEYCODE_BUTTON_SELECT: return nintendo ? "\u2013" : sony ? "Create" : "Select";
-            case KeyEvent.KEYCODE_BUTTON_START: return nintendo ? "+" : sony ? "Options" : "Start";
-            case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
-            case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
-            case KeyEvent.KEYCODE_DPAD_UP: return "\u2191";
-            case KeyEvent.KEYCODE_DPAD_DOWN: return "\u2193";
-            case KeyEvent.KEYCODE_DPAD_LEFT: return "\u2190";
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return "\u2192";
-            default: return KeyEvent.keyCodeToString(map[i]).replace("KEYCODE_", "").replace('_', ' ');
+    private static final int[] MARKED = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_SELECT,
+            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BUTTON_C, KeyEvent.KEYCODE_BUTTON_Z};
+    private static final String[][] MARKS = {
+            {"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Select", "Start", "L3", "R3", "\u2191", "\u2193", "\u2190", "\u2192", "C", "Z"},
+            {"\u2715", "\u25CB", "\u25A1", "\u25B3", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "\u2191", "\u2193", "\u2190", "\u2192", "C", "Z"},
+            {"B", "A", "Y", "X", "L", "R", "ZL", "ZR", "\u2212", "+", "L3", "R3", "\u2191", "\u2193", "\u2190", "\u2192", "C", "Z"},
+            {"A", "X", "B", "Y", "ZL", "Z", "L", "R", "", "Start", "", "", "\u2191", "\u2193", "\u2190", "\u2192", "C", "Z"},
+            {"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "\u2191", "\u2193", "\u2190", "\u2192", "C", "Z"}};
+    // the small buttons of XBOX to PS3; the others have OTHER's or SONY's names
+    private static final String[][] SMALL = {{"View", "Menu"}, {"Back", "Start"}, {"Share", "Options"}, {"Select", "Start"}};
+
+    /** the usual name of the maker's button (nothing tells what is printed on it); "": none */
+    String shortMark(int code) {
+        if (code >= KeyEvent.KEYCODE_BUTTON_1 && code <= KeyEvent.KEYCODE_BUTTON_16) return String.valueOf(code - KeyEvent.KEYCODE_BUTTON_1 + 1);
+        if (maker >= XBOX && code == KeyEvent.KEYCODE_BUTTON_SELECT) return SMALL[maker - XBOX][0];
+        if (maker >= XBOX && code == KeyEvent.KEYCODE_BUTTON_START) return SMALL[maker - XBOX][1];
+        for (int i = 0; i < MARKED.length; i++) if (MARKED[i] == code) return MARKS[maker < XBOX ? maker : sony() ? SONY : OTHER][i];
+        return "";
+    }
+
+    /** as it stands in a sentence; without a controller the names of the usual makers. The menu's font has neither PlayStation's signs nor
+     *  the minus sign and would give way to another one */
+    String name(Context c, int code) {
+        if (any) switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A: return "A / " + c.getString(R.string.btn_cross);
+            case KeyEvent.KEYCODE_BUTTON_B: return "B / " + c.getString(R.string.btn_circle);
+            case KeyEvent.KEYCODE_BUTTON_X: return "X / " + c.getString(R.string.btn_square);
+            case KeyEvent.KEYCODE_BUTTON_Y: return "Y / " + c.getString(R.string.btn_triangle);
+            case KeyEvent.KEYCODE_BUTTON_L1: return "L1 / LB";
+            case KeyEvent.KEYCODE_BUTTON_R1: return "R1 / RB";
+            case KeyEvent.KEYCODE_BUTTON_L2: return "L2 / LT";
+            case KeyEvent.KEYCODE_BUTTON_R2: return "R2 / RT";
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select / View";
+            case KeyEvent.KEYCODE_BUTTON_START: return "Start / Menu";
+            default: break;
+        }
+        final String mark = shortMark(code);
+        switch (mark) {
+            case "": return code == 0 ? "\u2014" : KeyMap.words(code);
+            case "\u2715": return c.getString(R.string.btn_cross);
+            case "\u25CB": return c.getString(R.string.btn_circle);
+            case "\u25A1": return c.getString(R.string.btn_square);
+            case "\u25B3": return c.getString(R.string.btn_triangle);
+            case "\u2212": return "\u2013";
+            default: return mark;
         }
     }
+
+    static final int SOUTH = 0, EAST = 1, NORTH = 2, WEST = 3;
+
+    /** the place of a button on the right, -1: it is none of them */
+    int place(int code) {
+        final int[] places = letters ? new int[] {EAST, SOUTH, NORTH, WEST} : new int[] {SOUTH, EAST, WEST, NORTH};
+        for (int i = 0; i < 4; i++) if (FACE[i] == code) return places[i];
+        return -1;
+    }
+
+    /** the same with its place, for the four on the right */
+    String placeName(Context c, int code) {
+        final int[] places = {R.string.btn_bottom, R.string.btn_right, R.string.btn_top, R.string.btn_left};
+        final int place = place(code);
+        return place < 0 ? name(c, code) : c.getString(places[place], name(c, code));
+    }
+
+    /** of the button that does it; the right stick where it does */
+    String inUse(Context c, int function) { return stickPoints(function) ? c.getString(R.string.pad_right_stick) : name(c, map.code[function]); }
 }

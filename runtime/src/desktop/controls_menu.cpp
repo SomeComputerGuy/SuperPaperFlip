@@ -1,5 +1,11 @@
 #include "controls_menu.h"
 
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <utility>
+
+#include "../ui/pad_picture.h"
 #include "controls.h"
 #include "menu_audio.h"
 #include "rows.h"
@@ -8,69 +14,319 @@ namespace desktop::controls_menu {
 namespace {
 
 using namespace menu;
+using button_names::Pad;
+using pad_map::kNone, pad_map::Map;
+using ui::Button;
 
-constexpr controls::Press kNothing{0, pad_map::kNone, false};
+constexpr float kPicture = 184, kSticks = 230;
 
-int g_choosing = pad_map::kNone;       // the function whose button is chosen
-controls::Press g_pressed = kNothing;  // for it
-std::string g_shown;                   // the controller that the rows are about
+enum class Mode { None, Button, Key, Try } g_mode = Mode::None;
+int g_function = 0;               // whose button or key is being chosen
+int g_captured = kNone;           // the button that was pressed for it, or tried last
+SDL_JoystickID g_captured_on = 0;
+Pad g_pad;                        // that is being set up
+std::set<int> g_down;             // its buttons
 
-void choose(int function) {
-    const std::string name = controls::function_names()[function];
-    g_choosing = function;
-    g_pressed = kNothing;
-    for (controls::Press p; controls::next(p);) {}
-    ask_titled(name, text("opt_buttons_press", {name, controls::mark(function)}), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { reset(); });
+struct PadPage {  // the open page, if it is one about a controller
+    size_t depth = 0;
+    int tab = 0;
+    bool sticks = false;
+    Pad pad;
+
+    bool shown() const { return depth && depth == g_view.depth() && tab == g_view.tab(); }
+} g_page;
+
+const Pad& page_for_last(bool sticks) {
+    g_page = {g_view.depth(), g_view.tab(), sticks, controls::last()};
+    return g_page.pad;
 }
 
-void chosen() {
-    reset();
+void forget_presses() {
+    for (controls::Press p; controls::next(p);) {}
+}
+
+void capture(Mode mode, int function, const std::string& words) {
+    g_mode = mode;
+    g_function = function;
+    g_captured = kNone;
+    forget_presses();
+    ask_titled(button_names::functions()[function], words, {{text("opt_cancel"), Button::Cancel}}, [](int) { g_mode = Mode::None; });
+}
+
+void captured() {
+    g_mode = Mode::None;
     g_view.dismiss();
     g_view.refill();
 }
 
+// The one that was chosen: another function may have it, which then loses it or gets one in its place.
+void change(const Map& after, int code, int loser, const std::function<std::string(int)>& name, bool options_stay, std::function<void()> keep) {
+    captured();
+    const auto go = [keep = std::move(keep)] {
+        keep();
+        menu_audio::play(ui::Sound::Decide);
+        g_view.refill();
+    };
+    if (loser == kNone) return go();
+    const std::vector<std::string> names = button_names::functions();
+    if (options_stay && loser == pad_map::kOptions && after.code[pad_map::kOptionsToo] == kNone)
+        return ask_titled(names[g_function], text("button_settings_stay", {name(code), names[loser]}), {{text("opt_ok"), Button::Close}}, nullptr);
+    std::string words = text("button_taken", {name(code), names[loser], names[g_function]});
+    if (const int back = after.lent[loser]; back != kNone) words += "\n" + text("button_back", {names[loser], name(back), names[after.function(back)]});
+    ask_titled(names[g_function], words, {{text("opt_cancel"), Button::Cancel}, {text("button_take"), Button::Normal}}, [go](int i) {
+        if (i == 1) go();
+    });
+}
+
+void choose_button(const Pad& pad, int button) {
+    Map map = controls::map(pad);
+    const Map usual = button_names::usual(pad);
+    const int loser = map.loses(g_function, button, usual);
+    map.assign(g_function, button, usual);
+    change(map, button, loser, [&](int b) { return button_names::mark(pad, b); }, true, [pad, map] { controls::keep(pad, map); });
+}
+
+void choose_key(int code) {
+    Map map = controls::keys();
+    const Map usual = pad_map::usual_keys();
+    const int loser = map.loses(g_function, code, usual);
+    map.assign(g_function, code, usual);
+    change(map, code, loser, button_names::key, false, [map] { controls::keep_keys(map); });
+}
+
+std::string pad_note(const Pad& pad) { return pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n"; }
+
+void head(std::vector<Row>& rows, int function) {
+    if (function != pad_map::kSaveState) return;
+    rows.push_back(heading("opt_group_shortcuts"));
+    rows.push_back({.kind = Row::Note, .label = text("shortcuts_note")});
+}
+
+Row back_to_usual(std::function<void()> keep) {
+    return {.kind = Row::Open, .label = text("opt_buttons_reset"), .act = [keep = std::move(keep)](int) {
+                keep();
+                g_view.refill();
+            }};
+}
+
 std::vector<Row> buttons_page() {
-    const std::string pad = controls::name();
-    std::vector<Row> rows = {title("opt_buttons"), {.kind = Row::Note, .label = (pad.empty() ? "" : text("cs_buttons_for", {pad}) + "\n\n") + text("opt_buttons_note")}};
-    const std::vector<std::string> names = controls::function_names();
-    for (const int f : pad_map::kOrder) rows.push_back({.kind = Row::Open, .label = names[f], .values = {controls::mark(f)}, .act = [f](int) { choose(f); }});
-    if (controls::map() != controls::usual())
-        rows.push_back({.kind = Row::Open, .label = text("opt_buttons_reset"), .act = [](int) {
-                            controls::keep(controls::usual());
-                            g_view.refill();
+    const Pad& pad = page_for_last(false);
+    const Map map = controls::map(pad);
+    std::vector<Row> rows = {title("opt_buttons"), {.kind = Row::Note, .label = pad_note(pad) + text("opt_buttons_note")}};
+    const std::vector<std::string> names = button_names::functions();
+    for (const int f : pad_map::kOrder) {
+        head(rows, f);
+        const bool stick = f == pad_map::kPointer && map.code[f] == kNone && !pad.key.empty() && !pad.one_stick;
+        rows.push_back({.kind = Row::Open, .label = names[f], .values = {stick ? text("pad_right_stick") : button_names::mark(pad, map.code[f])}, .act = [f, stick](int) {
+                            const Pad pad = controls::last();
+                            capture(Mode::Button, f, text("opt_buttons_press", {button_names::functions()[f], stick ? text("pad_right_stick") : button_names::place(pad, controls::map(pad).code[f])}));
                         }});
+    }
+    if (map != button_names::usual(pad)) rows.push_back(back_to_usual([] { controls::keep(controls::last(), button_names::usual(controls::last())); }));
     return rows;
+}
+
+std::vector<Row> keys_page() {
+    const Map map = controls::keys();
+    std::vector<Row> rows = {title("opt_keys"), {.kind = Row::Note, .label = text("pc_keys_note", {fullscreen_key()}) + "\n\n" + text("mouse_note")}};
+    const std::vector<std::string> names = button_names::functions();
+    for (const int f : pad_map::kOrder) {
+        if (f == pad_map::kOptions || f == pad_map::kOptionsToo) continue;
+        head(rows, f);
+        std::string key = button_names::key(map.code[f]);
+        for (const int more : pad_map::more_keys(map, f)) key += ", " + button_names::key(more);
+        rows.push_back({.kind = Row::Open, .label = names[f], .values = {key}, .act = [f, key](int) { capture(Mode::Key, f, text("opt_keys_press", {button_names::functions()[f], key})); }});
+    }
+    if (map != pad_map::usual_keys()) rows.push_back(back_to_usual([] { controls::keep_keys(pad_map::usual_keys()); }));
+    return rows;
+}
+
+// ---- setting up a controller: by place or by letters, then its picture and what each button does
+
+constexpr int kPlaces[ui::PadPicture::kPlaces] = {
+    SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+    pad_map::kLeftTrigger, pad_map::kRightTrigger, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+    SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+
+ui::PadPicture picture(const std::string& note) {
+    static constexpr const char* kTags[pad_map::kPointUp] = {"2", "1", "A", "1+2", "A", "\u2248", "\u2248", "...", "", "\u2212", "", "\u2191", "\u2193", "\u2190", "\u2192"};  // of the Remote
+    const Map map = controls::map(g_pad);
+    ui::PadPicture p;
+    p.shapes = button_names::is_sony(g_pad);
+    p.note = note;
+    for (int i = 0; i < ui::PadPicture::kPlaces; i++) {
+        const int f = map.function(kPlaces[i]);
+        p.buttons[i] = {i < ui::PadPicture::Up ? button_names::short_mark(g_pad, kPlaces[i]) : "",
+                        f == kNone ? "\u2014" : f == pad_map::kOptions || f == pad_map::kOptionsToo ? text("menu_button_settings") : f >= pad_map::kPointUp ? "..." : kTags[f], g_down.contains(kPlaces[i])};
+    }
+    return p;
+}
+
+std::string use(int button) {
+    const int f = controls::map(g_pad).function(button);
+    return button_names::mark(g_pad, button) + ": " + (f == kNone ? text("cs_nothing") : button_names::functions()[f]);
+}
+
+bool letters_differ() { return button_names::by_letters(g_pad) != button_names::usual(g_pad); }
+
+ui::Dialog try_page() {
+    const std::string done = button_names::mark(g_pad, SDL_GAMEPAD_BUTTON_START);
+    const bool change = letters_differ(), says = change && !button_names::short_mark(g_pad, SDL_GAMEPAD_BUTTON_BACK).empty();
+    ui::Dialog p;
+    p.title = text("cs_try_title");
+    p.text = says ? text("cs_try_text", {done, button_names::mark(g_pad, SDL_GAMEPAD_BUTTON_BACK)}) : text("cs_try_only", {done});
+    p.art = [now = picture(g_captured == kNone ? "" : use(g_captured))](ui::Canvas& c, ui::Rect to) { now.draw(c, to); };
+    p.art_height = kPicture;
+    if (change) p.buttons = {{text("cs_change"), Button::Normal}};
+    p.buttons.push_back({text("cs_done"), Button::Main});
+    p.first = p.cancel = (int)p.buttons.size() - 1;
+    return p;
+}
+
+void end() {
+    g_mode = Mode::None;
+    g_view.refill();
+}
+
+void layout();
+
+void try_it() {
+    g_mode = Mode::Try;
+    g_captured = kNone;
+    g_down.clear();
+    forget_presses();
+    ui::Dialog p = try_page();
+    const int done = p.first;
+    g_view.ask(std::move(p), [done](int i) { i == done ? end() : layout(); });
+}
+
+void layout() {
+    g_mode = Mode::None;
+    if (!letters_differ()) return try_it();
+    const Map usual = button_names::usual(g_pad), letters = button_names::by_letters(g_pad), now = controls::map(g_pad);
+    ui::Dialog p;
+    p.title = text("cs_title");
+    p.text = g_pad.name + "\n\n" + text("cs_face_text");
+    p.buttons = {{text("cs_face_letters"), Button::Normal}, {text("cs_face_position"), Button::Normal}};
+    p.first = now.code[pad_map::kJump] == letters.code[pad_map::kJump] ? 0 : 1;
+    p.cancel = -1;
+    g_view.ask(std::move(p), [=](int i) {
+        if (i < 0) return end();
+        controls::keep(g_pad, pad_map::with_shortcuts(i == 0 ? letters : usual, now, usual));
+        try_it();
+    });
+}
+
+void try_press(const controls::Press& p) {
+    if (p.pad != g_pad.id) return;
+    if (p.down) {
+        g_down.insert(p.button);
+        g_captured = p.button;
+    } else g_down.erase(p.button);
+    const bool done = p.button == SDL_GAMEPAD_BUTTON_START;
+    if (p.down || (!done && (p.button != SDL_GAMEPAD_BUTTON_BACK || !letters_differ()))) return g_view.say(try_page());
+    // as it is let go, so that the menu does not hear it
+    menu_audio::play(ui::Sound::Decide);
+    g_view.dismiss();
+    done ? end() : layout();
+}
+
+// ---- the sticks
+
+std::string percent(int n) { return text("opt_volume_percent", {std::to_string(n)}); }
+
+void draw_sticks(ui::Canvas& c, ui::Rect to) {
+    const pad_map::Sticks set = controls::sticks(g_page.pad);
+    ui::StickPicture picture;
+    for (int i = 0; i < 2; i++) {
+        const pad_map::Zone& zone = i ? set.right : set.left;
+        const pad_map::Push raw = controls::stick(g_page.pad.id, i), game = pad_map::scaled(raw, zone);
+        const auto far = [](const pad_map::Push& p) { return percent((int)std::lround(std::min(1.0f, std::hypot(p.x, p.y)) * 100)); };
+        picture.sticks[i] = {raw.x, -raw.y, (float)zone.dead / 100, (float)zone.full / 100, text(i ? "stick_right" : "stick_left"), text("stick_shows", {far(raw), far(game)})};
+    }
+    picture.draw(c, to);
+}
+
+Row stick_row(const char* label, bool right, bool full) {
+    const auto number = [right, full](pad_map::Sticks& s) -> int& { return full ? (right ? s.right : s.left).full : (right ? s.right : s.left).dead; };
+    const int least = full ? pad_map::kFullLeast : 0, most = full ? 100 : pad_map::kDeadMost;
+    pad_map::Sticks now = controls::sticks(g_page.pad), usual;
+    Row row{.kind = Row::Choice, .label = text(label), .hint = text(label + std::string("_hint")), .at = (number(now) - least) / pad_map::kStickStep,
+            .act = [number, least](int i) {
+                pad_map::Sticks s = controls::sticks(g_page.pad);
+                number(s) = least + i * pad_map::kStickStep;
+                controls::keep(g_page.pad, s);
+            }, .wrap = false, .usual = (number(usual) - least) / pad_map::kStickStep};
+    for (int n = least; n <= most; n += pad_map::kStickStep) row.values.push_back(percent(n));
+    return row;
+}
+
+std::vector<Row> sticks_page() {
+    const Pad& pad = page_for_last(true);
+    return {title("opt_sticks"), {.kind = Row::Note, .label = pad_note(pad) + text("sticks_note"), .art = draw_sticks, .art_height = kSticks},
+            heading("stick_left"), stick_row("stick_dead", false, false), stick_row("stick_full", false, true),
+            heading("stick_right"), stick_row("stick_dead", true, false), stick_row("stick_full", true, true)};
+}
+
+Row with_state(Row row, bool usual) {
+    row.values = {text(usual ? "opt_buttons_default" : "opt_buttons_custom")};
+    return row;
+}
+
+std::vector<Row> controller_page() {
+    const Pad& pad = page_for_last(false);
+    return {title("opt_page_controller"),
+            {.kind = Row::Open, .label = text("cs_title"), .hint = text("cs_menu_hint"), .act = [](int) {
+                 g_pad = controls::last();
+                 if (g_pad.key.empty()) return ask("cs_title", text("cs_no_controller"), {{text("opt_ok"), Button::Close}}, nullptr);
+                 layout();
+             }},
+            with_state(page("opt_buttons", text("opt_buttons_hint"), buttons_page), controls::map(pad) == button_names::usual(pad)),
+            with_state(page("opt_sticks", text("opt_sticks_hint"), sticks_page), controls::sticks(pad) == pad_map::Sticks{})};
 }
 
 }  // namespace
 
-std::vector<Row> rows() { return {heading("opt_group_controller"), page("opt_buttons", text("opt_buttons_hint"), buttons_page)}; }
-
-bool takes(const SDL_Event& e) {
-    return g_choosing != pad_map::kNone && (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP || e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION);
+std::vector<Row> rows() {
+    g_page = {};
+    return {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page),
+            heading("opt_group_keys"), with_state(page("opt_keys", text("opt_keys_hint"), keys_page), controls::keys() == pad_map::usual_keys())};
 }
 
-// The button is taken when it is let go, so that the menu does not hear it.
+bool event(const SDL_Event& e) {
+    if (g_mode == Mode::None) return false;
+    if (g_mode == Mode::Key) {
+        const int code = e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat    ? (int)e.key.scancode
+                         : e.type == SDL_EVENT_MOUSE_BUTTON_DOWN           ? pad_map::kMouse + e.button.button
+                         : e.type == SDL_EVENT_MOUSE_WHEEL                 ? controls::wheel_code(e.wheel)
+                                                                           : kNone;
+        if (code == SDL_SCANCODE_ESCAPE) captured();
+        else if (code != kNone && pad_map::key_assignable(code)) return choose_key(code), true;
+        return e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL;
+    }
+    return e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP || e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION;
+}
+
+// A button is taken when it is let go, so that the menu does not hear it.
 void tick() {
     for (controls::Press p; controls::next(p);) {
-        if (g_choosing == pad_map::kNone) continue;
-        if (p.down) g_pressed = p;
-        else if (p.pad == g_pressed.pad && p.button == g_pressed.button) {
-            if (p.button != SDL_GAMEPAD_BUTTON_GUIDE) {
-                pad_map::Map map = controls::map();
-                map.assign(g_choosing, p.button);
-                controls::keep(map);
-                menu_audio::play(ui::Sound::Decide);
-            }
-            chosen();
-        }
+        if (g_mode != Mode::Button && g_mode != Mode::Try) continue;
+        if (p.button == SDL_GAMEPAD_BUTTON_GUIDE) {
+            if (!p.down) captured();
+        } else if (g_mode == Mode::Try) try_press(p);
+        else if (p.down && g_captured == kNone) {
+            g_captured = p.button;
+            g_captured_on = p.pad;
+        } else if (!p.down && p.button == g_captured && p.pad == g_captured_on) choose_button(controls::last(), p.button);
     }
-    if (std::string now = controls::name(); g_choosing == pad_map::kNone && now != g_shown) {
-        g_shown = std::move(now);
-        g_view.refill();
-    }
+    if (g_mode == Mode::None && g_page.shown() && controls::last().id != g_page.pad.id) g_view.refill();
 }
 
-void reset() { g_choosing = pad_map::kNone; }
+void reset() {
+    g_mode = Mode::None;
+    g_page = {};
+}
+
+bool sticks_shown() { return g_page.sticks && g_page.shown(); }
 
 }  // namespace desktop::controls_menu
