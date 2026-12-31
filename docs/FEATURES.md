@@ -41,7 +41,7 @@
 | --- | --- |
 | Higher resolution than on the Wii | Now |
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
-| Choose the resolution, up to 4K | Now, on Android, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
+| Choose the resolution, up to 4K | Now, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
 | HD texture packs | Planned |
 | Your own Adreno driver package | Now, not tried yet |
 | Profiles for each device | Now, for the Raspberry Pi 4 and the Orange Pi 5; more are planned |
@@ -65,7 +65,7 @@
 | Pointing with the right stick, a finger or the mouse | Now |
 | Motion sensors | Now, not tried yet |
 | Button pictures that match your controller | Now, in texts and on the title screen |
-| Change any button | Now, on Android |
+| Change any button | Now, on computers not tried yet |
 | Layout editor for the touch controls | Planned |
 | Rumble | Planned |
 | Fast-forward cutscenes | Planned |
@@ -74,12 +74,12 @@
 
 | Feature | State |
 | --- | --- |
-| Skips the safety screens at the start | Now, can be turned off on Android |
-| Instant text | Now, on Android, tried on Linux |
-| “Cancel” answers No | Now, on Android, tried on Linux |
-| Intro Skip | Now, on Android, tried on Linux |
+| Skips the safety screens at the start | Now, can be turned off |
+| Instant text | Now, tried on Linux |
+| “Cancel” answers No | Now, tried on Linux |
+| Intro Skip | Now, tried on Linux |
 | Mods that replace game files | Planned |
-| Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, on Android, tried on Linux |
+| Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, tried on Linux |
 
 ## Saves
 
@@ -87,9 +87,9 @@
 | --- | --- |
 | The game's own save files | Now |
 | Portable mode on a computer | Now |
-| Save states: five slots, and two that are filled at intervals | Now, on Android |
-| Continue where I left off | Now, on Android |
-| A message when a save file could not be written | Now, on Android |
+| Save states: five slots, and two that are filled at intervals | Now, on computers not tried yet |
+| Continue where I left off | Now, on computers not tried yet |
+| A message when a save file could not be written | Now, on computers not tried yet |
 | Backup and restore | Planned |
 | Saves from a Wii or Dolphin | Planned |
 | Your own folders | Planned |
@@ -100,6 +100,6 @@
 | Feature | State |
 | --- | --- |
 | The game's music and sound effects | Now |
-| Volume | Now, on Android |
+| Volume | Now, on computers not tried yet |
 | Separate volumes for music and effects | Planned |
 | Sounds of the Wii Remote's speaker | Planned |

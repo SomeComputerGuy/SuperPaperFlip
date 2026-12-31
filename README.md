@@ -206,8 +206,8 @@ You can also [build it yourself](docs/BUILD.md).
 
 - **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
 - **Controls:** play with a controller, by touch, or with keyboard and mouse
-- **Options (Android):** a menu in the game for the resolution, the volume, the language and the buttons, which you can change
-- **Save states (Android):** save and load at any moment in five slots, have one made at intervals, and go on right where you left off
+- **Options:** a menu in the game for the resolution, the volume, the language and the buttons, which you can change
+- **Save states:** save and load at any moment in five slots, have one made at intervals, and go on right where you left off
 - **Button pictures:** the texts and the title screen show the buttons of your Nintendo, Xbox, PlayStation or NVIDIA controller
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
@@ -215,7 +215,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Frame rate:** 60 fps, also with a European disc
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
-- **Mods and cheats (Android):** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
+- **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
 - **Adreno drivers:** the Turnip graphics driver is built in; you can also use the one of your device or install another
 
 **Planned**
@@ -245,8 +245,9 @@ This is the current button layout. It may still change.
 | ZL or ZR | Shake | Shake |
 | L | Point | Only without a right stick: pointer on or off, the left stick or the D-pad moves it |
 | Right stick | Point | Move the pointer; it stays for 2 seconds |
-| + | + | Android: the settings, where every button can be changed. Computers: the game's menu |
-| − | − | Android: the game's menu. Computers: the game's page of controls |
+| + | | The options, where every button can be changed. The game stands still meanwhile |
+| − | + | The game's menu |
+| Home | | Opens the options, and closes them on computers |
 
 **Xbox and PlayStation:** the buttons follow their place on the controller, whatever is printed on them.
 
@@ -257,7 +258,8 @@ This is the current button layout. It may still change.
 | 1 and 2 together | X | Square |
 | A | Y or RB | Triangle or R1 |
 | Shake | LT or RT | L2 or R2 |
-| + and − | Start and Select | Start and Select |
+| + (the game's menu) | Select | Create or Select |
+| The options | Start | Options or Start |
 | Point | Right stick | Right stick |
 
 </details>
@@ -275,8 +277,8 @@ This is the current button layout. It may still change.
 | U | B |
 | R | Shake |
 | Q | Pointer on or off, the D-pad keys move it |
-| Enter | + (the game's menu) |
-| Backspace | − (shows the controls) |
+| Enter or Backspace | + (the game's menu) |
+| Esc | The options |
 | F11 or Alt+Enter | Full screen |
 
 - Hold the left mouse button to point.
@@ -287,7 +289,7 @@ This is the current button layout. It may still change.
 <details>
 <summary><b>Mods and cheats</b></summary>
 
-**Game changes** (**Mods** in the options, on Android)
+**Game changes** (**Mods** in the options)
 
 - **Skip the opening fade** (on from the start): the safety screens at the start are left out
 - **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
@@ -320,7 +322,7 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
-- **Resolution:** on Android under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen, on a TV up to 1440p.
+- **Resolution:** under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
 - **Too slow?** Choose a lower resolution there.
 
 **Already set up for you**
