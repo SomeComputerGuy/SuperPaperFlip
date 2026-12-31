@@ -207,6 +207,10 @@
     <string name="opt_other_game_hint">別のバージョンのゲームを使うときや、ファイルを移動したときに選びます。アプリを再起動します。</string>
     <string name="other_game_text">アプリを再起動し、ゲームのディスクイメージを選び直します。セーブデータと設定は残りますが、セーブしていない進行状況は失われます。</string>
     <string name="opt_group_trouble">困ったときは</string>
+    <string name="opt_restart">再起動</string>
+    <string name="opt_restart_hint">ゲームを終了して、すぐにもう一度起動します。</string>
+    <string name="restart_text">セーブしていない進行状況は失われます。</string>
+    <string name="place_not_saved">今の場面を保存できませんでした。空き容量を確認してください。</string>
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータとゲームファイルは残ります。</string>
     <string name="reset_settings_title">すべての設定をリセットしますか？</string>

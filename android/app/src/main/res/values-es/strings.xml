@@ -207,6 +207,10 @@
     <string name="opt_other_game_hint">Para otra versión del juego o si se movió el archivo. Reinicia la app.</string>
     <string name="other_game_text">La app se reinicia y pide la imagen de disco de tu juego. Las partidas y los ajustes se mantienen. Se pierde el progreso no guardado.</string>
     <string name="opt_group_trouble">Si algo va mal</string>
+    <string name="opt_restart">Reiniciar</string>
+    <string name="opt_restart_hint">Cierra el juego y vuelve a iniciarlo enseguida.</string>
+    <string name="restart_text">Se pierde el progreso no guardado.</string>
+    <string name="place_not_saved">No se pudo guardar dónde estás. ¿Hay espacio libre suficiente?</string>
     <string name="opt_reset_settings">Restablecer todos los ajustes</string>
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas y los archivos del juego.</string>
     <string name="reset_settings_title">¿Restablecer todos los ajustes?</string>

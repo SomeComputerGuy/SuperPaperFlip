@@ -1041,11 +1041,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    void loadState(int slot) { loadState(slot, () -> {}); }
+    void loadState(int slot) { loadState(slot, 15000, loaded -> {}); }
 
-    private void loadState(int slot, Runnable notLoaded) {
-        whenStateDone(slot, 0, 15000, () -> Native.loadState(slot), r -> {
-            if (r == null || r[2] == STATE_NOT_LOADED) notLoaded.run();
+    private void loadState(int slot, long atMost, Consumer<Boolean> done) {
+        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot), r -> {
+            done.accept(r != null && r[2] != STATE_NOT_LOADED);
             tell(stateText(slot, r == null ? STATE_NOT_LOADED : r[2]));
         });
     }
@@ -1078,7 +1078,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override
             public void run() {
                 if (isFinishing() || isDestroyed()) return;
-                if (!Native.waitsAtStart()) {
+                if (!resumed || !Native.waitsAtStart()) {
                     handler.postDelayed(this, 100);
                     return;
                 }
@@ -1093,8 +1093,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 } else {
                     prefs.edit().putString("start_trying", made).commit();
                     tell(getString(R.string.start_last_loading));
-                    loadState(slot, () -> prefs.edit().putString("start_skip", made).commit());
-                    handler.postDelayed(MainActivity.this::runsFine, RUNS_FINE_MS);
+                    // a device that first gets the known shaders ready can need minutes for it
+                    loadState(slot, Long.MAX_VALUE, loaded -> {
+                        if (loaded) handler.postDelayed(MainActivity.this::runsFine, RUNS_FINE_MS);
+                        else prefs.edit().putString("start_skip", made).remove("start_trying").commit();
+                    });
                 }
             }
         });
@@ -1104,9 +1107,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** Android may end the app any time once it is left, without a word: this is the last chance for a state. */
     private void saveOnLeave() {
-        if (!playing || !Native.gameShown()) return;
+        if (!playing) return;
         runsFine();
-        if (!leaveState()) return;
+        if (!Native.gameShown() || !leaveState()) return;
         leaveSaved = true;
         Native.saveOnLeave();
         if (Native.statesWorking()) WorkService.keepForStates(this);
@@ -1130,13 +1133,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             then.run();
             return;
         }
-        new GameDialog(this).message(R.string.quit_saving).cancelable(false).show();
+        final GameDialog box = new GameDialog(this).message(R.string.quit_saving).cancelable(false);
+        box.show();
         final long until = SystemClock.uptimeMillis() + WRITE_WAIT_MS;
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (Native.statesWorking() && SystemClock.uptimeMillis() < until) handler.postDelayed(this, 100);
-                else then.run();
+                else {
+                    then.run();
+                    box.dismiss();
+                }
             }
         }, 100);
     }
@@ -1160,8 +1167,37 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void restart(File clear, boolean all) {
         holdGame(false);  // a save that is being written needs the game to go on
-        afterGameSave(() -> whenWritten(() -> startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid())
-                .putExtra(RestartActivity.EXTRA_CLEAR, clear == null ? null : clear.getAbsolutePath()).putExtra(RestartActivity.EXTRA_ALL, all))));
+        afterGameSave(() -> whenWritten(() -> whenInFront(() -> startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid())
+                .putExtra(RestartActivity.EXTRA_CLEAR, clear == null ? null : clear.getAbsolutePath()).putExtra(RestartActivity.EXTRA_ALL, all)))));
+    }
+
+    private Runnable onceInFront;
+
+    /** From the background Android does not let an app start itself again: after the Home button it waits for the return. */
+    private void whenInFront(Runnable then) {
+        if (resumed) then.run();
+        else onceInFront = then;
+    }
+
+    void askRestart() {
+        new GameDialog(this).title(R.string.opt_restart).message(getString(R.string.opt_restart_hint) + (leaveState() ? "" : "\n\n" + getString(R.string.restart_text)))
+                .button(R.string.opt_cancel, null).button(R.string.res_restart_now, () -> {
+                    if (!leaveState()) {
+                        restart(null, false);
+                        return;
+                    }
+                    final String before = Native.stateInfo(LAST_SESSION)[2];
+                    saveOnLeave();
+                    whenWritten(() -> whenInFront(() -> {
+                        if (Native.stateInfo(LAST_SESSION)[2].equals(before)) askRestartUnsaved();
+                        else restart(null, false);
+                    }));
+                }).show();
+    }
+
+    private void askRestartUnsaved() {
+        new GameDialog(this).title(R.string.opt_restart).message(getString(R.string.place_not_saved) + "\n\n" + getString(R.string.restart_text))
+                .button(R.string.opt_cancel, null).button(R.string.res_restart_now, () -> restart(null, false)).destructive().show();
     }
 
     private void askRestart(int title, int text, int go, Runnable first, File clear, boolean all) {
@@ -1514,6 +1550,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         WorkService.Work.showAgain(getApplicationContext());
         updater.resumed();
         WorkService.Work.takeFinished(this);
+        final Runnable waiting = onceInFront;
+        onceInFront = null;
+        if (waiting != null) waiting.run();
     }
 
     @Override

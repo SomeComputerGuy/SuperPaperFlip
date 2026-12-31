@@ -207,6 +207,10 @@
     <string name="opt_other_game_hint">Для другой версии игры или если файл перемещён. Перезапускает приложение.</string>
     <string name="other_game_text">Приложение перезапустится и попросит образ диска вашей игры. Сохранения и настройки остаются. Несохранённый прогресс теряется.</string>
     <string name="opt_group_trouble">Если что-то не так</string>
+    <string name="opt_restart">Перезапустить</string>
+    <string name="opt_restart_hint">Закрывает игру и сразу запускает её снова.</string>
+    <string name="restart_text">Несохранённый прогресс теряется.</string>
+    <string name="place_not_saved">Не удалось сохранить место, где вы остановились. Достаточно ли свободного места?</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения и файлы игры остаются.</string>
     <string name="reset_settings_title">Сбросить все настройки?</string>

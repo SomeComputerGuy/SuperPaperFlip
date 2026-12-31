@@ -207,6 +207,10 @@
     <string name="opt_other_game_hint">Pour une autre version du jeu ou si le fichier a été déplacé. Redémarre l\'application.</string>
     <string name="other_game_text">L\'application redémarre et demande l\'image de disque de votre jeu. Les sauvegardes et les réglages restent. La progression non sauvegardée est perdue.</string>
     <string name="opt_group_trouble">En cas de problème</string>
+    <string name="opt_restart">Redémarrer</string>
+    <string name="opt_restart_hint">Ferme le jeu et le relance aussitôt.</string>
+    <string name="restart_text">La progression non sauvegardée est perdue.</string>
+    <string name="place_not_saved">L\'endroit où vous en êtes n\'a pas pu être enregistré. Reste-t-il assez d\'espace libre ?</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'application. Vos sauvegardes et les fichiers du jeu sont conservés.</string>
     <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>

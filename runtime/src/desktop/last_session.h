@@ -5,6 +5,8 @@ namespace desktop::last_session {
 
 void prepare();  // before the game runs
 void tick();
-void leave();
+void leave();  // once, however often it is asked
+void stay();
+void closed_at_start();
 
 }  // namespace desktop::last_session

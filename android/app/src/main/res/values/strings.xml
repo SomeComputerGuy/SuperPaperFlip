@@ -210,6 +210,10 @@
     <string name="opt_other_game_hint">For another version of the game, or if the file was moved. Restarts the app.</string>
     <string name="other_game_text">The app restarts and asks for the disc image of your game. Your saves and settings stay. Unsaved progress is lost.</string>
     <string name="opt_group_trouble">If something goes wrong</string>
+    <string name="opt_restart">Restart</string>
+    <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
+    <string name="restart_text">Unsaved progress is lost.</string>
+    <string name="place_not_saved">Your place could not be saved. Is there enough free space?</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves and game files stay.</string>
     <string name="reset_settings_title">Reset all settings?</string>

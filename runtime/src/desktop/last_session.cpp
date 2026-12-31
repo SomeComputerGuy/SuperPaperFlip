@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <string>
+#include <utility>
 
 #include "../runtime.h"
 #include "../states.h"
@@ -16,7 +17,7 @@ namespace {
 constexpr Uint64 kRunsFine = 20000;
 constexpr const char *kSkip = "start_skip", *kTrying = "start_trying";  // by when the state was made
 
-bool g_waiting = false, g_loading = false;
+bool g_waiting = false, g_loading = false, g_left = false;
 Uint64 g_loaded = 0;
 std::string g_made;
 unsigned g_result = 0;
@@ -38,7 +39,11 @@ void tick() {
     if (g_loaded && SDL_GetTicks() - g_loaded > kRunsFine) runs_fine();
     if (const states::Last r = states::last_result(); g_loading && r.number != g_result) {
         g_loading = false;
-        if (r.result == states::Result::NotLoaded) options::set(kSkip, g_made);
+        if (r.result == states::Result::Loaded) g_loaded = SDL_GetTicks();
+        else if (r.result == states::Result::NotLoaded) {
+            options::set(kSkip, g_made);
+            runs_fine();
+        }
     }
     if (!g_waiting || !states::waits_at_start()) return;
     g_waiting = false;
@@ -53,7 +58,6 @@ void tick() {
         return states::hold_start(false);
     }
     options::set(kTrying, g_made);
-    g_loaded = SDL_GetTicks();
     g_loading = true;
     g_result = states::last_result().number;
     LOG("[states] going on from slot %d", slot);
@@ -61,8 +65,15 @@ void tick() {
 }
 
 void leave() {
-    if (g_loaded) runs_fine();
+    if (std::exchange(g_left, true)) return;
+    closed_at_start();
     if (options::number("leave_state", 0)) states::save_on_leave();
+}
+
+void stay() { g_left = false; }
+
+void closed_at_start() {
+    if (g_loading || g_loaded) runs_fine();
 }
 
 }  // namespace desktop::last_session

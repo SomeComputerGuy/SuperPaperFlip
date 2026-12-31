@@ -207,6 +207,10 @@
     <string name="opt_other_game_hint">Para outra versão do jogo ou se o ficheiro foi movido. Reinicia a aplicação.</string>
     <string name="other_game_text">A aplicação reinicia e pede a imagem de disco do teu jogo. Os jogos guardados e as definições ficam. O progresso não guardado perde-se.</string>
     <string name="opt_group_trouble">Em caso de problemas</string>
+    <string name="opt_restart">Reiniciar</string>
+    <string name="opt_restart_hint">Fecha o jogo e volta a abri-lo logo a seguir.</string>
+    <string name="restart_text">O progresso não guardado perde-se.</string>
+    <string name="place_not_saved">Não foi possível guardar o ponto onde estás. Há espaço livre suficiente?</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a aplicação. Os teus jogos guardados e os ficheiros do jogo ficam.</string>
     <string name="reset_settings_title">Repor todas as definições?</string>

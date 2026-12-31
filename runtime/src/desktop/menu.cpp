@@ -19,6 +19,7 @@
 #include "controls.h"
 #include "controls_menu.h"
 #include "desktop.h"
+#include "last_session.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
 #include "places.h"
@@ -58,6 +59,7 @@ ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_saving_slot = 0;
 unsigned g_result = 0;
 uint32_t g_not_kept = 0;
+std::optional<uint64_t> g_place;  // while the place is saved for a restart: which state it had before
 
 std::string slot_name(int slot) {
     return slot == states::kLastSlot ? text("opt_last_slot") : slot > states::kSlots ? text("opt_auto_slot", {std::to_string(slot - states::kSlots)}) : text("opt_slot", {std::to_string(slot)});
@@ -205,6 +207,23 @@ Row language() {
 
 int text_size() { return std::clamp(options::number("text_size", kUsualTextSize), 0, (int)std::size(kTextSizes) - 1); }
 
+void restart_from_here() {
+    if (!options::number("leave_state", 0)) return want(Wish::Restart);
+    ask_titled(text("opt_restart"), text("quit_saving"), {}, nullptr);
+    g_place = states::slot(states::kLastSlot).order;
+    windows::keep_answering(last_session::leave);
+}
+
+void watch_place() {
+    if (!g_place || states::working()) return;
+    const uint64_t before = *std::exchange(g_place, std::nullopt);
+    if (states::slot(states::kLastSlot).order != before) return want(Wish::Restart);
+    ask("opt_restart", text("place_not_saved") + "\n\n" + text("restart_text"), {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
+        if (i == 1) want(Wish::Restart);
+        else last_session::stay();
+    });
+}
+
 std::vector<Row> game() {
     std::vector<std::string> boosts = {text("opt_off")}, sizes;
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
@@ -232,6 +251,12 @@ std::vector<Row> game() {
     }
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
+    rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
+        ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
+            {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
+                if (i == 1) restart_from_here();
+            });
+    }});
     rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", options::clear));
     return rows;
 }
@@ -474,6 +499,7 @@ Wish tick() {
     }
     const bool unseen = g_view.unseen();
     watch_results();
+    watch_place();
     controls_menu::tick();
     update_menu::tick();
     if (!g_pending.empty() && !g_view.asking()) {

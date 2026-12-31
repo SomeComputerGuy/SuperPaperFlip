@@ -42,5 +42,8 @@ class Stage;
 std::unique_ptr<game::Game> setup(Stage& stage, const std::string& path);
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);
 ui::Dialog about();
+#ifdef __linux__
+void watch_display();  // the program ends when the X server is gone or refuses something
+#endif
 
 }  // namespace desktop
