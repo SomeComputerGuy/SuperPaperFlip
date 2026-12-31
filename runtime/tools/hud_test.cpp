@@ -243,7 +243,8 @@ void pages() {
     bool still = true;
     for (int32_t sequence : {(int32_t)kNone, (int32_t)kLogo, (int32_t)kTitle, (int32_t)kFiles}) a.go(sequence, ""), a.fade(0.5f), a.run(0.2f), still &= a.shows(Page::Title);
     check(still, "it stays through logo, title and files, without their fades");
-    for (const char* room : {"aa4_01", "aa4_01"}) a.go(kChange, ""), strcpy(a.s.next, room), a.fade(1), a.run(0.2f), a.go(kGame, room), a.fade(1), a.run(0.2f), still &= a.shows(Page::Title);
+    a.go(kChange, "aa4_01"), strcpy(a.s.next, "title"), a.fade(1), a.run(0.2f), still &= a.shows(Page::Title), a.s.next[0] = 0;
+    a.go(kChange, ""), strcpy(a.s.next, "aa4_01"), a.fade(1), a.run(0.2f), a.go(kGame, "aa4_01"), a.fade(1), a.run(0.2f), still &= a.shows(Page::Title);
     a.go(kGame, "ls4_12"), strcpy(a.s.door, "prorogue4"), a.run(0.2f);
     check(still && a.shows(Page::Title), "and while the title shows scenes of its own");
     a.s.door[0] = a.s.next[0] = 0;

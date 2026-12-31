@@ -18,10 +18,10 @@ bool one_of(const char* room, std::initializer_list<std::string_view> all) {
     return std::ranges::any_of(all, [&](std::string_view a) { return starts(room, a); });
 }
 
-// The scenes that run when nobody touches the title
+// The scenes that run when nobody touches the title, and the way back to it
 bool idles(const State& s) {
     const char* const room = s.sequence == kChange && s.next[0] ? s.next : s.room;
-    return starts(room, "aa4_01") || (starts(s.room, "ls4_12") && !strcmp(s.door, "prorogue4"));
+    return room == std::string_view("title") || starts(room, "aa4_01") || (starts(s.room, "ls4_12") && !strcmp(s.door, "prorogue4"));
 }
 bool arcade(const char* room) { return one_of(room, {"mg1_", "mg2_", "mg3_", "mg4_"}); }
 
