@@ -36,6 +36,10 @@
     <string name="game_unreadable">Não é possível ler o jogo deste ficheiro. Pode estar danificado ou incompleto, ou não ser uma imagem de disco.</string>
     <string name="game_gone">Já não é possível encontrar “%1$s”. Foi movido ou apagado, ou a unidade não está ligada. Escolha o seu jogo novamente.</string>
     <string name="game_unknown">O SuperPaperFlip não conhece esta versão do jogo.</string>
+    <string name="game_changed_title">Esta cópia do jogo foi alterada</string>
+    <string name="game_changed">“%1$s” é o Super Paper Mario, mas o programa não é o original. Pode ser por causa de um mod ou de um dano.\n\nTalvez funcione. Também pode ir abaixo, parar num ponto qualquer ou danificar os teus jogos guardados. Primeiro é guardado o teu jogo tal como está agora; fica em “Jogos guardados anteriores”.</string>
+    <string name="save_not_kept">“%1$s” não foi aberto: não foi possível copiar primeiro o teu jogo guardado. Há espaço livre suficiente?</string>
+    <string name="load_anyway">Carregar mesmo assim</string>
     <string name="work_channel">Configuração do jogo</string>
     <string name="work_compiling">A preparar o código do jogo</string>
     <string name="check_running">A verificar os ficheiros do jogo...</string>
@@ -87,6 +91,9 @@
     <string name="opt_page_res_hint">Resolução de renderização, ampliação</string>
     <string name="opt_resolution">Resolução de renderização</string>
     <string name="opt_resolution_hint">Automática adapta-se ao ecrã. Mais alta é mais nítida e mais exigente.</string>
+    <string name="opt_dyn_res">Resolução dinâmica</string>
+    <string name="opt_dyn_res_hint">Baixa a resolução quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue. No máximo para metade da escolhida e nunca abaixo de 540p.</string>
+    <string name="opt_dyn_res_none">Não funciona com este driver gráfico</string>
     <string name="opt_best">Encontrar as melhores definições</string>
     <string name="opt_best_hint">Mede durante cerca de um minuto que definições gráficas este dispositivo aguenta e pergunta antes de mudar seja o que for</string>
     <string name="opt_slow_hint">Propor se o jogo estiver lento</string>
@@ -164,7 +171,7 @@
     <string name="opt_enlarging_hint">Como é ampliada uma imagem mais pequena do que o ecrã. O FSR 1 mostra mais nítidos os contornos e as linhas finas, também os de contadores e textos, mas exige mais do chip gráfico. Não há diferença se a resolução for a do ecrã.</string>
     <string name="opt_page_quality">Qualidade da imagem</string>
     <string name="opt_page_looks">Cores e nitidez</string>
-    <string name="opt_page_looks_hint">Nitidez, saturação, brilho, contraste, gama</string>
+    <string name="opt_page_looks_hint">Nitidez, saturação, brilho, contraste, gama, daltonismo</string>
     <string name="opt_sharpening">Nitidez</string>
     <string name="opt_sharpening_hint">Mostra melhor as linhas finas. Contadores, textos e menus não mudam.</string>
     <string name="opt_saturation">Saturação</string>
@@ -180,7 +187,7 @@
     <string name="opt_paper_shadows">Sombras de papel</string>
     <string name="opt_paper_shadows_hint">Tudo o que está num nível projeta uma sombra suave sobre o que está atrás, como papel recortado.</string>
     <string name="opt_colours_apart">Para daltónicos</string>
-    <string name="opt_colours_apart_hint">As cores que confundes distinguem-se melhor.</string>
+    <string name="opt_colours_apart_hint">As cores que confundes distinguem-se melhor. Contadores, textos e menus não mudam.</string>
     <string name="weak_red">Dificuldade com o vermelho</string>
     <string name="weak_green">Dificuldade com o verde</string>
     <string name="weak_blue">Dificuldade com o azul</string>
@@ -191,6 +198,11 @@
     <string name="opt_perf">Sobreposição de desempenho</string>
     <string name="opt_perf_hint">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, bateria, definições em uso, posição</string>
     <string name="opt_perf_hint_tv">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, definições em uso</string>
+    <string name="opt_perf_screen">Ecrã da sobreposição</string>
+    <string-array name="perf_screens">
+        <item>Com o jogo</item>
+        <item>Segundo ecrã</item>
+    </string-array>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="perf_show">Mostrar a sobreposição</string>
     <string name="perf_fps">Taxa de fotogramas</string>
@@ -259,6 +271,15 @@
     </string-array>
     <string name="opt_page_controller">Configurar botões</string>
     <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o; sticks</string>
+    <string name="opt_button_pictures">Imagens dos botões</string>
+    <string name="opt_button_pictures_hint">Os botões que o jogo mostra nos textos e no ecrã de título. Automático: os do comando que usas.</string>
+    <string-array name="button_pictures">
+        <item>Automático</item>
+        <item>Comando Wii</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Vibração</string>
     <string name="opt_rumble_hint">No comando, ou neste dispositivo quando jogas ao toque ou o comando não consegue vibrar</string>
     <string name="opt_rumble_strength">Força da vibração</string>
@@ -396,6 +417,8 @@
     <string name="opt_instant_text_hint">Os balões mostram o texto todo de uma vez.</string>
     <string name="opt_one_is_no">“Cancelar” responde Não</string>
     <string name="opt_one_is_no_hint">Nas perguntas de Sim e Não, o botão de “Cancelar” escolhe Não. Na Wii não faz nada aí.</string>
+    <string name="opt_talk_on">Manter um botão premido para continuar o diálogo</string>
+    <string name="opt_talk_on_hint">Enquanto manténs premido o botão de saltar, o diálogo continua sozinho, página a página. Para nas perguntas.</string>
     <string name="opt_redrawn">Imagens redesenhadas</string>
     <string name="opt_redrawn_hint">Desligado mostra as imagens como estão no disco. As redesenhadas são mantidas.</string>
     <string name="opt_group_cheats">Batotas</string>
@@ -490,6 +513,10 @@
     <string name="opt_title">Voltar ao ecrã de título</string>
     <string name="opt_title_hint">Sai do jogo em curso, por exemplo para escolher outro.</string>
     <string name="opt_title_go">Ir para o título</string>
+    <string name="opt_new_game">Começar um jogo novo</string>
+    <string name="opt_new_game_hint">Procura um ficheiro vazio e vai para o ecrã de título. Os teus jogos guardados ficam como estão.</string>
+    <string name="new_game_free">O ficheiro %1$d está vazio. Escolhe-o no ecrã de título e começa um jogo novo. Os outros ficheiros ficam como estão.</string>
+    <string name="new_game_none">Os quatro ficheiros do jogo estão ocupados e não há lugar para um jogo novo. No ecrã de título podes apagar um deles. Faz primeiro uma cópia de segurança.</string>
     <string name="opt_restart">Reiniciar</string>
     <string name="opt_restart_hint">Fecha o jogo e volta a abri-lo logo a seguir.</string>
     <string name="restart_text">O progresso não guardado perde-se.</string>
@@ -723,8 +750,9 @@
     <string name="folder_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
     <string name="opt_kept_saves_hint">Sempre que guardas no jogo, o ficheiro anterior é mantido: os últimos dez de cada um. Também todo o teu jogo guardado de antes de uma reposição. Aqui podes recuperar um.</string>
     <string name="folders_hint">Onde ficam os teus jogos guardados, estados e definições</string>
-    <string name="kept_save_whole">Todo o jogo guardado de antes de uma reposição</string>
+    <string name="kept_save_whole">Todo o jogo guardado de antes de uma reposição ou de uma cópia alterada</string>
     <string name="kept_save_file">Ficheiro %1$d, nível %2$d</string>
+    <string name="save_played">tempo de jogo %s</string>
     <string name="backup_import_more">Também servem ficheiros soltos: os do próprio jogo (wiimario00 a wiimario03), data.bin de uma Wii, ou slot1–5.state e .png de estados guardados. Escolhe-os juntos: mantém premido o primeiro, depois toca nos outros.</string>
     <string name="backup_dolphin">Escolher uma pasta do Dolphin</string>
     <string name="backup_dolphin_hint">Traz o teu jogo guardado do emulador Dolphin. Escolhe a pasta “Wii” do Dolphin, uma pasta acima dela ou a pasta do jogo guardado.</string>

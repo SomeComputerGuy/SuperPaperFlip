@@ -210,17 +210,17 @@ You can also [build it yourself](docs/BUILD.md).
 - **Controls:** play with a controller, by touch, or with keyboard and mouse
 - **Options:** a menu in the game for the resolution, the volume, the language and the buttons, which you can change
 - **Save states:** save and load at any moment in five slots, have one made at intervals, and go on right where you left off
-- **Button pictures:** the texts and the title screen show the buttons of your Nintendo, Xbox, PlayStation or NVIDIA controller
+- **Button pictures:** the texts and the title screen show the buttons of your Nintendo, Xbox, PlayStation or NVIDIA controller, or those you choose
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
 - **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
 - **Frame rate:** 60 fps, also with a European disc
-- **Your disc image:** read directly, in all common formats
+- **Your disc image:** read directly, in all common formats; a changed copy of the game can be loaded anyway, after a warning
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
-- **Saves:** backups in one file, the last ten saves to go back to, and saves from Dolphin or a Wii (new, still being tested)
+- **Saves:** backups in one file, the last ten saves to go back to (with level and play time), and saves from Dolphin or a Wii (new, still being tested)
 - **Adreno drivers:** the Turnip graphics driver is built in; you can also use the one of your device or install another
 
 **Planned**
@@ -269,6 +269,7 @@ This is the current button layout. It may still change.
 - **Scenes run faster** while you hold the button that flips. Nothing is left out, and a question waits for your answer.
 - **Text runs on** while you hold 1 and 2 together.
 - A new controller is greeted with a guide: choose whether the letters or the places of its buttons count, and try every button.
+- On computers, a controller that does nothing can be taught: under **Controls**, **Controller**, choose **Controller that is not recognized** and press its buttons one after another.
 - **Controls** in the options also has the dead zones of the sticks, the strength of the rumble, holding a button instead of tapping it, and shortcuts for save states, sound, the next character or Pixl without the Quick Menu, and more.
 
 </details>
@@ -325,6 +326,7 @@ These are new and have not been tried on a device yet.
 
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **“Cancel” answers No** (off from the start): in questions with Yes and No, the button for “Cancel” chooses No; on the Wii it does nothing there
+- **Hold a button to keep speech going** (off from the start): while you hold the button that jumps, speech goes on page after page until a question comes
 
 *Starting the game*
 
@@ -376,7 +378,7 @@ Switch them on and off while you play. Back up your save first.
 - **Too slow?** Choose a lower resolution there, or let the game measure what your device can hold: stand in a busy place, then **Graphics > Find the best settings** (about a minute).
 - **Enlarging:** on the same page as the resolution, how a picture smaller than your display is made larger.
 - **Edge smoothing, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
-- **Colors and sharpness:** on their own page under **Graphics**. Counters, texts and menus stay as they are.
+- **Colors and sharpness:** on their own page under **Graphics**, with a filter for color-blind players. Counters, texts and menus stay as they are.
 
 **Already set up for you**
 

@@ -67,7 +67,7 @@ final class BestSettings {
     private static void start(MainActivity a, Runnable changed) {
         String[] options = Native.bestOptions();
         int[] now = new int[options.length];
-        for (int i = 0; i < now.length; i++) now[i] = a.prefs.getInt(options[i], 0);
+        for (int i = 0; i < now.length; i++) now[i] = options[i].equals("res_lines") ? a.lines() : a.prefs.getInt(options[i], 0);
         GameDialog[] stopping = {null};
         Runnable stop = () -> {
             Native.bestStop();

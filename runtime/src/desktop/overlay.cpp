@@ -125,7 +125,7 @@ std::string fast_button() {
 bool offer_stands(uint32_t news) {
     static bool before = false;
     const bool slow = news & live::kSlow;
-    if (slow != std::exchange(before, slow)) g_offers = slow && options::number("slow_hint", 1);
+    if (slow != std::exchange(before, slow)) g_offers = slow && options::in_use("slow_hint", 1);
     return g_offers;
 }
 

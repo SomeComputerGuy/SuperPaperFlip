@@ -36,6 +36,10 @@
     <string name="game_unreadable">Impossible de lire le jeu dans ce fichier. Il est peut-être endommagé ou incomplet, ou n\'est pas une image de disque.</string>
     <string name="game_gone">« %1$s » est introuvable. Le fichier a été déplacé ou supprimé, ou son support n\'est pas connecté. Veuillez choisir à nouveau votre jeu.</string>
     <string name="game_unknown">SuperPaperFlip ne connaît pas cette version du jeu.</string>
+    <string name="game_changed_title">Cette copie du jeu a été modifiée</string>
+    <string name="game_changed">« %1$s » est bien Super Paper Mario, mais son programme n\'est pas l\'original. Cela peut venir d\'un mod ou d\'un défaut.\n\nIl marchera peut-être. Il peut aussi planter, se bloquer quelque part ou abîmer vos sauvegardes. Votre sauvegarde actuelle est d\'abord gardée ; vous la trouverez dans « Sauvegardes précédentes ».</string>
+    <string name="save_not_kept">« %1$s » n\'a pas été ouvert : votre sauvegarde n\'a pas pu être copiée avant. Y a-t-il assez d\'espace libre ?</string>
+    <string name="load_anyway">Charger quand même</string>
     <string name="work_channel">Installation du jeu</string>
     <string name="work_compiling">Préparation du code du jeu</string>
     <string name="check_running">Vérification des fichiers du jeu...</string>
@@ -87,6 +91,9 @@
     <string name="opt_page_res_hint">Résolution de rendu, agrandissement</string>
     <string name="opt_resolution">Résolution de rendu</string>
     <string name="opt_resolution_hint">Automatique s\'adapte à l\'écran. Plus haut est plus net et plus exigeant.</string>
+    <string name="opt_dyn_res">Résolution dynamique</string>
+    <string name="opt_dyn_res_hint">Baisse la résolution quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut. Au plus à la moitié de celle choisie, et pas sous 540p.</string>
+    <string name="opt_dyn_res_none">Ne fonctionne pas avec ce pilote graphique</string>
     <string name="opt_best">Trouver les meilleurs réglages</string>
     <string name="opt_best_hint">Mesure pendant une minute environ les réglages graphiques que cet appareil peut tenir, puis demande avant de changer quoi que ce soit</string>
     <string name="opt_slow_hint">Le proposer si le jeu est trop lent</string>
@@ -164,7 +171,7 @@
     <string name="opt_enlarging_hint">Comment une image plus petite que l\'écran est agrandie. FSR 1 rend plus nets les contours et les traits fins, aussi ceux des compteurs et des textes, mais fait plus travailler la puce graphique. Aucune différence si la résolution correspond à l\'écran.</string>
     <string name="opt_page_quality">Qualité d\'image</string>
     <string name="opt_page_looks">Couleurs et netteté</string>
-    <string name="opt_page_looks_hint">Netteté, saturation, luminosité, contraste, gamma</string>
+    <string name="opt_page_looks_hint">Netteté, saturation, luminosité, contraste, gamma, daltonisme</string>
     <string name="opt_sharpening">Netteté</string>
     <string name="opt_sharpening_hint">Fait mieux ressortir les traits fins. Compteurs, textes et menus ne changent pas.</string>
     <string name="opt_saturation">Saturation</string>
@@ -180,7 +187,7 @@
     <string name="opt_paper_shadows">Ombres de papier</string>
     <string name="opt_paper_shadows_hint">Tout ce qui se trouve dans un niveau projette une ombre douce sur ce qui est derrière, comme du papier découpé.</string>
     <string name="opt_colours_apart">Pour les daltoniens</string>
-    <string name="opt_colours_apart_hint">Les couleurs que vous confondez se distinguent mieux.</string>
+    <string name="opt_colours_apart_hint">Les couleurs que vous confondez se distinguent mieux. Compteurs, textes et menus ne changent pas.</string>
     <string name="weak_red">Rouge difficile à voir</string>
     <string name="weak_green">Vert difficile à voir</string>
     <string name="weak_blue">Bleu difficile à voir</string>
@@ -191,6 +198,11 @@
     <string name="opt_perf">Superposition des performances</string>
     <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés, position</string>
     <string name="opt_perf_hint_tv">Fréquence d\'images, temps par image, charge, températures, réglages utilisés</string>
+    <string name="opt_perf_screen">Écran de la superposition</string>
+    <string-array name="perf_screens">
+        <item>Avec le jeu</item>
+        <item>Second écran</item>
+    </string-array>
     <string name="opt_perf_reset">Réinitialiser sa position</string>
     <string name="perf_show">Afficher la superposition</string>
     <string name="perf_fps">Fréquence d\'images</string>
@@ -259,6 +271,15 @@
     </string-array>
     <string name="opt_page_controller">Configurer les boutons</string>
     <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer ; sticks</string>
+    <string name="opt_button_pictures">Images des boutons</string>
+    <string name="opt_button_pictures_hint">Les boutons que le jeu montre dans ses textes et à l\'écran titre. Automatique : ceux de votre manette.</string>
+    <string-array name="button_pictures">
+        <item>Automatique</item>
+        <item>Télécommande Wii</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Vibrations</string>
     <string name="opt_rumble_hint">Sur la manette, ou sur cet appareil quand vous jouez au toucher ou que la manette ne peut pas vibrer</string>
     <string name="opt_rumble_strength">Force des vibrations</string>
@@ -396,6 +417,8 @@
     <string name="opt_instant_text_hint">Les bulles affichent tout leur texte d\'un coup.</string>
     <string name="opt_one_is_no">« Annuler » répond Non</string>
     <string name="opt_one_is_no_hint">Aux questions Oui ou Non, le bouton « Annuler » choisit Non. Sur la Wii, il n\'y fait rien.</string>
+    <string name="opt_talk_on">Maintenir un bouton pour faire avancer les dialogues</string>
+    <string name="opt_talk_on_hint">Tant que vous maintenez le bouton de saut, les dialogues avancent tout seuls, page après page. Ils s\'arrêtent aux questions.</string>
     <string name="opt_redrawn">Images redessinées</string>
     <string name="opt_redrawn_hint">Non : les images s\'affichent comme sur le disque. Les images redessinées sont conservées.</string>
     <string name="opt_group_cheats">Triches</string>
@@ -490,6 +513,10 @@
     <string name="opt_title">Retour à l\'écran titre</string>
     <string name="opt_title_hint">Quitte la partie en cours, par exemple pour en choisir une autre.</string>
     <string name="opt_title_go">À l\'écran titre</string>
+    <string name="opt_new_game">Commencer une nouvelle partie</string>
+    <string name="opt_new_game_hint">Cherche un fichier vide et va à l\'écran titre. Vos sauvegardes restent telles quelles.</string>
+    <string name="new_game_free">Le fichier %1$d est vide. Choisissez-le à l\'écran titre, et une nouvelle partie commence. Vos autres fichiers restent tels quels.</string>
+    <string name="new_game_none">Les quatre fichiers du jeu sont occupés, il n\'y a pas de place pour une nouvelle partie. À l\'écran titre, vous pouvez en effacer un. Faites d\'abord une copie de sauvegarde.</string>
     <string name="opt_restart">Redémarrer</string>
     <string name="opt_restart_hint">Ferme le jeu et le relance aussitôt.</string>
     <string name="restart_text">La progression non sauvegardée est perdue.</string>
@@ -723,8 +750,9 @@
     <string name="folder_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
     <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, le fichier précédent est gardé : les dix derniers de chacun. Toute votre sauvegarde d\'avant une restauration l\'est aussi. Vous pouvez en reprendre une ici.</string>
     <string name="folders_hint">Où sont gardés vos sauvegardes, états et réglages</string>
-    <string name="kept_save_whole">Sauvegarde entière d\'avant une restauration</string>
+    <string name="kept_save_whole">Sauvegarde entière d\'avant une restauration ou une copie modifiée</string>
     <string name="kept_save_file">Fichier %1$d, niveau %2$d</string>
+    <string name="save_played">temps de jeu %s</string>
     <string name="backup_import_more">Des fichiers seuls conviennent aussi : ceux du jeu (wiimario00 à wiimario03), data.bin d\'une Wii, ou slot1–5.state et .png des états. Choisissez-les ensemble : appui long sur le premier, puis touchez les autres.</string>
     <string name="backup_dolphin">Choisir un dossier de Dolphin</string>
     <string name="backup_dolphin_hint">Reprend votre sauvegarde de l\'émulateur Dolphin. Choisissez le dossier « Wii » de Dolphin, un dossier qui le contient ou celui de la sauvegarde.</string>

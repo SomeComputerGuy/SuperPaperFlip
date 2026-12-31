@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "../audio_out.h"
+#include "../backup.h"
 #include "../best_settings.h"
 #include "../live.h"
 #include "../runtime.h"
@@ -217,11 +218,23 @@ Row to_title() {
             }, .enabled = (scenes::state() & scenes::kInRoom) != 0};
 }
 
+// The game itself begins it, in a file that holds no save.
+Row new_game() {
+    return {.kind = Row::Open, .label = text("opt_new_game"), .hint = text("opt_new_game_hint"), .act = [](int) {
+                const int free = backup::free_file();
+                if (!free) return tell_now(text("new_game_none"), "opt_new_game");
+                sure("opt_new_game", text("new_game_free", {std::to_string(free)}) + "\n\n" + text("restart_text"), "opt_title_go", [] {
+                    scenes::to_title();
+                    g_leaving = true;
+                });
+            }, .enabled = (scenes::state() & scenes::kInRoom) != 0};
+}
+
 std::vector<Row> saves() {
     std::vector<Row> rows = {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
                              toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false)};
     for (Row& r : files_menu::rows()) rows.push_back(std::move(r));
-    rows.insert(std::ranges::find(rows, text("opt_export"), &Row::label), to_title());
+    rows.insert(std::ranges::find(rows, text("opt_export"), &Row::label), {to_title(), new_game()});
     rows.push_back(heading("opt_group_delete"));
     rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { return places::all().order(folders::Kind::Save); }));
     return rows;
@@ -267,7 +280,9 @@ std::vector<Row> resolution() {
     static constexpr int kTwo[] = {0, 1};
     std::vector<std::string> names;
     for (const int n : kLines) names.push_back(resolution_name(n));
-    return {title("opt_page_res"), choice("opt_resolution", "opt_resolution_hint", "res_lines", kLines, names, 0),
+    Row dynamic = toggle("opt_dyn_res", "opt_dyn_res_hint", "dyn_res", false);
+    if (!gfx::dynamic_resolution_possible()) dynamic.hint = text("opt_dyn_res_none"), dynamic.at = 0, dynamic.enabled = false;
+    return {title("opt_page_res"), choice("opt_resolution", "opt_resolution_hint", "res_lines", kLines, names, 0), dynamic,
             choice("opt_enlarging", "opt_enlarging_hint", "fsr", kTwo, {text("opt_enlarging_usual"), "FSR 1"}, 0)};
 }
 
@@ -275,7 +290,10 @@ std::vector<Row> graphics() {
     g_shape = {windows::fullscreen(), windows::other_shape()};
     Row res = page("opt_page_res", text("opt_page_res_hint"), resolution);
     res.values = {resolution_name(options::number("res_lines", 0))};
-    std::vector<Row> rows = {heading("opt_group_picture"), best_menu::row(), best_menu::hint_row(), res};
+    std::vector<Row> rows = {heading("opt_group_picture")};
+    // not in safe mode: it would switch the player's own picture settings on
+    if (!options::is_plain()) rows.insert(rows.end(), {best_menu::row(), best_menu::hint_row()});
+    rows.push_back(res);
     if (g_shape.second) {
         static constexpr int kModes[] = {0, 3, 1, 2};  // as gfx::set_tv_aspect() has them
         const std::vector<std::string> modes = ui::text_list("aspect_modes");
@@ -287,6 +305,7 @@ std::vector<Row> graphics() {
     rows.push_back(performance::row());
     rows.push_back(heading("opt_page_screen"));
     rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
+    rows.push_back(toggle("pc_match_display", "pc_match_display_hint", "match_display", false));
     rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "opt_page_advanced_hint_no_vsync"), advanced));
     return rows;
@@ -472,6 +491,7 @@ std::vector<Row> mods() {
             heading("opt_group_speech"),
             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false),
             toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
+            toggle("opt_talk_on", "opt_talk_on_hint", "talk_on", false),
             heading("opt_group_start"),
             toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
@@ -719,6 +739,9 @@ Wish tick() {
             if (button_names::Pad pad; controls::take_new(pad)) {
                 show(true);
                 controls_menu::offer(pad);
+            } else if (const SDL_JoystickID id = controls::take_unknown()) {
+                show(true);
+                controls_menu::offer_lesson(id);
             } else if (controls::take_lost()) {
                 show(true);
                 tell_now(text("pad_lost_text"), "pad_lost_title");

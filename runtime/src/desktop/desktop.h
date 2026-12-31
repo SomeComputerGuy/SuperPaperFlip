@@ -24,6 +24,8 @@ void show();
 bool shown();
 bool fullscreen();
 void set_fullscreen(bool on);
+void match_display_soon(Uint64 ms);  // to the resolution of the game (display_mode.h)
+void keep_shown(bool on);            // while a window of the system asks for a file
 Options place();
 bool other_shape();    // than 16:9 has the window
 // For the menu over the game: the pointer stays while it has the window.
@@ -35,13 +37,14 @@ void keep_answering(const std::function<void()>& change);
 bool event(const SDL_Event& e);
 void tick();
 float refresh_rate();
+void tell_display();  // its real size, for live::display_lines()
 SDL_Window* game();
 SDL_Renderer* renderer(SDL_Window* window);  // for a note over the game
 }  // namespace windows
 
 class Stage;
 std::unique_ptr<game::Game> setup(Stage& stage, const std::string& path);
-bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);
+bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);  // false: the end, or without the option "game" another copy
 ui::Dialog about();
 #ifdef __linux__
 void watch_display();  // the program ends when the X server is gone or refuses something

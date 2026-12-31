@@ -782,9 +782,12 @@ final class OptionsMenu extends Dialog {
 
     private void graphics() {
         group(R.string.opt_group_picture);
-        submenu(row(R.string.opt_best, R.string.opt_best_hint), () -> BestSettings.ask(a, this::fill));
-        indentNext = true;
-        toggle(R.string.opt_slow_hint, R.string.opt_slow_hint_hint, "slow_hint", true);
+        // not in safe mode: it would switch the player's own picture settings on
+        if (!SafeStart.on) {
+            submenu(row(R.string.opt_best, R.string.opt_best_hint), () -> BestSettings.ask(a, this::fill));
+            indentNext = true;
+            toggle(R.string.opt_slow_hint, R.string.opt_slow_hint_hint, "slow_hint", true);
+        }
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint, a.linesName(a.prefs.getInt("res_lines", 0)), this::resolutionPage);
         if (a.aspectMatters())
             choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), MenuRules.at(MenuRules.ASPECTS, a.prefs.getInt("tv_aspect", 0)), 0, i -> {
@@ -811,6 +814,11 @@ final class OptionsMenu extends Dialog {
             if (MenuRules.LINES[i] == saved) cur = i;
         }
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
+        if (Native.dynamicResolutionPossible()) toggle(R.string.opt_dyn_res, R.string.opt_dyn_res_hint, "dyn_res", false);
+        else {
+            row(R.string.opt_dyn_res, R.string.opt_dyn_res_none);
+            dimLast();
+        }
         choice(R.string.opt_enlarging, R.string.opt_enlarging_hint, new String[] {a.getString(R.string.opt_enlarging_usual), "FSR 1"}, a.prefs.getInt("fsr", 0), 0, i -> setNumber("fsr", i));
     }
 
@@ -835,6 +843,10 @@ final class OptionsMenu extends Dialog {
         final boolean shown = a.prefs.getBoolean("perf_hud", false);
         toggle(R.string.perf_show, a.tv ? 0 : R.string.perf_drag, "perf_hud", false);
         if (!shown) return;
+        if (a.hasSecondScreen()) choice(R.string.opt_perf_screen, 0, a.getResources().getStringArray(R.array.perf_screens), a.prefs.getInt("perf_screen", 0) == 1 ? 1 : 0, 0, i -> {
+            a.prefs.edit().putInt("perf_screen", i).apply();
+            a.applyPerf();
+        });
         final int[] bits = {PerfLine.FPS, PerfLine.FRAME, PerfLine.CPU, PerfLine.GPU, PerfLine.TEMP_CPU, PerfLine.TEMP_GPU, PerfLine.TEMP_BAT, PerfLine.BATTERY, PerfLine.POWER, PerfLine.SETTINGS};
         final int[] names = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu, R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_battery, R.string.perf_watts, R.string.perf_settings};
         final boolean battery = !a.tv && PerfStats.hasBattery(a);
@@ -978,11 +990,12 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_speech);
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, "instant_text", false);
         toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, "one_is_no", false);
+        toggle(R.string.opt_talk_on, R.string.opt_talk_on_hint, "talk_on", false);
         group(R.string.opt_group_start);
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, "skip_fade", true);
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);
         group(R.string.opt_group_picture);
-        toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
+        toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", Profiles.redrawn());
     }
 
     private void challengesPage() {
@@ -1130,6 +1143,10 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, this::controllerPage);
+        choice(R.string.opt_button_pictures, R.string.opt_button_pictures_hint, a.getResources().getStringArray(R.array.button_pictures), InputMapper.pictures(a.prefs), InputMapper.AUTOMATIC, i -> {
+            a.prefs.edit().putInt("button_pictures", i).apply();
+            a.pads().show();
+        });
         toggle(R.string.opt_hold_again, R.string.opt_hold_again_hint, "hold_again", false);
         rumbleRows();
         if (!a.tv) touch();
@@ -1433,10 +1450,23 @@ final class OptionsMenu extends Dialog {
                     closeToGame();
                 }).destructive().show());
         if (!Native.inRoom()) dimLast();
+        submenu(row(R.string.opt_new_game, R.string.opt_new_game_hint), this::askNewGame);
+        if (!Native.inRoom()) dimLast();
         submenu(row(R.string.opt_export, R.string.opt_export_hint), a.backup::make);
         pageRow(R.string.opt_import, R.string.opt_import_hint, this::restorePage);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
+    }
+
+    /** The game itself begins it, in a file that holds no save. */
+    private void askNewGame() {
+        int free = Native.freeFile();
+        GameDialog d = new GameDialog(getContext()).title(R.string.opt_new_game);
+        if (free == 0) d.message(R.string.new_game_none).button(R.string.opt_ok, null).show();
+        else d.message(a.getString(R.string.new_game_free, free) + "\n\n" + a.getString(R.string.restart_text)).button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
+            Native.toTitle();
+            closeToGame();
+        }).destructive().show();
     }
 
     private final Runnable foldersPage = this::fillFolders;
@@ -1473,7 +1503,9 @@ final class OptionsMenu extends Dialog {
             StringBuilder what = new StringBuilder(kept[i + 2].isEmpty() ? "" : a.getString(R.string.kept_save_whole));
             for (String file : kept[i + 3].split(" ")) {
                 String[] f = file.split(":");
-                what.append(what.length() == 0 ? "" : "\n").append(a.getString(R.string.kept_save_file, Integer.parseInt(f[0]), Integer.parseInt(f[1])));
+                int minutes = Integer.parseInt(f[2]);
+                what.append(what.length() == 0 ? "" : "\n").append(a.getString(R.string.kept_save_file, Integer.parseInt(f[0]), Integer.parseInt(f[1])))
+                        .append(", ").append(a.getString(R.string.save_played, String.format(java.util.Locale.ROOT, "%d:%02d", minutes / 60, minutes % 60)));
             }
             submenu(rowText(when, what.toString()), () -> new GameDialog(getContext()).title(R.string.kept_save_title).message(what + "\n" + a.getString(R.string.kept_save_text, when))
                     .button(R.string.opt_cancel, null).button(R.string.kept_save_go, () -> a.backup.bringBack(id)).show());

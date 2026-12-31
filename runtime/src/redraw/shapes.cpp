@@ -39,19 +39,22 @@ float from_mixtures(const Color& c, const std::vector<Color>& colors) {
     return best;
 }
 
+// the marked texels that lie together with this one; their marks go
+std::vector<int> together(std::vector<uint8_t>& marked, int w, int h, int first) {
+    std::vector<int> all{first};
+    marked[size_t(first)] = 0;
+    for (size_t n = 0; n < all.size(); n++)
+        for (int v = std::max(all[n] / w - 1, 0); v <= std::min(all[n] / w + 1, h - 1); v++)
+            for (int u = std::max(all[n] % w - 1, 0); u <= std::min(all[n] % w + 1, w - 1); u++)
+                if (std::exchange(marked[size_t(v) * w + u], 0)) all.push_back(v * w + u);
+    return all;
+}
+
 // how many of the marked texels lie together at most
 int most_together(std::vector<uint8_t> marked, int w, int h) {
     size_t most = 0;
-    for (int first = 0; first < w * h; first++) {
-        if (!marked[size_t(first)]) continue;
-        std::vector<int> all{first};
-        marked[size_t(first)] = 0;
-        for (size_t n = 0; n < all.size(); n++)
-            for (int v = std::max(all[n] / w - 1, 0); v <= std::min(all[n] / w + 1, h - 1); v++)
-                for (int u = std::max(all[n] % w - 1, 0); u <= std::min(all[n] % w + 1, w - 1); u++)
-                    if (std::exchange(marked[size_t(v) * w + u], 0)) all.push_back(v * w + u);
-        most = std::max(most, all.size());
-    }
+    for (int first = 0; first < w * h; first++)
+        if (marked[size_t(first)]) most = std::max(most, together(marked, w, h, first).size());
     return int(most);
 }
 
@@ -313,8 +316,9 @@ bool draw_boxes(const Drawing& d, const std::vector<Color>& cleaned, std::vector
 
 }  // namespace
 
-bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge) {
+bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge, bool look_further) {
     constexpr int kFiner = kTimes;
+    const int far_most = look_further ? 4 : 2;
     const int w = d.w, h = d.h;
     std::vector<int> drawn;
     for (int i = 0; i < w * h; i++)
@@ -459,19 +463,22 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
             flat_drawing.shares[size_t(place[size_t(pure[i])])][size_t(i)] = 1;
             continue;
         }
-        // an edge: how much of it has each of the two colours beside it that explain it best
-        uint32_t near = 0;
-        for (int v = std::max(i / w - 2, 0); v <= std::min(i / w + 2, h - 1); v++)
-            for (int u = std::max(i % w - 2, 0); u <= std::min(i % w + 2, w - 1); u++)
-                if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
+        // an edge: how much of it has each of the two colours beside it that explain it best. `look_further`: if they
+        // don't explain it, those a little further away are asked, too
         size_t one = 0, other = 0;
         float least = 1e9f, part = 0;
-        for (size_t a = 0; a < colors.size(); a++)
-            for (size_t b = a; b < colors.size(); b++) {
-                if (near && !(near >> a & near >> b & 1)) continue;
-                const float t = part_of(cleaned[i], colors[a], colors[b]), far = difference(mixture(colors[a], colors[b], t), cleaned[i]);
-                if (far < least) least = far, one = a, other = b, part = t;
-            }
+        for (int far = 2; far <= far_most && least > kOff; far++) {
+            uint32_t near = 0;
+            for (int v = std::max(i / w - far, 0); v <= std::min(i / w + far, h - 1); v++)
+                for (int u = std::max(i % w - far, 0); u <= std::min(i % w + far, w - 1); u++)
+                    if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
+            for (size_t a = 0; a < colors.size(); a++)
+                for (size_t b = a; b < colors.size(); b++) {
+                    if (near && !(near >> a & near >> b & 1)) continue;
+                    const float t = part_of(cleaned[i], colors[a], colors[b]), off = difference(mixture(colors[a], colors[b], t), cleaned[i]);
+                    if (off < least) least = off, one = a, other = b, part = t;
+                }
+        }
         flat_drawing.shares[size_t(place[one])][size_t(i)] += 1 - part;
         flat_drawing.shares[size_t(place[other])][size_t(i)] += part;
     }
@@ -496,6 +503,43 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
     if (!same_picture(d, colors, cleaned, whole, made, large, 16, 50)) return false;
     large = std::move(made);
     return true;
+}
+
+void bring_back(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large) {
+    constexpr int kPart = 20;   // texels together: less is a line that became sharper, or a fault of the packing
+    constexpr int kRounds = 3;  // each brings back the most of what is still missing
+    constexpr float kLost = 18, kNone = 127.5f;
+    const int w = d.w, h = d.h;
+    std::vector<Color> small = from_afar(d, large);
+    std::vector<uint8_t> wrong(cleaned.size()), back(cleaned.size());
+    for (const bool missing : {true, false}) {
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                const size_t i = size_t(y) * w + x;
+                wrong[i] = d.texels[i] >> 31 && (missing ? off_from(cleaned[i], small, d, x, y, 1) : off_from(small[i], cleaned, d, x, y, 1)) > kLost;
+            }
+        for (int first = 0; first < w * h; first++) {
+            if (!wrong[size_t(first)]) continue;
+            const std::vector<int> all = together(wrong, w, h, first);
+            if (int(all.size()) <= kPart) continue;
+            for (const int i : all)
+                for (int v = std::max(i / w - 1, 0); v <= std::min(i / w + 1, h - 1); v++)
+                    for (int u = std::max(i % w - 1, 0); u <= std::min(i % w + 1, w - 1); u++) back[size_t(v) * w + u] = d.texels[size_t(v) * w + u] >> 31;
+        }
+    }
+    if (std::ranges::none_of(back, [](uint8_t b) { return b; })) return;
+    for (int n = 0; n < kRounds; n++) {
+        std::vector<Color> left(cleaned.size(), {kNone, kNone, kNone});  // halved, so that less than none fits into a colour too
+        for (size_t i = 0; i < left.size(); i++)
+            for (int k = 0; back[i] && k < 3; k++) left[i][k] += (cleaned[i][k] - small[i][k]) / 2;
+        for (int y = 0; y < h * kTimes; y++)
+            for (int x = 0; x < w * kTimes; x++) {
+                const Color more = enlarged(left, w, h, kTimes, x, y);
+                Color& to = large[size_t(y) * w * kTimes + x];
+                for (int k = 0; k < 3; k++) to[k] = std::clamp(to[k] + (more[k] - kNone) * 2, 0.0f, 255.0f);
+            }
+        small = from_afar(d, large);
+    }
 }
 
 }  // namespace redraw

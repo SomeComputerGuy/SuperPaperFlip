@@ -11,7 +11,7 @@
 
 /* Local adaptations for Zstandard */
 
-#ifndef XXH_NO_XXH3
+#if !defined(XXH_NO_XXH3) && !defined(XXH_WITH_XXH3)  /* XXH_WITH_XXH3: SuperPaperFlip's gx/hash.h */
 # define XXH_NO_XXH3
 #endif
 

@@ -186,11 +186,17 @@ void bring_back(const std::string& id) {
     });
 }
 
+std::string about(const backup::Kept::Of& f) {
+    char played[32];
+    snprintf(played, sizeof played, "%d:%02d", f.look.minutes / 60, f.look.minutes % 60);
+    return text("kept_save_file", {std::to_string(f.file), std::to_string(f.look.level)}) + ", " + text("save_played", {played});
+}
+
 std::vector<Row> kept_page() {
     std::vector<Row> rows = {title("opt_kept_saves")};
     for (const backup::Kept& k : backup::kept()) {
         std::string what = k.whole ? text("kept_save_whole") : "";
-        for (const auto& f : k.files) what += (what.empty() ? "" : "\n") + text("kept_save_file", {std::to_string(f.file), std::to_string(f.look.level)});
+        for (const auto& f : k.files) what += (what.empty() ? "" : "\n") + about(f);
         const std::string when = date(SDL_SECONDS_TO_NS((SDL_Time)k.saved));
         rows.push_back({.kind = Row::Open, .label = when, .hint = what, .act = [id = k.id, when, what](int) {
                             ask("kept_save_title", what + "\n" + text("kept_save_text", {when}), {{text("opt_cancel"), ui::Button::Cancel}, {text("kept_save_go"), ui::Button::Main}}, [id](int i) {

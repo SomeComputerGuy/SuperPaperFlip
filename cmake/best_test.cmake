@@ -1,6 +1,5 @@
 add_executable(best_test EXCLUDE_FROM_ALL runtime/tools/best_test.cpp)
 target_include_directories(best_test PRIVATE runtime/src)
 if(WIN32)
-  windows_program(best_test)
-  target_sources(best_test PRIVATE runtime/src/platform_windows.cpp runtime/src/crash_info.cpp)
+  target_link_options(best_test PRIVATE -static)
 endif()

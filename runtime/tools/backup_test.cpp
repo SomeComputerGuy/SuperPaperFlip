@@ -103,6 +103,14 @@ static Bytes game(int level) {
     return s;
 }
 
+static Bytes played(Bytes s, uint32_t steps) {
+    uint32_t sum = 4 * 0xFF;
+    for (int i = 0; i < 4; i++) s[0x1C + i] = (uint8_t)(steps >> (24 - 8 * i));
+    for (size_t i = 0; i < 0x25B0; i++) sum += s[i];
+    for (int i = 0; i < 4; i++) s[0x25B0 + i] = (uint8_t)(sum >> (24 - 8 * i)), s[0x25B4 + i] = (uint8_t)~s[0x25B0 + i];
+    return s;
+}
+
 static fs::path file(int n) { return g_at / "save/R8PE" / ("wiimario0" + std::to_string(n)); }
 
 static std::vector<int> levels() {
@@ -220,6 +228,14 @@ static void single_files() {
     for (const auto& k : kept) if (k.files[0].look.level == 6) id = k.id;
     check(backup::read_kept(id).error.empty() && restore({true, false, false}) && finish() && levels() == Levels{6, 0, 0, 0}, "and one can be brought back");
     check(fs::exists(g_at / "save/R8PE/backups") && sets() == 1, "the earlier copies stay with the save in use");
+    check(save_file::look(played(game(6), 3600 * 75 + 3599)).minutes == 75, "a save says how long it was played");
+    check(backup::free_file() == 2, "a new game has the first empty file");
+    start_with({1, 2, 3, 4});
+    check(backup::free_file() == 0, "or none");
+    put(file(1), save_file::damaged());
+    check(backup::free_file() == 0, "a damaged one is not empty");
+    fs::remove(file(3));
+    check(backup::free_file() == 4, "one that is not there is");
 }
 
 static void damaged_zips() {
@@ -592,6 +608,25 @@ static void from_consoles() {
     check(backup::read_folder((g_at / "in").string()).error == "backup_wii_wrong_key" && backup::read_folder((g_at / "states").string()).error == "backup_nothing_folder", "a folder of an SD card, and one without a save");
 }
 
+static void before_a_changed_copy() {
+    const auto whole = [] {
+        auto all = backup::kept();
+        std::erase_if(all, [](const backup::Kept& k) { return !k.whole; });
+        return all;
+    };
+    const size_t others = whole().size();
+    fs::remove_all(g_at / "save" / "R8PE");
+    check(backup::keep_save() && whole().size() == others, "without a save there is nothing to keep");
+    start_with({5, 0, 7, 0});
+#ifdef __linux__
+    g_steps = 0, g_then = Then::FailOnce;
+    check(!backup::keep_save() && whole().empty(), "a save that could not be kept is said, and leaves no half");
+    g_then = Then::Nothing;
+#endif
+    check(backup::keep_save() && whole().size() == 1 && whole()[0].files.size() == 2 && whole()[0].files[1].look.level == 7, "before a changed copy of the game runs, the whole save is kept");
+    check(backup::keep_save() && whole().size() == 1, "once");
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return printf("backup_test NEW_FOLDER\n"), 2;
     g_at = fs::path(argv[1]) / "app";
@@ -609,6 +644,7 @@ int main(int argc, char** argv) {
     older_backup();
     of_files();
     from_consoles();
+    before_a_changed_copy();
     fs::remove_all(argv[1]);
     printf("%s\n", g_failed ? "FAILED" : "all ok");
     return g_failed != 0;

@@ -609,6 +609,24 @@ void drawn_rules() {
     check(line[0] > 140 && line[0] < 215, "a line of a shade stays");
 }
 
+// what the network lost comes back from the drawing
+void lost_lines() {
+    constexpr int kSize = 32;
+    constexpr Color kPaper{200, 180, 90}, kDots{120, 60, 40};
+    const auto level = [](int x, int y) { return size_t(y * kTimes + 1) * kSize * kTimes + size_t(x) * kTimes + 1; };
+    const auto pattern = [](int x, int y) { return x >= 8 && x < 20 && y >= 8 && y < 20 && (x / 2 + y / 2) % 2; };
+    const Drawing d{kSize, kSize, std::vector<uint32_t>(kSize * kSize, 0xFF000000)};
+    std::vector<Color> clean(d.texels.size(), kPaper);
+    for (int i = 0; i < kSize * kSize; i++)
+        if (pattern(i % kSize, i / kSize)) clean[size_t(i)] = kDots;
+    std::vector<Color> large(clean.size() * kTimes * kTimes, kPaper);
+    bring_back(d, clean, large);
+    float dots = 0, paper = 0;
+    for (int i = 0; i < 144; i++) (pattern(8 + i % 12, 8 + i / 12) ? dots : paper) += large[level(8 + i % 12, 8 + i / 12)][0] / 72;
+    check(paper - dots > 50, "a pattern that the network left out comes back");
+    check(large[level(28, 28)] == kPaper, "the rest stays as the network drew it");
+}
+
 void button_pictures() {
     using namespace redraw::buttons;
     constexpr uint64_t kA = 0x42BCA1C8AB4B3DFB;  // 48 x 48
@@ -636,6 +654,7 @@ int main(int n, char** v) {
     const std::string path = std::string(v[1]) + "/pictures";
     shapes();
     drawn_rules();
+    lost_lines();
     button_pictures();
     half_files(path);
     outdated(path);

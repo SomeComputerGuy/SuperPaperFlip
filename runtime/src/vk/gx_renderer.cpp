@@ -1395,6 +1395,7 @@ void GxRenderer::exchange_kept() {
     std::swap(framebuffers_, kept_.framebuffers);
     std::swap(changed_, kept_.changed);
     std::swap(picture_framebuffer_, kept_.picture_framebuffer);
+    std::swap(shown_framebuffer_, kept_.shown_framebuffer);  // still_picture::begin() has put its picture away
     std::swap(picture_new_, kept_.picture_new);
     std::swap(shown_memory_, kept_.shown_memory);
     std::swap(shown_, kept_.shown);
@@ -1418,6 +1419,7 @@ void GxRenderer::bring_back() {
         if (i->image) retire_image(*i);
     for (Framebuffer& f : kept_.framebuffers) retire_framebuffer(f.framebuffer);
     retire_framebuffer(kept_.picture_framebuffer);
+    retire_framebuffer(kept_.shown_framebuffer);
     for (auto& [n, t] : kept_.copies) {
         retire(textures_[n]);
         textures_[n] = t;

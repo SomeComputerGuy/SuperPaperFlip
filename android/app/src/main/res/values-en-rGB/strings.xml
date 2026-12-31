@@ -14,5 +14,6 @@
         <item>Bottom right</item>
     </string-array>
     <string name="opt_colours_apart">For colour-blind players</string>
-    <string name="opt_colours_apart_hint">Colours that look alike to you are moved apart.</string>
+    <string name="opt_page_looks_hint">Sharpening, saturation, brightness, contrast, gamma, colour blindness</string>
+    <string name="opt_colours_apart_hint">Colours that look alike to you are moved apart. Counters, texts and menus stay as they are.</string>
 </resources>

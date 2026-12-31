@@ -37,6 +37,7 @@
 #include "controls.h"
 #include "crash_page.h"
 #include "desktop.h"
+#include "display_keeper.h"
 #include "last_session.h"
 #include "menu.h"
 #include "menu_audio.h"
@@ -45,6 +46,7 @@
 #include "places.h"
 #include "profiles.h"
 #include "stage.h"
+#include "teach.h"
 #include "updater.h"
 
 namespace fs = std::filesystem;
@@ -187,12 +189,14 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
 }  // namespace
 
 int run(int argc, char** argv) {
+    if (const int result = display_keeper::run(argc, argv); result >= 0) return result;
 #ifdef _WIN32
-    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) {
+    if (argc == 7 && !strcmp(argv[1], "--prepare-part")) {
         (void)freopen("NUL", "w", stderr);
         std::string why;
+        game::accept(argv[3]);
         const auto game = game::open(argv[2], why);
-        return game && recomp::compile_part(game->source(), argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
+        return game && recomp::compile_part(game->source(), argv[4], argv[5], (size_t)atoll(argv[6])) ? 0 : 1;
     }
 #endif
     Arguments a = read(argc, argv);
@@ -257,6 +261,7 @@ int run(int argc, char** argv) {
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     use_folders();
     if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) options::load(settings);
+    teach::recall();
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
@@ -310,7 +315,10 @@ int run(int argc, char** argv) {
     };
     const bool new_player = fs::is_empty(code, e);
     if (!new_player && updated()) return start_new(stage.place(a.windows));
-    if (!prepare(stage, a.windows, *game)) leave();
+    if (!prepare(stage, a.windows, *game)) {
+        if (options::word("game").empty()) return start_new(stage.place(a.windows));
+        leave();
+    }
     if (new_player && updated()) return start_new(stage.place(a.windows));
     if (art::Larger now = larger ? nullptr : redrawn()) stage.use(game->disc(), std::move(now));
 

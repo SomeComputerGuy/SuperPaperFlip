@@ -36,6 +36,10 @@
     <string name="game_unreadable">このファイルからゲームを読み込めません。壊れているか、不完全か、ディスクイメージではない可能性があります。</string>
     <string name="game_gone">「%1$s」が見つかりません。移動または削除されたか、USBメモリなどが接続されていません。もう一度ゲームを選んでください。</string>
     <string name="game_unknown">SuperPaperFlipはこのバージョンのゲームに対応していません。</string>
+    <string name="game_changed_title">このゲームのコピーは改造されています</string>
+    <string name="game_changed">「%1$s」は『スーパーペーパーマリオ』ですが、プログラムが元のものと違います。改造か破損が考えられます。\n\n動くかもしれませんが、途中で止まったり、強制終了したり、セーブデータが壊れたりすることがあります。今のセーブデータは先に保管され、「以前のセーブデータ」から戻せます。</string>
+    <string name="save_not_kept">「%1$s」は開かれませんでした。先にセーブデータをコピーできなかったためです。空き容量は足りていますか？</string>
+    <string name="load_anyway">それでも読み込む</string>
     <string name="work_channel">ゲームの準備</string>
     <string name="work_compiling">ゲームコードを準備中</string>
     <string name="check_running">ゲームファイルを確認しています…</string>
@@ -87,6 +91,9 @@
     <string name="opt_page_res_hint">描画解像度、拡大のしかた</string>
     <string name="opt_resolution">描画解像度</string>
     <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
+    <string name="opt_dyn_res">動的解像度</string>
+    <string name="opt_dyn_res_hint">フレームレートを保てないときに描画解像度を下げ、余裕ができたら元に戻します。下げるのは選んだ解像度の半分まで、540pより下にはなりません。</string>
+    <string name="opt_dyn_res_none">このグラフィックドライバーでは使えません</string>
     <string name="opt_best">最適な設定を探す</string>
     <string name="opt_best_hint">この端末で無理なく動く画質設定を約1分で測ります。確認するまで何も変わりません</string>
     <string name="opt_slow_hint">動作が重いときに案内する</string>
@@ -164,7 +171,7 @@
     <string name="opt_enlarging_hint">ディスプレイより小さい画面を拡大する方法です。FSR 1は輪郭や細い線を、数字や文字も含めてくっきり見せますが、GPUの負担は増えます。解像度がディスプレイに合っていれば違いはありません。</string>
     <string name="opt_page_quality">画質</string>
     <string name="opt_page_looks">色とくっきり感</string>
-    <string name="opt_page_looks_hint">くっきり、色の濃さ、明るさ、コントラスト、ガンマ</string>
+    <string name="opt_page_looks_hint">くっきり、色の濃さ、明るさ、コントラスト、ガンマ、色覚サポート</string>
     <string name="opt_sharpening">くっきり</string>
     <string name="opt_sharpening_hint">細い線をはっきり見せます。数字や文字、メニューは変わりません。</string>
     <string name="opt_saturation">色の濃さ</string>
@@ -180,7 +187,7 @@
     <string name="opt_paper_shadows">紙の影</string>
     <string name="opt_paper_shadows_hint">ステージにあるものすべてが、切り抜いた紙のように、後ろのものへやわらかい影を落とします。</string>
     <string name="opt_colours_apart">色覚サポート</string>
-    <string name="opt_colours_apart_hint">見分けにくい色を区別しやすくします。</string>
+    <string name="opt_colours_apart_hint">見分けにくい色を区別しやすくします。数字や文字、メニューは変わりません。</string>
     <string name="weak_red">赤が見えにくい</string>
     <string name="weak_green">緑が見えにくい</string>
     <string name="weak_blue">青が見えにくい</string>
@@ -191,6 +198,11 @@
     <string name="opt_perf">パフォーマンス表示</string>
     <string name="opt_perf_hint">フレームレート、フレーム時間、負荷、温度、バッテリー、使用中の設定、位置</string>
     <string name="opt_perf_hint_tv">フレームレート、フレーム時間、負荷、温度、使用中の設定</string>
+    <string name="opt_perf_screen">表示する画面</string>
+    <string-array name="perf_screens">
+        <item>ゲームの画面</item>
+        <item>2画面目</item>
+    </string-array>
     <string name="opt_perf_reset">位置を戻す</string>
     <string name="perf_show">表示する</string>
     <string name="perf_fps">フレームレート</string>
@@ -259,6 +271,15 @@
     </string-array>
     <string name="opt_page_controller">ボタンの設定</string>
     <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます。スティックの調整もここです</string>
+    <string name="opt_button_pictures">ボタンの絵</string>
+    <string name="opt_button_pictures_hint">ゲームの文章やタイトル画面に出るボタンの絵です。「自動」は使っているコントローラーに合わせます。</string>
+    <string-array name="button_pictures">
+        <item>自動</item>
+        <item>Wiiリモコン</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">振動</string>
     <string name="opt_rumble_hint">コントローラーを振動させます。タッチ操作中や非対応コントローラーでは端末が振動します。</string>
     <string name="opt_rumble_strength">振動の強さ</string>
@@ -396,6 +417,8 @@
     <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
     <string name="opt_one_is_no">キャンセルで「いいえ」</string>
     <string name="opt_one_is_no_hint">「はい」「いいえ」の質問で、キャンセルのボタンを押すと「いいえ」を選びます。Wiiでは何も起こりません。</string>
+    <string name="opt_talk_on">ボタンを押している間、会話を進める</string>
+    <string name="opt_talk_on_hint">ジャンプのボタンを押している間、会話が1ページずつ自動で進みます。質問では止まります。</string>
     <string name="opt_redrawn">描き直した画像</string>
     <string name="opt_redrawn_hint">オフにするとディスクの元の画像を表示します。描き直した画像は残ります。</string>
     <string name="opt_group_cheats">チート</string>
@@ -490,6 +513,10 @@
     <string name="opt_title">タイトル画面に戻る</string>
     <string name="opt_title_hint">プレイ中のゲームをやめます。別のセーブデータを選ぶときなどに使います。</string>
     <string name="opt_title_go">タイトルへ</string>
+    <string name="opt_new_game">はじめから遊ぶ</string>
+    <string name="opt_new_game_hint">空いているファイルを探してタイトル画面に進みます。今のセーブデータはそのままです。</string>
+    <string name="new_game_free">ファイル%1$dが空いています。タイトル画面で選ぶと、はじめから遊べます。ほかのファイルはそのままです。</string>
+    <string name="new_game_none">4つのファイルがすべて使われているため、はじめから遊ぶ場所がありません。タイトル画面で1つ消すことができます。先にバックアップを作ってください。</string>
     <string name="opt_restart">再起動</string>
     <string name="opt_restart_hint">ゲームを終了して、すぐにもう一度起動します。</string>
     <string name="restart_text">セーブしていない進行状況は失われます。</string>
@@ -723,8 +750,9 @@
     <string name="folder_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
     <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のファイルを残します（それぞれ最新の10個）。復元する前のセーブデータ全体も残ります。ここから戻せます。</string>
     <string name="folders_hint">セーブデータ、途中セーブ、設定の保存場所</string>
-    <string name="kept_save_whole">復元する前のセーブデータ全体</string>
+    <string name="kept_save_whole">復元する前、または改造されたゲームを動かす前のセーブデータ全体</string>
     <string name="kept_save_file">ファイル%1$d、レベル%2$d</string>
+    <string name="save_played">プレイ時間%s</string>
     <string name="backup_import_more">ゲームのセーブファイル（wiimario00～wiimario03）、Wiiのdata.bin、途中セーブ（slot1–5.stateと.png）のファイルも使えます。1つ目を長押しし、ほかをタップしてまとめて選びます。</string>
     <string name="backup_dolphin">Dolphinのフォルダーを選ぶ</string>
     <string name="backup_dolphin_hint">エミュレーターDolphinのセーブデータを取り込みます。Dolphinの「Wii」フォルダー、その上のフォルダー、またはセーブデータのフォルダーを選んでください。</string>

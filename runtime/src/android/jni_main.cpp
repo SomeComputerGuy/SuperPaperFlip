@@ -205,6 +205,10 @@ JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     return g_game ? nullptr : env->NewStringUTF(why.c_str());
 }
 
+JNI_FN(jstring, changedGame)(JNIEnv* env, jclass) { return env->NewStringUTF(game::changed().c_str()); }
+JNI_FN(void, acceptGame)(JNIEnv* env, jclass, jstring program) { game::accept(jstr(env, program)); }
+JNI_FN(jboolean, keepSave)(JNIEnv*, jclass) { return backup::keep_save(); }
+
 JNI_FN(jstring, gameVersion)(JNIEnv* env, jclass) { return env->NewStringUTF(g_game ? g_game->version().c_str() : ""); }
 
 // the image that openGame() took out of an archive; null: the file was one itself
@@ -277,11 +281,13 @@ JNI_FN(jobjectArray, backupKept)(JNIEnv* env, jclass) {
     std::vector<std::string> all;
     for (const backup::Kept& k : backup::kept()) {
         std::string files;
-        for (const auto& f : k.files) files += (files.empty() ? "" : " ") + std::to_string(f.file) + ":" + std::to_string(f.look.level);
+        for (const auto& f : k.files) files += (files.empty() ? "" : " ") + std::to_string(f.file) + ":" + std::to_string(f.look.level) + ":" + std::to_string(f.look.minutes);
         all.insert(all.end(), {k.id, std::to_string(k.saved), k.whole ? "1" : "", files});
     }
     return words(env, all);
 }
+
+JNI_FN(jint, freeFile)(JNIEnv*, jclass) { return backup::free_file(); }
 
 // ---- the pages' music (setup_songs.h)
 
@@ -613,6 +619,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "auto_state") states::set_auto(value);
     else if (n == "memory_left") states::set_memory_left(value);
     else if (n == "memory_threshold") gfx::set_memory_threshold(value);
+    else if (n == "dyn_res") gfx::set_dynamic_resolution_min(value ? 0.75f : 0);  // 540 lines
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);
@@ -633,6 +640,7 @@ JNI_FN(jfloatArray, perfStats)(JNIEnv* env, jclass) {
     if (out) env->SetFloatArrayRegion(out, 0, gfx::kPerfStats, n);
     return out;
 }
+JNI_FN(jboolean, dynamicResolutionPossible)(JNIEnv*, jclass) { return gfx::dynamic_resolution_possible(); }
 JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }
 
 // The game stops for good; a save that is being written is finished.

@@ -9,13 +9,14 @@ namespace desktop {
 
 namespace {
 
-bool try_again(Stage& stage, const std::string& why) {
+// 1: another copy, 2: again, else the end
+int try_again(Stage& stage, const std::string& why) {
     ui::SetupPage page;
     page.words = why;
     page.problem = true;
     page.info = ui::text("compile_info");
-    page.buttons = {{ui::text("opt_quit"), ui::Button::Cancel}, {ui::text("compile_continue"), ui::Button::Main}};
-    return stage.ask(page) == 1;
+    page.buttons = {{ui::text("opt_quit"), ui::Button::Cancel}, {ui::text("setup_choose"), ui::Button::Normal}, {ui::text("compile_continue"), ui::Button::Main}};
+    return stage.ask(page);
 }
 
 // `why` some are missing. 0: play now, 1: go on with the pictures, else the window was closed
@@ -57,7 +58,9 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
             continue;
         }
         if (finished) return true;
-        if (!try_again(stage, ui::text(result == Stage::Work::Cancelled ? "compile_cancelled" : "compile_failed", {error}))) return false;
+        const int answer = try_again(stage, ui::text(result == Stage::Work::Cancelled ? "compile_cancelled" : "compile_failed", {error}));
+        if (answer == 1) options::forget("game");
+        if (answer != 2) return false;
     }
 }
 

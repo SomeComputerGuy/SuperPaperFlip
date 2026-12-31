@@ -157,14 +157,38 @@ bool read_map(const std::string& text, Map& map, std::string& err) {
     return true;
 }
 
-bool map_of(const std::string& program, Map& map) {
-    static const char* const maps[] = {
+static constexpr const char* kMaps[] = {
 #include "maps.inc"
-    };
+};
+
+bool map_of(const std::string& program, Map& map) {
     std::string err;
-    for (const char* m : maps)
+    for (const char* m : kMaps)
         if (std::string(m).find("program " + program + "\n") != std::string::npos) return read_map(m, map, err);
     return false;
+}
+
+std::vector<Map> all_maps() {
+    std::vector<Map> all;
+    std::string err;
+    for (const char* m : kMaps)
+        if (Map map; read_map(m, map, err)) all.push_back(std::move(map));
+    return all;
+}
+
+bool fits(const recomp::Program& program, const Map& map) {
+    constexpr struct { const char* function; uint32_t offset, mask, code; } kWords[] = {
+        {"seqTitleInitLayout", 0x2E0, ~0u, 0x90030094}, {"seqTitleInitLayout", 0x320, ~0u, 0x38A00001}, {"seqTitleInitLayout", 0x324, ~0u, 0x8063002C}, {"seqTitleInitLayout", 0x328, ~0u, 0x389E00CC},
+        {"seqTitleInitLayout", 0x32C, ~0u, 0x80630010}, {"pausewinUpdate", 0xFC, 0xFC000003, 0x48000001}, {"pausewinUpdate", 0x178, 0xFC000003, 0x48000001}, {"pausewinGetOpenButtonMask", 0, ~0u, 0x38600010},
+        {"pluswinMain", 0x1C0, ~0u, 0x546006F7}, {"pluswinKeyItemMain", 0x764, ~0u, 0x546006F7}, {"pluswinChapterCtrlMain", 0xC8, ~0u, 0x546006F7}, {"pluswinCardBgMain", 0x27C, ~0u, 0x546006F7},
+        {"pluswinRecipesMain", 0x9C, ~0u, 0x546006F7}, {"pluswinMapsMain", 0x268, ~0u, 0x546006F7}};
+    for (const auto& w : kWords) {
+        const auto it = map.find(w.function);
+        if (it == map.end() || !program.inText(it->second + w.offset) || (program.word(it->second + w.offset) & w.mask) != w.code) return false;
+    }
+    for (const recomp::Native& n : find_natives(map))
+        if (!program.inText(n.address)) return false;
+    return true;
 }
 
 bool find_addresses(const Map& map, Addresses& a, std::string& err) {
