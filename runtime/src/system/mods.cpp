@@ -26,7 +26,7 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0}, sound_texts{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0}, sound_texts{0}, scene_end{1};
 std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -34,7 +34,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}, {"health_bars", &bars}, {"sound_texts", &sound_texts}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}, {"health_bars", &bars}, {"sound_texts", &sound_texts}, {"scene_end", &scene_end}};
 
 uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras, g_items, g_message_place, g_can_change;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
@@ -313,12 +313,16 @@ void enemy_comes(Cpu* c) {
 constexpr uint32_t kCamera2d = 11;
 void before_camera(Cpu* c) {
     if (c->r[3] != kCamera2d) return;
-    const uint8_t mark = gx::kSceneDrawn;
-    hardware::flush_pipe(c);
-    hardware::pipe().write(&mark, 1);
+    if (on(scene_end)) {
+        const uint8_t mark = gx::kSceneDrawn;
+        hardware::flush_pipe(c);
+        hardware::pipe().write(&mark, 1);
+    }
     if (!on(bars)) return;
     const auto& commands = health_bars::commands({g_npcs, g_player, g_cameras});
-    if (!commands.empty()) hardware::pipe().write(commands.data(), commands.size());
+    if (commands.empty()) return;
+    hardware::flush_pipe(c);
+    hardware::pipe().write(commands.data(), commands.size());
 }
 
 // The enemy r3 is defeated and leaves item r4. In the Pit, one of a floor's enemies has the key: it hands it on to another

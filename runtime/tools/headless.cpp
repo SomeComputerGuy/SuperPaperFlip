@@ -85,7 +85,7 @@ namespace {
           "  --saves <folder>           keeps the save files there\n"
           "  --language <n>             the console's (system/settings.h; default: the disc's region's, as in the app)\n"
           "  --own-options              with --changed: \"+\" is the app's own button, and \"-\" opens the game's menu\n"
-          "  --record <file> <n> <m>    m pictures from picture n on, for gx_replay\n"
+          "  --record <file> <n> <m>    m pictures from picture n on, for gx_replay; for Dolphin with --changed --option scene_end=0\n"
           "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n"
 #ifdef HEADLESS_DRAWS
           "  as well as <folder>/<field>.png, as it was drawn; with --record <file>.<number>.png for each picture\n"
