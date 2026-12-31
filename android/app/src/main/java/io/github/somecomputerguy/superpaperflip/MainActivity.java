@@ -1132,7 +1132,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private String fastButton() {
-        if (touch != null && touch.used()) return "A";
+        if (touch != null && touch.used() && touch.shown()) return "A";
         for (int f : new int[] {InputMapper.FAST, InputMapper.FLIP_TOO, InputMapper.FLIP}) {
             final String name = pads.inUse(this, f);
             if (!name.isEmpty()) return name;
