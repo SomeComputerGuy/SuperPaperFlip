@@ -795,6 +795,7 @@ final class OptionsMenu extends Dialog {
                 a.prefs.edit().putInt("screen_orientation", i).apply();
                 a.applyOrientation();
             });
+        if (a.hasSecondScreen()) toggle(R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
         group(R.string.opt_group_more);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, this::qualityPage);
         pageRow(R.string.opt_page_looks, R.string.opt_page_looks_hint, this::looksPage);

@@ -25,6 +25,8 @@ struct RemoteState {
 
 // Who holds the Remote: asked once in each step of the game, with the console's time. nullptr: it lies there.
 extern input::Remote (*g_player)(uint64_t time);
+// Called before it, at the start of each step: everything of the step before has happened, in all states of the game.
+extern void (*g_on_step)();
 // The Remote's motor goes on or off. nullptr: nobody feels it.
 extern void (*g_on_motor)(bool on);
 

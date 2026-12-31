@@ -117,6 +117,11 @@
         <item>Альбомная</item>
         <item>Альбомная перевёрнутая</item>
     </string-array>
+    <string name="opt_level_page">Страница уровня на втором экране</string>
+    <string name="opt_level_page_hint">Во время игры показывает там карту комнаты, в которой вы находитесь, а также здоровье, очки и монеты.</string>
+    <string name="page_hp">Здоровье</string>
+    <string name="page_score">Очки</string>
+    <string name="page_coins">Монеты</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода.</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>

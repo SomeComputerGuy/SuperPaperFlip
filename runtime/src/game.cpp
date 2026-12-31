@@ -8,6 +8,7 @@
 #include "crash_info.h"
 #include "disc/image.h"
 #include "guest_map.h"
+#include "hud/state.h"
 #include "live.h"
 #include "recomp/loader.h"
 #include "recomp/wii_program.h"
@@ -76,12 +77,13 @@ public:
 
     void prepare() override {
         live::Options options;
-        options.loaded = audio::flush;
+        options.loaded = [] { audio::flush(), hud::forget(); };
         live::connect(options);
         audio::init();
         console::g_on_sound = [](const int16_t* pairs, uint32_t count, uint32_t rate) {
             if (!scenes::fast()) audio::play(pairs, count, rate);
         };
+        hud::connect(hud_, live::sent);
         console::set_module(std::move(module_));
         console::Start start{};
         start.disc = disc_.get(), start.program = &program_, start.map = map_;
@@ -124,7 +126,7 @@ private:
         recomp::set_code_patch(&changes);
         program_.change(changes);
         source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
-        if (!mods::find_sites(program_, map_, source_.sites, error)) return false;
+        if (!mods::find_sites(program_, map_, source_.sites, error) || !hud::find(program_, map_, hud_, error)) return false;
         source_.load = [main = std::move(main), packed = std::move(packed)](recomp::Program& p, std::string& err) { return wii::load_program(main, packed, p, err) && p.discover(err); };
         return true;
     }
@@ -146,6 +148,7 @@ private:
     wii::Module module_;
     console::Map map_;
     recomp::Source source_;
+    hud::Addresses hud_{};
 };
 
 }  // namespace

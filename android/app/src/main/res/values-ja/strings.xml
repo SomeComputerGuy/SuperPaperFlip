@@ -117,6 +117,11 @@
         <item>横向き</item>
         <item>逆さの横向き</item>
     </string-array>
+    <string name="opt_level_page">2画面目のステージ画面</string>
+    <string name="opt_level_page_hint">プレイ中に、今いる部屋のマップとHP、スコア、コインを表示します。</string>
+    <string name="page_hp">HP</string>
+    <string name="page_score">スコア</string>
+    <string name="page_coins">コイン</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末で起きる強いカクつきをおさえますが、反応が少しおくれます。</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>

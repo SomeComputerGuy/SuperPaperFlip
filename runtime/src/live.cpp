@@ -316,6 +316,8 @@ uint32_t wait_for_news(uint32_t known) {
     g_news.wait(known);
     return g_news;
 }
+uint64_t sent() { return g_graphics->position(); }
+uint64_t drawn() { return g_drawn ? g_graphics->drawn() : 0; }
 
 void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);

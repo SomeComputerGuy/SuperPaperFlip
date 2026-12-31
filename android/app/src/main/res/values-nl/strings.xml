@@ -117,6 +117,11 @@
         <item>Liggend</item>
         <item>Liggend omgekeerd</item>
     </string-array>
+    <string name="opt_level_page">Levelpagina op het tweede scherm</string>
+    <string name="opt_level_page_hint">Toont daar terwijl je speelt een kaart van de kamer waarin je bent, met HP, punten en munten.</string>
+    <string name="page_hp">HP</string>
+    <string name="page_score">Punten</string>
+    <string name="page_coins">Munten</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag.</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>

@@ -65,6 +65,7 @@ public:
     void run_soon(std::function<void()> wish);  // as run_there(), but nobody waits; of several that wait for the thread the last one counts
     void stop() { ring_.stop(""); wake_all(); }
     std::string error() const { return ring_.error(); }
+    uint64_t drawn() const { return drawn_.load(std::memory_order_acquire); }  // up to which position()
     uint64_t waits_for_copies() const { return waits_for_copies_.load(std::memory_order_relaxed); }
 
 private:

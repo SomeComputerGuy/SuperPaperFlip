@@ -117,6 +117,11 @@
         <item>Orizzontale</item>
         <item>Orizzontale capovolto</item>
     </string-array>
+    <string name="opt_level_page">Pagina del livello sul secondo schermo</string>
+    <string name="opt_level_page_hint">Mentre giochi, mostra lì la mappa della stanza in cui sei, con PV, punti e monete.</string>
+    <string name="page_hp">PV</string>
+    <string name="page_score">Punti</string>
+    <string name="page_coins">Monete</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi.</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>

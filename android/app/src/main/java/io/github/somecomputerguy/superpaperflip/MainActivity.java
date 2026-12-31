@@ -214,6 +214,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         SafeStart.option("mono", prefs.getBoolean("mono", false) ? 1 : 0);
         SafeStart.option("record_thread", prefs.getBoolean("record_thread", true) ? 1 : 0);
+        SafeStart.option("level_page", prefs.getBoolean("level_page", false) ? 1 : 0);
         applySound();
     }
 
@@ -1033,6 +1034,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private int menusOpen, menusPausing;
 
     boolean inFront() { return resumed; }
+    boolean menuIsOpen() { return menusOpen > 0; }
+    boolean hasSecondScreen() { return second.there(); }
 
     /** The options open at once, whatever the game is doing, or close again. A save that it writes is finished behind them (live.cpp). */
     void onMenu() {

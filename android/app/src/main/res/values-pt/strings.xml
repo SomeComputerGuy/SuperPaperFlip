@@ -117,6 +117,11 @@
         <item>Horizontal</item>
         <item>Horizontal invertida</item>
     </string-array>
+    <string name="opt_level_page">Página do nível no segundo ecrã</string>
+    <string name="opt_level_page_hint">Mostra lá, enquanto jogas, um mapa da sala em que estás, com PV, pontos e moedas.</string>
+    <string name="page_hp">PV</string>
+    <string name="page_score">Pontos</string>
+    <string name="page_coins">Moedas</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada.</string>
     <string name="opt_edge_smoothing">Suavização de contornos</string>

@@ -117,6 +117,11 @@
         <item>Paysage</item>
         <item>Paysage inversé</item>
     </string-array>
+    <string name="opt_level_page">Page du niveau sur le second écran</string>
+    <string name="opt_level_page_hint">Y affiche pendant le jeu la carte de la salle où vous êtes, avec PC, points et pièces.</string>
+    <string name="page_hp">PC</string>
+    <string name="page_score">Points</string>
+    <string name="page_coins">Pièces</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes.</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
