@@ -11,6 +11,7 @@
 #include <signal.h>
 #endif
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -215,7 +216,9 @@ int run(int argc, char** argv) {
     config::save_dir = (data / "save").generic_string();
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
-    const std::string path = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();
+    std::string path = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();
+    // an updated program starts with these again, in the folder that is entered here
+    if (!path.empty()) std::replace_if(argv + 1, argv + argc, [&](const char* s) { return a.game == s; }, path.data());
     fs::current_path(state, e);
     install_crash_handler();
     crash_info::set("app", "SuperPaperFlip " + std::string(build::version()) + " (" + build::commit() + ")");

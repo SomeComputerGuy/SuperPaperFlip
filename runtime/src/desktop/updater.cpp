@@ -320,7 +320,10 @@ Next at_start(Stage& stage) {
     const bool known = kept(found.release);
     if (before) return Next::Play;
     const bool usable = known && automatic && !skipped(found.release) && (pre() || found.release.version.find('-') == std::string::npos);
-    if (!usable) forget();
+    if (!usable) {
+        forget();
+        found = {};
+    }
     if (!automatic) return Next::Play;
     bool closed = false;
     const bool answered = look(stage, found, closed);
