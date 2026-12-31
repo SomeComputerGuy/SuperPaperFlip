@@ -115,6 +115,7 @@ final class Native {
     static native void toTitle();
     static native int waitForNews(int known);  // until what the game wants to show beside its picture is something else
     static native String gpuDriver();         // name and version of the one that runs, "" before the game starts
+    static native String gpuName();
     static native boolean gpuDriverFailed();  // the chosen one could not be loaded: the system's runs
 
     // save states: slots 1 to 5 are the player's, 6 and 7 the automatic ones, 8 the last session, 9 the shortcut's, 10 the moment before that was loaded (runtime/src/states.h)
@@ -143,6 +144,14 @@ final class Native {
     static native float[] perfStats();  // fps, ms, longest ms, pictures shown per second, 0, frames and seconds since the start, width, height
     static native boolean vsyncMatters();
     static native boolean dynamicResolutionPossible();
+    static native String checkFrameGenDll(String path);        // null: a Lossless.dll that can be used
+    static native boolean frameGenDllTested(String path);
+    static native void setBetween(int times);                  // our own pictures in between, 0: none
+    static native String frameGenError();                      // why it did not start, else ""
+    static native boolean frameGenRiskyGpu();
+    static native void setFrameGenRiskAccepted(boolean on);
+    /** flow: how fine the motion is searched, 0.25 to 1; times: pictures shown for one of the game */
+    static native void applyFrameGen(boolean on, String dll, boolean quality, float flow, int times, boolean keepsTexts);
     static native void stop();
     static native String reportInfo();
 

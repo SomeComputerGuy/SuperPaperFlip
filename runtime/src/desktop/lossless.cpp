@@ -1,0 +1,194 @@
+#include "lossless.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <vector>
+
+#include "../vk/between.h"
+#include "../vk/lsfg.h"
+#include "../vk/vk_window.h"
+#include "chooser.h"
+#include "desktop.h"
+#include "rows.h"
+
+namespace desktop::lossless {
+namespace {
+
+namespace fs = std::filesystem;
+using namespace menu;
+
+// What the game draws itself, and with pictures calculated in between so many times the game's, by Lossless Scaling or, from kBuiltin on, by us; 0: nothing in between.
+constexpr int kBuiltin = 10;
+struct Rate {
+    int drawn, between;
+    int times() const { return std::max(between % kBuiltin, 1); }
+    int fps() const { return drawn * times(); }
+    bool lossless() const { return between > 1 && between < kBuiltin; }
+    bool builtin() const { return between > kBuiltin; }
+};
+constexpr int kDrawn[] = {60};  // what the game can draw itself
+constexpr Rate kRates[] = {{60, 0}, {120, 0}, {180, 0}, {240, 0}, {60, kBuiltin + 2}, {60, kBuiltin + 3}, {60, kBuiltin + 4}, {120, kBuiltin + 2}, {60, 2}, {60, 3}, {60, 4}, {120, 2}};
+constexpr int kFlows[] = {25, 50, 75, 100};
+constexpr uintmax_t kLargest = 64 << 20;
+const std::vector<SDL_DialogFileFilter> kDll = {{"Lossless.dll", "dll"}, {"*", "*"}};
+
+fs::path g_dll;
+bool g_tested = false;
+
+bool there() {
+    std::error_code e;
+    return fs::is_regular_file(g_dll, e);
+}
+
+// every picture stands equally long
+bool even(int fps) {
+    const float hz = windows::refresh_rate(), n = std::round(hz / (float)fps);
+    return n > 0 && std::fabs(hz - n * (float)fps) <= 0.02f * hz;
+}
+
+std::vector<Rate> rates(bool dll) {
+    std::vector<Rate> all;
+    for (const Rate& r : kRates)
+        if (&r == kRates || (std::ranges::find(kDrawn, r.drawn) != std::end(kDrawn) && even(r.fps()) && (dll || !r.lossless()))) all.push_back(r);
+    return all;
+}
+
+// The chosen rate, or the fastest one of its kind up to it that is possible now.
+Rate rate() {
+    const int drawn = options::in_use("frame_rate", 60), between = options::in_use("between", 0);
+    Rate best = kRates[0];
+    for (const Rate& r : rates(there()))
+        if (r.drawn <= drawn && (!r.between || (r.between / kBuiltin == between / kBuiltin && r.between <= between)) && r.fps() > best.fps()) best = r;
+    return best;
+}
+
+std::string name_of(const Rate& r) {
+    return text(r.lossless() ? "fps_lossless" : r.builtin() ? "fps_builtin" : "fps_native", {std::to_string(r.fps()), std::to_string(r.times()), std::to_string(r.drawn)});
+}
+
+void choose(const Rate& r) {
+    options::set("frame_rate", r.drawn);
+    options::set("between", r.between);
+    g_view.refill();
+}
+
+void take(const std::string& file) {
+    std::error_code e;
+    bool tested = false;
+    const std::string problem = fs::file_size(file, e) > kLargest || e ? "Lossless.dll" : gfx::fg::check_dll(file, &tested);
+    if (!problem.empty()) return tell_now(text("fg_bad_dll", {problem}), "fg_title");
+    if (!fs::equivalent(file, g_dll, e)) {
+        e.clear();
+        const fs::path part = g_dll.string() + ".new";
+        fs::create_directories(g_dll.parent_path(), e);
+        if (fs::copy_file(file, part, fs::copy_options::overwrite_existing, e)) {
+            gfx::request_frame_generation(false, "", false, 1, 2, true);  // it has read the one from before
+            fs::rename(part, g_dll, e);
+        }
+        if (e) {
+            fs::remove(part, e);
+            apply();
+            return tell_now(text("files_not_written"), "fg_title");
+        }
+    }
+    g_tested = tested;
+    const std::vector<Rate> all = rates(true);
+    if (const auto first = std::ranges::find_if(all, &Rate::lossless); !rate().lossless() && first != all.end()) choose(*first);
+    apply();
+    g_view.refill();
+    if (rate().lossless()) tell_now(text(tested ? "fg_dll_ok" : "fg_dll_untested"), "fg_title");
+}
+
+std::string installed() { return text(!there() ? "fg_not_installed" : g_tested ? "fg_dll_tested_hint" : "fg_dll_untested_hint"); }
+
+Row choose_dll() {
+    return {.kind = Row::Open, .label = text("opt_fg_choose_dll"), .hint = installed(), .act = [](int) {
+                chooser::open(window(), kDll, false, [](bool opened, const std::vector<std::string>& files) {
+                    if (!opened) tell_now(text("pc_no_chooser"));
+                    else if (!files.empty()) take(files[0]);
+                });
+            }};
+}
+
+std::vector<Row> rows() {
+    static constexpr int kNetworks[] = {0, 1};
+    std::vector<Row> rows = {title("fg_title")};
+    if (!there()) {
+        rows.push_back({.kind = Row::Note, .label = text("fg_about")});
+        rows.push_back(choose_dll());
+        return rows;
+    }
+    const bool on = rate().lossless();
+    if (const std::string error = gfx::fg::last_error(); on && !error.empty()) rows.push_back({.kind = Row::Note, .label = text("fg_error", {error})});
+    if (!on) rows.push_back({.kind = Row::Note, .label = text("fg_needs_rate")});
+    std::vector<std::string> flows;
+    for (const int f : kFlows) flows.push_back(std::to_string(f) + "%");
+    for (Row r : {choice("opt_fg_network", "opt_fg_network_hint", "fg_quality", kNetworks, {text("fg_performance"), text("fg_quality")}, 0),
+                  choice("opt_fg_flow", "opt_fg_flow_hint", "fg_flow", kFlows, flows, 50), toggle("opt_fg_ui", "opt_fg_ui_hint", "fg_ui_detection", true)}) {
+        r.enabled = on;
+        rows.push_back(std::move(r));
+    }
+    rows.push_back(choose_dll());
+    rows.push_back({.kind = Row::Delete, .label = text("opt_fg_remove_dll"), .values = {text("delete_save_go")}, .act = [](int) {
+                        sure("opt_fg_remove_dll", text("opt_fg_remove_confirm"), "opt_fg_remove_dll", [] {
+                            std::error_code e;
+                            fs::remove(g_dll, e);
+                            if (options::number("between", 0) < kBuiltin) options::set("between", 0);
+                            apply();
+                            g_view.refill();
+                        });
+                    }});
+    return rows;
+}
+
+}  // namespace
+
+void use(const std::string& data) {
+    g_dll = fs::path(data) / "lsfg" / "Lossless.dll";
+    if (there()) gfx::fg::check_dll(g_dll.string(), &g_tested);
+}
+
+bool running() { return rate().times() > 1; }
+
+void apply() {
+    const Rate r = rate();
+    gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), options::number("fg_quality", 0) != 0, (float)options::number("fg_flow", 50) / 100, r.times(), options::number("fg_ui_detection", 1) != 0);
+    gfx::between::set(r.builtin() ? r.times() : 0);
+}
+
+std::string name() {
+    const Rate r = rate();
+    return r.fps() == kRates[0].fps() ? "" : name_of(r);
+}
+
+std::optional<ui::Row> rate_row() {
+    const std::vector<Rate> all = rates(there());
+    if (all.size() < 2) return {};
+    const Rate now = rate();
+    Row row{.kind = Row::Choice, .label = text("opt_frame_rate"), .hint = text("opt_frame_rate_hint"), .act = [all](int i) { choose(all[(size_t)i]); }, .usual = 0};
+    for (const Rate& r : all) {
+        if (r.drawn == now.drawn && r.between == now.between) row.at = (int)row.values.size();
+        row.values.push_back(name_of(r));
+    }
+    return row;
+}
+
+ui::Row row() {
+    const bool fits = rates(true).size() > 1;
+    Row r = page("fg_title", fits ? installed() : text("fg_needs_display", {std::to_string((int)std::lround(windows::refresh_rate()))}), rows);
+    r.indent = rates(there()).size() > 1;
+    r.enabled = fits;
+    if (const Rate now = rate(); there() && fits) r.values = {!now.lossless() ? text("opt_off") : !gfx::fg::last_error().empty() ? text("fg_not_working") : "×" + std::to_string(now.times())};
+    return r;
+}
+
+bool dropped(const std::string& file) {
+    if (g_view.asking() || SDL_strcasecmp(fs::path(file).extension().string().c_str(), ".dll")) return false;
+    take(file);
+    return true;
+}
+
+}  // namespace desktop::lossless

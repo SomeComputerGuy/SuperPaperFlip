@@ -21,6 +21,7 @@
 #include "desktop.h"
 #include "display_keeper.h"
 #include "display_mode.h"
+#include "lossless.h"
 #include "options.h"
 
 struct ANativeWindow {
@@ -301,6 +302,8 @@ void take_back() {
 }
 
 float refresh_rate() {
+    static const char* const test = getenv("SUPERPAPERFLIP_DISPLAY_HZ");  // for tests with a window system that has no display
+    if (test) return (float)atof(test);
     return display_mode::rate(SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay()));
 }
 
@@ -349,7 +352,10 @@ bool event(const SDL_Event& e) {
 }
 
 void tick() {
-    if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) LOG("[window] the display shows %.2f pictures a second", hz);
+    if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) {
+        LOG("[window] the display shows %.2f pictures a second", hz);
+        lossless::apply();
+    }
     if (g_match_at && SDL_GetTicks() >= g_match_at && g_game.sdl) match_display();
     if (g_shown && !g_lent && SDL_GetTicks() - g_pointer_moved >= kPointerRests) SDL_HideCursor();
 }

@@ -205,6 +205,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void applySettings() {
         SafeStart.option("lines", lines());
         applyAspect();
+        lossless.apply();
         if (prefs.contains("vsync") || SafeStart.on) SafeStart.option("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         SafeStart.option("redrawn", redrawn() ? 1 : 0);
         for (String name : SafeStart.SWITCHES)
@@ -297,7 +298,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** "Reset picture": what a slow or faulty graphics chip may not take goes back to its start. */
     private void startWithPictureReset() {
         final SharedPreferences.Editor e = prefs.edit();
-        for (String name : new String[] {"res_lines", "dyn_res", "tv_aspect", "vsync", "record_thread"}) e.remove(name);
+        for (String name : new String[] {"res_lines", "dyn_res", "tv_aspect", "frame_rate", "between", "vsync", "record_thread"}) e.remove(name);
         SafeStart.resetLooks(e);
         e.commit();
         Native.setOption("vsync", 0);
@@ -527,6 +528,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (backup.back(request, result == RESULT_OK, data)) return;
+        if (request == Lossless.PICK) {
+            if (result == RESULT_OK && data != null && data.getData() != null) lossless.take(data.getData());
+            return;
+        }
         if (request == ALLOW_FOLDERS || request == PICK_FOLDER) {
             folderPage.back(request == PICK_FOLDER, data == null ? null : data.getData());
             return;
@@ -563,6 +568,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     final Backup backup = new Backup(this);
+    final Lossless lossless = new Lossless(this);
 
     /** Without a file chooser: a file with one of these endings, or a folder when there are none. */
     void pickFile(int title, String[] endings, Consumer<File> then) {
@@ -1910,8 +1916,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the height of the 16:9 picture on the screen that it is on, in points */
     int pictureLines() {
-        final Display on = pictureOnTv() ? onTv.display() : null;
-        final Display.Mode m = (on != null ? on : getDisplay()).getMode();
+        final Display.Mode m = pictureDisplay().getMode();
         int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
         return Math.min(h, w * 9 / 16);
     }
@@ -1950,6 +1955,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** as it is chosen: while a menu of a device that was put down is open, Android shows that on the TV */
     private boolean pictureOnTv() { return tvConnected() && tvRole() != Displays.TV_COPY; }
 
+    Display pictureDisplay() { return pictureOnTv() ? onTv.display() : getDisplay(); }
+
+    void applyDisplayMode() {
+        Lossless.ask(getWindow(), playing && !pictureOnTv() ? lossless.mode(getDisplay()) : 0);
+        if (onTv != null) onTv.applyDisplayMode();
+    }
+
     /** an unfolded phone or a tablet without another screen has room for the game and a page below it */
     boolean bothOffered() {
         final Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
@@ -1982,6 +1994,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         both = !there && bothOffered() && SafeStart.used("both_below", prefs.getBoolean("both_below", false) ? 1 : 0) != 0;
         applyAspect();
         SafeStart.option("lines", lines());  // Automatic may be another on this display
+        lossless.apply();
         applyLevelPage();
         pagePlace.setVisibility(there || both ? View.VISIBLE : View.GONE);
         if (both != before) pagePlace.getParent().requestLayout();
@@ -2082,6 +2095,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private java.util.List<String> perfSettings() {
         final java.util.List<String> l = new java.util.ArrayList<>();
+        final int rate = lossless.rate();
+        if (rate != FrameRate.NATIVE) l.add(Lossless.name(this, rate));
         if (prefs.getInt("smaa", 0) != 0) l.add("SMAA");
         if (prefs.getInt("fsr", 0) != 0) l.add("FSR 1");
         if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");

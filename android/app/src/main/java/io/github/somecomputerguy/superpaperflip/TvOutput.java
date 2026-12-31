@@ -74,6 +74,8 @@ final class TvOutput implements DisplayManager.DisplayListener {
 
     void sizeSurface() { if (window != null) window.size(); }
 
+    void applyDisplayMode() { if (window != null) Lossless.ask(window.getWindow(), activity.lossless.mode(window.getDisplay())); }
+
     private void close() {
         final Window w = window;
         window = null;
@@ -112,6 +114,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
             setCancelable(false);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             getWindow().setBackgroundDrawableResource(android.R.color.black);
+            Lossless.ask(getWindow(), activity.lossless.mode(getDisplay()));
             final SurfaceView picture = new SurfaceView(getContext());
             holder = picture.getHolder();
             holder.addCallback(this);

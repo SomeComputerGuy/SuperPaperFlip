@@ -33,6 +33,7 @@
 #include "files_menu.h"
 #include "folders_menu.h"
 #include "last_session.h"
+#include "lossless.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
 #include "overlay.h"
@@ -242,7 +243,11 @@ std::vector<Row> saves() {
 
 std::vector<Row> advanced() {
     std::vector<Row> rows = {title("opt_page_advanced")};
-    if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", "opt_vsync_hint", "vsync", false));
+    if (gfx::vsync_matters()) {
+        Row vsync = toggle("opt_vsync", "opt_vsync_hint", "vsync", false);
+        if (lossless::running()) vsync.at = 1, vsync.enabled = false;  // each picture has its time then
+        rows.push_back(std::move(vsync));
+    }
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));
@@ -300,6 +305,8 @@ std::vector<Row> graphics() {
         rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = (int)(std::ranges::find(kModes, std::clamp(options::number("tv_aspect", 0), 0, 3)) - kModes),
                         .act = [](int i) { options::set("tv_aspect", kModes[i]); }, .usual = 0});
     }
+    if (const auto rate = lossless::rate_row()) rows.push_back(*rate);
+    rows.push_back(lossless::row());
     rows.push_back(page("opt_page_quality", text("opt_page_quality_hint"), quality));
     rows.push_back(page("opt_page_looks", text("opt_page_looks_hint"), looks));
     rows.push_back(performance::row());
@@ -710,6 +717,9 @@ void event(const SDL_Event& e) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (e.button.windowID == own && e.button.button == SDL_BUTTON_LEFT) point(e.button.x, e.button.y, e.button.down);
+        break;
+    case SDL_EVENT_DROP_FILE:
+        if (e.drop.data) lossless::dropped(e.drop.data);
         break;
     case SDL_EVENT_MOUSE_WHEEL: g_view.wheel(e.wheel.y); break;
     case SDL_EVENT_KEY_DOWN:
