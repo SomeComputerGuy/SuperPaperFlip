@@ -20,4 +20,6 @@
     <string name="pc_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
     <string name="pc_update_curl">Для поиска обновлений SuperPaperFlip нужна системная библиотека libcurl, но она не найдена. Установите её или скачивайте новые версии с GitHub:\n%1$s</string>
     <string name="update_launcher">SuperPaperFlip обновляется через RecompLauncher.</string>
+    <string name="pc_no_chooser">Не удалось открыть выбор файлов.</string>
+    <string name="pc_import_more">Подойдут и отдельные файлы: сохранения самой игры (wiimario00–wiimario03), data.bin с Wii или slot1–5.state и .png слотов. Выбирайте их вместе.</string>
 </resources>

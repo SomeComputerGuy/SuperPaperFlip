@@ -132,6 +132,15 @@ final class GameDialog extends Dialog {
 
     GameDialog centred() { centred = true; return this; }
 
+    private boolean needsToggle;
+
+    /** The last button works only while one of the rows is on. */
+    GameDialog needsToggle() { needsToggle = true; return this; }
+
+    private void toggled() {
+        if (needsToggle) enable(buttonViews.size() - 1, toggles.stream().anyMatch(t -> ((boolean[]) t[1])[0]));
+    }
+
     private Runnable info;
 
     GameDialog info(Runnable tap) { info = tap; return this; }
@@ -466,6 +475,7 @@ final class GameDialog extends Dialog {
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
             rowLp.topMargin = px(18);
             card.addView(row, rowLp);
+            toggled();
         }
         if (within == null) {
             int inner = 0;
@@ -511,6 +521,7 @@ final class GameDialog extends Dialog {
             r.removeView(pill[0]);
             pill[0] = GameUi.pill(c, on[0]);
             r.addView(pill[0], new LinearLayout.LayoutParams(px(92), px(38)));
+            toggled();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = px(8);

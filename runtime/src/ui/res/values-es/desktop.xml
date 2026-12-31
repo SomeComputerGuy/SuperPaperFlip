@@ -20,4 +20,6 @@
     <string name="pc_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>
     <string name="pc_update_curl">Para buscar actualizaciones, SuperPaperFlip necesita la biblioteca del sistema libcurl, y no se ha encontrado. Instálala o descarga las nuevas versiones desde GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher mantiene SuperPaperFlip al día.</string>
+    <string name="pc_no_chooser">No se pudo abrir el selector de archivos.</string>
+    <string name="pc_import_more">También valen archivos sueltos: los del propio juego (wiimario00 a wiimario03), data.bin de una Wii, o slot1–5.state y .png de los estados. Elígelos juntos.</string>
 </resources>

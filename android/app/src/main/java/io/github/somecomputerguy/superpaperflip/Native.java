@@ -22,6 +22,19 @@ final class Native {
     static native int prepared();
     static native void cancelPreparing();
 
+    // backups (runtime/src/backup.h); parts: 1 the game's save, 2 the save states. Errors are names of texts, "" is none.
+    static native boolean finishRestore();
+    static native int backupThere();
+    static native long backupStatesSize();
+    static native String backupWrite(int file, int parts, String settings);
+    static native String[] backupRead(String[] names, int[] files);  // what each of them returns: Backup.Found
+    static native String[] backupReadFolder(String folder);
+    static native String[] backupReadKept(String id);
+    static native String backupSettings();
+    static native String[] backupRestore(int parts);  // the error, then why some save states stay out
+    static native void backupForget();
+    static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level"
+
     // songs of the opened game, by number (runtime/src/setup_songs.h)
     static native int songAfter(int song);
     static native long openSong(int song, long at, long[] info);  // info: frames a second, frames in all

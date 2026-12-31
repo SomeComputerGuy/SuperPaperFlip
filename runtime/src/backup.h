@@ -14,6 +14,7 @@ namespace backup {
 // `settings`: the name of the app's settings in the zip file
 void use(const std::string& saves, const std::string& states, const std::string& settings);
 void play(const std::string& game);  // "R8PE", as the folder of its save files is called
+const std::string& playing();
 
 struct Parts {
     bool save = false, states = false, settings = false;

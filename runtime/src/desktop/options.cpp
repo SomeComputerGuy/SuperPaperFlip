@@ -6,6 +6,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <utility>
 
 #include "../audio_out.h"
 #include "../live.h"
@@ -16,6 +17,7 @@
 #include "../vk/vk_window.h"
 #include "menu_audio.h"
 #include "profiles.h"
+#include "updater.h"
 
 namespace desktop::options {
 namespace {
@@ -23,17 +25,39 @@ namespace {
 std::string g_file;
 std::map<std::string, std::string> g_values;
 
-void save() {
+using Values = std::map<std::string, std::string>;
+
+bool write(const std::string& file, const Values& values) {
+    std::ofstream out(file, std::ios::trunc);
+    for (const auto& [name, value] : values) out << name << "=" << value << "\n";
+    return (bool)out.flush();
+}
+
+bool save() {
     const std::string part = g_file + ".new";
-    bool ok = false;
-    {
-        std::ofstream out(part, std::ios::trunc);
-        for (const auto& [name, value] : g_values) out << name << "=" << value << "\n";
-        ok = (bool)out.flush();
-    }
     std::error_code e;
+    const bool ok = write(part, g_values);
     if (ok) std::filesystem::rename(part, g_file, e);
-    if (!ok || e) LOG("[settings] not written: %s", g_file.c_str());
+    if (ok && !e) return true;
+    LOG("[settings] not written: %s", g_file.c_str());
+    return false;
+}
+
+Values read(const std::string& file) {
+    Values values;
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);) {
+        if (line.ends_with('\r')) line.pop_back();  // from an editor on Windows
+        if (const size_t at = line.find('='); at != line.npos) values[line.substr(0, at)] = line.substr(at + 1);
+    }
+    return values;
+}
+
+// the place of the player's copy, and what this program notes for itself
+bool stays(const std::string& name) {
+    for (const char* own : {"game", "profile", "start_crash_seen", "start_skip", "start_trying", "delete_save", "forget_shaders", updater::kAuto, updater::kWait, updater::kSkipped})
+        if (name == own) return true;
+    return false;
 }
 
 std::optional<int> whole(const std::string& s) {
@@ -60,12 +84,7 @@ void apply(const std::string& name) {
 
 void load(const std::string& file) {
     g_file = file;
-    g_values.clear();
-    std::ifstream in(file);
-    for (std::string line; std::getline(in, line);) {
-        if (line.ends_with('\r')) line.pop_back();  // from an editor on Windows
-        if (const size_t at = line.find('='); at != line.npos) g_values[line.substr(0, at)] = line.substr(at + 1);
-    }
+    g_values = read(file);
     apply("volume"), apply("audio_boost_db");  // the music of the pages before the game
 }
 
@@ -94,6 +113,23 @@ void clear() {
     g_values.clear();
     profiles::first_start();
     set("game", game);
+}
+
+bool copy_to(const std::string& file) {
+    Values values = g_values;
+    std::erase_if(values, [](const auto& v) { return stays(v.first); });
+    return write(file, values);
+}
+
+bool take(const std::string& file) {
+    Values values = read(file);
+    std::erase_if(values, [](const auto& v) { return stays(v.first); });
+    for (const auto& [name, value] : g_values)
+        if (stays(name)) values[name] = value;
+    const Values before = std::exchange(g_values, std::move(values));
+    if (save()) return true;
+    g_values = before;
+    return false;
 }
 
 void apply_all() {

@@ -20,4 +20,6 @@
     <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
     <string name="pc_update_curl">Om naar updates te zoeken heeft SuperPaperFlip de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher houdt SuperPaperFlip up-to-date.</string>
+    <string name="pc_no_chooser">De bestandskiezer kon niet worden geopend.</string>
+    <string name="pc_import_more">Losse bestanden kan ook: die van het spel zelf (wiimario00 tot wiimario03), data.bin van een Wii, of slot1–5.state en .png van save states. Kies ze samen.</string>
 </resources>

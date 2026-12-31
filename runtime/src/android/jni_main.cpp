@@ -17,6 +17,7 @@
 
 #include "../art/scene.h"
 #include "../audio_out.h"
+#include "../backup.h"
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
@@ -92,6 +93,26 @@ jintArray numbers(JNIEnv* env, const std::vector<int>& from) {
     return r;
 }
 
+jobjectArray words(JNIEnv* env, const std::vector<std::string>& from) {
+    jobjectArray r = env->NewObjectArray((jsize)from.size(), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; r && i < from.size(); i++) {
+        jstring s = env->NewStringUTF(from[i].c_str());
+        env->SetObjectArrayElement(r, (jsize)i, s);
+        env->DeleteLocalRef(s);
+    }
+    return r;
+}
+
+// the error, "1" with a save, the slots of the states, "1" with settings, the game's files that are damaged, the other version of the game
+jobjectArray found(JNIEnv* env, const backup::Found& f) {
+    const auto list = [](const std::vector<int>& of) {
+        std::string s;
+        for (const int n : of) s += (s.empty() ? "" : ", ") + std::to_string(n);
+        return s;
+    };
+    return words(env, {f.error, f.parts.save ? "1" : "", list(f.slots), f.parts.settings ? "1" : "", list(f.damaged), f.other});
+}
+
 // width, height, then the points as Android's colours
 jintArray points(JNIEnv* env, const art::Picture& p) {
     std::vector<jint> all{p.w, p.h};
@@ -112,6 +133,7 @@ JNI_FN(void, init)(JNIEnv* env, jclass, jstring workDir, jstring saveDir, jstrin
     config::code_dir = jstr(env, codeDir);
     for (const std::string& d : {config::save_dir, config::cache_dir, config::code_dir}) mkdir(d.c_str(), 0777);
     if (chdir(jstr(env, workDir).c_str()) != 0) LOG("[boot] cannot use the work folder");
+    backup::use(config::save_dir, config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states", "settings.properties");
     install_crash_handler();
 #ifdef __aarch64__
     if (getenv("SUPERPAPERFLIP_REDRAW_DRIVER_DIR"))
@@ -146,6 +168,7 @@ JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
         const std::scoped_lock lock(g_disc_mutex);
         g_disc = g_game ? g_game->disc() : nullptr;
     }
+    if (g_game) backup::play(g_game->version().substr(0, 4));
     return g_game ? nullptr : env->NewStringUTF(why.c_str());
 }
 
@@ -170,6 +193,44 @@ JNI_FN(jint, prepared)(JNIEnv*, jclass) { return (jint)preparing::done(); }  // 
 JNI_FN(jboolean, drawsPictures)(JNIEnv*, jclass) { return preparing::draws(); }  // that is what it is at
 JNI_FN(void, tryPicturesAgain)(JNIEnv*, jclass) { preparing::try_pictures_again(); }  // the next prepare() does
 JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { preparing::cancel(); }
+
+// ---- backups (backup.h)
+
+JNI_FN(jboolean, finishRestore)(JNIEnv*, jclass) { return backup::finish(); }
+JNI_FN(jint, backupThere)(JNIEnv*, jclass) {
+    const backup::Parts p = backup::there();
+    return (p.save ? 1 : 0) | (p.states ? 2 : 0);
+}
+JNI_FN(jlong, backupStatesSize)(JNIEnv*, jclass) { return (jlong)backup::states_size(); }
+JNI_FN(jstring, backupWrite)(JNIEnv* env, jclass, jint file, jint parts, jstring settings) {
+    return env->NewStringUTF(backup::write(file, {(parts & 1) != 0, (parts & 2) != 0, settings != nullptr}, jstr(env, settings)).c_str());
+}
+JNI_FN(jobjectArray, backupRead)(JNIEnv* env, jclass, jobjectArray names, jintArray fds) {
+    std::vector<jint> open((size_t)env->GetArrayLength(fds));
+    env->GetIntArrayRegion(fds, 0, (jsize)open.size(), open.data());
+    std::vector<backup::File> files;
+    for (size_t i = 0; i < open.size(); i++) files.push_back({jstr(env, (jstring)env->GetObjectArrayElement(names, (jsize)i)), open[i]});
+    return found(env, backup::read(files));
+}
+JNI_FN(jobjectArray, backupReadFolder)(JNIEnv* env, jclass, jstring folder) { return found(env, backup::read_folder(jstr(env, folder))); }
+JNI_FN(jobjectArray, backupReadKept)(JNIEnv* env, jclass, jstring id) { return found(env, backup::read_kept(jstr(env, id))); }
+JNI_FN(jstring, backupSettings)(JNIEnv* env, jclass) { return env->NewStringUTF(backup::settings_file().c_str()); }
+JNI_FN(jobjectArray, backupRestore)(JNIEnv* env, jclass, jint parts) {
+    std::vector<std::string> all;
+    const std::string error = backup::restore({(parts & 1) != 0, (parts & 2) != 0}, all);
+    all.insert(all.begin(), error);
+    return words(env, all);
+}
+JNI_FN(void, backupForget)(JNIEnv*, jclass) { backup::forget(); }
+JNI_FN(jobjectArray, backupKept)(JNIEnv* env, jclass) {
+    std::vector<std::string> all;
+    for (const backup::Kept& k : backup::kept()) {
+        std::string files;
+        for (const auto& f : k.files) files += (files.empty() ? "" : " ") + std::to_string(f.file) + ":" + std::to_string(f.look.level);
+        all.insert(all.end(), {k.id, std::to_string(k.saved), k.whole ? "1" : "", files});
+    }
+    return words(env, all);
+}
 
 // ---- the pages' music (setup_songs.h)
 

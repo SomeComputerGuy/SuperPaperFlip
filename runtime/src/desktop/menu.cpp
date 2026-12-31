@@ -19,6 +19,7 @@
 #include "controls.h"
 #include "controls_menu.h"
 #include "desktop.h"
+#include "files_menu.h"
 #include "last_session.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
@@ -30,6 +31,21 @@
 namespace desktop::menu {
 
 ui::SettingsView g_view;
+
+std::string date(SDL_Time time) {
+    SDL_DateTime t;
+    if (!SDL_TimeToDateTime(time, &t, true)) return "";
+    SDL_DateFormat order = SDL_DATE_FORMAT_YYYYMMDD;
+    SDL_TimeFormat clock = SDL_TIME_FORMAT_24HR;
+    SDL_GetDateTimeLocalePreferences(&order, &clock);
+    char day[32], hour[32];
+    if (order == SDL_DATE_FORMAT_DDMMYYYY) SDL_snprintf(day, sizeof day, "%02d.%02d.%d", t.day, t.month, t.year);
+    else if (order == SDL_DATE_FORMAT_MMDDYYYY) SDL_snprintf(day, sizeof day, "%d/%d/%d", t.month, t.day, t.year);
+    else SDL_snprintf(day, sizeof day, "%d-%02d-%02d", t.year, t.month, t.day);
+    if (clock == SDL_TIME_FORMAT_12HR) SDL_snprintf(hour, sizeof hour, "%d:%02d %s", (t.hour + 11) % 12 + 1, t.minute, t.hour < 12 ? "AM" : "PM");
+    else SDL_snprintf(hour, sizeof hour, "%02d:%02d", t.hour, t.minute);
+    return std::string(day) + " " + hour;
+}
 
 namespace {
 
@@ -68,22 +84,6 @@ std::string slot_name(int slot) {
 std::string result_text(const states::Last& r) {
     static constexpr const char* kNames[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded"};
     return text(kNames[(int)r.result], {slot_name(r.slot)});
-}
-
-// as the system writes it
-std::string date(SDL_Time time) {
-    SDL_DateTime t;
-    if (!SDL_TimeToDateTime(time, &t, true)) return "";
-    SDL_DateFormat order = SDL_DATE_FORMAT_YYYYMMDD;
-    SDL_TimeFormat clock = SDL_TIME_FORMAT_24HR;
-    SDL_GetDateTimeLocalePreferences(&order, &clock);
-    char day[32], hour[32];
-    if (order == SDL_DATE_FORMAT_DDMMYYYY) SDL_snprintf(day, sizeof day, "%02d.%02d.%d", t.day, t.month, t.year);
-    else if (order == SDL_DATE_FORMAT_MMDDYYYY) SDL_snprintf(day, sizeof day, "%d/%d/%d", t.month, t.day, t.year);
-    else SDL_snprintf(day, sizeof day, "%d-%02d-%02d", t.year, t.month, t.day);
-    if (clock == SDL_TIME_FORMAT_12HR) SDL_snprintf(hour, sizeof hour, "%d:%02d %s", (t.hour + 11) % 12 + 1, t.minute, t.hour < 12 ? "AM" : "PM");
-    else SDL_snprintf(hour, sizeof hour, "%02d:%02d", t.hour, t.minute);
-    return std::string(day) + " " + hour;
 }
 
 SDL_Time changed(const std::string& file) {
@@ -186,9 +186,12 @@ Row restarting(const char* label, const char* hint, const char* go, const char* 
 }
 
 std::vector<Row> saves() {
-    return {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
-            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), heading("opt_group_delete"),
-            restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { options::set("delete_save", 1); })};
+    std::vector<Row> rows = {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
+                             toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false)};
+    for (Row& r : files_menu::rows()) rows.push_back(std::move(r));
+    rows.push_back(heading("opt_group_delete"));
+    rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { options::set("delete_save", 1); }));
+    return rows;
 }
 
 std::vector<Row> advanced() {
@@ -504,6 +507,8 @@ bool is_open() { return g_window != nullptr; }
 
 void want(Wish wish) { g_wish = wish; }
 
+SDL_Window* window() { return g_window; }
+
 void event(const SDL_Event& e) {
     if (controls_menu::takes(e)) return;
     const auto point = [&](float x, float y, bool down) {
@@ -556,6 +561,7 @@ Wish tick() {
     watch_place();
     controls_menu::tick();
     update_menu::tick();
+    files_menu::tick();
     if (!g_pending.empty() && !g_view.asking()) {
         g_wanted = false;
         tell_now(std::exchange(g_pending, ""));
@@ -593,6 +599,7 @@ void close(bool back_to_game) {
     g_saving = 0;
     controls_menu::reset();
     update_menu::reset();
+    files_menu::reset();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
     menu_audio::music(false);

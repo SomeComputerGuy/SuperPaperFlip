@@ -20,4 +20,6 @@
     <string name="pc_not_deleted">Some files could not be deleted. Try it again.</string>
     <string name="pc_update_curl">SuperPaperFlip needs the system library libcurl to look for updates, and it was not found. Install it, or download new versions from GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher keeps SuperPaperFlip up to date.</string>
+    <string name="pc_no_chooser">The file chooser could not be opened.</string>
+    <string name="pc_import_more">Single files work too: the game\'s own save files (wiimario00 to wiimario03), data.bin from a Wii, or slot1–5.state and .png of save states. Choose them together.</string>
 </resources>

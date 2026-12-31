@@ -20,6 +20,7 @@
 #include <thread>
 #include <vector>
 
+#include "../backup.h"
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
@@ -223,6 +224,8 @@ int run(int argc, char** argv) {
     updater::use(data.string());
     profiles::first_start();
     const bool tidied = tidy(data / "save", cache / "shaders");
+    backup::use((data / "save").generic_string(), (data / "states").generic_string(), "settings.txt");
+    const bool restored = backup::finish();
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     config::save_dir = (data / "save").generic_string();
     config::cache_dir = (cache / "shaders").generic_string();
@@ -236,6 +239,7 @@ int run(int argc, char** argv) {
     if (!a.prepare && !tell_of_crash(stage, a.windows, (state / "captures").string())) leave();
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
+    backup::play(game->version().substr(0, 4));
     const auto redrawn = [&] { return redraw::larger(config::pictures_file(), game->version()); };
     const art::Larger larger = redrawn();
     stage.use(game->disc(), larger);
@@ -281,6 +285,7 @@ int run(int argc, char** argv) {
     controls::init();
     menu::prepare(game->disc(), larger ? larger : redrawn());
     if (!tidied) menu::tell(ui::text("pc_not_deleted"));
+    if (!restored) menu::tell(ui::text("backup_not_placed"));
     last_session::prepare();
     pthread_detach(platform::deep_thread([&] {
         platform::set_thread_name("boot");

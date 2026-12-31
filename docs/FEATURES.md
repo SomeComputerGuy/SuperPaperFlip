@@ -91,8 +91,12 @@
 | A button that restarts the game | Now |
 | A dot on every changed option, and a button that resets the page | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
-| Backup and restore | Planned |
-| Saves from a Wii or Dolphin | Planned |
+| A damaged save file is shown as damaged, not as a game of level 0 | Now |
+| The picture goes on while a slow drive takes a save | Now, not tried on such a drive yet |
+| Backup and restore of saves, save states and settings in one file | Now, not tried on a device yet |
+| Earlier saves: the last ten of each file, and the whole save from before a restore | Now, not tried on a device yet |
+| Saves from Dolphin | Now, not tried on a device yet |
+| Saves from a Wii (`data.bin`) | Now, with the player's own key file; not tried with a real one yet |
 | Your own folders | Planned |
 | Safe mode | Planned |
 

@@ -307,6 +307,7 @@ bool put(const std::string& game) {
 
 void use(const std::string& saves, const std::string& states, const std::string& settings) { g_saves = saves, g_states = states, g_settings = settings; }
 void play(const std::string& game) { g_game = game; }
+const std::string& playing() { return g_game; }
 
 Parts there() {
     Parts p;

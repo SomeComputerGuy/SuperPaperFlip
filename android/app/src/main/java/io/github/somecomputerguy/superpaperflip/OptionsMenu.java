@@ -1077,8 +1077,33 @@ final class OptionsMenu extends Dialog {
             Native.setOption("auto_state", AUTO_STATE_MINUTES[i]);
         });
         toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, "leave_state", false);
+        pageRow(R.string.opt_kept_saves, R.string.opt_kept_saves_hint, this::keptPage);
+        submenu(row(R.string.opt_export, R.string.opt_export_hint), a.backup::make);
+        pageRow(R.string.opt_import, R.string.opt_import_hint, this::restorePage);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
+    }
+
+    private void restorePage() {
+        pageTitle(R.string.opt_import);
+        submenu(row(R.string.backup_choose_files, 0), a.backup::chooseFiles);
+        submenu(row(R.string.backup_dolphin, R.string.backup_dolphin_hint), a.backup::chooseFolder);
+    }
+
+    private void keptPage() {
+        pageTitle(R.string.opt_kept_saves);
+        String[] kept = Native.backupKept();
+        if (kept.length == 0) note(a.getString(R.string.kept_saves_none));
+        for (int i = 0; i + 3 < kept.length; i += 4) {
+            final String id = kept[i], when = date(Long.parseLong(kept[i + 1]));
+            StringBuilder what = new StringBuilder(kept[i + 2].isEmpty() ? "" : a.getString(R.string.kept_save_whole));
+            for (String file : kept[i + 3].split(" ")) {
+                String[] f = file.split(":");
+                what.append(what.length() == 0 ? "" : "\n").append(a.getString(R.string.kept_save_file, Integer.parseInt(f[0]), Integer.parseInt(f[1])));
+            }
+            submenu(rowText(when, what.toString()), () -> new GameDialog(getContext()).title(R.string.kept_save_title).message(what + "\n" + a.getString(R.string.kept_save_text, when))
+                    .button(R.string.opt_cancel, null).button(R.string.kept_save_go, () -> a.backup.bringBack(id)).show());
+        }
     }
 
     private void statesPage() {

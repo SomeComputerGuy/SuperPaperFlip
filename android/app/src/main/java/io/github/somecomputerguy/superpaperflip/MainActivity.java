@@ -69,7 +69,8 @@ import java.util.function.Consumer;
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2;
-    private static final String TAG = "superpaperflip", GAME = "game", GAME_NAME = "game_name";
+    private static final String TAG = "superpaperflip";
+    static final String GAME = "game", GAME_NAME = "game_name";
     private static final long SAVE_WAIT_MS = 15000;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, CHOOSE_DRIVER = 4, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
@@ -82,6 +83,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static boolean opened, ready, complete;  // the player's copy; whether its code is prepared; its pictures, too, or the player wants to play now
     private static boolean apart;          // see load()
     private static boolean crashOffered;   // once per process
+    private static boolean notPlaced;      // a restored save is still beside the one from before
 
     private Pads pads;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -126,6 +128,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
         apart = BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false);
         loadLibrary(this, apart);
+        notPlaced = !Native.finishRestore();
         CrashLogs.updateInfo(this, prefs);
         applySettings();
     }
@@ -257,7 +260,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
     }
 
-    void restartForUpdate() { restart(null, false); }
+    void restartForUpdate() { restartFresh(); }
+
+    void restartFresh() { restart(null, false); }
 
     private void open(Uri file) {
         Context app = getApplicationContext();
@@ -274,7 +279,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         })) showWorkScreen(WorkService.Work.OPEN);
     }
 
-    private static String fileName(Context c, Uri file) {
+    static String fileName(Context c, Uri file) {
         if (!"file".equals(file.getScheme()))
             try (Cursor q = c.getContentResolver().query(file, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                 if (q != null && q.moveToFirst() && q.getString(0) != null) return q.getString(0);
@@ -404,7 +409,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** whether this device has a file chooser for other apps (many TVs do not) */
-    private boolean hasPicker() {
+    boolean hasPicker() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         return i.resolveActivity(getPackageManager()) != null && !stub(this, i);
     }
@@ -417,6 +422,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             updater.back(request, result);
             return;
         }
+        if (backup.back(request, result == RESULT_OK, data)) return;
         if (request == CHOOSE_DRIVER) {
             if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
             else driverChosen();
@@ -451,8 +457,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         filePage.ask();
     }
 
+    final Backup backup = new Backup(this);
+
+    /** Without a file chooser: a file with one of these endings, or a folder when there are none. */
+    void pickFile(int title, String[] endings, Consumer<File> then) {
+        filePage = new FilePage(this, title, endings, true, f -> { if (f != null) then.accept(f); });
+        filePage.ask();
+    }
+
     /** `done` gets what `work` returned, or null when it failed. */
-    private <T> void withProgress(int message, Callable<T> work, Consumer<T> done) {
+    <T> void withProgress(int message, Callable<T> work, Consumer<T> done) {
         GameDialog progress = new GameDialog(this).message(message).cancelable(false);
         progress.show();
         new Thread(() -> {
@@ -1451,6 +1465,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (first && leaveState()) goOnWhereLeft();
         Native.start();
         handler.post(memoryCheck);
+        if (notPlaced) new GameDialog(this).title(R.string.backup_title).message(R.string.backup_not_placed).button(R.string.opt_ok, null).show();
+        notPlaced = false;
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver)).button(R.string.opt_ok, null).show();
     }
