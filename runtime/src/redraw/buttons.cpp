@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <clocale>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -11,6 +10,7 @@
 #include <numbers>
 #include <string_view>
 
+#include "forms.h"
 #include "painted.h"
 #include "pixels.h"
 
@@ -118,19 +118,20 @@ Sign sign_of(std::string_view mark, Brand brand) {
     return s;
 }
 
+std::string hex(uint32_t color) {
+    char s[16];
+    std::snprintf(s, sizeof s, "%06xff", color);
+    return s;
+}
+
 struct Text {
     std::string all;
-    template <class... T>
-    void add(const char* format, T... values) {
-        char line[160];
-        std::snprintf(line, sizeof line, format, values...);
-        // a library of the desktop may have set a language that writes numbers with another point, which may be several bytes long
-        const std::string_view point = std::localeconv()->decimal_point;
-        std::string_view rest = line;
-        for (size_t at; point != "." && !point.empty() && (at = rest.find(point)) != rest.npos; rest.remove_prefix(at + point.size())) all.append(rest.substr(0, at)) += '.';
-        all += rest;
-    }
-    void oval(float x, float y, float a, float b, uint32_t color) { add(" E %.3f %.3f %.3f %.3f 0 f %06xff", x, y, a, b, color); }
+    void add(const char* s) { (all += ' ') += s; }
+    void add(const std::string& s) { add(s.c_str()); }
+    void add(double v) { add(number(v)); }
+    template <class... T> requires(sizeof...(T) > 1)
+    void add(const T&... parts) { (add(parts), ...); }
+    void oval(float x, float y, float a, float b, uint32_t color) { add("E", x, y, a, b, "0 f", hex(color)); }
 };
 
 std::string layers(const Picture& p, const Sign& s) {
@@ -139,7 +140,7 @@ std::string layers(const Picture& p, const Sign& s) {
         for (const float in : {0.0f, 2.9f}) {
             const uint32_t color = in > 0 ? 0xEFEFEF : 0;
             t.oval(28, 28, 26 - in, 26 - in, color);
-            t.add(" P 0 3 %.3f 48 %.3f 48 28 %.3f f %06xff", 19.0f + in * 0.9f, 37.0f - in * 0.9f, 69.5f - in * 3.2f, color);
+            t.add("P 0 3", 19.0f + in * 0.9f, 48, 37.0f - in * 0.9f, 48, 28, 69.5f - in * 3.2f, "f", hex(color));
         }
     if (p.around > 0) t.oval(p.x, (p.top + p.bottom) / 2, p.around, p.around, 0), t.oval(p.x, (p.top + p.bottom) / 2, p.half, p.half, 0x313131);
     const bool disc = p.face == 0;
@@ -153,23 +154,23 @@ std::string layers(const Picture& p, const Sign& s) {
     } else {
         const float low = p.bottom - high;
         t.oval(p.x, low, p.half, high, edge);
-        t.add(" P 0 4 %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f f %06xff", p.x - p.half, y, p.x + p.half, y, p.x + p.half, low, p.x - p.half, low, edge);
+        t.add("P 0 4", p.x - p.half, y, p.x + p.half, y, p.x + p.half, low, p.x - p.half, low, "f", hex(edge));
         t.oval(p.x, low, across, high - p.ring, 0xADADAD);
-        t.add(" P 0 4 %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f f adadadff", p.x - across, y, p.x + across, y, p.x + across, low, p.x - across, low);
+        t.add("P 0 4", p.x - across, y, p.x + across, y, p.x + across, low, p.x - across, low, "f adadadff");
         t.oval(p.x, y, p.half - 1, high, edge);
         down = high - (p.ring + 1.4f) / 2;  // its lower edge is a thinner line
         middle = p.top + p.ring + down;
-        t.add(" E %.3f %.3f %.3f %.3f 0 l 1.5708 2 %.3f e6e6e6ff %.3f ffffffff", p.x, middle, across, down, middle - down, middle + down);
+        t.add("E", p.x, middle, across, down, "0 l 1.5708 2", middle - down, "e6e6e6ff", middle + down, "ffffffff");
         const char* inner = p.does == Does::Flip || p.bubble ? "b5b5b5ff" : "dadadaff";
-        t.add(" E %.3f %.3f %.3f %.3f 0 l 1.5708 2 %.3f %s %.3f e2e2e2ff", p.x, middle - 0.09f * down, across - 1.6f, down * 0.84f, middle - down, inner, middle + down * 0.7f);
+        t.add("E", p.x, middle - 0.09f * down, across - 1.6f, down * 0.84f, "0 l 1.5708 2", middle - down, inner, middle + down * 0.7f, "e2e2e2ff");
         middle -= 0.09f * down;
     }
     // the sign: as large as the game's own, or as wide as the button lets it be
     const float flat = disc ? 1 : 0.8f;
     const float size = std::min({(disc ? 1.3f : 1.45f * flat) * down / flat, across * 1.55f / s.width});
-    t.add(" S %.3f %d", s.half * size * (1 + flat) / 2, int(s.lines.size()));
-    for (const Line& l : s.lines) t.add(" %.3f %.3f %.3f %.3f", p.x + l[0] * size, middle + l[1] * size * flat, p.x + l[2] * size, middle + l[3] * size * flat);
-    t.add(" f %06xff", s.color);
+    t.add("S", s.half * size * (1 + flat) / 2, double(s.lines.size()));
+    for (const Line& l : s.lines) t.add(p.x + l[0] * size, middle + l[1] * size * flat, p.x + l[2] * size, middle + l[3] * size * flat);
+    t.add("f", hex(s.color));
     return t.all;
 }
 

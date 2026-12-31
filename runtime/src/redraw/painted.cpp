@@ -258,6 +258,7 @@ void color_empty(std::vector<uint32_t>& out, int w, int h) {
                 }
                 return false;
             });
+            if (now.empty()) break;
             for (const int i : now) known[size_t(i)] = 1;
         }
 }

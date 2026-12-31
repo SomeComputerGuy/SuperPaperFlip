@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 env:
-  VERSION: ${{ inputs.tag || startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
+  VERSION: ${{ inputs.tag || github.event_name == 'push' && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
   MACOSX_DEPLOYMENT_TARGET: "13.3"
 jobs:
   macos:
@@ -142,7 +142,7 @@ jobs:
   release:
     name: add to the release
     needs: macos
-    if: ${{ !cancelled() && (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ !cancelled() && (needs.macos.outputs.arm64 == 'yes' || needs.macos.outputs.x86_64 == 'yes') && (inputs.tag != '' || github.event_name == 'push') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 240
     permissions:
@@ -158,7 +158,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          until [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" = false ]; do sleep 60; done
+          for i in $(seq 240); do
+            [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" != false ] || break
+            [ "$i" -lt 240 ] || { echo "the release is still not published; run this job again when it is"; exit 1; }
+            sleep 60
+          done
           ls -la superpaperflip-macos-*
           cut -d' ' -f1-3 superpaperflip-macos-*.code > ours.txt
           gh release view "$VERSION" --json body -q .body > body.txt

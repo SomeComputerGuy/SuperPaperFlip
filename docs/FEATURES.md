@@ -11,8 +11,8 @@
 | Android TV | Now |
 | Linux, on x86-64 and ARM | Now |
 | Android phones and handhelds | Now, tried on the AYN Thor |
-| Windows, on x86-64 and ARM | Now, not tried yet |
-| Mac, on Apple silicon and Intel | Now, not tried yet |
+| Windows, on x86-64 and ARM | Now, only the start of the program is tested |
+| Mac, on Apple silicon and Intel | Now, only the start of the program is tested |
 
 ## Game versions
 

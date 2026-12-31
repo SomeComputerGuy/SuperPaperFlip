@@ -65,6 +65,7 @@ struct Shown {
     std::unique_ptr<art::Scene> scene;
     std::vector<art::Sprite> sprites;  // of the last drawScene()
     std::vector<art::Corner> corners;
+    std::vector<int> left;  // the pictures of a scene that another one has replaced
 };
 struct {
     std::shared_ptr<disc::Partition> disc;
@@ -212,6 +213,19 @@ static void look_at_disc() {
     g_page.studio = g_page.second = g_page.coming = nullptr;
     g_page.disc = std::move(disc);
 }
+// Closes the scene of `at`. Returns the pictures that only it and its studio had.
+static std::vector<int> leave(int at, const std::shared_ptr<art::Studio>& its, const std::shared_ptr<art::Studio>& other) {
+    std::vector<int> gone = std::move(g_page.at[at].left);
+    if (auto& scene = g_page.at[at].scene) {
+        scene->leave();
+        const std::vector<int> more = scene->gone();
+        gone.insert(gone.end(), more.begin(), more.end());
+    }
+    g_page.at[at] = {};
+    if (const auto b = its && its != other ? its->backdrop() : nullptr)
+        for (const art::Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross, &b->hearts}) gone.push_back(p->id);
+    return gone;
+}
 // Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.
 JNI_FN(jint, scene)(JNIEnv*, jclass) {
     look_at_disc();
@@ -219,7 +233,7 @@ JNI_FN(jint, scene)(JNIEnv*, jclass) {
         g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages, larger());
         g_page.number++;
     }
-    if (g_page.coming && g_page.coming->backdrop()) {
+    if (!g_started && g_page.coming && g_page.coming->backdrop()) {
         for (Shown* s : {&g_page.at[0], &g_page.at[1], &g_page.bar, &g_page.front}) *s = {};
         if (g_page.second) g_page.second = g_page.coming;
         g_page.studio = std::move(g_page.coming);
@@ -236,6 +250,10 @@ JNI_FN(void, picturesDone)(JNIEnv*, jclass) {
 JNI_FN(jboolean, secondScene)(JNIEnv* env, jclass self) {
     if (!g_started) Java_io_github_somecomputerguy_superpaperflip_Native_scene(env, self);
     else look_at_disc();
+    if (g_started && g_page.second && g_page.coming && g_page.coming->backdrop()) {
+        const auto before = std::exchange(g_page.second, std::move(g_page.coming));
+        g_page.at[1].left = leave(1, before, g_page.studio);
+    }
     if (g_page.disc && !g_page.second) g_page.second = g_started ? std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, larger()) : g_page.studio;
     return g_page.second && g_page.second->backdrop();
 }
@@ -308,19 +326,17 @@ JNI_FN(jintArray, scenePicture)(JNIEnv* env, jclass, jint at, jint sprite) { ret
 // the game's red X; its width is 0 if there is none
 JNI_FN(jintArray, sceneCross)(JNIEnv* env, jclass) { return points(env, g_page.studio->backdrop()->cross); }
 // the pictures that are not needed any more
-JNI_FN(jintArray, sceneGone)(JNIEnv* env, jclass, jint at) { return numbers(env, page_scene(at).gone()); }
+JNI_FN(jintArray, sceneGone)(JNIEnv* env, jclass, jint at) {
+    std::vector<int> gone = page_scene(at).gone();
+    for (const int id : std::exchange(g_page.at[at].left, {})) gone.push_back(id);
+    return numbers(env, gone);
+}
 // Nobody sees it any more. Returns the pictures that only it had, or null: nobody else shows the game either, all of them go.
 JNI_FN(jintArray, closeScene)(JNIEnv* env, jclass, jint at) {
-    std::vector<int> gone;
-    if (auto& scene = g_page.at[at].scene) {
-        scene->leave();
-        gone = scene->gone();
-    }
-    g_page.at[at] = {};
     const std::shared_ptr<art::Studio> its = std::move(at == 1 ? g_page.second : g_page.studio), other = at == 1 ? g_page.studio : g_page.second;
+    const std::vector<int> gone = leave(at, its, other);
+    if (!g_page.studio && !g_page.second) g_page.coming = nullptr;  // nobody waits for it: it would go on drawing beside the game
     if (!g_page.at[1 - at].scene) return nullptr;
-    if (const auto b = its && its != other ? its->backdrop() : nullptr)
-        for (const art::Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross, &b->hearts}) gone.push_back(p->id);
     return numbers(env, gone);
 }
 

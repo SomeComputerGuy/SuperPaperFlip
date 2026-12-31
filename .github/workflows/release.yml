@@ -138,7 +138,9 @@ jobs:
 
           Linux (x86_64, Ubuntu 22.04 or newer and others of that age): $APPIMAGE. Make it executable and start it. $TAR holds the same program as a folder. For Linux on a 64-bit ARM processor: $ARM or $ARMTAR.
 
-          Windows 10 or 11 (64 bit): $ZIP. Unpack the folder and start SuperPaperFlip.exe. $ARMZIP is only for Windows 11 PCs with an ARM processor (Snapdragon)."
+          Windows 10 or 11 (64 bit): $ZIP. Unpack the folder and start SuperPaperFlip.exe. $ARMZIP is only for Windows 11 PCs with an ARM processor (Snapdragon).
+
+          Mac: the two files with \"macos\" in their name, arm64 for Apple silicon and x86_64 for Intel. They are added a few hours after the others."
           [ "$(cat superpaperflip-*.code | wc -l)" -eq 6 ] || { echo "a code mark is missing"; exit 1; }
           PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac
           gh release view "$TAG" > /dev/null || gh release create "$TAG" --draft --verify-tag --title "SuperPaperFlip $TAG" $PRE --notes "$NOTES"

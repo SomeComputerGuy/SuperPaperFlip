@@ -27,6 +27,9 @@ enum class Kind {
     Curve,         // a closed smooth curve by the points that pull it
 };
 
+// As painted.cpp reads it, whatever language the system has.
+std::string number(double v, int decimals = 3);
+
 struct Form {
     Kind kind;
     std::vector<double> p;
