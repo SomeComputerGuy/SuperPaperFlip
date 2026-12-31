@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">Испытания</string>
     <string name="opt_hard">Игра сложнее</string>
     <string name="opt_hard_hint">Вы теряете вдвое больше здоровья, а побеждённые враги дают вдвое меньше очков.</string>
+    <string name="opt_other_enemies">Другие враги</string>
+    <string name="opt_other_enemies_hint">На уровнях глав 1–8 в каждой комнате появляются другие враги, новые при каждом входе. Боссы остаются прежними.</string>
     <string name="opt_cheat_heal">Полное лечение</string>
     <string name="opt_cheat_heal_hint">Всё, что лечит, восполняет здоровье целиком.</string>
     <string name="opt_free_walk">Свободная ходьба в 3D</string>

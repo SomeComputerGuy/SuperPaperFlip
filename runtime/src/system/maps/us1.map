@@ -105,3 +105,4 @@ player data 804CECD8
 itemNoEffect func 800269A0
 marioUpdateKeyData func 80150170
 cameras data 804C9E00
+npcEntryFromSetupEnemy func 801BE77C

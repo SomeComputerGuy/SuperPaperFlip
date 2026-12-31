@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">Sfide</string>
     <string name="opt_hard">Gioco più difficile</string>
     <string name="opt_hard_hint">Perdi il doppio dei PV e i nemici sconfitti danno metà dei punti.</string>
+    <string name="opt_other_enemies">Altri nemici</string>
+    <string name="opt_other_enemies_hint">Nei livelli dei capitoli da 1 a 8 ogni stanza ha altri nemici, diversi a ogni visita. I boss restano gli stessi.</string>
     <string name="opt_cheat_heal">Cura completa</string>
     <string name="opt_cheat_heal_hint">Tutto ciò che cura ripristina tutti i tuoi PV.</string>
     <string name="opt_free_walk">Camminare liberamente in 3D</string>

@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">Herausforderungen</string>
     <string name="opt_hard">Schwereres Spiel</string>
     <string name="opt_hard_hint">Du verlierst doppelt so viele KP, und besiegte Gegner geben halb so viele Punkte.</string>
+    <string name="opt_other_enemies">Andere Gegner</string>
+    <string name="opt_other_enemies_hint">In den Levels der Kapitel 1 bis 8 stehen in jedem Raum andere Gegner, bei jedem Besuch neu. Die Bosse bleiben.</string>
     <string name="opt_cheat_heal">Volle Heilung</string>
     <string name="opt_cheat_heal_hint">Alles, was heilt, füllt alle deine KP auf.</string>
     <string name="opt_free_walk">In 3D frei laufen</string>

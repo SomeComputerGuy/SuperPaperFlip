@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">Défis</string>
     <string name="opt_hard">Jeu plus difficile</string>
     <string name="opt_hard_hint">Vous perdez deux fois plus de PC, et les ennemis vaincus donnent moitié moins de points.</string>
+    <string name="opt_other_enemies">Autres ennemis</string>
+    <string name="opt_other_enemies_hint">Dans les niveaux des chapitres 1 à 8, chaque salle a d\'autres ennemis, différents à chaque visite. Les boss ne changent pas.</string>
     <string name="opt_cheat_heal">Guérison complète</string>
     <string name="opt_cheat_heal_hint">Tout ce qui soigne remplit tous vos PC.</string>
     <string name="opt_free_walk">Marcher librement en 3D</string>

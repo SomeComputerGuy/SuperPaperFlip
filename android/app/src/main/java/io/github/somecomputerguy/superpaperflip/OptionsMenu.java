@@ -881,6 +881,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
         group(R.string.opt_group_challenge);
         toggle(R.string.opt_hard, R.string.opt_hard_hint, "hard", false);
+        toggle(R.string.opt_other_enemies, R.string.opt_other_enemies_hint, "other_enemies", false);
         group(R.string.opt_group_cheats);
         note(a.getString(R.string.cheats_backup));
         boolean cheats = a.prefs.getBoolean("cheats", false);

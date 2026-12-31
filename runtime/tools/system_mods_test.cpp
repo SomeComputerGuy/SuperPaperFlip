@@ -91,6 +91,20 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 
     mods::set_option("cheat_stylish", 1), mods::set_option("cheat_pit_key", 1);
     check(r("marioStylish", 0x164, 3, -1u) == 8 && r("marioStylish", 0x164, 3, 2) == 2, "a stylish move at every jump on an enemy");
+    mods::set_option("other_enemies", 1);
+    const auto comes = [&](const char* room, uint32_t number) { strcpy((char*)ppc_ptr(kRoom), room); return r("npcEntryFromSetupEnemy", 0, 5, number); };
+    const uint32_t first = comes("he1_01", 2), again = comes("he1_01", 2);
+    bool fits = first == again, differs = false;
+    for (uint32_t number = 0; number < 433; number++) {
+        const uint32_t early = comes("he1_02", number), late = comes("ls1_01", number);
+        fits &= early != 302 && early != 11 && (early == number) == (late == number);
+        differs |= early != late;
+    }
+    check(fits && differs && first != 2, "each kind of enemy becomes another one, the same in the whole room, strong ones only in late chapters");
+    check(comes("he1_01", 132) == 132 && comes("mac_02", 2) == 2 && comes("dan_01", 2) == 2 && comes("he4_11", 2) == 2, "bosses, the towns, the Pit and the bosses' rooms stay");
+    mods::set_option("other_enemies", 0);
+    check(comes("he1_01", 2) == 2, "and all is as it was when it is off");
+
     const uint32_t kList = kNpcs + 0x200;
     st32(kNpcs, kNpcs + 0x10), st32(kNpcs + 0x14, 4), st32(kNpcs + 0x18, kList);
     for (uint32_t i = 0; i < 4; i++) st32(kList + 0x748 * i + 8, i == 1 ? 0x40001 : 1), st32(kList + 0x748 * i + 0x4F0, i != 2);

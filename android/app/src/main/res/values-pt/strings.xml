@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">Desafios</string>
     <string name="opt_hard">Jogo mais difícil</string>
     <string name="opt_hard_hint">Perdes o dobro dos PV, e os inimigos derrotados dão metade dos pontos.</string>
+    <string name="opt_other_enemies">Outros inimigos</string>
+    <string name="opt_other_enemies_hint">Nos níveis dos capítulos 1 a 8, cada sala tem outros inimigos, diferentes em cada visita. Os bosses não mudam.</string>
     <string name="opt_cheat_heal">Cura completa</string>
     <string name="opt_cheat_heal_hint">Tudo o que cura enche todos os teus PV.</string>
     <string name="opt_free_walk">Andar livremente em 3D</string>

@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">Uitdagingen</string>
     <string name="opt_hard">Moeilijker spel</string>
     <string name="opt_hard_hint">Je verliest twee keer zoveel HP, en verslagen vijanden geven half zoveel punten.</string>
+    <string name="opt_other_enemies">Andere vijanden</string>
+    <string name="opt_other_enemies_hint">In de levels van hoofdstuk 1 tot en met 8 staan in elke kamer andere vijanden, bij elk bezoek anders. Bazen blijven hetzelfde.</string>
     <string name="opt_cheat_heal">Volledige genezing</string>
     <string name="opt_cheat_heal_hint">Alles wat geneest, vult al je HP aan.</string>
     <string name="opt_free_walk">Vrij lopen in 3D</string>

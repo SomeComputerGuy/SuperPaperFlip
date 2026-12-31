@@ -3,19 +3,22 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstring>
+#include <span>
 #include <string_view>
 #include <utility>
 
 #include "../guest_map.h"
+#include "clock.h"
 
 namespace mods {
 
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0};
 std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -23,7 +26,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}};
 
 uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
@@ -230,6 +233,41 @@ void darkness(Cpu* c) {  // of four rooms in 7-2: with this bit of the game's st
 void shaken(Cpu* c) {
     if (cheat(stylish) && c->r[3] > 9) c->r[3] = 8;
 }
+// Other enemies: a room of chapters 1 to 8 brings in one of its enemies, of the kind r5. Each kind there becomes another one that
+// walks or flies like it, chosen anew when the player enters the room, and not much stronger than the chapter allows (highest HP).
+// Which kinds and rooms can be changed without harm comes from Skawo's Super Paper Mario Level Editor/Randomizer (MIT licence).
+struct Kind { uint16_t number; uint8_t hp; };
+constexpr Kind kWalkers[] = {{2, 1}, {3, 1}, {8, 1}, {9, 1}, {11, 15}, {19, 20}, {20, 5}, {24, 4}, {36, 10}, {38, 15}, {39, 10}, {40, 10}, {53, 1}, {56, 1},
+                             {59, 4}, {75, 6}, {77, 2}, {78, 5}, {96, 3}, {126, 6}, {127, 12}, {144, 4}, {148, 4}, {194, 10}, {195, 10}, {217, 10},
+                             {221, 10}, {222, 10}, {235, 2}, {237, 1}, {239, 12}, {243, 12}, {245, 12}, {250, 2}, {251, 10}, {289, 8}, {291, 12},
+                             {302, 30}, {409, 5}, {411, 5}, {413, 5}};
+constexpr Kind kFliers[] = {{4, 1}, {14, 1}, {15, 1}, {21, 5}, {57, 1}, {58, 1}, {111, 13}, {154, 5}, {159, 15}, {238, 1}, {278, 10}};
+constexpr struct { const char* rooms; uint8_t hp; } kChapters[] = {{"he", 2}, {"mi", 5}, {"ta", 5}, {"sp", 6}, {"gn", 10}, {"wa", 10}, {"an", 12}, {"ls", 30}};
+constexpr const char* kNoOthers[] = {"he4_11", "gn4_13", "gn4_16", "ls2_10", "ls2_11", "ls2_12", "ls4_11", "mi1_02", "mi1_03", "mi1_05", "mi1_07", "mi2_03",
+                                     "mi2_09", "mi2_10", "mi2_11", "mi4_14", "sp4_13", "sp4_17", "ta1_02", "ta2_05", "ta4_13"};  // bosses and tasks
+
+uint32_t other_kind(std::span<const Kind> kinds, uint32_t number, uint32_t hp, uint32_t chance) {
+    const auto old = std::find_if(kinds.begin(), kinds.end(), [&](const Kind& k) { return k.number == number; });
+    if (old == kinds.end()) return number;
+    uint32_t fitting[std::size(kWalkers)], count = 0;
+    for (const Kind& k : kinds) if (&k != &*old && k.hp <= std::max<uint32_t>(hp, old->hp)) fitting[count++] = k.number;
+    return fitting[chance % count];
+}
+void enemy_comes(Cpu* c) {
+    static char room[32];
+    static uint32_t visit = 0;
+    const char* now = (const char*)ppc_ptr(g_room);
+    if (!on(other_enemies)) return void(room[0] = 0);
+    if (strncmp(room, now, sizeof room - 1)) strncpy(room, now, sizeof room - 1), visit = (uint32_t)console::now(c);
+    for (const char* none : kNoOthers) if (!strcmp(now, none)) return;
+    for (const auto& chapter : kChapters) {
+        if (strncmp(now, chapter.rooms, 2) || !isdigit((unsigned char)now[2])) continue;
+        const uint32_t number = c->r[5], chance = (visit ^ number * 0x9E3779B1u) * 0x85EBCA6Bu >> 12;
+        c->r[5] = other_kind(kFliers, other_kind(kWalkers, number, chapter.hp, chance), chapter.hp, chance);
+        return;
+    }
+}
+
 // The enemy r3 is defeated and leaves item r4. In the Pit, one of a floor's enemies has the key: it hands it on to another
 // one, as evt_dan_decide_key_enemy counts them, until it is the last.
 void left_item(Cpu* c) {
@@ -324,7 +362,7 @@ const std::vector<Place> kPlaces = {
     {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
     {"an2_dark", 0xFC, 0x54000739, kAll, darkness},
     {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}, {"itemNoEffect", 0, 0x94210000, kUpper, no_effect},
-    {"marioUpdateKeyData", 0x380, 0x889A0316, kAll, direction}};
+    {"marioUpdateKeyData", 0x380, 0x889A0316, kAll, direction}, {"npcEntryFromSetupEnemy", 0, 0x94210000, kUpper, enemy_comes}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();

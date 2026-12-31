@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">チャレンジ</string>
     <string name="opt_hard">むずかしいゲーム</string>
     <string name="opt_hard_hint">受けるダメージが2倍になり、敵を倒したときのスコアが半分になります。</string>
+    <string name="opt_other_enemies">敵が入れ替わる</string>
+    <string name="opt_other_enemies_hint">ステージ1～8の各部屋に別の敵が現れ、入るたびに変わります。ボスは変わりません。</string>
     <string name="opt_cheat_heal">全回復</string>
     <string name="opt_cheat_heal_hint">回復するものはすべて、HPを満タンにします。</string>
     <string name="opt_free_walk">3Dで自由に歩く</string>

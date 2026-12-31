@@ -200,6 +200,8 @@
     <string name="opt_group_challenge">Challenges</string>
     <string name="opt_hard">Harder game</string>
     <string name="opt_hard_hint">You lose twice the HP, and defeated enemies give half the points.</string>
+    <string name="opt_other_enemies">Other enemies</string>
+    <string name="opt_other_enemies_hint">In the levels of chapters 1 to 8, other enemies stand in each room, different at every visit. Bosses stay the same.</string>
     <string name="opt_cheat_heal">Full healing</string>
     <string name="opt_cheat_heal_hint">Everything that heals fills all your HP.</string>
     <string name="opt_free_walk">Walk freely in 3D</string>

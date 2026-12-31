@@ -197,6 +197,8 @@
     <string name="opt_group_challenge">Desafíos</string>
     <string name="opt_hard">Juego más difícil</string>
     <string name="opt_hard_hint">Pierdes el doble de PC y los enemigos derrotados dan la mitad de puntos.</string>
+    <string name="opt_other_enemies">Otros enemigos</string>
+    <string name="opt_other_enemies_hint">En los niveles de los capítulos 1 a 8 hay otros enemigos en cada sala, distintos en cada visita. Los jefes no cambian.</string>
     <string name="opt_cheat_heal">Curación completa</string>
     <string name="opt_cheat_heal_hint">Todo lo que cura rellena todos tus PC.</string>
     <string name="opt_free_walk">Andar libremente en 3D</string>

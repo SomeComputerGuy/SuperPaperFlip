@@ -305,6 +305,7 @@ This is the current button layout. It may still change.
 **Challenges** (**Mods**)
 
 - **Harder game:** you lose twice the HP, and defeated enemies give half the points
+- **Other enemies:** in the levels, every room has other enemies than usual, different at each visit; bosses stay
 
 **Cheats** (**Mods > Enable cheats**, off from the start)
 
@@ -392,6 +393,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - Projects that bring it to more systems: [New-Super-Paper-Bros-Android-Port](https://github.com/kasugaAyumu67/New-Super-Paper-Bros-Android-Port) by kasugaAyumu67 for Android and [spm-nx](https://github.com/Eladerino/spm-nx) (GPL-3.0) by Eladerino for the Switch.
 - [OpenSPM](https://github.com/Mooshi3/openspm) (MIT) by Mooshi3: another recompilation, with very good notes on the game's files.
 - [spm-decomp](https://github.com/SeekyCt/spm-decomp) (CC0), [spm-headers](https://github.com/SeekyCt/spm-headers) and [spm-docs](https://github.com/SeekyCt/spm-docs) by SeekyCt, and [spm-us0](https://github.com/floow5060/spm-us0) (CC0) by floow5060: the names and the meaning of the game's functions.
+- [Super Paper Mario Level Editor/Randomizer](https://github.com/skawo/Super-Paper-Mario-Level-Editor-Randomizer) (MIT) by skawo: which enemies and rooms can be changed without harm, for "Other enemies".
 - [Super-Paper-Mario-Patch](https://github.com/Wii-Patches/Super-Paper-Mario-Patch) (MIT) by Wii-Patches: Classic and GameCube controllers in the original game, a model for our buttons.
 
 **Libraries:**
