@@ -560,6 +560,10 @@
     <string name="state_not_written">%1$s：保存できませんでした。空き容量を確認してください。</string>
     <string name="game_not_saved">セーブできませんでした。空き容量を確認して、もう一度セーブしてください。</string>
     <string name="state_not_loaded">%1$s：読み込めませんでした</string>
+    <string name="state_not_kept">読み込みませんでした。先に今の場面を保存できなかったためです（%1$s）。このまま読み込むと、今の場面には戻れません。</string>
+    <string name="why_no_memory">メモリ不足</string>
+    <string name="why_busy">ゲームの処理中</string>
+    <string name="why_not_written">空き容量がないか、書き込めません</string>
     <string name="start_last_loading">前回の続きを読み込み中…</string>
     <string name="start_last_unusable">前回の続きを読み込めません。いつもどおり始めます。</string>
     <string name="quit_saving">前回の続きを保存中…</string>

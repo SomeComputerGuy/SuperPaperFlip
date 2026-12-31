@@ -560,6 +560,10 @@
     <string name="state_not_written">%1$s : non enregistré. Reste-t-il assez d\'espace libre ?</string>
     <string name="game_not_saved">Votre partie n\'a pas été sauvegardée. Vérifiez l\'espace libre, puis réessayez.</string>
     <string name="state_not_loaded">%1$s : chargement impossible</string>
+    <string name="state_not_kept">Pas chargé : le moment où vous êtes n\'a pas pu être enregistré avant (%1$s). Si vous chargez quand même, vous ne pourrez plus y revenir.</string>
+    <string name="why_no_memory">mémoire libre insuffisante</string>
+    <string name="why_busy">le jeu était occupé</string>
+    <string name="why_not_written">le stockage est plein ou protégé en écriture</string>
     <string name="start_last_loading">Chargement de la dernière session...</string>
     <string name="start_last_unusable">Impossible de charger votre dernière session. Le jeu démarre comme d\'habitude.</string>
     <string name="quit_saving">Enregistrement de la dernière session...</string>

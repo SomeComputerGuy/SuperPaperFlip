@@ -560,6 +560,10 @@
     <string name="state_not_written">%1$s: не сохранено. Достаточно ли свободного места?</string>
     <string name="game_not_saved">Игра не сохранена. Проверьте свободное место и сохранитесь ещё раз.</string>
     <string name="state_not_loaded">%1$s: не удалось загрузить</string>
+    <string name="state_not_kept">Не загружено: сначала не удалось сохранить текущий момент (%1$s). Если всё равно загрузить, вернуться к нему будет нельзя.</string>
+    <string name="why_no_memory">мало свободной памяти</string>
+    <string name="why_busy">игра была занята</string>
+    <string name="why_not_written">место закончилось или запись запрещена</string>
     <string name="start_last_loading">Загрузка последнего сеанса...</string>
     <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
     <string name="quit_saving">Сохранение последнего сеанса...</string>

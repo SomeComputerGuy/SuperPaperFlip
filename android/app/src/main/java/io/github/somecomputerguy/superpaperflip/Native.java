@@ -120,7 +120,7 @@ final class Native {
 
     // save states: slots 1 to 5 are the player's, 6 and 7 the automatic ones, 8 the last session, 9 the shortcut's, 10 the moment before that was loaded (runtime/src/states.h)
     static native void saveState(int slot);
-    static native void loadState(int slot);  // the player's shortcut: the moment before is saved, too
+    static native void loadState(int slot, boolean keep);  // keep: with the player's shortcut the moment before is saved, too
     static native boolean removeState(int slot);
     static native String[] stateInfo(int slot);  // "1": used, "1": can be loaded, seconds since 1970, place, picture
     static native String[] bestOptions();

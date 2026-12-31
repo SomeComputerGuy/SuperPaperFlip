@@ -533,7 +533,7 @@ JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
 }
 // save states: states.h
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { states::save(slot); }
-JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { states::load(slot); }
+JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot, jboolean keep) { states::load(slot, keep); }
 JNI_FN(jboolean, removeState)(JNIEnv*, jclass, jint slot) { return states::remove(slot); }
 JNI_FN(jobjectArray, stateInfo)(JNIEnv* env, jclass, jint slot) {
     const states::Slot s = states::slot(slot);
