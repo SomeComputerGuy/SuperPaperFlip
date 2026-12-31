@@ -116,7 +116,7 @@ public:
     void build_known(const std::function<void(float)>& progress = {});
 
     // The options of a state whose colours can be worked out as fractions from 0 to 1, without rounding in between (is_short_way()
-    // in gx_state.glsl), which takes a third of the instructions; else 0. A colour then differs by 1 of 255 at most, sometimes 2.
+    // in gx_state.glsl), which takes about half of the instructions; else 0. A colour then differs by up to 2 of 255, in a few pixels by 3.
     static uint32_t short_options(const Key& key);
     static Key key_of(const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits);
     // The shaders of the known states, finished, for the app to bring along (tools/shaders/known.sh). Needs no graphics chip.
