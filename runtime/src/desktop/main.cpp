@@ -120,11 +120,19 @@ int display_gone(void*) {
     end_process(1);
 }
 
+// Xlib's own handler calls exit(), which never returns while the game's threads run.
+int display_error(void*, void*) {
+    LOG("[exit] the X server refused a request");
+    end_process(1);
+}
+
 void watch_display() {
     signal(SIGPIPE, SIG_IGN);
     void* x11 = dlopen("libX11.so.6", RTLD_LAZY | RTLD_NOLOAD);
     using Handler = int (*)(void*);
     if (const auto set = x11 ? (Handler (*)(Handler))dlsym(x11, "XSetIOErrorHandler") : nullptr) set(display_gone);
+    using ErrorHandler = int (*)(void*, void*);
+    if (const auto set = x11 ? (ErrorHandler (*)(ErrorHandler))dlsym(x11, "XSetErrorHandler") : nullptr) set(display_error);
 }
 #endif
 
