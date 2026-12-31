@@ -1,6 +1,7 @@
 #include "forms.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
@@ -158,13 +159,10 @@ Extent extent(const Form& f) {
     return e;
 }
 
+// Does not depend on the system's language.
 std::string number(double v, int decimals = 3) {
-    char s[64];
-    std::snprintf(s, sizeof s, "%.*f", decimals, v);
-    std::string out = s;
-    // a library of the desktop may have set a language that writes numbers with another point (buttons.cpp)
-    const size_t point = out.find_first_not_of("-0123456789");
-    out.replace(point, out.size() - size_t(decimals) - point, ".");
+    char s[340];  // the largest there is
+    std::string out(s, std::to_chars(s, std::end(s), v, std::chars_format::fixed, decimals).ptr);
     out.erase(out.find_last_not_of('0') + 1);
     if (out.back() == '.') out.pop_back();
     return out == "-0" ? "0" : out;
