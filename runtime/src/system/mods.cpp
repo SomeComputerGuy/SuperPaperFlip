@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cctype>
 #include <cmath>
 #include <cstring>
@@ -28,6 +29,7 @@ namespace {
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
 std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0}, sound_texts{0}, scene_end{0};
 std::atomic<uint32_t> gifts{0}, wish{0};
+std::atomic<float> wide{1}, tall{1};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"skip_fade", &skip_fade}, {"intro_skip", &intro_skip}, {"instant_text", &instant_text}, {"one_is_no", &one_is_no},
@@ -325,6 +327,14 @@ void before_camera(Cpu* c) {
     hardware::pipe().write(commands.data(), commands.size());
 }
 
+// Is one of eight corners of a part of the room in the picture, which reaches from -1 to 1? If not, it is not drawn.
+void corners_seen(Cpu* c) {
+    const float x = wide.load(std::memory_order_relaxed), y = tall.load(std::memory_order_relaxed);
+    if (x == 1 && y == 1) return;
+    for (uint32_t at = c->r[1] + 0xF8, end = at + 8 * 12; at < end; at += 12)
+        st32(at, std::bit_cast<uint32_t>(std::bit_cast<float>(ld32(at)) / x)), st32(at + 4, std::bit_cast<uint32_t>(std::bit_cast<float>(ld32(at + 4)) / y));
+}
+
 // The enemy r3 is defeated and leaves item r4. In the Pit, one of a floor's enemies has the key: it hands it on to another
 // one, as evt_dan_decide_key_enemy counts them, until it is the last.
 void left_item(Cpu* c) {
@@ -432,7 +442,8 @@ const std::vector<Place> kPlaces = {
     {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
     {"an2_dark", 0xFC, 0x54000739, kAll, darkness},
     {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}, {"itemNoEffect", 0, 0x94210000, kUpper, no_effect},
-    {"marioUpdateKeyData", 0x380, 0x889A0316, kAll, direction}, {"npcEntryFromSetupEnemy", 0, 0x94210000, kUpper, enemy_comes}, {"dispDraw", 0, 0x94210000, kUpper, before_camera}};
+    {"marioUpdateKeyData", 0x380, 0x889A0316, kAll, direction}, {"npcEntryFromSetupEnemy", 0, 0x94210000, kUpper, enemy_comes}, {"dispDraw", 0, 0x94210000, kUpper, before_camera},
+    {"mapDisp", 0x40C, 0x388100F8, kAll, corners_seen}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();
@@ -466,6 +477,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
     return true;
 }
 
+void set_seen(float x, float y) { wide = x, tall = y; }
 bool switching() { return g_next; }
 void state_loaded() { forget_gifts(), wish = 0; }
 

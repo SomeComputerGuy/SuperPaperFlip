@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "gx/wide.h"
 #include "gx/empty_cells.h"
 #include "gx/frame.h"
 #include "gx_pipelines.h"
@@ -22,6 +23,7 @@ public:
         float scale_x = 1, scale_y = 1;  // our pixels for one of the game's; may change from frame to frame
         bool join_layers = true;         // draws layers with the same place as one, see gx/same_layers.h; for tests
         bool skip_empty = true;          // draws large layers only where they show something; for tests
+        gx::Wide wide;                   // more than the game's screen is seen; the scales count its pixels, however close together they are
         bool copy_filter = false;        // a copy mixes each row with its neighbours, as on the console
         bool redrawn = true;             // the redrawn pictures and shapes, where there are any; letters are always sharp
         bool six_bits = false;           // for tests: colours of 6 bits with dithering, where nothing is blended
@@ -139,7 +141,7 @@ private:
     Rect scissor(const gx::View& view) const;
     bool can_be_seen(const gx::View& view) const;
     bool has_six_bits(const gx::Pipeline& p) const;  // each colour of the picture
-    VkRect2D scaled(const Rect& r) const;
+    VkRect2D scaled(const Rect& r, bool whole = false) const;  // whole: an edge of the screen is one only if the other one is, too
     VkExtent2D memory_size() const;  // of color_ and depth_
     void make_color();
     VkSampler sampler(uint32_t mode, uint32_t larger = 0);

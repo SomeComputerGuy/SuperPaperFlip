@@ -1798,7 +1798,9 @@ uint64_t show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::ato
 
 // how the picture fills its rect (the app's setting): 0 keeps its aspect ratio with bars,
 // 1 stretches it over the rect, 2 fills the rect keeping the aspect ratio (the overflow is cut)
+// 3 shows more of the game (seen()): what is left of the rect has bars
 std::atomic<int> g_tv_aspect{0};
+int fit_mode() { return g_tv_aspect % 3; }
 // rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
 void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 0) {
     float W = (float)ext.width, H = (float)ext.height;
@@ -1819,14 +1821,14 @@ VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window) {
     const VkExtent2D game = R.tv.part.extent;
     if (!raspberry_pi4() || looks::enlarges() || looks::television() > 0 || !native_window::window_system_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
     float at[4];
-    fit({}, kPictureShape, at, window, g_tv_aspect);
+    fit({}, R.tv.shape, at, window, fit_mode());
     const auto with_bars = [](uint32_t size, float share) { return uint32_t(int(size) + 2 * int(std::lround(size * (1 / share - 1) / 2))); };
     const VkExtent2D size{with_bars(game.width, at[2]), with_bars(game.height, at[3])};
     return size.width <= window.width && size.height <= window.height ? size : window;
 }
 // of the game's picture, in the pixels of the window's
 float picture_shape(const Swapchain& sc) {
-    return kPictureShape * sc.extent.width / sc.window_size.width * sc.window_size.height / sc.extent.height;
+    return R.tv.shape * sc.extent.width / sc.window_size.width * sc.window_size.height / sc.extent.height;
 }
 
 float own_shape(const Screen& scr) { return (float)scr.part.extent.width / scr.part.extent.height; }
@@ -2015,7 +2017,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
     if (page) page->prepare();
-    const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
+    const int tvMode = fit_mode();
     Screen& game = page ? R.tv : enlarged(R.tv, picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode, 0);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
@@ -2800,17 +2802,17 @@ bool present_frame_fg() {
         drcRect = g_drc_rect;
         drcVisible = g_drc_visible;
     }
-    const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
+    const int tvMode = fit_mode();
     const bool secondDrawn = drcVisible && R.drc.img.image;
     const TrimRect secondPx = secondDrawn ? quad_pixels(own_shape(R.drc), drcRect, {w, h}, 0, false) : TrimRect{};
-    const bool tvDrawn = tvRect.w >= 0 && R.tv.img.image && !(secondDrawn && trim_covers({secondPx}, quad_pixels(kPictureShape, tvRect, {w, h}, tvMode, true)));
+    const bool tvDrawn = tvRect.w >= 0 && R.tv.img.image && !(secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv.shape, tvRect, {w, h}, tvMode, true)));
     std::vector<TrimRect> drawnPx;
-    if (tvDrawn) drawnPx.push_back(quad_pixels(kPictureShape, tvRect, {w, h}, tvMode, false));
+    if (tvDrawn) drawnPx.push_back(quad_pixels(R.tv.shape, tvRect, {w, h}, tvMode, false));
     if (secondDrawn) drawnPx.push_back(secondPx);
     const bool covered = g_comp.pipeline && trim_covers(drawnPx, {0, 0, (int)w, (int)h});
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
-    Screen& game = enlarged(R.tv, kPictureShape, tvRect, {w, h}, tvMode, 1);
+    Screen& game = enlarged(R.tv, R.tv.shape, tvRect, {w, h}, tvMode, 1);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
@@ -2830,7 +2832,7 @@ bool present_frame_fg() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (g_comp.pipeline) {
-        if (tvDrawn) draw_screen(cmd, g_comp.pipeline, game, kPictureShape, tvRect, {w, h}, tvMode, 0, true);
+        if (tvDrawn) draw_screen(cmd, g_comp.pipeline, game, R.tv.shape, tvRect, {w, h}, tvMode, 0, true);
         if (secondDrawn) draw_screen(cmd, g_comp.pipeline, R.drc, own_shape(R.drc), drcRect, {w, h});
     }
     vkCmdEndRenderPass(cmd);
@@ -2953,7 +2955,7 @@ void request_frame_generation(bool on, const char* dll, bool quality, float flow
     g_fg_req_pending = true;
 }
 
-void set_tv_aspect(int mode) { g_tv_aspect = std::clamp(mode, 0, 2); }
+void set_tv_aspect(int mode) { g_tv_aspect = std::clamp(mode, 0, 3); }
 int tv_aspect() { return g_tv_aspect.load(); }
 void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible) {
     {

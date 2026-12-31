@@ -19,6 +19,12 @@ final class MenuRules {
     static final int ORIENT_AUTO = 0, ORIENT_LANDSCAPE = 1, ORIENT_UPSIDE_DOWN = 2;
 
     static final int[] LINES = {0, 240, 360, 480, 720, 1080, 1440, 2160};  // the console's own are 480; 0: as many as the screen has
+    static final int[] ASPECTS = {0, 3, 1, 2};  // in the order of aspect_modes, as the renderer has them (vk_window.h)
+
+    static int at(int[] all, int value) {
+        for (int i = 0; i < all.length; i++) if (all[i] == value) return i;
+        return 0;
+    }
 
     static int firstFocus(boolean[] focusable, boolean[] destructive) { return focusFrom(focusable, destructive, 0); }
 

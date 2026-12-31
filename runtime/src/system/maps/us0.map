@@ -116,6 +116,7 @@ marioUpdateKeyData func 80150128
 cameras data 804C8580
 npcEntryFromSetupEnemy func 801BE720
 dispDraw func 8005B088
+mapDisp func 800863E8
 itemDataTable data 803B6978
 msgSearch func 800325F0
 __spsndSFXOn func 8023821C

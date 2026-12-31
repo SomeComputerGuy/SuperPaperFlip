@@ -11,6 +11,7 @@
 #include "gx/empty_cells.h"
 #include "gx/same_layers.h"
 #include "gx/vertices.h"
+#include "gx/wide.h"
 #include "gx_test.h"
 
 namespace {
@@ -225,9 +226,48 @@ void joined() {
     CHECK(all([](Pipeline& p) { p.indirect[0] = 1; }) == 1);
 }
 
+// gx/wide.h
+constexpr float kMore = 1.25f;
+void wide_view() {
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+    const auto placed = [&](const Layer& l, Wide wide = {kMore, 1}, bool copied = false) { return wide.of(l.f, l.f.draws[0], l.p, {}, copied); };
+    const auto number = [](uint32_t v) { float f; std::memcpy(&f, &v, 4); return f; };
+    // something in the scene moves closer to the middle, the other direction stays
+    const Placement thing = placed(Layer(100, 50, 60, 70, 0, 0, 1, 1, 64, 64, 1));
+    CHECK(near(thing.x(304), 304) && near(thing.x(0), 60.8f) && near(thing.x(608), 547.2f) && near(thing.y(17), 17) && !thing.texture);
+    const Placement tall = placed(Layer(100, 50, 60, 70, 0, 0, 1, 1, 64, 64, 1), {1, kMore});
+    CHECK(near(tall.y(240), 240) && near(tall.y(0), 48) && near(tall.x(17), 17));
+    // a background goes from edge to edge; if its picture repeats, twice as far from the middle is the same place in it as before
+    for (uint32_t wrap : {0u, 1u, 2u}) {
+        const Layer back(0, 0, 608, 480, 0.5f, 0, 2, 1, 64, 64, wrap);
+        const Placement at = placed(back);
+        CHECK(near(at.x(0), 0) && near(at.x(608), 608) && at.texture.has_value() == (wrap != 0));
+        if (!at.texture) continue;
+        const auto s = [&](const Row& r, float x) { return number(r[0]) * (0.5f + 2 * x / 608) + number(r[3]); };
+        for (float x : {0.0f, 100.0f, 304.0f, 608.0f}) CHECK(near(s((*at.texture)[0], (x - 304) / kMore + 304), 0.5f + 2 * x / 608));
+        CHECK(near(number((*at.texture)[1][1]), 1) && near(number((*at.texture)[1][3]), 0));
+    }
+    Layer dark(0, 0, 608, 480, 0, 0, 1, 1, 64, 64, 0);
+    dark.p.blend = 1 | 5 << 5 | 4 << 8;
+    CHECK(placed(dark).texture && !placed(dark, {kMore, 1}, true).texture);
+    // a fade over a half keeps its edge, and ends where the scene has moved to
+    Layer half(0, 0, 304, 480, 0, 0, 1, 1, 64, 64, 0);
+    CHECK(near(placed(half).x(0), 60.8f));  // a picture is not stretched
+    half.p.coords = 0, half.f.textures[0].used = 0;
+    CHECK(near(placed(half).x(0), 0) && near(placed(half).x(304), 304));
+    // a wall in the room is no background
+    Layer wall(-200, 0, 1000, 480, 0, 0, 1, 1, 64, 64, 1);
+    wall.p.depth = 0x17;
+    CHECK(near(placed(wall).x(0), 60.8f) && !placed(wall).texture);
+    // copies
+    const auto part = [&](float from, float to, bool both) { Wide::part(from, to, 608, kMore, both); return std::pair(from, to); };
+    CHECK(part(0, 608, true) == std::pair(0.0f, 608.0f) && near(part(0, 304, true).first, 60.8f) && part(0, 304, false).first == 0 && near(part(304, 456, false).second, 425.6f));
+}
+
 }  // namespace
 
 void test_layers() {
+    wide_view();
     joined();
     every_pixel();
     only_what_is_safe();

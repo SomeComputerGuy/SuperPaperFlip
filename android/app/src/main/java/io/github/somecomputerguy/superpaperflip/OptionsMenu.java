@@ -784,8 +784,8 @@ final class OptionsMenu extends Dialog {
         }
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
         if (a.aspectMatters())
-            choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), 0, i -> {
-                a.prefs.edit().putInt("tv_aspect", i).apply();
+            choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), MenuRules.at(MenuRules.ASPECTS, a.prefs.getInt("tv_aspect", 0)), 0, i -> {
+                a.prefs.edit().putInt("tv_aspect", MenuRules.ASPECTS[i]).apply();
                 a.applyAspect();
             });
         if (!MainActivity.isTv(a))

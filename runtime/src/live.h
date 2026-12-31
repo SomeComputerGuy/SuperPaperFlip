@@ -17,6 +17,7 @@ struct Options {
     std::function<void()> loaded;     // on the game's thread, when a state takes the place of what was played
     // for tests
     double width = 0, height = 0;                                     // of the pictures, without a window
+    gx::Wide wide;                                                    // then
     gfx::GxPipelines::Shaders shaders = gfx::GxPipelines::Shaders::Game;
     std::function<void()> delay;                                      // on the graphics thread, before each piece of the commands
     std::function<void(const uint8_t* data, size_t size)> commands;   // on the game's thread, before the graphics thread has them

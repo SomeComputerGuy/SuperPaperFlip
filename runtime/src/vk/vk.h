@@ -59,6 +59,7 @@ struct Image {
 struct Screen {
     Image img;  // the last finished picture (show)
     VkRect2D part{};  // what is shown of it
+    float shape = 16.0f / 9;  // width / height as it is to be seen
     std::atomic<bool> srgb{false};      // linear values: presentation applies the encoding
 };
 

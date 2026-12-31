@@ -72,6 +72,14 @@ gx::Memory memory() { return {ppc_ptr(guestmap::kTextBase), guestmap::kTextSize,
 
 // ---- graphics thread
 
+// How much more than the game's picture is seen in an area of this size. The game's rooms have an end: not without limits.
+gx::Wide seen(double width, double height) {
+    constexpr double kWidest = 2.4, kTallest = 4.0 / 3;
+    if (gfx::tv_aspect() != 3) return {};
+    const double more = std::clamp(width / height, kTallest, kWidest) / kShape;
+    return {(float)std::max(more, 1.0), (float)std::max(1 / more, 1.0)};
+}
+
 gfx::GxRenderer::Options size_of_picture() {
     double w = 0, h = 0;
     gfx::GxRenderer::Options o;
@@ -79,15 +87,17 @@ gfx::GxRenderer::Options size_of_picture() {
     o.redrawn = g_redrawn;
     const int lines = g_lines;
     if (g_options.width) {
+        o.wide = g_options.wide;
         o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight);
-    } else if (lines == kHeight) {
-        o.scale_x = o.scale_y = 1;  // the console's own pictures
     } else if (gfx::picture_area(w, h)) {
-        // unless the player chose another size, it fills the area without a second change of size
-        const double height = lines ? lines : std::min(w, h * kShape) / kShape, width = height * kShape;
+        o.wide = seen(w, h);
+        const double shape = kShape * o.wide.x / o.wide.y;
+        // unless the player chose another size, it fills the area without a second change of size; 480 lines are the console's own pictures
+        const double height = lines ? lines * o.wide.y : std::min(w, h * shape) / shape, width = lines == kHeight ? kWidth * o.wide.x : height * shape;
         o.scale_x = (float)(std::round(width) / kWidth), o.scale_y = (float)(std::round(height) / kHeight);
     }
-    o.copy_filter = o.scale_x == 1 && o.scale_y == 1;  // the console's slight blur; larger pictures stay sharp
+    o.copy_filter = lines == kHeight || (o.scale_x == 1 && o.scale_y == 1);  // the console's slight blur; larger pictures stay sharp
+    mods::set_seen(o.wide.x, o.wide.y);
     return o;
 }
 
@@ -283,7 +293,9 @@ void point(bool down, float x, float y) {
     if (!gfx::picture_area(w, h)) return;
     // the picture lies in the middle, as gfx::set_tv_aspect() says
     const int aspect = gfx::tv_aspect();
-    const double width = aspect == 1 ? w : aspect == 2 ? std::max(w, h * kShape) : std::min(w, h * kShape), height = aspect == 1 ? h : width / kShape;
+    const gx::Wide more = seen(w, h);
+    const double shape = kShape * more.x / more.y, all = aspect == 2 ? std::max(w, h * shape) : std::min(w, h * shape);
+    const double width = aspect == 1 ? w : all / more.x, height = aspect == 1 ? h : all / shape / more.y;
     g_controls.touch(true, (float)((2 * x - 1) * w / width), (float)((2 * y - 1) * h / height));
 }
 

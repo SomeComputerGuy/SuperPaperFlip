@@ -247,9 +247,10 @@ std::vector<Row> graphics() {
     }
     std::vector<Row> rows = {heading("opt_group_picture"), resolution};
     if (g_shape.second) {
+        static constexpr int kModes[] = {0, 3, 1, 2};  // as gfx::set_tv_aspect() has them
         const std::vector<std::string> modes = ui::text_list("aspect_modes");
-        rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = std::clamp(options::number("tv_aspect", 0), 0, (int)modes.size() - 1),
-                        .act = [](int i) { options::set("tv_aspect", i); }, .usual = 0});
+        rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = (int)(std::ranges::find(kModes, std::clamp(options::number("tv_aspect", 0), 0, 3)) - kModes),
+                        .act = [](int i) { options::set("tv_aspect", kModes[i]); }, .usual = 0});
     }
     rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
     rows.push_back(heading("opt_group_more"));

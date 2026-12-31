@@ -93,6 +93,7 @@ namespace {
           "                             field m; n 0: the game waits at its start and goes on from the newest state\n"
           "  --slot <n>                 another one than slot 1 for that; 9 is the player's shortcut\n"
           "  --size <w> <h>             of the pictures, default 608 480\n"
+          "  --wide <x> <y>             how much more is seen than the game's own picture has\n"
           "  --paced                    not faster than the console\n"
           "  --shaders <which>          general or fast, only these (gx_replay)\n"
           "  --delay <ms>               the graphics thread waits up to so long before it goes on, at random\n"
@@ -543,6 +544,7 @@ int run(int argc, char** argv) {
         }
 #ifdef HEADLESS_DRAWS
         else if (option == "--size") g_live.options.width = whole<int>(next()), g_live.options.height = whole<int>(next());
+        else if (option == "--wide") g_live.options.wide.x = std::strtof(next(), nullptr), g_live.options.wide.y = std::strtof(next(), nullptr);
         else if (option == "--slots") g_slots.folder = next(), g_slots.save = whole<uint32_t>(next()), g_slots.load = whole<uint32_t>(next());
         else if (option == "--slot") g_slots.slot = whole<int>(next());
         else if (option == "--pause-saves") g_pause_saves = true;

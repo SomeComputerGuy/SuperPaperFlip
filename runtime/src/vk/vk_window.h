@@ -49,7 +49,7 @@ void set_memory_threshold(int mb);  // Android's low-memory line itself (dynres 
 
 // frame generation settings (the app's menu); applied from the next frame on (any thread)
 void request_frame_generation(bool on, const char* dll, bool quality, float flowScale, int multiplier, bool uiDetection);
-// how the picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut)
+// how the picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut), 3 more of the game is seen
 inline constexpr float kPictureShape = 16.0f / 9;  // of the game, as the television shows it, whatever its number of pixels
 void set_tv_aspect(int mode);
 int tv_aspect();

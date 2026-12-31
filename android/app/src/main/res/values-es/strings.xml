@@ -86,11 +86,12 @@
     <string name="res_auto">Automático</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Relación de aspecto</string>
-    <string name="opt_aspect_hint">16:9 mantiene la forma con bandas. Estirar llena la pantalla. Llenar corta los bordes.</string>
+    <string name="opt_aspect_hint">Original: 16:9 con bandas negras. Expandir: más de la escena en lugar de las bandas, en pantallas que no son 16:9. Estirar: llena la pantalla, pero todo se ve más ancho o más alto. Recortar: llena la pantalla, pero se cortan los bordes.</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>Original</item>
+        <item>Expandir</item>
         <item>Estirar</item>
-        <item>Llenar</item>
+        <item>Recortar</item>
     </string-array>
     <string name="opt_group_more">Más</string>
     <string name="opt_page_advanced">Avanzado</string>

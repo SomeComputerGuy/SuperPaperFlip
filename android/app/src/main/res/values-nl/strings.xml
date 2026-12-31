@@ -86,11 +86,12 @@
     <string name="res_auto">Automatisch</string>
     <string name="res_original">Origineel %1$s</string>
     <string name="opt_aspect">Beeldverhouding</string>
-    <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
+    <string name="opt_aspect_hint">Origineel: 16:9 met zwarte balken. Meer tonen: meer van de omgeving in plaats van de balken, op schermen die niet 16:9 zijn. Uitrekken: vult het scherm, maar alles lijkt breder of hoger. Bijsnijden: vult het scherm, maar de randen vallen weg.</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>Origineel</item>
+        <item>Meer tonen</item>
         <item>Uitrekken</item>
-        <item>Vullen</item>
+        <item>Bijsnijden</item>
     </string-array>
     <string name="opt_group_more">Meer</string>
     <string name="opt_page_advanced">Geavanceerd</string>

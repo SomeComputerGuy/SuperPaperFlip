@@ -149,23 +149,25 @@ struct Port {
 };
 bool culls_all(const gx::Pipeline& p) { return p.topology == gx::Topology::Triangles && p.cull == 3; }
 
-Port port_of(const gx::View& v, const GxRenderer::Options& o) {
+Port port_of(const gx::View& v, const GxRenderer::Options& o, const gx::Placement& at) {
     float p[6];
     std::memcpy(p, v.viewport, sizeof p);
     Port r{};
     const float shift = o.sample_place - 0.5f;  // Vulkan looks at the middle of a pixel
-    auto side = [&](float middle, float half, uint32_t offset, float scale, float& start, float& size, float& times, float& plus) {
+    auto side = [&](float middle, float half, uint32_t offset, float scale, float screen, float wide, const gx::Side& at, float& start, float& size, float& times, float& plus) {
         middle -= 2.0f * float(offset);
-        const float from = (middle - half) * scale, length = 2 * half * scale;
-        const float low = std::floor(std::min(from, from + length) + 1.0f / 64), high = std::ceil(std::max(from, from + length) - 1.0f / 64);
+        float first = std::min(middle - half, middle + half), last = std::max(middle - half, middle + half);
+        o.wide.part(first, last, screen, wide, true);
+        const float from = at(middle - half) * scale, length = 2 * half * at.times * scale;
+        const float low = std::floor(first * scale + 1.0f / 64), high = std::ceil(last * scale - 1.0f / 64);
         start = low;
         size = std::max(high - low, 1.0f);
         times = length / size;
         plus = (2 * (from - shift - low) + length) / size - 1;
     };
     // the game's y points up: its height is negative
-    side(p[3], p[0], bits(v.scissor[2], 0, 10), o.scale_x, r.port.x, r.port.width, r.fit[0], r.fit[2]);
-    side(p[4], p[1], bits(v.scissor[2], 10, 10), o.scale_y, r.port.y, r.port.height, r.fit[1], r.fit[3]);
+    side(p[3], p[0], bits(v.scissor[2], 0, 10), o.scale_x, gx::kScreenWidth, o.wide.x, at.x, r.port.x, r.port.width, r.fit[0], r.fit[2]);
+    side(p[4], p[1], bits(v.scissor[2], 10, 10), o.scale_y, gx::kScreenHeight, o.wide.y, at.y, r.port.y, r.port.height, r.fit[1], r.fit[3]);
     r.port.minDepth = std::clamp(depth_picture().at(p[5]), 0.0f, 1.0f);
     r.port.maxDepth = std::clamp(depth_picture().at(p[5] - p[2]), 0.0f, 1.0f);
     return r;
@@ -173,7 +175,7 @@ Port port_of(const gx::View& v, const GxRenderer::Options& o) {
 
 // Where the last triangle before the draw call `draw` has its depth: a frozen depth goes on in the same plane.
 // In pixels of the picture memory: depth = x * [0] + y * [1] + [2]. `before`: that of the frame before.
-std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, uint32_t draw, const std::array<float, 3>& before) {
+std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Placement>& placed, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, uint32_t draw, const std::array<float, 3>& before) {
     while (draw-- > 0) {
         const gx::DrawCall& d = f.draws[draw];
         const gx::Pipeline& p = pipelines[d.pipeline];
@@ -182,6 +184,7 @@ std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeli
         float projection[7], port[6], at[3][3];
         std::memcpy(projection, view.projection, sizeof projection);
         std::memcpy(port, view.viewport, sizeof port);
+        const gx::Placement place = placed.empty() ? gx::Placement{} : placed[draw];
         for (uint32_t end = d.index_count; end >= 3; end -= 3) {
             bool good = true;
             for (uint32_t i = 0; i < 3; ++i) {
@@ -200,8 +203,8 @@ std::array<float, 3> last_plane(const gx::Frame& f, const std::vector<gx::Pipeli
                 const bool flat = view.projection[6] != 0;
                 const float w = flat ? 1 : -q[2], other = flat ? 1 : q[2];
                 good = good && w > 0;
-                at[i][0] = (projection[0] * q[0] + projection[1] * other) / w * port[0] + port[3] - 2.0f * float(bits(view.scissor[2], 0, 10));
-                at[i][1] = (projection[2] * q[1] + projection[3] * other) / w * port[1] + port[4] - 2.0f * float(bits(view.scissor[2], 10, 10));
+                at[i][0] = place.x((projection[0] * q[0] + projection[1] * other) / w * port[0] + port[3] - 2.0f * float(bits(view.scissor[2], 0, 10)));
+                at[i][1] = place.y((projection[2] * q[1] + projection[3] * other) / w * port[1] + port[4] - 2.0f * float(bits(view.scissor[2], 10, 10)));
                 at[i][2] = (projection[4] * q[2] + projection[5]) / w * port[2] + port[5];
             }
             const float x1 = at[1][0] - at[0][0], y1 = at[1][1] - at[0][1], z1 = at[1][2] - at[0][2];
@@ -604,6 +607,15 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
 GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached) {
     Tables t;
     if (f.draws.empty()) return t;
+    std::vector<gx::Placement> placed(options_.wide.on() ? f.draws.size() : 0);
+    std::vector<gx::Row> more_rows;
+    for (size_t n = 0; n < placed.size(); ++n) {
+        const gx::TextureSet& s = f.textures[f.draws[n].textures];
+        bool copied = false;
+        for (uint32_t i = 0; i < 8; ++i) copied |= (s.used >> i & 1) && s.slot[i].texture < textures_.size() && textures_[s.slot[i].texture].framebuffer;
+        placed[n] = options_.wide.of(f, f.draws[n], pipelines[f.draws[n].pipeline], cached, copied);
+        if (placed[n].texture) more_rows.insert(more_rows.end(), placed[n].texture->begin(), placed[n].texture->end());
+    }
     size_t words = 0;
     auto place = [&](const auto& v) {
         const size_t at = words;
@@ -611,7 +623,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         words = (at + v.size() * sizeof v[0] / 4 + kTableStep - 1) / kTableStep * kTableStep;
         return uint32_t(at);
     };
-    const uint32_t first[5] = {place(f.indices), place(f.vertices), place(f.objects), place(f.rows), place(f.lights)};
+    const uint32_t first[6] = {place(f.indices), place(f.vertices), place(f.objects), place(f.rows), place(more_rows), place(f.lights)};
     const Upload u = upload_alloc(VkDeviceSize(words) * 4);
     auto put = [&](const auto& v, uint32_t at) {
         if (!v.empty()) std::memcpy(u.ptr + size_t(at) * 4, v.data(), v.size() * sizeof v[0]);
@@ -620,13 +632,15 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     put(f.vertices, first[1]);
     put(f.objects, first[2]);
     put(f.rows, first[3]);
-    put(f.lights, first[4]);
+    put(more_rows, first[4]);
+    put(f.lights, first[5]);
+    uint32_t more_at = (first[4] - first[3]) / 4;  // counted as the frame's own rows are
     t.buffer = u.buf;
     t.indices = u.offset;
 
     joins_.clear();
     // the clear or the copy between two draws keeps them apart
-    for (uint32_t n = 0, copy = 0; options_.join_layers && n < f.draws.size();) {
+    for (uint32_t n = 0, copy = 0; options_.join_layers && !options_.wide.on() && n < f.draws.size();) {
         while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
         const gx::Layers same = gx::same_layers(f, pipelines, cached, n, copy < f.copies.size() ? f.copies[copy].draws : uint32_t(f.draws.size()));
         uint32_t count = same.count;
@@ -695,17 +709,20 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         std::memcpy(c.screen, view.viewport, 2 * 4);
         c.screen[2] = 1 / options_.scale_x;
         c.screen[3] = 1 / options_.scale_y;
-        const Port port = port_of(view, options_);
+        const gx::Placement at = placed.empty() ? gx::Placement{} : placed[n];
+        c.screen[0] *= at.x.times, c.screen[1] *= at.y.times;
+        const Port port = port_of(view, options_, at);
         std::memcpy(c.fit, port.fit, sizeof c.fit);
         c.frozen_depth[3] = depth_picture().steps;
         if (p.flags & gx::Pipeline::kFlatDepth) {
-            const std::array<float, 3> plane = last_plane(f, pipelines, cached, n, last_plane_);
+            const std::array<float, 3> plane = last_plane(f, placed, pipelines, cached, n, last_plane_);
             c.frozen_depth[0] = plane[0] / options_.scale_x;
             c.frozen_depth[1] = plane[1] / options_.scale_y;
             c.frozen_depth[2] = plane[2];
         }
         const gx::State& state = f.states[d.state];
         std::memcpy(c.state, &state, sizeof state);
+        if (at.texture) c.state[offsetof(gx::State, coord_rows) / 4] = more_at, more_at += 2;
         for (int i = 0; i < 4; ++i) {
             const uint32_t *v = state.tev_colors + 2 * i, *k = state.tev_constants + 2 * i;
             const float color[4] = {signed_part(v[0], 0), signed_part(v[1], 12), signed_part(v[1], 0), signed_part(v[0], 12)};
@@ -740,7 +757,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         }
         if (p.indirect_stages) std::memcpy(c.indirect, &f.indirects[state.indirect], sizeof c.indirect);
         c.indices = first[0];
-        c.lights = state.lights == gx::Object::kNone ? 0 : first[4] + state.lights * uint32_t(sizeof(gx::Lights) / 4);
+        c.lights = state.lights == gx::Object::kNone ? 0 : first[5] + state.lights * uint32_t(sizeof(gx::Lights) / 4);
         c.objects = first[2] / 4;
         c.rows = first[3] / 4;
         c.first_index = d.first_index;
@@ -748,7 +765,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         c.options = options_.six_bits && (p.pixel_format & 7) == 1 ? GxPipelines::Key::kSixBits : 0;
         std::memcpy(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
     }
-    last_plane_ = last_plane(f, pipelines, cached, uint32_t(f.draws.size()), last_plane_);
+    last_plane_ = last_plane(f, placed, pipelines, cached, uint32_t(f.draws.size()), last_plane_);
 
     const VkDescriptorBufferInfo calls_part{t.calls, 0, sizeof(Call)}, tables{u.buf, u.offset, VkDeviceSize(words) * 4};
     const VkDescriptorBufferInfo vertices[2] = {{vertices_, 0, VK_WHOLE_SIZE}, {u.buf, u.offset + VkDeviceSize(first[1]) * 4, std::max<VkDeviceSize>(f.vertices.size(), 1) * 4}};
@@ -808,10 +825,13 @@ GxRenderer::Rect GxRenderer::scissor(const gx::View& v) const {
             std::min(int(bits(v.scissor[1], 12, 11)) + 1 - x, kWidth), std::min(int(bits(v.scissor[1], 0, 11)) + 1 - y, kHeight)};
 }
 
-VkRect2D GxRenderer::scaled(const Rect& r) const {
-    auto at = [](int v, float scale) { return int(std::lround(float(v) * scale)); };
-    const int x0 = at(r.x0, options_.scale_x), y0 = at(r.y0, options_.scale_y);
-    return {{x0, y0}, {uint32_t(std::max(at(r.x1, options_.scale_x) - x0, 0)), uint32_t(std::max(at(r.y1, options_.scale_y) - y0, 0))}};
+VkRect2D GxRenderer::scaled(const Rect& r, bool whole) const {
+    float left = float(r.x0), top = float(r.y0), right = float(r.x1), bottom = float(r.y1);
+    options_.wide.part(left, right, gx::kScreenWidth, options_.wide.x, whole);
+    options_.wide.part(top, bottom, gx::kScreenHeight, options_.wide.y, whole);
+    auto at = [](float v, float scale) { return int(std::lround(v * scale)); };
+    const int x0 = at(left, options_.scale_x), y0 = at(top, options_.scale_y);
+    return {{x0, y0}, {uint32_t(std::max(at(right, options_.scale_x) - x0, 0)), uint32_t(std::max(at(bottom, options_.scale_y) - y0, 0))}};
 }
 
 // Even: the chip of the Raspberry Pi 4 does not leave out hidden pixels where the depth is read into tiles from a picture with an odd side.
@@ -821,7 +841,7 @@ VkExtent2D GxRenderer::memory_size() const {
 }
 
 void GxRenderer::resize(const Options& o) {
-    const bool same = color_.image && o.scale_x == options_.scale_x && o.scale_y == options_.scale_y;
+    const bool same = color_.image && o.scale_x == options_.scale_x && o.scale_y == options_.scale_y && o.wide == options_.wide;
     options_ = o;
     if (same) return;
     end_pass();
@@ -868,6 +888,7 @@ VkFramebuffer GxRenderer::framebuffer(VkExtent2D size) {
 }
 
 void GxRenderer::show() {
+    R.tv.shape = kPictureShape * options_.wide.x / options_.wide.y;
     if (!shown_memory_) return gfx::show(picture_, false, false, &shown_);
     if (!color_.image) return;
     end_pass();
@@ -979,7 +1000,7 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
 
 bool GxRenderer::parts_of_layer(const gx::Frame& f, const gx::DrawCall& d, const gx::Pipeline& p) {
     const gx::TextureSet& s = f.textures[d.textures];
-    if (!options_.skip_empty || d.index_count != 6 || !std::has_single_bit(s.used)) return false;
+    if (!options_.skip_empty || options_.wide.on() || d.index_count != 6 || !std::has_single_bit(s.used)) return false;
     const uint32_t slot = uint32_t(std::countr_zero(s.used));
     const gx::EmptyCells& cells = textures_[s.slot[slot].texture].cells;
     if (!cells.width) return false;
@@ -1010,7 +1031,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
             const Rect r = scissor(v);
             visible = can_be_seen(v);
             if (visible) {
-                const VkViewport to_screen = port_of(v, options_).port;
+                const VkViewport to_screen = port_of(v, options_, {}).port;
                 vkCmdSetViewport(cmd, 0, 1, &to_screen);
                 const VkRect2D s = scaled(r);
                 vkCmdSetScissor(cmd, 0, 1, &s);
@@ -1053,7 +1074,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
 void GxRenderer::copy_picture(const gx::CopyShape& s, const gx::Copy& c, uint32_t kind, Image& to, VkFramebuffer framebuffer) {
     prepare_read(s.depth ? depth_ : color_, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     prepare(to, Use::COLOR);
-    const VkRect2D from = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height});
+    const VkRect2D from = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}, true);
     CopyConstants k = copy_constants(s, c, options_.six_bits);
     k.kind = kind;
     k.origin[0] = from.offset.x;
@@ -1096,7 +1117,7 @@ void GxRenderer::copy_picture(const gx::CopyShape& s, const gx::Copy& c, uint32_
 void GxRenderer::copy_to_display(const gx::Copy& c) {
     const gx::CopyShape s(c);
     if (s.source_width <= 0 || s.source_height <= 0) return;
-    const VkRect2D part = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height});
+    const VkRect2D part = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}, true);
     const VkExtent2D size = part.extent;
     const CopyConstants k = copy_constants(s, c, false);
     shown_memory_ = !options_.copy_filter && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] == 64;
@@ -1120,7 +1141,7 @@ void GxRenderer::prepare_copies(const gx::Frame& f) {
     for (const gx::Copy& c : f.copies) {
         if (c.texture == gx::Copies::kNone) continue;
         const gx::CopyShape s(c);
-        VkExtent2D size = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}).extent;
+        VkExtent2D size = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}, true).extent;
         if (s.half) size = {(size.width + 1) / 2, (size.height + 1) / 2};
         if (c.texture >= textures_.size()) textures_.resize(c.texture + 1);
         Texture& t = textures_[c.texture];
@@ -1190,6 +1211,7 @@ const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
     k.last[1] = int(t.image.height) - 1;
     k.scale[0] = options_.scale_x;
     k.scale[1] = options_.scale_y;
+    if (options_.wide.on()) k.scale[0] = float(t.image.width << s.half) / float(s.source_width), k.scale[1] = float(t.image.height << s.half) / float(s.source_height);
     k.size[0] = int(s.width);
     k.size[1] = int(s.height);
     const VkDescriptorSet set = alloc_descriptor_set(copy_set_layout_);

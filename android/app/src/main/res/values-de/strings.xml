@@ -86,11 +86,12 @@
     <string name="res_auto">Automatisch</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Seitenverhältnis</string>
-    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
+    <string name="opt_aspect_hint">Original: 16:9 mit schwarzen Balken. Mehr zeigen: mehr von der Szene statt der Balken, wenn der Bildschirm nicht 16:9 ist. Strecken: füllt den Bildschirm, aber alles wirkt breiter oder höher. Zuschneiden: füllt den Bildschirm, schneidet aber die Ränder ab.</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>Original</item>
+        <item>Mehr zeigen</item>
         <item>Strecken</item>
-        <item>Füllen</item>
+        <item>Zuschneiden</item>
     </string-array>
     <string name="opt_group_more">Mehr</string>
     <string name="opt_page_advanced">Erweitert</string>

@@ -86,11 +86,12 @@
     <string name="res_auto">Automatique</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Format d\'image</string>
-    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
+    <string name="opt_aspect_hint">Original : 16:9 avec des bandes noires. Montrer plus : une plus grande partie de la scène à la place des bandes, sur les écrans qui ne sont pas en 16:9. Étirer : remplit l\'écran, mais tout paraît plus large ou plus haut. Recadrer : remplit l\'écran, mais les bords sont coupés.</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>Original</item>
+        <item>Montrer plus</item>
         <item>Étirer</item>
-        <item>Remplir</item>
+        <item>Recadrer</item>
     </string-array>
     <string name="opt_group_more">Plus</string>
     <string name="opt_page_advanced">Avancé</string>

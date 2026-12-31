@@ -15,7 +15,7 @@
     <string name="compile_cancelled">A preparação do código do jogo foi parada.</string>
     <string name="pictures_running">A redesenhar as imagens do jogo...</string>
     <string name="work_pictures">A redesenhar as imagens do jogo</string>
-    <string name="pictures_info">A aplicação redesenha as imagens do jogo com mais nitidez para ecrãs grandes e de alta resolução. Em dispositivos mais lentos pode demorar uma hora ou mais, por isso também podes deixá-la a trabalhar durante a noite.\n\nContinua enquanto usas outras aplicações ou com o ecrã desligado. Todas as imagens juntas ocupam cerca de 2 GB; para antes de o armazenamento ficar cheio.\n\nPodes jogar a qualquer momento: as imagens que faltam aparecem como na Wii. O que está feito mantém-se, e continua no próximo arranque da aplicação.</string>
+    <string name="pictures_info">A aplicação redesenha as imagens do jogo com mais nitidez para telas grandes e de alta resolução. Em dispositivos mais lentos pode demorar uma hora ou mais, por isso também podes deixá-la a trabalhar durante a noite.\n\nContinua enquanto usas outras aplicações ou com a tela desligado. Todas as imagens juntas ocupam cerca de 2 GB; para antes de o armazenamento ficar cheio.\n\nPodes jogar a qualquer momento: as imagens que faltam aparecem como na Wii. O que está feito mantém-se, e continua no próximo arranque da aplicação.</string>
     <string name="pictures_failed">Não foi possível redesenhar todas as imagens do jogo: %1$s\n\nPodes jogar na mesma; as que faltam aparecem como na Wii.</string>
     <string name="pictures_play">Jogar agora</string>
     <string name="pictures_go_on">Redesenhar imagens</string>
@@ -82,15 +82,16 @@
     <string name="opt_game">Jogo</string>
     <string name="opt_group_picture">Imagem</string>
     <string name="opt_resolution">Resolução de renderização</string>
-    <string name="opt_resolution_hint">Automática adapta-se ao ecrã. Mais alta é mais nítida e mais exigente.</string>
+    <string name="opt_resolution_hint">Automática adapta-se à tela. Mais alta é mais nítida e mais exigente.</string>
     <string name="res_auto">Automática</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Proporção</string>
-    <string name="opt_aspect_hint">16:9 mantém a forma com barras. Esticar preenche o ecrã. Encher corta as bordas.</string>
+    <string name="opt_aspect_hint">Original: 16:9 com barras pretas. Mostrar mais: mais do cenário em vez das barras, em telas que não são 16:9. Esticar: preenche a tela, mas tudo parece mais largo ou mais alto. Recortar: preenche a tela, mas as bordas são cortadas.</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>Original</item>
+        <item>Mostrar mais</item>
         <item>Esticar</item>
-        <item>Encher</item>
+        <item>Recortar</item>
     </string-array>
     <string name="opt_group_more">Mais</string>
     <string name="opt_page_advanced">Avançado</string>
@@ -110,7 +111,7 @@
     <string name="opt_edge_smoothing">Suavização de contornos</string>
     <string name="opt_enlarging">Ampliação</string>
     <string name="opt_enlarging_usual">Normal</string>
-    <string name="opt_enlarging_hint">Como é ampliada uma imagem mais pequena do que o ecrã. O FSR 1 mostra mais nítidos os contornos e as linhas finas, também os de contadores e textos, mas exige mais do chip gráfico. Não há diferença se a resolução for a do ecrã.</string>
+    <string name="opt_enlarging_hint">Como é ampliada uma imagem mais pequena do que a tela. O FSR 1 mostra mais nítidos os contornos e as linhas finas, também os de contadores e textos, mas exige mais do chip gráfico. Não há diferença se a resolução for a da tela.</string>
     <string name="opt_page_quality">Qualidade da imagem</string>
     <string name="opt_page_looks">Cores e nitidez</string>
     <string name="opt_page_looks_hint">Nitidez, saturação, brilho, contraste, gama</string>
@@ -265,8 +266,8 @@
     <string name="cs_done">Concluído</string>
     <string name="cs_nothing">nada</string>
     <string name="opt_group_touch">Ecrã tátil</string>
-    <string name="opt_onscreen">Controlos no ecrã</string>
-    <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder.</string>
+    <string name="opt_onscreen">Controlos na tela</string>
+    <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas na tela. Nunca: abre as definições com o gesto de retroceder.</string>
     <string-array name="onscreen_modes">
         <item>Sempre</item>
         <item>Até tocar</item>
@@ -274,18 +275,18 @@
     </string-array>
     <string name="controls_classic">Clássico</string>
     <string name="controls_flexible">Flexível</string>
-    <string name="opt_controls_style">Estilo dos controlos no ecrã</string>
+    <string name="opt_controls_style">Estilo dos controlos na tela</string>
     <string name="opt_controls_style_hint">Flexível: aparece um stick onde pousas o polegar na metade esquerda. Na direita, o dedo aponta para a imagem.</string>
-    <string name="opt_controls_edit">Editar disposição no ecrã</string>
+    <string name="opt_controls_edit">Editar disposição na tela</string>
     <string name="opt_controls_edit_hint">Move, redimensiona e esconde botões; ajusta a opacidade</string>
-    <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
-    <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
+    <string name="opt_onscreen_size">Tamanho dos controlos na tela</string>
+    <string name="opt_onscreen_size_hint">Tamanho dos botões táteis nesta tela</string>
     <string name="opt_touch_buzz">Vibrar ao tocar</string>
-    <string name="opt_touch_buzz_hint">Este dispositivo vibra por um instante quando carregas num botão no ecrã</string>
+    <string name="opt_touch_buzz_hint">Este dispositivo vibra por um instante quando carregas num botão na tela</string>
     <string name="opt_stick_follows">A cruz segue o polegar</string>
     <string name="opt_stick_follows_hint">A cruz ou o stick acompanha quando o polegar passa da borda. Desligado: fica no lugar.</string>
     <string name="opt_menu_place">Botão de menu</string>
-    <string name="opt_menu_place_hint">Lugar do botão no ecrã que abre estas definições. Afasta-se se lá houver outro botão.</string>
+    <string name="opt_menu_place_hint">Lugar do botão na tela que abre estas definições. Afasta-se se lá houver outro botão.</string>
     <string-array name="menu_places">
         <item>Automático</item>
         <item>Em cima à esquerda</item>
@@ -326,7 +327,7 @@
     <string name="opt_mods">Mods</string>
     <string name="opt_group_mods">Alterações ao jogo</string>
     <string name="opt_skip_fade">Saltar o desvanecimento inicial</string>
-    <string name="opt_skip_fade_hint">Os ecrãs de segurança do início e os seus desvanecimentos não aparecem. Aplica-se após reiniciar.</string>
+    <string name="opt_skip_fade_hint">Os telas de segurança do início e os seus desvanecimentos não aparecem. Aplica-se após reiniciar.</string>
     <string name="opt_intro_skip">Saltar a introdução</string>
     <string name="opt_intro_skip_hint">Um novo jogo começa em Flipside, sem a história do início.</string>
     <string name="opt_instant_text">Texto instantâneo</string>
@@ -418,13 +419,13 @@
     <string name="opt_text_size_hint">Tamanho dos textos da aplicação, não dos do jogo. O menu muda logo; as outras páginas, no próximo arranque.</string>
     <string name="opt_group_playing">Durante o jogo</string>
     <string name="opt_face_down">Virado para baixo = pausa</string>
-    <string name="opt_face_down_hint">Com o dispositivo pousado de ecrã para baixo, o jogo fica em pausa e o ecrã desliga-se. Pega nele para continuar. Não faz nada enquanto houver uma TV ou outro ecrã ligado.</string>
+    <string name="opt_face_down_hint">Com o dispositivo pousado de tela para baixo, o jogo fica em pausa e a tela desliga-se. Pega nele para continuar. Não faz nada enquanto houver uma TV ou outro ecrã ligado.</string>
     <string name="opt_group_files">Ficheiros do jogo</string>
     <string name="opt_other_game">Escolher outra imagem de disco</string>
     <string name="opt_other_game_hint">Para outra versão do jogo ou se o ficheiro foi movido. Reinicia a aplicação.</string>
     <string name="other_game_text">A aplicação reinicia e pede a imagem de disco do teu jogo. Os jogos guardados e as definições ficam. O progresso não guardado perde-se.</string>
     <string name="opt_group_trouble">Em caso de problemas</string>
-    <string name="opt_title">Voltar ao ecrã de título</string>
+    <string name="opt_title">Voltar à tela de título</string>
     <string name="opt_title_hint">Sai do jogo em curso, por exemplo para escolher outro.</string>
     <string name="opt_title_go">Ir para o título</string>
     <string name="opt_restart">Reiniciar</string>
@@ -461,7 +462,7 @@
     <string name="delete_state_title">Apagar este estado guardado?</string>
     <string name="delete_state_text">Não pode ser desfeito. O teu jogo guardado e os outros estados guardados ficam.</string>
     <string name="delete_state_failed">Não foi possível apagar o estado guardado. Tenta de novo daqui a pouco.</string>
-    <string name="away_touch">Toca neste ecrã para continuar.</string>
+    <string name="away_touch">Toca nesta tela para continuar.</string>
     <string name="state_saving">A guardar o estado...</string>
     <string name="state_saved">Estado guardado</string>
     <string name="state_loaded">%1$s: carregado</string>
@@ -553,7 +554,7 @@
     <string name="update_info">A nova versão vem da página do projeto no GitHub. Antes de a instalar, a aplicação verifica se o ficheiro está completo e é do mesmo programador.</string>
     <string name="update_installing">A instalar...</string>
     <string name="update_loading">A transferir a atualização</string>
-    <string name="update_allow_text">O Android precisa da tua autorização para o SuperPaperFlip poder instalar atualizações. Ativa o interruptor no ecrã seguinte e volta.</string>
+    <string name="update_allow_text">O Android precisa da tua autorização para o SuperPaperFlip poder instalar atualizações. Ativa o interruptor na tela seguinte e volta.</string>
     <string name="update_allow_text_tv">O Android precisa da tua autorização para o SuperPaperFlip poder instalar atualizações. Procura o SuperPaperFlip na lista seguinte, ativa-o com o telecomando e carrega em Voltar.</string>
     <string name="update_allow_closes">O Android fecha o SuperPaperFlip quando fazes isso. Abre-o de novo e a atualização continua.</string>
     <string name="update_allow">Abrir definições</string>

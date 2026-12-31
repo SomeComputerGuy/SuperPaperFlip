@@ -86,11 +86,12 @@
     <string name="res_auto">自動</string>
     <string name="res_original">オリジナル（%1$s）</string>
     <string name="opt_aspect">画面比率</string>
-    <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「ズーム」は端を切って表示します。</string>
+    <string name="opt_aspect_hint">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9以外の画面で、黒帯の部分にもゲーム画面を映します。「引き伸ばし」は画面いっぱいに引き伸ばしますが、映像が横や縦に伸びて見えます。「トリミング」は画面いっぱいに映しますが、端が切れます。</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>オリジナル</item>
+        <item>視野拡大</item>
         <item>引き伸ばし</item>
-        <item>ズーム</item>
+        <item>トリミング</item>
     </string-array>
     <string name="opt_group_more">その他</string>
     <string name="opt_page_advanced">詳細</string>

@@ -37,6 +37,7 @@ uint32_t g_largest_index = 0xFFFFFFFF;
                "gx_replay --device   what the graphics driver can do\n"
                "  --out <folder>     a picture of each frame: <folder>/<number>.png\n"
                "  --size <w> <h>     of the picture, default 608 480; the game's picture is 608x480\n"
+               "  --wide <x> <y>     so many times as much is seen from side to side, and from top to bottom\n"
                "  --filter           the display copy's vertical filter\n"
                "  --six-bits         colours of 6 bits with dithering, as in the console's picture memory\n"
                "  --place <x>        where in a pixel a triangle is looked at, default 7/12; 0.495 is that of Dolphin's software renderer\n"
@@ -285,7 +286,8 @@ int main(int argc, char** argv) {
         else if (a == "--size") {
             options.scale_x = float(std::atof(next()) / 608);
             options.scale_y = float(std::atof(next()) / 480);
-        } else if (a == "--filter") options.copy_filter = true;
+        } else if (a == "--wide") options.wide.x = float(std::atof(next())), options.wide.y = float(std::atof(next()));
+        else if (a == "--filter") options.copy_filter = true;
         else if (a == "--buttons") {  // what is printed on those for 2, 1 and A
             const std::string two = next(), one = next();
             redraw::buttons::use({two, one, next()});

@@ -86,11 +86,12 @@
     <string name="res_auto">Automatico</string>
     <string name="res_original">Originale %1$s</string>
     <string name="opt_aspect">Proporzioni</string>
-    <string name="opt_aspect_hint">16:9 mantiene la forma con bande. Allunga riempie lo schermo. Riempi taglia i bordi.</string>
+    <string name="opt_aspect_hint">Originale: 16:9 con bande nere. Espandi: una parte più ampia della scena al posto delle bande, sugli schermi che non sono 16:9. Allunga: riempie lo schermo, ma tutto appare più largo o più alto. Ritaglia: riempie lo schermo, ma i bordi vengono tagliati.</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>Originale</item>
+        <item>Espandi</item>
         <item>Allunga</item>
-        <item>Riempi</item>
+        <item>Ritaglia</item>
     </string-array>
     <string name="opt_group_more">Altro</string>
     <string name="opt_page_advanced">Avanzate</string>

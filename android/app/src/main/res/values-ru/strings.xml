@@ -86,11 +86,12 @@
     <string name="res_auto">Авто</string>
     <string name="res_original">Исходное %1$s</string>
     <string name="opt_aspect">Соотношение сторон</string>
-    <string name="opt_aspect_hint">16:9 сохраняет форму, с полосами. Растянуть заполняет экран. Заполнить обрезает края.</string>
+    <string name="opt_aspect_hint">Оригинал: 16:9 с чёрными полосами. Показать больше: вместо полос видно больше, если экран не 16:9. Растянуть: на весь экран, но всё выглядит шире или выше. Обрезать: на весь экран, но края не видны.</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
+        <item>Оригинал</item>
+        <item>Показать больше</item>
         <item>Растянуть</item>
-        <item>Заполнить</item>
+        <item>Обрезать</item>
     </string-array>
     <string name="opt_group_more">Ещё</string>
     <string name="opt_page_advanced">Дополнительно</string>
