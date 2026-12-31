@@ -211,7 +211,12 @@ void layout() {
 }
 
 void try_press(const controls::Press& p) {
-    if (p.pad != g_pad.id) return;
+    if (p.pad != g_pad.id) {  // switched off and on, it has another number
+        const Pad now = controls::last();
+        if (now.id != p.pad || now.key != g_pad.key) return;
+        g_pad = now;
+        g_down.clear();
+    }
     if (p.down) {
         g_down.insert(p.button);
         g_captured = p.button;
