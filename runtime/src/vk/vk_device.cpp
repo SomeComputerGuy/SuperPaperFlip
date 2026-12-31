@@ -940,6 +940,15 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
     return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
 }
 
+VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* ci, VkPipeline* out) {
+    if (serial_pipelines()) {
+        std::unique_lock lk(g_pipeline_mutex);
+        return vkCreateComputePipelines(R.device, R.pipelineCache, count, ci, nullptr, out);
+    }
+    std::shared_lock lk(g_pipeline_mutex);
+    return vkCreateComputePipelines(R.device, R.pipelineCache, count, ci, nullptr, out);
+}
+
 VkShaderModule create_module(const uint32_t* words, size_t bytes) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = bytes;
