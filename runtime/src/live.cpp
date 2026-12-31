@@ -352,6 +352,8 @@ void connect(const Options& options) {
 
 void run_graphics() {
     platform::set_thread_name("graphics");
+    platform::set_thread_high_priority();
+    platform::prefer_big_cores();
     g_renderer = std::make_unique<gfx::GxRenderer>();
     g_graphics->set_largest_index(gfx::R.props.limits.maxDrawIndexedIndexValue);
     const auto began = Clock::now();
