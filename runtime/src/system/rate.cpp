@@ -40,9 +40,10 @@ enum : uint32_t {
     kAhead = kState + 0x3C,      // the game's clocks are one retrace ahead; which of them stand still, and 1
     kBetween = kState + 0x40,    // a matrix
     kAheadBy = kState + 0x70,    // how far
+    kSeedsAfter = kState + 0x78, // where the random numbers stood after it was first drawn (2)
 };
-struct Variables { uint32_t globals, requests, request, order, camera, seeds[2]; } g_at;  // how many requests, the first one, their pointers in the order they are drawn
-struct Functions { uint32_t camera, picture_done; } g_call;
+struct Variables { uint32_t globals, requests, request, order, camera, seeds[2], hud; } g_at;  // how many requests, the first one, their pointers in the order they are drawn
+struct Functions { uint32_t camera, picture_done, hud; } g_call;
 
 bool fast() { return ld32(kParts) != 0; }
 bool again() { return ld32(kPart) != 0; }  // the same step is drawn once more
@@ -96,6 +97,7 @@ void begin_step(Cpu* c) {
         // Interrupts and other threads are no part of what drawing takes: others come while it is drawn the last time.
         const uint64_t took = console::work_done(c) - g_picture_start - (console::away() - g_picture_away);
         if (!again()) st64(kTook, took);
+        for (uint32_t i = 0; i < 2; i++) again() ? st32(g_at.seeds[i], ld32(kSeedsAfter + i * 4)) : st32(kSeedsAfter + i * 4, ld32(g_at.seeds[i]));
         if (next <= due) {
             st32(kPart, std::min(next + parts - due, parts) - 1), st32(g_at.requests, ld32(kRequests)), c->pc = 0;
             return;
@@ -230,7 +232,13 @@ void sort(Cpu* c) {  // a picture begins
     st32(kStep, ++g_step);
     std::erase_if(g_drawings, [](const auto& d) { return g_step - d.second.step > 1; });
 }
+// Drawing it also moves its numbers and decides what they do next. Drawn once more it may do so, but nothing of that stays.
+std::array<uint32_t, 100> g_hud;
+bool g_hud_again = false;
+
 void drawing_begins(Cpu* c) {  // CTR is the function, r3 the camera, r4 its argument
+    if ((g_hud_again = again() && c->ctr == g_call.hud))
+        for (uint32_t i = 0; i < g_hud.size(); i++) g_hud[i] = ld32(ld32(g_at.hud) + i * 4);
     Drawing& d = g_drawings[{c->r[3], c->ctr, c->r[4]}];
     g_drawing = &d;
     if (d.step != g_step) {
@@ -243,7 +251,11 @@ void drawing_begins(Cpu* c) {  // CTR is the function, r3 the camera, r4 its arg
     }
     if (d.picture != g_picture) d.picture = g_picture, d.next = 0;
 }
-void drawing_ends(Cpu*) { g_drawing = nullptr; }
+void drawing_ends(Cpu*) {
+    g_drawing = nullptr;
+    if (g_hud_again)
+        for (uint32_t i = 0; i < g_hud.size(); i++) st32(ld32(g_at.hud) + i * 4, g_hud[i]);
+}
 const Camera& camera() {  // whose view the matrices are made for; its pointer is read as in the game's function
     Camera& a = g_cameras[ld32(g_at.camera)];
     if (a.picture == g_picture) return a;
@@ -313,7 +325,7 @@ struct Place {
     int32_t to;    // how far it may go on, 0: it doesn't; the number of the list or variable
     uint32_t at[7];
 };
-enum Variable : int32_t { kGlobals = 100, kRequestCount, kRequest, kOrder, kCameraNumber, kSeed, kSeed2, kCamera, kPictureDone };
+enum Variable : int32_t { kGlobals = 100, kRequestCount, kRequest, kOrder, kCameraNumber, kSeed, kSeed2, kHud, kCamera, kPictureDone, kHudDrawing };
 #include "rate_places.inc"
 
 }  // namespace
@@ -326,7 +338,7 @@ bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites
     if (known == std::end(kPrograms)) return err = "the places for more than 60 pictures a second are not known in this program", false;
     const int disc = known->column;
     for (auto& list : g_lists) list.clear();
-    uint32_t* const variables[] = {&g_at.globals, &g_at.requests, &g_at.request, &g_at.order, &g_at.camera, &g_at.seeds[0], &g_at.seeds[1], &g_call.camera, &g_call.picture_done};
+    uint32_t* const variables[] = {&g_at.globals, &g_at.requests, &g_at.request, &g_at.order, &g_at.camera, &g_at.seeds[0], &g_at.seeds[1], &g_at.hud, &g_call.camera, &g_call.picture_done, &g_call.hud};
     for (const Place& p : kPlaces) {
         const uint32_t at = p.at[disc];
         if (!at) continue;
