@@ -196,7 +196,7 @@ void test_errors() {
         for (int i = 0; i < 50; ++i) CHECK(parse(view(mem), s, [&] { return rng() % 7; }) == r);
     };
     for (int op = 1; op < 256; ++op) {
-        if (op == 0x08 || op == 0x10 || op == 0x20 || op == 0x28 || op == 0x30 || op == 0x38 || op == 0x40 || op == 0x44 || op == 0x48 || op == gx::kKeepRegisters || op == gx::kRestoreRegisters || op == 0x61 || (op & 0xC0) == 0x80) continue;
+        if (op == 0x08 || op == 0x10 || op == 0x20 || op == 0x28 || op == 0x30 || op == 0x38 || op == 0x40 || op == 0x44 || op == 0x48 || op == gx::kKeepRegisters || op == gx::kRestoreRegisters || op == gx::kSceneDrawn || op == 0x61 || (op & 0xC0) == 0x80) continue;
         expect(Stream().bp(0, 1).u8(uint32_t(op)).u32(0).u32(0), "unknown command");
     }
     expect(Stream().bp(0, 1).u8(1), "(byte 5 of the stream)");
