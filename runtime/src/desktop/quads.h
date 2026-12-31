@@ -1,0 +1,37 @@
+#pragma once
+#include <unordered_map>
+
+#include "../ui/canvas.h"
+#include "../vk/vk.h"
+
+namespace desktop {
+
+class Quads {
+protected:
+    struct Texture {
+        gfx::Image image;
+        VkImageView view = VK_NULL_HANDLE;
+        uint64_t used = 0;
+    };
+    static constexpr VkFormat kFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    void objects();
+    Texture& texture(const ui::ImagePtr& image);
+    void forget(uint64_t kept);
+    void paint(VkCommandBuffer cmd, const ui::Canvas& canvas, VkExtent2D size);
+    void bind(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size, const ui::Canvas& canvas);
+    void quads(VkCommandBuffer cmd, VkImageView view, const std::vector<ui::Vertex>& vertices, bool adds);
+    static void retire(Texture& t);
+
+    std::unordered_map<uint64_t, Texture> textures_;
+    uint64_t count_ = 0;
+
+private:
+    VkPipeline pipeline(VkRenderPass pass, VkFormat format);
+
+    VkDescriptorSetLayout set_layout_ = VK_NULL_HANDLE;
+    VkPipelineLayout layout_ = VK_NULL_HANDLE;
+    VkShaderModule vertex_ = VK_NULL_HANDLE, fragment_ = VK_NULL_HANDLE;
+    std::unordered_map<int, VkPipeline> pipelines_;
+};
+
+}  // namespace desktop

@@ -1,8 +1,12 @@
+# stb_image: reads the background of the options, which is a JPEG file
+FetchContent_Declare(stb_image URL https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/stb_image.h
+                     URL_HASH SHA256=dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020 DOWNLOAD_NO_EXTRACT ON)
+FetchContent_MakeAvailable(stb_image)
 set(UI_RES ${CMAKE_SOURCE_DIR}/android/app/src/main/res)
 set(UI_ASSET_FILES
   setup_background.png setup_box.9.png setup_btn_main.9.png setup_btn_normal.9.png setup_btn_pressed.9.png setup_btn_selected.9.png
   setup_btn_red.9.png setup_btn_red_pressed.9.png progress_track.png progress_fill.png progress_head.png setup_info.png setup_music.png
-  scroll_track.png scroll_thumb.png)
+  scroll_track.png scroll_thumb.png setup_help.png menu_background.jpg)
 list(TRANSFORM UI_ASSET_FILES PREPEND ${UI_RES}/drawable-nodpi/)
 file(GLOB UI_TEXT_FILES CONFIGURE_DEPENDS ${UI_RES}/values*/strings.xml ${CMAKE_SOURCE_DIR}/runtime/src/ui/res/values*/desktop.xml)
 set(UI_ASSETS_C "__asm__(\n#if defined(__APPLE__)\n\".const_data\\n\"\n#elif defined(_WIN32)\n\".section .rdata,\\\"dr\\\"\\n\"\n#else\n\".section .rodata\\n\"\n#endif\n")
@@ -35,4 +39,4 @@ ${UI_ASSETS_TABLE}    {0, 0, 0},
 set_source_files_properties(${CMAKE_BINARY_DIR}/ui_assets.c PROPERTIES OBJECT_DEPENDS "${UI_ASSET_FILES};${UI_TEXT_FILES}")
 file(GLOB UI_SOURCES CONFIGURE_DEPENDS runtime/src/ui/*.cpp)
 target_sources(superpaperflip PRIVATE ${UI_SOURCES} ${CMAKE_BINARY_DIR}/ui_assets.c)
-target_include_directories(superpaperflip PRIVATE ${stb_truetype_SOURCE_DIR})
+target_include_directories(superpaperflip PRIVATE ${stb_truetype_SOURCE_DIR} ${stb_image_SOURCE_DIR})

@@ -1,6 +1,11 @@
 #include "assets.h"
 
 #include <SDL3/SDL.h>
+#define STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_STATIC
+#define STBI_ONLY_JPEG
+#define STBI_NO_STDIO
+#include <stb_image.h>
 
 #include <algorithm>
 #include <cstring>
@@ -69,6 +74,25 @@ ImagePtr grey_picture(const std::string& name) {
     const auto [it, first] = kept.try_emplace(name);
     if (const std::string_view file = asset(name); first && !file.empty()) it->second = png(file, nullptr, nullptr, true);
     return it->second;
+}
+
+ImagePtr jpeg(const std::string& name) {
+    const std::string_view file = asset(name);
+    int w = 0, h = 0, parts = 0;
+    stbi_uc* pixels = stbi_load_from_memory((const stbi_uc*)file.data(), (int)file.size(), &w, &h, &parts, 4);
+    if (!pixels) return nullptr;
+    auto image = std::make_shared<Image>(w, h, std::vector<uint8_t>(pixels, pixels + (size_t)w * h * 4));
+    stbi_image_free(pixels);
+    return image;
+}
+
+ImagePtr picture_file(const std::string& path, int width) {
+    size_t size = 0;
+    void* data = SDL_LoadFile(path.c_str(), &size);
+    ImagePtr p = data ? png({(const char*)data, size}, nullptr, nullptr) : nullptr;
+    SDL_free(data);
+    while (p && p->w >= 2 * width && p->h > 1) p = std::make_shared<Image>(*p->smaller());
+    return p;
 }
 
 NinePatch nine_patch(const std::string& name) {

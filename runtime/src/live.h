@@ -41,6 +41,7 @@ void set_lines(int lines);
 void set_redrawn(bool on);  // false: the game's own pictures; the redrawn ones are kept
 bool saving();        // the game writes a file: it should not be held now
 void pause(bool on);  // the game stands still from its next retrace on
+void show_page();     // draws the page over the game (gfx::set_page) as it is now, whether the game runs or not
 void look_again();    // states::wanted() or states::holds() has changed
 void stop();          // holds it for good; a save that is being written is finished first
 

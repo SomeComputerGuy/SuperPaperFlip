@@ -3477,6 +3477,13 @@ static void look_for_light() {
     });
 }
 
+void show_page() {
+    DrcPage* const page = page_over_game();
+    if (!page) return;
+    if (gen_on()) fg_wait_present(true);
+    if (!present_frame(page)) submit();
+}
+
 void show_again() {
     g_show_tries--;
     if (page_over_game()) g_unshown &= ~kMainWindow;

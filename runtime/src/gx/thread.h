@@ -62,6 +62,7 @@ public:
     void load_state(const State& from, const std::function<void()>& memory);
 
     // ---- any thread
+    void run_soon(std::function<void()> wish);  // as run_there(), but nobody waits; of several that wait for the thread the last one counts
     void stop() { ring_.stop(""); wake_all(); }
     std::string error() const { return ring_.error(); }
     uint64_t waits_for_copies() const { return waits_for_copies_.load(std::memory_order_relaxed); }
@@ -108,6 +109,7 @@ private:
     std::vector<Written> to_take_;
     size_t taken_ = 0;
     std::function<void()> wish_;  // run_there()
+    std::function<void()> soon_;  // run_soon()
     bool at_wish_ = false;
     std::atomic<uint64_t> drawn_{0};
     std::atomic<uint64_t> waits_for_copies_{0};

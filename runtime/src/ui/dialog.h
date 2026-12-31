@@ -28,8 +28,9 @@ struct Dialog {
 class DialogView : public Targets {
 public:
     void open(const Dialog& dialog);
-    void draw(Canvas& c, const Dialog& dialog, float d, float seconds, Rect within = {});
+    void draw(Canvas& c, const Dialog& dialog, float d, float seconds, Rect within = {}, float text_scale = 1);
     bool scroll(float lines);
+    bool drawn() const { return drawn_; }  // since open()
 
 private:
     struct Words {
@@ -48,6 +49,7 @@ private:
     Parchment paper_;
     float wide_ = 0, scroll_ = 0, most_ = 0, d_ = 1;
     float to_ = 0, seconds_ = 0;  // where it scrolls to; when it was drawn last
+    bool drawn_ = false;
 };
 
 }  // namespace ui

@@ -95,12 +95,13 @@ void GraphicsThread::write_copy(const Copies::Made& c) {
 
 void GraphicsThread::before() {
     if (host_.delay) host_.delay();
-    std::function<void()> wish;
+    std::function<void()> wish, soon;
     {
         const std::lock_guard<std::mutex> lock(mutex_);
-        wish.swap(wish_);
+        wish.swap(wish_), soon.swap(soon_);
         at_wish_ = wish != nullptr;
     }
+    if (soon) soon();
     if (!wish) return;
     wish();
     {
@@ -163,6 +164,14 @@ void GraphicsThread::run_there(std::function<void()> wish) {
     lock.lock();
     changed_.wait(lock, [&] { return !at_wish_ && (!wish_ || ring_.stopped()); });
     wish_ = nullptr;
+}
+
+void GraphicsThread::run_soon(std::function<void()> wish) {
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        soon_ = std::move(wish);
+    }
+    ring_.call();
 }
 
 bool GraphicsThread::save_state(State& to) {

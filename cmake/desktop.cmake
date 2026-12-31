@@ -93,6 +93,7 @@ set(LIC_PARTS
   "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
   ${MOLTENVK_LICENSE}
   "noclip.website (how the game's figures are stored and move, in runtime/src/art/figure.cpp)|MIT|${CMAKE_SOURCE_DIR}/licenses/LICENSE-noclip.txt"
+  "stb_image|MIT or Public domain (notice in stb_image.h)|"
   ${REDRAW_LICENSES}
   ${DISC_LICENSES}
   "libarchive (archives)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"

@@ -72,6 +72,7 @@ struct DrcPage {
 };
 void set_drc_page(DrcPage* page);
 void set_page(DrcPage* page);
+void show_page();  // graphics thread: draws that of set_page() now, without a picture of the game
 
 struct Upload {
     VkBuffer buf = VK_NULL_HANDLE;

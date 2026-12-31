@@ -279,6 +279,8 @@ void pause(bool on) {
     g_changed.notify_all();
 }
 
+void show_page() { g_graphics->run_soon(gfx::show_page); }
+
 void look_again() {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_changed.notify_all();

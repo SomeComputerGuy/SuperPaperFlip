@@ -20,36 +20,6 @@ int primary(const Dialog& q) {
     return (int)q.buttons.size() - 1;
 }
 
-void green_plate(Canvas& c, Rect b, float d) {
-    const float s = 10 * d, e = 1.5f * d;
-    c.polygon({{b.x + s - e, b.y - e}, {b.right() + 2 * e, b.y - e}, {b.right() - s + e, b.bottom() + e}, {b.x - 2 * e, b.bottom() + e}}, 0xCCFFFFFF);
-    const Rect in = b.inset(e, e);
-    constexpr int kSteps = 16;
-    for (int i = 0; i < kSteps; i++) {
-        const float t0 = (float)i / kSteps, t1 = (float)(i + 1) / kSteps;
-        Color mix = 0xFF;
-        for (int shift = 16; shift >= 0; shift -= 8) mix = mix << 8 | (Color)std::lround((0xB4EA86 >> shift & 255) * (1 - t0) + (0x5DBA42 >> shift & 255) * t0);
-        const auto left = [&](float t) { return in.x + s * (1 - t); };
-        const auto right = [&](float t) { return in.right() - s * t; };
-        const float y0 = in.y + in.h * t0, y1 = in.y + in.h * t1;
-        c.polygon({{left(t0), y0}, {right(t0), y0}, {right(t1), y1}, {left(t1), y1}}, mix);
-    }
-}
-
-void ring(Canvas& c, Rect r, float radius, float wide, Color color) {
-    constexpr int kSteps = 8;
-    std::vector<std::pair<float, float>> out, in;
-    for (int corner = 0; corner < 4; corner++) {
-        const float x = corner == 0 || corner == 3 ? r.right() - radius : r.x + radius, y = corner < 2 ? r.bottom() - radius : r.y + radius;
-        for (int i = 0; i <= kSteps; i++) {
-            const float a = ((float)corner + (float)i / kSteps) * 1.5707963f;
-            out.push_back({x + radius * std::cos(a), y + radius * std::sin(a)});
-            in.push_back({x + (radius - wide) * std::cos(a), y + (radius - wide) * std::sin(a)});
-        }
-    }
-    for (size_t i = 0, n = out.size(); i < n; i++) c.polygon({out[i], out[(i + 1) % n], in[(i + 1) % n], in[i]}, color);
-}
-
 }  // namespace
 
 int Dialog::focus() const {
@@ -73,6 +43,7 @@ bool Dialog::flip(int target) {
 void DialogView::open(const Dialog& q) {
     wide_ = scroll_ = to_ = 0;
     pressed = -1;
+    drawn_ = false;
     focus = q.focus();
     at_.clear();
 }
@@ -125,10 +96,11 @@ void DialogView::toggle(Canvas& c, const Dialog::Toggle& t, Rect to, bool focuse
     art_button(c, b, button, 15 * kSp * d_, d_, focused, down);
 }
 
-void DialogView::draw(Canvas& c, const Dialog& q, float d, float seconds, Rect within) {
+void DialogView::draw(Canvas& c, const Dialog& q, float d, float seconds, Rect within, float text_scale) {
     d_ = d;
+    drawn_ = true;
     const bool boxed = q.within && within.w > 0, bare = q.text.empty() && !q.art && q.toggles.empty();
-    const float sp = d * kSp;
+    const float sp = d * kSp * text_scale;
     const NinePatch box = nine_patch("setup_box.9.png");
     float left = (kFrame + 20) * d, right = left, top = (kFrame + 12) * d, bottom = (kFrame + 14) * d;
     if (boxed && box.image) {

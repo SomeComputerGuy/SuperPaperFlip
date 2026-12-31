@@ -94,44 +94,21 @@ void SetupView::draw(Canvas& c, const SetupPage& p, float seconds) {
         corner(c, left_, p.music == SetupPage::On ? picture("setup_music.png") : grey_picture("setup_music.png"));
         if (p.music == SetupPage::Off && scene_ && scene_->cross().w) {
             const float wide = left_.w * kCross;
-            c.image(scene_image(scene_->cross()), {left_.right() - wide, left_.bottom() - wide, wide, wide});
+            c.image(sprites_.image(scene_->cross()), {left_.right() - wide, left_.bottom() - wide, wide, wide});
         }
     }
     if (info_) corner(c, right_, picture("setup_info.png"));
     if (focus >= 0 && focus < (int)at_.size() && at_[focus].w > 0) selection_mark(c, at_[focus], d);
     if (scene_) {
-        scene_->front(sprites_, corners_);
-        sprites(c);
+        scene_->front(sprites_.all, sprites_.corners);
+        sprites_.draw(c);
     }
 }
 
 void SetupView::set_scene(std::unique_ptr<art::Scene> scene) {
     scene_ = std::move(scene);
-    images_.clear();
+    sprites_ = {};
     if (scene_ && !scene_->lettering().empty()) use_game_font(scene_->lettering());
-}
-
-ImagePtr SetupView::scene_image(const art::Picture& p) {
-    ImagePtr& image = images_[p.id];
-    const auto* from = (const uint8_t*)p.pixels.data();
-    if (!image) image = Image::straight(p.w, p.h, {from, from + p.pixels.size() * 4});
-    return image;
-}
-
-void SetupView::sprites(Canvas& c) {
-    for (const art::Sprite& s : sprites_) {
-        ImagePtr image = scene_image(*s.picture);
-        if (!s.count) {
-            c.turned(std::move(image), s.x, s.y, s.w, s.h, s.degrees, (Color)std::lround(255 * s.alpha) << 24 | 0xFFFFFF);
-            continue;
-        }
-        mesh_.clear();
-        for (int i = s.from; i < s.from + s.count; i++) {
-            const art::Corner& k = corners_[(size_t)i];
-            mesh_.push_back({k.x, k.y, k.u / (float)image->w, k.v / (float)image->h, (k.colour & 0xFF00FF00) | (k.colour & 0xFF) << 16 | (k.colour >> 16 & 0xFF)});
-        }
-        c.mesh(std::move(image), mesh_, s.adds);
-    }
 }
 
 void SetupView::draw_scene(Canvas& c, float card_wide, float card_tall, float seconds) {
@@ -139,9 +116,9 @@ void SetupView::draw_scene(Canvas& c, float card_wide, float card_tall, float se
     for (const Rect& r : {left_, right_})
         if (r.w > 0) taken.push_back({r.x, r.y, r.w, r.h});
     scene_->place(c.width(), c.height(), std::min(c.width(), c.height()), taken, card_wide, card_tall);
-    scene_->draw(seconds, sprites_, corners_);
-    for (const int id : scene_->gone()) images_.erase(id);
-    sprites(c);
+    scene_->draw(seconds, sprites_.all, sprites_.corners);
+    sprites_.forget(scene_->gone());
+    sprites_.draw(c);
 }
 
 void SetupView::banner(Canvas& c, const SetupPage& p, float d, float seconds) {
@@ -208,8 +185,8 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, f
         const auto [x, middle] = bar(c, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, level_);
         const float unit = bar_wide / kBarArt;
         if (scene_ && scene_->has_dash()) {
-            scene_->dash(seconds, x, middle, kDash * unit, sprites_, corners_);
-            sprites(c);
+            scene_->dash(seconds, x, middle, kDash * unit, sprites_.all, sprites_.corners);
+            sprites_.draw(c);
         } else c.image(picture("progress_head.png"), {x - kHead * unit / 2, middle - kHead * unit / 2, kHead * unit, kHead * unit});
         if (p.buttons.empty()) return;
         const float wide = std::min(in.w, std::max(kLeastCancel * d, texts[0] * 15 / 17 + pads[0]));
