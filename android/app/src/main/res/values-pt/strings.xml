@@ -38,6 +38,7 @@
     <string name="game_unknown">O SuperPaperFlip não conhece esta versão do jogo.</string>
     <string name="work_channel">Configuração do jogo</string>
     <string name="work_compiling">A preparar o código do jogo</string>
+    <string name="check_running">A verificar os ficheiros do jogo...</string>
     <string name="compile_detail_split">A dividir o código · %1$d:%2$02d</string>
     <string name="space_title">Armazenamento livre insuficiente</string>
     <string name="space_text">Este passo precisa de cerca de %1$d MB de armazenamento livre; %2$d MB estão livres. Liberte mais %3$d MB e tente outra vez.</string>
@@ -404,7 +405,7 @@
     <string name="region_kor">Coreia</string>
     <string name="opt_check_game">Verificar o ficheiro do jogo</string>
     <string name="opt_check_game_hint">Lê todo o jogo e mostra se está danificado. Pode demorar alguns minutos; podes parar.</string>
-    <string name="check_running">A verificar o jogo... %1$d%%</string>
+    <string name="check_game_running">A verificar o jogo... %1$d%%</string>
     <string name="check_stop">Parar</string>
     <string name="check_ok">O jogo está completo e sem danos.</string>
     <string name="check_read_only">Todo o jogo pode ser lido. Este tipo de ficheiro não tem somas de verificação, por isso pequenos danos não se conseguem encontrar.</string>

@@ -38,6 +38,7 @@
     <string name="game_unknown">SuperPaperFlip no conoce esta versión del juego.</string>
     <string name="work_channel">Preparación del juego</string>
     <string name="work_compiling">Preparando el código del juego</string>
+    <string name="check_running">Comprobando los archivos del juego...</string>
     <string name="compile_detail_split">Dividiendo el código · %1$d:%2$02d</string>
     <string name="space_title">No hay suficiente espacio libre</string>
     <string name="space_text">Este paso necesita unos %1$d MB de espacio libre; hay %2$d MB libres. Libera %3$d MB más e inténtalo de nuevo.</string>
@@ -404,7 +405,7 @@
     <string name="region_kor">Corea</string>
     <string name="opt_check_game">Comprobar el archivo del juego</string>
     <string name="opt_check_game_hint">Lee todo el juego y muestra si está dañado. Puede tardar unos minutos; puedes detenerlo.</string>
-    <string name="check_running">Comprobando el juego... %1$d %%</string>
+    <string name="check_game_running">Comprobando el juego... %1$d %%</string>
     <string name="check_stop">Detener</string>
     <string name="check_ok">El juego está completo y sin daños.</string>
     <string name="check_read_only">Se puede leer todo el juego. Este tipo de archivo no tiene sumas de comprobación, así que no se pueden detectar daños pequeños.</string>

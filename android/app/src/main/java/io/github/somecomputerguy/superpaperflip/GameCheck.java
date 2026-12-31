@@ -9,14 +9,14 @@ final class GameCheck {
 
     static void ask(MainActivity a, Runnable then) {
         final Uri game = Uri.parse(a.prefs.getString(MainActivity.GAME, ""));
-        final GameDialog box = new GameDialog(a).title(R.string.opt_check_game).message(a.getString(R.string.check_running, 0)).button(R.string.check_stop, Native::stopCheck);
+        final GameDialog box = new GameDialog(a).title(R.string.opt_check_game).message(a.getString(R.string.check_game_running, 0)).button(R.string.check_stop, Native::stopCheck);
         box.setOnCancelListener(d -> Native.stopCheck());
         box.show();
         final Runnable look = new Runnable() {
             @Override
             public void run() {
                 if (!box.isShowing()) return;
-                box.setMessage(a.getString(R.string.check_running, Native.checked()));
+                box.setMessage(a.getString(R.string.check_game_running, Native.checked()));
                 box.getWindow().getDecorView().postDelayed(this, 500);
             }
         };

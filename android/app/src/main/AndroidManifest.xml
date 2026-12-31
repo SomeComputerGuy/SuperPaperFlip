@@ -90,6 +90,16 @@
             android:exported="false"
             android:targetActivity=".MainActivity" />
         <provider
+            android:name=".GameFilesProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <provider
             android:name=".CrashLogProvider"
             android:authorities="${applicationId}.crashlogs"
             android:exported="false"

@@ -41,6 +41,7 @@
     <string name="game_unknown">SuperPaperFlip does not know this version of the game.</string>
     <string name="work_channel">Game setup</string>
     <string name="work_compiling">Preparing the game code</string>
+    <string name="check_running">Checking the game files...</string>
     <string name="compile_detail_split">Splitting the code · %1$d:%2$02d</string>
     <string name="space_title">Not enough free storage</string>
     <string name="space_text">This step needs about %1$d MB of free storage; %2$d MB are free. Free up %3$d MB more and try again.</string>
@@ -407,7 +408,7 @@
     <string name="region_kor">Korea</string>
     <string name="opt_check_game">Check game file</string>
     <string name="opt_check_game_hint">Reads the whole game and shows whether it is damaged. This can take a few minutes; you can stop it.</string>
-    <string name="check_running">Checking the game... %1$d%%</string>
+    <string name="check_game_running">Checking the game... %1$d%%</string>
     <string name="check_stop">Stop</string>
     <string name="check_ok">The game is complete and undamaged.</string>
     <string name="check_read_only">All of the game can be read. This kind of file has no checksums, so small damage can\'t be found.</string>

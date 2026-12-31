@@ -50,7 +50,7 @@ int g_shown = 0;
 ui::Dialog running(int done) {
     ui::Dialog d;
     d.title = text("opt_check_game");
-    d.text = text("check_running", {std::to_string(done)});
+    d.text = text("check_game_running", {std::to_string(done)});
     d.buttons = {{text("check_stop"), ui::Button::Cancel}};
     return d;
 }

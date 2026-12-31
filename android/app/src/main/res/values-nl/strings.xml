@@ -38,6 +38,7 @@
     <string name="game_unknown">SuperPaperFlip kent deze versie van het spel niet.</string>
     <string name="work_channel">Spelinstallatie</string>
     <string name="work_compiling">Spelcode voorbereiden</string>
+    <string name="check_running">Spelbestanden controleren...</string>
     <string name="compile_detail_split">Code verdelen · %1$d:%2$02d</string>
     <string name="space_title">Niet genoeg vrije opslag</string>
     <string name="space_text">Deze stap heeft ongeveer %1$d MB vrije opslag nodig; %2$d MB is vrij. Maak nog %3$d MB vrij en probeer het opnieuw.</string>
@@ -404,7 +405,7 @@
     <string name="region_kor">Korea</string>
     <string name="opt_check_game">Spelbestand controleren</string>
     <string name="opt_check_game_hint">Leest het hele spel en toont of het beschadigd is. Dit kan een paar minuten duren; je kunt het stoppen.</string>
-    <string name="check_running">Het spel wordt gecontroleerd... %1$d%%</string>
+    <string name="check_game_running">Het spel wordt gecontroleerd... %1$d%%</string>
     <string name="check_stop">Stoppen</string>
     <string name="check_ok">Het spel is compleet en onbeschadigd.</string>
     <string name="check_read_only">Het hele spel is leesbaar. Dit soort bestand heeft geen controlesommen, dus kleine schade is niet te vinden.</string>
