@@ -21,6 +21,7 @@
 #include "../crash_info.h"
 #include "../deep_thread.h"
 #include "../game.h"
+#include "../hud/map.h"
 #include "../hud/plan.h"
 #include "../input/layout.h"
 #include "../live.h"
@@ -343,14 +344,22 @@ JNI_FN(jintArray, closeScene)(JNIEnv* env, jclass, jint at) {
 
 // ---- what the second screen shows
 
-static hud::Device g_screens;  // the app's main thread
+// the app's main thread
+static hud::Device g_screens;
+static struct {
+    hud::Plan plan;
+    hud::State state;
+    std::shared_ptr<const hud::Live> live;
+    std::unique_ptr<hud::RoomMap> map;
+    std::vector<hud::Sprite> sprites;
+} g_second;
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look, jintArray values) {
-    static hud::Plan plan;
+    hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
     d.second = there, d.on_tv = on_tv, d.front = front, d.menu = menu;
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
     hud::watch(hud::reads(d));
-    const hud::State s = hud::shown(g_started ? live::drawn() : 0);
+    const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);
     plan = hud::next(plan, d, s, seconds);
     const jfloat is[] = {plan.black, plan.dim};
     const hud::Figures& f = plan.figures;
@@ -358,6 +367,28 @@ JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean on_tv, jb
     env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);
     env->SetIntArrayRegion(values, 0, (jsize)std::size(all), all);
     return (jint)plan.page;
+}
+// The map of the room on the level's page, after secondPage(). In `to` for each picture its number, place and size in the field, how strong it is, and how many it stands for.
+JNI_FN(jint, secondMap)(JNIEnv* env, jclass, jint w, jint h, jfloat unit, jint colour, jfloat seconds, jfloatArray to) {
+    constexpr size_t kEach = 7;
+    auto& all = g_second.sprites;
+    if (!g_game || !g_started) return 0;
+    if (!g_second.map)
+        g_second.map = std::make_unique<hud::RoomMap>([](hud::Rooms& rooms) { return g_game->rooms(rooms); }, [disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); });
+    const uint32_t c = (uint32_t)colour & 0xFFFFFF;
+    all = g_second.map->show(g_second.plan.room, g_second.state, g_second.live, {hud::mix(c, 0, 0.2f), hud::mix(c, 0xFFFFFF, 0.5f), hud::mix(c, 0, 0.65f)}, (float)w, (float)h, unit, seconds);
+    all.resize(std::min(all.size(), (size_t)env->GetArrayLength(to) / kEach));
+    std::vector<jfloat> out;
+    for (const hud::Sprite& s : all) out.insert(out.end(), {(jfloat)s.image->id, s.x, s.y, s.w, s.h, s.alpha, (jfloat)s.count});
+    env->SetFloatArrayRegion(to, 0, (jsize)out.size(), out.data());
+    return (jint)all.size();
+}
+// The picture of a sprite of the last secondMap(), as a bitmap has it; it is there until the next one.
+JNI_FN(jobject, secondPicture)(JNIEnv* env, jclass, jint sprite, jintArray size) {
+    const hud::Image& i = *g_second.sprites.at((size_t)sprite).image;
+    const jint is[] = {i.w, i.h};
+    env->SetIntArrayRegion(size, 0, 2, is);
+    return env->NewDirectByteBuffer((void*)i.pixels.data(), (jlong)i.pixels.size());
 }
 
 // ---- the running game

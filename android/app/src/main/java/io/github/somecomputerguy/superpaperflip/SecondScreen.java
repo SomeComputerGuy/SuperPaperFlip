@@ -174,7 +174,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         @Override
         void move() {
             float now = PageMotion.seconds();
-            int page = page(display, Math.min(now - last, LONGEST));
+            float seconds = Math.min(now - last, LONGEST);
+            int page = page(display, seconds);
             last = now;
             if (page == Native.PAGE_NONE) {
                 handler.post(again);
@@ -182,7 +183,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             }
             dark.setAlpha(1 - (1 - look[Native.BLACK]) * (1 - look[Native.DIM] / 2));
             level.setVisibility(page == Native.PAGE_LEVEL ? VISIBLE : INVISIBLE);
-            if (page == Native.PAGE_LEVEL) level.show(values);
+            if (page == Native.PAGE_LEVEL) level.show(values, seconds);
             if (page != Native.PAGE_TITLE) return;
             if (!there && Native.secondScene()) {
                 there = true;
