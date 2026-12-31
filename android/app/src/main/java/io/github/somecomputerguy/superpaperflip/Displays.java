@@ -12,7 +12,7 @@ final class Displays {
     private static final int EXTERNAL = 2, WIFI = 3;  // Display.getType()
 
     // the game above and a page below it in one window, as on an unfolded phone
-    private static final float LOWER_WIDEST = 3, LOWER_TALLEST = 1.14f, LEAST_GAME = 0.7f;
+    private static final float LOWER_WIDEST = 3, LEAST_GAME = 0.7f;
 
     private Displays() {}
 
@@ -20,8 +20,7 @@ final class Displays {
     static int gameLines(int w, int h) { return Math.min(Math.round(w * 9 / 16f), h - (int) Math.ceil(w / LOWER_WIDEST)); }
 
     static boolean roomForBoth(int w, int h) {
-        final int game = gameLines(w, h);
-        return game * 16f / (w * 9f) >= LEAST_GAME && w >= (h - game) * LOWER_TALLEST;
+        return gameLines(w, h) * 16f / (w * 9f) >= LEAST_GAME;
     }
 
     static boolean tv(Display d) {

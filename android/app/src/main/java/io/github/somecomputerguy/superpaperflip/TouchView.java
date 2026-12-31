@@ -207,12 +207,6 @@ final class TouchView extends FrameLayout {
         return found;
     }
 
-    private View page;  // below the game's picture; null: that is as large as this
-
-    void picture(View page, boolean above) { this.page = above ? page : null; }
-
-    private float pictureTall() { return page == null ? getHeight() : page.getTop(); }
-
     /** a finger that nothing else takes: is it for the directions? */
     private boolean steers(float x, float y) {
         if (!shown || steering != NOBODY) return false;
@@ -299,13 +293,13 @@ final class TouchView extends FrameLayout {
         if (started) use(true);
         if (started && at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0) {
             if (steers(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) steering = finger;
-            else if (pointing == NOBODY && e.getY(e.getActionIndex()) < pictureTall()) pointing = finger;
+            else if (pointing == NOBODY) pointing = finger;
         }
         int now = 0;
         for (int i = 0; i < e.getPointerCount(); i++) {
             final boolean gone = ended && i == e.getActionIndex();
             if (e.getPointerId(i) == pointing) {
-                Native.setPointer(!gone, e.getX(i) / getWidth(), Math.min(e.getY(i) / pictureTall(), 1));
+                Native.setPointer(!gone, e.getX(i) / getWidth(), e.getY(i) / getHeight());
                 if (gone) pointing = NOBODY;
             } else if (e.getPointerId(i) == steering) {
                 if (gone) letGo();

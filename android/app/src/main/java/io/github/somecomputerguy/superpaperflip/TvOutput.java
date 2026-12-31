@@ -59,6 +59,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
         });
         try {
             w.show();
+            failed = -1;
         } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException e) {
             Log.w("superpaperflip", "no window on the TV", e);
             window = null;
@@ -68,6 +69,8 @@ final class TvOutput implements DisplayManager.DisplayListener {
             if (tries < TRIES) handler.postDelayed(again, tries * WAIT_MS);
         }
     }
+
+    void tryAgain() { failed = -1; }
 
     void sizeSurface() { if (window != null) window.size(); }
 

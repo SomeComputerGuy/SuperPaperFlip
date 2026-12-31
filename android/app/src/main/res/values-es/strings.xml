@@ -118,6 +118,7 @@
         <item>Horizontal invertida</item>
     </string-array>
     <string name="opt_level_page">Página de nivel en la segunda pantalla</string>
+    <string name="opt_level_page_here">Página de nivel en este dispositivo</string>
     <string name="opt_level_page_hint">Muestra allí, mientras juegas, un mapa de la sala en la que estás, con PC, puntos y monedas.</string>
     <string name="opt_both">Página debajo del juego</string>
     <string name="opt_both_hint">Arriba el juego y debajo un mapa de la sala con PC, puntos y monedas.</string>

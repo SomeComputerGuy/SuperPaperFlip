@@ -118,6 +118,7 @@
         <item>Альбомная перевёрнутая</item>
     </string-array>
     <string name="opt_level_page">Страница уровня на втором экране</string>
+    <string name="opt_level_page_here">Страница уровня на этом устройстве</string>
     <string name="opt_level_page_hint">Во время игры показывает там карту комнаты, в которой вы находитесь, а также здоровье, очки и монеты.</string>
     <string name="opt_both">Страница под игрой</string>
     <string name="opt_both_hint">Сверху игра, под ней карта комнаты, здоровье, очки и монеты.</string>

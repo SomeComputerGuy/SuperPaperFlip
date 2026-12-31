@@ -1404,7 +1404,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** a second one of the device itself */
-    private boolean otherScreen() { return Displays.other(this, getDisplay().getDisplayId(), false) != null; }
+    boolean otherScreen() { return Displays.other(this, getDisplay().getDisplayId(), false) != null; }
 
     private void lies(boolean down) {
         if (down == lying) return;
@@ -1909,7 +1909,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyAspect();
         applyLevelPage();
         pagePlace.setVisibility(there || both ? View.VISIBLE : View.GONE);
-        touch.picture(pagePlace, both);
         if (both != before) pagePlace.getParent().requestLayout();
         second.place(both || there && tvRole() == Displays.IN_HAND ? pagePlace : null);
         dark.cover(allOnTv());
@@ -1933,11 +1932,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         playing = true;
         screenRoot = null;
         final SurfaceView picture = new SurfaceView(this);
+        final FrameLayout over = new FrameLayout(this);  // the buttons and notes, as large as the picture
         final FrameLayout all = new FrameLayout(this) {
             @Override
             protected void onMeasure(int wide, int tall) {
                 final int w = MeasureSpec.getSize(wide), h = MeasureSpec.getSize(tall), game = both ? Displays.gameLines(w, h) : h;
-                picture.getLayoutParams().height = both ? game : -1;
+                picture.getLayoutParams().height = over.getLayoutParams().height = both ? game : -1;
                 pagePlace.getLayoutParams().height = both ? h - game : -1;
                 super.onMeasure(wide, tall);
             }
@@ -1952,7 +1952,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         dark = new DarkCover(this);
         all.addView(picture, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP));
         all.addView(pagePlace, new FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM));
-        all.addView(touch);
+        over.addView(touch);
+        all.addView(over, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP));
         all.addView(dark);
         perf = null;
         applyPerf();
@@ -2103,6 +2104,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         handler.postDelayed(awayCheck, AWAY_RESUME_MS);
         if (playing) {
+            onTv.tryAgain();
             tvChanged();
             motion.start();
             pauseGame();
