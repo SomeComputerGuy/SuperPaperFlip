@@ -151,9 +151,12 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d, f
     const float fixed = it + ib + status + work + grid.height + (n && !works && !p.words.empty() ? kRowGap * d : 0);
     const std::vector<std::u32string> words = p.words.empty() ? std::vector<std::u32string>() : fit(p.words, kGame, text, inner, area.h - fixed);
     const float line_tall = p.words.empty() ? 0 : font(kGame, words[0]).height(text), need = std::min(area.h, fixed + line_tall * (float)words.size());
-    // no lower than that of the page before
-    const float tall = scene_ && wide_ == c.width() && high_ == c.height() ? std::max(need, std::min(tall_, area.h)) : need;
-    tall_ = tall, wide_ = c.width(), high_ = c.height();
+    // a page of work is no lower than the one before, whatever question came between them
+    const bool same = scene_ && wide_ == c.width() && high_ == c.height();
+    const float tall = works && same ? std::max(need, std::min(tall_, area.h)) : need;
+    if (works) tall_ = tall;
+    else if (!same) tall_ = 0;
+    wide_ = c.width(), high_ = c.height();
     Rect at{area.cx() - (inner + il + ir) / 2, area.bottom() - tall, inner + il + ir, tall};
     if (scene_) {
         draw_scene(c, at.w, at.h, seconds);

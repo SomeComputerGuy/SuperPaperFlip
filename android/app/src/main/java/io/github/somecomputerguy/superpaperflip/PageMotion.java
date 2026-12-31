@@ -126,8 +126,8 @@ final class PageMotion {
             this.banner = banner;
         }
 
-        /** How high the card is at least. */
-        int leastCard() { return PageScene.there() && getWidth() == beforeWide && getHeight() == beforeTall ? beforeCard : 0; }
+        /** How high the card is at least: a page of work is no lower than the one before, whatever question came between them. */
+        int leastCard() { return bar != null && PageScene.there() && getWidth() == beforeWide && getHeight() == beforeTall ? beforeCard : 0; }
 
         @Override
         void move() {
@@ -170,9 +170,10 @@ final class PageMotion {
             }
             float top = Native.placeScene(getWidth(), getHeight(), AppDensity.side(getContext(), getWidth(), getHeight()), all, card.getWidth(), card.getHeight());
             slot.setTranslationY(Math.round(top) - slot.getTop() - card.getTop());
+            if (bar != null) keptCard = card.getHeight();
+            else if (getWidth() != keptWide || getHeight() != keptTall) keptCard = 0;
             keptWide = getWidth();
             keptTall = getHeight();
-            keptCard = card.getHeight();
             keptCorners = own;
         }
 
