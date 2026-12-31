@@ -730,7 +730,6 @@ int tests(const char* self, const std::string& folder) {
 extern "C" {
 void hle_unimplemented(Cpu*, const char* library, const char* name) { throw std::runtime_error(std::string(library) + " " + name); }
 void ppc_unimplemented(Cpu*, uint32_t, uint32_t) { throw std::runtime_error("ppc_unimplemented"); }
-void ppc_gqr0_changed(uint32_t) { throw std::runtime_error("ppc_gqr0_changed"); }
 void ppc_undef_call(Cpu*, uint32_t) { throw std::runtime_error("ppc_undef_call"); }
 void ppc_trap(Cpu*, uint32_t) { throw std::runtime_error("ppc_trap"); }
 uint64_t ppc_timebase(Cpu*) { return 0; }

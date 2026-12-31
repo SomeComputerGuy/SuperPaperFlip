@@ -645,16 +645,15 @@ void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const
     auto has = [](const std::vector<const Tex*>& v, const Tex* t) { return std::find(v.begin(), v.end(), t) != v.end(); };
     VkPipeline bound = VK_NULL_HANDLE;
     for (const Pass& p : passes) {
-        bool afterWrite = false, afterRead = false;
-        for (auto* t : p.ins) afterWrite |= has(written, t);
-        for (auto* t : p.outs) afterWrite |= has(written, t), afterRead |= has(read, t);
-        if (afterWrite || afterRead) {
+        bool dep = false;
+        for (auto* t : p.ins) dep |= has(written, t);
+        for (auto* t : p.outs) dep |= has(written, t) || has(read, t);
+        if (dep) {
             VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
             mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
             mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-            // what was only read has no writes to make visible: it is enough that the reading is over
-            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, afterWrite, afterWrite ? &mb : nullptr, 0,
-                                 nullptr, 0, nullptr);
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0,
+                                 nullptr);
             written.clear();
             read.clear();
         }

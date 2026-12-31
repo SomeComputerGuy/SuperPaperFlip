@@ -79,7 +79,6 @@ void load(Cpu* c, uint32_t t) {
     ppc_mtxer(c, ld32(t + kXer));
     c->lr = ld32(t + kLr), c->ctr = ld32(t + kCtr), c->fpscr = ld32(t + kFpscr), c->msr = ld32(t + kMsr);
     for (uint32_t i = 0; i < 8; i++) c->gqr[i] = ld32(t + kGqr + 4 * i);
-    ppc_gqr0(c->gqr[0]);
 }
 
 void run(GuestThread* thread, uint32_t t) {

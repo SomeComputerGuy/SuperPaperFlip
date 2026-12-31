@@ -49,7 +49,6 @@ void ppc_host_call(Cpu* c, PpcFunc fn);
 void ppc_dispatch(Cpu* c);                       /* call/jump to c->pc */
 void ppc_unimplemented(Cpu* c, uint32_t addr, uint32_t insn);
 void ppc_undef_call(Cpu* c, uint32_t addr);
-void ppc_gqr0_changed(uint32_t v);  /* to a format it never has: stops the game */
 void ppc_trap(Cpu* c, uint32_t addr);
 uint64_t ppc_timebase(Cpu* c);
 /* the special registers that are not in the Cpu */
@@ -392,12 +391,6 @@ static inline uint32_t psq_quant(double d, uint32_t type, uint32_t scale) {
     case 7: v *= s; v = v < -32768 ? -32768 : v > 32767 ? 32767 : v; return (uint16_t)(int32_t)v;
     default: return ppc_psq_bits(d);
     }
-}
-/* The format in GQR0 is only ever pairs of floats: OSInit sets it to 0, and the only other place that writes it belongs
- * to the debugger. ops.c counts on it. */
-static inline uint32_t ppc_gqr0(uint32_t v) {
-    if (PPC_RARE((v & 7) >= 4 || (v >> 16 & 7) >= 4)) ppc_gqr0_changed(v);
-    return v;
 }
 #ifndef PPC_GQR_STATIC_FLOAT
 #define PPC_GQR_STATIC_FLOAT 0

@@ -167,7 +167,9 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
                     q->replaceAllUsesWith(ConstantInt::get(q->getType(), fma));
                     q->eraseFromParent();
                     changed = true;
-                } else if (q && q->getCalledFunction() && q->getCalledFunction()->getName().starts_with("ppc_is_")) {
+                    continue;
+                }
+                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction() && q->getCalledFunction()->getName().starts_with("ppc_is_")) {
                     const StringRef asks = q->getCalledFunction()->getName();
                     SmallPtrSet<Value*, 16> seen;
                     Value* v = q->getArgOperand(0);
