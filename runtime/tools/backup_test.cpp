@@ -10,6 +10,7 @@
 #include <map>
 
 #include "backup.h"
+#include "recomp_table.h"
 #include "runtime.h"
 #include "states.h"
 #include "system/saves.h"
