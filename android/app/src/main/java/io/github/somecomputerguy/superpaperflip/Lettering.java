@@ -29,15 +29,20 @@ final class Lettering {
         return true;
     }
 
-    /** For all texts in there that it has the letters for. */
-    static void on(View v) {
+    /** For all texts in there that it has the letters for, but not for small print. */
+    static void on(View v) { on(v, LEAST_SP * v.getResources().getDisplayMetrics().scaledDensity); }
+
+    /** The same, whatever the size of the text. */
+    static void onAll(View v) { on(v, 0); }
+
+    private static void on(View v, float least) {
         if (!ready(v.getContext())) return;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) on(g.getChildAt(i));
+            for (int i = 0; i < g.getChildCount(); i++) on(g.getChildAt(i), least);
         } else if (v instanceof TextView) {
             TextView t = (TextView) v;
-            if (t.getTextSize() < LEAST_SP * v.getResources().getDisplayMetrics().scaledDensity || !covers(t.getText())) return;
+            if (t.getTextSize() < least || !covers(t.getText())) return;
             Typeface was = t.getTypeface();
             t.setTypeface(face, was == null ? Typeface.NORMAL : was.getStyle());
         }

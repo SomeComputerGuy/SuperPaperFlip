@@ -318,7 +318,7 @@ final class OptionsMenu extends Dialog {
         feet[1] = plate(a.getString(R.string.opt_back), this::onBackPressed);
         for (TextView f : feet) {
             f.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
-            Lettering.on(f);  // a red button gets its letters anew
+            Lettering.onAll(f);  // a red button gets its letters anew
         }
         bottom.addView(feet[0], new LinearLayout.LayoutParams(-2, tabH));
         bottom.addView(new Space(getContext()), new LinearLayout.LayoutParams(0, 0, 1));
@@ -370,7 +370,7 @@ final class OptionsMenu extends Dialog {
         TextView t = GameUi.artButton(getContext(), text, v -> run.run(), false);
         t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
         t.setPadding(0, 0, 0, 0);
-        Lettering.on(t);
+        Lettering.onAll(t);
         return t;
     }
 
@@ -540,7 +540,7 @@ final class OptionsMenu extends Dialog {
             GameUi.artButton(tabs[i].view, i == t);
             tabs[i].view.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
             tabs[i].view.setPadding(0, 0, 0, 0);
-            Lettering.on(tabs[i].view);
+            Lettering.onAll(tabs[i].view);
             tabs[i].view.setFocusedByDefault(i == t);
         }
         sizeTabs();
@@ -752,7 +752,7 @@ final class OptionsMenu extends Dialog {
         if (page != null) page.run();
         else tabs[tab].fill.run();
         if (resets) resetRow();
-        Lettering.on(rows);
+        Lettering.onAll(rows);
         sizeValues();
         filledPage = page;
         filledTab = tab;

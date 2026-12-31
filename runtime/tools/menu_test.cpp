@@ -22,6 +22,8 @@ int main() {
     check(bits(usual.function(SDL_GAMEPAD_BUTTON_BACK)) == input::kSelect, "Select is the game's menu");
     check(usual.function(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == kNone && one_stick.function(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == kPointer, "the pointer has a button only without a right stick");
 
+    check(usual.function(SDL_GAMEPAD_BUTTON_LEFT_STICK) == kNone, "the left stick, pressed, does nothing");
+
     Map m = usual;
     m.assign(kJump, SDL_GAMEPAD_BUTTON_SOUTH);
     check(m.code[kJump] == SDL_GAMEPAD_BUTTON_SOUTH && m.code[kPixl] == SDL_GAMEPAD_BUTTON_EAST, "two functions swap their buttons");
@@ -32,6 +34,11 @@ int main() {
     m = usual;
     m.assign(kPointer, SDL_GAMEPAD_BUTTON_NORTH);
     check(m.code[kPointer] == SDL_GAMEPAD_BUTTON_NORTH && m.code[kFlip] == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "a function without a button leaves the free one");
+    m = one_stick;
+    m.assign(kOptionsToo, SDL_GAMEPAD_BUTTON_NORTH);
+    check(m.code[kOptionsToo] == SDL_GAMEPAD_BUTTON_NORTH && m.code[kFlip] == SDL_GAMEPAD_BUTTON_LEFT_STICK, "with every button in use a stick, pressed, is the free one");
+    m = usual;
+    m.assign(kPointer, SDL_GAMEPAD_BUTTON_NORTH);
     for (int f = 0; f < kFunctions; f++)
         for (const int button : usual.code) {
             if (button == kNone) continue;
@@ -42,7 +49,7 @@ int main() {
                 if (c != kNone) used.insert(c);
             int without = 0;
             for (const int c : all.code) without += c == kNone;
-            if (all.code[f] != button || (int)used.size() + without != kFunctions || without > 1) check(false, "every function keeps a button of its own");
+            if (all.code[f] != button || (int)used.size() + without != kFunctions || without > 2) check(false, "every function keeps a button of its own");
         }
 
     check(read(write(m)) == m && read(write(usual)) == usual, "what is written is read again");

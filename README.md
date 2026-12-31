@@ -247,7 +247,7 @@ This is the current button layout. It may still change.
 | ZL or ZR | Shake | Shake |
 | L | Point | Only without a right stick: pointer on or off, the left stick or the D-pad moves it |
 | Right stick | Point | Move the pointer; it stays for 2 seconds |
-| + or left stick pressed | | The options, where every button can be changed. The game stands still meanwhile |
+| + | | The options, where every button can be changed. The game stands still meanwhile |
 | − | + | The game's menu |
 | Home | | Opens the options, and closes them on computers |
 
@@ -261,7 +261,7 @@ This is the current button layout. It may still change.
 | A | Y or RB | Triangle or R1 |
 | Shake | LT or RT | L2 or R2 |
 | + (the game's menu) | Select | Create or Select |
-| The options | Start or left stick pressed | Options, Start or L3 |
+| The options | Start | Options or Start |
 | Point | Right stick | Right stick |
 
 </details>

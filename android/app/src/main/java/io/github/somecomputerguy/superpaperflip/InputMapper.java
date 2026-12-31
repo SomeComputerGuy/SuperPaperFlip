@@ -16,7 +16,7 @@ final class InputMapper {
             UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, FUNCTIONS = 15;
     private static final int[] DEFAULT = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X,
             KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_START,
-            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_BUTTON_SELECT, 0, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT};
     // the four on the right, where the key codes say what is printed on them instead of where they are
     private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X};
@@ -28,7 +28,8 @@ final class InputMapper {
     static final int[] ORDER = {JUMP, PIXL, FLIP, FLIP_TOO, QUICK, POINTER, SHAKE, SHAKE_TOO, PLUS, OPTIONS, OPTIONS_TOO, UP, DOWN, LEFT, RIGHT};
 
     static final String SETTING = "buttons";
-    private static final String NOW = "2:";  // before a saved map; one without it is from when "+" opened the game's menu and "-" the options
+    // before a saved map; an older one is from when "+" opened the game's menu, "-" the options and the left stick, pressed, the options, too
+    private static final String NOW = "3:";
 
     final int[] map = new int[FUNCTIONS];
     private final boolean letters, nintendo, sony, xbox, shield, rightStick;
@@ -90,7 +91,7 @@ final class InputMapper {
     private void load(String s) {
         preset();
         final boolean older = !s.startsWith(NOW);
-        String[] f = (older ? s : s.substring(NOW.length())).split(",");
+        String[] f = s.substring(s.indexOf(':') + 1).split(",");
         if (f.length != FUNCTIONS) return;
         try {
             for (int i = 0; i < FUNCTIONS; i++) map[i] = Integer.parseInt(f[i].trim());
@@ -102,6 +103,7 @@ final class InputMapper {
             map[OPTIONS] = DEFAULT[OPTIONS];
             map[PLUS] = DEFAULT[PLUS];
         }
+        if (older && map[OPTIONS_TOO] == KeyEvent.KEYCODE_BUTTON_THUMBL) map[OPTIONS_TOO] = 0;
     }
 
     private void save(SharedPreferences p) {
@@ -132,8 +134,9 @@ final class InputMapper {
     }
 
     private int free(int i) {
-        if (function(DEFAULT[i]) < 0) return DEFAULT[i];
-        for (int code : DEFAULT) if (function(code) < 0) return code;
+        if (DEFAULT[i] != 0 && function(DEFAULT[i]) < 0) return DEFAULT[i];
+        for (int code : DEFAULT) if (code != 0 && function(code) < 0) return code;
+        for (int code : new int[] {KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR}) if (function(code) < 0) return code;
         return 0;
     }
 

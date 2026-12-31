@@ -9,7 +9,7 @@ namespace desktop::pad_map {
 namespace {
 
 constexpr Map kUsual = {{SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH,
-                         kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_LEFT_STICK,
+                         kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK, kNone,
                          SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT}};
 constexpr uint32_t kBits[kFunctions] = {input::kEast, input::kSouth, input::kShoulderRight, input::kWest, input::kNorth, input::kTriggerLeft, input::kTriggerRight, input::kShoulderLeft,
                                         0, input::kSelect, 0, input::kPadUp, input::kPadDown, input::kPadLeft, input::kPadRight};
@@ -31,10 +31,12 @@ int Map::function(int button) const {
 
 void Map::assign(int i, int to) {
     int before = code[i];
-    const auto free = [&](int button) { return function(button) == kNone; };
+    const auto free = [&](int button) { return button != kNone && function(button) == kNone; };
     if (before == kNone && free(kUsual.code[i])) before = kUsual.code[i];
     if (before == kNone)
         if (const auto at = std::ranges::find_if(kUsual.code, free); at != kUsual.code.end()) before = *at;
+    for (const int stick : {SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK})
+        if (before == kNone && free(stick)) before = stick;
     if (const int other = function(to); other != kNone && other != i) code[other] = before;
     code[i] = to;
 }
