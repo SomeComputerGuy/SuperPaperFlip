@@ -228,6 +228,7 @@ bool graphics_fit(const std::vector<uint8_t>& part) {
 void load_graphics(const std::vector<uint8_t>& part, void (*memory)()) {
     if (g_options.loaded) g_options.loaded();
     scenes::stop();
+    mods::state_loaded();
     FixedState fixed;
     memcpy((void*)&fixed, part.data(), sizeof fixed);
     const auto palettes = part.begin() + sizeof fixed;

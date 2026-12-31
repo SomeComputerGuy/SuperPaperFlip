@@ -51,7 +51,9 @@ uint32_t wait_for_news(uint32_t known) {
 }
 }  // namespace live
 
+#ifndef _WIN32  // there it comes with the platform file
 namespace platform { void set_thread_name(const char*) {} }
+#endif
 void log_msg(const char*, ...) {}
 
 // ---- the test

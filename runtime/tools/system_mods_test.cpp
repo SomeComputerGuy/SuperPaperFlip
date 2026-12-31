@@ -5,8 +5,10 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <set>
 #include <vector>
 
+#include "guest_map.h"
 #include "recomp/program.h"
 #include "runtime.h"
 #include "system/captions.h"
@@ -23,6 +25,9 @@ constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kPouch = 0x80600000, kSto
                    kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100, kText2 = 0x8060B000, kMario = kPlayer, kSeq = 0x8060C000;
 
 uint32_t at(const console::Map& map, const char* function, uint32_t offset) { return map.at(function) + offset; }
+
+bool g_can = true;
+void can_change(Cpu* c) { c->r[3] = g_can, c->r[31] = c->f[1].ps0 = 77; }  // the game's answer; it uses registers
 
 void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     Cpu c = {};
@@ -123,7 +128,10 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     for (uint32_t i = 65; i <= 215; i++) st32(kItems + 0x2C * i + 0x10, 0);
     st32(kItems + 0x2C * 65 + 0x10, kWords), st32(c.r[13] - 0x7FE8, kMessages), st32(kStory, 2);
     for (uint32_t i = 0; i < 10; i++) st16(kPouch + 0x60 + 2 * i, i < 8 ? 70 : 0);
-    run("pouchMain", 0);
+    const auto room_open = [&](bool open) { st32(kSeq, open ? 2 : 1), st32(kSeq + 4, open ? 2 : 1), scenes::after_field(); };
+    room_open(false), run("pouchMain", 0);
+    check(mods::items().empty() && !mods::give_item(65), "no items on the title screen");
+    room_open(true), run("pouchMain", 0);
     const auto items = mods::items();
     check(items.size() == 1 && items[0].number == 65 && items[0].name == "Eis\u00FC" && !items[0].held, "items have the names of the game");
     const bool taken = mods::give_item(65) && mods::give_item(65) && !mods::give_item(65) && !mods::give_item(216), waits = !ld16(kPouch + 0x70);
@@ -232,10 +240,15 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     const uint32_t kSlots = kPouch + 0xB4, kPixlSlots = kPouch + 0xC4;
     memset(ppc_ptr(kSlots), 0, 0x50);
     st32(kSlots, 0x010100D8), st32(kPixlSlots, 0x000000DE), st8(kPouch + 0x10C, 7), st32(kPouch + 0x310, 0);
-    st32(kStory, 0), mods::set_option("give", mods::kCards | mods::kMaps), mods::set_option("give", mods::kStrength | mods::kCharacters | mods::kPixls);
+    const auto room = [](bool open) { st32(kSeq, open ? 2 : 1), st32(kSeq + 4, open ? 2 : 1), scenes::after_field(); };
+    st32(kStory, 5), room(false), mods::set_option("give", mods::kCards | mods::kMaps), mods::set_option("give", mods::kStrength | mods::kCharacters | mods::kPixls);
     run("pouchMain", 0);
-    check(!ld32(kSlots + 4), "nothing is given before a game is loaded");
-    st32(kStory, 5), run("pouchMain", 0);
+    check(!ld32(kSlots + 4), "nothing is given on the title screen");
+    room(true), run("pouchMain", 0);
+    check(!ld32(kSlots + 4), "nor later");
+    mods::set_option("give", 31), mods::state_loaded(), run("pouchMain", 0);
+    check(!ld32(kSlots + 4), "nor in a state that was loaded since");
+    mods::set_option("give", mods::kCards | mods::kMaps), mods::set_option("give", mods::kStrength | mods::kCharacters | mods::kPixls), run("pouchMain", 0);
     check(ld32(kSlots) == 0x010100D8 && ld32(kSlots + 4) == 0x010000D9 && ld32(kSlots + 12) == 0x010000DB, "the characters are there, Mario stays in use");
     check(ld32(kPixlSlots) == 0x010000DE && ld32(kPixlSlots + 4) == 0x010000DD && ld32(kPixlSlots + 40) == 0x010000E7 && !ld32(kPixlSlots + 44), "each Pixl once");
     check(ld8(kPouch + 0x10C) == 7 && ld8(kPouch + 0x20B) == 1 && ld32(kPouch + 0x344) == 0xFFFFFFFF && ld32(kPouch + 0x310) == 0xFFFF, "all cards and maps");
@@ -259,6 +272,18 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     };
     check(jump(0x100, 2) && !jump(0, 2) && !jump(0x100, 8), "the player rises while the button is held");
 
+    mods::set_option("other_enemies", 1), strcpy((char*)ppc_ptr(kRoom), "he1_01");
+    std::set<uint32_t> kinds;
+    for (int visit = 0; visit < 20; visit++) {
+        const auto comes = [&] { return c.r[5] = 2, run("npcEntryFromSetupEnemy", 0), c.r[5]; };
+        const uint32_t first = comes();
+        check(first != 2 && comes() == first, "other enemies of one kind each");
+        kinds.insert(first);
+        st32(kSeq, 3), scenes::after_field(), room(true);
+    }
+    check(kinds.size() > 1, "others when the same room is entered again");
+    mods::set_option("other_enemies", 0);
+
     const auto step = [&] { return c.r[3] = 0, run("pausewinUpdate", 0x250), c.r[3] && mods::switching(); };
     const uint32_t kMenu = kText2;
     const auto opened = [&] { return c.r[3] = kMenu, c.r[4] = 0xA, run("pausewinUpdate", 0x2A8), c.r[4]; };
@@ -268,11 +293,18 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(step() && opened() == 0x14 && ld32(kMenu + 0x2C) == 217 && !step(), "the next character comes without the quick menu");
     mods::set_option("switch", mods::kNextPixl);
     check(step() && opened() == 0x1E && ld32(kMenu + 0x2C) >= 221 && ld8(kPixlSlots + 1) + ld8(kPixlSlots + 5) == 1, "the next Pixl, too");
-    mods::set_option("switch", 224), st32(kPlayer + 4, 2);
+    mods::set_option("switch", mods::kNextCharacter);
+    const bool asked = step();
+    run("pouchMain", 0);
+    check(asked && !mods::switching(), "the game may refuse it");
+    mods::set_option("switch", 224), g_can = false;
     int waited = 0;
-    while (!step() && waited < 30) waited++;
-    st32(kPlayer + 4, 0);
+    while (!step() && waited < 30) run("pouchMain", 0), waited++;
+    g_can = true;
     check(waited == 30 && !step(), "a wish that can't come true ends");
+    mods::set_option("switch", mods::kNextCharacter);
+    for (int i = 0; i < 16; i++) run("pouchMain", 0);  // a scene, where the game does not ask
+    check(!step(), "also while the game does not look for it");
 }
 
 void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
@@ -357,7 +389,7 @@ void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 void mods_tests() {
     console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}, {"cameras", 0x80605F00}, {"itemDataTable", kNpcs + 0x3000}, {"nowSeq", kSeq}, {"nextMap", kSeq + 0x10}, {"titleName", kSeq + 0x20}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
-    map.insert({"msgSearch", kCode + kEach * (uint32_t)map.size()});
+    for (const char* name : {"msgSearch", "pixlCanChange"}) map.insert({name, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};
         for (const mods::Place& k : mods::kPlaces) {
@@ -398,6 +430,7 @@ void mods_tests() {
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     check(mods::find_sites(program(0, true), map, found, err), "they are found where other versions have them " + err);
     for (const recomp::Site& s : found) sites[s.address] = s.run;
+    g_ppc_text_table[(at(map, "pixlCanChange", 0) - guestmap::kTextBase) / 4] = can_change;
     game_changes(map, sites);
     cheats(map, sites);
     hands(map, sites);

@@ -194,6 +194,9 @@ final class GameDialog extends Dialog {
         return other || super.dispatchTouchEvent(e);
     }
 
+    /** switched off and on, it has another number */
+    private boolean ofWatched(android.view.InputEvent e) { return e.getDevice() != null && e.getDevice().getDescriptor().equals(watched.getDescriptor()); }
+
     private boolean ofCapture(android.view.InputEvent e) { return captureFrom == null || captureFrom.getId() == e.getDeviceId(); }
 
     private void captured() {
@@ -208,7 +211,7 @@ final class GameDialog extends Dialog {
         int code = e.getKeyCode();
         if (watch != null && Pads.isPad(e.getDevice())) {
             if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
-            if (e.getDeviceId() == watched.getId() && code != KeyEvent.KEYCODE_BUTTON_MODE && e.getRepeatCount() == 0) watch.key(code, e.getAction() == KeyEvent.ACTION_DOWN);
+            if (ofWatched(e) && code != KeyEvent.KEYCODE_BUTTON_MODE && e.getRepeatCount() == 0) watch.key(code, e.getAction() == KeyEvent.ACTION_DOWN);
             return true;
         }
         if (capture != null && ofKeys) return capturesKey(e) || super.dispatchKeyEvent(e);
@@ -232,7 +235,7 @@ final class GameDialog extends Dialog {
         if (!Pads.isPad(e.getDevice())) return super.dispatchGenericMotionEvent(e);
         if (MainActivity.instance != null) MainActivity.instance.pads().movedInMenu(e);
         if (watch != null) {
-            if (e.getDeviceId() != watched.getId()) return true;
+            if (!ofWatched(e)) return true;
             List<Integer> now = InputMapper.analogButtons(e);
             for (int c : new ArrayList<>(watchedAxes)) if (!now.contains(c) && watchedAxes.remove(c)) watch.key(c, false);
             for (int c : now) if (watchedAxes.add(c)) watch.key(c, true);
