@@ -55,6 +55,7 @@ int32_t closed(const std::string& path);  // nobody writes to it any more; 0 or 
 // A change to the player's save files reaches the device on a thread of its own.
 uint32_t changes();   // how many there were
 bool on_its_way();
+void take_the_same_time();  // from now on none is on its way: two runs with the same input are the same (tools/headless.cpp)
 bool settle();  // waits for it; false: the device has not taken it, and all is as before
 void add(const std::string& path, std::vector<uint8_t> contents);  // with its folders
 void add_folder(const std::string& path);

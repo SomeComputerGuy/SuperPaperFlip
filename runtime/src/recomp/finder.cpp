@@ -456,15 +456,26 @@ bool Finder::run(std::string& err) {
         covered.clear();
         for (auto& [start, f] : functions)
             for (uint32_t a : f.seen) covered.insert(a);
+        const auto inside = [&](auto it) {  // it goes on in code that a function around it runs through as well
+            for (auto around = it; around != functions.begin();) {
+                --around;
+                const auto& a = around->second.seen;
+                if (around->second.hi > it->first && std::any_of(it->second.seen.begin(), it->second.seen.end(), [&](uint32_t x) { return std::binary_search(a.begin(), a.end(), x); })) return true;
+                if (!weak(seeds[around->first])) break;  // those before end here
+            }
+            return false;
+        };
         std::map<uint32_t, Seed> more;
+        bool dropped = false;
         for (auto it = functions.begin(); it != functions.end();) {
             std::vector<uint32_t> out;
             for (uint32_t t : it->second.tails)
                 if (!seeds.count(t) && is_code(t)) out.push_back(t);
-            if (seeds[it->first] == Seed::Gap && std::any_of(out.begin(), out.end(), [&](uint32_t t) { return covered.count(t); })) {
+            if (seeds[it->first] == Seed::Gap && (std::any_of(out.begin(), out.end(), [&](uint32_t t) { return covered.count(t); }) || inside(it))) {
                 dead.insert(it->first);  // code nothing leads to inside another function
                 seeds.erase(it->first);
                 it = functions.erase(it);
+                dropped = true;  // what it covered counts once more in the next round
                 continue;
             }
             for (uint32_t t : out) more.emplace(t, Seed::Tail);
@@ -492,7 +503,7 @@ bool Finder::run(std::string& err) {
         }
         for (auto& [a, kind] : more)
             if (seeds.emplace(a, kind).second) changed.insert(a);
-        if (changed.empty() && owner.empty()) break;  // (an owner may end earlier now)
+        if (changed.empty() && owner.empty() && !dropped) break;  // (an owner may end earlier now)
     }
 
     // functions walked before all variables with the address of a register were known

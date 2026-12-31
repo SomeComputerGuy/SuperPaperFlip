@@ -19,6 +19,11 @@ struct Words {
     uint32_t count;
 };
 
+// where vertices are: the middle, and how far they reach from there in each direction
+struct Extent {
+    float middle[3], reach[3];
+};
+
 class VertexCache {
 public:
     explicit VertexCache(MemoryWatch& watch) : watch_(watch), table_(1024, kNone) {}
@@ -27,6 +32,7 @@ public:
         uint32_t first_word;  // in words()
         int count;            // -1: an array lies outside the memory
         uint32_t use;         // how often this frame has drawn them before
+        Extent box;
     };
     // Vertices of a draw in a display list. New ones are added to `fresh`.
     Vertices find(const VertexReader& reader, const Draw& draw, std::vector<Words>& fresh, std::string& why);
@@ -44,6 +50,7 @@ public:
 
 private:
     struct Entry {
+        Extent box;
         uint64_t reader_key;
         uint64_t seen;       // MemoryWatch::now() when the vertices were right
         uint32_t address;    // of the draw's first vertex
@@ -66,7 +73,7 @@ private:
     void put_in_table(uint32_t entry);
     void rebuild_table(size_t size);
     int read(Entry& e, const VertexReader& reader, const Draw& draw, std::string& why);
-    void keep(Entry& e, uint32_t words, std::vector<Words>& fresh);
+    void keep(Entry& e, const VertexReader& reader, std::vector<Words>& fresh);
     void remove_old(uint32_t age);
 
     MemoryWatch& watch_;

@@ -555,6 +555,33 @@ void test_frames() {
     CHECK(b.rest.draws.size() == 3 && b.rest.draws[2].object_count == 88 && std::ranges::max(b.rest.indices) <= 0xFFFFFF);
 }
 
+// A list beside the picture is not drawn, unless "Expand" could show it.
+void test_lists_beside_the_picture() {
+    using namespace gx;
+    Bytes mem(0x1000);
+    Stream list;
+    list.draw(0x90, 3, 9);
+    while (list.size() % 32) list.u8(0);
+    put(mem, 0x100, list);
+    const auto drawn = [&](float x, float y, float z, bool flat) {
+        const auto words = [](std::vector<float> v) {
+            std::vector<uint32_t> w;
+            for (float f : v) w.push_back(std::bit_cast<uint32_t>(f));
+            return w;
+        };
+        const float s = 0.0001f;  // the corners are less than 0.03 from the middle
+        Stream t = start().xf(xf::kMatrices, words({s, 0, 0, x, 0, s, 0, y, 0, 0, s, z})).xf(xf::kProjection, words({1, 0, 1, 0, -0.01f, -0.5f})).xf(xf::kProjection + 6, {uint32_t(flat)});
+        const Built b = build(mem, t.call(0x80000100, uint32_t(list.size())));
+        CHECK(b.error.empty() && b.rest.draws.size() == b.rest.objects.size());
+        return b.rest.objects.size() == 1;
+    };
+    for (const auto& [place, seen] : std::map<float, bool>{{0, true}, {1.3f, true}, {1.45f, true}, {1.6f, false}, {-1.3f, true}, {-1.6f, false}}) {
+        CHECK(drawn(place, 0, -10, true) == seen && drawn(0, place, -10, true) == seen);
+        CHECK(drawn(10 * place, 0, -10, false) == seen && drawn(0, 10 * place, -10, false) == seen);
+    }
+    CHECK(!drawn(0, 0, 10, false));  // behind the eye
+}
+
 void test_frames_from_ring() {
     // The game changes a list and a texture as soon as the commands that use them were carried out.
     using namespace gx;
