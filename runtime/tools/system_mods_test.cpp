@@ -381,6 +381,27 @@ void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     for (int i = 0; i < 40; i++) ask(0), answered |= again(1);
     check(!answered, "a question gets no answer from it");
     mods::set_option("hold_again", 0);
+
+    mods::set_option("talk_on", 1);
+    const auto waits = [&](int times) {
+        int pages = 0;
+        for (int i = 0; i < times; i++) step(), pages += pressed("msgWindow_Main", 0x320) == input::kTwo;
+        return pages;
+    };
+    remote.buttons = 0, step(10);
+    check(!waits(100), "a page waits while nothing is held");
+    remote.buttons = input::kTwo;
+    check(!waits(20) && waits(80) >= 2, "speech goes on while the button is held");
+    remote.buttons = 0, step();
+    remote.buttons = input::kTwo;
+    int typed = 0;
+    for (int i = 0; i < 80; i++) given = scenes::read(remote), console::machine.remote.held = given.buttons, scenes::after_field(), typed += pressed("msgMain", 0x390) != 0;
+    check(!typed, "but writes as fast as before");
+    answered = false;
+    for (int i = 0; i < 80; i++) ask(0), answered |= waits(1) != 0;
+    check(!answered, "and stops at a question");
+    mods::set_option("talk_on", 0);
+    check(!waits(80), "off, it waits for a new press");
     remote.buttons = 0, step(10);
 }
 

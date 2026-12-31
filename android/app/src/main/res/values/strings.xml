@@ -399,6 +399,8 @@
     <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
     <string name="opt_one_is_no">“Cancel” answers No</string>
     <string name="opt_one_is_no_hint">In questions with Yes and No, the button for “Cancel” chooses No. On the Wii it does nothing there.</string>
+    <string name="opt_talk_on">Hold a button to keep speech going</string>
+    <string name="opt_talk_on_hint">While you hold the button that jumps, speech goes on by itself, page after page. It stops at questions.</string>
     <string name="opt_redrawn">Redrawn pictures</string>
     <string name="opt_redrawn_hint">Off shows the pictures as they are on the disc. The redrawn ones are kept.</string>
     <string name="opt_group_cheats">Cheats</string>

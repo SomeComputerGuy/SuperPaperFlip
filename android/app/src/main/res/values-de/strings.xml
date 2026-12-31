@@ -396,6 +396,8 @@
     <string name="opt_instant_text_hint">Sprechblasen zeigen den ganzen Text auf einmal.</string>
     <string name="opt_one_is_no">„Zurück“ antwortet Nein</string>
     <string name="opt_one_is_no_hint">Bei Fragen mit Ja und Nein wählt die Taste für „Zurück“ Nein. Auf der Wii tut sie dort nichts.</string>
+    <string name="opt_talk_on">Taste halten, damit Gespräche weiterlaufen</string>
+    <string name="opt_talk_on_hint">Solange du die Taste zum Springen hältst, laufen Gespräche von selbst weiter, Seite für Seite. Bei Fragen halten sie an.</string>
     <string name="opt_redrawn">Neu gezeichnete Bilder</string>
     <string name="opt_redrawn_hint">Aus zeigt die Bilder, wie sie auf der Disc sind. Die neu gezeichneten bleiben erhalten.</string>
     <string name="opt_group_cheats">Cheats</string>

@@ -475,6 +475,7 @@ std::vector<Row> mods() {
             heading("opt_group_speech"),
             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false),
             toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
+            toggle("opt_talk_on", "opt_talk_on_hint", "talk_on", false),
             heading("opt_group_start"),
             toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),

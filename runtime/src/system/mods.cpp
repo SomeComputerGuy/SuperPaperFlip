@@ -416,8 +416,8 @@ const std::vector<Place> kPlaces = {
     {"seq_logoMain", 0x1E8, 0x41820014, kAll, button_pressed}, {"seq_logoMain", 0x1F0, 0x38030001, kAll, next_screen},
     {"seq_loadMain", 0x8C, 0x48000001, kCall, new_game}, {"seq_loadMain", 0xF4, 0x48000001, kCall, new_game},
     {"msgMain", 0x1C4, 0x5460077B, kAll, write_page}, {"msgMain", 0x3C0, 0x5460077B, kAll, write_page},
-    {"msgMain", 0x390, 0x546305AE, kAll, scenes::turns_page}, {"msgWindow_Main", 0x320, 0x546305AE, kAll, scenes::turns_page},
-    {"msgWindow_Clear_Main", 0x168, 0x546305AE, kAll, scenes::turns_page},
+    {"msgMain", 0x390, 0x546305AE, kAll, scenes::turns_page}, {"msgWindow_Main", 0x320, 0x546305AE, kAll, scenes::leaves_page},
+    {"msgWindow_Clear_Main", 0x168, 0x546305AE, kAll, scenes::leaves_page},
     {"wpadGetButtonsHeldRepeat", 0, 0x1C030840, kAll, scenes::asks}, {"wpadGetButtonsPressed", 0x10, 0x4E800020, kAll, scenes::pressed},
     {"msgReadTags", 0xE5C, 0x9803F242, kAll, question, 0x11C8, korean_question},
     {"pouchAddHp", 0, 0x3CA00000, kUpper, add_hp}, {"marioCheckIfCanTakeDamage", 0x164, 0x4E800020, kAll, can_be_hurt, 0x184},
@@ -514,6 +514,7 @@ bool give_item(uint32_t number) {
 }
 
 bool set_option(const std::string& name, int value) {
+    if (name == "talk_on") return scenes::set_talk_on(value != 0), true;
     if (name == "hold_again") return scenes::set_hold(value != 0), true;
     for (const auto& o : kOptions)
         if (name == o.name) return o.value->store(value, std::memory_order_relaxed), true;

@@ -396,6 +396,8 @@
     <string name="opt_instant_text_hint">Реплики сразу появляются целиком.</string>
     <string name="opt_one_is_no">«Отмена» отвечает «Нет»</string>
     <string name="opt_one_is_no_hint">В вопросах «Да» или «Нет» кнопка «Отмена» выбирает «Нет». На Wii она там ничего не делает.</string>
+    <string name="opt_talk_on">Удерживать кнопку, чтобы разговор шёл дальше</string>
+    <string name="opt_talk_on_hint">Пока вы удерживаете кнопку прыжка, разговор идёт сам, страница за страницей. На вопросах он останавливается.</string>
     <string name="opt_redrawn">Перерисованные изображения</string>
     <string name="opt_redrawn_hint">Выкл.: изображения как на диске. Перерисованные сохраняются.</string>
     <string name="opt_group_cheats">Читы</string>

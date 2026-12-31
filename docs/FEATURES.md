@@ -92,6 +92,7 @@
 | Skips the safety screens at the start | Now, can be turned off |
 | Instant text | Now, tried on Linux |
 | “Cancel” answers No | Now, tried on Linux |
+| Hold a button to keep speech going | Now, tried in tests only |
 | Intro Skip | Now, tried on Linux |
 | Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, tried on Linux |
 | Harder game, other enemies, HP bars under enemies | Now, tried on Linux |

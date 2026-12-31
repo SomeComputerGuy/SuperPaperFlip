@@ -981,6 +981,7 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_speech);
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, "instant_text", false);
         toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, "one_is_no", false);
+        toggle(R.string.opt_talk_on, R.string.opt_talk_on_hint, "talk_on", false);
         group(R.string.opt_group_start);
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, "skip_fade", true);
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);

@@ -396,6 +396,8 @@
     <string name="opt_instant_text_hint">I fumetti mostrano subito tutto il testo.</string>
     <string name="opt_one_is_no">«Annulla» risponde No</string>
     <string name="opt_one_is_no_hint">Nelle domande con Sì e No, il pulsante per «Annulla» sceglie No. Sulla Wii lì non fa nulla.</string>
+    <string name="opt_talk_on">Tieni premuto un tasto per far proseguire i dialoghi</string>
+    <string name="opt_talk_on_hint">Finché tieni premuto il tasto per saltare, i dialoghi proseguono da soli, pagina dopo pagina. Si fermano alle domande.</string>
     <string name="opt_redrawn">Immagini ridisegnate</string>
     <string name="opt_redrawn_hint">Se disattivato, le immagini appaiono come sul disco. Quelle ridisegnate restano.</string>
     <string name="opt_group_cheats">Trucchi</string>

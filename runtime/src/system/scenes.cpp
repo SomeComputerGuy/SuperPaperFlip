@@ -15,15 +15,16 @@ constexpr uint32_t kPlaying = 2, kChangesMap = 3;
 constexpr int kAsked = 6;                    // fields that a question lasts after the game read the buttons for it
 constexpr int kLasts = 30;                   // fields after which the button that turns means the scene
 constexpr int kAgainAfter = 24, kAgain = 8;  // steps
+constexpr uint32_t kHeldFor = 24, kPageSeen = 30, kPageGap = 6;  // steps: until the held button counts, that a page stands still at least, that lie between two pages
 constexpr auto kHintAfter = std::chrono::seconds(2), kHintUntil = std::chrono::seconds(5);
 constexpr uint32_t kText = input::kOne | input::kTwo;
 
 Addresses g_at;
-std::atomic<bool> g_hold{false}, g_stop{false}, g_title{false};
+std::atomic<bool> g_hold{false}, g_talk_on{false}, g_stop{false}, g_title{false};
 std::atomic<uint32_t> g_state{0};
 bool g_offered = false, g_held = false, g_again = false;
 int g_asked = 0, g_lasts = 0, g_held_steps = 0;
-uint32_t g_steps = 0, g_rooms = 0;
+uint32_t g_steps = 0, g_rooms = 0, g_jump_held = 0, g_page_since = 0, g_page_last = 0;
 bool g_changes = false;
 Clock::time_point g_since;
 
@@ -52,6 +53,7 @@ input::Remote read(input::Remote r) {
     g_steps++;
     const uint32_t button = r.buttons & kText;
     g_held_steps = button && button != kText ? g_held_steps + 1 : 0;
+    g_jump_held = r.buttons & input::kTwo ? g_jump_held + 1 : 0;
     g_again = g_hold.load(std::memory_order_relaxed) && g_held_steps >= kAgainAfter && g_held_steps % kAgain == 0;
     return r;
 }
@@ -88,6 +90,7 @@ std::string next_room() { return ld32(g_at.now) == kChangesMap || ld32(g_at.now 
 void to_title() { g_title = true; }
 void stop() { g_stop = true, g_state = 0; }
 void set_hold(bool on) { g_hold = on; }
+void set_talk_on(bool on) { g_talk_on = on; }
 
 // The player's own step reads the buttons that way, too, and is no question: there the call before was for the buttons that
 // were let go, into r29.
@@ -101,6 +104,16 @@ void asks(Cpu* c) {
 void turns_page(Cpu* c) {
     const bool both = (console::machine.remote.held & kText) == kText;
     if ((both || runs()) && !g_asked && g_steps & 1) c->r[3] |= kText;
+}
+
+// The same where a whole page waits for the player.
+void leaves_page(Cpu* c) {
+    turns_page(c);
+    if (g_steps - g_page_last > kPageGap) g_page_since = g_steps;
+    g_page_last = g_steps;
+    if (!g_talk_on || g_asked || g_jump_held < kHeldFor || g_steps - g_page_since < kPageSeen) return;
+    c->r[3] |= input::kTwo;
+    g_page_since = g_steps;
 }
 
 // r3: the buttons; r0: 0 for the first Remote

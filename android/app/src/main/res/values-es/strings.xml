@@ -396,6 +396,8 @@
     <string name="opt_instant_text_hint">Los bocadillos muestran todo el texto de una vez.</string>
     <string name="opt_one_is_no">«Cancelar» responde No</string>
     <string name="opt_one_is_no_hint">En las preguntas de sí o no, el botón de «Cancelar» elige No. En la Wii no hace nada ahí.</string>
+    <string name="opt_talk_on">Mantener un botón para seguir el diálogo</string>
+    <string name="opt_talk_on_hint">Mientras mantienes pulsado el botón de saltar, el diálogo avanza solo, página a página. Se detiene en las preguntas.</string>
     <string name="opt_redrawn">Imágenes redibujadas</string>
     <string name="opt_redrawn_hint">No: las imágenes se ven como en el disco. Las redibujadas se conservan.</string>
     <string name="opt_group_cheats">Trucos</string>

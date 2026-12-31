@@ -325,6 +325,7 @@ These are new and have not been tried on a device yet.
 
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **“Cancel” answers No** (off from the start): in questions with Yes and No, the button for “Cancel” chooses No; on the Wii it does nothing there
+- **Hold a button to keep speech going** (off from the start): while you hold the button that jumps, speech goes on page after page until a question comes
 
 *Starting the game*
 
