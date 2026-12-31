@@ -127,10 +127,8 @@ void prepare(Image& img, Use use);
 void prepare_read(Image& img, VkPipelineStageFlags stages);
 void retire_image(const Image& old);  // destroyed once the GPU is done with it
 
-// The seam for the graphics layer: it hands over the frame's finished picture (and, if the game has
-// one, the picture for a second screen), then ends the frame with swap (vk_window.h).
-void show(Image& picture, bool second, bool srgb, const VkRect2D* part = nullptr);  // a copy of `part` of it, else all
-// Without a copy: the main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.
+// The seam for the graphics layer: it hands over the frame's finished picture, then ends the frame with swap (vk_window.h).
+// The main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.
 void show_own(Image& picture, bool srgb, const VkRect2D& part);
 
 void prof_cmd_begin();

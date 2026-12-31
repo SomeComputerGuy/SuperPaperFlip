@@ -330,6 +330,7 @@ GxRenderer::~GxRenderer() {
     drop(picture_);
     for (const Framebuffer& f : framebuffers_) vkDestroyFramebuffer(R.device, f.framebuffer, nullptr);
     vkDestroyFramebuffer(R.device, picture_framebuffer_, nullptr);
+    vkDestroyFramebuffer(R.device, shown_framebuffer_, nullptr);
     if (vertices_) vmaDestroyBuffer(R.vma, vertices_, vertices_memory_);
     pipelines_.reset();
     for (VkPipeline p : {copy_pipeline_, display_pipeline_, bytes_pipeline_, clear_color_, clear_alpha_}) vkDestroyPipeline(R.device, p, nullptr);
@@ -878,9 +879,17 @@ VkFramebuffer GxRenderer::framebuffer(VkExtent2D size) {
 }
 
 void GxRenderer::show() {
-    if (!shown_memory_) return gfx::show(picture_, false, false, &shown_);
+    if (!shown_memory_) {
+        if (!picture_new_) return;  // the one that is shown stays
+        picture_new_ = false;
+        end_pass();
+        show_own(picture_, false, shown_);
+        std::swap(picture_framebuffer_, shown_framebuffer_);
+        return;
+    }
     if (!color_.image) return;
     end_pass();
+    retire_framebuffer(shown_framebuffer_);  // its picture is no longer the one that is shown
     const VkImage shown = color_.image;
     show_own(color_, false, shown_);
     if (std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) == framebuffers_.end()) {  // not one of ours: at first, and after another size
@@ -1081,7 +1090,8 @@ void GxRenderer::copy_to_display(const gx::Copy& c) {
     shown_memory_ = !options_.copy_filter && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] == 64;
     shown_ = shown_memory_ ? part : VkRect2D{{0, 0}, size};
     if (shown_memory_) return;
-    if (!picture_.image || picture_.width != size.width || picture_.height != size.height) {
+    picture_new_ = true;
+    if (!picture_framebuffer_ || picture_.width != size.width || picture_.height != size.height) {
         end_pass();
         retire_framebuffer(picture_framebuffer_);
         if (picture_.image) retire_image(picture_);
