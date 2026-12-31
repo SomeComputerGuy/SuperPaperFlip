@@ -284,17 +284,20 @@ int run(int argc, char** argv) {
             updater::clean_up();
         }
     }
-    if (windows::shown()) {
-        windows::keep_answering([&] { game->stop(); });
-        std::thread([] {
-            std::this_thread::sleep_for(kCloseTime);
-            LOG("[exit] the window does not close");
-            log_flush();
-            _exit(0);
-        }).detach();
-        gfx::save_caches();
-        windows::close();
+    if (!windows::shown()) {
+        // The game is starting and cannot be stopped yet, but it may be drawing: its window and Vulkan have to last as long as the process.
+        LOG("[exit] closed while the game was starting");
+        end_process(0);
     }
+    windows::keep_answering([&] { game->stop(); });
+    std::thread([] {
+        std::this_thread::sleep_for(kCloseTime);
+        LOG("[exit] the window does not close");
+        log_flush();
+        _exit(0);
+    }).detach();
+    gfx::save_caches();
+    windows::close();
     leave();
 }
 
