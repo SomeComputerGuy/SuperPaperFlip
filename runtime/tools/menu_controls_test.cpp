@@ -14,6 +14,7 @@
 #include "input/controls.h"
 #include "live.h"
 #include "platform.h"
+#include "recomp_table.h"
 #include "redraw/buttons.h"
 #include "runtime.h"
 #include "ui/texts.h"
@@ -53,6 +54,9 @@ uint32_t wait_for_news(uint32_t known) {
 
 #ifndef _WIN32  // there it comes with the platform file
 namespace platform { void set_thread_name(const char*) {} }
+#else  // no code of a game in this program
+const RecompEntry* g_recomp_funcs = nullptr;
+unsigned g_recomp_func_count = 0;
 #endif
 void log_msg(const char*, ...) {}
 
