@@ -37,7 +37,11 @@ bool is_earlier(const std::string& folder) {
     if (folder.size() < kName.size()) return false;
     for (size_t i = 0; i < kName.size(); i++)
         if (kName[i] == '0' ? !digit(folder[i]) : folder[i] != kName[i]) return false;
-    const std::string_view more = std::string_view(folder).substr(kName.size());
+    std::string_view more = std::string_view(folder).substr(kName.size());
+    if (const size_t dot = more.find('.'); dot != more.npos) {
+        if (more.size() != dot + 5 || !more.substr(dot).starts_with(".R8P")) return false;
+        more = more.substr(0, dot);
+    }
     return more.empty() || (more.size() > 1 && more[0] == '-' && std::all_of(more.begin() + 1, more.end(), digit));
 }
 

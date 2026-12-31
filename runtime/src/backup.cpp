@@ -272,9 +272,14 @@ bool same(const fs::path& a, const fs::path& b) {
     return true;
 }
 
+// The save of a game from before a restore, beside the one in use: a new name is all it takes.
+fs::path earlier(const std::string& id, const std::string& game) { return fs::path(g_saves) / (id + "." + game); }
+
 std::vector<std::string> before() {
     std::vector<std::string> all = names_in(g_saves);
-    std::erase_if(all, [](const std::string& name) { return !save_file::is_earlier(name); });
+    std::erase_if(all, [](const std::string& name) { return !save_file::is_earlier(name) || name.find('.') == name.npos; });
+    for (std::string& name : all) name.resize(name.find('.'));
+    all.erase(std::unique(all.begin(), all.end()), all.end());
     return all;
 }
 
@@ -367,16 +372,16 @@ std::vector<Item> save_items(const List& l, const fs::path& in) {
     std::vector<Item> all;
     for (const std::string& game : l.games()) {
         const bool replaces = std::any_of(l.saves.begin(), l.saves.end(), [&](const auto& f) { return f.replaces && f.name.starts_with(game); });
-        all.push_back({fs::path(g_saves) / game, in / "save" / game, fs::path(g_saves) / l.before / game, replaces, true, true});
+        all.push_back({fs::path(g_saves) / game, in / "save" / game, earlier(l.before, game), replaces, true, true});
     }
     return all;
 }
 
 std::string free_name() {
-    std::error_code e;
+    const auto taken = before();
     const std::string name = kBefore + stamp(time(nullptr));
     std::string free = name;
-    for (int i = 2; fs::exists(fs::path(g_saves) / free, e); i++) free = name + "-" + std::to_string(i);
+    for (int i = 2; std::ranges::find(taken, free) != taken.end(); i++) free = name + "-" + std::to_string(i);
     return free;
 }
 
@@ -392,12 +397,23 @@ bool alike(const fs::path& a, const fs::path& b) {
     });
 }
 
+// The files get their names with the folder's, so one flush each is enough.
+bool copy_one(const fs::path& from, const fs::path& to) {
+    Bytes contents;
+    if (!saves::read_file(from.string(), contents)) return false;
+    FILE* f = fopen(to.string().c_str(), "wb");
+    const bool good = f && fwrite(contents.data(), 1, contents.size(), f) == contents.size();
+    if ((f && fclose(f)) || !good || !flush(to)) return false;
+    set_time(to, changed(from));
+    return true;
+}
+
 bool copy_all(const fs::path& from, const fs::path& to) {
     std::error_code e;
     bool whole = true;
     fs::create_directory(to, e);
     for (const std::string& name : names_in(from, &whole))
-        if (e || !(fs::is_directory(from / name, e) ? copy_all(from / name, to / name) : duplicate(from / name, to / name))) return false;
+        if (e || !(fs::is_directory(from / name, e) ? copy_all(from / name, to / name) : copy_one(from / name, to / name))) return false;
     return whole && !e && saves::write_folder(to.string());
 }
 
@@ -417,7 +433,8 @@ bool move(const fs::path& from, const fs::path& to) {
     if (in == from.parent_path()) return saves::rename_over(from.string(), to.string()) && saves::write_folder(in.string());
     const bool made = fs::create_directories(in, e);
     if (e || (made && !saves::write_folder(in.parent_path().string()))) return false;
-    return drop(part) && copy_all(from, part) && saves::rename_over(part.string(), to.string()) && saves::write_folder(in.string()) && discard(from);
+    if (!drop(part) || !copy_all(from, part) || !saves::rename_over(part.string(), to.string())) return drop(part), false;
+    return saves::write_folder(in.string()) && discard(from);
 }
 
 // It waits at `next`, or it is in use: then what was there is at `before`. Neither: something else has taken it away.
@@ -436,7 +453,7 @@ bool forward(const Item& i) {
     if (e) return false;
     if (now && i.folder && (before || !i.replaces) && alike(i.now, i.next)) return discard(i.next);  // the last move was cut short
     if (now && !before && !move(i.now, i.before)) return false;
-    if (now && before && i.folder && !(alike(i.now, i.before) ? discard(i.now) : move(i.now, fs::path(g_saves) / free_name() / i.now.filename()))) return false;
+    if (now && before && i.folder && !move(i.now, earlier(free_name(), i.now.filename().string()))) return false;
     return !i.comes || move(i.next, i.now);
 }
 
@@ -469,15 +486,14 @@ bool back(const List& l, const Item& i) {
     std::error_code e;
     const bool in_use = i.comes && at(i) == At::InUse, before = !e && fs::exists(i.before, e), now = !e && fs::exists(i.now, e);
     if (e) return false;
-    if (i.folder && now && before && alike(i.now, i.before)) return discard(i.before);  // the last move was cut short
-    if (i.folder && !in_use && now && (before || !i.replaces) && alike(i.now, i.next)) return discard(i.now) && (!before || move(i.before, i.now));
+    if (i.folder && !in_use && now && (before || !i.replaces) && alike(i.now, i.next)) return discard(i.now) && (!before || move(i.before, i.now));  // the last move was cut short
     if (in_use && now) {
         const bool since = played(l, i);
         if (since && !i.folder) return true;
-        if ((i.folder && before && !history(i.now, i.before)) || !move(i.now, since ? fs::path(g_saves) / free_name() / i.now.filename() : i.next)) return false;
+        if ((i.folder && before && !history(i.now, i.before)) || !move(i.now, since ? earlier(free_name(), i.now.filename().string()) : i.next)) return false;
     }
     if (!before) return true;
-    if (!in_use && now && i.folder && !move(i.now, fs::path(g_saves) / free_name() / i.now.filename())) return false;  // of a game that ran meanwhile
+    if (!in_use && now && i.folder && !move(i.now, earlier(free_name(), i.now.filename().string()))) return false;  // of a game that ran meanwhile
     return move(i.before, i.now);
 }
 
@@ -497,7 +513,6 @@ bool undo(const fs::path& in, List& l) {
     for (const Item& i : save_items(l, in)) ok &= back(l, i);
     for (const Item& i : state_items(l)) ok &= back(l, i);
     if (fs::file_size(in / kSettingsNow, e) == l.settings_now_size && !e && l.settings) ok &= take_settings(in / kSettingsNow, l.settings_now_size);
-    if (!l.before.empty()) fs::remove(fs::path(g_saves) / l.before, e);  // not with a save in it
     return ok && (l.states.empty() || saves::write_folder(g_states)) && saves::write_folder(g_saves);
 }
 
@@ -799,8 +814,8 @@ Found read_kept(const std::string& id) {
     fs::create_directories(to, e);
     if (!it->whole) return duplicate(fs::path(g_saves) / g_game / kHistory / id, to / id.substr(0, id.find('.'))) ? result("") : result("files_not_written");
     bool read = true;
-    for (const std::string& name : names_in(fs::path(g_saves) / id / g_game, &read))
-        if (of_game(name) && !duplicate(fs::path(g_saves) / id / g_game / name, to / name)) return result("files_not_written");
+    for (const std::string& name : names_in(earlier(id, g_game), &read))
+        if (of_game(name) && !duplicate(earlier(id, g_game) / name, to / name)) return result("files_not_written");
     return result(read ? "" : "restore_unreadable");
 }
 
@@ -884,7 +899,7 @@ std::vector<Kept> kept() {
     for (const std::string& name : before()) {
         Kept k{name, 0, true, {}};
         for (int i = 0; i < save_file::kFiles; i++) {
-            const fs::path file = fs::path(g_saves) / name / g_game / ("wiimario0" + std::to_string(i));
+            const fs::path file = earlier(name, g_game) / ("wiimario0" + std::to_string(i));
             const save_file::Look look = look_at(file);
             if (look.state != save_file::State::Used) continue;
             k.files.push_back({i + 1, look});
@@ -908,7 +923,8 @@ std::vector<Kept> kept() {
 std::string finish() {
     std::error_code e;
     drop(done());
-    drop(fs::path(g_saves) / kHalf);
+    for (const std::string& name : names_in(g_saves))
+        if (name == kHalf || save_file::is_earlier(name) || name.starts_with("R8P")) drop(name == kHalf ? fs::path(g_saves) / name : fs::path(g_saves) / name / kHalf);
     if (!give_up()) return "restore_not_ended";
     const bool waits = fs::exists(ready(), e), listed = waits && !e && fs::exists(ready() / kList, e);
     if (e) return "backup_not_placed";
@@ -940,10 +956,9 @@ std::string finish() {
         if (!std::all_of(saves.begin(), saves.end(), [](const Item& i) { return history(i.before, i.now); }) || !end(ready(), l)) return LOG("[backup] its list could not be deleted"), "";  // the next start does it
         for (const Item& i : saves) {
             bool read = true, spare = !holds_save(i.before, &read) && read;
-            for (const std::string& other : before()) spare |= other != l.before && same(fs::path(g_saves) / other / i.now.filename(), i.before);
+            for (const std::string& other : before()) spare |= other != l.before && same(earlier(other, i.now.filename().string()), i.before);
             if (spare) drop(i.before);
         }
-        fs::remove(fs::path(g_saves) / l.before, e);  // not with a save in it
     }
     clean_states();
     return why;

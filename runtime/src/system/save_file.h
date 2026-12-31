@@ -19,7 +19,7 @@ struct Look {
     bool sound = false;  // every number in it is one that the game knows; others can end the game or worse
 };
 bool is_one(const std::string& name);
-bool is_earlier(const std::string& folder);  // "before-20261231-101112", also with "-2": a save from before a restore (backup.cpp)
+bool is_earlier(const std::string& folder);  // "before-20261231-101112", also with "-2", then ".R8PE": a save from before a restore (backup.cpp)
 Look look(const std::vector<uint8_t>& contents);
 std::vector<uint8_t> unused();   // as the game makes them
 std::vector<uint8_t> damaged();  // one that the game itself calls damaged

@@ -256,19 +256,15 @@ static void interrupted() {
     // a move that ends between its two names: the drive has the folder in both places
     const fs::path now = g_at / "save/R8PE";
     const auto old_ones = [] { return std::ranges::count_if(fs::directory_iterator(g_at / "save"), [](const auto& f) { return f.path().filename().string().starts_with("before-"); }); };
-    for (const bool first : {true, false}) {
+    {
         prepare(), restore({true, false, false});
         const Bytes list = read(g_at / "save/restored/files");
         const std::string text(list.begin(), list.end());
         const size_t from = text.find("before-");
-        const fs::path was = g_at / "save" / text.substr(from, text.find('\n', from) - from) / "R8PE";
-        fs::create_directories(was.parent_path());
-        if (first) fs::copy(now, was, fs::copy_options::recursive);
-        else {
-            for (const char* name : {"wiimario02", "wiimario03"}) fs::copy(now / name, waits / name);  // completed before
-            fs::rename(now, was), fs::copy(waits, now, fs::copy_options::recursive);
-        }
-        check(from != text.npos && finish() && levels() == after && nothing_left() && old_ones() == 1, first ? "ended while the save from before is set aside" : "ended while the restored save takes its place");
+        const fs::path was = g_at / "save" / (text.substr(from, text.find('\n', from) - from) + ".R8PE");
+        for (const char* name : {"wiimario02", "wiimario03"}) fs::copy(now / name, waits / name);  // completed before
+        fs::rename(now, was), fs::copy(waits, now, fs::copy_options::recursive);
+        check(from != text.npos && finish() && levels() == after && nothing_left() && old_ones() == 1, "ended while the restored save takes its place");
     }
     prepare(), restore({true, false, false});
     put(waits / "wiimario02.new", words("half"));
@@ -386,7 +382,7 @@ static void not_whole() {
     check(all, "the device has the restored files before they take their place");
     g_flushed.clear();
     const fs::path at = fs::weakly_canonical(g_at / "save");
-    check(finish() && std::ranges::any_of(g_flushed, [&](const std::string& f) { return f.starts_with((at / "before-").string()); }) && g_flushed.contains((at / "restored/save").string()) && g_flushed.contains(at.string()),
+    check(finish() && g_flushed.contains((at / "restored/save").string()) && g_flushed.contains(at.string()),
           "and each folder that a save leaves or comes to");
 #endif
     prepare(), put(waits / "wiimario00", {});
@@ -435,7 +431,9 @@ static void before_all() {
 static bool nothing_left() {
     for (const std::string& name : names(g_at / "states"))
         if (name.find(".new") != name.npos || name.find(".old") != name.npos) return false;
-    return !fs::exists(g_at / "save/restoring") && !fs::exists(g_at / "save/restored") && !fs::exists(g_at / "save/restore-done") && !fs::exists(g_at / "save/restore-part");
+    for (const auto& f : fs::recursive_directory_iterator(g_at / "save"))
+        if (f.path().filename() == "restore-part") return false;
+    return !fs::exists(g_at / "save/restoring") && !fs::exists(g_at / "save/restored") && !fs::exists(g_at / "save/restore-done");
 }
 
 static void all_or_nothing() {
@@ -556,7 +554,7 @@ static void older_backup() {
 
 static void of_files() {
     start_with({5, 0, 0, 0});
-    put(g_at / "save/before-chapter5/R8PE/wiimario00", game(4)), put(g_at / "save/before-20261231-101112-2/R8PE/wiimario00", game(3));
+    put(g_at / "save/before-chapter5.R8PE/wiimario00", game(4)), put(g_at / "save/before-20261231-101112-2.R8PE/wiimario00", game(3));
     check(backup::kept().size() == 1 && backup::kept()[0].id == "before-20261231-101112-2", "a copy that the player made is not one of the earlier saves");
     put(g_at / "mine.zip", words("older")), put(g_at / "mine", words("other"));
     const auto target = [](const char* name) { return backup::target((g_at / name).string()); };

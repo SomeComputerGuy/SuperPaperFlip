@@ -65,14 +65,14 @@ static void deleting(const fs::path& at) {
         fs::create_directories(card);
         put(usual, "usual");
         put(card / "save/notes.txt", "the player's");
-        put(card / "save/before-chapter5/R8PE/wiimario00", "the player's");
-        put(card / "save/before-20260101-120000-2/R8PE/wiimario00", "before");
+        put(card / "save/before-chapter5.R8PE/wiimario00", "the player's");
+        put(card / "save/before-20260101-120000-2.R8PE/wiimario00", "before");
         put(mine, "mine");
         places(data).set(Kind::Save, card / "save");
     };
-    const auto others = [&] { return read(card / "save/notes.txt") == "the player's" && read(card / "save/before-chapter5/R8PE/wiimario00") == "the player's"; };
+    const auto others = [&] { return read(card / "save/notes.txt") == "the player's" && read(card / "save/before-chapter5.R8PE/wiimario00") == "the player's"; };
     start();
-    check(places(data).order(Kind::Save) && fs::exists(mine) && places(data).carry_out() && !fs::exists(mine) && !fs::exists(card / "save/before-20260101-120000-2") && fs::exists(usual), "the save is deleted at the next start");
+    check(places(data).order(Kind::Save) && fs::exists(mine) && places(data).carry_out() && !fs::exists(mine) && !fs::exists(card / "save/before-20260101-120000-2.R8PE") && fs::exists(usual), "the save is deleted at the next start");
     check(others(), "with a copy that the player made beside it left alone");
     put(mine, "new");
     check(places(data).carry_out() && fs::exists(mine), "once only");
@@ -115,7 +115,7 @@ static void deleting(const fs::path& at) {
     std::vector<Old> old = places(data).old();
     fs::remove(mine);  // cut short here
     check(old.size() == 1 && places(data).old().size() == 1 && others(), "a folder that is half deleted stays in the list, with the files that are not ours in their place");
-    check(places(data).order(old[0]) && places(data).carry_out() && !fs::exists(card / "save/before-20260101-120000-2") && places(data).old().empty() && others(), "the next start ends it");
+    check(places(data).order(old[0]) && places(data).carry_out() && !fs::exists(card / "save/before-20260101-120000-2.R8PE") && places(data).old().empty() && others(), "the next start ends it");
     put(mine, "new");
     check(places(data).carry_out() && fs::exists(mine), "once");
 
@@ -228,7 +228,7 @@ int main(int argc, char** argv) {
     put(data / "save/R8PE/wiimario00", "mine");
     put(data / "save/R8PE/banner.bin", "banner");
     put(data / "save/R8PE/backups/wiimario00.1", "earlier");
-    put(data / "save/before-20260101-120000/R8PE/wiimario00", "before");
+    put(data / "save/before-20260101-120000.R8PE/wiimario00", "before");
     put(data / "save/notes.txt", "not ours");
     put(data / "states/slot1.state", "state");
     put(data / "states/slot1.png", "picture");
@@ -256,7 +256,7 @@ int main(int argc, char** argv) {
     check(all.take(job) == Waits::Job && job.kind == Kind::Save && job.copy && job.to == card / "save" && load().take(job) == Waits::Nothing, "it is made once");
     copy = {};
     check(all.run({Kind::Save, true, card / "save"}, copy) == Result::Done && load().at(Kind::Save) == card / "save", "the copy is used");
-    check(read(card / "save/R8PE/wiimario00") == "mine" && read(card / "save/R8PE/backups/wiimario00.1") == "earlier" && read(card / "save/before-20260101-120000/R8PE/wiimario00") == "before" &&
+    check(read(card / "save/R8PE/wiimario00") == "mine" && read(card / "save/R8PE/backups/wiimario00.1") == "earlier" && read(card / "save/before-20260101-120000.R8PE/wiimario00") == "before" &&
               !fs::exists(card / "save/notes.txt"), "with the earlier saves, and only what is ours");
     check(read(data / "save/R8PE/wiimario00") == "mine" && load().old().size() == 1, "the old ones stay, and are known");
 
