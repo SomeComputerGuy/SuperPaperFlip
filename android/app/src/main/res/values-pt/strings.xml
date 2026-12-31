@@ -90,6 +90,9 @@
     <string name="opt_page_res_hint">Resolução de renderização, ampliação</string>
     <string name="opt_resolution">Resolução de renderização</string>
     <string name="opt_resolution_hint">Automática adapta-se ao ecrã. Mais alta é mais nítida e mais exigente.</string>
+    <string name="opt_dyn_res">Resolução dinâmica</string>
+    <string name="opt_dyn_res_hint">Baixa a resolução quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue. No máximo para metade da escolhida e nunca abaixo de 540p.</string>
+    <string name="opt_dyn_res_none">Não funciona com este driver gráfico</string>
     <string name="opt_best">Encontrar as melhores definições</string>
     <string name="opt_best_hint">Mede durante cerca de um minuto que definições gráficas este dispositivo aguenta e pergunta antes de mudar seja o que for</string>
     <string name="opt_slow_hint">Propor se o jogo estiver lento</string>

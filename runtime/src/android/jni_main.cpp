@@ -618,6 +618,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "auto_state") states::set_auto(value);
     else if (n == "memory_left") states::set_memory_left(value);
     else if (n == "memory_threshold") gfx::set_memory_threshold(value);
+    else if (n == "dyn_res") gfx::set_dynamic_resolution_min(value ? 0.75f : 0);  // 540 lines
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);
@@ -638,6 +639,7 @@ JNI_FN(jfloatArray, perfStats)(JNIEnv* env, jclass) {
     if (out) env->SetFloatArrayRegion(out, 0, gfx::kPerfStats, n);
     return out;
 }
+JNI_FN(jboolean, dynamicResolutionPossible)(JNIEnv*, jclass) { return gfx::dynamic_resolution_possible(); }
 JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }
 
 // The game stops for good; a save that is being written is finished.

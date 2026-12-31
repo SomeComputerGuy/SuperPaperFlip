@@ -90,6 +90,9 @@
     <string name="opt_page_res_hint">Renderresolutie, vergroten</string>
     <string name="opt_resolution">Renderresolutie</string>
     <string name="opt_resolution_hint">Automatisch past bij het scherm. Hoger is scherper en zwaarder.</string>
+    <string name="opt_dyn_res">Dynamische resolutie</string>
+    <string name="opt_dyn_res_hint">Verlaagt de resolutie als het spel zijn framerate niet haalt, en verhoogt die weer als het kan. Hooguit tot de helft van de gekozen resolutie en niet onder 540p.</string>
+    <string name="opt_dyn_res_none">Werkt niet met dit grafische stuurprogramma</string>
     <string name="opt_best">Beste instellingen zoeken</string>
     <string name="opt_best_hint">Meet ongeveer een minuut welke grafische instellingen dit apparaat aankan en vraagt het voordat er iets verandert</string>
     <string name="opt_slow_hint">Aanbieden als het spel te traag is</string>

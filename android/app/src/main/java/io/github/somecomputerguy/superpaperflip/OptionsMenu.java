@@ -814,6 +814,11 @@ final class OptionsMenu extends Dialog {
             if (MenuRules.LINES[i] == saved) cur = i;
         }
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
+        if (Native.dynamicResolutionPossible()) toggle(R.string.opt_dyn_res, R.string.opt_dyn_res_hint, "dyn_res", false);
+        else {
+            row(R.string.opt_dyn_res, R.string.opt_dyn_res_none);
+            dimLast();
+        }
         choice(R.string.opt_enlarging, R.string.opt_enlarging_hint, new String[] {a.getString(R.string.opt_enlarging_usual), "FSR 1"}, a.prefs.getInt("fsr", 0), 0, i -> setNumber("fsr", i));
     }
 

@@ -90,6 +90,9 @@
     <string name="opt_page_res_hint">Résolution de rendu, agrandissement</string>
     <string name="opt_resolution">Résolution de rendu</string>
     <string name="opt_resolution_hint">Automatique s\'adapte à l\'écran. Plus haut est plus net et plus exigeant.</string>
+    <string name="opt_dyn_res">Résolution dynamique</string>
+    <string name="opt_dyn_res_hint">Baisse la résolution quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut. Au plus à la moitié de celle choisie, et pas sous 540p.</string>
+    <string name="opt_dyn_res_none">Ne fonctionne pas avec ce pilote graphique</string>
     <string name="opt_best">Trouver les meilleurs réglages</string>
     <string name="opt_best_hint">Mesure pendant une minute environ les réglages graphiques que cet appareil peut tenir, puis demande avant de changer quoi que ce soit</string>
     <string name="opt_slow_hint">Le proposer si le jeu est trop lent</string>

@@ -122,6 +122,13 @@ gfx::GxRenderer::Options size_of_picture() {
     return o;
 }
 
+// Dynamic resolution (vk/vk_dynres.cpp): what this picture is drawn with of the chosen size.
+void adapt(gfx::GxRenderer::Options& o) {
+    const float setting = o.scale_y * kHeight / o.wide.y / 720, factor = gfx::dynres_scale(setting, frame_rate()) / setting;
+    if (factor >= 1) return;
+    o.scale_x = std::round(o.scale_x * factor * kWidth) / kWidth, o.scale_y = std::round(o.scale_y * factor * kHeight) / kHeight;
+}
+
 PlayedWith played_with() {
     PlayedWith p{frame_rate(), gfx::tv_aspect()};
     gfx::picture_area(p.width, p.height);
@@ -152,7 +159,7 @@ void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
     static gfx::GxRenderer::Options options;
     static bool whole = true;  // the last one ended a picture: only then the size may change
     const auto began = Clock::now();
-    if (whole) options = size_of_picture();
+    if (whole) options = size_of_picture(), adapt(options);
     whole = frame.complete();
     g_renderer->draw(frame, builder.pipelines(), builder.vertex_cache().words(), options);
     if (whole) {

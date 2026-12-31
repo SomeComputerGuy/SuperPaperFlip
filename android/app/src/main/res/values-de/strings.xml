@@ -90,6 +90,9 @@
     <string name="opt_page_res_hint">Renderauflösung, Vergrößern</string>
     <string name="opt_resolution">Renderauflösung</string>
     <string name="opt_resolution_hint">Automatisch passt zum Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
+    <string name="opt_dyn_res">Dynamische Auflösung</string>
+    <string name="opt_dyn_res_hint">Senkt die Auflösung, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht. Höchstens auf die Hälfte der gewählten und nicht unter 540p.</string>
+    <string name="opt_dyn_res_none">Funktioniert mit diesem Grafiktreiber nicht</string>
     <string name="opt_best">Beste Einstellungen finden</string>
     <string name="opt_best_hint">Misst etwa eine Minute lang, welche Grafikeinstellungen dieses Gerät schafft, und fragt, bevor es etwas ändert</string>
     <string name="opt_slow_hint">Anbieten, wenn das Spiel zu langsam ist</string>

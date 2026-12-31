@@ -297,7 +297,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** "Reset picture": what a slow or faulty graphics chip may not take goes back to its start. */
     private void startWithPictureReset() {
         final SharedPreferences.Editor e = prefs.edit();
-        for (String name : new String[] {"res_lines", "tv_aspect", "vsync", "record_thread"}) e.remove(name);
+        for (String name : new String[] {"res_lines", "dyn_res", "tv_aspect", "vsync", "record_thread"}) e.remove(name);
         SafeStart.resetLooks(e);
         e.commit();
         Native.setOption("vsync", 0);

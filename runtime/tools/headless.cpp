@@ -657,6 +657,7 @@ int run(int argc, char** argv) {
             const std::string given = next(), name = given.substr(0, given.find('='));
             const int value = whole<int>(given.substr(std::min(name.size() + 1, given.size())));
             if (name == "res_lines") live::set_lines(value);
+            else if (name == "dyn_res") gfx::set_dynamic_resolution_min(value ? 0.75f : 0);
             else if (!live::set_look(name, value)) usage();
             if (g_best.now.contains(name)) g_best.now[name] = value;
         }

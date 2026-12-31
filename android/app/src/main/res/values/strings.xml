@@ -93,6 +93,9 @@
     <string name="opt_page_res_hint">Rendering resolution, enlarging</string>
     <string name="opt_resolution">Rendering resolution</string>
     <string name="opt_resolution_hint">Automatic fits the screen. Higher is sharper and more demanding.</string>
+    <string name="opt_dyn_res">Dynamic resolution</string>
+    <string name="opt_dyn_res_hint">Lowers the resolution when the game can\'t keep its frame rate, and raises it again when it can. At most to half of the chosen one, and not below 540p.</string>
+    <string name="opt_dyn_res_none">Does not work with this graphics driver</string>
     <string name="opt_best">Find the best settings</string>
     <string name="opt_best_hint">Measures for about a minute which graphics settings this device can hold, then asks before it changes anything</string>
     <string name="opt_slow_hint">Offer it when the game is too slow</string>

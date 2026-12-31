@@ -15,7 +15,7 @@ final class SafeStart {
 
     private static final Map<String, Integer> PLAIN = Map.ofEntries(entry("lines", 480), entry("tv_aspect", 0), entry("vsync", 0), entry("redrawn", 0), entry("auto_state", 0), entry("leave_state", 0), entry("level_page", 0), entry("both_below", 0),
             entry("smaa", 0), entry("fsr", 0), entry("paper_shadows", 0), entry("old_tv", 0), entry("sharpening", 0), entry("saturation", 100), entry("brightness", 100), entry("contrast", 100), entry("gamma", 100), entry("colours_apart", 0));
-    static final String[] SWITCHES = {"skip_fade", "intro_skip", "instant_text", "one_is_no", "talk_on", "hold_again", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike",
+    static final String[] SWITCHES = {"dyn_res", "skip_fade", "intro_skip", "instant_text", "one_is_no", "talk_on", "hold_again", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike",
             "cheat_keep", "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens", "cheat_heal", "cheat_light", "cheat_stylish", "cheat_pit_key",
             "cheat_missed", "hard", "no_warning", "hud_away", "free_walk", "other_enemies", "health_bars", "sound_texts"};
     static final String[] NUMBERS = {"cheat_pickup", "cheat_xp", "cheat_speed", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma", "colours_apart"};

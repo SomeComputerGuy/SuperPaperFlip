@@ -45,6 +45,7 @@
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | More of the scene instead of the bars on screens that are not 16:9, or stretched, or cut | Now, not tried on a device yet |
 | Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield, 4K holds 60 fps in most rooms, not in all, so Automatic draws 1440p there; fewer than 480 not tried on a device yet |
+| Dynamic resolution: lower while the graphics chip is too slow, back up when it can | Now, off by default; not tried on a device yet |
 | Match the display to the game's resolution in full screen (computers) | Now, not tried on a display yet |
 | Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now, not tried on a device yet |
 | Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |

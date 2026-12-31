@@ -280,7 +280,9 @@ std::vector<Row> resolution() {
     static constexpr int kTwo[] = {0, 1};
     std::vector<std::string> names;
     for (const int n : kLines) names.push_back(resolution_name(n));
-    return {title("opt_page_res"), choice("opt_resolution", "opt_resolution_hint", "res_lines", kLines, names, 0),
+    Row dynamic = toggle("opt_dyn_res", "opt_dyn_res_hint", "dyn_res", false);
+    if (!gfx::dynamic_resolution_possible()) dynamic.hint = text("opt_dyn_res_none"), dynamic.at = 0, dynamic.enabled = false;
+    return {title("opt_page_res"), choice("opt_resolution", "opt_resolution_hint", "res_lines", kLines, names, 0), dynamic,
             choice("opt_enlarging", "opt_enlarging_hint", "fsr", kTwo, {text("opt_enlarging_usual"), "FSR 1"}, 0)};
 }
 

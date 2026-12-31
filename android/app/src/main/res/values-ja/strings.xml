@@ -90,6 +90,9 @@
     <string name="opt_page_res_hint">描画解像度、拡大のしかた</string>
     <string name="opt_resolution">描画解像度</string>
     <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
+    <string name="opt_dyn_res">動的解像度</string>
+    <string name="opt_dyn_res_hint">フレームレートを保てないときに描画解像度を下げ、余裕ができたら元に戻します。下げるのは選んだ解像度の半分まで、540pより下にはなりません。</string>
+    <string name="opt_dyn_res_none">このグラフィックドライバーでは使えません</string>
     <string name="opt_best">最適な設定を探す</string>
     <string name="opt_best_hint">この端末で無理なく動く画質設定を約1分で測ります。確認するまで何も変わりません</string>
     <string name="opt_slow_hint">動作が重いときに案内する</string>

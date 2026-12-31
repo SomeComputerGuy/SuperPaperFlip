@@ -90,6 +90,9 @@
     <string name="opt_page_res_hint">Разрешение рендера, увеличение</string>
     <string name="opt_resolution">Разрешение рендера</string>
     <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
+    <string name="opt_dyn_res">Динамическое разрешение</string>
+    <string name="opt_dyn_res_hint">Снижает разрешение, когда игра не держит частоту кадров, и поднимает снова, когда может. Не больше чем вдвое от выбранного и не ниже 540p.</string>
+    <string name="opt_dyn_res_none">Не работает с этим графическим драйвером</string>
     <string name="opt_best">Подобрать лучшие настройки</string>
     <string name="opt_best_hint">Около минуты измеряет, какие настройки графики потянет устройство, и спрашивает, прежде чем что-то изменить</string>
     <string name="opt_slow_hint">Предлагать, если игра идёт медленно</string>
