@@ -25,6 +25,8 @@ void touch_up(uint64_t texture, Drawing& d);
 // `on_ground`: what is around its line is only the ground that it lies on, though there is much of it (lies_on_ground())
 std::vector<Color> cleaned(const Drawing& d, bool on_ground = false);
 bool lies_on_ground(uint64_t texture);
+// a light or a border so near the rim of a shape that the shape's own colour is nowhere pure beside it
+bool light_at_rim(uint64_t texture);
 
 // drawings whose parts are as fine as the texels: the network's picture keeps them, shapes don't. Signs and numbers have two colours
 enum class Fine { No, Sign, Number, Other };
@@ -49,8 +51,8 @@ std::vector<bool> touches(int w, int h, int steps, int side, const std::function
 
 // A drawing that has only a few flat colours is a stack of closed shapes, each filled with one of them. Makes `large`, the
 // enlarged picture, into that; false, and `large` as it was: it is another kind of drawing. `edge`: as outline() has it, if the
-// shapes tell it, otherwise as it was.
-bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge);
+// shapes tell it, otherwise as it was. `look_further`: for light_at_rim().
+bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge, bool look_further = false);
 
 // The cover of a closed polygon, for the drawing kTimes as large; corners in texels of the small drawing.
 std::vector<uint8_t> filled(const std::vector<std::array<float, 2>>& corners, int w, int h);

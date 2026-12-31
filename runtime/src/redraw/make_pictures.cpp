@@ -203,7 +203,7 @@ std::vector<uint32_t> draw(Job& j, const Stop& stop) {
         std::vector<uint8_t> opaque;
         for (size_t i = 0; i < j.drawing.texels.size(); i++) opaque.push_back(j.veil ? uint8_t(j.veil->clean[i][0]) : j.drawing.texels[i] >> 24);
         if (std::vector<uint8_t> even = part_in_two(j.drawing, opaque, j.clean, j.large, fine == Fine::Number); !even.empty()) edge = std::move(even);
-    } else if (fine == Fine::No && !j.veil && !j.emblem) draw_shapes(j.drawing, j.clean, j.large, edge);
+    } else if (fine == Fine::No && !j.veil && !j.emblem) draw_shapes(j.drawing, j.clean, j.large, edge, light_at_rim(j.texture));
     if (edge.empty()) edge = outline(j.drawing);
     if (edge.empty()) return {};
     if (j.emblem) put_on(*j.emblem, j.drawing, j.large);

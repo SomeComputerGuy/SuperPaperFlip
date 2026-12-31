@@ -313,8 +313,9 @@ bool draw_boxes(const Drawing& d, const std::vector<Color>& cleaned, std::vector
 
 }  // namespace
 
-bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge) {
+bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large, std::vector<uint8_t>& edge, bool look_further) {
     constexpr int kFiner = kTimes;
+    const int far_most = look_further ? 4 : 2;
     const int w = d.w, h = d.h;
     std::vector<int> drawn;
     for (int i = 0; i < w * h; i++)
@@ -459,19 +460,22 @@ bool draw_shapes(const Drawing& d, const std::vector<Color>& cleaned, std::vecto
             flat_drawing.shares[size_t(place[size_t(pure[i])])][size_t(i)] = 1;
             continue;
         }
-        // an edge: how much of it has each of the two colours beside it that explain it best
-        uint32_t near = 0;
-        for (int v = std::max(i / w - 2, 0); v <= std::min(i / w + 2, h - 1); v++)
-            for (int u = std::max(i % w - 2, 0); u <= std::min(i % w + 2, w - 1); u++)
-                if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
+        // an edge: how much of it has each of the two colours beside it that explain it best. `look_further`: if they
+        // don't explain it, those a little further away are asked, too
         size_t one = 0, other = 0;
         float least = 1e9f, part = 0;
-        for (size_t a = 0; a < colors.size(); a++)
-            for (size_t b = a; b < colors.size(); b++) {
-                if (near && !(near >> a & near >> b & 1)) continue;
-                const float t = part_of(cleaned[i], colors[a], colors[b]), far = difference(mixture(colors[a], colors[b], t), cleaned[i]);
-                if (far < least) least = far, one = a, other = b, part = t;
-            }
+        for (int far = 2; far <= far_most && least > kOff; far++) {
+            uint32_t near = 0;
+            for (int v = std::max(i / w - far, 0); v <= std::min(i / w + far, h - 1); v++)
+                for (int u = std::max(i % w - far, 0); u <= std::min(i % w + far, w - 1); u++)
+                    if (const int p = pure[size_t(v) * w + u]; p >= 0) near |= 1u << p;
+            for (size_t a = 0; a < colors.size(); a++)
+                for (size_t b = a; b < colors.size(); b++) {
+                    if (near && !(near >> a & near >> b & 1)) continue;
+                    const float t = part_of(cleaned[i], colors[a], colors[b]), off = difference(mixture(colors[a], colors[b], t), cleaned[i]);
+                    if (off < least) least = off, one = a, other = b, part = t;
+                }
+        }
         flat_drawing.shares[size_t(place[one])][size_t(i)] += 1 - part;
         flat_drawing.shares[size_t(place[other])][size_t(i)] += part;
     }
