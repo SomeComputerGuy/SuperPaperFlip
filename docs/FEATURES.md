@@ -44,6 +44,7 @@
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | More of the scene instead of the bars on screens that are not 16:9, or stretched, or cut | Now, not tried on a device yet |
 | Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield, 4K shows fewer than 60 fps; fewer than 480 not tried on a device yet |
+| Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now, not tried on a device yet |
 | Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |
 | Sharpness, colors, brightness, contrast, gamma | Now, not tried on a device yet |
 | Colors moved apart for color-blind players (red, green or blue) | Now, by numbers only: not tried by such a player |

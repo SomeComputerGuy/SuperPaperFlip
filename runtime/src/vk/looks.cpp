@@ -329,8 +329,16 @@ bool colour(Image& from, Image& to) {
 
 }  // namespace
 
+constexpr std::array<Look*, 10> kAll = {&g_smaa, &g_paper, &g_sharp, &g_saturation, &g_brightness, &g_contrast, &g_gamma, &g_apart, &g_fsr, &g_old_tv};
+
+std::array<int, 10> chosen() {
+    std::array<int, 10> values;
+    for (size_t i = 0; i < kAll.size(); i++) values[i] = kAll[i]->now();
+    return values;
+}
+
 bool set(const std::string& name, int value) {
-    for (Look* l : {&g_smaa, &g_paper, &g_sharp, &g_saturation, &g_brightness, &g_contrast, &g_gamma, &g_apart, &g_fsr, &g_old_tv}) {
+    for (Look* l : kAll) {
         if (name != l->name) continue;
         value = std::clamp(value, l->least, l->most);
         if (l->value.exchange(value) != value) LOG("[gfx] %s %d", l->name, value);

@@ -109,6 +109,7 @@ public:
     void expect(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers = 0);
     static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
+    bool busy();  // some are still being built, or wait for next_frame()
     // Builds what is known from the start, with more threads than later; `progress` gets the share that is done. Without
     // this the general pipelines draw at first.
     void build_known(const std::function<void(float)>& progress = {});

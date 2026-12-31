@@ -1257,6 +1257,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final boolean here = resumed && menusPausing == 0;
         rumble().run(here && (news & Native.RUMBLES) != 0);
         showFastScene(here ? news : 0);
+        showSlowHint(here ? news : 0);
         showSounds();
     }
 
@@ -1269,6 +1270,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final boolean fast = (now & Native.SCENE_FAST) != 0;
         if (fast) prefs.edit().putBoolean("fast_scene_used", true).apply();
         fastHint.show(overPicture(), fast ? getString(R.string.fast_scene_on) : button.isEmpty() ? null : getString(R.string.fast_scene_hint, button));
+    }
+
+    private final Hint slowHint = new Hint(Gravity.BOTTOM);
+    private boolean slow;
+
+    /** "Find the best settings" for a few seconds while the game is too slow: what opens the settings, or a tap, starts it */
+    private void showSlowHint(int state) {
+        final boolean now = (state & Native.SLOW) != 0;
+        if (now == slow) return;
+        slow = now;
+        if (!now) slowHint.hide();
+        else if (inPlay() && prefs.getBoolean("slow_hint", true)) placeSlowHint();
+    }
+
+    private void placeSlowHint() {
+        final String button = touching() ? "" : pads.optionsInUse(this);
+        slowHint.show(overGame(), getString(R.string.slow_hint, button.isEmpty() ? getString(R.string.slow_hint_tap) : button, getString(R.string.opt_best)), touch.taken(), this::followSlowHint);
+    }
+
+    /** another button in use, or the touch buttons came or went; not under a finger */
+    private void renewSlowHint() {
+        if (!slowHint.shown()) return;
+        if (slowHint.pressed()) handler.postDelayed(this::renewSlowHint, 100);
+        else placeSlowHint();
+    }
+
+    private void followSlowHint() {
+        slowHint.hide();
+        BestSettings.offer(this);
     }
 
     private final Hint soundHint = new Hint(Gravity.BOTTOM, 18, 80);  // above the other
@@ -1309,6 +1339,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showNews();
         offerSetup();
         lookOptionsHint.run();
+        touch.post(this::renewSlowHint);
     }
 
     private final Hint optionsHint = new Hint(Gravity.TOP);
@@ -1549,6 +1580,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (resumed) {
                 android.app.ActivityManager.MemoryInfo m = CrashLogs.memory(MainActivity.this);
                 Native.setOption("memory_left", (int) Math.max(0, (m.availMem - m.threshold) >> 20));
+                Native.setOption("memory_threshold", (int) (m.threshold >> 20));
             }
             handler.postDelayed(this, 2000);
         }
@@ -1817,6 +1849,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("lines", lines);
         sizeSurface();
         onTv.sizeSurface();
+    }
+
+    String linesName(int lines) {
+        if (lines != 0) return lines == 480 ? getString(R.string.res_original, "480p") : lines + "p";
+        return getString(R.string.res_auto) + (automaticLines() == 0 ? "" : " (" + automaticLines() + "p)");
     }
 
     private SurfaceHolder surface;
@@ -2133,6 +2170,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             pads.release();
             touch.release();
             pauseGame();
+            Native.bestStop();
             Native.saveCaches();
             MenuMusic.play(this, false);
         }

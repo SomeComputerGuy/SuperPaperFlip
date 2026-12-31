@@ -2,6 +2,8 @@
 #pragma once
 #include <SDL3/SDL.h>
 
+#include <functional>
+#include <memory>
 #include <string>
 
 #include "../art/look.h"
@@ -14,7 +16,8 @@ enum class Wish { None, Quit, Restart };
 void prepare(const game::Game& game, art::Larger larger);
 std::string game_version();           // "USA (R8PE01, revision 0)", empty before a game is open
 void open();                          // as soon as it can
-void tell(const std::string& words);  // the same, with only these words
+void open_with(std::function<void()> ask);  // the same, with only what this asks
+void tell(const std::string& words);  // or with only these words
 bool is_open();
 void event(const SDL_Event& e);       // while it is open, after controls::event()
 Wish tick();

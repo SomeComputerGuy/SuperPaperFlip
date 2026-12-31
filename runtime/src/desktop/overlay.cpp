@@ -9,12 +9,14 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../live.h"
 #include "../system/captions.h"
 #include "../ui/font.h"
 #include "../ui/texts.h"
+#include "best_menu.h"
 #include "controls.h"
 #include "desktop.h"
 #include "menu.h"
@@ -49,6 +51,11 @@ public:
         window_ = nullptr;
         words_.clear();
     }
+    bool pressed(const SDL_MouseButtonEvent& e) const {
+        if (!window_) return false;
+        const SDL_FPoint at{e.x, e.y};
+        return e.windowID == SDL_GetWindowID(window_) || (e.windowID == SDL_GetWindowID(SDL_GetWindowParent(window_)) && SDL_PointInRectFloat(&at, &place_));
+    }
     // Lines under each other, that big beside the window; `ends`: the note ends at that height, else it starts at `starts`.
     void show(SDL_Window* over, const std::string& words, float of_window = kSize, float ends = 0, float starts = kAt, ui::Face face = ui::kGame) {
         int w = 0, h = 0;
@@ -76,6 +83,7 @@ public:
             SDL_SetWindowPosition(window_, x, y);
             SDL_SyncWindow(window_);
         }
+        place_ = {(float)x, (float)y, (float)wide, (float)high};
         words_ = words;
         w_ = w;
         h_ = h;
@@ -97,6 +105,7 @@ private:
     std::unique_ptr<SdlPainter> painter_;
     ui::Canvas canvas_;
     std::string words_;
+    SDL_FRect place_{};  // in the game's window
     int w_ = 0, h_ = 0;
 };
 
@@ -105,11 +114,19 @@ Uint64 g_figures_next = 0;
 Uint64 g_until = 0;
 std::string g_said;
 OnceHint g_settings_hint(kHint);
+bool g_offers = false, g_offer_seen = false;  // it stands; its line is the one shown
 
 std::string fast_button() {
     for (const int f : {pad_map::kFast, pad_map::kFlipToo, pad_map::kFlip})
         if (const std::string name = controls::in_use(f); !name.empty()) return name;
     return "";
+}
+
+bool offer_stands(uint32_t news) {
+    static bool before = false;
+    const bool slow = news & live::kSlow;
+    if (slow != std::exchange(before, slow)) g_offers = slow && options::number("slow_hint", 1);
+    return g_offers;
 }
 
 std::string sounds() {
@@ -149,10 +166,15 @@ void tick() {
     const uint32_t news = menu::is_open() ? 0 : live::news();
     const bool used = options::number("fast_scene_used", 0);
     if (news & live::kSceneFast && !used) options::set("fast_scene_used", 1);
+    g_offer_seen = false;
     if (says) g_note.show(windows::game(), g_said);
     else if (hints) g_note.show(windows::game(), ui::text("options_hint", {controls::settings_in_use()}));
     else if (news & live::kSceneFast) g_note.show(windows::game(), ui::text("fast_scene_on"));
     else if (const std::string button = news & live::kSceneHint && !used ? fast_button() : ""; !button.empty()) g_note.show(windows::game(), ui::text("fast_scene_hint", {button}));
+    else if (offer_stands(news)) {
+        g_offer_seen = true;
+        g_note.show(windows::game(), ui::text("slow_hint", {controls::settings_in_use(), ui::text("opt_best")}));
+    }
     else g_note.hide();
 }
 
@@ -163,6 +185,15 @@ void hide() {
     g_figures_next = 0;
     performance::restart();
     g_until = 0;
+    g_offers = g_offer_seen = false;
+}
+
+bool offers() { return g_offer_seen; }
+
+bool event(const SDL_Event& e) {
+    if (!g_offer_seen || e.type != SDL_EVENT_MOUSE_BUTTON_DOWN || !g_note.pressed(e.button)) return false;
+    best_menu::offer();
+    return true;
 }
 
 void settings_opened() {

@@ -1,5 +1,6 @@
 // Edge smoothing (SMAA), paper shadows, colours and sharpness, over the scene before the game draws its counters and texts on it; FSR 1 and the old television, for the whole picture
 #pragma once
+#include <array>
 #include <string>
 
 #include "vk.h"
@@ -7,6 +8,7 @@
 namespace gfx::looks {
 
 bool set(const std::string& name, int value);  // "smaa", "paper_shadows", "sharpening", "saturation", "brightness", "contrast", "gamma" (percent), "colours_apart" (for whom), "fsr", "old_tv"; false: none of these. Any thread
+std::array<int, 10> chosen();  // the values of all
 bool over_scene();   // one of them changes the scene
 float television();  // how strongly, 0: not at all
 

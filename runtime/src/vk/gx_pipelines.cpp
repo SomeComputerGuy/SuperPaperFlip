@@ -806,6 +806,11 @@ GxPipelines::Counts GxPipelines::counts() {
     return counts_;
 }
 
+bool GxPipelines::busy() {
+    std::lock_guard lock(mutex_);
+    return !queue_.empty() || !general_queue_.empty() || building_ || !fresh_.empty();
+}
+
 GxPipelines::Key GxPipelines::key_of(const Pipeline& state, const gx::TextureSet& textures, bool six_bits) {
     Key key;
     std::memset(static_cast<void*>(&key), 0, sizeof key);

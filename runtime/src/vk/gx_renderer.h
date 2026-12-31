@@ -48,6 +48,13 @@ public:
         Image& image;
         VkRect2D part;
     };
+    // The last frame once more, as often as wanted and with any options: keep() puts away what that changes, bring_back() puts
+    // it back. In between there is no draw(), and what the last frame needed is still there.
+    void keep(const gx::Frame& frame);
+    void draw_again(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options);
+    void bring_back();
+    uint64_t sized_bytes() const;  // of the pictures that follow the options' scale
+
     void show();  // that picture, on the main screen; without a copy if it is the picture memory: that goes on in another image
     Picture picture() { return {shown_memory_ ? color_ : picture_, shown_}; }
 
@@ -107,9 +114,10 @@ private:
     struct Tables;
 
     void create_passes();
+    void draw_frame(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, bool wanted);
     void take_vertices(const gx::Frame& frame, const std::vector<uint32_t>& cached);
     void take_textures(const gx::Frame& frame);
-    void drop_textures(const gx::Frame& frame);
+    void drop_textures();
     void take_sharp();
     void take_buttons();
     void want_button(uint64_t texture, Sharp& l);
@@ -135,7 +143,7 @@ private:
     // a copy into a picture with the size of `to`
     void copy_picture(const gx::CopyShape& shape, const gx::Copy& copy, uint32_t kind, Image& to, VkFramebuffer framebuffer);
     void copy_to_display(const gx::Copy& copy);
-    void drop_scene();
+    void drop_other();
     void change_scene(const gx::Frame& frame, uint32_t draws);  // the player's settings for the scene, see looks.h
     void copy_to_texture(const gx::Copy& copy);
     Rect scissor(const gx::View& view) const;
@@ -165,10 +173,26 @@ private:
     Clear clear_;
     std::array<float, 3> last_plane_{};  // where the last triangle had its depth
 
+    struct Kept {
+        Options options;
+        Image color, depth, picture, other;
+        std::vector<Framebuffer> framebuffers;
+        Rect changed{};
+        VkFramebuffer picture_framebuffer = VK_NULL_HANDLE;
+        bool shown_memory = false;
+        VkRect2D shown{};
+        Clear clear;
+        std::array<float, 3> last_plane{};
+        std::map<uint32_t, Texture> copies;  // by number
+    };
+    Kept kept_;
+    void exchange_kept();  // all but the copies
+
     VkBuffer vertices_ = VK_NULL_HANDLE;  // a copy of the cached vertices
     VmaAllocation vertices_memory_ = nullptr;
     size_t vertex_words_ = 0;
     std::vector<Texture> textures_;  // by number
+    std::vector<uint32_t> old_textures_;  // of the last frame: they go when the next one begins
     std::map<uint64_t, Sharp> sharp_;  // by the hash of the original
     std::map<uint64_t, Sharp> buttons_;  // the same
     std::shared_ptr<const redraw::Pictures> pictures_;

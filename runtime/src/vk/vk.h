@@ -133,6 +133,8 @@ void retire_image(const Image& old);  // destroyed once the GPU is done with it
 void show(Image& picture, bool second, bool srgb, const VkRect2D* part = nullptr);  // a copy of `part` of it, else all
 // Without a copy: the main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.
 void show_own(Image& picture, bool srgb, const VkRect2D& part);
+void close_still_picture();  // in place of swap() for a picture of still_picture.h: nothing is shown or counted
+void drop_still_window();
 
 void prof_cmd_begin();
 void prof_cmd_end();
@@ -167,6 +169,8 @@ VkImageView make_view(Image& img, VkImageViewType type, uint32_t baseLayer, uint
 
 // ---- memory and dynamic resolution (vk_dynres.cpp)
 bool low_memory();
+int memory_line();      // MB above the low-memory line that stay free
+int memory_room();      // what is free above it, read now; -1 when not known
 int memory_headroom();  // MB above Android's low-memory line (set_memory_headroom), -1 when not known
 void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();

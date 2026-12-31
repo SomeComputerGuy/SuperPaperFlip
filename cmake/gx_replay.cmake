@@ -23,7 +23,7 @@ endforeach()
 # headless (headless.cmake) with the app's graphics thread and renderer (not part of the app): --target live
 if(TARGET headless)
   get_target_property(sources headless SOURCES)
-  add_executable(live EXCLUDE_FROM_ALL ${sources} runtime/src/live.cpp runtime/src/states.cpp runtime/src/core.cpp runtime/src/frame_log.cpp ${REDRAWN_SOURCES} ${VK_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS})
+  add_executable(live EXCLUDE_FROM_ALL ${sources} runtime/src/live.cpp runtime/src/states.cpp runtime/src/best_settings.cpp runtime/src/slow_play.cpp runtime/src/core.cpp runtime/src/frame_log.cpp ${REDRAWN_SOURCES} ${VK_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS})
   foreach(property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS LINK_LIBRARIES)
     foreach(from gx_replay headless)
       get_target_property(values ${from} ${property})
