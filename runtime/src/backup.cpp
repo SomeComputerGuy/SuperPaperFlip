@@ -39,7 +39,7 @@ using Bytes = std::vector<uint8_t>;
 constexpr uint64_t kSaveFile = 1 << 20, kState = 512ull << 20, kAll = states::kSlots * kState + (64 << 20);
 constexpr size_t kPart = 1 << 20;
 constexpr int kMaxEntries = 2048, kMaxFolders = 4000, kTime = 15;
-constexpr const char *kGames[] = {"R8PE", "R8PP", "R8PJ", "R8PK"}, *kBanner = "banner.bin", *kHistory = "backups", *kBefore = "before-", *kIncoming = "restoring", *kReady = "restored", *kDone = "restore-done", *kList = "files", *kSettings = "settings", *kSettingsNow = "settings-before";
+constexpr const char *kGames[] = {"R8PE", "R8PP", "R8PJ", "R8PK"}, *kBanner = "banner.bin", *kHistory = "backups", *kBefore = "before-", *kIncoming = "restoring", *kReady = "restored", *kDone = "restore-done", *kHalf = "restore-part", *kList = "files", *kSettings = "settings", *kSettingsNow = "settings-before";
 
 std::string g_saves, g_states, g_settings, g_game;
 std::function<bool(const std::string&)> g_take;
@@ -380,13 +380,44 @@ std::string free_name() {
     return free;
 }
 
-// The drive has the new name before it loses the old one, and both changes before the next move: without a journal (FAT) it keeps
-// them in any order, and what two names lead to would be deleted with one of them.
+bool alike(const fs::path& a, const fs::path& b) {
+    std::error_code e;
+    bool whole = true;
+    const auto names = names_in(a, &whole);
+    if (names != names_in(b, &whole) || !whole) return false;
+    return std::ranges::all_of(names, [&](const std::string& name) {
+        if (fs::is_directory(a / name, e)) return alike(a / name, b / name);
+        Bytes one, other;
+        return saves::read_file((a / name).string(), one) && saves::read_file((b / name).string(), other) && one == other;
+    });
+}
+
+bool copy_all(const fs::path& from, const fs::path& to) {
+    std::error_code e;
+    bool whole = true;
+    fs::create_directory(to, e);
+    for (const std::string& name : names_in(from, &whole))
+        if (e || !(fs::is_directory(from / name, e) ? copy_all(from / name, to / name) : duplicate(from / name, to / name))) return false;
+    return whole && !e && saves::write_folder(to.string());
+}
+
+// The folder has its name no more before anything in it goes.
+bool discard(const fs::path& folder) {
+    const fs::path in = folder.parent_path(), rest = in / kHalf;
+    if (!drop(rest) || !saves::rename_over(folder.string(), rest.string()) || !saves::write_folder(in.string())) return false;
+    drop(rest);
+    return true;
+}
+
+// Into another folder it goes as a copy: a drive without a journal (FAT) writes a file's new name and takes the old one away one after
+// the other. In between both lead to the same data, which goes with either of them. Cut short, `from` and `to` are alike at most.
 bool move(const fs::path& from, const fs::path& to) {
     std::error_code e;
-    const fs::path in = to.parent_path(), out = from.parent_path();
+    const fs::path in = to.parent_path(), part = in / kHalf;
+    if (in == from.parent_path()) return saves::rename_over(from.string(), to.string()) && saves::write_folder(in.string());
     const bool made = fs::create_directories(in, e);
-    return !e && (!made || saves::write_folder(in.parent_path())) && saves::rename_over(from.string(), to.string()) && saves::write_folder(in) && (in == out || saves::write_folder(out));
+    if (e || (made && !saves::write_folder(in.parent_path().string()))) return false;
+    return drop(part) && copy_all(from, part) && saves::rename_over(part.string(), to.string()) && saves::write_folder(in.string()) && discard(from);
 }
 
 // It waits at `next`, or it is in use: then what was there is at `before`. Neither: something else has taken it away.
@@ -403,8 +434,9 @@ bool forward(const Item& i) {
     if (const At is = at(i); i.comes && is != At::Waits) return is == At::InUse;
     const bool now = fs::exists(i.now, e), before = !e && fs::exists(i.before, e);
     if (e) return false;
+    if (now && i.folder && (before || !i.replaces) && alike(i.now, i.next)) return discard(i.next);  // the last move was cut short
     if (now && !before && !move(i.now, i.before)) return false;
-    if (now && before && i.folder && !move(i.now, fs::path(g_saves) / free_name() / i.now.filename())) return false;
+    if (now && before && i.folder && !(alike(i.now, i.before) ? discard(i.now) : move(i.now, fs::path(g_saves) / free_name() / i.now.filename()))) return false;
     return !i.comes || move(i.next, i.now);
 }
 
@@ -437,6 +469,8 @@ bool back(const List& l, const Item& i) {
     std::error_code e;
     const bool in_use = i.comes && at(i) == At::InUse, before = !e && fs::exists(i.before, e), now = !e && fs::exists(i.now, e);
     if (e) return false;
+    if (i.folder && now && before && alike(i.now, i.before)) return discard(i.before);  // the last move was cut short
+    if (i.folder && !in_use && now && (before || !i.replaces) && alike(i.now, i.next)) return discard(i.now) && (!before || move(i.before, i.now));
     if (in_use && now) {
         const bool since = played(l, i);
         if (since && !i.folder) return true;
@@ -874,6 +908,7 @@ std::vector<Kept> kept() {
 std::string finish() {
     std::error_code e;
     drop(done());
+    drop(fs::path(g_saves) / kHalf);
     if (!give_up()) return "restore_not_ended";
     const bool waits = fs::exists(ready(), e), listed = waits && !e && fs::exists(ready() / kList, e);
     if (e) return "backup_not_placed";

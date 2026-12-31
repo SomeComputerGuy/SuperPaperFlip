@@ -32,7 +32,7 @@ constexpr size_t kBuffer = 1 << 20;
 
 // in the folder of the saves: those of each version of the game, and what backup.cpp keeps beside them
 bool a_game(const std::string& name) { return name == "R8PE" || name == "R8PP" || name == "R8PJ" || name == "R8PK"; }
-bool of_saves(const std::string& name) { return a_game(name) || console::save_file::is_earlier(name) || name == "restored" || name == "restoring" || name == "restore-done"; }
+bool of_saves(const std::string& name) { return a_game(name) || console::save_file::is_earlier(name) || name == "restored" || name == "restoring" || name == "restore-done" || name == "restore-part"; }
 
 std::vector<fs::path> tops(const fs::path& at, bool& ok) {
     std::vector<fs::path> found;

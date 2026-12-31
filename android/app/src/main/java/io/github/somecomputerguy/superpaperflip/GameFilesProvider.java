@@ -27,7 +27,7 @@ public final class GameFilesProvider extends DocumentsProvider {
         Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS};
 
     // a restore that was checked and is put in place at the next start (runtime/src/backup.h)
-    private static final String[] READ_ONLY = {"save/restoring", "save/restored", "save/restore-done"};
+    private static final String[] READ_ONLY = {"save/restoring", "save/restored", "save/restore-done", "save/restore-part"};
 
     @Override public boolean onCreate() { return true; }
 
