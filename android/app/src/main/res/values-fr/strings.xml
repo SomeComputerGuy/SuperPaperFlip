@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">SMAA repère les contours de l’image et les lisse. Les compteurs, les textes et les menus ne changent pas. Sollicite davantage la puce graphique et aide surtout à basse résolution.</string>
     <string name="opt_paper_shadows">Ombres de papier</string>
     <string name="opt_paper_shadows_hint">Tout ce qui se trouve dans un niveau projette une ombre douce sur ce qui est derrière, comme du papier découpé.</string>
+    <string name="opt_colours_apart">Pour les daltoniens</string>
+    <string name="opt_colours_apart_hint">Les couleurs que vous confondez se distinguent mieux.</string>
+    <string name="weak_red">Rouge difficile à voir</string>
+    <string name="weak_green">Vert difficile à voir</string>
+    <string name="weak_blue">Bleu difficile à voir</string>
     <string name="opt_old_tv">Vieux téléviseur</string>
     <string name="opt_old_tv_hint">L’image prend les lignes et les points colorés d’un téléviseur à tube.</string>
     <string name="look_light">Léger</string>

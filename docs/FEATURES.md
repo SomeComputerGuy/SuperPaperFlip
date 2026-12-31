@@ -46,6 +46,7 @@
 | Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield, 4K shows fewer than 60 fps; fewer than 480 not tried on a device yet |
 | Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |
 | Sharpness, colors, brightness, contrast, gamma | Now, not tried on a device yet |
+| Colors moved apart for color-blind players (red, green or blue) | Now, by numbers only: not tried by such a player |
 | Paper shadows, old television | Now, not tried on a device yet |
 | Your own Adreno driver package | Now, not tried yet |
 | A crash of the game alone doesn't switch the driver back | Now, not tried on a device yet |

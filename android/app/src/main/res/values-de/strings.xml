@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">SMAA findet die Kanten im Bild und glättet sie. Zähler, Texte und Menüs bleiben, wie sie sind. Belastet den Grafikchip stärker und hilft am meisten bei niedriger Auflösung.</string>
     <string name="opt_paper_shadows">Papierschatten</string>
     <string name="opt_paper_shadows_hint">Alles in einem Level wirft einen weichen Schatten auf das, was dahinter liegt, wie ausgeschnittenes Papier.</string>
+    <string name="opt_colours_apart">Für Farbenblinde</string>
+    <string name="opt_colours_apart_hint">Farben, die für dich gleich aussehen, werden unterscheidbar.</string>
+    <string name="weak_red">Rotschwäche</string>
+    <string name="weak_green">Grünschwäche</string>
+    <string name="weak_blue">Blauschwäche</string>
     <string name="opt_old_tv">Alter Fernseher</string>
     <string name="opt_old_tv_hint">Das Bild bekommt die Zeilen und die farbigen Punkte eines Röhrenfernsehers.</string>
     <string name="look_light">Leicht</string>

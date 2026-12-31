@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">SMAA encuentra los bordes de la imagen y los suaviza. Los contadores, los textos y los menús no cambian. Exige más al chip gráfico y ayuda sobre todo a baja resolución.</string>
     <string name="opt_paper_shadows">Sombras de papel</string>
     <string name="opt_paper_shadows_hint">Todo lo que hay en un nivel proyecta una sombra suave sobre lo que tiene detrás, como papel recortado.</string>
+    <string name="opt_colours_apart">Para daltónicos</string>
+    <string name="opt_colours_apart_hint">Los colores que confundes se distinguen mejor.</string>
+    <string name="weak_red">Dificultad con el rojo</string>
+    <string name="weak_green">Dificultad con el verde</string>
+    <string name="weak_blue">Dificultad con el azul</string>
     <string name="opt_old_tv">Televisor antiguo</string>
     <string name="opt_old_tv_hint">La imagen tiene las líneas y los puntos de color de un televisor de tubo.</string>
     <string name="look_light">Suave</string>

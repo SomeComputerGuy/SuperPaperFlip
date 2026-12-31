@@ -215,7 +215,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
-- **Your own look:** colours, sharpness, paper shadows, and the lines of an old television; all off from the start
+- **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
 - **Frame rate:** 60 fps, also with a European disc
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens

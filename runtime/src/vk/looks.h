@@ -6,7 +6,7 @@
 
 namespace gfx::looks {
 
-bool set(const std::string& name, int value);  // "smaa", "paper_shadows", "sharpening", "saturation", "brightness", "contrast", "gamma" (percent), "fsr", "old_tv"; false: none of these. Any thread
+bool set(const std::string& name, int value);  // "smaa", "paper_shadows", "sharpening", "saturation", "brightness", "contrast", "gamma" (percent), "colours_apart" (for whom), "fsr", "old_tv"; false: none of these. Any thread
 bool over_scene();   // one of them changes the scene
 float television();  // how strongly, 0: not at all
 

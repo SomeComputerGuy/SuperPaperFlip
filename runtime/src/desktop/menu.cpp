@@ -244,6 +244,7 @@ std::vector<Row> quality() {
 }
 
 std::vector<Row> looks() {
+    static constexpr int kWeak[] = {0, 1, 2, 3};
     static constexpr int kSharp[] = {0, 25, 50, 75, 100};
     static constexpr int kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200};
     static constexpr int kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130};
@@ -256,7 +257,8 @@ std::vector<Row> looks() {
     sharp[0] = text("opt_off");
     return {title("opt_page_looks"), choice("opt_sharpening", "opt_sharpening_hint", "sharpening", kSharp, sharp, 0), choice("opt_saturation", "opt_saturation_hint", "saturation", kSaturations, percent(kSaturations), 100),
             choice("opt_brightness", "opt_brightness_hint", "brightness", kAround, percent(kAround), 100), choice("opt_contrast", "opt_contrast_hint", "contrast", kAround, percent(kAround), 100),
-            choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100)};
+            choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100),
+            choice("opt_colours_apart", "opt_colours_apart_hint", "colours_apart", kWeak, {text("opt_off"), text("weak_red"), text("weak_green"), text("weak_blue")}, 0)};
 }
 
 std::string lines_name(int n) {

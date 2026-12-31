@@ -13,4 +13,6 @@
         <item>Bottom centre</item>
         <item>Bottom right</item>
     </string-array>
+    <string name="opt_colours_apart">For colour-blind players</string>
+    <string name="opt_colours_apart_hint">Colours that look alike to you are moved apart.</string>
 </resources>

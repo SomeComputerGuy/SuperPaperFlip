@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">SMAA находит края на изображении и сглаживает их. Счётчики, тексты и меню остаются как есть. Сильнее нагружает графический чип и полезнее всего при низком разрешении.</string>
     <string name="opt_paper_shadows">Бумажные тени</string>
     <string name="opt_paper_shadows_hint">Всё на уровне отбрасывает мягкую тень на то, что позади, как вырезанная бумага.</string>
+    <string name="opt_colours_apart">Для дальтоников</string>
+    <string name="opt_colours_apart_hint">Цвета, которые вы путаете, легче различить.</string>
+    <string name="weak_red">Трудно различать красный</string>
+    <string name="weak_green">Трудно различать зелёный</string>
+    <string name="weak_blue">Трудно различать синий</string>
     <string name="opt_old_tv">Старый телевизор</string>
     <string name="opt_old_tv_hint">На изображении появляются строки и цветные точки, как на кинескопе.</string>
     <string name="look_light">Слабо</string>

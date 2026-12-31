@@ -155,6 +155,11 @@
     <string name="opt_edge_smoothing_hint">SMAA finds the edges in the picture and smooths them. Counters, texts and menus stay as they are. Takes more of the graphics chip and helps most at a low resolution.</string>
     <string name="opt_paper_shadows">Paper shadows</string>
     <string name="opt_paper_shadows_hint">Everything in a level casts a soft shadow on what is behind it, like cut-out paper.</string>
+    <string name="opt_colours_apart">For color-blind players</string>
+    <string name="opt_colours_apart_hint">Colors that look alike to you are moved apart.</string>
+    <string name="weak_red">Weak in red</string>
+    <string name="weak_green">Weak in green</string>
+    <string name="weak_blue">Weak in blue</string>
     <string name="opt_old_tv">Old television</string>
     <string name="opt_old_tv_hint">The picture gets the lines and the colored dots of a tube television.</string>
     <string name="look_light">Light</string>

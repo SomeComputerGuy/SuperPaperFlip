@@ -75,6 +75,16 @@ void after_field() {
 
 uint32_t state() { return g_state.load(std::memory_order_relaxed); }
 uint32_t rooms_entered() { return g_rooms; }
+std::string name_at(uint32_t place) {
+    std::string name;
+    for (uint32_t i = 0; place && i < 31; i++) {
+        const char c = (char)ld8(place + i);
+        if (c <= ' ' || c > '~') break;
+        name += c;
+    }
+    return name;
+}
+std::string next_room() { return ld32(g_at.now) == kChangesMap || ld32(g_at.now + 4) == kChangesMap ? name_at(ld32(g_at.next_map)) : ""; }
 void to_title() { g_title = true; }
 void stop() { g_stop = true, g_state = 0; }
 void set_hold(bool on) { g_hold = on; }

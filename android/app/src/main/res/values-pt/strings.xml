@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">O SMAA encontra os contornos na imagem e suaviza-os. Contadores, textos e menus ficam como estão. Exige mais do chip gráfico e ajuda sobretudo a baixa resolução.</string>
     <string name="opt_paper_shadows">Sombras de papel</string>
     <string name="opt_paper_shadows_hint">Tudo o que está num nível projeta uma sombra suave sobre o que está atrás, como papel recortado.</string>
+    <string name="opt_colours_apart">Para daltónicos</string>
+    <string name="opt_colours_apart_hint">As cores que confundes distinguem-se melhor.</string>
+    <string name="weak_red">Dificuldade com o vermelho</string>
+    <string name="weak_green">Dificuldade com o verde</string>
+    <string name="weak_blue">Dificuldade com o azul</string>
     <string name="opt_old_tv">Televisor antigo</string>
     <string name="opt_old_tv_hint">A imagem ganha as linhas e os pontos coloridos de um televisor de tubo.</string>
     <string name="look_light">Leve</string>

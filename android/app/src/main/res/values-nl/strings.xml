@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">SMAA zoekt de randen in het beeld en maakt ze glad. Tellers, teksten en menu’s blijven zoals ze zijn. Vraagt meer van de grafische chip en helpt het meest bij een lage resolutie.</string>
     <string name="opt_paper_shadows">Papierschaduwen</string>
     <string name="opt_paper_shadows_hint">Alles in een level werpt een zachte schaduw op wat erachter ligt, zoals uitgeknipt papier.</string>
+    <string name="opt_colours_apart">Voor kleurenblinden</string>
+    <string name="opt_colours_apart_hint">Kleuren die voor jou op elkaar lijken, worden uit elkaar gehaald.</string>
+    <string name="weak_red">Zwak in rood</string>
+    <string name="weak_green">Zwak in groen</string>
+    <string name="weak_blue">Zwak in blauw</string>
     <string name="opt_old_tv">Oude televisie</string>
     <string name="opt_old_tv_hint">Het beeld krijgt de lijnen en de gekleurde puntjes van een beeldbuis.</string>
     <string name="look_light">Licht</string>

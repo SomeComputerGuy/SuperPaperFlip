@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">SMAA trova i bordi nell’immagine e li smussa. Contatori, testi e menu restano come sono. Impegna di più il chip grafico e aiuta soprattutto a bassa risoluzione.</string>
     <string name="opt_paper_shadows">Ombre di carta</string>
     <string name="opt_paper_shadows_hint">Tutto ciò che si trova in un livello proietta un’ombra morbida su ciò che sta dietro, come carta ritagliata.</string>
+    <string name="opt_colours_apart">Per daltonici</string>
+    <string name="opt_colours_apart_hint">I colori che confondi si distinguono meglio.</string>
+    <string name="weak_red">Difficoltà con il rosso</string>
+    <string name="weak_green">Difficoltà con il verde</string>
+    <string name="weak_blue">Difficoltà con il blu</string>
     <string name="opt_old_tv">Vecchio televisore</string>
     <string name="opt_old_tv_hint">L’immagine prende le righe e i puntini colorati di un televisore a tubo.</string>
     <string name="look_light">Leggero</string>

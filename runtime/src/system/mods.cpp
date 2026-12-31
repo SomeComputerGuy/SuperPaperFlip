@@ -497,9 +497,12 @@ std::vector<Item> items() {
     return all;
 }
 std::string where() {
-    if (!(scenes::state() & scenes::kInRoom)) return "";
-    const char* const room = (const char*)ppc_ptr(g_room);
-    return std::string(room, strnlen(room, 16)) + ", story " + std::to_string((int32_t)ld32(g_story));
+    if (!g_room) return "";
+    static std::string last;
+    const std::string next = scenes::next_room(), story = ", story " + std::to_string((int32_t)ld32(g_story));
+    if (!next.empty()) return "to " + next + (last.empty() ? "" : " from " + last) + story;
+    if (scenes::state() & scenes::kInRoom) return (last = scenes::name_at(g_room)) + story;
+    return last.empty() ? "none yet" : "none, the last was " + last;
 }
 bool give_item(uint32_t number) {
     const std::lock_guard<std::mutex> lock(g_waiting_mutex);

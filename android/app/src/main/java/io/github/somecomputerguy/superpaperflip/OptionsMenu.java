@@ -872,6 +872,8 @@ final class OptionsMenu extends Dialog {
         look(R.string.opt_brightness, R.string.opt_brightness_hint, "brightness", around, 100);
         look(R.string.opt_contrast, R.string.opt_contrast_hint, "contrast", around, 100);
         look(R.string.opt_gamma, R.string.opt_gamma_hint, "gamma", around, 100);
+        String[] weak = {a.getString(R.string.opt_off), a.getString(R.string.weak_red), a.getString(R.string.weak_green), a.getString(R.string.weak_blue)};
+        choice(R.string.opt_colours_apart, R.string.opt_colours_apart_hint, weak, a.prefs.getInt("colours_apart", 0), 0, i -> setNumber("colours_apart", i));
     }
 
     private void look(int label, int hint, String key, int[] percents, int usual) {
@@ -1824,7 +1826,7 @@ final class OptionsMenu extends Dialog {
     private void submenu(LinearLayout r, String value, Runnable open) {
         subRows.add(r);
         TextView b = valueButton(value, false, true);
-        if (!value.isEmpty()) values.put(b, new String[] {value, a.getString(R.string.opt_buttons_default), a.getString(R.string.opt_buttons_custom)});
+        if (!value.isEmpty()) values.put(b, new String[] {value});
         r.addView(b, new LinearLayout.LayoutParams(value.isEmpty() ? Math.round(valueH() * 1.6f) : -2, valueH()));
         r.setOnClickListener(x -> {
             sound(MenuSounds.DECIDE);

@@ -152,6 +152,11 @@
     <string name="opt_edge_smoothing_hint">SMAAが画面の輪郭を見つけてなめらかにします。カウンター、文字、メニューはそのままです。グラフィックチップの負荷が増え、低い解像度で最も効果があります。</string>
     <string name="opt_paper_shadows">紙の影</string>
     <string name="opt_paper_shadows_hint">ステージにあるものすべてが、切り抜いた紙のように、後ろのものへやわらかい影を落とします。</string>
+    <string name="opt_colours_apart">色覚サポート</string>
+    <string name="opt_colours_apart_hint">見分けにくい色を区別しやすくします。</string>
+    <string name="weak_red">赤が見えにくい</string>
+    <string name="weak_green">緑が見えにくい</string>
+    <string name="weak_blue">青が見えにくい</string>
     <string name="opt_old_tv">昔のテレビ</string>
     <string name="opt_old_tv_hint">ブラウン管テレビのような走査線と色の点が画面に付きます。</string>
     <string name="look_light">弱い</string>

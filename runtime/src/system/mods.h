@@ -46,7 +46,7 @@ bool give_item(uint32_t number);  // in the game's next step; false: the bag is 
 enum Switch { kNextCharacter = 1, kNextPixl = 2 };  // or the number of one, 216 to 231
 void state_loaded();  // what the player asked for before is not for this game
 void set_seen(float x, float y);  // how much more than the game's own picture is seen, see gx/wide.h
-std::string where();  // the room and how far the story is, for the log; "": no room is open (game thread)
+std::string where();  // which room, or on the way to which, and how far the story is, for the log (game thread)
 bool switching();  // the quick menu opens for it (game thread)
 
 }  // namespace mods
