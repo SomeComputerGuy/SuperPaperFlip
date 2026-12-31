@@ -86,6 +86,20 @@
                 android:value="User-initiated local translation and compilation of a user-owned game dump, with visible progress." />
         </service>
         <!-- crash logs, read only, for the app the player shares them with (CrashLogs) -->
+        <activity-alias
+            android:name=".SafeMode"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+        <provider
+            android:name=".GameFilesProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <provider
             android:name=".CrashLogProvider"
             android:authorities="${applicationId}.crashlogs"

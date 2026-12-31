@@ -11,9 +11,6 @@
     <string name="crash_safe_mode">Безопасный режим</string>
     <string name="crash_safe_text">«Безопасный режим» один раз запускает игру без наших дополнений: исходное разрешение, без перерисованных изображений, изменений игры и читов. При следующем запуске вернутся ваши настройки.</string>
     <string name="crash_reset">Сбросить графику</string>
-    <string name="crash_reset_text">«Сбросить графику» навсегда возвращает исходные разрешение, формат изображения и VSync. Сохранение игры и все остальные настройки остаются.</string>
-    <string name="your_files">Открыть папку с вашими файлами</string>
-    <string name="your_files_hint">Ваши сохранения и настройки.</string>
     <string name="folder_not_opened">Не удалось открыть папку. Откройте её в файловом менеджере.</string>
     <string name="portable_hidden">Папка «portable» рядом с SuperPaperFlip не используется? Выйдите, переместите в Finder только SuperPaperFlip в другую папку, положите рядом «portable» и запустите снова.</string>
     <string name="pc_update_folder">Эта копия SuperPaperFlip не может заменить свои файлы здесь:\n%1$s\n\nНовую версию можно скачать на GitHub:\n%2$s</string>
@@ -29,4 +26,12 @@
     <string name="pc_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
     <string name="pc_update_curl">Для поиска обновлений SuperPaperFlip нужна системная библиотека libcurl, но она не найдена. Установите её или скачивайте новые версии с GitHub:\n%1$s</string>
     <string name="update_launcher">SuperPaperFlip обновляется через RecompLauncher.</string>
+    <string name="pc_no_chooser">Не удалось открыть выбор файлов.</string>
+    <string name="pc_import_more">Подойдут и отдельные файлы: сохранения самой игры (wiimario00–wiimario03), data.bin с Wii или slot1–5.state и .png слотов. Выбирайте их вместе.</string>
+    <string name="folder_open">Открыть папку</string>
+    <string name="folder_no_chooser">Не удалось открыть системный выбор папки.</string>
+    <string name="portable_on">Портативный режим: всё хранится в папке «portable» рядом с программой.\n%1$s</string>
+    <string name="portable_read_only">SuperPaperFlip не может писать в свою портативную папку:\n%1$s\n\nРазрешите запись в папку или переименуйте её, чтобы использовать стандартные папки.</string>
+    <string name="pc_backup_there">Файл с таким именем уже есть:\n%1$s\n\nЗаменить его?</string>
+    <string name="pc_backup_replace">Заменить</string>
 </resources>

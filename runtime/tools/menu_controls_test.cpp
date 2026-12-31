@@ -27,8 +27,11 @@ static std::atomic<uint32_t> g_news{0};
 namespace desktop::options {
 int number(const std::string& name, int otherwise) { return g_options.contains(name) ? std::stoi(g_options[name]) : otherwise; }
 std::string word(const std::string& name, const std::string& otherwise) { return g_options.contains(name) ? g_options[name] : otherwise; }
-void set(const std::string& name, const std::string& value) { g_options[name] = value; }
-void set(const std::string& name, int value) { set(name, std::to_string(value)); }
+bool set(const std::string& name, const std::string& value) {
+    g_options[name] = value;
+    return true;
+}
+bool set(const std::string& name, int value) { return set(name, std::to_string(value)); }
 }  // namespace desktop::options
 
 namespace desktop::shortcuts { void run(int) {} }

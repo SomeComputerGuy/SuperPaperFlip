@@ -1,4 +1,5 @@
 // Tests of the disc reader and the program loader with a small program and disc made here.
+#include <cstddef>
 #include <algorithm>
 #include <chrono>
 #include <cstdarg>
@@ -270,7 +271,7 @@ void finder_tests() {
 }
 
 // a Wii disc without encryption and hashes that holds only the game's partition
-Bytes make_disc(const Bytes& main, const Bytes& module) {
+Bytes make_disc(const Bytes& main, const Bytes& module, bool sums = false) {
     constexpr size_t kPartition = 0x50000, kStart = kPartition + 0x20000;
     Bytes files(0x440);
     const auto header = [&](Bytes& b) {
@@ -283,7 +284,7 @@ Bytes make_disc(const Bytes& main, const Bytes& module) {
     files.resize(0x2440 + 0x20 + 0x20);  // boot, bi2, apploader (empty)
     const size_t mainAt = 0x2800;
     put(files, mainAt, main);
-    const size_t fst = (files.size() + 0xFF) & ~(size_t)0xFF, moduleAt = fst + 0x100;
+    const size_t fst = (files.size() + 0xFF) & ~(size_t)0xFF, moduleAt = (fst + 0x4FF) & ~(size_t)0x3FF;
     const std::string names = std::string("rel\0relF.bin\0", 13);
     put32(files, fst, 0x01000000), put32(files, fst + 4, 0), put32(files, fst + 8, 3);
     put32(files, fst + 12, 0x01000000), put32(files, fst + 16, 0), put32(files, fst + 20, 3);
@@ -293,10 +294,26 @@ Bytes make_disc(const Bytes& main, const Bytes& module) {
     put32(files, 0x420, (uint32_t)(mainAt >> 2)), put32(files, 0x424, (uint32_t)(fst >> 2));
     put32(files, 0x428, (uint32_t)(36 + names.size() + 3) >> 2), put32(files, 0x42C, (uint32_t)(36 + names.size() + 3) >> 2);
     files.resize((files.size() + 0x7FFF) & ~(size_t)0x7FFF);
+    Bytes table(0x18000);
+    if (sums) {  // a whole group of 64 sectors
+        Bytes sectors(64 * 0x8000);
+        const auto sum = [&](size_t from, size_t size, uint8_t* to) { disc::sha1(&sectors[from], size, to); };
+        for (size_t s = 0; s < 64; s++) {
+            const size_t at = s * 0x8000, of = s * 0x7C00;
+            if (of < files.size()) std::copy(files.begin() + (ptrdiff_t)of, files.begin() + (ptrdiff_t)std::min(files.size(), of + 0x7C00), sectors.begin() + (ptrdiff_t)at + 0x400);
+            for (size_t i = 0; i < 31; i++) sum(at + 0x400 * (i + 1), 0x400, &sectors[at + 20 * i]);
+        }
+        for (size_t s = 0; s < 64; s++)
+            for (size_t i = 0; i < 8; i++) sum((s / 8 * 8 + i) * 0x8000, 0x26C, &sectors[s * 0x8000 + 0x280 + 20 * i]);
+        for (size_t s = 0; s < 64; s++)
+            for (size_t i = 0; i < 8; i++) sum(i * 8 * 0x8000 + 0x280, 0xA0, &sectors[s * 0x8000 + 0x340 + 20 * i]);
+        sum(0x340, 0xA0, table.data());
+        files = sectors;
+    }
 
     Bytes d(kStart);
     header(d);
-    d[0x60] = d[0x61] = 1;  // no hashes, no encryption
+    d[0x60] = !sums, d[0x61] = 1;  // no hashes, no encryption
     // two partitions: the update, whose contents were taken out, and the game
     put32(d, 0x40000, 2), put32(d, 0x40004, 0x40020 >> 2);
     put32(d, 0x40020, 0x48000 >> 2), put32(d, 0x40024, 1);
@@ -313,6 +330,7 @@ Bytes make_disc(const Bytes& main, const Bytes& module) {
     put32(d, kPartition + 0x2C0, 0x00010001);
     put16(d, kPartition + 0x2C0 + 0x1DE, 1);  // one content
     put32(d, kPartition + 0x2C0 + 0x1E4 + 12, (uint32_t)files.size());
+    put(d, kPartition + 0x8000, table);
     put(d, kStart, files);
     return d;
 }
@@ -379,6 +397,28 @@ void kept_tests(const std::string& folder, const std::string& packed, const std:
     check("an image that is not packed gives the space back", disc::open_any(alone, work, err) && alone == plain && !fs::exists(work));
 }
 
+void check_tests(const std::string& folder) {
+    const Bytes module = pack(make_module(kOwn));
+    const auto look = [&](const Bytes& disc) {
+        const std::string path = folder + "/checked.iso";
+        std::ofstream(path, std::ios::binary).write((const char*)disc.data(), (std::streamsize)disc.size());
+        return disc::check(path, "", [](uint64_t, uint64_t) { return true; });
+    };
+    const disc::Checked plain = look(make_disc(kMain, module));
+    check("a disc without checksums can only be read", plain.whole && !plain.sums);
+    Bytes disc = make_disc(kMain, module, true);
+    const disc::Checked good = look(disc);
+    check("a disc with checksums is whole " + good.part, good.whole && good.sums);
+    const auto unused = disc.end() - 8 * 0x8000;
+    std::fill(unused, unused + 0x8000, (uint8_t)0);
+    check("parts that no file uses may be left out", look(disc).whole);
+    const auto at = std::search(disc.begin() + 0x70000, disc.end(), module.begin(), module.end());
+    if (at != disc.end()) at[5] ^= 1;
+    const disc::Checked bad = look(disc);
+    check("one wrong bit is found: " + bad.part, at != disc.end() && !bad.whole && bad.sums && bad.part == "rel/relF.bin");
+    check("it can be stopped", disc::check(folder + "/checked.iso", "", [](uint64_t, uint64_t) { return false; }).stopped);
+}
+
 void disc_tests(const std::string& folder) {
     const Bytes module = pack(make_module(kOwn)), disc = make_disc(kMain, module);
     const auto save = [&](const std::string& name, const Bytes& b) {
@@ -443,5 +483,6 @@ int main(int argc, char** argv) {
     module_tests();
     finder_tests();
     disc_tests(argv[1]);
+    check_tests(argv[1]);
     return g_failed ? 1 : 0;
 }

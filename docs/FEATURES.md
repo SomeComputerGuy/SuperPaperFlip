@@ -110,11 +110,19 @@
 | Back to the title screen | Now, tried in tests |
 | A dot on every changed option, and a button that resets the page | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
-| Backup and restore | Planned |
-| Saves from a Wii or Dolphin | Planned |
-| Your own folders | Planned |
-| Opening the folder of your files | Now on computers, not tried yet |
-| Safe mode | After a crash on computers, not tried yet |
+| A damaged save file is shown as damaged, not as a game of level 0 | Now |
+| The picture goes on while a slow drive takes a save | Now, not tried on such a drive yet |
+| Backup and restore of saves, save states and settings in one file | Now, not tried on a device yet |
+| Earlier saves: the last ten of each file, and the whole save from before a restore | Now, not tried on a device yet |
+| Saves from Dolphin | Now, not tried on a device yet |
+| Saves from a Wii (`data.bin`) | Now, with the player's own key file; not tried with a real one yet |
+| Saves, save states and crash logs in Android's Files app | Now, not tried on a device yet |
+| Your own folders for saves, save states and settings, also on a card or another drive | Now; the copying is tried on Linux, the pages are not tried yet |
+| Safe mode: the plain game for one start, without mods, cheats and picture settings | Now, not tried on a device yet |
+| "Reset picture" after a crash | Now, not tried on a device yet |
+| Checks the game file for damage | Now, not tried with a real game yet; an unpacked game and images without checksums are only read |
+| Shows which version of the game is in use | Now, not tried on a device yet |
+| Removes everything that was made from the game | Now, not tried on a device yet |
 
 ## Updates
 

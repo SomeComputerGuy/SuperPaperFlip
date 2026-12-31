@@ -11,9 +11,6 @@
     <string name="crash_safe_mode">Modalità sicura</string>
     <string name="crash_safe_text">“Modalità sicura” avvia il gioco originale solo questa volta: risoluzione originale, senza immagini ridisegnate, senza modifiche al gioco e senza trucchi. Le tue impostazioni tornano al prossimo avvio.</string>
     <string name="crash_reset">Ripristina immagine</string>
-    <string name="crash_reset_text">“Ripristina immagine” riporta per sempre risoluzione, formato dell’immagine e VSync ai valori iniziali. Il salvataggio e tutte le altre impostazioni restano.</string>
-    <string name="your_files">Apri la cartella dei tuoi file</string>
-    <string name="your_files_hint">I tuoi salvataggi e le tue impostazioni.</string>
     <string name="folder_not_opened">Non è stato possibile aprire la cartella. Aprila nel tuo gestore di file.</string>
     <string name="portable_hidden">Una cartella «portable» accanto a SuperPaperFlip non viene usata? Esci, sposta solo SuperPaperFlip in un\'altra cartella con il Finder, metti lì accanto «portable» e riavvialo.</string>
     <string name="pc_update_folder">Questa copia di SuperPaperFlip non può sostituire i propri file qui:\n%1$s\n\nPuoi scaricare la nuova versione da GitHub:\n%2$s</string>
@@ -29,4 +26,12 @@
     <string name="pc_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
     <string name="pc_update_curl">Per cercare aggiornamenti, SuperPaperFlip ha bisogno della libreria di sistema libcurl, che non è stata trovata. Installala oppure scarica le nuove versioni da GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher tiene aggiornato SuperPaperFlip.</string>
+    <string name="pc_no_chooser">Impossibile aprire la selezione dei file.</string>
+    <string name="pc_import_more">Vanno bene anche file singoli: quelli del gioco (da wiimario00 a wiimario03), data.bin di una Wii o slot1–5.state e .png degli stati. Sceglili insieme.</string>
+    <string name="folder_open">Apri cartella</string>
+    <string name="folder_no_chooser">Non è stato possibile aprire la selezione cartelle del sistema.</string>
+    <string name="portable_on">Modalità portatile: tutto si trova nella cartella «portable» accanto al programma.\n%1$s</string>
+    <string name="portable_read_only">SuperPaperFlip non può scrivere nella sua cartella portatile:\n%1$s\n\nRendi scrivibile la cartella oppure rinominala per usare le cartelle standard.</string>
+    <string name="pc_backup_there">C\'è già un file con questo nome:\n%1$s\n\nSostituirlo?</string>
+    <string name="pc_backup_replace">Sostituisci</string>
 </resources>

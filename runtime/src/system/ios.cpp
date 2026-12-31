@@ -20,6 +20,7 @@ constexpr uint32_t kSend = 1, kTaken = 2, kAnswered = 4, kAnsweredInterrupts = 0
 constexpr uint32_t kReport = 1u << 30;
 constexpr uint64_t kAnswerTicks = 6000;  // 0.1 ms
 IosState& state() { return machine.ios; }
+uint32_t g_changes_device = 0;  // the request whose answer waits for the device to take a save file (nand::on_its_way)
 
 void update_line(Cpu* c) {
     IosState& s = state();
@@ -47,8 +48,26 @@ void schedule_reply(Cpu* c) {
     schedule(c, Event::Reply, s.waiting < s.reply_count ? s.replies[s.waiting].at : kNever);
 }
 
+void insert(const IosState::Reply& reply) {
+    IosState& s = state();
+    uint32_t i = s.reply_count++;
+    for (; i > s.waiting && s.replies[i - 1].at > reply.at; i--) s.replies[i] = s.replies[i - 1];
+    s.replies[i] = reply;
+}
+
 void reply_due(Cpu* c, uint64_t) {
     IosState& s = state();
+    if (IosState::Reply& next = s.replies[s.waiting]; next.request == g_changes_device) {
+        if (nand::on_its_way()) {
+            IosState::Reply later = next;
+            later.at = now(c) + 10 * kAnswerTicks;
+            memmove(&next, &next + 1, sizeof next * (--s.reply_count - s.waiting));
+            insert(later);
+            return schedule_reply(c);
+        }
+        g_changes_device = 0;
+        if (!nand::settle()) next.result = nand::kBroken;
+    }
     const IosState::Reply& r = s.replies[s.waiting++];
     if (r.length && !disc_reader::take(r.offset, r.length, ppc_ptr(r.target))) fatal("cannot read the disc at %llX", (unsigned long long)r.offset);
     if (r.length) own_words::loaded(r.offset, r.length, r.target);
@@ -80,7 +99,9 @@ void take_request(Cpu* c) {
     for (uint32_t i = 0; i < 5; i++) request.a[i] = ld32(address + 0xC + 4 * i);
     IosState::Reply reply{now(c) + kAnswerTicks, s.message, 0, 0, 0, 0};
     const std::string file = !g_trace ? "" : name_of(ld32(address + 8));
+    const auto changes = nand::changes();
     reply.result = carry_out(request, ld32(address + 8), reply);
+    if (nand::changes() != changes) g_changes_device = reply.request;
     if (g_trace) trace(c, ("request " + words(request, file) + ":").c_str(), request.command == 1 ? 0 : request.a[0], (uint32_t)reply.result);
     if (reply.result == kNoAnswer) return;
     if (reply.length) {
@@ -90,9 +111,7 @@ void take_request(Cpu* c) {
         reply.at = s.drive_free;
     }
     if (s.reply_count == sizeof s.replies / sizeof *s.replies) fatal("the game has too many requests open");
-    uint32_t i = s.reply_count++;
-    for (; i > s.waiting && s.replies[i - 1].at > reply.at; i--) s.replies[i] = s.replies[i - 1];
-    s.replies[i] = reply;
+    insert(reply);
     schedule_reply(c);
 }
 
@@ -100,6 +119,7 @@ void take_request(Cpu* c) {
 
 void ios_start(disc::Partition* disc, uint32_t title) {
     state() = IosState();
+    g_changes_device = 0;
     state().title = title;
     disc_reader::start(disc);
     set_handler(Event::Reply, reply_due);
@@ -107,6 +127,7 @@ void ios_start(disc::Partition* disc, uint32_t title) {
 
 void ios_loaded() {
     disc_reader::forget();
+    g_changes_device = 0;
     for (uint32_t i = state().waiting; i < state().reply_count; i++)
         if (state().replies[i].length) disc_reader::ask(state().replies[i].offset, state().replies[i].length);
 }

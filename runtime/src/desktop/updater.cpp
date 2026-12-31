@@ -29,7 +29,7 @@ using update_install::Kind;
 using update::Found;
 using update_load::kName;
 
-constexpr const char *kWait = "update_wait", *kSkipped = "update_skip", *kLooked = "SUPERPAPERFLIP_LOOKED";
+constexpr const char* kLooked = "SUPERPAPERFLIP_LOOKED";
 constexpr Uint64 kQuick = 700, kLongest = 2000;
 constexpr uint64_t kSpare = 50ull << 20;
 #ifdef SUPERPAPERFLIP_UPDATES

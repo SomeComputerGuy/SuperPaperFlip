@@ -139,6 +139,7 @@ void wait_for_signals() {
 }
 
 bool file_open() {
+    if (console::nand::on_its_way()) return true;
     for (const auto& f : console::machine.ios.files)
         if (f.path[0] && f.mode & 2 && std::string(f.path).find("/dev/") != 0) return true;
     return false;

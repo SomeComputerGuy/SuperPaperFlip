@@ -23,4 +23,11 @@ bool remove(const std::string& folder, const std::string& name);  // the last on
 // was `written` whole and the device has it. Closes it; when it does not work, `part` goes away and `path` stays.
 bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path);
 
+bool read_file(const std::string& path, std::vector<uint8_t>& to);
+bool write_file(const std::string& path, const std::vector<uint8_t>& contents);  // in one step, too, but without a backup
+bool on_device(int file);  // waits until the device has it, not only the system
+bool write_folder(const std::string& folder);  // new names in it last from then on
+bool rename_over(const std::string& from, const std::string& to);  // `to` may be there
+bool rename_for_good(const std::string& from, const std::string& to);  // a file or a folder; true: also after a power cut
+
 }  // namespace console::saves

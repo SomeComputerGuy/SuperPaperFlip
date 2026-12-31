@@ -11,9 +11,6 @@
     <string name="crash_safe_mode">Modo seguro</string>
     <string name="crash_safe_text">«Modo seguro» inicia el juego tal cual solo esta vez: resolución original, sin imágenes redibujadas, sin cambios en el juego y sin trucos. Tus ajustes vuelven en el siguiente inicio.</string>
     <string name="crash_reset">Restablecer imagen</string>
-    <string name="crash_reset_text">«Restablecer imagen» devuelve la resolución, el formato de imagen y VSync a sus valores iniciales de forma permanente. Tu partida y los demás ajustes se mantienen.</string>
-    <string name="your_files">Abrir la carpeta de tus archivos</string>
-    <string name="your_files_hint">Tus partidas y ajustes.</string>
     <string name="folder_not_opened">No se pudo abrir la carpeta. Ábrela en tu gestor de archivos.</string>
     <string name="portable_hidden">¿No se usa una carpeta «portable» junto a SuperPaperFlip? Sal, mueve solo SuperPaperFlip a otra carpeta con el Finder, pon allí «portable» a su lado y vuelve a abrirlo.</string>
     <string name="pc_update_folder">Esta copia de SuperPaperFlip no puede sustituir sus propios archivos aquí:\n%1$s\n\nPuedes descargar la nueva versión desde GitHub:\n%2$s</string>
@@ -29,4 +26,12 @@
     <string name="pc_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>
     <string name="pc_update_curl">Para buscar actualizaciones, SuperPaperFlip necesita la biblioteca del sistema libcurl, y no se ha encontrado. Instálala o descarga las nuevas versiones desde GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher mantiene SuperPaperFlip al día.</string>
+    <string name="pc_no_chooser">No se pudo abrir el selector de archivos.</string>
+    <string name="pc_import_more">También valen archivos sueltos: los del propio juego (wiimario00 a wiimario03), data.bin de una Wii, o slot1–5.state y .png de los estados. Elígelos juntos.</string>
+    <string name="folder_open">Abrir carpeta</string>
+    <string name="folder_no_chooser">No se pudo abrir el selector de carpetas del sistema.</string>
+    <string name="portable_on">Modo portátil: todo se guarda en la carpeta «portable» junto al programa.\n%1$s</string>
+    <string name="portable_read_only">SuperPaperFlip no puede escribir en su carpeta portátil:\n%1$s\n\nPermite la escritura en la carpeta o cámbiale el nombre para usar las carpetas estándar.</string>
+    <string name="pc_backup_there">Ya hay un archivo con este nombre:\n%1$s\n\n¿Reemplazarlo?</string>
+    <string name="pc_backup_replace">Reemplazar</string>
 </resources>

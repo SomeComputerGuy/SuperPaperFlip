@@ -27,7 +27,7 @@ final class FilePage {
     private final MainActivity a;
     private final int title;
     private final String[] endings;
-    private final boolean own;
+    private final boolean own;  // the app's own folder is a place, too
     private final Consumer<File> done;
     private GameDialog dialog;
     private LinearLayout list;
@@ -53,18 +53,32 @@ final class FilePage {
             show();
             return;
         }
-        GameDialog d = new GameDialog(a).title(R.string.folder_allow_title).message(R.string.files_allow_text)
+        GameDialog d = new GameDialog(a).title(R.string.folder_allow_title).message(own ? R.string.files_allow_text : R.string.files_allow_outside)
                 .button(R.string.opt_cancel, () -> done.accept(null));
-        if (ownHasAny()) d.button(R.string.tv_import_title, this::show);
+        if (own && ownHasAny()) d.button(R.string.tv_import_title, this::show);
         d.button(R.string.folder_allow, () -> {
-            if (!openAccess()) show();
+            if (openAccess()) return;
+            if (own) show();
+            else none(R.string.files_no_outside);
         });
         d.setOnCancelListener(x -> done.accept(null));
         d.show();
     }
 
+    /** back from Android's page */
+    void allowed() {
+        if (own || Environment.isExternalStorageManager()) show();
+        else none(R.string.folder_not_allowed);
+    }
+
+    private void none(int why) {
+        final GameDialog d = new GameDialog(a).title(R.string.folder_allow_title).message(why).button(R.string.opt_ok, () -> done.accept(null));
+        d.setOnCancelListener(x -> done.accept(null));
+        d.show();
+    }
+
     /** whether the app's own folder has something to choose; files can always be saved there */
-    private boolean ownHasAny() { return endings == null || a.importedGames().length > 0; }
+    private boolean ownHasAny() { return endings == null || a.imported(endings).length > 0; }
 
     private boolean openAccess() {
         return openAccess(a, MainActivity.ALLOW_FILES, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
@@ -109,7 +123,7 @@ final class FilePage {
         if (endings == null) dialog.button(R.string.folder_choose, () -> done.accept(last = at));
         dialog.setOnCancelListener(d -> done.accept(null));
         File start = last;
-        while (start != null && (!start.isDirectory() || start.list() == null || place(start) == null)) start = start.getParentFile();
+        while (start != null && (!start.isDirectory() || start.list() == null || place(start) == null || !own && Folders.ofApp(a, start.getPath()))) start = start.getParentFile();
         at = start;
         dialog.show();
         fill(null);

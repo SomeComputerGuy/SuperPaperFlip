@@ -20,6 +20,7 @@
 #include <thread>
 #include <vector>
 
+#include "../backup.h"
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
@@ -132,17 +133,29 @@ bool has_desktop_files() {
 }
 #endif
 
+using folders::Kind;
+
+void use_folders() {
+    std::error_code e;
+    for (const Kind kind : {Kind::Save, Kind::States})
+        if (!places::all().custom(kind)) fs::create_directories(places::all().at(kind), e);
+    config::save_dir = places::all().at(Kind::Save).generic_string();
+    config::states_dir = places::all().at(Kind::States).generic_string();
+    backup::use(config::save_dir, config::states_dir, "settings.txt", options::take);
+}
+
 // What the options left to be done before the game runs. false: some files are still there.
-bool tidy(const fs::path& save, const fs::path& shaders) {
-    bool done = true;
-    for (const auto& [option, folder] : {std::pair{"delete_save", save}, {"forget_shaders", shaders}}) {
+bool tidy(const fs::path& cache) {
+    bool done = places::all().carry_out();
+    const std::pair<const char*, fs::path> all[] = {{"forget_shaders", cache / "shaders"}, {"remove_game", cache / "code"}, {"remove_game", cache / "code-pictures"}, {"remove_game", cache / "shaders"}};
+    for (const auto& [option, folder] : all) {
         if (!options::number(option, 0)) continue;
         std::error_code e;
         fs::remove_all(folder, e);
         done &= !e;
-        fs::create_directories(folder, e);
-        options::set(option, 0);
     }
+    for (const char* option : {"forget_shaders", "remove_game"})
+        if (options::number(option, 0)) options::set(option, 0);
     return done;
 }
 
@@ -221,11 +234,29 @@ int run(int argc, char** argv) {
     if (std::ifstream letters(cache / "shaders" / "pages" / "lettering.ttf", std::ios::binary); letters) ui::use_game_font({std::istreambuf_iterator<char>(letters), {}});
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
+    options::use_own((data / "this-computer").string(), (data / "settings").string());
+    places::load(data, {cache, state});
+    if (!a.prepare && !places::reachable(stage, a.windows)) leave();
+    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    const std::string settings_file = places::all().at(Kind::Settings).string();
+    options::load(settings_file);
+    use_texts(options::word("language"));
     updater::use(data.string());
     profiles::first_start();
-    const bool tidied = tidy(data / "save", cache / "shaders");
+    const bool tidied = tidy(cache);
+    fs::create_directories(cache / "shaders", e);
+    fs::create_directories(code, e);
+    if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
+    use_folders();
+    const std::string not_restored = backup::finish();
+    backup::remove_unfinished(places::unfinished_backup().string());
+    fs::remove(cache / "shaders" / "settings.txt", e);  // of a backup that was cut short
+    // before the copy: it has the restored save
+    if (!a.prepare && !places::change(stage, a.windows)) leave();
+    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    use_folders();
+    if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) options::load(settings);
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
-    config::save_dir = (data / "save").generic_string();
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
     std::string path = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();
@@ -235,12 +266,13 @@ int run(int argc, char** argv) {
     crash_info::set("app", "SuperPaperFlip " + std::string(build::version()) + " (" + build::commit() + ")");
     if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
     if (!a.prepare) {
-        const AfterCrash next = ask_after_crash(stage, a.windows, (state / "captures").string());
+        const AfterCrash next = ask_after_crash(stage, a.windows, (state / "captures").string(), path.empty() ? options::word("game") : path);
         if (next == AfterCrash::Leave) leave();
-        if (next == AfterCrash::Safe) options::plain();
+        if (next == AfterCrash::Safe) options::be_plain();
     }
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
+    backup::play(game->version().substr(0, 4));
     const auto redrawn = [&] { return redraw::larger(config::pictures_file(), game->version()); };
     const art::Larger larger = redrawn();
     stage.use(game->disc(), larger);
@@ -285,8 +317,9 @@ int run(int argc, char** argv) {
     stage.show(starting());
     options::apply_all();
     controls::init();
-    menu::prepare(game->disc(), larger ? larger : redrawn());
+    menu::prepare(*game, larger ? larger : redrawn());
     if (!tidied) menu::tell(ui::text("pc_not_deleted"));
+    if (!not_restored.empty()) menu::tell(ui::text(not_restored));
     last_session::prepare();
     start_begins();
     pthread_detach(platform::deep_thread([&] {

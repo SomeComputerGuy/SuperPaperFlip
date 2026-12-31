@@ -23,7 +23,6 @@ import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.FileUtils;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
@@ -56,22 +55,20 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
-    static final int ALLOW_FILES = 2;
-    private static final String TAG = "superpaperflip", GAME = "game", GAME_NAME = "game_name";
+    static final int ALLOW_FILES = 2, ALLOW_FOLDERS = 8, PICK_FOLDER = 9;
+    private static final String TAG = "superpaperflip";
+    static final String GAME = "game", GAME_NAME = "game_name";
     private static final long SAVE_WAIT_MS = 15000;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, CHOOSE_DRIVER = 4, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
@@ -84,6 +81,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static boolean opened, ready, complete;  // the player's copy; whether its code is prepared; its pictures, too, or the player wants to play now
     private static boolean apart;          // see load()
     private static boolean crashOffered;   // once per process
+    private static String notPlaced = "";  // why a restored save is not in place, the name of a text
+    private static boolean notDeleted;
 
     private Pads pads;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -124,13 +123,51 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void load() {
         if (loaded) return;
         loaded = true;
+        Folders.readSettings(this);
+        Backup.inUse = prefs;
         setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
         CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
         // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
         apart = BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false);
         loadLibrary(this, apart);
+        SafeStart.on = SafeStart.asked(getIntent());
+        startFolders();
         CrashLogs.updateInfo(this, prefs);
         applySettings();
+    }
+
+    /** What the last run left to be done with the player's files. Not while one of the folders is not there: checkAndStart() asks then. */
+    private void startFolders() {
+        Folders.start(this);
+        if (!Folders.missing(CrashLogs.work(this)).isEmpty()) return;
+        notDeleted = !Folders.delete(this);
+        placeFolders();
+        Folders.watchSettings(this);  // before a restore that gives them back
+        notPlaced = Native.finishRestore();
+        Backup.removeUnfinished(this);
+    }
+
+    /** One of the player's own that is gone is not made again: it may be on a card that is not there. */
+    void placeFolders() {
+        for (int kind : new int[] {Folders.SAVE, Folders.STATES})
+            if (!Folders.custom(kind) && !Folders.at(CrashLogs.work(this), kind).isDirectory() && !Folders.at(CrashLogs.work(this), kind).mkdirs()) Log.w(TAG, "no folder for " + kind);
+        Native.useFolders(Folders.save(this).getAbsolutePath(), Folders.states(this).getAbsolutePath());
+    }
+
+    final FolderPage folderPage = new FolderPage(this);
+    Runnable folderMenu = () -> {};
+
+    void showFoldersMissing(List<Integer> missing) {
+        Log.i(TAG, "folders not there: " + missing + ", allowed " + Folders.allowed());
+        LinearLayout box = card();
+        TextView t = cardText("");
+        t.setText(folderPage.missingText(missing));
+        box.addView(t);
+        box.addView(cardButton(R.string.opt_quit, v -> quitApp(), false));
+        box.addView(cardButton(R.string.folder_usual, v -> folderPage.askStandard(missing), false));
+        if (Folders.allowed()) box.addView(cardButton(R.string.folder_try_again, v -> folderPage.tryAgain(), true));
+        else box.addView(cardButton(R.string.folder_allow, v -> folderPage.askAccess(), true));
+        setContentView(bannerScreen(box, null));
     }
 
     /** For this process: the one with the pages and the game, or the one of PrepareService. */
@@ -148,39 +185,39 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             setenv("SUPERPAPERFLIP_REDRAW_HOOK_DIR", GpuDrivers.hookDir(c).getAbsolutePath() + "/");
         }
         System.loadLibrary("superpaperflip");
+        Folders.loadOnce(c);
         File work = CrashLogs.work(c);
         // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
         File code = new File(c.getNoBackupFilesDir(), "code"), before = new File(c.getCacheDir(), "code");
         if (!code.exists() && before.exists() && !before.renameTo(code)) Log.w(TAG, "the prepared code stays behind");
         if (apart) code = new File(c.getCacheDir(), "code-apart");
-        Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(c.getCacheDir(), "shaders").getAbsolutePath(),
+        Native.init(work.getAbsolutePath(), Folders.save(c).getAbsolutePath(), Folders.states(c).getAbsolutePath(), new File(c.getCacheDir(), "shaders").getAbsolutePath(),
                 code.getAbsolutePath());
     }
 
     private void applySettings() {
-        Native.setOption("lines", prefs.getInt("res_lines", 0));
+        SafeStart.option("lines", prefs.getInt("res_lines", 0));
         applyAspect();
-        if (prefs.contains("vsync")) Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        Native.setOption("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
-        for (String name : new String[] {"skip_fade", "intro_skip", "instant_text", "one_is_no", "hold_again", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep",
-                "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens", "cheat_heal", "cheat_light", "cheat_stylish", "cheat_pit_key", "cheat_missed", "hard", "no_warning", "hud_away", "free_walk", "other_enemies", "health_bars", "sound_texts"})
-            if (prefs.contains(name)) Native.setOption(name, prefs.getBoolean(name, false) ? 1 : 0);
-        for (String name : new String[] {"cheat_pickup", "cheat_xp", "cheat_speed", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma"})
-            if (prefs.contains(name)) Native.setOption(name, prefs.getInt(name, 0));
-        Native.setOption("auto_state", prefs.getInt("auto_state", 0));
-        Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
-        Native.setOption("mono", prefs.getBoolean("mono", false) ? 1 : 0);
-        Native.setOption("record_thread", prefs.getBoolean("record_thread", true) ? 1 : 0);
+        if (prefs.contains("vsync") || SafeStart.on) SafeStart.option("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
+        SafeStart.option("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
+        for (String name : SafeStart.SWITCHES)
+            if (prefs.contains(name) || SafeStart.on) SafeStart.option(name, prefs.getBoolean(name, false) ? 1 : 0);
+        for (String name : SafeStart.NUMBERS)
+            if (prefs.contains(name)) SafeStart.option(name, prefs.getInt(name, 0));
+        SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
+        SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
+        SafeStart.option("mono", prefs.getBoolean("mono", false) ? 1 : 0);
+        SafeStart.option("record_thread", prefs.getBoolean("record_thread", true) ? 1 : 0);
         applySound();
     }
 
     void applySound() {
         int volume = MenuRules.volume(prefs.getInt("volume", 100)), db = MenuRules.boost(prefs.getInt("audio_boost_db", 0));
-        Native.setOption("volume", volume);
-        Native.setOption("audio_boost_db", db);
+        SafeStart.option("volume", volume);
+        SafeStart.option("audio_boost_db", db);
         int music = MenuRules.volume(prefs.getInt("music_volume", 100));
-        Native.setOption("music_volume", music);
-        Native.setOption("effects_volume", MenuRules.volume(prefs.getInt("effects_volume", 100)));
+        SafeStart.option("music_volume", music);
+        SafeStart.option("effects_volume", MenuRules.volume(prefs.getInt("effects_volume", 100)));
         MenuMusic.volume = MenuRules.volumeGain(volume) * MenuRules.volumeGain(music);
         MenuMusic.gain = MenuRules.boostGain(db);
     }
@@ -210,6 +247,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (WorkService.Work.takeFinished(this) || WorkService.Work.waits()) return;
+        List<Integer> missing = Folders.missing(CrashLogs.work(this));
+        if (!missing.isEmpty()) {
+            showFoldersMissing(missing);
+            return;
+        }
+        if (Folders.copyWaits() >= 0) {
+            folderPage.copy(Folders.copyWaits());
+            return;
+        }
         if (!opened) {
             String game = prefs.getString(GAME, "");
             if (game.isEmpty()) showSetup(null);
@@ -221,7 +267,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!crashOffered) {
             crashOffered = true;
             boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
-            if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart)) return;
+            if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart, this::startSafe, this::startWithPictureReset)) return;
         }
         if (!gpuLossSeen) {
             gpuLossSeen = true;
@@ -233,6 +279,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         play();
+    }
+
+    private void startSafe() {
+        SafeStart.on = true;
+        startWithSettings();
+    }
+
+    /** "Reset picture": what a slow or faulty graphics chip may not take goes back to its start. */
+    private void startWithPictureReset() {
+        final SharedPreferences.Editor e = prefs.edit();
+        for (String name : new String[] {"res_lines", "tv_aspect", "vsync", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma", "record_thread"}) e.remove(name);
+        e.commit();
+        Native.setOption("vsync", 0);
+        startWithSettings();
+    }
+
+    private void startWithSettings() {
+        applySettings();
+        CrashLogs.updateInfo(this, prefs);
+        complete = Native.isComplete();
+        checkAndStart();
     }
 
     // ---- updates
@@ -265,7 +332,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
     }
 
-    void restartForUpdate() { restart(null, false); }
+    void restartForUpdate() { restartFresh(); }
+
+    void restartFresh() { restart(null, false); }
 
     private void open(Uri file) {
         Context app = getApplicationContext();
@@ -282,7 +351,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         })) showWorkScreen(WorkService.Work.OPEN);
     }
 
-    private static String fileName(Context c, Uri file) {
+    static String fileName(Context c, Uri file) {
         if (!"file".equals(file.getScheme()))
             try (Cursor q = c.getContentResolver().query(file, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                 if (q != null && q.moveToFirst() && q.getString(0) != null) return q.getString(0);
@@ -321,7 +390,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         askNotifications();
         Context app = getApplicationContext();
-        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), prefs.getBoolean("redrawn", true), apart);
+        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0) != 0, apart);
         if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> {
             String err = PrepareService.Job.run(app, what);
             ready = Native.isPrepared();  // also if it ended at the pictures
@@ -349,6 +418,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             stopDialog = null;
         }
         if (kind == WorkService.Work.UPDATE) updater.finished(err, cancelled);
+        else if (kind == WorkService.Work.COPY) folderPage.copied(err);
         else if (kind == WorkService.Work.OPEN) {
             opened = err == null;
             if (opened) checkAndStart();
@@ -400,9 +470,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return filePage = new FilePage(this, R.string.setup_choose, GAME_FILES, true, f -> { if (f != null) open(Uri.fromFile(f)); });
     }
 
-    /** the player's files in importDir() that may be a game */
-    File[] importedGames() {
-        File[] files = importDir().listFiles(f -> f.isFile() && !f.isHidden() && FilePage.fits(f.getName(), GAME_FILES));
+    /** the player's files in importDir() that end so */
+    File[] imported(String[] endings) {
+        File[] files = importDir().listFiles(f -> f.isFile() && !f.isHidden() && FilePage.fits(f.getName(), endings));
         return files == null ? new File[0] : files;
     }
 
@@ -412,17 +482,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** whether this device has a file chooser for other apps (many TVs do not) */
-    private boolean hasPicker() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+    boolean hasPicker() { return opens(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")); }
+
+    boolean hasTreePicker() { return opens(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)); }
+
+    private boolean opens(Intent i) {
         return i.resolveActivity(getPackageManager()) != null && !stub(this, i);
     }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == ALLOW_FILES && filePage != null) filePage.show();
+        if (request == ALLOW_FILES && filePage != null) filePage.allowed();
         if (request == Updater.ALLOW || request == Updater.INSTALL) {
             updater.back(request, result);
+            return;
+        }
+        if (backup.back(request, result == RESULT_OK, data)) return;
+        if (request == ALLOW_FOLDERS || request == PICK_FOLDER) {
+            folderPage.back(request == PICK_FOLDER, data == null ? null : data.getData());
             return;
         }
         if (request == CHOOSE_DRIVER) {
@@ -440,17 +518,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** A TV has no share menu: the files go into a folder the player chooses. */
-    void saveFiles(List<File> files, Runnable saved, Runnable cancelled) {
-        filePage = new FilePage(this, R.string.folder_choose, null, true, folder -> {
+    void saveFiles(List<File> files, boolean withSaves, Runnable saved, Runnable cancelled) {
+        filePage = new FilePage(this, R.string.folder_choose, null, !withSaves, folder -> {
             if (folder == null) {
                 cancelled.run();
                 return;
             }
             withProgress(R.string.folder_copying, () -> {
-                for (File f : files)
-                    try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(new File(folder, f.getName()))) {
-                        FileUtils.copy(in, out);
-                    }
+                for (File f : files) Backup.copyWhole(this, f, new File(folder, f.getName()));
                 return folder;
             }, there -> new GameDialog(this).title(R.string.backup_save_file)
                     .message(there != null ? getString(R.string.folder_now, filePage.shown(folder)) : getString(R.string.folder_not_written)).cancelable(false)
@@ -459,8 +534,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         filePage.ask();
     }
 
+    final Backup backup = new Backup(this);
+
+    /** Without a file chooser: a file with one of these endings, or a folder when there are none. */
+    void pickFile(int title, String[] endings, Consumer<File> then) {
+        filePage = new FilePage(this, title, endings, true, f -> { if (f != null) then.accept(f); });
+        filePage.ask();
+    }
+
+    /** The same for a folder that stays when the app goes. */
+    void pickPlace(int title, Consumer<File> then) {
+        filePage = new FilePage(this, title, null, false, f -> { if (f != null) then.accept(f); });
+        filePage.ask();
+    }
+
+    /** "USA (R8PE01, revision 0)" */
+    String gameVersion() { return region(Native.gameVersion()) + " (" + Native.gameVersion() + ")"; }
+
+    String region(String game) {
+        switch (game.length() > 3 ? game.charAt(3) : 0) {
+            case 'E': return getString(R.string.region_usa);
+            case 'P': return getString(R.string.region_eur);
+            case 'J': return getString(R.string.region_jpn);
+            case 'K': return getString(R.string.region_kor);
+            default: return game;
+        }
+    }
+
     /** `done` gets what `work` returned, or null when it failed. */
-    private <T> void withProgress(int message, Callable<T> work, Consumer<T> done) {
+    <T> void withProgress(int message, Callable<T> work, Consumer<T> done) {
         GameDialog progress = new GameDialog(this).message(message).cancelable(false);
         progress.show();
         new Thread(() -> {
@@ -734,7 +836,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (tv || !picker) importDir().mkdirs();  // (there for adb push to copy into)
         box.addView(cardButton(R.string.setup_choose, v -> choose(), true));
-        File[] here = tv ? importedGames() : new File[0];
+        File[] here = tv ? imported(GAME_FILES) : new File[0];
         if (here.length == 1) box.addView(cardButton(getString(R.string.tv_open_one, here[0].getName()), v -> open(Uri.fromFile(here[0])), false));
         else if (here.length > 1) box.addView(cardButton(getString(R.string.tv_open_several), v -> gamePage().show(importDir()), false));
         View screen = bannerScreen(box, null);
@@ -760,7 +862,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         t.setTextColor(GameUi.INK);
         t.setLinkTextColor(0xFF1F5FA8);
         t.setTextIsSelectable(!tv);
-        t.setText(getString(R.string.app_name) + " " + CrashLogs.versionAndBuild(this) + "\n\n" + Native.licenses());
+        t.setText(getString(R.string.app_name) + " " + CrashLogs.versionAndBuild(this) + (opened ? "\n" + getString(R.string.game_in_use, gameVersion()) : "") + "\n\n" + Native.licenses());
         if (!tv) Linkify.addLinks(t, Linkify.WEB_URLS);
         List<File> logs = CrashLogs.list(this, prefs);
         new GameDialog(this).title(R.string.menu_about).content(t).within(bannerDialogBox)
@@ -774,18 +876,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** How far the work of WorkService.Work is, also when the app is opened again while it runs. */
     void showWorkScreen(int kind) {
-        boolean compile = kind == WorkService.Work.COMPILE, update = kind == WorkService.Work.UPDATE;
+        boolean compile = kind == WorkService.Work.COMPILE, update = kind == WorkService.Work.UPDATE, copy = kind == WorkService.Work.COPY;
         LinearLayout box = card();
         TextView detail = cardText("");
-        box.addView(statusLine(cardText(update ? updater.runningTitle() : getString(compile ? R.string.compile_running : opened || !prefs.contains(GAME) ? R.string.check_running : R.string.game_starting)), detail));
+        box.addView(statusLine(cardText(update ? updater.runningTitle() : getString(copy ? R.string.folder_copying : compile ? R.string.compile_running : opened || !prefs.contains(GAME) ? R.string.check_running : R.string.game_starting)), detail));
         if (update) box.addView(cardText(updater.runningText()));
         ArtProgressBar bar = new ArtProgressBar(this);
         bar.setMax(10000);
-        workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : update ? cardButton(R.string.update_play, v -> stopWork(), false) : null;
+        workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : update ? cardButton(R.string.update_play, v -> stopWork(), false)
+                : copy ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : null;
         View screen = bannerScreen(box, workFooter(bar, workCancel));
         if (compile) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(PrepareService.Job.draws() ? R.string.pictures_info : R.string.compile_info)), false);
         if (update) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.update_info)), false);
-        if ((compile || update) && WorkService.Work.stopping()) showStopping();
+        if (copy) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.folder_copy_info)), false);
+        if ((compile || update || copy) && WorkService.Work.stopping()) showStopping();
         final TextView words = (TextView) ((ViewGroup) box.getChildAt(0)).getChildAt(0);
         setupMusic(screen);
         setContentView(screen);
@@ -796,7 +900,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
             @Override
             public void run() {
-                if (!compile && !update || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (!compile && !update && !copy || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (copy) {
+                    bar.setProgress(WorkService.copied());
+                    detail.setText(getString(R.string.work_detail, WorkService.percent(WorkService.copied()), WorkService.Work.elapsedSeconds() / 60, WorkService.Work.elapsedSeconds() % 60));
+                    handler.postDelayed(this, 500);
+                    return;
+                }
                 if (update) {
                     long[] p = Updater.progress();
                     bar.setProgress((int) (p[0] * 10000 / p[1]));
@@ -832,6 +942,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void stopWork() {
         WorkService.Work.markCancelled();
         if (WorkService.Work.running() == WorkService.Work.UPDATE) Updater.stop(this);
+        else if (WorkService.Work.running() == WorkService.Work.COPY) Native.folderStop();
         else PrepareService.Job.stop();
         showStopping();
     }
@@ -854,12 +965,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void askStopWork() {
-        if (PrepareService.Job.draws()) {
+        final boolean copy = WorkService.Work.running() == WorkService.Work.COPY;
+        if (!copy && PrepareService.Job.draws()) {
             stopWork();
             return;
         }
         if (stopDialog != null && stopDialog.isShowing() || WorkService.Work.running() == 0) return;
-        stopDialog = new GameDialog(this).title(R.string.compile_stop_title).message(R.string.compile_stop_text)
+        stopDialog = new GameDialog(this).title(copy ? R.string.folder_stop_title : R.string.compile_stop_title).message(copy ? R.string.folder_stop_text : R.string.compile_stop_text)
                 .button(R.string.work_keep_going, null)
                 .button(R.string.work_stop, this::stopWork).destructive();
         stopDialog.show();
@@ -1084,6 +1196,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         }, 100);
     }
+
+    private boolean leaveState() { return SafeStart.used("leave_state", prefs.getBoolean("leave_state", false) ? 1 : 0) != 0; }
 
     // ---- what the game wants to show beside its picture
 
@@ -1326,7 +1440,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void say(String words) { if (!isFinishing() && !isDestroyed()) Toast.makeText(this, words, Toast.LENGTH_SHORT).show(); }
 
-    private boolean leaveState() { return prefs.getBoolean("leave_state", false); }
 
     /** The game waits at its start for the state it goes on from. One that ended the app at once is not tried again. */
     private void goOnWhereLeft() {
@@ -1422,10 +1535,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     };
 
-    private void restart(File clear, boolean all) {
+    private void restart(File clear, boolean all) { restart(clear == null ? new File[0] : new File[] {clear}, all, false); }
+
+    private void restart(File[] clear, boolean all, boolean safe) {
         holdGame(false);  // a save that is being written needs the game to go on
         afterGameSave(() -> whenWritten(() -> whenInFront(() -> startActivity(new Intent(this, RestartActivity.class).putExtra(RestartActivity.EXTRA_PID, Process.myPid())
-                .putExtra(RestartActivity.EXTRA_CLEAR, clear == null ? null : clear.getAbsolutePath()).putExtra(RestartActivity.EXTRA_ALL, all)))));
+                .putExtra(RestartActivity.EXTRA_CLEAR, java.util.Arrays.stream(clear).map(File::getAbsolutePath).toArray(String[]::new)).putExtra(RestartActivity.EXTRA_ALL, all).putExtra(RestartActivity.EXTRA_SAFE, safe)))));
     }
 
     private Runnable onceInFront;
@@ -1457,17 +1572,39 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.opt_cancel, null).button(R.string.res_restart_now, () -> restart(null, false)).destructive().show();
     }
 
-    private void askRestart(int title, int text, int go, Runnable first, File clear, boolean all) {
+    private void askRestart(int title, int text, int go, BooleanSupplier first, File clear, boolean all) {
         new GameDialog(this).title(title).message(text).button(R.string.opt_cancel, null).button(go, () -> {
-            first.run();
-            restart(clear, all);
+            if (first.getAsBoolean()) restart(clear, all);
+            else tellNotSaved();
         }).destructive().show();
     }
 
-    void askClearShaders() { askRestart(R.string.opt_shaders, R.string.clear_shaders_text, R.string.clear_shaders_restart, () -> {}, new File(getCacheDir(), "shaders"), false); }
+    private void tellNotSaved() { new GameDialog(this).message(R.string.folder_not_saved).button(R.string.opt_ok, null).show(); }
+
+    void askSwitchSafe() {
+        final boolean safe = !SafeStart.on;
+        new GameDialog(this).title(safe ? R.string.crash_safe_mode : R.string.opt_normal_restart)
+                .message(getString(safe ? R.string.opt_safe_restart_hint : R.string.opt_normal_restart_hint) + "\n\n" + getString(R.string.restart_text))
+                .button(R.string.opt_cancel, null).button(R.string.res_restart_now, () -> restart(new File[0], false, safe)).show();
+    }
+
+    /** All that was made from the game. Its own file is the player's, and the saves stay. */
+    void askRemoveGame() {
+        final File code = new File(getNoBackupFilesDir(), "code");
+        new GameDialog(this).title(R.string.remove_game_title).message(R.string.remove_game_text).button(R.string.opt_cancel, null).button(R.string.remove_game_go, () -> {
+            if (!Folders.deleteLater(this, Folders.STATES)) {
+                tellNotSaved();
+                return;
+            }
+            prefs.edit().remove(GAME).remove(GAME_NAME).commit();
+            restart(new File[] {code, new File(code.getPath() + "-pictures"), new File(getCacheDir(), "shaders")}, true, false);
+        }).destructive().show();
+    }
+
+    void askClearShaders() { askRestart(R.string.opt_shaders, R.string.clear_shaders_text, R.string.clear_shaders_restart, () -> true, new File(getCacheDir(), "shaders"), false); }
 
     void askDeleteSave() {
-        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> {}, new File(CrashLogs.work(this), "save"), true);
+        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> Folders.deleteLater(this, Folders.SAVE), null, true);
     }
 
     void askOtherGame() {
@@ -1479,7 +1616,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         askRestart(R.string.reset_settings_title, R.string.reset_settings_text, R.string.reset_settings_go, () -> {
             SharedPreferences.Editor e = prefs.edit();
             for (String k : prefs.getAll().keySet()) if (!KEPT_ON_RESET.contains(k)) e.remove(k);
-            e.commit();
+            return e.commit();
         }, null, false);
     }
 
@@ -1656,7 +1793,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void setLines(int lines) {
         prefs.edit().putInt("res_lines", lines).apply();
-        Native.setOption("lines", lines);
+        SafeStart.option("lines", lines);
         sizeSurface();
     }
 
@@ -1687,7 +1824,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // without its row in the options the choice changes nothing: it may have been made on the other side of a foldable
-    void applyAspect() { Native.setOption("tv_aspect", aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
+    void applyAspect() { SafeStart.option("tv_aspect", aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
 
     // ---- the game
 
@@ -1724,6 +1861,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.start();
         if (first) listen();
         handler.post(memoryCheck);
+        if (!notPlaced.isEmpty())
+            new GameDialog(this).title(R.string.backup_title).message(Backup.text(notPlaced)).button(R.string.opt_ok, null).show();
+        notPlaced = "";
+        if (notDeleted) new GameDialog(this).title(R.string.folder_old_title).message(R.string.folder_not_deleted).button(R.string.opt_ok, null).show();
+        notDeleted = false;
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver)).button(R.string.opt_ok, null).show();
     }

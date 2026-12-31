@@ -23,6 +23,12 @@ public:
     bool find(const std::string& name, uint64_t& start, uint32_t& size) const;
     // the names that start and end so, in the order they have on the disc
     std::vector<std::string> names(const std::string& start, const std::string& end) const;
+    // every file by its name, with where it is and its size, in the order of the disc, until `each` returns false
+    template <typename F>
+    void walk(F each) const {
+        for (const auto& [at, part] : parts_)
+            if (!each(part.name, at, part.size)) return;
+    }
     // the partition's title metadata, which names the system version the game was made for
     const std::vector<uint8_t>& title_metadata() const { return metadata_; }
 

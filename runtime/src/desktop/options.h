@@ -3,15 +3,21 @@
 
 namespace desktop::options {
 
+void use_own(const std::string& file, const std::string& before);  // settings_file.h
 void load(const std::string& file);
 bool empty();
 int number(const std::string& name, int otherwise);
 std::string word(const std::string& name, const std::string& otherwise = "");
-void set(const std::string& name, const std::string& value);
-void set(const std::string& name, int value);
-void clear();  // all but the place of the player's copy
-void apply_all();
-void plain();     // until the end of the program: the game without our additions; what the player has chosen is kept
+bool set(const std::string& name, const std::string& value);  // false: it is in use, but could not be written
+bool set(const std::string& name, int value);
+int in_use(const std::string& name, int otherwise);  // the same, but that of the plain game in safe mode
+void be_plain();                                     // safe mode, until the program ends
 bool is_plain();
+void forget(const std::string& name);
+bool clear();  // all but the place of the player's copy
+void apply_all();
+// for a backup: all that is of use on another computer
+bool copy_to(const std::string& file);
+bool take(const std::string& file);
 
 }  // namespace desktop::options

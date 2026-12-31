@@ -18,6 +18,7 @@
 #include "live.h"
 #include "platform.h"
 #include "runtime.h"
+#include "state_names.h"
 #include "system/ios.h"
 #include "system/state.h"
 #include "system/threads.h"
@@ -33,7 +34,6 @@ constexpr double kAgain = 15;            // seconds of play after an automatic s
 constexpr int kMemoryLeft = 96;          // MB
 constexpr auto kLeave = std::chrono::seconds(1);
 constexpr auto kKeptLately = std::chrono::seconds(10);  // loading again at once does not replace the moment before
-constexpr const char* kNewPicture = ".new.png";
 
 std::string g_folder;
 std::atomic<uint64_t> g_game{0};
@@ -59,8 +59,7 @@ double ms_since(Clock::time_point t) { return std::chrono::duration<double, std:
 
 std::string path_of(int slot, const char* kind) {
     const std::lock_guard lock(g_mutex);  // the menu may ask while the game is opened
-    const std::string name = slot == kBeforeSlot ? "before" : slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
-    return g_folder + "/" + name + kind;
+    return g_folder + "/" + file_name(slot, kind);
 }
 
 // with g_mutex
@@ -216,6 +215,13 @@ Slot slot(int slot) {
     s.created = info.created, s.place = place_of(info.room), s.picture = path_of(slot, ".png");
     s.saves = info.saves, s.order = info.order;
     return s;
+}
+
+std::string why_not(const std::string& file) {
+    console::StateInfo info;
+    std::string why;
+    if (console::state_info(file, g_game, info, why)) return "";
+    return why.ends_with("the app") ? "backup_states_other_app" : why.ends_with("the game") ? "backup_states_other_edition" : "backup_states_damaged";
 }
 
 bool remove(int slot) {

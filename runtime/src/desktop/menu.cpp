@@ -26,6 +26,9 @@
 #include "controls.h"
 #include "controls_menu.h"
 #include "desktop.h"
+#include "file_check.h"
+#include "files_menu.h"
+#include "folders_menu.h"
 #include "last_session.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
@@ -37,6 +40,31 @@
 namespace desktop::menu {
 
 ui::SettingsView g_view;
+
+std::string region(const std::string& game) {
+    switch (game.size() > 3 ? game[3] : 0) {
+    case 'E': return text("region_usa");
+    case 'P': return text("region_eur");
+    case 'J': return text("region_jpn");
+    case 'K': return text("region_kor");
+    default: return game;
+    }
+}
+
+std::string date(SDL_Time time) {
+    SDL_DateTime t;
+    if (!SDL_TimeToDateTime(time, &t, true)) return "";
+    SDL_DateFormat order = SDL_DATE_FORMAT_YYYYMMDD;
+    SDL_TimeFormat clock = SDL_TIME_FORMAT_24HR;
+    SDL_GetDateTimeLocalePreferences(&order, &clock);
+    char day[32], hour[32];
+    if (order == SDL_DATE_FORMAT_DDMMYYYY) SDL_snprintf(day, sizeof day, "%02d.%02d.%d", t.day, t.month, t.year);
+    else if (order == SDL_DATE_FORMAT_MMDDYYYY) SDL_snprintf(day, sizeof day, "%d/%d/%d", t.month, t.day, t.year);
+    else SDL_snprintf(day, sizeof day, "%d-%02d-%02d", t.year, t.month, t.day);
+    if (clock == SDL_TIME_FORMAT_12HR) SDL_snprintf(hour, sizeof hour, "%d:%02d %s", (t.hour + 11) % 12 + 1, t.minute, t.hour < 12 ? "AM" : "PM");
+    else SDL_snprintf(hour, sizeof hour, "%02d:%02d", t.hour, t.minute);
+    return std::string(day) + " " + hour;
+}
 
 namespace {
 
@@ -52,6 +80,7 @@ constexpr struct {
 } kLanguages[] = {{"en", "English"}, {"fr", "Français"}, {"de", "Deutsch"}, {"it", "Italiano"}, {"es", "Español"}, {"nl", "Nederlands"}, {"pt", "Português"}, {"ru", "Русский"}, {"ja", "日本語"}};
 
 std::shared_ptr<disc::Partition> g_disc;
+std::string g_file, g_version;  // of the player's copy
 art::Larger g_larger;
 std::future<ui::ImagePtr> g_loading;
 ui::ImagePtr g_background;
@@ -76,22 +105,6 @@ std::string slot_name(int slot) {
 std::string result_text(const states::Last& r) {
     static constexpr const char* kNames[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded"};
     return text(kNames[(int)r.result], {slot_name(r.slot)});
-}
-
-// as the system writes it
-std::string date(SDL_Time time) {
-    SDL_DateTime t;
-    if (!SDL_TimeToDateTime(time, &t, true)) return "";
-    SDL_DateFormat order = SDL_DATE_FORMAT_YYYYMMDD;
-    SDL_TimeFormat clock = SDL_TIME_FORMAT_24HR;
-    SDL_GetDateTimeLocalePreferences(&order, &clock);
-    char day[32], hour[32];
-    if (order == SDL_DATE_FORMAT_DDMMYYYY) SDL_snprintf(day, sizeof day, "%02d.%02d.%d", t.day, t.month, t.year);
-    else if (order == SDL_DATE_FORMAT_MMDDYYYY) SDL_snprintf(day, sizeof day, "%d/%d/%d", t.month, t.day, t.year);
-    else SDL_snprintf(day, sizeof day, "%d-%02d-%02d", t.year, t.month, t.day);
-    if (clock == SDL_TIME_FORMAT_12HR) SDL_snprintf(hour, sizeof hour, "%d:%02d %s", (t.hour + 11) % 12 + 1, t.minute, t.hour < 12 ? "AM" : "PM");
-    else SDL_snprintf(hour, sizeof hour, "%02d:%02d", t.hour, t.minute);
-    return std::string(day) + " " + hour;
 }
 
 SDL_Time changed(const std::string& file) {
@@ -184,19 +197,22 @@ void ask_reset(const ui::Rows& page) {
 }
 
 // `then` leaves a note among the options for the next start (main.cpp), which comes at once.
-Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<void()> then) {
+Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<bool()> then) {
     return {.kind = Row::Delete, .label = text(label), .hint = text(hint), .values = {text(go)}, .act = [=](int) {
                 sure(head, text(words), yes, [then] {
-                    then();
+                    if (!then()) return tell_now(text("folder_not_saved"));
                     g_wish = Wish::Restart;
                 });
             }};
 }
 
 std::vector<Row> saves() {
-    return {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
-            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), heading("opt_group_delete"),
-            restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { options::set("delete_save", 1); })};
+    std::vector<Row> rows = {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
+                             toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false)};
+    for (Row& r : files_menu::rows()) rows.push_back(std::move(r));
+    rows.push_back(heading("opt_group_delete"));
+    rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { return places::all().order(folders::Kind::Save); }));
+    return rows;
 }
 
 std::vector<Row> advanced() {
@@ -205,7 +221,7 @@ std::vector<Row> advanced() {
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));
-    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { options::set("forget_shaders", 1); }));
+    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { return options::set("forget_shaders", 1); }));
     return rows;
 }
 
@@ -279,7 +295,7 @@ Row language() {
 int text_size() { return std::clamp(options::number("text_size", kUsualTextSize), 0, (int)std::size(kTextSizes) - 1); }
 
 void restart_from_here() {
-    if (!options::number("leave_state", 0)) return want(Wish::Restart);
+    if (!options::in_use("leave_state", 0)) return want(Wish::Restart);
     ask_titled(text("opt_restart"), text("quit_saving"), {}, nullptr);
     g_place = states::slot(states::kLastSlot).order;
     windows::keep_answering(last_session::leave);
@@ -295,16 +311,16 @@ void watch_place() {
     });
 }
 
-void open_folder() {
-    std::error_code e;
-    const std::string path = std::filesystem::absolute(std::filesystem::path(config::save_dir).parent_path(), e).generic_string();
-    std::string address = path.starts_with('/') ? "file://" : "file:///";
-    for (const unsigned char c : path) {
-        char out[4];
-        snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
-        address += out;
-    }
-    if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened") + "\n\n" + path);
+Row safe_mode() {
+    const bool on = options::is_plain();
+    return {.kind = Row::Open, .label = text(on ? "opt_normal_restart" : "opt_safe_restart"), .hint = text(on ? "opt_normal_restart_hint" : "opt_safe_restart_hint"), .act = [on](int) {
+                ask(on ? "opt_normal_restart" : "crash_safe_mode", text(on ? "opt_normal_restart_hint" : "opt_safe_restart_hint") + "\n\n" + text("restart_text"),
+                    {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [on](int i) {
+                        if (i != 1) return;
+                        if (!on) options::set("safe_start", 1);
+                        want(Wish::Restart);
+                    });
+            }};
 }
 
 std::vector<Row> game() {
@@ -324,7 +340,8 @@ std::vector<Row> game() {
          }, .usual = kUsualTextSize},
     };
     rows.push_back(heading("opt_group_files"));
-    rows.push_back({.kind = Row::Open, .label = text("your_files"), .hint = text("your_files_hint"), .act = [](int) { open_folder(); }});
+    rows.push_back({.kind = Row::Note, .label = text("game_in_use", {game_version()})});
+    rows.push_back({.kind = Row::Open, .label = text("opt_check_game"), .hint = text("opt_check_game_hint"), .act = [](int) { file_check::start(g_file); }});
     // The launcher gives its own copy of the game at every start.
     if (!places::by_launcher()) {
         rows.push_back({.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
@@ -334,6 +351,7 @@ std::vector<Row> game() {
             });
         }});
     }
+    rows.push_back(folders_menu::row());
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
     rows.push_back({.kind = Row::Open, .label = text("opt_title"), .hint = text("opt_title_hint"), .act = [](int) {
@@ -342,13 +360,24 @@ std::vector<Row> game() {
             g_leaving = true;
         });
     }, .enabled = (scenes::state() & scenes::kInRoom) != 0});
-    rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
-        ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
+    if (options::is_plain()) rows.push_back(safe_mode());
+    else rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
+        ask("opt_restart", text("opt_restart_hint") + (options::in_use("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
             {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
                 if (i == 1) restart_from_here();
             });
     }});
+    if (!options::is_plain()) rows.push_back(safe_mode());
     rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", options::clear));
+    if (!places::by_launcher()) {
+        rows.push_back(heading("opt_group_delete"));
+        rows.push_back(restarting("opt_remove_game", "opt_remove_game_hint", "remove_game_go", "remove_game_title", "remove_game_text", "remove_game_go", [] {
+            const std::string game = options::word("game");
+            if (options::set("remove_game", 1) && options::set("game", "") && places::all().order(folders::Kind::States)) return true;
+            options::set("remove_game", 0), options::set("game", game);
+            return false;
+        }));
+    }
     return rows;
 }
 
@@ -556,8 +585,10 @@ void watch_saves() {
 
 }  // namespace
 
-void prepare(std::shared_ptr<disc::Partition> disc, art::Larger larger) {
-    g_disc = std::move(disc);
+void prepare(const game::Game& game, art::Larger larger) {
+    g_disc = game.disc();
+    g_file = game.source().path;
+    g_version = game.version();
     g_larger = std::move(larger);
     menu_audio::prepare(g_disc);
     g_loading = std::async(std::launch::async, [] { return ui::jpeg("menu_background.jpg"); });
@@ -583,6 +614,10 @@ void tell(const std::string& words) {
 bool is_open() { return g_window != nullptr; }
 
 void want(Wish wish) { g_wish = wish; }
+
+SDL_Window* window() { return g_window; }
+
+std::string game_version() { return g_version.empty() ? "" : region(g_version) + " (" + g_version + ")"; }
 
 void event(const SDL_Event& e) {
     if (controls_menu::event(e)) return;
@@ -649,6 +684,8 @@ Wish tick() {
     watch_place();
     controls_menu::tick();
     update_menu::tick();
+    files_menu::tick();
+    file_check::tick();
     if (!g_pending.empty() && !g_view.asking()) {
         g_wanted = false;
         tell_now(std::exchange(g_pending, ""));
@@ -686,6 +723,8 @@ void close(bool back_to_game) {
     g_saving = 0;
     controls_menu::reset();
     update_menu::reset();
+    files_menu::reset();
+    file_check::reset();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
     menu_audio::music(false);

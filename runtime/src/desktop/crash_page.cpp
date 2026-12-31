@@ -4,6 +4,7 @@
 
 #include "../build_info.h"
 #include "../ui/texts.h"
+#include "file_check.h"
 #include "options.h"
 #include "profiles.h"
 
@@ -29,7 +30,7 @@ std::string newest_log(const std::string& folder) {
 
 }  // namespace
 
-AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const std::string& logs) {
+AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const std::string& logs, const std::string& game) {
     const std::string log = newest_log(logs);
     const bool cut_off = options::number(kRunning, 0) != 0;
     if (cut_off) {
@@ -37,11 +38,11 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
         options::set(kFailed, options::number(kFailed, 0) + 1);
     }
     if ((log.empty() && !cut_off) || (!stage.is_open() && !stage.open(options))) return AfterCrash::Start;
-    enum { kStart, kSafe, kReset, kReport, kQuit };
+    enum { kStart, kSafe, kReset, kCheck, kReport, kQuit };
     ui::Dialog question;
     question.title = ui::text("crash_title");
     question.text = (log.empty() ? "" : ui::text("pc_crash_text", {log}) + "\n\n") + ui::text("crash_safe_text") + "\n\n" + ui::text("crash_reset_text");
-    question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode"), ui::Button::Normal}, {ui::text("crash_reset"), ui::Button::Normal}, {ui::text("crash_github"), ui::Button::Normal}, {ui::text("opt_quit"), ui::Button::Red}};
+    question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode"), ui::Button::Normal}, {ui::text("crash_reset"), ui::Button::Normal}, {ui::text("opt_check_game"), ui::Button::Normal}, {ui::text("crash_github"), ui::Button::Normal}, {ui::text("opt_quit"), ui::Button::Red}};
     question.cancel = Stage::kNothing;
     if (options::number(kFailed, 0) > 1) question.first = kReset;
     for (;;) {
@@ -53,6 +54,10 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
             profiles::reset_picture();
             options::set(kFailed, 0);
             return AfterCrash::Start;
+        }
+        if (chosen == kCheck) {
+            if (!file_check::ask(stage, game)) return AfterCrash::Leave;
+            question.first = kCheck;
         }
         if (chosen != kReport) continue;
         const std::string address = "https://github.com/SomeComputerGuy/superpaperflip/issues/new?title=Crash%20on%20" + std::string(SDL_GetPlatform()) + "%20(" + build::version() + ")";

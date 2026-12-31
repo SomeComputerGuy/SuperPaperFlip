@@ -43,18 +43,18 @@ void first_start() {
     options::set("profile", device);
 }
 
-void reset_picture() {
-    options::set("res_lines", usual("res_lines", 0));
-    options::set("vsync", 0);
-    options::set("tv_aspect", 0);
-}
-
 int usual(const char* option, int otherwise) {
     const int profile = options::number("profile", kCustom);
     if (profile > kCustom && profile < (int)std::size(kProfiles))
         for (const auto& [name, value] : kProfiles[profile])
             if (std::string_view(name) == option) return value;
     return otherwise;
+}
+
+void reset_picture() {
+    for (const char* name : {"res_lines", "tv_aspect", "vsync", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma", "record_thread"}) options::forget(name);
+    for (const auto& [name, value] : kProfiles[this_device()])
+        if (std::string_view(name) == "res_lines") options::set(name, value);
 }
 
 }  // namespace desktop::profiles

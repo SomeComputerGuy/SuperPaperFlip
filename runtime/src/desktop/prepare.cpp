@@ -31,7 +31,7 @@ int ask_for_pictures(Stage& stage, const std::string& why) {
 }  // namespace
 
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game) {
-    preparing::want_pictures(options::number("redrawn", 1));
+    preparing::want_pictures(options::in_use("redrawn", 1));
     if (preparing::complete(game)) return true;
     if (!stage.open(options)) {
         fprintf(stderr, "superpaperflip: %s\n", SDL_GetError());

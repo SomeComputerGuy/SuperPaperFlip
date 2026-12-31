@@ -15,7 +15,8 @@ import java.io.File;
 public final class RestartActivity extends Activity {
     static final String EXTRA_RESTARTED = "restarted";  // to MainActivity: the app restarted itself
     static final String EXTRA_PID = "pid";
-    static final String EXTRA_CLEAR = "clear";  // a folder to empty, or a file to delete, once the game can no longer write to it
+    static final String EXTRA_CLEAR = "clear";  // folders to empty, or files to delete, once the game can no longer write to it
+    static final String EXTRA_SAFE = "safe";    // SafeStart
     static final String EXTRA_ALL = "all";      // with the folders in it
 
     @Override
@@ -28,7 +29,7 @@ public final class RestartActivity extends Activity {
             getWindow().getDecorView().setBackgroundColor(0xFF000000);
         }
         int pid = getIntent().getIntExtra(EXTRA_PID, -1);
-        String clear = getIntent().getStringExtra(EXTRA_CLEAR);
+        String[] clear = getIntent().getStringArrayExtra(EXTRA_CLEAR);
         boolean all = getIntent().getBooleanExtra(EXTRA_ALL, false);
         new Thread(() -> {
             if (pid > 0) {
@@ -40,9 +41,9 @@ public final class RestartActivity extends Activity {
                     }
                 }
             }
-            if (clear != null) empty(new File(clear), all);
+            if (clear != null) for (String c : clear) empty(new File(c), all);
             runOnUiThread(() -> {
-                Intent i = new Intent(this, MainActivity.class);
+                Intent i = getIntent().getBooleanExtra(EXTRA_SAFE, false) ? new Intent().setClassName(this, SafeStart.ENTRY) : new Intent(this, MainActivity.class);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 i.putExtra(EXTRA_RESTARTED, System.currentTimeMillis());
                 startActivity(i);

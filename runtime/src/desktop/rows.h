@@ -19,6 +19,9 @@ using ui::text;
 
 extern ui::SettingsView g_view;
 void want(Wish wish);
+SDL_Window* window();         // the menu's
+std::string date(SDL_Time time);  // as the system writes it
+std::string region(const std::string& game);  // of its ID: "USA"
 
 inline std::vector<std::string> on_off() { return {text("opt_off"), text("opt_on")}; }
 

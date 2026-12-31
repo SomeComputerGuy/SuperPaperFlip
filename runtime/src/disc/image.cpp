@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "../android/unpack.h"
+#include "../runtime.h"
 #include "crypto.h"
 
 extern "C" bool nod_guard(void (*run)(void*), void* data);  // cmake/patch_nod.cmake
@@ -222,6 +223,116 @@ bool unpack_image(int fd, const std::string& work, int depth, std::string& folde
 }
 
 }  // namespace
+
+namespace {
+
+uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+
+// The whole disc with its game partition decrypted, by sectors: each has 1 KB of checksums in front of 31 KB of data.
+// Only sectors with files count: images often leave the others out.
+class Sectors {
+public:
+    static constexpr uint32_t kSector = 0x8000, kSums = 0x400, kData = kSector - kSums;
+
+    bool open(const std::string& path) {
+        const NodDiscOptions options{NOD_PARTITION_ENCRYPTION_FORCE_DECRYPTED, 0};
+        NodHandle *disc = nullptr, *game = nullptr;
+        std::string file = path, err;
+        std::error_code e;
+        if (fs::is_directory(path, e)) file = nfs_in(path);
+        guarded([&] {
+            if (open_disc(file, options, &disc) == NOD_RESULT_OK) nod_disc_open_partition_kind(disc, NOD_PARTITION_KIND_DATA, nullptr, &game);
+        }, err);
+        disc_ = own(disc), game_ = own(game);
+        NodPartitionMeta meta;
+        if (!game_ || nod_partition_meta(game, &meta) != NOD_RESULT_OK || !meta.raw_h3_table.data) return false;
+        table_.assign(meta.raw_h3_table.data, meta.raw_h3_table.data + meta.raw_h3_table.size);
+        uint8_t b[0x40];
+        if (!read(0x60, b, 1) || b[0]) return false;  // without checksums
+        if (!read(0x40000, b, 0x20)) return false;
+        for (int group = 0; group < 4; group++) {
+            const uint32_t count = std::min(be32(b + 8 * group), 32u);
+            for (uint32_t i = 0; i < count; i++) {
+                uint8_t entry[8], at[4];
+                if (!read(((uint64_t)be32(b + 8 * group + 4) << 2) + 8 * i, entry, 8) || be32(entry + 4)) continue;
+                const uint64_t partition = (uint64_t)be32(entry) << 2;
+                if (!read(partition + 0x2B8, at, 4)) return false;
+                return start_ = partition + ((uint64_t)be32(at) << 2), true;
+            }
+        }
+        return false;
+    }
+
+    // `size` bytes of the partition's data. Neighbours that share a sector are not blamed for each other's damage.
+    bool good(uint64_t start, uint32_t size) {
+        for (uint64_t at = start & ~0x3FFull; at < start + size; at += 0x400) {
+            if (const int64_t s = (int64_t)(at / kData); s != looked_) damaged_ = look((uint32_t)s), looked_ = s;
+            if (damaged_ >> (at % kData / 0x400) & 1) return false;
+        }
+        return true;
+    }
+
+private:
+    // a bit for each damaged one of its 31 parts
+    uint32_t look(uint32_t sector) {
+        constexpr uint32_t kAll = 0x7FFFFFFF;
+        uint8_t sum[20];
+        const auto is = [&](const uint8_t* data, size_t size, const uint8_t* wanted) { return sha1(data, size, sum), memcmp(sum, wanted, sizeof sum) == 0; };
+        if (!read(start_ + (uint64_t)sector * kSector, sector_, kSector)) return kAll;
+        uint32_t damaged = 0;
+        for (int i = 0; i < 31; i++) damaged |= (uint32_t)!is(sector_ + kSums * (i + 1), kSums, sector_ + 20 * i) << i;
+        const size_t of_group = sector / 64 * 20;
+        const bool sums = is(sector_, 31 * 20, sector_ + 0x280 + 20 * (sector % 8)) && is(sector_ + 0x280, 8 * 20, sector_ + 0x340 + 20 * (sector / 8 % 8)) && of_group + 20 <= table_.size() &&
+               is(sector_ + 0x340, 8 * 20, table_.data() + of_group);
+        return sums ? damaged : kAll;
+    }
+
+    bool read(uint64_t at, uint8_t* to, size_t size) {
+        std::string err;
+        size_t done = 0;
+        return guarded([&] {
+            if (nod_seek(disc_.get(), (int64_t)at, 0) < 0) return;
+            for (int64_t n = 1; done < size && n > 0;) if ((n = nod_read(disc_.get(), to + done, size - done)) > 0) done += (size_t)n;
+        }, err) && done == size;
+    }
+
+    std::shared_ptr<NodHandle> disc_, game_;
+    std::vector<uint8_t> table_;
+    uint64_t start_ = 0;
+    int64_t looked_ = -1;  // the sector in sector_
+    uint32_t damaged_ = 0;
+    uint8_t sector_[kSector];
+};
+
+}  // namespace
+
+Checked check(std::string path, const std::string& work, const GoesOn& goes_on) {
+    Checked result;
+    std::string err;
+    std::error_code e;
+    std::unique_ptr<Image> image;
+    std::unique_ptr<Partition> game;
+    if (fs::exists(path + "/sys/boot.bin", e)) game = open_folder(path, err, &result.part);
+    else if ((image = open_any(path, work, err))) game = image->partition(err);
+    if (!game) return result;
+    const auto sectors = std::make_unique<Sectors>();
+    result.sums = image && sectors->open(path);
+    uint64_t all = 0, done = 0;
+    game->walk([&](const std::string&, uint64_t, uint32_t size) { return all += size, true; });
+    std::vector<uint8_t> part(1 << 20);
+    game->walk([&](const std::string& name, uint64_t start, uint32_t size) {
+        for (uint32_t at = 0; at < size;) {
+            if (!goes_on(done, all)) return result.stopped = true, false;
+            const uint32_t n = std::min(size - at, (uint32_t)part.size());
+            if (!(result.sums ? sectors->good(start + at, n) : game->read(start + at, n, part.data()))) return result.part = name[0] == '/' ? name.substr(1) : name, false;
+            at += n, done += n;
+        }
+        return true;
+    });
+    result.whole = result.part.empty() && !result.stopped;
+    LOG("[check] the game is %s%s%s", result.stopped ? "not checked to the end" : result.whole ? "whole" : "damaged: ", result.part.c_str(), result.sums ? "" : ", without checksums");
+    return result;
+}
 
 std::unique_ptr<Partition> Image::partition(std::string& err) const {
     auto partition = std::make_unique<ImagePartition>(game_);

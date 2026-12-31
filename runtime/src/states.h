@@ -25,6 +25,8 @@ struct Slot {
     uint64_t saves = 0, order = 0;          // console::StateInfo
 };
 Slot slot(int slot);
+// For a state at another place: "" if this app and this game can load it, else the name of the text that says why not
+std::string why_not(const std::string& file);
 bool remove(int slot);  // false: it is in use, or its file stays
 
 // ---- any thread; what came of it is the next last_result()

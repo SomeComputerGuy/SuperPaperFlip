@@ -11,9 +11,6 @@
     <string name="crash_safe_mode">セーフモード</string>
     <string name="crash_safe_text">「セーフモード」では、今回だけ元のままのゲームを起動します。元の解像度で、描き直した画像、ゲームの変更、チートは使いません。次の起動で自分の設定に戻ります。</string>
     <string name="crash_reset">映像をリセット</string>
-    <string name="crash_reset_text">「映像をリセット」では、解像度、画面の形、VSyncを初期値に戻します。セーブデータとほかの設定はそのままです。</string>
-    <string name="your_files">ファイルのフォルダーを開く</string>
-    <string name="your_files_hint">セーブデータと設定が入っています。</string>
     <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>
     <string name="portable_hidden">SuperPaperFlipのとなりの「portable」フォルダが使われていませんか？終了し、FinderでSuperPaperFlipだけを別のフォルダに移動して、そのとなりに「portable」を置き、もう一度起動してください。</string>
     <string name="pc_update_folder">この場所ではSuperPaperFlipのファイルを入れかえることができません:\n%1$s\n\n新しいバージョンはGitHubからダウンロードできます:\n%2$s</string>
@@ -29,4 +26,12 @@
     <string name="pc_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
     <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>
     <string name="update_launcher">SuperPaperFlipのアップデートはRecompLauncherが行います。</string>
+    <string name="pc_no_chooser">ファイルの選択画面を開けませんでした。</string>
+    <string name="pc_import_more">ゲームのセーブファイル（wiimario00～wiimario03）、Wiiのdata.bin、途中セーブ（slot1–5.stateと.png）のファイルも使えます。まとめて選んでください。</string>
+    <string name="folder_open">フォルダを開く</string>
+    <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>
+    <string name="portable_on">ポータブルモード：すべてプログラムのとなりの「portable」フォルダに保存されます。\n%1$s</string>
+    <string name="portable_read_only">ポータブルフォルダに書き込めません：\n%1$s\n\nフォルダを書き込み可能にするか、名前を変えると標準のフォルダを使います。</string>
+    <string name="pc_backup_there">同じ名前のファイルがすでにあります：\n%1$s\n\n置き換えますか？</string>
+    <string name="pc_backup_replace">置き換える</string>
 </resources>
