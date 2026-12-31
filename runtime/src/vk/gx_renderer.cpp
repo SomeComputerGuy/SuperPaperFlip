@@ -12,6 +12,7 @@
 #include "redraw/buttons.h"
 #include "letters.h"
 #include "looks.h"
+#include "platform.h"
 #include "shapes.h"
 #include "runtime.h"
 #include "vk_window.h"
@@ -432,6 +433,8 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
 
 void GxRenderer::want_button(uint64_t texture, Sharp& l) {
     l.made = std::async(std::launch::async, [texture] {
+        platform::set_thread_name("redraw");
+        const platform::LowPriority low;
         const std::vector<uint32_t> all = redraw::buttons::picture(texture);
         std::vector<uint8_t> bytes(all.size() * 4);
         std::memcpy(bytes.data(), all.data(), bytes.size());
@@ -476,6 +479,8 @@ void GxRenderer::take_textures(const gx::Frame& f) {
                 l.format = shape ? kColor : VK_FORMAT_R8_UNORM;
                 std::vector<uint32_t> small(&f.texels[t.first_texel], &f.texels[t.first_texel] + size_t(t.width) * t.height);
                 l.made = std::async(std::launch::async, [small = std::move(small), w = int(t.width), h = int(t.height), shape, hash = t.name.texture] {
+                    platform::set_thread_name("redraw");
+                    const platform::LowPriority low;
                     if (shape) return shapes::levels(hash, small.data(), w, h);
                     return letters::levels(hash, {small.begin(), small.end()}, w, h);  // red, as all are the same
                 });

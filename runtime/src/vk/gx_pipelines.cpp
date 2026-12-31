@@ -779,6 +779,7 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
 }
 
 void GxPipelines::work(bool until_empty) {
+    platform::set_thread_name("shaders");
     std::optional<platform::LowPriority> low(std::in_place);
     std::unique_lock lock(mutex_);
     for (;;) {

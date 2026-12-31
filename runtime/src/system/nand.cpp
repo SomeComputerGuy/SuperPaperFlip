@@ -10,6 +10,7 @@
 
 #include "../gx/hash.h"
 #include "../runtime.h"
+#include "../platform.h"
 #include "ios.h"
 #include "save_file.h"
 #include "saves.h"
@@ -45,7 +46,10 @@ void change_device(std::function<bool()> change) {
     settle();
     g_files_before = g_files, g_folders_before = g_folders;
     g_changes++;
-    g_device = std::async(std::launch::async, std::move(change));
+    g_device = std::async(std::launch::async, [change = std::move(change)] {
+        platform::set_thread_name("storage");
+        return change();
+    });
 }
 
 int32_t rename(const std::string& from, const std::string& to) {
