@@ -69,9 +69,10 @@ final class Updater {
 
     Updater(MainActivity a) { this.a = a; }
 
-    /** Someone who plays a test version is told about the next one, unless that is turned off. */
+    /** what pre() is as long as the player has not chosen */
     static final boolean USUAL_PRE = OWN.contains("-");
 
+    /** Someone who plays a test version is told about the next one, unless that is turned off. */
     static boolean pre(android.content.SharedPreferences prefs) { return prefs.getBoolean(PRE, USUAL_PRE); }
 
     static File file(Context c) { return new File(c.getCacheDir(), FILE); }

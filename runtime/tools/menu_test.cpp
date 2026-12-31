@@ -52,6 +52,7 @@ int main() {
     check(resolutions(1080, 0) == List{0, 480, 720, 1080, 1440}, "a 1080p display is offered one more");
     check(resolutions(2160, 0) == List{0, 480, 720, 1080, 1440, 2160}, "a 4K display is offered all");
     check(resolutions(768, 2160) == List{0, 480, 720, 1080, 1440, 2160}, "the saved one stays");
+    check(resolutions(480, 720, 1440) == List{0, 480, 720, 1440}, "the device's usual one stays");
     check(resolutions(480, 0) == List{0, 480, 720}, "a small display is offered few");
     printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed != 0;

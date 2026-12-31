@@ -33,5 +33,5 @@ python3 "$SRC/tools/release/guard.py" --abi "macos-$CPU" "$WORK/app"
 if otool -L "$IN/MacOS/superpaperflip" "$IN"/Frameworks/*.dylib | grep '^	' | grep -vE '^	(@rpath/|/usr/lib/|/System/Library/)'; then echo "a library from the build machine is needed" >&2; exit 1; fi
 rm -f "$OUT/$NAME.zip"
 cp "$SRC/recomplauncher.json" "$WORK/app/"
-ditto -c -k "$WORK/app" "$OUT/$NAME.zip"
+ditto -c -k --norsrc --noextattr "$WORK/app" "$OUT/$NAME.zip"
 python3 "$SRC/tools/release/guard.py" --abi "macos-$CPU" "$OUT/$NAME.zip"

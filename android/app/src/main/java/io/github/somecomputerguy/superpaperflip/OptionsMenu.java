@@ -958,9 +958,12 @@ final class OptionsMenu extends Dialog {
                 }).destructive().show();
     }
 
+    /** the app reads these itself; the game does not know them */
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", Updater.AUTO, Updater.PRE);
+
     private void set(String key, boolean on) {
         a.prefs.edit().putBoolean(key, on).apply();
-        Native.setOption(key, on ? 1 : 0);
+        if (!OF_THE_APP.contains(key)) Native.setOption(key, on ? 1 : 0);
     }
 
     private void controls() {

@@ -203,9 +203,9 @@ std::vector<Row> advanced() {
 std::vector<Row> graphics() {
     g_shape = {windows::fullscreen(), windows::other_shape()};
     const int saved = options::number("res_lines", 0);
-    const std::vector<int> lines = resolutions(windows::picture_lines(), saved);
-    Row resolution{.kind = Row::Choice, .label = text("opt_resolution"), .hint = text("opt_resolution_hint"), .act = [lines](int i) { options::set("res_lines", lines[i]); }};
     const int usual = profiles::usual("res_lines", 0);
+    const std::vector<int> lines = resolutions(windows::picture_lines(), saved, usual);
+    Row resolution{.kind = Row::Choice, .label = text("opt_resolution"), .hint = text("opt_resolution_hint"), .act = [lines](int i) { options::set("res_lines", lines[i]); }};
     for (const int n : lines) {
         if (n == saved) resolution.at = (int)resolution.values.size();
         if (n == usual) resolution.usual = (int)resolution.values.size();
