@@ -4,6 +4,7 @@
 // ended early, and no question of the game is answered by it.
 #pragma once
 #include <cstdint>
+#include <string>
 
 #include "../input/remote.h"
 #include "ppc.h"
@@ -26,6 +27,8 @@ enum : uint32_t { kHint = 1, kFast = 2, kInRoom = 4 };
 uint32_t state();
 inline bool fast() { return state() & kFast; }
 uint32_t rooms_entered();  // counts them, also the same one again (game's thread)
+std::string name_at(uint32_t place);  // of a room, as the program has it; "" for the place 0
+std::string next_room();   // while the game goes from one room to another (game's thread)
 void to_title();     // any thread: as after "Game Over", the game leaves the room and shows its title
 void stop();         // until the button is pressed again
 

@@ -27,7 +27,7 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0}, sound_texts{0}, scene_end{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0}, sound_texts{0}, scene_end{1};
 std::atomic<uint32_t> gifts{0}, wish{0};
 std::atomic<float> wide{1}, tall{1};
 
@@ -497,9 +497,12 @@ std::vector<Item> items() {
     return all;
 }
 std::string where() {
-    if (!(scenes::state() & scenes::kInRoom)) return "";
-    const char* const room = (const char*)ppc_ptr(g_room);
-    return std::string(room, strnlen(room, 16)) + ", story " + std::to_string((int32_t)ld32(g_story));
+    if (!g_room) return "";
+    static std::string last;
+    const std::string next = scenes::next_room(), story = ", story " + std::to_string((int32_t)ld32(g_story));
+    if (!next.empty()) return "to " + next + (last.empty() ? "" : " from " + last) + story;
+    if (scenes::state() & scenes::kInRoom) return (last = scenes::name_at(g_room)) + story;
+    return last.empty() ? "none yet" : "none, the last was " + last;
 }
 bool give_item(uint32_t number) {
     const std::lock_guard<std::mutex> lock(g_waiting_mutex);

@@ -782,7 +782,10 @@ final class OptionsMenu extends Dialog {
 
     private void graphics() {
         group(R.string.opt_group_picture);
-        pageRow(R.string.opt_page_res, R.string.opt_page_res_hint, linesName(a.prefs.getInt("res_lines", 0)), this::resolutionPage);
+        submenu(row(R.string.opt_best, R.string.opt_best_hint), () -> BestSettings.ask(a, this::fill));
+        indentNext = true;
+        toggle(R.string.opt_slow_hint, R.string.opt_slow_hint_hint, "slow_hint", true);
+        pageRow(R.string.opt_page_res, R.string.opt_page_res_hint, a.linesName(a.prefs.getInt("res_lines", 0)), this::resolutionPage);
         if (a.aspectMatters())
             choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), MenuRules.at(MenuRules.ASPECTS, a.prefs.getInt("tv_aspect", 0)), 0, i -> {
                 a.prefs.edit().putInt("tv_aspect", MenuRules.ASPECTS[i]).apply();
@@ -850,18 +853,13 @@ final class OptionsMenu extends Dialog {
 
     private String onOff(boolean on) { return a.getString(on ? R.string.opt_on : R.string.opt_off); }
 
-    private String linesName(int lines) {
-        if (lines == 0) return a.getString(R.string.res_auto) + (a.automaticLines() == 0 ? "" : " (" + a.automaticLines() + "p)");
-        return lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
-    }
-
     private void resolutionPage() {
         pageTitle(R.string.opt_page_res);
         int saved = a.prefs.getInt("res_lines", 0);
         String[] names = new String[MenuRules.LINES.length];
         int cur = 0;
         for (int i = 0; i < names.length; i++) {
-            names[i] = linesName(MenuRules.LINES[i]);
+            names[i] = a.linesName(MenuRules.LINES[i]);
             if (MenuRules.LINES[i] == saved) cur = i;
         }
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
@@ -924,6 +922,8 @@ final class OptionsMenu extends Dialog {
         look(R.string.opt_brightness, R.string.opt_brightness_hint, "brightness", around, 100);
         look(R.string.opt_contrast, R.string.opt_contrast_hint, "contrast", around, 100);
         look(R.string.opt_gamma, R.string.opt_gamma_hint, "gamma", around, 100);
+        String[] weak = {a.getString(R.string.opt_off), a.getString(R.string.weak_red), a.getString(R.string.weak_green), a.getString(R.string.weak_blue)};
+        choice(R.string.opt_colours_apart, R.string.opt_colours_apart_hint, weak, a.prefs.getInt("colours_apart", 0), 0, i -> setNumber("colours_apart", i));
     }
 
     private void look(int label, int hint, String key, int[] percents, int usual) {
@@ -1160,7 +1160,7 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", "both_below", "fg_ui_detection", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", "both_below", "slow_hint", "fg_ui_detection", Updater.AUTO, Updater.PRE);
 
     private void setNumber(String key, int value) {
         a.prefs.edit().putInt(key, value).apply();
@@ -1878,7 +1878,7 @@ final class OptionsMenu extends Dialog {
     private void submenu(LinearLayout r, String value, Runnable open) {
         subRows.add(r);
         TextView b = valueButton(value, false, true);
-        if (!value.isEmpty()) values.put(b, new String[] {value, a.getString(R.string.opt_buttons_default), a.getString(R.string.opt_buttons_custom)});
+        if (!value.isEmpty()) values.put(b, new String[] {value});
         r.addView(b, new LinearLayout.LayoutParams(value.isEmpty() ? Math.round(valueH() * 1.6f) : -2, valueH()));
         r.setOnClickListener(x -> {
             sound(MenuSounds.DECIDE);

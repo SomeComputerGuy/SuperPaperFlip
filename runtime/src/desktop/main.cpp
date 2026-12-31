@@ -33,6 +33,7 @@
 #include "../states.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
+#include "best_menu.h"
 #include "controls.h"
 #include "crash_page.h"
 #include "desktop.h"
@@ -335,6 +336,7 @@ int run(int argc, char** argv) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() ? 50 : 15)) {
             do {
+                if (overlay::event(event)) continue;
                 controls::event(event);
                 if (menu::is_open()) menu::event(event);
                 open &= windows::event(event) && stage.pass(event);
@@ -356,7 +358,7 @@ int run(int argc, char** argv) {
         } else {
             if (wanted) {
                 overlay::settings_opened();
-                menu::open();
+                overlay::offers() ? best_menu::offer() : menu::open();
             }
             wish = menu::tick();
             overlay::tick();

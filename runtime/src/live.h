@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "input/controls.h"
 #include "vk/gx_renderer.h"
@@ -45,12 +46,36 @@ bool set_look(const std::string& name, int value);  // see vk/looks.h; false: no
 void set_redrawn(bool on);  // false: the game's own pictures; the redrawn ones are kept
 bool saving();        // the game writes a file: it should not be held now
 // What the running game wants to show beside its picture.
-enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4 };
+enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4, kSlow = 8 };  // kSlow: "Find the best settings" is offered
 uint32_t news();
 uint32_t wait_for_news(uint32_t known);  // until it is something else than that
 void pause(bool on);  // the game stands still from its next retrace on
+bool stands_still();  // it does, and everything it had drawn is on the screen
 void show_page();     // draws the page over the game (gfx::set_page) as it is now, whether the game runs or not
 void look_again();    // states::wanted() or states::holds() has changed
 void stop();          // holds it for good; a save that is being written is finished first
+
+// ---- "Find the best settings" (best_settings.h)
+int frame_rate();        // pictures a second that the game is to draw
+double display_lines();  // of the largest picture that has room
+// the last second of play
+struct Play {
+    bool current = false;   // it was whole, at the place and with the settings of now
+    double steady = 0;      // pictures a second
+    double game_ms = 0;     // per picture, the game's own thread at work
+};
+Play last_play();
+// The picture that the game stands still at, drawn again and again without being shown. From one other thread, and only while
+// stands_still(); each keep_picture() that succeeds needs a bring_picture_back().
+enum class Kept { No, Yes, NoMemory };
+Kept keep_picture();
+struct PictureTimes {
+    std::vector<float> ms;  // from the end of one picture to the end of the next
+    double gpu_ms = 0;      // the graphics chip's own work in them, 0 when it has no clock
+    bool whole = true;      // no shader was still being built
+    uint64_t bytes = 0;     // of the pictures that follow the resolution
+};
+PictureTimes draw_picture_for(int ms);  // with the settings of now
+void bring_picture_back();
 
 }  // namespace live

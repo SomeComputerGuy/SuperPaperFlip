@@ -20,6 +20,7 @@
 #include "runtime.h"
 #include "state_names.h"
 #include "system/ios.h"
+#include "system/scenes.h"
 #include "system/state.h"
 #include "system/threads.h"
 #include "system/state_file.h"
@@ -74,15 +75,7 @@ std::string place_of(const std::string& room) {
     return "";
 }
 
-std::string room_now() {
-    std::string name;
-    for (uint32_t i = 0; g_room && i < 31; i++) {
-        const char c = (char)ld8(g_room + i);
-        if (c <= ' ' || c > '~') break;
-        name += c;
-    }
-    return name;
-}
+std::string room_now() { return scenes::name_at(g_room); }
 
 // the automatic slot to write next: an empty one, else the older one
 int older_auto_slot() {

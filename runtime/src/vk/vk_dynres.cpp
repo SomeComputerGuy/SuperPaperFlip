@@ -90,10 +90,16 @@ bool low_ram() {
     }();
     return v;
 }
-int mem_line() {
+}  // namespace
+int memory_line() {
     static const int v = getenv("SUPERPAPERFLIP_DYN_RES_MEM_MB") ? atoi(getenv("SUPERPAPERFLIP_DYN_RES_MEM_MB")) : low_ram() ? 64 : 384;
     return v;
 }
+int memory_room() {
+    const int line = g_mem_threshold.load(std::memory_order_relaxed), available = meminfo_mb("MemAvailable");
+    return available < 0 ? memory_headroom() : std::max(0, available - std::max(line, 0));
+}
+namespace {
 // the room above the low-memory line: Java's reading (every 2 s) or, fresher, MemAvailable read here every
 // 250 ms against Java's line, the lower of both (a load can eat 300 MB in 4 s: Tegra X1)
 int g_fast_h = -1;
@@ -156,7 +162,7 @@ float dynres_scale(float setting) {
     {
         const double dt = std::chrono::duration<double>(now - g_mem_at).count();
         g_mem_at = now;
-        const int h = headroom(now), line = mem_line();
+        const int h = headroom(now), line = memory_line();
         const int was = g_ctl.level;
         const int to = g_mem.step(dt, h, line, was, g_ctl.lowest);
         if (to != was) {

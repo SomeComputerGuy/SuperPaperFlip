@@ -109,7 +109,10 @@ struct Commands : Stream {
 class Console {
 public:
     explicit Console(gfx::GxPipelines::Shaders shaders)
-        : memory_(0x100000, 0), builder_(memory_.view(), [this](Frame& f) { renderer_.draw(f, builder_.pipelines(), builder_.vertex_cache().words(), options_); }), parser_(memory_.view(), builder_) {
+        : memory_(0x100000, 0), builder_(memory_.view(), [this](Frame& f) {
+              renderer_.draw(f, builder_.pipelines(), builder_.vertex_cache().words(), options_);
+              last_ = f;
+          }), parser_(memory_.view(), builder_) {
         options_.shaders = shaders;
         builder_.set_copy_writer([this](const Copies::Made& c) {
             const uint8_t* bytes = renderer_.copy_bytes(c.number);
@@ -117,6 +120,20 @@ public:
         });
     }
     gfx::GxRenderer::Options& options() { return options_; }
+    void end_frame() { builder_.cpu_will_read(0, 0x100000); }
+    void keep() { renderer_.keep(last_); }
+    void draw_again() { renderer_.draw_again(last_, builder_.pipelines(), builder_.vertex_cache().words(), options_); }
+    void bring_back() { renderer_.bring_back(); }
+    // of the copies of the last frame, as the renderer has them
+    std::vector<uint8_t> copies() {
+        std::vector<uint8_t> all;
+        for (const Copy& copy : last_.copies) {
+            const CopyShape shape(copy);
+            const uint8_t* bytes = renderer_.copy_bytes(copy.texture);
+            all.insert(all.end(), bytes, bytes + size_t(shape.rows) * shape.row_bytes);
+        }
+        return all;
+    }
     void run(const Stream& s) {
         if (!parser_.feed(s.data(), s.size())) failed(parser_.error());
     }
@@ -132,9 +149,48 @@ private:
     RecordedMemory memory_;
     gfx::GxRenderer renderer_;
     gfx::GxRenderer::Options options_;
+    Frame last_;
     FrameBuilder builder_;
     Parser parser_;
 };
+
+// The last frame once more, as "Find the best settings" does it: the same picture, and nothing of it is left behind.
+void test_drawn_again(Console& c) {
+    Commands empty, first, next;
+    empty.clear(kFarthest);
+    first.bp(bp::kDepthMode, kTestWrite);
+    first.flat(4, 4, 40, 30, 2000, kRed);
+    first.copy(0x10000);
+    first.texture(0x10000);
+    first.flat(20, 20, 40, 40, 1000, 0xFFFFFFFF);
+    first.vertex_colors();
+    first.copy(0x20000);
+    first.copy(0x30000, 0, true);
+    first.clear(kFarthest);  // as the game ends its pictures
+    next.flat(0, 50, 60, 10, 3000, kGreen);
+    next.copy(0x20000);
+    auto run = [&](bool again) {
+        c.run(empty);
+        c.end_frame();
+        c.run(first);
+        c.end_frame();
+        const std::vector<uint8_t> before = c.copies();
+        if (again) {
+            c.keep();
+            for (const float scale : {1.0f, 2.0f, 1.0f}) {
+                c.options().scale_x = c.options().scale_y = scale;
+                for (int i = 0; i < 3; ++i) c.draw_again();
+                if (scale == 1 && c.copies() != before) failed("drawn again: another picture");
+            }
+            c.bring_back();
+            if (c.copies() != before) failed("drawn again: not as before");
+        }
+        c.run(next);
+        c.end_frame();
+        return c.copies();
+    };
+    if (run(false) != run(true)) failed("drawn again: the next picture is another one");
+}
 
 void check_color(const std::string& what, uint32_t is, uint32_t wanted, int tolerance = 0) {
     for (int shift = 0; shift < 32; shift += 8) {
@@ -363,7 +419,7 @@ int main(int argc, char** argv) {
     if (gfx::depth_picture().format != (wanted == Bits24 ? VK_FORMAT_X8_D24_UNORM_PACK32 : wanted == Bits24Stencil ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT)) failed("this driver lacks that form of the depth");
     const struct { const char* name; void (*run)(Console&); } tests[] = {
         {"depth compare", test_depth_compare}, {"same plane", test_same_plane}, {"dropped pixels", test_dropped_pixels}, {"depth read back", test_depth_read_back}, {"depth texture", test_depth_texture},
-        {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}};
+        {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}, {"drawn again", test_drawn_again}};
     for (const bool fast : {false, true}) {
         Console c(fast ? gfx::GxPipelines::Shaders::Fast : gfx::GxPipelines::Shaders::General);
         for (const auto& t : tests) {

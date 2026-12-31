@@ -215,7 +215,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
-- **Your own look:** colours, sharpness, paper shadows, and the lines of an old television; all off from the start
+- **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
 - **Frame rate:** 60 fps, also with a European disc; up to 240 fps with Lossless Scaling, if you have it (new, not tried on a device yet)
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
@@ -378,8 +378,8 @@ Switch them on and off while you play. Back up your save first.
   - Only rates that your display shows evenly are offered: 120 fps needs 120 Hz, for example.
   - It adds about one picture of delay and takes a part of the graphics chip.
 - **Resolution:** under **Graphics > Resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
-- **Too slow?** Choose a lower resolution there.
-- **Enlarging:** on the same page, how a picture smaller than your display is made larger.
+- **Too slow?** Choose a lower resolution there, or let the game measure what your device can hold: stand in a busy place, then **Graphics > Find the best settings** (about a minute).
+- **Enlarging:** on the same page as the resolution, how a picture smaller than your display is made larger.
 - **Edge smoothing, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
 - **Colors and sharpness:** on their own page under **Graphics**. Counters, texts and menus stay as they are.
 

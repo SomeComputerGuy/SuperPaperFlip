@@ -3525,6 +3525,87 @@ static void look_for_light() {
     });
 }
 
+namespace {
+struct StillWindow {
+    Image img;
+    VkImageView view = VK_NULL_HANDLE;
+    VkFramebuffer fb = VK_NULL_HANDLE;
+    uint64_t life = 0;
+    VkExtent2D size{};
+} g_still;
+
+// the work that the window's picture is, without the window
+void draw_still_window() {
+    const std::unique_lock<std::mutex> wl = window_for_drawing();
+    if (!g_sc.sc || !g_sc.pass || !g_sc.pipeline || !R.tv.img.image) return;
+    const bool page = std::exchange(g_sc.page, false);  // the menu's may be in the window now
+    const VkExtent2D size = drawn_size(g_sc, g_sc.window_size);
+    g_sc.page = page;
+    if (!g_still.fb || g_still.life != g_sc.life || g_still.size.width != size.width || g_still.size.height != size.height) {
+        drop_still_window();
+        if (!create_image(g_still.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, g_sc.format, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false)) return;
+        g_still.view = make_view(g_still.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = g_sc.pass;
+        fi.attachmentCount = 1;
+        fi.pAttachments = &g_still.view;
+        fi.width = size.width;
+        fi.height = size.height;
+        fi.layers = 1;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &g_still.fb));
+        g_still.life = g_sc.life;
+        g_still.size = size;
+    }
+    prepare(R.tv.img, Use::SAMPLED);
+    const int mode = g_tv_aspect.load(std::memory_order_relaxed);
+    const float shape = kPictureShape * (float)size.width / (float)g_sc.window_size.width * (float)g_sc.window_size.height / (float)size.height;
+    Screen& game = enlarged(R.tv, shape, g_tv_rect, size, mode, 0);
+    end_pass();
+    const VkCommandBuffer cmd = command_buffer();
+    const VkClearValue clear{};
+    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    bi.renderPass = g_sc.pass;
+    bi.framebuffer = g_still.fb;
+    bi.renderArea = {{0, 0}, size};
+    bi.clearValueCount = 1;
+    bi.pClearValues = &clear;
+    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    const VkViewport vp{0, 0, (float)size.width, (float)size.height, 0, 1};
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    vkCmdSetScissor(cmd, 0, 1, &bi.renderArea);
+    draw_screen(cmd, g_sc.pipeline, game, shape, g_tv_rect, size, mode, 0, true);
+    vkCmdEndRenderPass(cmd);
+}
+}  // namespace
+
+void drop_still_window() {
+    if (g_still.fb)
+        on_complete([fb = g_still.fb, view = g_still.view] {
+            vkDestroyFramebuffer(R.device, fb, nullptr);
+            vkDestroyImageView(R.device, view, nullptr);
+        });
+    if (g_still.img.image) retire_image(g_still.img);
+    g_still = {};
+}
+
+void close_still_picture() {
+    static uint64_t before = 0;
+    end_pass();
+    R.frame++;
+    looks::next_frame();
+    draw_still_window();
+    const uint64_t id = submit();
+    if (rec::enabled()) {
+        // as in play, the next picture is recorded while the graphics chip draws this one
+        const uint64_t done = std::exchange(before, id);
+        std::unique_lock<std::mutex> lk(g_record_mutex);
+        g_record_cv.wait(lk, [done] { return g_record_finished_id >= done; });
+    } else {
+        wait_idle();
+    }
+    trim_upload_chunks();
+}
+
 void show_page() {
     DrcPage* const page = page_over_game();
     if (!page) return;

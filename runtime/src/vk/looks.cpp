@@ -88,8 +88,8 @@ struct Look {
     bool on() const { return now() != usual; }
 };
 Look g_smaa{"smaa", 0, 1, 0}, g_paper{"paper_shadows", 0, 2, 0}, g_sharp{"sharpening", 0, 100, 0}, g_saturation{"saturation", 0, 200, 100}, g_brightness{"brightness", 50, 150, 100},
-    g_contrast{"contrast", 50, 150, 100}, g_gamma{"gamma", 50, 200, 100}, g_fsr{"fsr", 0, 1, 0}, g_old_tv{"old_tv", 0, 2, 0};
-bool recolours() { return g_sharp.on() || g_saturation.on() || g_brightness.on() || g_contrast.on() || g_gamma.on(); }
+    g_contrast{"contrast", 50, 150, 100}, g_gamma{"gamma", 50, 200, 100}, g_apart{"colours_apart", 0, 3, 0}, g_fsr{"fsr", 0, 1, 0}, g_old_tv{"old_tv", 0, 2, 0};
+bool recolours() { return g_sharp.on() || g_saturation.on() || g_brightness.on() || g_contrast.on() || g_gamma.on() || g_apart.on(); }
 
 VkRenderPass make_pass(VkFormat format, bool cleared) {
     VkAttachmentDescription a{0, format, VK_SAMPLE_COUNT_1_BIT, cleared ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE,
@@ -321,7 +321,7 @@ bool colour(Image& from, Image& to) {
     if (!m.pipe) return false;
     Push push = sized(from.width, from.height);
     push.look[0] = (float)g_saturation.now() / 100, push.look[1] = (float)g_brightness.now() / 100, push.look[2] = (float)g_contrast.now() / 100, push.look[3] = 100 / (float)g_gamma.now();
-    push.how[0] = (float)g_sharp.now() / 100;
+    push.how[0] = (float)g_sharp.now() / 100, push.how[1] = (float)g_apart.now();
     prepare(from, Use::SAMPLED);
     over(COLOURS, m, to, {whole_view(from)}, push);
     return true;
@@ -329,8 +329,16 @@ bool colour(Image& from, Image& to) {
 
 }  // namespace
 
+constexpr std::array<Look*, 10> kAll = {&g_smaa, &g_paper, &g_sharp, &g_saturation, &g_brightness, &g_contrast, &g_gamma, &g_apart, &g_fsr, &g_old_tv};
+
+std::array<int, 10> chosen() {
+    std::array<int, 10> values;
+    for (size_t i = 0; i < kAll.size(); i++) values[i] = kAll[i]->now();
+    return values;
+}
+
 bool set(const std::string& name, int value) {
-    for (Look* l : {&g_smaa, &g_paper, &g_sharp, &g_saturation, &g_brightness, &g_contrast, &g_gamma, &g_fsr, &g_old_tv}) {
+    for (Look* l : kAll) {
         if (name != l->name) continue;
         value = std::clamp(value, l->least, l->most);
         if (l->value.exchange(value) != value) LOG("[gfx] %s %d", l->name, value);

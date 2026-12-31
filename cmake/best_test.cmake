@@ -1,0 +1,5 @@
+add_executable(best_test EXCLUDE_FROM_ALL runtime/tools/best_test.cpp)
+target_include_directories(best_test PRIVATE runtime/src)
+if(WIN32)
+  windows_program(best_test)
+endif()

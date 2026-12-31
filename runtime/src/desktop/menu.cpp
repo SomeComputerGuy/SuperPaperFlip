@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "../audio_out.h"
+#include "../best_settings.h"
 #include "../live.h"
 #include "../runtime.h"
 #include "../states.h"
@@ -23,6 +24,7 @@
 #include "../system/scenes.h"
 #include "../ui/assets.h"
 #include "../vk/vk_window.h"
+#include "best_menu.h"
 #include "controls.h"
 #include "controls_menu.h"
 #include "desktop.h"
@@ -88,7 +90,7 @@ ui::ImagePtr g_background;
 MenuPainter g_painter;
 SDL_Window* g_window = nullptr;  // while the menu is open
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
-std::string g_pending;  // words to show as soon as it can
+std::function<void()> g_pending;  // asks something as soon as it can
 Wish g_wish = Wish::None;
 bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_lost_shown = false;
 std::pair<bool, bool> g_shape;  // of the window, as the rows show it
@@ -249,6 +251,7 @@ std::vector<Row> quality() {
 }
 
 std::vector<Row> looks() {
+    static constexpr int kWeak[] = {0, 1, 2, 3};
     static constexpr int kSharp[] = {0, 25, 50, 75, 100};
     static constexpr int kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200};
     static constexpr int kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130};
@@ -261,18 +264,14 @@ std::vector<Row> looks() {
     sharp[0] = text("opt_off");
     return {title("opt_page_looks"), choice("opt_sharpening", "opt_sharpening_hint", "sharpening", kSharp, sharp, 0), choice("opt_saturation", "opt_saturation_hint", "saturation", kSaturations, percent(kSaturations), 100),
             choice("opt_brightness", "opt_brightness_hint", "brightness", kAround, percent(kAround), 100), choice("opt_contrast", "opt_contrast_hint", "contrast", kAround, percent(kAround), 100),
-            choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100)};
-}
-
-std::string lines_name(int n) {
-    const std::string name = std::to_string(n) + "p";
-    return n == 0 ? text("res_auto") : n == 480 ? text("res_original", {name}) : name;
+            choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100),
+            choice("opt_colours_apart", "opt_colours_apart_hint", "colours_apart", kWeak, {text("opt_off"), text("weak_red"), text("weak_green"), text("weak_blue")}, 0)};
 }
 
 std::vector<Row> resolution() {
     static constexpr int kTwo[] = {0, 1};
     std::vector<std::string> names;
-    for (const int n : kLines) names.push_back(lines_name(n));
+    for (const int n : kLines) names.push_back(resolution_name(n));
     return {title("opt_page_res"), choice("opt_resolution", "opt_resolution_hint", "res_lines", kLines, names, 0),
             choice("opt_enlarging", "opt_enlarging_hint", "fsr", kTwo, {text("opt_enlarging_usual"), "FSR 1"}, 0)};
 }
@@ -280,8 +279,8 @@ std::vector<Row> resolution() {
 std::vector<Row> graphics() {
     g_shape = {windows::fullscreen(), windows::other_shape()};
     Row res = page("opt_page_res", text("opt_page_res_hint"), resolution);
-    res.values = {lines_name(options::number("res_lines", 0))};
-    std::vector<Row> rows = {heading("opt_group_picture"), res};
+    res.values = {resolution_name(options::number("res_lines", 0))};
+    std::vector<Row> rows = {heading("opt_group_picture"), best_menu::row(), best_menu::hint_row(), res};
     if (g_shape.second) {
         static constexpr int kModes[] = {0, 3, 1, 2};  // as gfx::set_tv_aspect() has them
         const std::vector<std::string> modes = ui::text_list("aspect_modes");
@@ -662,9 +661,18 @@ ui::Rows with_reset(ui::Rows page) {
     };
 }
 
-void tell(const std::string& words) {
-    g_pending = words;
+void open_with(std::function<void()> ask) {
+    g_pending = std::move(ask);
     g_wanted = true;
+}
+
+void tell(const std::string& words) {
+    open_with([words] { tell_now(words); });
+}
+
+std::string resolution_name(int lines) {
+    const std::string name = std::to_string(lines) + "p";
+    return lines == 0 ? text("res_auto") : lines == 480 ? text("res_original", {name}) : name;
 }
 
 bool is_open() { return g_window != nullptr; }
@@ -715,8 +723,8 @@ Wish tick() {
         watch_results();
         if (g_wanted && windows::shown() && !states::waits_at_start()) {
             g_wanted = false;
-            show(!g_pending.empty());
-            if (!g_pending.empty()) tell_now(std::exchange(g_pending, ""));
+            show(g_pending != nullptr);
+            if (g_pending) std::exchange(g_pending, nullptr)();
         } else if (windows::shown() && !states::waits_at_start()) {
             if (button_names::Pad pad; controls::take_new(pad)) {
                 show(true);
@@ -745,9 +753,10 @@ Wish tick() {
     update_menu::tick();
     files_menu::tick();
     file_check::tick();
-    if (!g_pending.empty() && !g_view.asking()) {
+    best_menu::tick();
+    if (g_pending && !g_view.asking()) {
         g_wanted = false;
-        tell_now(std::exchange(g_pending, ""));
+        std::exchange(g_pending, nullptr)();
     }
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
@@ -784,10 +793,11 @@ void close(bool back_to_game) {
     update_menu::reset();
     files_menu::reset();
     file_check::reset();
+    best_menu::reset();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
     menu_audio::music(false);
-    if (!back_to_game) return;
+    if (!back_to_game) return best_settings::stop();
     g_painter.show(nullptr);
     g_view.set_background(nullptr, nullptr);
     windows::take_back();

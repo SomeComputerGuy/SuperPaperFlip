@@ -11,14 +11,17 @@
 #include <string>
 #include <thread>
 
+#include "best_settings.h"
 #include "crash_info.h"
 #include "guest_map.h"
 #include "gx/pipe.h"
 #include "gx/regs.h"
 #include "gx/thread.h"
 #include "hardware.h"
+#include "last_pictures.h"
 #include "platform.h"
 #include "runtime.h"
+#include "slow_play.h"
 #include "states.h"
 #include "system/devices.h"
 #include "system/machine.h"
@@ -27,6 +30,7 @@
 #include "system/state.h"
 #include "system/threads.h"
 #include "vk/looks.h"
+#include "vk/still_picture.h"
 #include "vk/vk.h"
 #include "vk/vk_window.h"
 
@@ -50,7 +54,7 @@ input::Controls g_controls;
 std::atomic<bool> g_drawn{false};  // there was a picture
 std::atomic<float> g_started{0};
 std::atomic<int> g_lines{0};
-std::atomic<bool> g_saving{false}, g_redrawn{true};
+std::atomic<bool> g_saving{false}, g_redrawn{true}, g_stands{false}, g_slow{false};
 std::atomic<uint32_t> g_news{0};
 
 std::mutex g_mutex;
@@ -68,6 +72,21 @@ struct Times {
 constexpr uint32_t kReportFields = 300;
 struct { Times work, signals, queue; Clock::duration waited{}; } g_game;  // the game's thread
 struct { Times build, draw; Clock::duration drew{}; uint32_t pictures = 0; } g_draw;  // the graphics thread
+
+// For last_play()
+struct PlayedWith {
+    int rate = 0, aspect = 0;
+    double width = 0, height = 0;  // of the area for the picture
+    gfx::GxRenderer::Options options;
+    decltype(gfx::looks::chosen()) looks{};
+    bool operator==(const PlayedWith&) const = default;
+};
+std::mutex g_play_mutex;
+LastPictures g_played;  // all with g_played_with and at one place
+PlayedWith g_played_with;
+std::atomic<uint64_t> g_game_us{0};  // that the game's thread has worked
+std::atomic<uint32_t> g_place{0};    // another number for each room that was entered; 0: none is open
+std::atomic<bool> g_stood{false};    // since the last picture
 
 gx::Memory memory() { return {ppc_ptr(guestmap::kTextBase), guestmap::kTextSize, ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size}; }
 
@@ -87,11 +106,12 @@ gfx::GxRenderer::Options size_of_picture() {
     o.shaders = g_options.shaders;
     o.redrawn = g_redrawn;
     const int lines = g_lines;
-    if (g_options.width) {
+    const bool area = gfx::picture_area(w, h);
+    if (g_options.width && !lines) {
         o.wide = g_options.wide;
         o.scale_x = (float)(g_options.width / kWidth), o.scale_y = (float)(g_options.height / kHeight);
-    } else if (gfx::picture_area(w, h)) {
-        o.wide = seen(w, h);
+    } else if (lines || area) {
+        o.wide = area ? seen(w, h) : g_options.wide;
         const double shape = kShape * o.wide.x / o.wide.y;
         // unless the player chose another size, it fills the area without a second change of size; 480 lines are the console's own pictures
         const double height = lines ? lines * o.wide.y : std::min(w, h * shape) / shape, width = lines == kHeight ? kWidth * o.wide.x : height * shape;
@@ -100,6 +120,32 @@ gfx::GxRenderer::Options size_of_picture() {
     o.copy_filter = lines == kHeight || (o.scale_x == 1 && o.scale_y == 1);  // the console's slight blur; larger pictures stay sharp
     mods::set_seen(o.wide.x, o.wide.y);
     return o;
+}
+
+PlayedWith played_with() {
+    PlayedWith p{frame_rate(), gfx::tv_aspect()};
+    gfx::picture_area(p.width, p.height);
+    p.options = size_of_picture();
+    p.looks = gfx::looks::chosen();
+    return p;
+}
+
+void note_played() {
+    static Clock::time_point last{};
+    static uint64_t worked = 0;
+    static uint32_t before = 0, waits = 0;
+    const auto now = Clock::now();
+    const double ms = std::chrono::duration<double, std::milli>(now - std::exchange(last, now)).count();
+    const uint64_t us = g_game_us;
+    const double game = (double)(us - std::exchange(worked, us)) / 1000;
+    const uint32_t shaders = g_renderer->pipelines().counts().waits, place = g_place;
+    const bool waited = std::exchange(waits, shaders) != shaders;  // happens once, says nothing about the settings
+    const bool fast = scenes::fast(), stood = g_stood.exchange(false) || fast, moved = std::exchange(before, place) != place;
+    g_slow = slow_play::on_picture(place && !stood && !(scenes::state() & scenes::kHint), frame_rate());
+    const PlayedWith with = played_with();
+    const std::lock_guard<std::mutex> lock(g_play_mutex);
+    if (g_played_with != with || moved || !place) g_played.clear(), g_played_with = with;
+    else if (!stood && !waited && ms <= 1000) g_played.add(ms, game);
 }
 
 void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
@@ -117,6 +163,7 @@ void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
             gfx::swap();
             shown = began;
         }
+        note_played();
         g_drawn = true;
     }
     const auto took = Clock::now() - began;
@@ -133,7 +180,6 @@ void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
 // ---- the game's thread
 
 void wait_for_signals() {
-    if (!platform::detailed_log()) return g_graphics->wait_for_signals();
     const auto began = Clock::now();
     g_graphics->wait_for_signals();
     g_game.waited += Clock::now() - began;
@@ -161,7 +207,19 @@ void rest() {
     late = paused && quiet <= kSaveSteps ? late + 1 : 0;
     const bool writes = late && late < kLongestSave;
     const auto goes_on = [writes] { return writes || states::wanted() || g_stopping || (!g_paused && !states::holds()); };
-    g_changed.wait(lock, goes_on);
+    if (!goes_on()) {
+        lock.unlock();
+        g_graphics->wait_until_drawn(g_graphics->position());
+        g_stands = true;
+        lock.lock();
+        g_changed.wait(lock, goes_on);
+        g_stands = false;
+        lock.unlock();
+        best_settings::stop();
+        lock.lock();
+        g_changed.wait(lock, goes_on);
+        g_stood = true;
+    }
     if (quiet <= kSaveSteps) return;
     if (states::wanted() && !g_stopping) return console::at_next_function(states::carry_out);
     if (g_stopping) {
@@ -184,7 +242,7 @@ void pace() {
 }
 
 void tell() {
-    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0);
+    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0);
     if (g_news.exchange(now) != now) g_news.notify_all();
 }
 
@@ -205,8 +263,10 @@ void retrace(uint32_t fields) {
     const uint64_t here = g_graphics->position();
     g_graphics->wait_until_drawn(before[0]);
     before[0] = before[1], before[1] = here;
+    const auto waited = std::exchange(g_game.waited, {}), worked = came - went_on - waited;
+    g_game_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(worked).count();
     if (platform::detailed_log()) {
-        g_game.work.add(came - went_on - g_game.waited), g_game.signals.add(g_game.waited), g_game.queue.add(Clock::now() - came), g_game.waited = {};
+        g_game.work.add(worked), g_game.signals.add(waited), g_game.queue.add(Clock::now() - came);
         if (fields % kReportFields == 0) {
             LOG("[live] field %u, last %u: game %.2f ms (most %.2f), waits for reports %.2f ms (most %.2f), for the drawing %.2f ms (most %.2f)", fields, kReportFields, g_game.work.sum / kReportFields, g_game.work.most,
                 g_game.signals.sum / kReportFields, g_game.signals.most, g_game.queue.sum / kReportFields, g_game.queue.most);
@@ -216,6 +276,7 @@ void retrace(uint32_t fields) {
     rest();
     scenes::after_field();
     note_room();
+    g_place = scenes::state() & scenes::kInRoom ? scenes::rooms_entered() + 1 : 0;
     tell();
     pace();
     went_on = Clock::now();
@@ -250,6 +311,10 @@ bool graphics_fit(const std::vector<uint8_t>& part) {
 void load_graphics(const std::vector<uint8_t>& part, void (*memory)()) {
     if (g_options.loaded) g_options.loaded();
     scenes::stop();
+    {
+        const std::lock_guard<std::mutex> lock(g_play_mutex);
+        g_played.clear();  // that was another place
+    }
     mods::state_loaded();
     FixedState fixed;
     memcpy((void*)&fixed, part.data(), sizeof fixed);
@@ -313,11 +378,7 @@ void point(bool down, float x, float y) {
 
 void set_lines(int lines) { g_lines = lines; }
 void set_redrawn(bool on) { g_redrawn = on; }
-bool set_look(const std::string& name, int value) {
-    if (!gfx::looks::set(name, value)) return false;
-    mods::set_option("scene_end", gfx::looks::over_scene());
-    return true;
-}
+bool set_look(const std::string& name, int value) { return gfx::looks::set(name, value); }
 
 bool saving() { return g_saving; }
 
@@ -336,7 +397,64 @@ void pause(bool on) {
     g_changed.notify_all();
 }
 
+bool stands_still() { return g_stands; }
+
 void show_page() { g_graphics->run_soon(gfx::show_page); }
+
+int frame_rate() { return g_options.fields ? (int)std::lround(g_options.fields) : 60; }
+
+double display_lines() {
+    double w = g_options.width, h = g_options.height;
+    if (!w && !gfx::picture_area(w, h)) return kHeight;
+    return std::min(w, h * kShape) / kShape;
+}
+
+Play last_play() {
+    const PlayedWith now = played_with();
+    const std::lock_guard<std::mutex> lock(g_play_mutex);
+    if (g_played_with != now || !g_played.enough()) return {};
+    return {true, g_played.steady(), g_played.game()};
+}
+
+Kept keep_picture() {
+    Kept kept = Kept::No;
+    g_graphics->run_there([&] {
+        g_graphics->draw_again([&](const gx::Frame& frame, const gx::FrameBuilder&) {
+            const int more = (int)(g_renderer->sized_bytes() >> 20), room = gfx::memory_room();
+            if (room >= 0 && room < gfx::memory_line() + more) {
+                LOG("[best] no memory to keep the picture: %d MB, %d MB free, %d stay free", more, room, gfx::memory_line());
+                kept = Kept::NoMemory;
+                return;
+            }
+            gfx::still_picture::begin();
+            g_renderer->keep(frame);
+            LOG("[best] the last picture is drawn again: %zu draws, %d MB kept", frame.draws.size(), more);
+            kept = Kept::Yes;
+        });
+    });
+    return kept;
+}
+
+PictureTimes draw_picture_for(int ms) {
+    PictureTimes times;
+    g_graphics->run_there([&] {
+        const auto draw = [&](const gx::Frame& frame, const gx::FrameBuilder& builder) {
+            g_renderer->draw_again(frame, builder.pipelines(), builder.vertex_cache().words(), size_of_picture());
+            g_renderer->show();
+        };
+        auto [each, gpu_ms] = gfx::still_picture::draw_for(ms, [&] { g_graphics->draw_again(draw); });
+        times = {std::move(each), gpu_ms, !g_renderer->pipelines().busy(), g_renderer->sized_bytes()};
+    });
+    return times;
+}
+
+void bring_picture_back() {
+    g_graphics->run_there([] {
+        g_renderer->bring_back();
+        gfx::still_picture::end();
+        LOG("[best] the picture is as the game left it");
+    });
+}
 
 void look_again() {
     const std::lock_guard<std::mutex> lock(g_mutex);
