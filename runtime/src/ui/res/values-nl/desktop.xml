@@ -49,4 +49,6 @@
     <string name="pc_backup_there">Er is al een bestand met deze naam:\n%1$s\n\nVervangen?</string>
     <string name="pc_backup_replace">Vervangen</string>
     <string name="pc_vsync_off_hint">Uit: minder input-lag, maar het beeld kan scheuren.</string>
+    <string name="pc_wii">Wii-afstandsbediening en Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Voor deze controllers via Bluetooth op Windows en Mac; Linux kent ze vanzelf. Nog niet met een echte geprobeerd. De DolphinBar wordt niet ondersteund: is er een aangesloten, laat dit dan uit, anders kan het starten veel langer duren. Vraagt een herstart.</string>
 </resources>

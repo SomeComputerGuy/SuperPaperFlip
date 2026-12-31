@@ -49,4 +49,6 @@
     <string name="pc_backup_there">Файл с таким именем уже есть:\n%1$s\n\nЗаменить его?</string>
     <string name="pc_backup_replace">Заменить</string>
     <string name="pc_vsync_off_hint">Выкл.: задержка ввода меньше, но изображение может рваться.</string>
+    <string name="pc_wii">Пульт Wii и Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Для этих контроллеров по Bluetooth в Windows и на Mac; Linux знает их сам. С настоящим контроллером ещё не проверено. DolphinBar не поддерживается: если он подключён, не включайте, иначе запуск может стать намного дольше. Нужен перезапуск.</string>
 </resources>

@@ -256,6 +256,7 @@ int run(int argc, char** argv) {
     const std::string not_restored = backup::finish();
     backup::remove_unfinished(places::unfinished_backup().string());
     fs::remove(cache / "shaders" / "settings.txt", e);  // of a backup that was cut short
+    if (options::number("wii_controllers", 0)) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, "1");
     // before the copy: it has the restored save
     if (!a.prepare && !places::change(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));

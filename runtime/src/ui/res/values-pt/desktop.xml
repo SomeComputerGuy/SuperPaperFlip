@@ -49,4 +49,6 @@
     <string name="pc_backup_there">Já existe um ficheiro com este nome:\n%1$s\n\nSubstituir?</string>
     <string name="pc_backup_replace">Substituir</string>
     <string name="pc_vsync_off_hint">Desligado: menos atraso de entrada, mas a imagem pode cortar-se.</string>
+    <string name="pc_wii">Comando Wii e Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Para estes comandos por Bluetooth no Windows e no Mac; o Linux reconhece-os sozinho. Ainda não foi experimentado com um verdadeiro. A DolphinBar não é suportada: com uma ligada, deixa isto desligado, senão o arranque pode demorar muito mais. Precisa de reiniciar.</string>
 </resources>
