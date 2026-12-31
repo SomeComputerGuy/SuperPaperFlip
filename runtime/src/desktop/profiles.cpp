@@ -52,7 +52,7 @@ int usual(const char* option, int otherwise) {
 }
 
 void reset_picture() {
-    for (const char* name : {"res_lines", "tv_aspect", "vsync", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma", "colours_apart", "record_thread"}) options::forget(name);
+    for (const char* name : {"res_lines", "dyn_res", "match_display", "tv_aspect", "vsync", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma", "colours_apart", "record_thread"}) options::forget(name);
     for (const auto& [name, value] : kProfiles[this_device()])
         if (std::string_view(name) == "res_lines") options::set(name, value);
 }

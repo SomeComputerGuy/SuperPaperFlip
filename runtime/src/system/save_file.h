@@ -15,6 +15,7 @@ enum class State { Unused, Used, Damaged };
 struct Look {
     State state = State::Damaged;
     int level = 0, coins = 0;
+    int minutes = 0;     // played
     std::string room;    // the game's name of it, "he1_01"
     bool sound = false;  // every number in it is one that the game knows; others can end the game or worse
 };

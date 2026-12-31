@@ -36,6 +36,10 @@
     <string name="game_unreadable">Не удаётся прочитать игру из этого файла. Возможно, он повреждён, неполон или не является образом диска.</string>
     <string name="game_gone">Файл «%1$s» больше не найден. Он перемещён или удалён, либо его накопитель не подключён. Выберите игру ещё раз.</string>
     <string name="game_unknown">SuperPaperFlip не знает эту версию игры.</string>
+    <string name="game_changed_title">Эта копия игры изменена</string>
+    <string name="game_changed">«%1$s» — это Super Paper Mario, но программа в этой копии не исходная. Причиной может быть мод или повреждение.\n\nВозможно, игра будет работать. Но она может вылететь, где-то зависнуть или испортить ваши сохранения. Нынешнее сохранение сначала будет отложено; оно появится в разделе «Прежние сохранения».</string>
+    <string name="save_not_kept">«%1$s» не открыт: не удалось сначала скопировать ваше сохранение. Достаточно ли свободного места?</string>
+    <string name="load_anyway">Всё равно загрузить</string>
     <string name="work_channel">Установка игры</string>
     <string name="work_compiling">Подготовка кода игры</string>
     <string name="check_running">Проверка файлов игры...</string>
@@ -87,6 +91,9 @@
     <string name="opt_page_res_hint">Разрешение рендера, увеличение</string>
     <string name="opt_resolution">Разрешение рендера</string>
     <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
+    <string name="opt_dyn_res">Динамическое разрешение</string>
+    <string name="opt_dyn_res_hint">Снижает разрешение, когда игра не держит частоту кадров, и поднимает снова, когда может. Не больше чем вдвое от выбранного и не ниже 540p.</string>
+    <string name="opt_dyn_res_none">Не работает с этим графическим драйвером</string>
     <string name="opt_best">Подобрать лучшие настройки</string>
     <string name="opt_best_hint">Около минуты измеряет, какие настройки графики потянет устройство, и спрашивает, прежде чем что-то изменить</string>
     <string name="opt_slow_hint">Предлагать, если игра идёт медленно</string>
@@ -191,6 +198,11 @@
     <string name="opt_perf">Оверлей производительности</string>
     <string name="opt_perf_hint">Частота кадров, время кадра, нагрузка, температуры, батарея, текущие настройки, положение</string>
     <string name="opt_perf_hint_tv">Частота кадров, время кадра, нагрузка, температуры, текущие настройки</string>
+    <string name="opt_perf_screen">Экран оверлея</string>
+    <string-array name="perf_screens">
+        <item>Вместе с игрой</item>
+        <item>Второй экран</item>
+    </string-array>
     <string name="opt_perf_reset">Сбросить его положение</string>
     <string name="perf_show">Показывать оверлей</string>
     <string name="perf_fps">Частота кадров</string>
@@ -259,6 +271,15 @@
     </string-array>
     <string name="opt_page_controller">Настройка кнопок</string>
     <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её; стики</string>
+    <string name="opt_button_pictures">Изображения кнопок</string>
+    <string name="opt_button_pictures_hint">Кнопки, которые игра показывает в текстах и на титульном экране. Авто: кнопки вашего контроллера.</string>
+    <string-array name="button_pictures">
+        <item>Авто</item>
+        <item>Пульт Wii</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Вибрация</string>
     <string name="opt_rumble_hint">На геймпаде или на этом устройстве, когда играете касанием или геймпад не умеет вибрировать</string>
     <string name="opt_rumble_strength">Сила вибрации</string>
@@ -396,6 +417,8 @@
     <string name="opt_instant_text_hint">Реплики сразу появляются целиком.</string>
     <string name="opt_one_is_no">«Отмена» отвечает «Нет»</string>
     <string name="opt_one_is_no_hint">В вопросах «Да» или «Нет» кнопка «Отмена» выбирает «Нет». На Wii она там ничего не делает.</string>
+    <string name="opt_talk_on">Удерживать кнопку, чтобы разговор шёл дальше</string>
+    <string name="opt_talk_on_hint">Пока вы удерживаете кнопку прыжка, разговор идёт сам, страница за страницей. На вопросах он останавливается.</string>
     <string name="opt_redrawn">Перерисованные изображения</string>
     <string name="opt_redrawn_hint">Выкл.: изображения как на диске. Перерисованные сохраняются.</string>
     <string name="opt_group_cheats">Читы</string>
@@ -490,6 +513,10 @@
     <string name="opt_title">Вернуться к титульному экрану</string>
     <string name="opt_title_hint">Выходит из текущей игры, например чтобы выбрать другое сохранение.</string>
     <string name="opt_title_go">К титулу</string>
+    <string name="opt_new_game">Начать новую игру</string>
+    <string name="opt_new_game_hint">Находит пустой файл и открывает титульный экран. Ваши сохранения не меняются.</string>
+    <string name="new_game_free">Файл %1$d пуст. Выберите его на титульном экране, и начнётся новая игра. Остальные файлы не меняются.</string>
+    <string name="new_game_none">Все четыре файла игры заняты, для новой игры нет места. На титульном экране можно удалить один из них. Сначала сделайте резервную копию.</string>
     <string name="opt_restart">Перезапустить</string>
     <string name="opt_restart_hint">Закрывает игру и сразу запускает её снова.</string>
     <string name="restart_text">Несохранённый прогресс теряется.</string>
@@ -723,8 +750,9 @@
     <string name="folder_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
     <string name="opt_kept_saves_hint">При каждом сохранении в игре прежний файл остаётся: последние десять для каждого. Остаётся и всё сохранение до восстановления. Здесь можно вернуть любое из них.</string>
     <string name="folders_hint">Где хранятся сохранения, слоты и настройки</string>
-    <string name="kept_save_whole">Всё сохранение до восстановления</string>
+    <string name="kept_save_whole">Всё сохранение до восстановления или до запуска изменённой копии</string>
     <string name="kept_save_file">Файл %1$d, уровень %2$d</string>
+    <string name="save_played">время игры %s</string>
     <string name="backup_import_more">Подойдут и отдельные файлы: сохранения самой игры (wiimario00–wiimario03), data.bin с Wii или slot1–5.state и .png слотов. Выбирайте их вместе: долгое нажатие на первый, затем коснитесь остальных.</string>
     <string name="backup_dolphin">Выбрать папку Dolphin</string>
     <string name="backup_dolphin_hint">Переносит ваше сохранение из эмулятора Dolphin. Выберите папку «Wii» из Dolphin, папку, в которой она лежит, или папку самого сохранения.</string>

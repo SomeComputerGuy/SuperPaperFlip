@@ -29,6 +29,11 @@ struct Game {
 // the name of the text that tells the player (android/app/src/main/res/values/strings.xml); `file` is what it names.
 std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file = nullptr);
 
+// A copy whose program somebody has changed, but which fits one of the known versions: open() says "game_changed", and changed() is
+// the number of that program ("" after an original one was opened). After accept() with it, at any start, open() opens it. By one thread at a time.
+std::string changed();
+void accept(const std::string& program);
+
 // loads the prepared code (config::code_dir), starts the renderer and then the game, and returns when it has ended
 void boot(Game& game);
 

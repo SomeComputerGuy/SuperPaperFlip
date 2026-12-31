@@ -33,10 +33,12 @@ void to_title();     // any thread: as after "Game Over", the game leaves the ro
 void stop();         // until the button is pressed again
 
 void set_hold(bool on);  // a held button counts as pressed again and again
+void set_talk_on(bool on);  // speech goes on by itself while the button that jumps is held
 
 // before instructions of the game (mods.cpp)
 void asks(Cpu* c);     // the player chooses something: the start of the function that repeats the directions
 void turns_page(Cpu* c);
+void leaves_page(Cpu* c);
 void pressed(Cpu* c);  // the end of the function that tells which buttons were pressed
 
 }  // namespace scenes

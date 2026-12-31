@@ -18,6 +18,7 @@
 #include "../ui/texts.h"
 #include "options.h"
 #include "shortcuts.h"
+#include "teach.h"
 
 namespace desktop::controls {
 namespace {
@@ -57,7 +58,7 @@ Uint64 g_notch_until = 0;
 SDL_JoystickID g_sensing = 0;  // the controller whose sensors are the Remote's
 float g_felt[3] = {0, 1, 0};
 Uint64 g_sensed = 0;           // nanoseconds
-SDL_JoystickID g_new = 0;
+SDL_JoystickID g_new = 0, g_unknown = 0;
 std::set<std::string> g_offered;  // the question about each controller comes once while the app runs
 bool g_lost = false;
 
@@ -73,16 +74,6 @@ Open* find(SDL_JoystickID id) {
 
 std::string setting(const char* name, const Pad& pad) { return pad.key.empty() ? name : std::string(name) + "@" + pad.key; }
 
-// The game's texts show the buttons of the controller used last. The keyboard, and a controller whose letters are not known: its own.
-void show_marks() {
-    const Open* p = g_keys_used ? nullptr : find(g_last);
-    if (!p || !p->about.known) return redraw::buttons::use({});
-    const auto shown = [&](int function) { return button_names::short_mark(p->about, p->map.code[function]); };
-    using Colours = redraw::buttons::Brand;
-    const bool xbox = p->about.type == SDL_GAMEPAD_TYPE_XBOX360 || p->about.type == SDL_GAMEPAD_TYPE_XBOXONE;
-    redraw::buttons::use({shown(pad_map::kJump), shown(pad_map::kPixl), shown(p->map.code[pad_map::kFlip] != pad_map::kNone ? pad_map::kFlip : pad_map::kFlipToo),
-                          xbox ? Colours::Xbox : button_names::is_sony(p->about) ? Colours::PlayStation : Colours::Plain});
-}
 
 void use(SDL_JoystickID id) {
     const bool same = !g_keys_used && g_last == id;
@@ -271,12 +262,14 @@ void init() {
         for (int i = 0; i < n; i++) add(ids[i]);
         SDL_free(ids);
     }
+    teach::open();
     std::thread(follow_motor).detach();
 }
 
 void end() { use_motor(nullptr); }
 
 void event(const SDL_Event& e) {
+    if (teach::event(e, !g_held)) g_unknown = e.jbutton.which;
     switch (e.type) {
     case SDL_EVENT_GAMEPAD_ADDED: return add(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_REMOVED: return remove(e.gdevice.which);
@@ -343,6 +336,19 @@ bool take_new(Pad& pad) {
     return p;
 }
 
+SDL_JoystickID take_unknown() { return std::exchange(g_unknown, 0); }
+
+void taught(SDL_JoystickID id) {
+    remove(id);
+    add(id);
+    g_lost = false;
+}
+
+Pad about(SDL_JoystickID id) {
+    const Open* p = find(id);
+    return p ? p->about : Pad{};
+}
+
 bool take_lost() { return std::exchange(g_lost, false); }
 bool connected() { return !g_pads.empty(); }
 void set_asked(const Pad& pad) { options::set(setting(kAsked, pad).c_str(), 1); }
@@ -390,6 +396,20 @@ Map map(const Pad& pad) {
 Map map_of(SDL_JoystickID id) {
     const Open* p = find(id);
     return map(p ? p->about : Pad{});
+}
+
+// The game's texts show the buttons of the controller used last. The keyboard, and a controller whose letters are not known: its own.
+void show_marks() {
+    const int chosen = options::number("button_pictures", 0);
+    const Open* p = find(g_last);
+    if (chosen == 1 || (chosen < 1 && (g_keys_used || !p || !p->about.known))) return redraw::buttons::use({});
+    const Pad about = chosen < 1 ? p->about : button_names::like((button_names::Style)std::min(chosen - 2, 2));
+    const Map of = map(p ? p->about : Pad{});
+    const auto shown = [&](int function) { return button_names::short_mark(about, of.code[function]); };
+    using Colours = redraw::buttons::Brand;
+    const bool xbox = about.type == SDL_GAMEPAD_TYPE_XBOX360 || about.type == SDL_GAMEPAD_TYPE_XBOXONE;
+    redraw::buttons::use({shown(pad_map::kJump), shown(pad_map::kPixl), shown(of.code[pad_map::kFlip] != pad_map::kNone ? pad_map::kFlip : pad_map::kFlipToo),
+                          xbox ? Colours::Xbox : button_names::is_sony(about) ? Colours::PlayStation : Colours::Plain});
 }
 
 void keep(const Pad& pad, const Map& to) {

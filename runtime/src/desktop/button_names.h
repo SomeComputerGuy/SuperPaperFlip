@@ -21,6 +21,8 @@ struct Pad {
 };
 Pad describe(SDL_Gamepad* pad);
 bool is_sony(const Pad& pad);
+enum class Style { Xbox, PlayStation, Nintendo };
+Pad like(Style style);  // the usual one of that kind
 
 pad_map::Map usual(const Pad& pad);
 pad_map::Map by_letters(const Pad& pad);

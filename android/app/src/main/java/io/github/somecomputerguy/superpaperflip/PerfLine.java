@@ -47,6 +47,20 @@ final class PerfLine {
         return String.join(SEP, s);
     }
 
+    interface Measure { float of(String s); }
+
+    /** The line, broken between its parts where it is wider than `room`; what is left after `most` rows stays in the last one. */
+    static List<String> rows(String line, Measure m, float room, int most) {
+        List<String> rows = new ArrayList<>();
+        for (String part : line.split(SEP)) {
+            int last = rows.size() - 1;
+            String longer = last < 0 ? part : rows.get(last) + SEP + part;
+            if (last < 0 || (rows.size() < most && m.of(longer) > room)) rows.add(part);
+            else rows.set(last, longer);
+        }
+        return rows;
+    }
+
     static float textSize(float w, float h) { return Math.min(w, h) / 40f; }
 
     static float fitSize(float size, float textW, float room) {

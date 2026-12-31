@@ -36,6 +36,10 @@
     <string name="game_unreadable">Non è possibile leggere il gioco da questo file. Potrebbe essere danneggiato o incompleto, oppure non essere un\'immagine del disco.</string>
     <string name="game_gone">“%1$s” non si trova più. È stato spostato o eliminato, oppure la sua unità non è collegata. Scegli di nuovo il tuo gioco.</string>
     <string name="game_unknown">SuperPaperFlip non conosce questa versione del gioco.</string>
+    <string name="game_changed_title">Questa copia del gioco è stata modificata</string>
+    <string name="game_changed">«%1$s» è Super Paper Mario, ma il suo programma non è quello originale. Può dipendere da una mod o da un danno.\n\nForse funziona. Può anche chiudersi, bloccarsi in qualche punto o danneggiare i tuoi salvataggi. Prima viene conservato il tuo salvataggio attuale; lo trovi in «Salvataggi precedenti».</string>
+    <string name="save_not_kept">«%1$s» non è stato aperto: non è stato possibile copiare prima il tuo salvataggio. C\'è abbastanza spazio libero?</string>
+    <string name="load_anyway">Carica comunque</string>
     <string name="work_channel">Preparazione del gioco</string>
     <string name="work_compiling">Preparazione del codice del gioco</string>
     <string name="check_running">Controllo dei file del gioco...</string>
@@ -87,6 +91,9 @@
     <string name="opt_page_res_hint">Risoluzione di rendering, ingrandimento</string>
     <string name="opt_resolution">Risoluzione di rendering</string>
     <string name="opt_resolution_hint">Automatico si adatta allo schermo. Più alto è più nitido e più impegnativo.</string>
+    <string name="opt_dyn_res">Risoluzione dinamica</string>
+    <string name="opt_dyn_res_hint">Abbassa la risoluzione quando il gioco non mantiene la frequenza dei fotogrammi, e la rialza quando può. Al massimo a metà di quella scelta e non sotto 540p.</string>
+    <string name="opt_dyn_res_none">Non funziona con questo driver grafico</string>
     <string name="opt_best">Trova le impostazioni migliori</string>
     <string name="opt_best_hint">Misura per circa un minuto quali impostazioni grafiche regge questo dispositivo e chiede prima di cambiare qualcosa</string>
     <string name="opt_slow_hint">Proponilo se il gioco è troppo lento</string>
@@ -191,6 +198,11 @@
     <string name="opt_perf">Overlay prestazioni</string>
     <string name="opt_perf_hint">Frame rate, tempo per fotogramma, carico, temperature, batteria, impostazioni in uso, posizione</string>
     <string name="opt_perf_hint_tv">Frame rate, tempo per fotogramma, carico, temperature, impostazioni in uso</string>
+    <string name="opt_perf_screen">Schermo dell\'overlay</string>
+    <string-array name="perf_screens">
+        <item>Con il gioco</item>
+        <item>Secondo schermo</item>
+    </string-array>
     <string name="opt_perf_reset">Ripristina la sua posizione</string>
     <string name="perf_show">Mostra l\'overlay</string>
     <string name="perf_fps">Frequenza dei fotogrammi</string>
@@ -259,6 +271,15 @@
     </string-array>
     <string name="opt_page_controller">Configura tasti</string>
     <string name="opt_page_controller_hint">Vedi e prova cosa fa ogni tasto, o cambialo; stick</string>
+    <string name="opt_button_pictures">Immagini dei tasti</string>
+    <string name="opt_button_pictures_hint">I tasti che il gioco mostra nei testi e nella schermata del titolo. Automatico: quelli del controller che usi.</string>
+    <string-array name="button_pictures">
+        <item>Automatico</item>
+        <item>Telecomando Wii</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Vibrazione</string>
     <string name="opt_rumble_hint">Sul controller, o su questo dispositivo quando giochi con il touch o il controller non può vibrare</string>
     <string name="opt_rumble_strength">Intensità della vibrazione</string>
@@ -396,6 +417,8 @@
     <string name="opt_instant_text_hint">I fumetti mostrano subito tutto il testo.</string>
     <string name="opt_one_is_no">«Annulla» risponde No</string>
     <string name="opt_one_is_no_hint">Nelle domande con Sì e No, il pulsante per «Annulla» sceglie No. Sulla Wii lì non fa nulla.</string>
+    <string name="opt_talk_on">Tieni premuto un tasto per far proseguire i dialoghi</string>
+    <string name="opt_talk_on_hint">Finché tieni premuto il tasto per saltare, i dialoghi proseguono da soli, pagina dopo pagina. Si fermano alle domande.</string>
     <string name="opt_redrawn">Immagini ridisegnate</string>
     <string name="opt_redrawn_hint">Se disattivato, le immagini appaiono come sul disco. Quelle ridisegnate restano.</string>
     <string name="opt_group_cheats">Trucchi</string>
@@ -490,6 +513,10 @@
     <string name="opt_title">Torna alla schermata del titolo</string>
     <string name="opt_title_hint">Lascia la partita in corso, per esempio per sceglierne un’altra.</string>
     <string name="opt_title_go">Al titolo</string>
+    <string name="opt_new_game">Inizia una nuova partita</string>
+    <string name="opt_new_game_hint">Cerca un file vuoto e va alla schermata del titolo. I tuoi salvataggi restano come sono.</string>
+    <string name="new_game_free">Il file %1$d è vuoto. Sceglilo nella schermata del titolo e inizia una nuova partita. Gli altri file restano come sono.</string>
+    <string name="new_game_none">Tutti e quattro i file del gioco sono occupati: non c\'è posto per una nuova partita. Nella schermata del titolo puoi cancellarne uno. Prima fai una copia di backup.</string>
     <string name="opt_restart">Riavvia</string>
     <string name="opt_restart_hint">Chiude il gioco e lo avvia subito di nuovo.</string>
     <string name="restart_text">I progressi non salvati vanno persi.</string>
@@ -723,8 +750,9 @@
     <string name="folder_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
     <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato il file precedente: gli ultimi dieci di ciascuno. Anche tutto il tuo salvataggio di prima di un ripristino. Qui puoi riprenderne uno.</string>
     <string name="folders_hint">Dove sono conservati salvataggi, stati e impostazioni</string>
-    <string name="kept_save_whole">Salvataggio intero di prima di un ripristino</string>
+    <string name="kept_save_whole">Salvataggio intero di prima di un ripristino o di una copia modificata</string>
     <string name="kept_save_file">File %1$d, livello %2$d</string>
+    <string name="save_played">tempo di gioco %s</string>
     <string name="backup_import_more">Vanno bene anche file singoli: quelli del gioco (da wiimario00 a wiimario03), data.bin di una Wii o slot1–5.state e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri.</string>
     <string name="backup_dolphin">Scegli una cartella di Dolphin</string>
     <string name="backup_dolphin_hint">Porta qui il tuo salvataggio dall\'emulatore Dolphin. Scegli la cartella «Wii» di Dolphin, una che la contiene o quella del salvataggio.</string>

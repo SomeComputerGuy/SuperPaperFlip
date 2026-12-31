@@ -18,6 +18,9 @@ bool read_map(const std::string& text, Map& map, std::string& err);
 
 // The map of the program with this hash (recomp::Program::sha256), from system/maps. false: an unknown one
 bool map_of(const std::string& program, Map& map);
+std::vector<Map> all_maps();
+// Whether what changes() writes over, and the functions that ours take the place of, are where this map says.
+bool fits(const recomp::Program& program, const Map& map);
 
 bool find_addresses(const Map& map, Addresses& addresses, std::string& err);
 std::vector<recomp::Native> find_natives(const Map& map);

@@ -361,6 +361,16 @@ Line polygon(const Line& l, double usual = 0.27) {
     return std::sqrt(sum / double(p.size())) < usual ? out : Line{};
 }
 
+// of a polygon that bends one way only
+bool inside(Point p, const Line& l) {
+    int left = 0;
+    for (size_t i = 0; i < l.size(); i++) {
+        const Point a = l[(i + 1) % l.size()] - l[i], b = p - l[i];
+        left += a.x * b.y - a.y * b.x > 0;
+    }
+    return !left || left == int(l.size());
+}
+
 Line wider(const Line& l, double by) {
     const Point m = middle(l);
     Line out;
@@ -1167,6 +1177,13 @@ std::vector<Piece> fit(const FlatDrawing& d, const Trace& trace, std::vector<uin
                     std::vector<uint8_t> hole = cover_of(loops[i], w, h);
                     for (uint8_t& v : hole) v = uint8_t(255 - v);
                     cut(cover, hole);
+                }
+                // what fills a hole with five or six straight sides has such ones, too: so small, an oval would fit it as well
+                for (Place& inner : places) {
+                    if (inner.level <= k || inner.gone || inner.pieces.size() != 1) continue;
+                    const auto hole = std::find_if(loops.begin() + 1, loops.end(), [&](const Line& l) { return l.size() > 4 && l.size() <= 6 && inside(middle(inner.edge), l) && area_of_box(inner.edge) > 0.4 * area_of_box(l); });
+                    if (hole == loops.end()) continue;
+                    if (const Line q = polygon(inner.edge); q.size() == hole->size()) out[inner.pieces[0]].piece.cover = cover_of(q, w, h);
                 }
                 for (Line& l : loops)
                     if (l.size() > 6) ovals.push_back({k, std::move(l)});

@@ -7,6 +7,8 @@
 #include <chrono>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <thread>
 #include <vector>
@@ -20,6 +22,7 @@
 #include "redraw/pictures.h"
 #include "runtime.h"
 #include "vk/gx_renderer.h"
+#include "vk/still_picture.h"
 #include "vk/vk_window.h"
 #include "without_window.h"
 
@@ -125,6 +128,7 @@ public:
     void keep() { renderer_.keep(last_); }
     void draw_again() { renderer_.draw_again(last_, builder_.pipelines(), builder_.vertex_cache().words(), options_); }
     void bring_back() { renderer_.bring_back(); }
+    void show() { renderer_.show(); }
     // of the copies of the last frame, as the renderer has them
     std::vector<uint8_t> copies() {
         std::vector<uint8_t> all;
@@ -191,6 +195,44 @@ void test_drawn_again(Console& c) {
         return c.copies();
     };
     if (run(false) != run(true)) failed("drawn again: the next picture is another one");
+}
+
+// Each picture that is shown is the one just drawn, also after the one before was put away and drawn again.
+void test_shown(Console& c) {
+    const std::string file = config::code_dir + "-shown.png";
+    const auto draw = [&](uint32_t color) {
+        Commands s;
+        s.clear(kFarthest);
+        s.bp(bp::kDepthMode, kTestWrite);
+        s.flat(4, 4, 40, 30, 2000, color);
+        s.copy(0x50000, 0x4000);
+        c.run(s);
+        c.end_frame();
+        c.show();
+    };
+    const auto shown = [&] {
+        gfx::dump_texture(gfx::R.tv.img, file.c_str(), false, false, nullptr);
+        std::ifstream f(file, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(f), {});
+    };
+    c.options().copy_filter = true;  // without it the picture memory itself is shown
+    std::vector<std::string> plain, again;
+    for (auto* pictures : {&plain, &again}) {
+        draw(kRed);
+        if (pictures == &again) {
+            gfx::still_picture::begin();
+            c.keep();
+            for (int i = 0; i < 3; ++i) c.draw_again(), c.show();
+            c.bring_back();
+            gfx::still_picture::end();
+        }
+        pictures->push_back(shown());
+        for (const uint32_t color : {kGreen, 0xFFFFFFFFu, kRed}) draw(color), pictures->push_back(shown());
+    }
+    c.options().copy_filter = false;
+    std::filesystem::remove(file);
+    if (plain[0].empty() || plain[0] == plain[1] || plain[1] == plain[2] || plain[0] != plain[3]) failed("shown: not the picture just drawn");
+    if (plain != again) failed("shown: another picture after one was drawn again");
 }
 
 void check_color(const std::string& what, uint32_t is, uint32_t wanted, int tolerance = 0) {
@@ -420,7 +462,7 @@ int main(int argc, char** argv) {
     if (gfx::depth_picture().format != (wanted == Bits24 ? VK_FORMAT_X8_D24_UNORM_PACK32 : wanted == Bits24Stencil ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT)) failed("this driver lacks that form of the depth");
     const struct { const char* name; void (*run)(Console&); } tests[] = {
         {"depth compare", test_depth_compare}, {"same plane", test_same_plane}, {"dropped pixels", test_dropped_pixels}, {"depth read back", test_depth_read_back}, {"depth texture", test_depth_texture},
-        {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}, {"drawn again", test_drawn_again}};
+        {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}, {"drawn again", test_drawn_again}, {"shown", test_shown}};
     using enum gfx::GxPipelines::Shaders;
     for (const auto shaders : {General, Exact, Fast}) {
         Console c(shaders);

@@ -77,6 +77,15 @@ Pad describe(SDL_Gamepad* p) {
 
 bool is_sony(const Pad& pad) { return pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_CROSS; }
 
+Pad like(Style style) {
+    Pad p;
+    p.known = true;
+    p.type = style == Style::Xbox ? SDL_GAMEPAD_TYPE_XBOXONE : style == Style::PlayStation ? SDL_GAMEPAD_TYPE_PS5 : SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO;
+    if (style == Style::PlayStation) p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_CROSS;
+    else std::ranges::copy(style == Style::Xbox ? kLetters : kProLetters, p.face);
+    return p;
+}
+
 pad_map::Map usual(const Pad& pad) { return pad_map::usual(!pad.key.empty() && !pad.one_stick); }
 
 pad_map::Map by_letters(const Pad& pad) {

@@ -36,6 +36,10 @@
     <string name="game_unreadable">Het spel kan niet uit dit bestand worden gelezen. Misschien is het beschadigd of onvolledig, of geen schijfkopie.</string>
     <string name="game_gone">“%1$s” is niet meer te vinden. Het bestand is verplaatst of verwijderd, of de schijf is niet verbonden. Kies je spel opnieuw.</string>
     <string name="game_unknown">SuperPaperFlip kent deze versie van het spel niet.</string>
+    <string name="game_changed_title">Deze kopie van het spel is aangepast</string>
+    <string name="game_changed">“%1$s” is Super Paper Mario, maar het programma erin is niet het origineel. Dat kan door een mod komen of door een beschadiging.\n\nMisschien werkt het. Het kan ook crashen, ergens blijven hangen of je opgeslagen spellen beschadigen. Je huidige save wordt eerst bewaard; je vindt hem dan bij ‘Eerdere saves’.</string>
+    <string name="save_not_kept">“%1$s” is niet geopend: je save kon niet eerst worden gekopieerd. Is er genoeg vrije ruimte?</string>
+    <string name="load_anyway">Toch laden</string>
     <string name="work_channel">Spelinstallatie</string>
     <string name="work_compiling">Spelcode voorbereiden</string>
     <string name="check_running">Spelbestanden controleren...</string>
@@ -87,6 +91,9 @@
     <string name="opt_page_res_hint">Renderresolutie, vergroten</string>
     <string name="opt_resolution">Renderresolutie</string>
     <string name="opt_resolution_hint">Automatisch past bij het scherm. Hoger is scherper en zwaarder.</string>
+    <string name="opt_dyn_res">Dynamische resolutie</string>
+    <string name="opt_dyn_res_hint">Verlaagt de resolutie als het spel zijn framerate niet haalt, en verhoogt die weer als het kan. Hooguit tot de helft van de gekozen resolutie en niet onder 540p.</string>
+    <string name="opt_dyn_res_none">Werkt niet met dit grafische stuurprogramma</string>
     <string name="opt_best">Beste instellingen zoeken</string>
     <string name="opt_best_hint">Meet ongeveer een minuut welke grafische instellingen dit apparaat aankan en vraagt het voordat er iets verandert</string>
     <string name="opt_slow_hint">Aanbieden als het spel te traag is</string>
@@ -191,6 +198,11 @@
     <string name="opt_perf">Prestatieweergave</string>
     <string name="opt_perf_hint">Framerate, frametijd, belasting, temperaturen, batterij, gebruikte instellingen, positie</string>
     <string name="opt_perf_hint_tv">Framerate, frametijd, belasting, temperaturen, gebruikte instellingen</string>
+    <string name="opt_perf_screen">Scherm van de weergave</string>
+    <string-array name="perf_screens">
+        <item>Bij het spel</item>
+        <item>Tweede scherm</item>
+    </string-array>
     <string name="opt_perf_reset">Positie terugzetten</string>
     <string name="perf_show">Weergave tonen</string>
     <string name="perf_fps">Framerate</string>
@@ -259,6 +271,15 @@
     </string-array>
     <string name="opt_page_controller">Knoppen instellen</string>
     <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen; sticks</string>
+    <string name="opt_button_pictures">Knopafbeeldingen</string>
+    <string name="opt_button_pictures_hint">De knoppen die het spel in zijn teksten en op het titelscherm toont. Automatisch: die van je controller.</string>
+    <string-array name="button_pictures">
+        <item>Automatisch</item>
+        <item>Wii-afstandsbediening</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Trilfunctie</string>
     <string name="opt_rumble_hint">Op de controller, of op dit apparaat als je met aanraking speelt of de controller niet kan trillen</string>
     <string name="opt_rumble_strength">Sterkte van de trilling</string>
@@ -396,6 +417,8 @@
     <string name="opt_instant_text_hint">Tekstballonnen laten alles in één keer zien.</string>
     <string name="opt_one_is_no">‘Annuleren’ antwoordt Nee</string>
     <string name="opt_one_is_no_hint">Bij vragen met Ja en Nee kiest de knop voor ‘Annuleren’ Nee. Op de Wii doet die daar niets.</string>
+    <string name="opt_talk_on">Knop vasthouden om gesprekken door te laten lopen</string>
+    <string name="opt_talk_on_hint">Zolang je de knop voor springen vasthoudt, lopen gesprekken vanzelf door, pagina na pagina. Bij vragen stoppen ze.</string>
     <string name="opt_redrawn">Opnieuw getekende beelden</string>
     <string name="opt_redrawn_hint">Uit toont de beelden zoals ze op de disc staan. De opnieuw getekende blijven bewaard.</string>
     <string name="opt_group_cheats">Cheats</string>
@@ -490,6 +513,10 @@
     <string name="opt_title">Terug naar het titelscherm</string>
     <string name="opt_title_hint">Verlaat het lopende spel, bijvoorbeeld om een ander opgeslagen spel te kiezen.</string>
     <string name="opt_title_go">Naar de titel</string>
+    <string name="opt_new_game">Een nieuw spel beginnen</string>
+    <string name="opt_new_game_hint">Zoekt een leeg bestand en gaat naar het titelscherm. Je opgeslagen spellen blijven zoals ze zijn.</string>
+    <string name="new_game_free">Bestand %1$d is leeg. Kies het op het titelscherm en er begint een nieuw spel. Je andere bestanden blijven zoals ze zijn.</string>
+    <string name="new_game_none">Alle vier de bestanden van het spel zijn in gebruik, dus er is geen plaats voor een nieuw spel. Op het titelscherm kun je er een wissen. Maak eerst een back-up.</string>
     <string name="opt_restart">Herstarten</string>
     <string name="opt_restart_hint">Sluit het spel en start het meteen weer.</string>
     <string name="restart_text">Niet-opgeslagen voortgang gaat verloren.</string>
@@ -723,8 +750,9 @@
     <string name="folder_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
     <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft het vorige bestand bewaard: van elk de laatste tien. Ook je hele save van voor een herstel. Hier kun je er een terughalen.</string>
     <string name="folders_hint">Waar je saves, save states en instellingen staan</string>
-    <string name="kept_save_whole">Hele save van voor een herstel</string>
+    <string name="kept_save_whole">Hele save van voor een herstel of een gewijzigde kopie</string>
     <string name="kept_save_file">Bestand %1$d, level %2$d</string>
+    <string name="save_played">speeltijd %s</string>
     <string name="backup_import_more">Losse bestanden kan ook: die van het spel zelf (wiimario00 tot wiimario03), data.bin van een Wii, of slot1–5.state en .png van save states. Kies ze samen: houd de eerste lang ingedrukt, tik dan op de andere.</string>
     <string name="backup_dolphin">Een Dolphin-map kiezen</string>
     <string name="backup_dolphin_hint">Haalt je save uit de emulator Dolphin binnen. Kies de map “Wii” van Dolphin, een map daarboven of de map van de save.</string>

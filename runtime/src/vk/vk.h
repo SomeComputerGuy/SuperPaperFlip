@@ -176,9 +176,10 @@ int memory_headroom();  // MB above Android's low-memory line (set_memory_headro
 void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
 bool dynamic_resolution_on();
+void hold_dynamic_resolution(bool on);
 float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
 void dynres_gpu_interval(double startNs, double endNs);
-float dynres_scale(float setting);  // the scale to draw the next frame at (once per frame)
+float dynres_scale(float setting, double fps);  // the scale to draw the next frame at (once per frame), 1 = 720 lines; fps: that the game wants
 int dynamic_resolution_level();
 int dynamic_resolution_lowest();
 float dynamic_resolution_level_factor(int level);

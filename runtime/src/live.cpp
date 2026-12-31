@@ -49,6 +49,7 @@ constexpr int kFaster = 8;                           // a scene, at most
 constexpr auto kFastPicture = std::chrono::milliseconds(50);  // then the time between two pictures that are shown
 
 Options g_options;
+std::atomic<uint64_t> g_display{0};
 std::unique_ptr<gx::GraphicsThread> g_graphics;
 std::unique_ptr<gx::Pipe> g_pipe;
 std::unique_ptr<gfx::GxRenderer> g_renderer;
@@ -124,6 +125,13 @@ gfx::GxRenderer::Options size_of_picture() {
     return o;
 }
 
+// Dynamic resolution (vk/vk_dynres.cpp): what this picture is drawn with of the chosen size.
+void adapt(gfx::GxRenderer::Options& o) {
+    const float setting = o.scale_y * kHeight / o.wide.y / 720, factor = gfx::dynres_scale(setting, frame_rate()) / setting;
+    if (factor >= 1) return;
+    o.scale_x = std::round(o.scale_x * factor * kWidth) / kWidth, o.scale_y = std::round(o.scale_y * factor * kHeight) / kHeight;
+}
+
 PlayedWith played_with() {
     PlayedWith p{frame_rate(), gfx::tv_aspect()};
     gfx::picture_area(p.width, p.height);
@@ -154,7 +162,7 @@ void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
     static gfx::GxRenderer::Options options;
     static bool whole = true;  // the last one ended a picture: only then the size may change
     const auto began = Clock::now();
-    if (whole) options = size_of_picture();
+    if (whole) options = size_of_picture(), adapt(options);
     whole = frame.complete();
     g_renderer->draw(frame, builder.pipelines(), builder.vertex_cache().words(), options);
     if (whole) {
@@ -405,8 +413,11 @@ void show_page() { g_graphics->run_soon(gfx::show_page); }
 
 int frame_rate() { return g_options.fields ? (int)std::lround(g_options.fields) : 60; }
 
+void set_display(int width, int height) { g_display = (uint64_t)width << 32 | (uint32_t)height; }
+
 double display_lines() {
     double w = g_options.width, h = g_options.height;
+    if (const uint64_t own = g_display; own && !w) w = (double)(own >> 32), h = (double)(uint32_t)own;
     if (!w && !gfx::picture_area(w, h)) return kHeight;
     return std::min(w, h * kShape) / kShape;
 }
