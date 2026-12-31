@@ -158,10 +158,13 @@ Extent extent(const Form& f) {
     return e;
 }
 
-std::string number(double v) {
-    char s[32];
-    std::snprintf(s, sizeof s, "%.3f", v);
+std::string number(double v, int decimals = 3) {
+    char s[64];
+    std::snprintf(s, sizeof s, "%.*f", decimals, v);
     std::string out = s;
+    // a library of the desktop may have set a language that writes numbers with another point (buttons.cpp)
+    const size_t point = out.find_first_not_of("-0123456789");
+    out.replace(point, out.size() - size_t(decimals) - point, ".");
     out.erase(out.find_last_not_of('0') + 1);
     if (out.back() == '.') out.pop_back();
     return out == "-0" ? "0" : out;
@@ -395,7 +398,7 @@ std::string text(const std::vector<Layer>& layers, int w, int h) {
             s += ' ' + text(f.colors[0]);
             continue;
         }
-        for (size_t i = 0; i < (f.kind == 'l' ? 1 : 4); i++) s += ' ' + (f.kind == 'l' ? std::to_string(f.from[i]) : number(f.from[i]));
+        for (size_t i = 0; i < (f.kind == 'l' ? 1 : 4); i++) s += ' ' + number(f.from[i], f.kind == 'l' ? 6 : 3);
         s += ' ' + std::to_string(f.at.size());
         for (size_t i = 0; i < f.at.size(); i++) s += ' ' + number(f.at[i]) + ' ' + text(f.colors[i]);
     }

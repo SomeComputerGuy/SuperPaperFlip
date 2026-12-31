@@ -22,7 +22,7 @@ This repository contains no files of the game: no executables, no recompiled or 
 
 SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc or console. We do not condone piracy and will not help anyone obtain the game.
 
-All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy. What `runtime/src/redraw` itself holds as coordinates is the outline and the glare of the Pure Hearts, the lines along which three heads are cut out for their icons, the basic form of the letters on the hats, and the cardboard edge of the logo.
+All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy. Some shapes are still written down as coordinates in `runtime/src/redraw`: the pictures of buttons, which show the marks of your own controller; the outline and the glare of the Pure Hearts; the cardboard edge of the logo; the lines along which three heads are cut out for their icons; a few spots that are repaired in drawings of Bowser; and the basic forms, such as letters, a check mark and a cross, from which the app starts when it measures a picture.
 
 ## Installation
 
