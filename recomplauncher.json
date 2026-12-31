@@ -12,12 +12,12 @@
     }
   ],
   "prepare": {
-    "program": ["SuperPaperFlip.exe", "superpaperflip.AppImage", "superpaperflip"],
+    "program": ["SuperPaperFlip.exe", "SuperPaperFlip.app", "superpaperflip.AppImage", "superpaperflip"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "Preparing the game"
   },
   "start": {
-    "program": ["SuperPaperFlip.exe", "superpaperflip.AppImage", "superpaperflip"],
+    "program": ["SuperPaperFlip.exe", "SuperPaperFlip.app", "superpaperflip.AppImage", "superpaperflip"],
     "args": ["--game={input:game}"],
     "opens": "game"
   },
@@ -40,6 +40,7 @@
   "system": {
     "windows": { "version": "10" },
     "linux": { "glibc": "2.35" },
+    "macos": { "version": "13.3" },
     "notes": "Every computer also needs a graphics driver with Vulkan."
   }
 }

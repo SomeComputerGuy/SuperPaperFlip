@@ -13,6 +13,7 @@ def main(given):
     try:
         subprocess.run(["ditto", "-x", "-k", given, work + "/app"], check=True)
         app = work + "/app/SuperPaperFlip.app"
+        assert sorted(os.listdir(work + "/app")) == ["SuperPaperFlip.app", "recomplauncher.json"], "the package holds something else"
         subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app], check=True)
         info = plistlib.load(open(app + "/Contents/Info.plist", "rb"))
         assert info["CFBundleExecutable"] == "superpaperflip" and os.path.exists(app + "/Contents/Resources/superpaperflip.icns"), "the app does not name its program"

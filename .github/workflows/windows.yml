@@ -153,3 +153,21 @@ jobs:
           if ($ended) { "ended with $($program.ExitCode)" } else { "running: $($program.MainWindowTitle)"; Stop-Process -Id $program.Id }
           Get-Content "$env:LOCALAPPDATA\SuperPaperFlip\state\log.txt"
           exit [int]$ended
+
+      - name: RecompLauncher's set-up without a game
+        shell: pwsh
+        run: |
+          $data = "$env:RUNNER_TEMP\launcher"
+          $env:RECOMPLAUNCHER = 1
+          $env:RECOMPLAUNCHER_DATA = $data
+          $others = "$env:LOCALAPPDATA\SuperPaperFlip"
+          Remove-Item $others -Recurse -Force -ErrorAction Ignore
+          $start = [Diagnostics.ProcessStartInfo]::new((Get-ChildItem build/start/*/SuperPaperFlip.exe)[0].FullName, '--prepare --game=nothing.iso')
+          $start.RedirectStandardOutput = $true
+          $start.CreateNoWindow = $true
+          $program = [Diagnostics.Process]::Start($start)
+          $said = $program.StandardOutput.ReadToEndAsync()
+          if (!$program.WaitForExit(60000)) { $program.Kill(); throw 'it does not end' }
+          "code $($program.ExitCode): $($said.Result)"
+          if ($program.ExitCode -ne 1 -or $said.Result -notmatch '(?m)^wrong-input game \S') { throw 'it does not say what is wrong' }
+          if (!(Test-Path $data) -or (Test-Path $others)) { throw 'its files are not in the launcher''s folder' }

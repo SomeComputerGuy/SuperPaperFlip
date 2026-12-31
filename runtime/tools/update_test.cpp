@@ -237,8 +237,9 @@ void bundles() {
         if (damaged) write(made / "SuperPaperFlip.app/Contents/Resources/new.txt", "NEVER");
         check("marked", run("/usr/bin/xattr", {"-w", "io.github.somecomputerguy.test", "x", (made / "SuperPaperFlip.app/Contents/Resources/new.txt").string()}) == 0);
         write(root / "portable/data/save.txt", "mine");
+        write(made / "recomplauncher.json", "{}");
         fs::create_directory(place(p));
-        check("packed", run("/usr/bin/ditto", {"-c", "-k", "--norsrc", "--noextattr", "--keepParent", (made / "SuperPaperFlip.app").string(), download(p).string()}) == 0);
+        check("packed", run("/usr/bin/ditto", {"-c", "-k", "--norsrc", "--noextattr", made.string(), download(p).string()}) == 0);
         const Files before = all(app);
         const int result = run(app / "Contents/MacOS/superpaperflip", {"--swap", "2", app.string()});
         if (damaged) {
