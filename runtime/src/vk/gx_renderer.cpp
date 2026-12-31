@@ -391,7 +391,7 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
     VkDeviceSize size = 0;
     auto add = [&](uint32_t first, uint32_t count) {
         regions.push_back({size, VkDeviceSize(first) * 4, VkDeviceSize(count) * 4});
-        size += VkDeviceSize(count) * 4;
+        size += (VkDeviceSize(count) * 4 + 63) & ~VkDeviceSize(63);
     };
     if (cached.size() > vertex_words_ || !vertices_) {
         if (vertices_) on_complete([b = vertices_, m = vertices_memory_] { vmaDestroyBuffer(R.vma, b, m); });
@@ -409,7 +409,7 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
     }
     if (regions.empty()) return;
     const Upload u = upload_alloc(size);
-    for (const VkBufferCopy& r : regions) std::memcpy(u.ptr + r.srcOffset, cached.data() + r.dstOffset / 4, r.size);
+    for (const VkBufferCopy& r : regions) write_upload(u.ptr + r.srcOffset, cached.data() + r.dstOffset / 4, r.size);
     for (VkBufferCopy& r : regions) r.srcOffset += u.offset;
     end_pass();
     VkBufferMemoryBarrier b{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
@@ -612,7 +612,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     const uint32_t first[5] = {place(f.indices), place(f.vertices), place(f.objects), place(f.rows), place(f.lights)};
     const Upload u = upload_alloc(VkDeviceSize(words) * 4);
     auto put = [&](const auto& v, uint32_t at) {
-        if (!v.empty()) std::memcpy(u.ptr + size_t(at) * 4, v.data(), v.size() * sizeof v[0]);
+        write_upload(u.ptr + size_t(at) * 4, v.data(), v.size() * sizeof v[0]);
     };
     put(f.indices, first[0]);
     put(f.vertices, first[1]);
@@ -744,7 +744,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         c.first_index = d.first_index;
         c.first_object = d.first_object;
         c.options = options_.six_bits && (p.pixel_format & 7) == 1 ? GxPipelines::Key::kSixBits : 0;
-        std::memcpy(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
+        write_upload(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
     }
     last_plane_ = last_plane(f, pipelines, cached, uint32_t(f.draws.size()), last_plane_);
 

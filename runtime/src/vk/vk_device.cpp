@@ -134,9 +134,24 @@ Upload upload_alloc(VkDeviceSize size, VkDeviceSize align) {
     return Upload{g_chunk_cur->buf, start, g_chunk_cur->ptr + start};
 }
 
+void write_upload(uint8_t* to, const void* data, size_t size) {
+    const uint8_t* from = static_cast<const uint8_t*>(data);
+    size_t at = size & ~size_t(63);
+    if (at) memcpy(to, from, at);
+    auto put = [&](auto piece) {
+        if (!(size & sizeof piece)) return;
+        memcpy(&piece, from + at, sizeof piece);
+        memcpy(to + at, &piece, sizeof piece);
+        at += sizeof piece;
+    };
+    struct Half { uint64_t v[4]; };
+    struct Quarter { uint64_t v[2]; };
+    put(Half{}), put(Quarter{}), put(uint64_t{}), put(uint32_t{}), put(uint16_t{}), put(uint8_t{});
+}
+
 Upload upload(const void* data, VkDeviceSize size, VkDeviceSize align) {
     Upload u = upload_alloc(size, align);
-    memcpy(u.ptr, data, size);
+    write_upload(u.ptr, data, size);
     return u;
 }
 

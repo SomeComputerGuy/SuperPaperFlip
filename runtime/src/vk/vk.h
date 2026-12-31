@@ -153,6 +153,9 @@ void prof_frame();
 bool gpu_timestamps();  // the GPU can time command buffers
 
 Upload upload_alloc(VkDeviceSize size, VkDeviceSize align = 256);
+// Into memory of upload_alloc(). Its bytes are written once and in order: a copy whose last piece overlaps the one before,
+// as memcpy() makes it, waits about 10 us in the uncached memory of small chips.
+void write_upload(uint8_t* to, const void* data, size_t size);
 Upload upload(const void* data, VkDeviceSize size, VkDeviceSize align = 256);
 
 // ---- images
