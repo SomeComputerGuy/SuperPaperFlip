@@ -65,7 +65,7 @@
 | Pointing with the right stick, a finger or the mouse | Now |
 | Motion sensors | Now, not tried yet |
 | Button pictures that match your controller | Now, in texts and on the title screen |
-| Change any button | Now, on computers not tried yet |
+| Change any button | Now |
 | Layout editor for the touch controls | Planned |
 | Rumble | Planned |
 | Fast-forward cutscenes | Planned |
@@ -87,8 +87,8 @@
 | --- | --- |
 | The game's own save files | Now |
 | Portable mode on a computer | Now |
-| Save states: five slots, and two that are filled at intervals | Now, on computers not tried yet |
-| Continue where I left off | Now, on computers not tried yet |
+| Save states: five slots, and two that are filled at intervals | Now |
+| Continue where I left off | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
 | Backup and restore | Planned |
 | Saves from a Wii or Dolphin | Planned |
