@@ -1794,10 +1794,11 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 }
 
 constexpr uint64_t kCoveredAfter = 100 * 1000000ull;
-bool takes_picture(Swapchain& sc, uint64_t waitNs) {
+// `mayWait`: so many pictures may still wait for the display
+bool takes_picture(Swapchain& sc, uint64_t waitNs, uint64_t mayWait = 0) {
     if (native_window::covered(sc.window)) return false;
-    if (!g_present_wait || !sc.fifo || !sc.shownId) return true;
-    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId, sc.covered ? 0 : waitNs);
+    if (!g_present_wait || !sc.fifo || sc.shownId <= mayWait) return true;
+    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId - mayWait, sc.covered ? 0 : waitNs);
     if ((r == VK_TIMEOUT) != sc.covered && (waitNs || r != VK_TIMEOUT)) {
         sc.covered = r == VK_TIMEOUT;
         LOG("[vk] the window %s", sc.covered ? "is covered: the game goes on without it" : "is seen again");
@@ -2026,7 +2027,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     g_sc.page = page;
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
-    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0))) return false;
+    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0, 1))) return false;
     if (!take_window_picture(to, waitNs)) return false;
     const uint32_t idx = to.image;
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
