@@ -4,12 +4,17 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstring>
 #include <deque>
+#include <future>
 #include <mutex>
 #include <thread>
 #include <utility>
+#include <vector>
 
+#include "../menu_sounds.h"
 #include "../platform.h"
 #include "../setup_songs.h"
 #include "options.h"
@@ -18,6 +23,10 @@ namespace desktop::menu_audio {
 namespace {
 
 constexpr int kFade = 400, kEnd = 3000, kFrames = 1024;
+constexpr size_t kStreams = 4, kWavHeader = 44, kWavRate = 24;
+constexpr float kCeiling = 31000, kRelease = 2.1e-4f;  // as in audio_queue.cpp
+
+std::atomic<float> g_boost{1}, g_volume{1};
 
 struct FreeStream { void operator()(SDL_AudioStream* s) const { SDL_DestroyAudioStream(s); } };
 using Stream = std::unique_ptr<SDL_AudioStream, FreeStream>;
@@ -29,7 +38,8 @@ SDL_AudioDeviceID device() {
 
 class Music {
 public:
-    Music(std::shared_ptr<disc::Partition> disc, int song, uint64_t at) : disc_(std::move(disc)), song_(song), at_(at), thread_([this](std::stop_token stop) { run(stop); }) {}
+    // `again`: the same song without an end, else the others follow
+    Music(std::shared_ptr<disc::Partition> disc, int song, uint64_t at, bool again) : disc_(std::move(disc)), song_(song), at_(at), again_(again), thread_([this](std::stop_token stop) { run(stop); }) {}
     void fade_out() { leaves_ = true; }
     bool leaves() const { return leaves_; }
     int song() const { return song_; }
@@ -54,7 +64,7 @@ private:
                     if (broken < 0) broken = song_;
                 }
                 at_ = 0;
-                song_ = setup_songs::after(*disc_, song_);
+                if (!again_) song_ = setup_songs::after(*disc_, song_);
                 if (song_ < 0) return;
                 song = setup_songs::Song::open(disc_, song_, 0);
                 continue;
@@ -96,9 +106,12 @@ private:
                 m.waiting_.erase(m.waiting_.begin(), m.waiting_.begin() + n * 2);
             }
             if (n == 0) return;
-            for (int i = 0; m.leaves_ && i < n; i++) {
-                m.left_ = std::max(0.0f, m.left_ - 1000.0f / ((float)kFade * (float)m.rate_));
-                for (int c = 0; c < 2; c++) pairs[i * 2 + c] = (int16_t)std::lround((float)pairs[i * 2 + c] * m.left_);
+            const float boost = g_boost, volume = g_volume;
+            for (int i = 0; i < n; i++) {
+                if (m.leaves_) m.left_ = std::max(0.0f, m.left_ - 1000.0f / ((float)kFade * (float)m.rate_));
+                const float peak = std::max(std::abs((float)pairs[i * 2]), std::abs((float)pairs[i * 2 + 1])) * boost;
+                m.limit_ = std::min(peak > kCeiling ? kCeiling / peak : 1.0f, m.limit_ + (1 - m.limit_) * kRelease);
+                for (int c = 0; c < 2; c++) pairs[i * 2 + c] = (int16_t)std::lround((float)pairs[i * 2 + c] * boost * m.limit_ * m.left_ * volume);
             }
             SDL_PutAudioStreamData(to, pairs, n * 4);
             if (m.left_ <= 0) m.silent_ = true;
@@ -119,14 +132,28 @@ private:
     const std::shared_ptr<disc::Partition> disc_;
     std::atomic<int> song_, rate_{0};
     std::atomic<uint64_t> at_;
+    const bool again_;
     std::atomic<bool> leaves_{false}, silent_{false};
     std::mutex waiting_mutex_;
     std::deque<int16_t> waiting_;
-    float level_ = 0, left_ = 1;  // left_: of the fade at the end of all
+    float level_ = 0, left_ = 1, limit_ = 1;  // left_: of the fade at the end of all
     std::jthread thread_;
 };
 
 std::unique_ptr<Music> g_music;
+std::shared_ptr<disc::Partition> g_disc;  // of the running game
+std::vector<std::vector<uint8_t>> g_waves;
+std::future<std::vector<std::vector<uint8_t>>> g_loading;
+std::vector<Stream> g_streams;
+
+// on from where it was, if it still fades out
+void start(const std::shared_ptr<disc::Partition>& disc, bool again) {
+    if (g_music && !g_music->leaves()) return;
+    const int song = g_music ? g_music->song() : setup_songs::after(*disc, -1);
+    const uint64_t at = g_music ? g_music->at() : 0;
+    g_music.reset();
+    if (song >= 0) g_music = std::make_unique<Music>(disc, song, at, again);
+}
 
 }  // namespace
 
@@ -139,12 +166,7 @@ void setup_music(const std::shared_ptr<disc::Partition>& disc) {
         if (g_music) g_music->fade_out();
         return;
     }
-    if (g_music && !g_music->leaves()) return;
-    // on from where it was
-    const int song = g_music ? g_music->song() : setup_songs::after(*disc, -1);
-    const uint64_t at = g_music ? g_music->at() : 0;
-    g_music.reset();
-    if (song >= 0) g_music = std::make_unique<Music>(disc, song, at);
+    start(disc, false);
 }
 
 void toggle_setup_music(const std::shared_ptr<disc::Partition>& disc) {
@@ -152,6 +174,49 @@ void toggle_setup_music(const std::shared_ptr<disc::Partition>& disc) {
     setup_music(disc);
 }
 
-void end() { g_music.reset(); }
+void prepare(std::shared_ptr<disc::Partition> disc) {
+    g_disc = std::move(disc);
+    g_loading = std::async(std::launch::async, [disc = g_disc] {
+        platform::set_thread_name("menu sounds");
+        std::vector<std::vector<uint8_t>> all;
+        for (int i = 0; i < menu_sounds::kCount; i++) all.push_back(menu_sounds::wav(*disc, i));
+        return all;
+    });
+}
+
+void play(ui::Sound sound) {
+    static_assert((int)ui::Sound::Close == menu_sounds::kClose);
+    if (g_loading.valid() && g_loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready) g_waves = g_loading.get();
+    if ((size_t)sound >= g_waves.size() || g_waves[(size_t)sound].size() <= kWavHeader) return;
+    std::erase_if(g_streams, [](const Stream& s) { return SDL_GetAudioStreamAvailable(s.get()) <= 0; });
+    if (g_streams.size() >= kStreams) g_streams.erase(g_streams.begin());
+    const std::vector<uint8_t>& w = g_waves[(size_t)sound];
+    Uint32 rate;
+    memcpy(&rate, &w[kWavRate], sizeof rate);
+    const SDL_AudioSpec spec{SDL_AUDIO_S16LE, 1, (int)SDL_Swap32LE(rate)};
+    Stream s(device() ? SDL_CreateAudioStream(&spec, nullptr) : nullptr);
+    if (!s || !SDL_BindAudioStream(device(), s.get())) return;
+    SDL_SetAudioStreamGain(s.get(), g_boost * g_volume);
+    SDL_PutAudioStreamData(s.get(), &w[kWavHeader], (int)(w.size() - kWavHeader));
+    SDL_FlushAudioStream(s.get());
+    g_streams.push_back(std::move(s));
+}
+
+void music(bool on) {
+    if (on) start(g_disc, true);
+    else if (g_music) g_music->fade_out();
+}
+
+void set_boost(int db) { g_boost = std::pow(10.0f, (float)std::clamp(db, 0, 15) / 20); }
+
+void set_volume(int percent) {
+    const float part = (float)std::clamp(percent, 0, 100) / 100;
+    g_volume = part * part;
+}
+
+void end() {
+    g_music.reset();
+    g_streams.clear();
+}
 
 }  // namespace desktop::menu_audio

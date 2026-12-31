@@ -99,7 +99,7 @@ namespace {
 constexpr Uint64 kPointerRests = 3000;
 
 ANativeWindow g_game;
-bool g_shown = false;
+bool g_shown = false, g_lent = false;
 Uint64 g_pointer_moved = 0;
 
 #ifdef __APPLE__
@@ -151,12 +151,6 @@ bool create(ANativeWindow& w, const char* title, const Options& o) {
 void resized() {
     read_size(g_game);
     keep_answering([] { gfx::set_window(&g_game); });
-}
-
-void toggle_fullscreen() {
-    const bool on = !(SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_FULLSCREEN);
-    SDL_SetWindowFullscreen(g_game.sdl, on);
-    options::set("fullscreen", on);
 }
 
 }  // namespace
@@ -215,6 +209,45 @@ void show() {
 
 bool shown() { return g_shown; }
 
+bool fullscreen() { return SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_FULLSCREEN; }
+
+void set_fullscreen(bool on) {
+    SDL_SetWindowFullscreen(g_game.sdl, on);
+    options::set("fullscreen", on);
+}
+
+Options place() {
+    Options o;
+    o.fullscreen = fullscreen();
+    if (o.fullscreen) return o;
+    SDL_GetWindowSize(g_game.sdl, &o.width, &o.height);
+    SDL_GetWindowPosition(g_game.sdl, &o.x, &o.y);
+    return o;
+}
+
+int picture_lines() {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_game.sdl));
+    if (!mode) return g_game.height;
+    const auto [low, high] = std::minmax(mode->w, mode->h);
+    return (int)(std::min((float)low, (float)high * 9 / 16) * mode->pixel_density);
+}
+
+bool other_shape() {
+    const int w = g_game.width, h = g_game.height;
+    return std::abs(w * 9 - h * 16) > h * 16 / 100;
+}
+
+SDL_Window* lend() {
+    g_lent = true;
+    SDL_ShowCursor();
+    return g_game.sdl;
+}
+
+void take_back() {
+    g_lent = false;
+    g_pointer_moved = SDL_GetTicks();
+}
+
 float refresh_rate() {
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay());
     return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
@@ -244,7 +277,7 @@ bool event(const SDL_Event& e) {
         SDL_ShowCursor();
         return true;
     case SDL_EVENT_KEY_DOWN:
-        if (!e.key.repeat && (e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT)))) toggle_fullscreen();
+        if (!e.key.repeat && (e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT)))) set_fullscreen(!fullscreen());
         return true;
     default: return true;
     }
@@ -252,7 +285,7 @@ bool event(const SDL_Event& e) {
 
 void tick() {
     if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) LOG("[window] the display shows %.2f pictures a second", hz);
-    if (g_shown && SDL_GetTicks() - g_pointer_moved >= kPointerRests) SDL_HideCursor();
+    if (g_shown && !g_lent && SDL_GetTicks() - g_pointer_moved >= kPointerRests) SDL_HideCursor();
 }
 
 }  // namespace desktop::windows

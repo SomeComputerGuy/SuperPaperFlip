@@ -29,6 +29,8 @@ private:
     std::shared_ptr<Shared> shared_;
 };
 
+bool offered();  // this build has updates
+void install_at_restart(const update::Release& release);
 bool can_install();
 std::string title(const update::Release& release);
 std::string about(const update::Release& release);

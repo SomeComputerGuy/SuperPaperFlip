@@ -21,11 +21,7 @@
 namespace game {
 namespace {
 
-#ifdef __ANDROID__
 constexpr bool kOwnOptions = true;
-#else
-constexpr bool kOwnOptions = false;  // there are none in the game yet
-#endif
 
 // The console's clock shows the local time, counted from 2000.
 uint32_t seconds_now() {

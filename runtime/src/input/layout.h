@@ -10,7 +10,7 @@ namespace input {
 // By place, the same on every controller: jump and "yes" on the right button, the Pixl's ability and "no" on the lower one,
 // as 2 and 1 lie beside each other on the Remote. The upper one turns, and so does the right
 // shoulder. Shaking lies on the triggers, away from the thumb that jumps. The left stick is the directional pad, the right stick
-// moves the pointer. The Remote's B is not here: the game's manual has no use for it. On Android the app's options have the place of "+"
+// moves the pointer. The Remote's B is not here: the game's manual has no use for it. The app's options have the place of "+"
 // (console::Settings::own_options), and "-" opens the game's menu.
 constexpr struct { PadButton button; Action action; } kPadLayout[] = {
     {kEast, {kTwo}},
@@ -22,7 +22,6 @@ constexpr struct { PadButton button; Action action; } kPadLayout[] = {
     {kTriggerLeft, {.shake = true}},
     {kTriggerRight, {.shake = true}},
     {kPadUp, {kUp}}, {kPadDown, {kDown}}, {kPadLeft, {kLeft}}, {kPadRight, {kRight}},
-    {kStart, {kPlus}},
     {kSelect, {kMinus}},
 };
 
@@ -37,8 +36,7 @@ constexpr struct { uint16_t key; Action action; } kKeyLayout[] = {
     {24, {kB}},                                                 // U
     {21, {.shake = true}},                                      // R
     {20, {.point = true}},                                      // Q
-    {40, {kPlus}}, {88, {kPlus}},                               // enter, enter of the number pad
-    {42, {kMinus}},                                             // backspace
+    {40, {kMinus}}, {88, {kMinus}}, {42, {kMinus}},             // enter, enter of the number pad, backspace; escape opens the app's options
 };
 
 // The buttons on a touch screen. Places and sizes in heights of the screen: to the middle, from the left side (or, below 0,

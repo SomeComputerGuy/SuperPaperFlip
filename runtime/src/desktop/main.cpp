@@ -34,10 +34,14 @@
 #include "../recomp/loader.h"
 #include "../redraw/make_pictures.h"
 #include "../runtime.h"
+#include "../states.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
+#include "controls.h"
 #include "crash_page.h"
 #include "desktop.h"
+#include "last_session.h"
+#include "menu.h"
 #include "menu_audio.h"
 #include "options.h"
 #include "places.h"
@@ -51,7 +55,7 @@ namespace desktop {
 namespace {
 
 constexpr uint64_t kCovered = 4;
-constexpr auto kCloseTime = std::chrono::seconds(5);
+constexpr auto kCloseTime = std::chrono::seconds(5), kWriteTime = std::chrono::seconds(60);
 
 struct Arguments {
     std::string game;
@@ -142,6 +146,26 @@ bool has_desktop_files() {
 }
 #endif
 
+// What the options left to be done before the game runs. false: some files are still there.
+bool tidy(const fs::path& save, const fs::path& shaders) {
+    bool done = true;
+    for (const auto& [option, folder] : {std::pair{"delete_save", save}, {"forget_shaders", shaders}}) {
+        if (!options::number(option, 0)) continue;
+        std::error_code e;
+        fs::remove_all(folder, e);
+        done &= !e;
+        fs::create_directories(folder, e);
+        options::set(option, 0);
+    }
+    return done;
+}
+
+// a state that is being written, and a save of the game
+void finish_writing(game::Game& game) {
+    for (const auto until = std::chrono::steady_clock::now() + kWriteTime; states::working() && std::chrono::steady_clock::now() < until;) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    game.stop();
+}
+
 ui::SetupPage starting() {
     ui::SetupPage page;
     page.done = live::started();
@@ -198,7 +222,8 @@ int run(int argc, char** argv) {
 #ifdef __linux__
     watch_display();
 #endif
-    use_texts();
+    options::load((data / "settings").string());
+    use_texts(options::word("language"));
     Stage stage;
     std::error_code e;
     const fs::path code = places::portable().empty() ? cache / "code" : cache / "code" / recomp::machine_name();
@@ -210,15 +235,14 @@ int run(int argc, char** argv) {
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
     updater::use(data.string());
-    options::load((data / "settings").string());
     profiles::first_start();
+    const bool tidied = tidy(data / "save", cache / "shaders");
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     config::save_dir = (data / "save").generic_string();
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
     std::string path = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();
-    // an updated program starts with these again, in the folder that is entered here
-    if (!path.empty()) std::replace_if(argv + 1, argv + argc, [&](const char* s) { return a.game == s; }, path.data());
+    if (path.empty() && options::word("game").empty()) fs::remove_all(cache / "shaders" / "disc", e);  // of the copy that was played before
     fs::current_path(state, e);
     install_crash_handler();
     crash_info::set("app", "SuperPaperFlip " + std::string(build::version()) + " (" + build::commit() + ")");
@@ -239,39 +263,55 @@ int run(int argc, char** argv) {
         if (next == updater::Next::Quit) leave();
         return next == updater::Next::Restart;
     };
-    const auto start_new = [&] {
+    const auto start_new = [&](const windows::Options& place) {
+        std::vector<std::string> words = {argv[0]};
+        // not when the player wants to choose another copy
+        if (!path.empty() && !options::word("game").empty()) words.push_back(path);
+        if (place.fullscreen) words.push_back("--fullscreen");
+        else words.insert(words.end(), {"--size", std::to_string(place.width) + "x" + std::to_string(place.height), "--at", std::to_string(place.x) + "," + std::to_string(place.y)});
+        std::vector<char*> again;
+        for (std::string& w : words) again.push_back(w.data());
+        again.push_back(nullptr);
         stage.close();
         menu_audio::end();
         SDL_Quit();
         log_flush();
         platform::unlock_file();
-        return platform::start_again(argv, nullptr);
+        return platform::start_again(again.data(), nullptr);
     };
     const bool new_player = fs::is_empty(code, e);
-    if (!new_player && updated()) return start_new();
+    if (!new_player && updated()) return start_new(stage.place(a.windows));
     if (!prepare(stage, a.windows, *game)) leave();
-    if (new_player && updated()) return start_new();
+    if (new_player && updated()) return start_new(stage.place(a.windows));
     if (art::Larger now = larger ? nullptr : redrawn()) stage.use(game->disc(), std::move(now));
 
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.show(starting());
     options::apply_all();
     controls::init();
+    menu::prepare(game->disc(), larger ? larger : redrawn());
+    if (!tidied) menu::tell(ui::text("pc_not_deleted"));
+    last_session::prepare();
     pthread_detach(platform::deep_thread([&] {
         platform::set_thread_name("boot");
         game::boot(*game);
     }));
+    using menu::Wish;
+    Wish wish = Wish::None;
     uint64_t covered = 0;
-    for (bool open = true; open;) {
+    for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
-        if (SDL_WaitEventTimeout(&event, windows::shown() ? 50 : 15)) {
+        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() ? 50 : 15)) {
             do {
-                open &= windows::event(event) && stage.pass(event);
                 controls::event(event);
+                if (menu::is_open()) menu::event(event);
+                open &= windows::event(event) && stage.pass(event);
             }
             while (SDL_PollEvent(&event));
         }
         windows::tick();
+        last_session::tick();
+        const bool wanted = controls::options_wanted();
         if (!windows::shown()) {
             if (gfx::game_shown()) {
                 windows::show();
@@ -280,6 +320,8 @@ int run(int argc, char** argv) {
         } else if (stage.is_open()) {
             if (gfx::frames_finished() >= covered) stage.close();
         } else {
+            if (wanted) menu::open();
+            wish = menu::tick();
             windows::look_for_cover();
             updater::clean_up();
         }
@@ -289,16 +331,21 @@ int run(int argc, char** argv) {
         LOG("[exit] closed while the game was starting");
         end_process(0);
     }
-    windows::keep_answering([&] { game->stop(); });
+    menu::close(false);
+    last_session::leave();
+    windows::keep_answering([&] { finish_writing(*game); });
     std::thread([] {
         std::this_thread::sleep_for(kCloseTime);
         LOG("[exit] the window does not close");
         log_flush();
         _exit(0);
     }).detach();
+    const windows::Options place = windows::place();
     gfx::save_caches();
     windows::close();
-    leave();
+    if (wish != Wish::Restart) leave();
+    LOG("[exit] starting again");
+    return start_new(place);
 }
 
 }  // namespace desktop

@@ -2,6 +2,7 @@
 #include <memory>
 
 #include "../disc/partition.h"
+#include "../ui/settings_view.h"
 
 namespace desktop::menu_audio {
 
@@ -10,6 +11,12 @@ bool setup_music_on();
 // plays the game's music if the player wants it; without a disc it fades out
 void setup_music(const std::shared_ptr<disc::Partition>& disc);
 void toggle_setup_music(const std::shared_ptr<disc::Partition>& disc);
+// of the options over the game
+void prepare(std::shared_ptr<disc::Partition> disc);
+void play(ui::Sound sound);
+void music(bool on);  // the game's title song
+void set_boost(int db);
+void set_volume(int percent);
 void end();
 
 }  // namespace desktop::menu_audio

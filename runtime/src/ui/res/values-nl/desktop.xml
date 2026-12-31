@@ -15,4 +15,8 @@
     <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="pc_update_open">Pagina openen</string>
     <string name="pc_update_ask_text">Wil je dat SuperPaperFlip bij elke start op GitHub naar een nieuwe versie zoekt? Er wordt pas iets geïnstalleerd nadat je toestemming geeft.\n\nEr wordt niets over jou of je spel verstuurd.</string>
+    <string name="pc_fullscreen">Volledig scherm</string>
+    <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
+    <string name="pc_update_curl">Om naar updates te zoeken heeft SuperPaperFlip de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>
 </resources>

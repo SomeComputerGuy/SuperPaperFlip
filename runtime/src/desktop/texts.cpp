@@ -68,18 +68,19 @@ bool ready(const std::string& language) {
 
 }  // namespace
 
-void use_texts() {
+void use_texts(const std::string& chosen) {
     constexpr std::string_view kOffered = "en fr de it es nl pt ru ja";
-    std::string language = "en", region;
+    std::string language = kOffered.find(chosen) != kOffered.npos ? chosen : "", region;
     if (SDL_Locale** all = SDL_GetPreferredLocales(nullptr)) {
         for (int i = 0; all[i]; i++)
-            if (strlen(all[i]->language) == 2 && kOffered.find(all[i]->language) != kOffered.npos) {
+            if (strlen(all[i]->language) == 2 && kOffered.find(all[i]->language) != kOffered.npos && (language.empty() || language == all[i]->language)) {
                 language = all[i]->language;
                 if (all[i]->country) region = all[i]->country;
                 break;
             }
         SDL_free(all);
     }
+    if (language.empty()) language = "en";
     ui::use_language(language, region);
     config::language = language;
     if (ready(language)) return;

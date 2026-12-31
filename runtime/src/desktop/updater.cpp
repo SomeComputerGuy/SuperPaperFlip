@@ -62,17 +62,19 @@ update::Package package() {
     return {kName, ending, recomp::code_mark()};
 }
 
-void keep(const update::Release& r) {
-    folders::write_whole(g_note, r.version + "\n" + r.url + "\n" + std::to_string(r.size) + "\n" + r.sha256 + "\n" + std::to_string(r.prepares) + "\n" + r.notes);
+// `go`: the player wants it at the next start
+void keep(const update::Release& r, bool go = false) {
+    folders::write_whole(g_note, (go ? "go\n" : "found\n") + r.version + "\n" + r.url + "\n" + std::to_string(r.size) + "\n" + r.sha256 + "\n" + std::to_string(r.prepares) + "\n" + r.notes);
 }
 
-bool kept(update::Release& r) {
+bool kept(update::Release& r, bool& go) {
     std::ifstream in(g_note);
-    std::string size, prepares;
-    if (!std::getline(in, r.version) || !std::getline(in, r.url) || !std::getline(in, size) || !std::getline(in, r.sha256) || !std::getline(in, prepares)) return false;
+    std::string state, size, prepares;
+    if (!std::getline(in, state) || !std::getline(in, r.version) || !std::getline(in, r.url) || !std::getline(in, size) || !std::getline(in, r.sha256) || !std::getline(in, prepares)) return false;
     r.notes.assign(std::istreambuf_iterator<char>(in), {});
     r.size = strtoull(size.c_str(), nullptr, 10);
     r.prepares = prepares != "0";
+    go = state == "go";
     const update::Package own = package();
     return r.size && r.url.ends_with("/" + own.name + "-v" + r.version + own.ending) && update::newer(r.version, build::version());
 }
@@ -295,6 +297,10 @@ void clean_up() {
     tries--;
 }
 
+bool offered() { return kRelease; }
+
+void install_at_restart(const update::Release& r) { keep(r, true); }
+
 bool can_install() { return !g_program.file.empty() && !places::from_hidden_copy() && update_install::can_replace(g_program); }
 
 std::string title(const update::Release& r) { return text("update_new_title", {r.version}); }
@@ -314,23 +320,28 @@ Next at_start(Stage& stage) {
     const bool before = getenv(kLooked) != nullptr, automatic = options::number(kAuto, 0) != 0;
     setenv(kLooked, "1", 1);
     update_load::Check found;
-    const bool known = kept(found.release);
-    if (before) return Next::Play;
-    const bool usable = known && automatic && !skipped(found.release) && (pre() || found.release.version.find('-') == std::string::npos);
-    if (!usable) {
-        forget();
-        found = {};
+    bool go = false;
+    const bool known = kept(found.release, go);
+    if (!known || !go) {
+        if (before) return Next::Play;
+        const bool usable = known && automatic && !skipped(found.release) && (pre() || found.release.version.find('-') == std::string::npos);
+        if (!usable) {
+            forget();
+            found = {};
+        }
+        if (!automatic) return Next::Play;
+        bool closed = false;
+        const bool answered = look(stage, found, closed);
+        if (closed) return Next::Quit;
+        if (answered && found.seen == Found::Nothing) return later();
+        if (answered ? found.seen != Found::Newer || skipped(found.release) : !usable) return Next::Play;
     }
-    if (!automatic) return Next::Play;
-    bool closed = false;
-    const bool answered = look(stage, found, closed);
-    if (closed) return Next::Quit;
-    if (answered && found.seen == Found::Nothing) return later();
-    if (answered ? found.seen != Found::Newer || skipped(found.release) : !usable) return Next::Play;
     const update::Release& r = found.release;
     if (!can_install()) return after(ask(stage, title(r) + "\n\n" + about(r), "opt_later", nullptr, &r));
-    const Answer answer = ask(stage, title(r) + "\n\n" + about(r), "opt_later", "update_go", &r);
-    if (answer != Answer::Right) return after(answer);
+    if (!go) {
+        const Answer answer = ask(stage, title(r) + "\n\n" + about(r), "opt_later", "update_go", &r);
+        if (answer != Answer::Right) return after(answer);
+    }
     return install(stage, r);
 }
 

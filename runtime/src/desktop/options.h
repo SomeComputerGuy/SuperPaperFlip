@@ -9,6 +9,7 @@ int number(const std::string& name, int otherwise);
 std::string word(const std::string& name, const std::string& otherwise = "");
 void set(const std::string& name, const std::string& value);
 void set(const std::string& name, int value);
+void clear();  // all but the place of the player's copy
 void apply_all();
 
 }  // namespace desktop::options

@@ -73,6 +73,6 @@ private:
     bool visible_ = false, axis_ = false, told_ = false;
 };
 
-void use_texts();
+void use_texts(const std::string& chosen);  // a language, "": the system's
 
 }  // namespace desktop

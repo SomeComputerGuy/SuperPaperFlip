@@ -1,0 +1,522 @@
+#include "menu.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <future>
+#include <map>
+#include <optional>
+#include <utility>
+
+#include "../audio_out.h"
+#include "../input/layout.h"
+#include "../live.h"
+#include "../runtime.h"
+#include "../states.h"
+#include "../system/ios.h"
+#include "../ui/assets.h"
+#include "../vk/vk_window.h"
+#include "controls.h"
+#include "controls_menu.h"
+#include "desktop.h"
+#include "menu_audio.h"
+#include "menu_painter.h"
+#include "resolutions.h"
+#include "rows.h"
+#include "update_menu.h"
+
+namespace desktop::menu {
+
+ui::SettingsView g_view;
+
+namespace {
+
+using Button = ui::Button;
+
+constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
+constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500, kSavingLeast = 700, kSavingMost = 30000;
+constexpr int kMinutes[] = {0, 2, 5, 10}, kTimes[] = {1, 2, 5, 10}, kSpeeds[] = {100, 150, 200}, kTextSizes[] = {85, 100, 115, 130};
+constexpr int kBoosts = 15, kUsualTextSize = 1;
+constexpr struct {
+    const char *code, *name;
+} kLanguages[] = {{"en", "English"}, {"fr", "Français"}, {"de", "Deutsch"}, {"it", "Italiano"}, {"es", "Español"}, {"nl", "Nederlands"}, {"pt", "Português"}, {"ru", "Русский"}, {"ja", "日本語"}};
+
+std::shared_ptr<disc::Partition> g_disc;
+art::Larger g_larger;
+std::future<ui::ImagePtr> g_loading;
+ui::ImagePtr g_background;
+MenuPainter g_painter;
+SDL_Window* g_window = nullptr;  // while the menu is open
+std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
+std::string g_pending;  // words to show as soon as it can
+Wish g_wish = Wish::None;
+bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true;
+std::pair<bool, bool> g_shape;  // of the window, as the rows show it
+Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
+ui::Input g_repeat{};
+int g_axis = 0, g_tab = 0, g_saving_slot = 0;
+unsigned g_result = 0;
+uint32_t g_not_kept = 0;
+
+std::string slot_name(int slot) {
+    return slot == states::kLastSlot ? text("opt_last_slot") : slot > states::kSlots ? text("opt_auto_slot", {std::to_string(slot - states::kSlots)}) : text("opt_slot", {std::to_string(slot)});
+}
+
+std::string result_text(const states::Last& r) {
+    static constexpr const char* kNames[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded"};
+    return text(kNames[(int)r.result], {slot_name(r.slot)});
+}
+
+// as the system writes it
+std::string date(SDL_Time time) {
+    SDL_DateTime t;
+    if (!SDL_TimeToDateTime(time, &t, true)) return "";
+    SDL_DateFormat order = SDL_DATE_FORMAT_YYYYMMDD;
+    SDL_TimeFormat clock = SDL_TIME_FORMAT_24HR;
+    SDL_GetDateTimeLocalePreferences(&order, &clock);
+    char day[32], hour[32];
+    if (order == SDL_DATE_FORMAT_DDMMYYYY) SDL_snprintf(day, sizeof day, "%02d.%02d.%d", t.day, t.month, t.year);
+    else if (order == SDL_DATE_FORMAT_MMDDYYYY) SDL_snprintf(day, sizeof day, "%d/%d/%d", t.month, t.day, t.year);
+    else SDL_snprintf(day, sizeof day, "%d-%02d-%02d", t.year, t.month, t.day);
+    if (clock == SDL_TIME_FORMAT_12HR) SDL_snprintf(hour, sizeof hour, "%d:%02d %s", (t.hour + 11) % 12 + 1, t.minute, t.hour < 12 ? "AM" : "PM");
+    else SDL_snprintf(hour, sizeof hour, "%02d:%02d", t.hour, t.minute);
+    return std::string(day) + " " + hour;
+}
+
+SDL_Time changed(const std::string& file) {
+    SDL_PathInfo info{};
+    return SDL_GetPathInfo(file.c_str(), &info) ? info.modify_time : 0;
+}
+
+ui::ImagePtr slot_picture(const std::string& file) {
+    const SDL_Time time = changed(file);
+    if (!time) return nullptr;
+    const std::string key = file + "@" + std::to_string(time);
+    auto it = g_pictures.find(key);
+    if (it == g_pictures.end()) {
+        std::erase_if(g_pictures, [&](const auto& p) { return p.first.starts_with(file + "@"); });
+        it = g_pictures.emplace(key, std::async(std::launch::async, [file] { return ui::picture_file(file, kPictureWidth); }).share()).first;
+    }
+    if (it->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready) return it->second.get();
+    g_pictures_open = true;
+    return nullptr;
+}
+
+void save_state(int n) {
+    g_saving = SDL_GetTicks();
+    g_saving_slot = n;
+    ask_titled(slot_name(n), text("state_saving"), {}, nullptr);
+    states::save(n);
+}
+
+Row slot(int n) {
+    const states::Slot s = states::slot(n);
+    const std::string state = s.picture.substr(0, s.picture.find_last_of('.')) + ".state";
+    std::string about = text("opt_slot_empty");
+    if (s.compatible) about = date(SDL_SECONDS_TO_NS((SDL_Time)s.created)) + (s.place.empty() ? "" : " · " + s.place);
+    else if (s.used) about = text("opt_slot_incompatible", {date(changed(state))});
+    return {.kind = Row::Slot, .label = slot_name(n), .hint = about, .values = {text("opt_slot_save"), text("opt_slot_load")},
+            .act = [n, used = s.used](int load) {
+                if (load) {
+                    states::load(n);
+                    g_leaving = true;
+                } else if (!used) save_state(n);
+                else ask_titled(slot_name(n), text("state_overwrite", {std::to_string(n)}), {{text("opt_cancel"), Button::Cancel}, {text("opt_slot_save"), Button::Main}}, [n](int i) {
+                    if (i == 1) save_state(n);
+                });
+            },
+            .picture = s.used ? slot_picture(s.picture) : nullptr, .first = n <= states::kSlots, .second = s.compatible};
+}
+
+std::vector<Row> states_page() {
+    std::vector<Row> rows = {title("opt_page_states")};
+    for (int n = 1; n <= states::kAllSlots; n++)
+        if (n <= states::kSlots || states::slot(n).used) rows.push_back(slot(n));
+    return rows;
+}
+
+// `then` leaves a note among the options for the next start (main.cpp), which comes at once.
+Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<void()> then) {
+    return {.kind = Row::Delete, .label = text(label), .hint = text(hint), .values = {text(go)}, .act = [=](int) {
+                sure(head, text(words), yes, [then] {
+                    then();
+                    g_wish = Wish::Restart;
+                });
+            }};
+}
+
+std::vector<Row> saves() {
+    return {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
+            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), heading("opt_group_delete"),
+            restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { options::set("delete_save", 1); })};
+}
+
+std::vector<Row> advanced() {
+    std::vector<Row> rows = {title("opt_page_advanced")};
+    if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", "opt_vsync_hint", "vsync", false));
+    rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
+    rows.push_back(heading("opt_group_delete"));
+    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { options::set("forget_shaders", 1); }));
+    return rows;
+}
+
+std::vector<Row> graphics() {
+    g_shape = {windows::fullscreen(), windows::other_shape()};
+    const int saved = options::number("res_lines", 0);
+    const std::vector<int> lines = resolutions(windows::picture_lines(), saved);
+    Row resolution{.kind = Row::Choice, .label = text("opt_resolution"), .hint = text("opt_resolution_hint"), .act = [lines](int i) { options::set("res_lines", lines[i]); }};
+    for (const int n : lines) {
+        if (n == saved) resolution.at = (int)resolution.values.size();
+        const std::string name = std::to_string(n) + "p";
+        resolution.values.push_back(n == 0 ? text("res_auto") : n == 480 ? text("res_original", {name}) : name);
+    }
+    std::vector<Row> rows = {heading("opt_group_picture"), resolution};
+    if (g_shape.second) {
+        const std::vector<std::string> modes = ui::text_list("aspect_modes");
+        rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = std::clamp(options::number("tv_aspect", 0), 0, (int)modes.size() - 1),
+                        .act = [](int i) { options::set("tv_aspect", i); }});
+    }
+#ifdef __APPLE__
+    const std::string key = text("pc_fullscreen_mac");
+#else
+    const std::string key = "F11";
+#endif
+    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = key, .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }});
+    rows.push_back(heading("opt_group_more"));
+    rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
+    return rows;
+}
+
+Row volume() {
+    const int at = std::clamp(options::number("volume", 100), 0, 100);
+    return {.kind = Row::Slider, .label = text("opt_volume"), .hint = text("opt_volume_hint"), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [](int to) { options::set("volume", to); }};
+}
+
+Row language() {
+    Row row{.kind = Row::Choice, .label = text("opt_language"), .hint = text("opt_language_hint"), .act = [](int i) { options::set("language", kLanguages[i].code); }};
+    const std::string now = options::word("language", config::language);
+    for (const auto& l : kLanguages) {
+        if (now == l.code) row.at = (int)row.values.size();
+        row.values.push_back(l.name);
+    }
+    return row;
+}
+
+int text_size() { return std::clamp(options::number("text_size", kUsualTextSize), 0, (int)std::size(kTextSizes) - 1); }
+
+std::vector<Row> game() {
+    std::vector<std::string> boosts = {text("opt_off")}, sizes;
+    for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
+    for (const int s : kTextSizes) sizes.push_back(text("opt_volume_percent", {std::to_string(s)}));
+    std::vector<Row> rows = {
+        heading("opt_group_sound"), volume(),
+        {.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts, .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts),
+         .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false},
+        heading("opt_group_text"), language(),
+        {.kind = Row::Choice, .label = text("opt_text_size"), .hint = text("opt_text_size_hint"), .values = sizes, .at = text_size(), .act = [](int i) {
+             options::set("text_size", i);
+             g_view.text_scale = (float)kTextSizes[i] / 100;
+             g_view.refill();
+         }},
+        heading("opt_group_files"),
+        {.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
+             sure("opt_other_game", text("other_game_text"), "res_restart_now", [] {
+                 options::set("game", "");
+                 g_wish = Wish::Restart;
+             });
+         }}};
+    for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
+    rows.push_back(heading("opt_group_trouble"));
+    rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", options::clear));
+    return rows;
+}
+
+std::vector<Row> mods() {
+    Row cheats = toggle("opt_cheats", nullptr, "cheats", false);
+    cheats.act = [](int on) {
+        options::set("cheats", on);
+        g_view.refill();
+    };
+    std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true), toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
+                             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false), toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
+                             toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
+    if (!options::number("cheats", 0)) return rows;
+    const std::vector<std::string> times = {text("opt_off"), "×2", "×5", "×10"};
+    for (Row r : {toggle("opt_cheat_hp", "opt_cheat_hp_hint", "cheat_hp", false), toggle("opt_cheat_hits", "opt_cheat_hits_hint", "cheat_hits", false),
+                  toggle("opt_cheat_flip", "opt_cheat_flip_hint", "cheat_flip", false), toggle("opt_cheat_strike", "opt_cheat_strike_hint", "cheat_strike", false),
+                  toggle("opt_cheat_keep", "opt_cheat_keep_hint", "cheat_keep", false), toggle("opt_cheat_coins", "opt_cheat_coins_hint", "cheat_coins", false),
+                  choice("opt_cheat_pickup", "opt_cheat_pickup_hint", "cheat_pickup", kTimes, times, 1), choice("opt_cheat_xp", "opt_cheat_xp_hint", "cheat_xp", kTimes, times, 1),
+                  toggle("opt_cheat_shop", "opt_cheat_shop_hint", "cheat_shop", false), choice("opt_cheat_speed", "opt_cheat_speed_hint", "cheat_speed", kSpeeds, {text("opt_off"), "×1.5", "×2"}, 100),
+                  toggle("opt_cheat_moon", "opt_cheat_moon_hint", "cheat_moon", false), toggle("opt_cheat_status", "opt_cheat_status_hint", "cheat_status", false),
+                  toggle("opt_cheat_clock", "opt_cheat_clock_hint", "cheat_clock", false), toggle("opt_cheat_tokens", "opt_cheat_tokens_hint", "cheat_tokens", false)}) {
+        r.indent = true;
+        rows.push_back(std::move(r));
+    }
+    return rows;
+}
+
+void leave_menu() {
+    if (options::word("language", config::language) == config::language) return void(g_leaving = true);
+    ask("opt_language", text("language_restart"), {{text("opt_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
+        if (i == 1) g_wish = Wish::Restart;
+        else g_leaving = true;
+    });
+}
+
+void pause(bool on) {
+    live::pause(on);
+    audio::set_paused(on);
+}
+
+void show(bool bare) {
+    g_window = windows::lend();
+    pause(true);
+    controls::hold(true);
+    if (g_loading.valid()) g_background = g_loading.get();
+    g_view.tabs = {{text("opt_saves"), saves}, {text("opt_graphics"), graphics}, {text("opt_controls"), controls_menu::rows}, {text("opt_game"), game}, {text("opt_mods"), mods}};
+    g_view.quit = text("opt_quit");
+    g_view.back = text("opt_back");
+    g_view.on_close = leave_menu;
+    g_view.on_sound = menu_audio::play;
+    g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
+    g_view.on_info = [] { g_view.ask(about(), nullptr); };
+    g_view.text_scale = (float)kTextSizes[text_size()] / 100;
+    g_view.bare = bare;
+    if (!bare) g_view.set_background(g_background, std::make_unique<art::Scene>(std::make_shared<art::Studio>(g_disc, config::cache_dir + "/pages", art::Studio::For::Menu, g_larger)));
+    g_view.start(g_tab);
+    g_start = SDL_GetTicks();
+    g_axis = 0;
+    g_repeat_at = g_refill_at = 0;
+    g_leaving = g_mouse_down = false;
+    if (bare) return;
+    menu_audio::play(ui::Sound::Open);
+    menu_audio::music(true);
+}
+
+void draw() {
+    int w = 0, h = 0;
+    SDL_GetWindowSizeInPixels(g_window, &w, &h);
+    if (w <= 0 || h <= 0) return;
+    auto page = std::make_shared<ui::Canvas>();
+    page->begin((float)w, (float)h);
+    g_view.draw(*page, (float)(SDL_GetTicks() - g_start) / 1000);
+    g_painter.show(std::move(page));
+}
+
+void handle(ui::Input key) {
+    const size_t depth = g_view.depth();
+    const bool asking = g_view.asking();
+    g_view.input(key);
+    g_same_page = g_view.depth() == depth && g_view.asking() == asking && !g_view.unseen();
+}
+
+void press(ui::Input key, bool repeats) {
+    handle(key);
+    g_repeat = key;
+    g_repeat_at = repeats && g_same_page ? SDL_GetTicks() + kRepeatAfter : 0;
+}
+
+// What a key does here: those of every program, and those of the game.
+std::optional<ui::Input> way(SDL_Scancode key) {
+    using ui::Input;
+    switch (key) {
+    case SDL_SCANCODE_PAGEUP: return Input::PreviousTab;
+    case SDL_SCANCODE_PAGEDOWN: return Input::NextTab;
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER: return Input::Ok;
+    case SDL_SCANCODE_ESCAPE:
+    case SDL_SCANCODE_BACKSPACE: return Input::Back;
+    default: break;
+    }
+    for (const auto& k : input::kKeyLayout) {
+        if (k.key != key) continue;
+        switch (k.action.buttons) {
+        case input::kTwo: return Input::Ok;
+        case input::kOne: return Input::Back;
+        case input::kLeft: return Input::Left;
+        case input::kRight: return Input::Right;
+        case input::kUp: return Input::Up;
+        case input::kDown: return Input::Down;
+        default: return std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
+void pad_button(const SDL_GamepadButtonEvent& e) {
+    using ui::Input;
+    switch (e.button) {
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return press(Input::Left, true);
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return press(Input::Right, true);
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return press(Input::Up, true);
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return press(Input::Down, true);
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return press(Input::PreviousTab, false);
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return press(Input::NextTab, false);
+    default: break;
+    }
+    const pad_map::Map map = controls::map_of(e.which);
+    if (pad_map::selects(map, e.button)) return press(Input::Ok, false);
+    if (pad_map::goes_back(map, e.button)) return press(Input::Back, false);
+    const int function = map.function(e.button);
+    const bool closes = e.button == SDL_GAMEPAD_BUTTON_GUIDE || e.button == SDL_GAMEPAD_BUTTON_START || e.button == SDL_GAMEPAD_BUTTON_BACK || function == pad_map::kOptions || function == pad_map::kOptionsToo;
+    if (closes && !g_view.asking()) leave_menu();
+}
+
+void pad_stick(const SDL_GamepadAxisEvent& e) {
+    if (e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
+    const int side = e.axis == SDL_GAMEPAD_AXIS_LEFTX ? 1 : 2;
+    if (abs(e.value) < kRest && g_axis == side) {
+        g_axis = 0;
+        g_repeat_at = 0;
+    } else if (abs(e.value) > kStick && !g_axis) {
+        g_axis = side;
+        press(side == 1 ? (e.value > 0 ? ui::Input::Right : ui::Input::Left) : e.value > 0 ? ui::Input::Down : ui::Input::Up, true);
+    }
+}
+
+void watch_results() {
+    states::Last r = states::last_result();
+    if (g_saving) {
+        const Uint64 passed = SDL_GetTicks() - g_saving;
+        const bool done = r.number != g_result && r.slot == g_saving_slot;
+        if (passed < (done ? kSavingLeast : kSavingMost)) return;
+        if (!done) r = {states::Result::NotSaved, g_saving_slot, r.number};
+        g_saving = 0;
+        if (r.result == states::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
+    } else if (r.number == g_result) return;
+    g_result = r.number;
+    if (r.result == states::Result::Loaded) return;
+    if (r.result != states::Result::Saved) {
+        if (is_open()) tell_now(result_text(r));
+        else tell(result_text(r));
+    }
+    if (!is_open()) return;
+    g_view.refill();
+    g_refill_at = SDL_GetTicks() + kPictureLater;
+}
+
+void watch_saves() {
+    const uint32_t now = console::nand::not_kept();
+    if (std::exchange(g_not_kept, now) != now) tell(text("game_not_saved"));
+}
+
+}  // namespace
+
+void prepare(std::shared_ptr<disc::Partition> disc, art::Larger larger) {
+    g_disc = std::move(disc);
+    g_larger = std::move(larger);
+    menu_audio::prepare(g_disc);
+    g_loading = std::async(std::launch::async, [] { return ui::jpeg("menu_background.jpg"); });
+}
+
+void open() { g_wanted = !is_open(); }
+
+void tell(const std::string& words) {
+    g_pending = words;
+    g_wanted = true;
+}
+
+bool is_open() { return g_window != nullptr; }
+
+void want(Wish wish) { g_wish = wish; }
+
+void event(const SDL_Event& e) {
+    if (controls_menu::takes(e)) return;
+    const auto point = [&](float x, float y, bool down) {
+        const float density = SDL_GetWindowPixelDensity(g_window);
+        g_view.pointer(x * density, y * density, down, std::exchange(g_mouse_down, down));
+    };
+    const SDL_WindowID own = SDL_GetWindowID(g_window);
+    switch (e.type) {
+    case SDL_EVENT_MOUSE_MOTION:
+        if (e.motion.windowID == own) point(e.motion.x, e.motion.y, g_mouse_down);
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (e.button.windowID == own && e.button.button == SDL_BUTTON_LEFT) point(e.button.x, e.button.y, e.button.down);
+        break;
+    case SDL_EVENT_MOUSE_WHEEL: g_view.wheel(e.wheel.y); break;
+    case SDL_EVENT_KEY_DOWN:
+        if ((e.key.mod & SDL_KMOD_ALT) || (e.key.repeat && !g_same_page)) break;
+        if (const auto key = way(e.key.scancode); key && !(e.key.repeat && (key == ui::Input::Ok || key == ui::Input::Back))) handle(*key);
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN: pad_button(e.gbutton); break;
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: g_repeat_at = 0; break;
+    case SDL_EVENT_GAMEPAD_REMOVED:
+        g_axis = 0;
+        g_repeat_at = 0;
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: pad_stick(e.gaxis); break;
+    default: break;
+    }
+}
+
+Wish tick() {
+    watch_saves();
+    if (!is_open()) {
+        watch_results();
+        if (g_wanted && windows::shown() && !states::waits_at_start()) {
+            g_wanted = false;
+            show(!g_pending.empty());
+            if (!g_pending.empty()) tell_now(std::exchange(g_pending, ""));
+        }
+        return g_wish;
+    }
+    const Uint64 now = SDL_GetTicks();
+    if (g_repeat_at && now >= g_repeat_at) {
+        handle(g_repeat);
+        g_repeat_at = g_same_page ? now + kRepeatEvery : 0;
+    }
+    const bool unseen = g_view.unseen();
+    watch_results();
+    controls_menu::tick();
+    update_menu::tick();
+    if (!g_pending.empty() && !g_view.asking()) {
+        g_wanted = false;
+        tell_now(std::exchange(g_pending, ""));
+    }
+    const bool opened = !unseen && g_view.unseen();
+    if (opened) {
+        g_same_page = false;
+        g_repeat_at = 0;
+    }
+    if (g_view.bare && !g_view.asking()) g_leaving = true;
+    if (g_pictures_open && std::ranges::all_of(g_pictures, [](const auto& p) { return p.second.wait_for(std::chrono::seconds(0)) == std::future_status::ready; })) {
+        g_pictures_open = false;
+        g_view.refill();
+    }
+    if (g_shape != std::pair(windows::fullscreen(), windows::other_shape())) {
+        g_shape = {windows::fullscreen(), windows::other_shape()};
+        g_view.refill();
+    }
+    if (g_refill_at && now >= g_refill_at) {
+        g_refill_at = 0;
+        g_view.refill();
+    }
+    if (g_leaving) close();
+    else if (g_wish == Wish::None && g_painter.taken() && now - g_drawn >= kFrame) {
+        g_drawn = now;
+        if (!(SDL_GetWindowFlags(g_window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) draw();
+    }
+    return g_wish;
+}
+
+void close(bool back_to_game) {
+    if (!is_open()) return;
+    if (!g_view.bare) g_tab = g_view.tab();
+    g_leaving = false;
+    g_saving = 0;
+    controls_menu::reset();
+    update_menu::reset();
+    g_window = nullptr;
+    if (!g_view.bare) menu_audio::play(ui::Sound::Close);
+    menu_audio::music(false);
+    if (!back_to_game) return;
+    g_painter.show(nullptr);
+    g_view.set_background(nullptr, nullptr);
+    windows::take_back();
+    controls::hold(false);
+    pause(false);
+}
+
+}  // namespace desktop::menu

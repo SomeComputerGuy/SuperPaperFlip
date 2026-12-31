@@ -15,4 +15,8 @@
     <string name="pc_update_page">You can download the new version from GitHub:\n%1$s</string>
     <string name="pc_update_open">Open page</string>
     <string name="pc_update_ask_text">Should SuperPaperFlip check GitHub for a new version at every start? It always asks before installing it.\n\nNothing about you or your game is sent.</string>
+    <string name="pc_fullscreen">Full screen</string>
+    <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_not_deleted">Some files could not be deleted. Try it again.</string>
+    <string name="pc_update_curl">SuperPaperFlip needs the system library libcurl to look for updates, and it was not found. Install it, or download new versions from GitHub:\n%1$s</string>
 </resources>
