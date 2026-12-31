@@ -31,7 +31,6 @@
 #include "menu_painter.h"
 #include "overlay.h"
 #include "places.h"
-#include "resolutions.h"
 #include "rows.h"
 #include "update_menu.h"
 
@@ -43,6 +42,7 @@ namespace {
 
 using Button = ui::Button;
 
+constexpr int kLines[] = {0, 480, 720, 1080, 1440, 2160};  // the console's own are 480; 0: as many as the window has
 constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500, kSavingLeast = 700, kSavingMost = 30000;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kTimes[] = {1, 2, 5, 10}, kSpeeds[] = {100, 150, 200}, kTextSizes[] = {85, 100, 115, 130};
@@ -202,6 +202,7 @@ std::vector<Row> saves() {
 std::vector<Row> advanced() {
     std::vector<Row> rows = {title("opt_page_advanced")};
     if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", "opt_vsync_hint", "vsync", false));
+    rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));
     rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { options::set("forget_shaders", 1); }));
@@ -237,9 +238,8 @@ std::vector<Row> graphics() {
     g_shape = {windows::fullscreen(), windows::other_shape()};
     const int saved = options::number("res_lines", 0);
     const int usual = profiles::usual("res_lines", 0);
-    const std::vector<int> lines = resolutions(windows::picture_lines(), saved, usual);
-    Row resolution{.kind = Row::Choice, .label = text("opt_resolution"), .hint = text("opt_resolution_hint"), .act = [lines](int i) { options::set("res_lines", lines[i]); }};
-    for (const int n : lines) {
+    Row resolution{.kind = Row::Choice, .label = text("opt_resolution"), .hint = text("opt_resolution_hint"), .act = [](int i) { options::set("res_lines", kLines[i]); }};
+    for (const int n : kLines) {
         if (n == saved) resolution.at = (int)resolution.values.size();
         if (n == usual) resolution.usual = (int)resolution.values.size();
         const std::string name = std::to_string(n) + "p";

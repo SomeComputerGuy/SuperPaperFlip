@@ -508,6 +508,14 @@ _Unwind_Reason_Code unwind_cb(struct _Unwind_Context* ctx, void* arg) {
 }  // namespace
 #endif
 
+#ifdef __ANDROID__
+int backtrace_of(void** frames, int max) {
+    UnwindState s{frames, 0, max};
+    _Unwind_Backtrace(unwind_cb, &s);
+    return s.n;
+}
+#endif
+
 void print_backtrace(int fd) {
     void* frames[64];
 #ifdef __APPLE__

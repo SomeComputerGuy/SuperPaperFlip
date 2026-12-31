@@ -1,4 +1,4 @@
-// What the options on computers decide without a window: the buttons, keys and sticks, a hint and the resolutions to offer.
+// What the options on computers decide without a window: the buttons, keys and sticks, and a hint.
 #include <cmath>
 #include <cstdio>
 #include <ranges>
@@ -10,7 +10,6 @@
 
 #include "desktop/once_hint.h"
 #include "desktop/pad_map.h"
-#include "desktop/resolutions.h"
 #include "input/controls.h"
 
 using namespace desktop;
@@ -143,13 +142,6 @@ int main() {
     check(read_sticks(write(worn)) == worn && read_sticks("") == Sticks{} && read_sticks("60,100,15,100") == Sticks{} && read_sticks("15,100,15") == Sticks{}, "the sticks are written and read");
     const Push small = scaled({0.2f, 0.2f}, worn.left), half = scaled({0.55f, 0}, worn.left), all = scaled({0, -0.9f}, worn.left);
     check(small.x == 0 && small.y == 0 && std::fabs(half.x - 0.5f) < 0.001f && all.y == -1, "nothing in the dead zone, everything at the full push");
-
-    using List = std::vector<int>;
-    check(resolutions(1080, 0) == List{0, 480, 720, 1080, 1440}, "a 1080p display is offered one more");
-    check(resolutions(2160, 0) == List{0, 480, 720, 1080, 1440, 2160}, "a 4K display is offered all");
-    check(resolutions(768, 2160) == List{0, 480, 720, 1080, 1440, 2160}, "the saved one stays");
-    check(resolutions(480, 720, 1440) == List{0, 480, 720, 1440}, "the device's usual one stays");
-    check(resolutions(480, 0) == List{0, 480, 720}, "a small display is offered few");
     controllers(check);
     printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed != 0;

@@ -775,19 +775,23 @@ final class OptionsMenu extends Dialog {
     private void graphics() {
         group(R.string.opt_group_picture);
         int saved = a.prefs.getInt("res_lines", 0);
-        int[] shown = MenuRules.resolutions(a.pictureLines(), saved);
-        String[] names = new String[shown.length];
+        String[] names = new String[MenuRules.LINES.length];
         int cur = 0;
-        for (int i = 0; i < shown.length; i++) {
-            int lines = MenuRules.LINES[shown[i]];
+        for (int i = 0; i < names.length; i++) {
+            int lines = MenuRules.LINES[i];
             names[i] = lines == 0 ? a.getString(R.string.res_auto) + (a.automaticLines() == 0 ? "" : " (" + a.automaticLines() + "p)") : lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
             if (lines == saved) cur = i;
         }
-        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[shown[i]]));
+        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
         if (a.aspectMatters())
             choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), 0, i -> {
                 a.prefs.edit().putInt("tv_aspect", i).apply();
                 a.applyAspect();
+            });
+        if (!MainActivity.isTv(a))
+            choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes), a.orientation(a.prefs.getInt("screen_orientation", -1)), a.orientation(-1), i -> {
+                a.prefs.edit().putInt("screen_orientation", i).apply();
+                a.applyOrientation();
             });
         group(R.string.opt_group_more);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, this::qualityPage);
@@ -854,6 +858,7 @@ final class OptionsMenu extends Dialog {
         pageTitle(R.string.opt_page_advanced);
         if (GpuDrivers.supported()) pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, this::driverPage);
         if (Native.vsyncMatters()) toggle(R.string.opt_vsync, R.string.opt_vsync_hint, "vsync", false);
+        toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, "record_thread", true);
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, "detailed_log", false);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);

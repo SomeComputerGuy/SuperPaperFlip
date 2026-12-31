@@ -96,6 +96,15 @@
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_advanced_hint">VSync, Protokoll, Shader-Cache</string>
     <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Protokoll, Shader-Cache</string>
+    <string name="opt_record_thread">Multithread-Rendering</string>
+    <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer. Gilt nach einem Neustart.</string>
+    <string name="opt_orientation">Bildschirmausrichtung</string>
+    <string name="opt_orientation_hint">Automatisch dreht das Bild um, wenn du das Gerät umdrehst.</string>
+    <string-array name="orientation_modes">
+        <item>Automatisch</item>
+        <item>Querformat</item>
+        <item>Querformat umgedreht</item>
+    </string-array>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung.</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>

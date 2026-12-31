@@ -96,6 +96,15 @@
     <string name="opt_page_advanced">Avanzate</string>
     <string name="opt_page_advanced_hint">VSync, registro, cache degli shader</string>
     <string name="opt_page_advanced_hint_driver">Driver GPU, VSync, registro, cache degli shader</string>
+    <string name="opt_record_thread">Rendering multithread</string>
+    <string name="opt_record_thread_hint">Divide il lavoro di disegno con un secondo core della CPU. Più veloce sulla maggior parte dei dispositivi, più lento su pochi. Vale dopo un riavvio.</string>
+    <string name="opt_orientation">Orientamento dello schermo</string>
+    <string name="opt_orientation_hint">Automatico capovolge l\'immagine quando capovolgi il dispositivo.</string>
+    <string-array name="orientation_modes">
+        <item>Automatico</item>
+        <item>Orizzontale</item>
+        <item>Orizzontale capovolto</item>
+    </string-array>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi.</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>

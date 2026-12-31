@@ -96,6 +96,15 @@
     <string name="opt_page_advanced">Дополнительно</string>
     <string name="opt_page_advanced_hint">VSync, журнал, кэш шейдеров</string>
     <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, журнал, кэш шейдеров</string>
+    <string name="opt_record_thread">Многопоточная отрисовка</string>
+    <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых. Применяется после перезапуска.</string>
+    <string name="opt_orientation">Ориентация экрана</string>
+    <string name="opt_orientation_hint">«Авто» переворачивает изображение, когда вы переворачиваете устройство.</string>
+    <string-array name="orientation_modes">
+        <item>Авто</item>
+        <item>Альбомная</item>
+        <item>Альбомная перевёрнутая</item>
+    </string-array>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода.</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>

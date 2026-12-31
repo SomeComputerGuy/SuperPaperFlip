@@ -48,6 +48,31 @@ static std::atomic<int> g_crashing{0};
 #endif
 #ifdef __ANDROID__
 static std::atomic<pid_t> g_crash_tid{0};
+
+// While this file is there, the next start takes the system's GPU driver instead of the player's (MainActivity.java). It goes when
+// the crash was in the game's code and the driver had no part in it.
+static char g_driver_probe[512], g_driver_folder[512], g_hook_folder[512];
+
+static bool in_driver(uintptr_t at) {
+    Dl_info info{};
+    if (!dladdr((const void*)at, &info) || !info.dli_fname) return false;
+    const auto has = [&](const char* part) { return *part && strstr(info.dli_fname, part); };
+    return has(g_driver_folder) || has(g_hook_folder) || has("libvulkan.so");
+}
+
+static void keep_driver(uintptr_t pc) {
+    if (!*g_driver_probe) return;
+    void* frames[64];
+    const int count = platform::backtrace_of(frames, 64);
+    uint32_t function, offset;
+    bool game = crash_info::guest_function(pc, &function, &offset), driver = !game && in_driver(pc);
+    for (int i = 0; i < count && !driver; i++) {
+        const bool of_game = crash_info::guest_function((uintptr_t)frames[i], &function, &offset);
+        game |= of_game;
+        driver = !of_game && in_driver((uintptr_t)frames[i]);
+    }
+    if (game && !driver) unlink(g_driver_probe);
+}
 #endif
 
 static void crash_write(const char* buf, int n) {
@@ -165,6 +190,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 #endif
     crash_report(sig, si->si_addr, pc);
 #ifdef __ANDROID__
+    keep_driver(pc);
     // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
     // the faulting instruction
     sigaction(sig, &g_prev_action[sig], nullptr);
@@ -229,6 +255,10 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
 void install_crash_handler() {
     clock_gettime(CLOCK_MONOTONIC, &g_boot_time);
     crash_info::capture_env();
+#ifdef __ANDROID__
+    const auto take = [](char (&to)[512], const char* name) { if (const char* v = getenv(name)) snprintf(to, sizeof to, "%s", v); };
+    take(g_driver_probe, "SUPERPAPERFLIP_GPU_DRIVER_PROBE"), take(g_driver_folder, "SUPERPAPERFLIP_GPU_DRIVER_DIR"), take(g_hook_folder, "SUPERPAPERFLIP_GPU_HOOK_DIR");
+#endif
     if (const char* v = getenv("SUPERPAPERFLIP_APP_VERSION")) {
         std::string s;
         for (const char* p = v; *p && s.size() < 16; p++)

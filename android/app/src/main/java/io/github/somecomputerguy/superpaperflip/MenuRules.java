@@ -16,19 +16,9 @@ final class MenuRules {
 
     static int pick(int v, int n, int fallback) { return v >= 0 && v < n ? v : fallback; }
 
-    static final int[] LINES = {0, 480, 720, 1080, 1440, 2160};  // the console's own are 480; 0: as many as the screen has
+    static final int ORIENT_AUTO = 0, ORIENT_LANDSCAPE = 1, ORIENT_UPSIDE_DOWN = 2;
 
-    /** The entries of LINES to offer: up to the second one that fills the picture, and the saved one. */
-    static int[] resolutions(int pictureLines, int saved) {
-        int[] out = new int[LINES.length];
-        int n = 0, above = 0;
-        for (int i = 0; i < LINES.length; i++) {
-            if (LINES[i] != 0 && above == 2 && LINES[i] != saved) continue;
-            out[n++] = i;
-            if (LINES[i] != 0 && above < 2 && LINES[i] >= pictureLines) above++;
-        }
-        return java.util.Arrays.copyOf(out, n);
-    }
+    static final int[] LINES = {0, 480, 720, 1080, 1440, 2160};  // the console's own are 480; 0: as many as the screen has
 
     static int firstFocus(boolean[] focusable, boolean[] destructive) { return focusFrom(focusable, destructive, 0); }
 

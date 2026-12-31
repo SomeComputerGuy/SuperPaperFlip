@@ -226,13 +226,6 @@ Options place() {
     return o;
 }
 
-int picture_lines() {
-    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_game.sdl));
-    if (!mode) return g_game.height;
-    const auto [low, high] = std::minmax(mode->w, mode->h);
-    return (int)(std::min((float)low, (float)high * 9 / 16) * mode->pixel_density);
-}
-
 bool other_shape() {
     const int w = g_game.width, h = g_game.height;
     return std::abs(w * 9 - h * 16) > h * 16 / 100;

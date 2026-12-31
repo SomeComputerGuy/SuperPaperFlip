@@ -129,12 +129,15 @@ struct EndQuery { VkQueryPool pool; uint32_t query; };
 
 }  // namespace
 
+static std::atomic<bool> g_wanted{true};
+void use(bool on) { g_wanted = on; }
+
 bool enabled() {
     static int on = -1;
     if (on >= 0) return on != 0;
     if (const char* e = getenv("SUPERPAPERFLIP_RECORD_THREAD")) return (on = strcmp(e, "0") != 0);
     if (!R.device) return false;
-    on = 1;
+    on = g_wanted;
     LOG("[vk] record thread %s (%s)", on ? "on" : "off", R.driverInfo.c_str());
     return on != 0;
 }

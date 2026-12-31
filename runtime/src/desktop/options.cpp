@@ -14,6 +14,7 @@
 #include "../states.h"
 #include "../system/mods.h"
 #include "../system/sound_mixer.h"
+#include "../vk/vk_record.h"
 #include "../vk/vk_window.h"
 #include "menu_audio.h"
 #include "profiles.h"
@@ -62,6 +63,7 @@ void apply(const std::string& name) {
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0)), menu_audio::set_boost(number(name, 0));
     else if (name == "volume") audio::set_volume(number(name, 100)), menu_audio::set_volume(number(name, 100));
     else if (name == "music_volume") console::set_music_volume(number(name, 100)), menu_audio::set_music_volume(number(name, 100));
+    else if (name == "record_thread") gfx::rec::use(on(true));
     else if (name == "mono") config::mono = on(false);
     else if (name == "effects_volume") console::set_effects_volume(number(name, 100));
     else if (name == "auto_state") states::set_auto(number(name, 0));

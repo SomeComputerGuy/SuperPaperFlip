@@ -12,6 +12,7 @@ struct Stream {
     std::vector<uint8_t> data;
 };
 
+void use(bool on);  // before the device is made
 bool enabled();
 VkCommandBuffer virtual_command_buffer();
 size_t next_command();

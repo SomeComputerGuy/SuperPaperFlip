@@ -96,6 +96,15 @@
     <string name="opt_page_advanced">Avanzado</string>
     <string name="opt_page_advanced_hint">VSync, registro, caché de shaders</string>
     <string name="opt_page_advanced_hint_driver">Controlador de GPU, VSync, registro, caché de shaders</string>
+    <string name="opt_record_thread">Renderizado multihilo</string>
+    <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos. Se aplica tras reiniciar.</string>
+    <string name="opt_orientation">Orientación de pantalla</string>
+    <string name="opt_orientation_hint">Automática gira la imagen cuando das la vuelta al dispositivo.</string>
+    <string-array name="orientation_modes">
+        <item>Automática</item>
+        <item>Horizontal</item>
+        <item>Horizontal invertida</item>
+    </string-array>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles.</string>
     <string name="opt_edge_smoothing">Suavizado de bordes</string>

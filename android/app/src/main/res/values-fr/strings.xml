@@ -96,6 +96,15 @@
     <string name="opt_page_advanced">Avancé</string>
     <string name="opt_page_advanced_hint">VSync, journal, cache des shaders</string>
     <string name="opt_page_advanced_hint_driver">Pilote GPU, VSync, journal, cache des shaders</string>
+    <string name="opt_record_thread">Rendu multithread</string>
+    <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns. S\'applique après un redémarrage.</string>
+    <string name="opt_orientation">Orientation de l\'écran</string>
+    <string name="opt_orientation_hint">Automatique retourne l\'image quand vous retournez l\'appareil.</string>
+    <string-array name="orientation_modes">
+        <item>Automatique</item>
+        <item>Paysage</item>
+        <item>Paysage inversé</item>
+    </string-array>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes.</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>

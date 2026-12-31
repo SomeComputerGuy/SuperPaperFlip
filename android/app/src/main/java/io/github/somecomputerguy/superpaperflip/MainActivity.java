@@ -107,6 +107,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
+        applyOrientation();
         pads = new Pads(prefs, this::openOptions, this::shortcut, this::handsChanged);
         getWindow().setDecorFitsSystemWindows(false);
         load();
@@ -169,6 +170,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         Native.setOption("mono", prefs.getBoolean("mono", false) ? 1 : 0);  // for the start of the game
+        Native.setOption("record_thread", prefs.getBoolean("record_thread", true) ? 1 : 0);
         applySound();
     }
 
@@ -1256,6 +1258,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (tv) return false;
         if (faceDown == null) faceDown = new FaceDown(this, this::lies);
         return faceDown.possible() && !otherScreen();
+    }
+
+    /** `saved` or, when there is none, what is usual: a handheld with a second screen stays as it is held. */
+    int orientation(int saved) { return MenuRules.pick(saved, 3, otherScreen() ? MenuRules.ORIENT_LANDSCAPE : MenuRules.ORIENT_AUTO); }
+
+    void applyOrientation() {
+        if (tv) return;
+        int o = orientation(prefs.getInt("screen_orientation", -1));
+        setRequestedOrientation(o == MenuRules.ORIENT_LANDSCAPE ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : o == MenuRules.ORIENT_UPSIDE_DOWN ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     private boolean otherScreen() { return getSystemService(DisplayManager.class).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0; }

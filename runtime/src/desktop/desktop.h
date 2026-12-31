@@ -25,7 +25,6 @@ bool shown();
 bool fullscreen();
 void set_fullscreen(bool on);
 Options place();
-int picture_lines();   // of a 16:9 picture on this display
 bool other_shape();    // than 16:9 has the window
 // For the menu over the game: the pointer stays while it has the window.
 SDL_Window* lend();

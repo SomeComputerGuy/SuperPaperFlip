@@ -96,6 +96,15 @@
     <string name="opt_page_advanced">Geavanceerd</string>
     <string name="opt_page_advanced_hint">VSync, logboek, shadercache</string>
     <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, logboek, shadercache</string>
+    <string name="opt_record_thread">Multithreaded renderen</string>
+    <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar. Geldt na opnieuw starten.</string>
+    <string name="opt_orientation">Schermstand</string>
+    <string name="opt_orientation_hint">Automatisch draait het beeld om als je het apparaat omdraait.</string>
+    <string-array name="orientation_modes">
+        <item>Automatisch</item>
+        <item>Liggend</item>
+        <item>Liggend omgekeerd</item>
+    </string-array>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag.</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>
