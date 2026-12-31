@@ -83,6 +83,8 @@
     <string name="opt_group_picture">Beeld</string>
     <string name="opt_resolution">Renderresolutie</string>
     <string name="opt_resolution_hint">Automatisch past bij het scherm. Hoger is scherper en zwaarder.</string>
+    <string name="opt_frame_rate">Framerate</string>
+    <string name="opt_frame_rate_hint">120 is vloeiender en zwaarder.</string>
     <string name="res_auto">Automatisch</string>
     <string name="res_original">Origineel %1$s</string>
     <string name="opt_aspect">Beeldverhouding</string>

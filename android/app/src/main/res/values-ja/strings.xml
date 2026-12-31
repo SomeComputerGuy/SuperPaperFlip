@@ -83,6 +83,8 @@
     <string name="opt_group_picture">映像</string>
     <string name="opt_resolution">描画解像度</string>
     <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
+    <string name="opt_frame_rate">フレームレート</string>
+    <string name="opt_frame_rate_hint">120は滑らかですが負荷も上がります。</string>
     <string name="res_auto">自動</string>
     <string name="res_original">オリジナル（%1$s）</string>
     <string name="opt_aspect">画面比率</string>

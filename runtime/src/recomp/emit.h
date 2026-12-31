@@ -3,6 +3,7 @@
 // ops.c functions (linked in from bitcode) with constant instruction words.
 #pragma once
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -19,8 +20,8 @@ namespace recomp {
 
 struct Hooks {
     std::set<uint32_t> functions;  // routed through hook_X; the game's code becomes f_X_orig
-    std::set<uint32_t> sites;      // site_X(c) runs before the instruction at X
-    // hooks.txt syntax: one hex address per line ("@ADDR": instruction site), "#" comments
+    std::map<uint32_t, uint32_t> sites;  // site_X(c) runs before the instruction at X; it may go on at another one (0: not)
+    // hooks.txt syntax: one hex address per line ("@ADDR": instruction site, "@ADDR TO": it may jump), "#" comments
     bool parse(const std::string& text, std::string& err);
 };
 

@@ -30,6 +30,10 @@ final class MenuRules {
         return java.util.Arrays.copyOf(out, n);
     }
 
+    static final int[] RATES = {60, 120};  // pictures a second that the game can make
+
+    static boolean offers(int fps, float displayHz) { return fps <= displayHz * 1.1f; }
+
     static int firstFocus(boolean[] focusable, boolean[] destructive) { return focusFrom(focusable, destructive, 0); }
 
     static int focusFrom(boolean[] focusable, boolean[] destructive, int from) {

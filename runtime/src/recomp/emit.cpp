@@ -41,7 +41,8 @@ bool Hooks::parse(const std::string& text, std::string& err) {
             err = "not a hook address: " + line;
             return false;
         }
-        (site ? sites : functions).insert(a);
+        if (!site) functions.insert(a);
+        else sites[a] = line.size() > 9 ? (uint32_t)strtoul(line.c_str() + 9, nullptr, 16) : 0;
     }
     return true;
 }
@@ -176,7 +177,7 @@ private:
             } else if (B.GetInsertBlock()->hasTerminator()) {
                 B.SetInsertPoint(llvm::BasicBlock::Create(C, "", F));  // unreachable code after a jump
             }
-            if (H.sites.count(a)) B.CreateCall(external("site_" + sym(a)), {c});
+            if (const auto s = H.sites.find(a); s != H.sites.end()) site(a, s->second);
             instruction(a, P.word(a));
             if (!fastTo) S.instructions++;  // (a function split in two: counted once)
         }
@@ -251,6 +252,15 @@ private:
     void store32(size_t off, llvm::Value* v) { B.CreateStore(v, field(off)); }
     void store32(size_t off, uint32_t v) { store32(off, B.getInt32(v)); }
 
+    void site(uint32_t a, uint32_t to) {
+        if (to) store32(offsetof(Cpu, pc), a);
+        B.CreateCall(external("site_" + sym(a)), {c});
+        if (!to) return;
+        auto* next = llvm::BasicBlock::Create(C, "", F);
+        B.CreateCondBr(B.CreateICmpEQ(load32(offsetof(Cpu, pc)), B.getInt32(0)), blocks.at(to), next);
+        B.SetInsertPoint(next);
+    }
+
     // ---- calls
     void call_op(const char* name, uint32_t w, uint32_t addr) {
         llvm::Function* f = M.getFunction(std::string("ppcop_") + name);
@@ -301,6 +311,7 @@ private:
         blocks.clear();
         loopHeads.clear();
         for (uint32_t a = cur; a < end; a += 4) {
+            if (const auto s = H.sites.find(a); s != H.sites.end() && s->second) label(s->second);
             uint32_t w = P.word(a), op = w >> 26;
             uint32_t t = 0xFFFFFFFFu;
             if (op == 18 && !(w & 1) && !P.importCalls.count(a)) t = (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);

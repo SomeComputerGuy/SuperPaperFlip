@@ -30,7 +30,8 @@ bool g_interpret_all = false;
 
 namespace {
 
-std::unordered_map<uint32_t, PpcFunc> g_natives, g_sites;
+std::unordered_map<uint32_t, PpcFunc> g_natives;
+std::unordered_map<uint32_t, Site> g_sites;
 std::vector<bool> g_has_site;  // for each instruction, or empty
 
 struct Instruction {
@@ -95,7 +96,7 @@ void set_natives(const std::vector<Native>& natives) {
 void set_sites(const std::vector<Site>& sites) {
     g_sites.clear();
     g_has_site.assign(sites.empty() ? 0 : guestmap::kTextSize / 4, false);
-    for (const Site& s : sites) g_sites[s.address] = s.run, g_has_site[(s.address - guestmap::kTextBase) / 4] = true;
+    for (const Site& s : sites) g_sites[s.address] = s, g_has_site[(s.address - guestmap::kTextBase) / 4] = true;
 }
 
 void interpret(Cpu* c, uint32_t pc) {
@@ -113,7 +114,15 @@ void interpret(Cpu* c, uint32_t pc) {
             start = pc;
             if (ppcop_enter(c, 0, pc)) return;
         }
-        if (!again && !g_has_site.empty() && g_has_site[(pc - guestmap::kTextBase) / 4]) g_sites[pc](c);
+        if (!again && !g_has_site.empty() && g_has_site[(pc - guestmap::kTextBase) / 4]) {
+            const Site& s = g_sites[pc];
+            c->pc = pc;
+            s.run(c);
+            if (s.to && !c->pc) {
+                pc = s.to;
+                continue;
+            }
+        }
         const uint32_t w = ld32(pc);
         const Instruction& i = table[index_of(w)];
         if (i.kind == Kind::Op || i.kind == Kind::Unhandled) {

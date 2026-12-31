@@ -1560,10 +1560,11 @@ static bool no_60hz_request() {
 static bool gen_on() { return fg::loaded(); }
 static int gen_multiplier() { return fg::config().multiplier; }
 static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_window::kAsksTimes || native_window::mailbox_never_tears() || g_present_wait || g_display_timing); }
+static std::atomic<int64_t> g_game_step{16'683'333};  // from one of the pictures of the game to the next
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
-    const int shown = 60;
+    const int shown = g_game_step < 12'000'000 ? 120 : 60;
     float rate;
     int8_t compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     if (gen_on()) {
@@ -2134,7 +2135,6 @@ struct Composite {
 Composite g_comp;
 
 using Clock = std::chrono::steady_clock;
-int64_t g_game_step = 16'683'333;
 constexpr int64_t kFgBlit = 1'000'000;
 struct FgJob {
     std::vector<const Image*> images;

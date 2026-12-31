@@ -304,7 +304,7 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
             for (uint32_t a = f; a < end; a += 4) {
                 uint32_t w = prog.word(a), op = w >> 26;
                 put(w);
-                if (hooks.sites.count(a)) put(0x73697465);  // "site"
+                if (const auto s = hooks.sites.find(a); s != hooks.sites.end()) put(0x73697465), put(s->second);  // "site"
                 if (auto h = prog.hardware.find(a); h != prog.hardware.end()) put(1 + h->second.pipe());
                 // targets outside the function: a call / tail call when they are entries, else a dispatch
                 uint32_t t = 0xFFFFFFFFu;

@@ -17,10 +17,12 @@ struct Native {
     PpcFunc run;
     PpcFunc* own = nullptr;  // if set: gets the translation of the game's function
 };
-// An instruction of the program that one of our functions runs before. It may read and change the registers, but not jump.
+// An instruction of the program that one of our functions runs before. It may read and change the registers. With `to`, a
+// later instruction of the same function, it finds its address in Cpu::pc; if it puts 0 there, the program goes on at that one.
 struct Site {
     uint32_t address;
     PpcFunc run;
+    uint32_t to = 0;
 };
 
 struct Source {

@@ -157,6 +157,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void applySettings() {
         Native.setOption("lines", prefs.getInt("res_lines", 0));
         applyAspect();
+        applyFrameRate();
         if (prefs.contains("vsync")) Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         Native.setOption("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
         for (String name : new String[] {"skip_fade", "intro_skip", "instant_text", "one_is_no", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep",
@@ -1419,6 +1420,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // without its row in the options the choice changes nothing: it may have been made on the other side of a foldable
     void applyAspect() { Native.setOption("tv_aspect", aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
+
+    /** the most pictures a second that the screen shows with as many points as now */
+    float displayHz() {
+        Display d = getDisplay();
+        Display.Mode now = d.getMode();
+        float hz = now.getRefreshRate();
+        for (Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()) hz = Math.max(hz, m.getRefreshRate());
+        return hz;
+    }
+
+    // as for the aspect: another screen may not show what was chosen
+    void applyFrameRate() { Native.setOption("frame_rate", MenuRules.offers(120, displayHz()) ? prefs.getInt("frame_rate", 60) : 60); }
 
     // ---- the game
 

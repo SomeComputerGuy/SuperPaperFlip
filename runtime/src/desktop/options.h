@@ -11,5 +11,6 @@ void set(const std::string& name, const std::string& value);
 void set(const std::string& name, int value);
 void clear();  // all but the place of the player's copy
 void apply_all();
+void apply(const std::string& name);
 
 }  // namespace desktop::options

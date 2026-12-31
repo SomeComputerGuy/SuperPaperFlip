@@ -83,6 +83,8 @@
     <string name="opt_group_picture">Imagen</string>
     <string name="opt_resolution">Resolución de renderizado</string>
     <string name="opt_resolution_hint">Automático se ajusta a la pantalla. Más alto es más nítido y más exigente.</string>
+    <string name="opt_frame_rate">Tasa de fotogramas</string>
+    <string name="opt_frame_rate_hint">120 es más fluido y más exigente.</string>
     <string name="res_auto">Automático</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Relación de aspecto</string>

@@ -253,6 +253,8 @@ float refresh_rate() {
     return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
 }
 
+bool shows(int fps) { return fps <= refresh_rate() * 1.1f; }
+
 void look_for_cover() {
 #ifdef __APPLE__
     const bool covered = SDL_GetWindowFlags(g_game.sdl) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED);
@@ -284,7 +286,10 @@ bool event(const SDL_Event& e) {
 }
 
 void tick() {
-    if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) LOG("[window] the display shows %.2f pictures a second", hz);
+    if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) {
+        LOG("[window] the display shows %.2f pictures a second", hz);
+        options::apply("frame_rate");
+    }
     if (g_shown && !g_lent && SDL_GetTicks() - g_pointer_moved >= kPointerRests) SDL_HideCursor();
 }
 

@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "../guest_map.h"
+#include "rate.h"
 
 namespace mods {
 
@@ -206,6 +207,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
 }
 
 bool set_option(const std::string& name, int value) {
+    if (name == "frame_rate") return rate::want(value), true;
     for (const auto& o : kOptions)
         if (name == o.name) return o.value->store(value, std::memory_order_relaxed), true;
     return false;

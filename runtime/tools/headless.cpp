@@ -38,6 +38,7 @@
 #include "runtime.h"
 #include "system/devices.h"
 #include "system/mods.h"
+#include "system/rate.h"
 #include "system/state.h"
 #include "system/state_file.h"
 #include "system/system.h"
@@ -169,7 +170,7 @@ struct {
     std::mutex mutex;
     std::map<uint32_t, std::string> wanted;
     std::atomic<uint32_t> drawn{0};
-    live::Options options{.fields = 0, .width = 608, .height = 480};
+    live::Options options{.paced = false, .width = 608, .height = 480};
     int delay = 0;
 } g_live;
 
@@ -524,7 +525,7 @@ int run(int argc, char** argv) {
         else if (option == "--size") g_live.options.width = whole<int>(next()), g_live.options.height = whole<int>(next());
         else if (option == "--slots") g_slots.folder = next(), g_slots.save = whole<uint32_t>(next()), g_slots.load = whole<uint32_t>(next());
         else if (option == "--pause-saves") g_pause_saves = true;
-        else if (option == "--paced") g_live.options.fields = -1;
+        else if (option == "--paced") g_live.options.paced = true;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;
         else if (option == "--delay") g_live.delay = whole<int>(next());
 #endif
@@ -564,7 +565,7 @@ int run(int argc, char** argv) {
     if (!state_at.empty() && !names.contains(state_at)) fatal("the map has no %s", state_at.c_str());
     std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
     if (!state_at.empty()) g_state.function = names.at(state_at);
-    if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
+    if (changed && (!mods::find_sites(program, names, source.sites, error) || !rate::find_sites(program, source.sites, error))) fatal("%s", error.c_str());
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {
@@ -592,7 +593,6 @@ int run(int argc, char** argv) {
         g_watched.push_back(w);
     }
 #ifdef HEADLESS_DRAWS
-    if (g_live.options.fields) g_live.options.fields = start.pictures * 1000 / 1001.0;
     if (g_live.delay > 0) g_live.options.delay = wait_at_random;
     g_live.options.commands = commands, g_live.options.drawn = keep_picture;
     g_live.options.loaded = [] {

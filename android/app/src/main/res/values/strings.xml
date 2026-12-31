@@ -86,6 +86,8 @@
     <string name="opt_group_picture">Picture</string>
     <string name="opt_resolution">Rendering resolution</string>
     <string name="opt_resolution_hint">Automatic fits the screen. Higher is sharper and more demanding.</string>
+    <string name="opt_frame_rate">Frame rate</string>
+    <string name="opt_frame_rate_hint">120 is smoother and more demanding.</string>
     <string name="res_auto">Automatic</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Aspect ratio</string>

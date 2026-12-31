@@ -203,6 +203,8 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(14, 3, 0, 1);
     c.label("site_float");
     c.d(52, 1, 9, 256);
+    c.label("site_jump");  // left out by our function
+    c.d(14, 3, 3, 100);
     c.label("site_end");
     c.put(0x4E800020);
 
@@ -377,6 +379,7 @@ void native(Cpu* c) { c->r[3] = 42; }
 void take_branch(Cpu* c) { c->cr[2] = 1; }
 void triple(Cpu* c) { c->f[1].ps0 *= 3; }
 void add_one(Cpu* c) { c->r[3]++; }
+void jump(Cpu* c) { if (c->pc == g_labels.at("site_jump")) c->pc = 0; }
 
 recomp::Source g_source{"test", "test program 1", test_program, {}, {}};
 
@@ -386,7 +389,8 @@ void add_native() {
     std::string error;
     if (!test_program(p, error)) return;
     g_source.natives = {{g_labels.at("replaced"), native}};
-    g_source.sites = {{g_labels.at("site_branch"), take_branch}, {g_labels.at("site_float"), triple}, {g_labels.at("site_end"), add_one}};
+    g_source.sites = {{g_labels.at("site_branch"), take_branch}, {g_labels.at("site_float"), triple}, {g_labels.at("site_jump"), jump, g_labels.at("site_end")},
+                      {g_labels.at("site_end"), add_one}};
 }
 
 uint32_t read32(uint32_t at) {

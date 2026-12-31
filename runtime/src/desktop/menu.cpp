@@ -37,7 +37,7 @@ using Button = ui::Button;
 
 constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500, kSavingLeast = 700, kSavingMost = 30000;
-constexpr int kMinutes[] = {0, 2, 5, 10}, kTimes[] = {1, 2, 5, 10}, kSpeeds[] = {100, 150, 200}, kTextSizes[] = {85, 100, 115, 130};
+constexpr int kMinutes[] = {0, 2, 5, 10}, kTimes[] = {1, 2, 5, 10}, kSpeeds[] = {100, 150, 200}, kRates[] = {60, 120}, kTextSizes[] = {85, 100, 115, 130};
 constexpr int kBoosts = 15, kUsualTextSize = 1;
 constexpr struct {
     const char *code, *name;
@@ -213,6 +213,7 @@ std::vector<Row> graphics() {
         resolution.values.push_back(n == 0 ? text("res_auto") : n == 480 ? text("res_original", {name}) : name);
     }
     std::vector<Row> rows = {heading("opt_group_picture"), resolution};
+    if (windows::shows(120)) rows.push_back(choice("opt_frame_rate", "opt_frame_rate_hint", "frame_rate", kRates, {"60 fps", "120 fps"}, 60));
     if (g_shape.second) {
         const std::vector<std::string> modes = ui::text_list("aspect_modes");
         rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = std::clamp(options::number("tv_aspect", 0), 0, (int)modes.size() - 1),

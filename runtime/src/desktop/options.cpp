@@ -14,6 +14,7 @@
 #include "../states.h"
 #include "../system/mods.h"
 #include "../vk/vk_window.h"
+#include "desktop.h"
 #include "menu_audio.h"
 #include "profiles.h"
 
@@ -43,6 +44,8 @@ std::optional<int> whole(const std::string& s) {
     return r.ec == std::errc() && r.ptr == end ? std::optional(n) : std::nullopt;
 }
 
+}  // namespace
+
 void apply(const std::string& name) {
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
     if (name == "vsync") gfx::set_vsync(on(false));
@@ -53,10 +56,9 @@ void apply(const std::string& name) {
     else if (name == "res_lines") live::set_lines(number(name, 0) > 0 ? std::clamp(number(name, 0), 240, 2160) : 0);
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
+    else if (name == "frame_rate") mods::set_option(name, windows::shows(120) ? number(name, 60) : 60);
     else if (const auto n = whole(word(name, ""))) mods::set_option(name, *n);
 }
-
-}  // namespace
 
 void load(const std::string& file) {
     g_file = file;

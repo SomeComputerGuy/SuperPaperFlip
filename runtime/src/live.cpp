@@ -32,8 +32,8 @@ namespace {
 using Clock = std::chrono::steady_clock;
 constexpr float kWidth = 608, kHeight = 480;         // of the game's picture
 constexpr double kShape = gfx::kPictureShape;
-constexpr uint32_t kLongestSave = 900;               // fields that a pause waits for one
-constexpr uint32_t kSaveSteps = 10;                  // fields between the steps of a save
+constexpr uint32_t kLongestSave = 900;               // sixtieths that a pause waits for one
+constexpr uint32_t kSaveSteps = 10;                  // sixtieths between the steps of a save
 constexpr auto kLongestStop = std::chrono::seconds(3);
 
 Options g_options;
@@ -124,10 +124,13 @@ bool file_open() {
     return false;
 }
 
+uint32_t steps_in_a_sixtieth() { return console::machine.video.field_ticks < console::kTicksPerSecond / 90 ? 2 : 1; }
+
 void rest() {
     static uint32_t quiet = kSaveSteps;
-    quiet = file_open() ? 0 : quiet + 1;
-    g_saving = g_drawn && quiet <= kSaveSteps;
+    const uint32_t fields = kSaveSteps * steps_in_a_sixtieth(), longest = kLongestSave * steps_in_a_sixtieth();
+    quiet = file_open() ? 0 : std::min(quiet, 1000u) + 1;
+    g_saving = g_drawn && quiet <= fields;
     std::unique_lock<std::mutex> lock(g_mutex);
     const bool paused = g_paused;
     lock.unlock();
@@ -136,11 +139,11 @@ void rest() {
     // a state is taken or loaded at the next function of the game, which then comes back here
     // a pause lets the game finish the save that it is writing
     static uint32_t late = 0;
-    late = paused && quiet <= kSaveSteps ? late + 1 : 0;
-    const bool writes = late && late < kLongestSave;
+    late = paused && quiet <= fields ? late + 1 : 0;
+    const bool writes = late && late < longest;
     const auto goes_on = [writes] { return writes || states::wanted() || g_stopping || (!g_paused && !states::holds()); };
     g_changed.wait(lock, goes_on);
-    if (quiet <= kSaveSteps) return;
+    if (quiet <= fields) return;
     if (states::wanted() && !g_stopping) return console::at_next_function(states::carry_out);
     if (g_stopping) {
         g_stopped = true;
@@ -153,8 +156,10 @@ void rest() {
 // takes too long delays the game, and it does not hurry afterwards.
 void pace() {
     static Clock::time_point due{};
-    if (!g_options.fields || !g_drawn) return;  // the start shows nothing
-    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / g_options.fields));
+    if (!g_options.paced || !g_drawn) return;  // the start shows nothing
+    static uint32_t ticks = 0;
+    if (const uint32_t now = console::machine.video.field_ticks; now != ticks) ticks = now, gfx::set_game_step((int64_t)(ticks * 1e9 / console::kTicksPerSecond));
+    const std::chrono::nanoseconds field((int64_t)(ticks * 1e9 / console::kTicksPerSecond));
     const auto now = Clock::now();
     due += field;
     if (now >= due + field) due = now;
@@ -241,7 +246,6 @@ void connect(const Options& options) {
     console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
     console::g_player = [](uint64_t time) { return g_controls.read(time); };
-    if (options.fields) gfx::set_game_step((int64_t)(1e9 / options.fields));
 }
 
 void run_graphics() {
