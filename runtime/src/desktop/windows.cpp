@@ -55,6 +55,7 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
 
 bool mailbox_never_tears() { return false; }
 bool covered(ANativeWindow* window) { return window->covered; }
+bool display_enlarges(ANativeWindow*) { return false; }
 int64_t slept() { return (int64_t)(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - clock_gettime_nsec_np(CLOCK_UPTIME_RAW)); }
 #else
 const char* vulkan_library() {
@@ -74,6 +75,7 @@ std::vector<const char*> instance_extensions() {
 
 bool mailbox_never_tears() { return !strcmp(SDL_GetCurrentVideoDriver(), "wayland"); }
 bool covered(ANativeWindow*) { return false; }
+bool display_enlarges(ANativeWindow* window) { return SDL_GetPointerProperty(SDL_GetWindowProperties(window->sdl), SDL_PROP_WINDOW_WAYLAND_VIEWPORT_POINTER, nullptr); }  // SDL sets it to the size of the window
 int64_t slept() { return 0; }
 
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {

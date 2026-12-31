@@ -1374,6 +1374,8 @@ struct Swapchain {
     VkSwapchainKHR sc = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_UNDEFINED;
     VkExtent2D extent{};
+    VkExtent2D window_size{};  // larger than extent if the display enlarges what is drawn
+    bool page = false;         // one of the app is drawn, not the game
     int turn = 0;
     bool turnOnly = false;
     std::vector<VkImage> images;
@@ -1603,9 +1605,15 @@ void look_for_turn(Swapchain& sc) {
     if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(R.pd, sc.surface, &caps) == VK_SUCCESS && quarter_turns(caps) != sc.turn) sc.stale = sc.turnOnly = true;
 }
 
+VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window);
+
 // presents there); else the second display
 bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (!sc.window) return false;
+    if (main && sc.sc && !sc.stale) {
+        const VkExtent2D size = drawn_size(sc, sc.window_size);
+        sc.stale = size.width != sc.extent.width || size.height != sc.extent.height;
+    }
     if (sc.sc && !sc.stale) return true;
     const bool turnOnly = std::exchange(sc.turnOnly, false);
     VkSwapchainKHR oldSc = VK_NULL_HANDLE;
@@ -1652,6 +1660,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     // the window's size in its current orientation; the compositor applies any rotation not drawn here
     VkExtent2D ext = native_window::extent(sc.window, caps);
     if (!ext.width || !ext.height) { retireOld(); return false; }
+    sc.window_size = ext;
+    if (main) ext = drawn_size(sc, ext);
     vkGetPhysicalDeviceSurfacePresentModesKHR(R.pd, sc.surface, &n, nullptr);
     std::vector<VkPresentModeKHR> modes(n);
     vkGetPhysicalDeviceSurfacePresentModesKHR(R.pd, sc.surface, &n, modes.data());
@@ -1797,6 +1807,24 @@ void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 
     out[0] = x / W; out[1] = y / H; out[2] = w / W; out[3] = h / H;
 }
 
+// The Raspberry Pi 4 would need longer to enlarge the game's picture than to draw it, and its display does it for nothing.
+// So the window's picture is as large as the game's there, with the same bars beside it.
+VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window) {
+    const VkExtent2D game = R.tv.part.extent;
+    if (R.props.vendorID != 0x14E4 || !native_window::display_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
+    float at[4];
+    fit({}, kPictureShape, at, window, g_tv_aspect);
+    const auto with_bars = [](uint32_t size, float share) { return uint32_t(int(size) + 2 * int(std::lround(size * (1 / share - 1) / 2))); };
+    const VkExtent2D size{with_bars(game.width, at[2]), with_bars(game.height, at[3])};
+    return size.width <= window.width && size.height <= window.height ? size : window;
+}
+// of the game's picture, in the pixels of the window's
+float picture_shape(const Swapchain& sc) {
+    return kPictureShape * sc.extent.width / sc.window_size.width * sc.window_size.height / sc.extent.height;
+}
+
+float own_shape(const Screen& scr) { return (float)scr.part.extent.width / scr.part.extent.height; }
+
 struct TrimRect { int x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
 TrimRect trim_pixels(float x, float y, float w, float h, const TrimRect& scissor) {
     constexpr float e = 5e-3f;
@@ -1836,9 +1864,9 @@ bool trim_covers(const std::vector<TrimRect>& opaque, const TrimRect& region) {
         }
     return true;
 }
-TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode, bool outer) {
+TrimRect quad_pixels(float shape, const ScreenRect& r, VkExtent2D ext, int mode, bool outer) {
     float pc[4];
-    fit(r, (float)scr.part.extent.width / scr.part.extent.height, pc, ext, mode);
+    fit(r, shape, pc, ext, mode);
     TrimRect scissor{0, 0, (int)ext.width, (int)ext.height};
     if (mode == 2 && r.w > 0 && r.h > 0) {
         int32_t x0 = std::max(0, (int32_t)r.x), y0 = std::max(0, (int32_t)r.y);
@@ -1852,10 +1880,10 @@ TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode,
 
 constexpr float kUpscaleSharpness = 0.5f;
 
-void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, int turn = 0) {
+void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen& scr, float shape, const ScreenRect& r, VkExtent2D ext, int mode = 0, int turn = 0) {
     if (!scr.img.image) return;
     float pc[16] = {};
-    fit(r, (float)scr.part.extent.width / scr.part.extent.height, pc, ext, mode);
+    fit(r, shape, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
         if (r.w > 0 && r.h > 0) {
@@ -1938,8 +1966,8 @@ bool take_window_picture(WindowPicture& to, uint64_t waitNs) {
     }
     // SUBOPTIMAL is normal on Android when the compositor rotates the image (identity pre-transform):
     // recreate only when the window size changed
-    if (r == VK_SUBOPTIMAL_KHR && ((uint32_t)ANativeWindow_getWidth(g_sc.window) != g_sc.extent.width ||
-                                   (uint32_t)ANativeWindow_getHeight(g_sc.window) != g_sc.extent.height))
+    if (r == VK_SUBOPTIMAL_KHR && ((uint32_t)ANativeWindow_getWidth(g_sc.window) != g_sc.window_size.width ||
+                                   (uint32_t)ANativeWindow_getHeight(g_sc.window) != g_sc.window_size.height))
         g_sc.stale = true;
     to = {idx, g_sc.life, 0, acquire};
     return true;
@@ -1948,6 +1976,7 @@ bool take_window_picture(WindowPicture& to, uint64_t waitNs) {
 // record the window image and submit the frame; false if there is no window to present to
 bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* page = nullptr) {
     if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
+    g_sc.page = page;
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
     if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0))) return false;
@@ -1962,9 +1991,9 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     clear.color = {{0, 0, 0, 1}};
     const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
     const bool secondDrawn = g_drc_visible && R.drc.img.image;
-    const TrimRect secondPx = secondDrawn ? quad_pixels(R.drc, g_drc_rect, g_sc.extent, 0, false) : TrimRect{};
-    const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image && !(secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true)));
-    const TrimRect tvPx = tvDrawn ? quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{};
+    const TrimRect secondPx = secondDrawn ? quad_pixels(own_shape(R.drc), g_drc_rect, g_sc.extent, 0, false) : TrimRect{};
+    const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image && !(secondDrawn && trim_covers({secondPx}, quad_pixels(picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode, true)));
+    const TrimRect tvPx = tvDrawn ? quad_pixels(picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{};
     std::vector<TrimRect> drawnPx;
     if (tvDrawn) drawnPx.push_back(tvPx);
     if (secondDrawn) drawnPx.push_back(secondPx);
@@ -1983,8 +2012,8 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
     else if (const PresentPipelines& pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
-        if (tvDrawn) draw_screen(cmd, pipe, R.tv, g_tv_rect, g_sc.extent, tvMode);
-        if (secondDrawn) draw_screen(cmd, pipe, R.drc, g_drc_rect, g_sc.extent);
+        if (tvDrawn) draw_screen(cmd, pipe, R.tv, picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode);
+        if (secondDrawn) draw_screen(cmd, pipe, R.drc, own_shape(R.drc), g_drc_rect, g_sc.extent);
     }
     vkCmdEndRenderPass(cmd);
     on_complete([free = to.free] { g_acquire_free.push_back(free); });
@@ -2079,7 +2108,7 @@ void present_drc_window() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     if (sc.pipeline && !(page && page->covers())) {
-        draw_screen(cmd, sc.pipeline, R.drc, ScreenRect{}, sc.extent, 0, sc.turn);
+        draw_screen(cmd, sc.pipeline, R.drc, own_shape(R.drc), ScreenRect{}, sc.extent, 0, sc.turn);
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
@@ -2262,8 +2291,8 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
         if (r != VK_TIMEOUT && r != VK_NOT_READY) swapchain_failed(g_sc, r);
         return r == VK_TIMEOUT || r == VK_NOT_READY ? FgShow::BUSY : FgShow::FAILED;
     }
-    if (r == VK_SUBOPTIMAL_KHR && ((uint32_t)ANativeWindow_getWidth(g_sc.window) != g_sc.extent.width ||
-                                   (uint32_t)ANativeWindow_getHeight(g_sc.window) != g_sc.extent.height))
+    if (r == VK_SUBOPTIMAL_KHR && ((uint32_t)ANativeWindow_getWidth(g_sc.window) != g_sc.window_size.width ||
+                                   (uint32_t)ANativeWindow_getHeight(g_sc.window) != g_sc.window_size.height))
         g_sc.stale = true;
     g_fg_next = (g_fg_next + 1) % ring;
     vkResetFences(R.device, 1, &ps.fence);
@@ -2742,10 +2771,10 @@ bool present_frame_fg() {
     }
     const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
     const bool secondDrawn = drcVisible && R.drc.img.image;
-    const TrimRect secondPx = secondDrawn ? quad_pixels(R.drc, drcRect, {w, h}, 0, false) : TrimRect{};
-    const bool tvDrawn = tvRect.w >= 0 && R.tv.img.image && !(secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, tvRect, {w, h}, tvMode, true)));
+    const TrimRect secondPx = secondDrawn ? quad_pixels(own_shape(R.drc), drcRect, {w, h}, 0, false) : TrimRect{};
+    const bool tvDrawn = tvRect.w >= 0 && R.tv.img.image && !(secondDrawn && trim_covers({secondPx}, quad_pixels(kPictureShape, tvRect, {w, h}, tvMode, true)));
     std::vector<TrimRect> drawnPx;
-    if (tvDrawn) drawnPx.push_back(quad_pixels(R.tv, tvRect, {w, h}, tvMode, false));
+    if (tvDrawn) drawnPx.push_back(quad_pixels(kPictureShape, tvRect, {w, h}, tvMode, false));
     if (secondDrawn) drawnPx.push_back(secondPx);
     const bool covered = g_comp.pipeline && trim_covers(drawnPx, {0, 0, (int)w, (int)h});
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
@@ -2769,8 +2798,8 @@ bool present_frame_fg() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (g_comp.pipeline) {
-        if (tvDrawn) draw_screen(cmd, g_comp.pipeline, R.tv, tvRect, {w, h}, tvMode);
-        if (secondDrawn) draw_screen(cmd, g_comp.pipeline, R.drc, drcRect, {w, h});
+        if (tvDrawn) draw_screen(cmd, g_comp.pipeline, R.tv, kPictureShape, tvRect, {w, h}, tvMode);
+        if (secondDrawn) draw_screen(cmd, g_comp.pipeline, R.drc, own_shape(R.drc), drcRect, {w, h});
     }
     vkCmdEndRenderPass(cmd);
     job.timed = prof_timed();

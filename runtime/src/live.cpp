@@ -31,7 +31,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 constexpr float kWidth = 608, kHeight = 480;         // of the game's picture
-constexpr double kShape = 16.0 / 9;                  // as the television shows it
+constexpr double kShape = gfx::kPictureShape;
 constexpr uint32_t kLongestSave = 900;               // fields that a pause waits for one
 constexpr uint32_t kSaveSteps = 10;                  // fields between the steps of a save
 constexpr auto kLongestStop = std::chrono::seconds(3);
