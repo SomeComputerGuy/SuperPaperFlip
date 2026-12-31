@@ -93,9 +93,10 @@ void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
     const auto began = Clock::now();
     const bool written = finish();
     LOG("[states] slot %d: %s after %.0f ms", slot, written ? "written" : "could not be written", ms_since(began));
+    std::error_code e;
+    if (written) std::filesystem::remove(path_of(slot, ".png"), e);  // of the state before, should the app end now
     // the picture is written beside it and only takes the place of the one before when the state has
     while (gfx::pictures_pending()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    std::error_code e;
     if (written) std::filesystem::rename(path_of(slot, kNewPicture), path_of(slot, ".png"), e);
     if (!written || e) std::filesystem::remove(path_of(slot, written ? ".png" : kNewPicture), e);
     {
