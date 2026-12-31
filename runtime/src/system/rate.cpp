@@ -2,10 +2,12 @@
 #include "rate.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <iterator>
 #include <string_view>
+#include <unordered_map>
 
 #include "../guest_map.h"
 #include "../runtime.h"
@@ -34,14 +36,15 @@ enum : uint32_t {
     kSecond = kState + 0x54,    // the step before this one was a second half
     kNpcs = kState + 0x58,      // the characters' lengths of the step are those of a whole one
     kChoices = kState + 0x60,   // what a whole step decided for its second half: the sixtieth, the choice
+    kBetween = kState + 0x80,   // a matrix
 };
 // What the whole units asked to be drawn in their last step: unit, camera, mode, distance, function, its argument, part of the picture
 constexpr uint32_t kRequest = guestmap::kModBase + 0x2000, kRequestSize = 0x20, kMostRequests = 0x800;
 constexpr uint32_t kNpcWay = kRequest + kMostRequests * kRequestSize;  // of each character: the sixtieth, its way in the second half of it
 
 // ---- the game's memory. The game's global values: a pointer at `globals`
-struct Variables { uint32_t globals, scale, remotes, scissor, npcs; } g_at;
-struct Functions { uint32_t draw_request; } g_call;
+struct Variables { uint32_t globals, scale, remotes, scissor, npcs, camera; } g_at;
+struct Functions { uint32_t draw_request, camera; } g_call;
 enum : uint32_t { kPerSecond = 0x04, kDelta = 0x108 };                           // steps a second; ticks of the last step
 enum : uint32_t { kHeld = 0x6C, kPressed = 0x70, kReleased = 0x74 };             // of the first Remote
 constexpr uint32_t kRepeated = 0x80000000;                                       // in kHeld
@@ -52,7 +55,8 @@ bool fast() { return ld32(kFast) != 0; }
 bool half() { return ld32(kHalf) != 0; }
 
 // The addresses that rate_places.inc lists for a use
-enum List : uint8_t { kNone, kScript60, kEffect120, kObject60, kLists };
+enum List : uint8_t { kNone, kScript60, kObject60, kPlace, kLists = kPlace + 4 };
+constexpr uint32_t kPlaceAt[] = {0x08, 0x14, 0x18, 0x2A0};  // kPlace + i: a drawing function whose argument has its place there
 std::vector<uint32_t> g_lists[kLists];
 bool listed(List list, uint32_t address) { return std::ranges::binary_search(g_lists[list], address); }
 
@@ -101,6 +105,135 @@ void leave() {
     take_buttons_back();
 }
 
+// ---- What moves only in every second step is drawn moving 120 times a second all the same: in the step it moves halfway,
+// in the next one the rest. That is what whole units draw, and what stood, moved and stood in the steps before.
+// Only the picture: the game's own numbers stay, so this isn't in a save state.
+
+using Matrix = std::array<float, 12>;  // 3 rows of 4
+using Spot = std::array<float, 3>;
+template <size_t kN> struct Seen {  // in the last step
+    std::array<float, kN> at{};
+    uint16_t moved[3] = {};  // which numbers did, in that step and in the two before
+};
+struct Drawing {
+    uint32_t step = 0, asked = 0;          // the last one it was drawn in; the last sixtieth in which a whole unit asked for it
+    std::vector<Seen<12>> now, before;     // its parts in the world, in the order they are drawn
+    Seen<3> place;                         // of a character or object, whose parts move by themselves too
+    Spot back{};                          // how far back it is drawn for that
+};
+struct Key {
+    uint32_t camera, function, argument;
+    bool operator==(const Key&) const = default;
+};
+struct Hash {
+    size_t operator()(const Key& k) const { return (k.argument ^ k.function << 8 ^ k.camera) * 0x9E3779B97F4A7C15 >> 16; }
+};
+std::unordered_map<Key, Drawing, Hash> g_drawings;
+Drawing* g_drawing = nullptr;  // is being drawn
+uint32_t g_step = 0;
+struct { uint32_t number; Matrix view, back; } g_camera;
+constexpr uint32_t kView = 0x54, kNoCamera = ~0u;  // in a camera
+constexpr float kFarthest = 40, kLeast = 0.005f;   // the way in a sixtieth: more is another place, less is none
+
+Matrix ld_matrix(uint32_t at) {
+    Matrix m;
+    for (uint32_t i = 0; i < 12; i++) m[i] = ldf32(at + i * 4);
+    return m;
+}
+Matrix product(const Matrix& a, const Matrix& b) {
+    Matrix m;
+    for (int r = 0; r < 12; r += 4)
+        for (int c = 0; c < 4; c++) m[r + c] = a[r] * b[c] + a[r + 1] * b[4 + c] + a[r + 2] * b[8 + c] + (c == 3 ? a[r + 3] : 0);
+    return m;
+}
+Matrix inverse_view(const Matrix& v) {  // it only turns and moves
+    Matrix m;
+    for (int r = 0; r < 3; r++) {
+        for (int c = 0; c < 3; c++) m[r * 4 + c] = v[c * 4 + r];
+        m[r * 4 + 3] = -(v[r] * v[3] + v[4 + r] * v[7] + v[8 + r] * v[11]);
+    }
+    return m;
+}
+// Whether it is the same thing a step later: not another one, or put elsewhere
+bool is_same(const Spot& a, const Spot& b) {
+    float way = 0;
+    for (int i = 0; i < 3; i++) way += (b[i] - a[i]) * (b[i] - a[i]);
+    return way <= kFarthest * kFarthest;
+}
+bool is_same(const Matrix& a, const Matrix& b) {
+    for (int c = 0; c < 3; c++) {
+        float way = 0, size_a = 0, size_b = 0;
+        for (int i = c; i < 12; i += 4) way += (b[i] - a[i]) * (b[i] - a[i]), size_a += a[i] * a[i], size_b += b[i] * b[i];
+        if (!(way <= std::max(size_a, size_b) * 0.25f)) return false;
+    }
+    return is_same(Spot{a[3], a[7], a[11]}, Spot{b[3], b[7], b[11]});
+}
+// Which of its numbers are to be drawn halfway from where they were
+template <size_t kN> uint32_t look(Seen<kN>& now, const Seen<kN>& before, bool whole_unit) {
+    now.moved[0] = 0xFFFF, now.moved[1] = before.moved[0], now.moved[2] = before.moved[1];
+    if (!is_same(before.at, now.at)) return 0;
+    now.moved[0] = 0;
+    for (size_t i = 0; i < kN; i++) now.moved[0] |= (std::fabs(now.at[i] - before.at[i]) > kLeast) << i;
+    return now.moved[0] & ~now.moved[1] & (whole_unit ? ~0u : now.moved[2] & ~before.moved[2]);
+}
+void look_at_place(Drawing& d, uint32_t function, uint32_t argument, bool follows) {
+    d.back = {};
+    for (uint32_t i = 0; i < std::size(kPlaceAt); i++) {
+        if (!listed(List(kPlace + i), function)) continue;
+        Seen<3> now;
+        for (uint32_t k = 0; k < 3; k++) now.at[k] = ldf32(argument + kPlaceAt[i] + k * 4);
+        const uint32_t halfway = follows ? look(now, d.place, false) : 0;
+        for (uint32_t k = 0; k < 3; k++) d.back[k] = halfway >> k & 1 ? (now.at[k] - d.place.at[k]) / 2 : 0;
+        d.place = now;
+        return;
+    }
+}
+void drawing_begins(Cpu* c) {  // CTR is the function, r3 the camera, r4 its argument
+    g_drawing = nullptr;
+    if (!fast()) return;
+    Drawing& d = g_drawings[{c->r[3], c->ctr, c->r[4]}];
+    g_drawing = &d;
+    g_camera.number = kNoCamera;
+    if (d.step == g_step) return;
+    const bool follows = d.step + 1 == g_step;
+    look_at_place(d, c->ctr, c->r[4], follows);
+    std::swap(d.before, d.now);
+    if (!follows) d.before.clear();
+    d.now.clear();
+    d.step = g_step;
+}
+void drawing_ends(Cpu*) { g_drawing = nullptr; }
+void draw_with(Cpu* c, const Matrix& m) {
+    for (uint32_t i = 0; i < 12; i++) stf32(kBetween + i * 4, m[i]);
+    c->r[3] = kBetween;
+}
+void matrix_loaded(Cpu* c) {  // r3
+    if (!g_drawing) return;
+    Drawing& d = *g_drawing;
+    if (const uint32_t number = ld32(g_at.camera); number != g_camera.number) {
+        Cpu call = *c;
+        console::call_game(&call, g_call.camera);
+        c->budget = call.budget, c->preempt = call.preempt;
+        g_camera.number = number;
+        g_camera.view = ld_matrix(call.r[3] + kView), g_camera.back = inverse_view(g_camera.view);
+    }
+    Matrix m = ld_matrix(c->r[3]);
+    const size_t i = d.now.size();
+    Seen<12>& now = d.now.emplace_back();
+    now.at = product(g_camera.back, m);
+    const uint32_t halfway = i < d.before.size() ? look(now, d.before[i], !half() && d.asked == ld32(kPeriod)) : 0;
+    if (d.back != Spot{}) {
+        const Matrix& v = g_camera.view;
+        for (int r = 0; r < 12; r += 4) m[r + 3] -= v[r] * d.back[0] + v[r + 1] * d.back[1] + v[r + 2] * d.back[2];
+        draw_with(c, m);
+    } else if (halfway) {
+        m = now.at;
+        for (int k = 0; k < 12; k++)
+            if (halfway >> k & 1) m[k] = (m[k] + d.before[i].at[k]) / 2;
+        draw_with(c, product(g_camera.view, m));
+    }
+}
+
 // In the second half its drawing is asked for again.
 void repeat(Cpu* c, uint32_t unit) {
     const uint32_t n = ld32(kRequests);
@@ -125,6 +258,7 @@ void drawing_asked(Cpu* c) {
     st32(r, unit), st32(r + 4, c->r[3]), st32(r + 8, c->r[4]), stf32(r + 12, (float)c->f[1].ps0), st32(r + 16, c->r[5]), st32(r + 20, c->r[6]);
     st32(r + 24, ld32(g_at.scissor));
     st32(kRequests, n + 1);
+    g_drawings[{c->r[3], c->r[5], c->r[6]}].asked = ld32(kPeriod);
 }
 void forget(uint32_t from, uint32_t size) {  // a unit, or what it draws, is gone
     for (uint32_t i = 0, n = ld32(kRequests); i < n; i++)
@@ -135,6 +269,7 @@ void forget(uint32_t from, uint32_t size) {  // a unit, or what it draws, is gon
 
 void begin_step(Cpu*) {
     leave(), take_buttons_back();
+    g_drawing = nullptr, g_step++;
     const uint32_t g = globals(), period = console::machine.video.fields / 2;
     st32(kSecond, half()), st32(kMoved, 0);
     st32(kHalf, fast() && period == ld32(kPeriod));
@@ -147,7 +282,10 @@ void begin_step(Cpu*) {
         stf32(kScales, 1), st_ticks(kDeltas, 0), st32(kEdges, 0), st32(kEdges + 4, 0), st32(kEdges + 8, 0);
     }
     if (!fast()) return;
-    if (!half()) st32(kRequests, 0);
+    if (!half()) {
+        st32(kRequests, 0);
+        std::erase_if(g_drawings, [](const auto& d) { return g_step - d.second.step > 2; });
+    }
     stf32(kScales + 4, ldf32(kScales)), stf32(kScales, ldf32(g_at.scale));
     const uint32_t remotes = ld32(g_at.remotes);
     st32(kEdges, ld32(remotes + kPressed)), st32(kEdges + 4, ld32(remotes + kReleased)), st32(kEdges + 8, ld32(remotes + kHeld) & kRepeated);
@@ -295,6 +433,10 @@ template <int kR> void half_steps(Cpu* c) {  // a number of steps for the script
 template <int kR> void sixtieths(Cpu* c) {  // steps a second
     if (fast()) c->r[kR] = 60;
 }
+// The frame counter, for what is done once in a step and remembers when
+template <int kR> void step_number(Cpu* c) {
+    if (fast()) c->r[kR] = 0x80000000 | console::machine.video.fields;
+}
 template <int kF> void step_length(Cpu* c) {  // in place of the game's 1
     if (fast()) c->f[kF].ps0 = ldf32(g_at.scale);
 }
@@ -320,7 +462,7 @@ struct Place {
     int32_t to;    // how far it may go on, 0: it doesn't; the number of the list or variable
     uint32_t at[7];
 };
-enum Variable : int32_t { kGlobals = 100, kScale, kRemotes, kScissor, kNpcWork, kDrawRequest };
+enum Variable : int32_t { kGlobals = 100, kScale, kRemotes, kScissor, kNpcWork, kCameraNumber, kDrawRequest, kCamera };
 #include "rate_places.inc"
 
 }  // namespace
@@ -332,7 +474,7 @@ bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites
     if (known == std::end(kPrograms)) return err = "the places for 120 steps a second are not known in this program", false;
     const int disc = known->column;
     for (auto& list : g_lists) list.clear();
-    uint32_t* const variables[] = {&g_at.globals, &g_at.scale, &g_at.remotes, &g_at.scissor, &g_at.npcs, &g_call.draw_request};
+    uint32_t* const variables[] = {&g_at.globals, &g_at.scale, &g_at.remotes, &g_at.scissor, &g_at.npcs, &g_at.camera, &g_call.draw_request, &g_call.camera};
     for (const Place& p : kPlaces) {
         const uint32_t at = p.at[disc];
         if (!at) continue;
