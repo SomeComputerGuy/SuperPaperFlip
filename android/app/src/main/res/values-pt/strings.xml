@@ -197,6 +197,11 @@
     <string name="opt_perf">Sobreposição de desempenho</string>
     <string name="opt_perf_hint">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, bateria, definições em uso, posição</string>
     <string name="opt_perf_hint_tv">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, definições em uso</string>
+    <string name="opt_perf_screen">Ecrã da sobreposição</string>
+    <string-array name="perf_screens">
+        <item>Com o jogo</item>
+        <item>Segundo ecrã</item>
+    </string-array>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="perf_show">Mostrar a sobreposição</string>
     <string name="perf_fps">Taxa de fotogramas</string>

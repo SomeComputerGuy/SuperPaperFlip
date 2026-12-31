@@ -197,6 +197,11 @@
     <string name="opt_perf">Superposición de rendimiento</string>
     <string name="opt_perf_hint">Tasa de fotogramas, tiempo por fotograma, carga, temperaturas, batería, ajustes en uso, posición</string>
     <string name="opt_perf_hint_tv">Tasa de fotogramas, tiempo por fotograma, carga, temperaturas, ajustes en uso</string>
+    <string name="opt_perf_screen">Pantalla de la superposición</string>
+    <string-array name="perf_screens">
+        <item>Con el juego</item>
+        <item>Segunda pantalla</item>
+    </string-array>
     <string name="opt_perf_reset">Restablecer su posición</string>
     <string name="perf_show">Mostrar la superposición</string>
     <string name="perf_fps">Tasa de fotogramas</string>

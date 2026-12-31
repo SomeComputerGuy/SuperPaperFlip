@@ -197,6 +197,11 @@
     <string name="opt_perf">Superposition des performances</string>
     <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés, position</string>
     <string name="opt_perf_hint_tv">Fréquence d\'images, temps par image, charge, températures, réglages utilisés</string>
+    <string name="opt_perf_screen">Écran de la superposition</string>
+    <string-array name="perf_screens">
+        <item>Avec le jeu</item>
+        <item>Second écran</item>
+    </string-array>
     <string name="opt_perf_reset">Réinitialiser sa position</string>
     <string name="perf_show">Afficher la superposition</string>
     <string name="perf_fps">Fréquence d\'images</string>

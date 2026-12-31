@@ -64,6 +64,11 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     private void update() {
+        renew();
+        activity.placePerf();
+    }
+
+    private void renew() {
         handler.removeCallbacks(again);
         first = -1;
         Display d = second();
@@ -87,6 +92,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         p.setOnDismissListener(x -> {
             if (picture != p) return;
             picture = null;  // Android does that when the display changes
+            activity.placePerf();
             handler.postDelayed(again, WAIT_MS);
         });
         try {
@@ -112,6 +118,9 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     boolean there() { return second() != null; }
+
+    /** where the page is now, or null */
+    FrameLayout frame() { return picture != null ? picture.all : inside; }
 
     /** Not a TV: that shows what the first screen does. */
     private Display second() { return Displays.other(activity, activity.getDisplay().getDisplayId(), false); }
@@ -144,6 +153,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     private final class Picture extends Presentation {
+        private FrameLayout all;
+
         Picture(Context outer, Display d) { super(outer, d); }
 
         @Override
@@ -153,7 +164,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             getWindow().setBackgroundDrawableResource(android.R.color.black);
             android.graphics.Rect size = getWindow().getWindowManager().getMaximumWindowMetrics().getBounds();
-            setContentView(page(getContext(), size.width() > WIDE * size.height()));
+            setContentView(all = page(getContext(), size.width() > WIDE * size.height()));
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
             c.hide(WindowInsets.Type.systemBars());

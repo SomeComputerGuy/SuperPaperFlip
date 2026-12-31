@@ -197,6 +197,11 @@
     <string name="opt_perf">Prestatieweergave</string>
     <string name="opt_perf_hint">Framerate, frametijd, belasting, temperaturen, batterij, gebruikte instellingen, positie</string>
     <string name="opt_perf_hint_tv">Framerate, frametijd, belasting, temperaturen, gebruikte instellingen</string>
+    <string name="opt_perf_screen">Scherm van de weergave</string>
+    <string-array name="perf_screens">
+        <item>Bij het spel</item>
+        <item>Tweede scherm</item>
+    </string-array>
     <string name="opt_perf_reset">Positie terugzetten</string>
     <string name="perf_show">Weergave tonen</string>
     <string name="perf_fps">Framerate</string>

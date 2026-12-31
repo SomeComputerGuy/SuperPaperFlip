@@ -197,6 +197,11 @@
     <string name="opt_perf">Leistungs-Overlay</string>
     <string name="opt_perf_hint">Bildrate, Bildzeit, Last, Temperaturen, Akku, benutzte Einstellungen, Position</string>
     <string name="opt_perf_hint_tv">Bildrate, Bildzeit, Last, Temperaturen, benutzte Einstellungen</string>
+    <string name="opt_perf_screen">Bildschirm des Overlays</string>
+    <string-array name="perf_screens">
+        <item>Beim Spiel</item>
+        <item>Zweiter Bildschirm</item>
+    </string-array>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="perf_show">Overlay anzeigen</string>
     <string name="perf_fps">Bildrate</string>

@@ -58,6 +58,7 @@
 | Screen orientation: automatic or fixed, on Android | Now, not tried on a device yet |
 | Profiles for each device | Now, for the Raspberry Pi 4, the Orange Pi 5 and Android TV boxes with a 4K TV (1440p at first); with Android on the Raspberry Pi 4 or a board like the Orange Pi 5 not tried yet |
 | Performance overlay | Now, not tried on a device yet |
+| Performance overlay on the second screen of a handheld | Now, not tried on a device yet |
 
 ## Frame rate
 

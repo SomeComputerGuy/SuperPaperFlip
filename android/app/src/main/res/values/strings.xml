@@ -200,6 +200,11 @@
     <string name="opt_perf">Performance overlay</string>
     <string name="opt_perf_hint">Frame rate, frame time, load, temperatures, battery, settings in use, position</string>
     <string name="opt_perf_hint_tv">Frame rate, frame time, load, temperatures, settings in use</string>
+    <string name="opt_perf_screen">Screen of the overlay</string>
+    <string-array name="perf_screens">
+        <item>With the game</item>
+        <item>Second screen</item>
+    </string-array>
     <string name="opt_perf_reset">Reset its position</string>
     <string name="perf_show">Show the overlay</string>
     <string name="perf_fps">Frame rate</string>

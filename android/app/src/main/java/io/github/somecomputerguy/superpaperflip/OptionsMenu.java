@@ -843,6 +843,10 @@ final class OptionsMenu extends Dialog {
         final boolean shown = a.prefs.getBoolean("perf_hud", false);
         toggle(R.string.perf_show, a.tv ? 0 : R.string.perf_drag, "perf_hud", false);
         if (!shown) return;
+        if (a.hasSecondScreen()) choice(R.string.opt_perf_screen, 0, a.getResources().getStringArray(R.array.perf_screens), a.prefs.getInt("perf_screen", 0) == 1 ? 1 : 0, 0, i -> {
+            a.prefs.edit().putInt("perf_screen", i).apply();
+            a.applyPerf();
+        });
         final int[] bits = {PerfLine.FPS, PerfLine.FRAME, PerfLine.CPU, PerfLine.GPU, PerfLine.TEMP_CPU, PerfLine.TEMP_GPU, PerfLine.TEMP_BAT, PerfLine.BATTERY, PerfLine.POWER, PerfLine.SETTINGS};
         final int[] names = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu, R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_battery, R.string.perf_watts, R.string.perf_settings};
         final boolean battery = !a.tv && PerfStats.hasBattery(a);

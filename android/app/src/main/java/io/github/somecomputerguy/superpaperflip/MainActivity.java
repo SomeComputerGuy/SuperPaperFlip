@@ -1986,11 +1986,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         second.place(both || there && tvRole() == Displays.IN_HAND ? pagePlace : null);
         dark.cover(allOnTv());
         for (Hint h : new Hint[] {fastHint, soundHint, optionsHint}) h.move(overPicture());
-        final FrameLayout over = overGame();
-        if (perf != null && perf.getParent() != over && over != null) {
-            if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
-            over.addView(perf);
-        }
+        placePerf();
     }
 
     // ---- the game
@@ -2065,8 +2061,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (perf != null && !on) {
             if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
             perf = null;
-        } else if (perf != null) perf.show();
-        else if (on && overGame() != null) overGame().addView(perf = new PerfView(this, prefs, this::perfSettings));
+            return;
+        }
+        if (perf == null && on) perf = new PerfView(this, prefs, this::perfSettings);
+        placePerf();
+        if (perf != null) perf.show();
+    }
+
+    /** over the game, or on the other screen while that shows its page */
+    void placePerf() {
+        if (perf == null) return;
+        final FrameLayout page = hasSecondScreen() && prefs.getInt("perf_screen", 0) == 1 ? second.frame() : null, over = page != null ? page : overGame();
+        if (over == null || perf.getParent() == over) return;
+        if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
+        perf.onPage = page != null;
+        over.addView(perf);
     }
 
     private java.util.List<String> perfSettings() {

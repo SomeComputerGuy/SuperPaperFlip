@@ -197,6 +197,11 @@
     <string name="opt_perf">Overlay prestazioni</string>
     <string name="opt_perf_hint">Frame rate, tempo per fotogramma, carico, temperature, batteria, impostazioni in uso, posizione</string>
     <string name="opt_perf_hint_tv">Frame rate, tempo per fotogramma, carico, temperature, impostazioni in uso</string>
+    <string name="opt_perf_screen">Schermo dell\'overlay</string>
+    <string-array name="perf_screens">
+        <item>Con il gioco</item>
+        <item>Secondo schermo</item>
+    </string-array>
     <string name="opt_perf_reset">Ripristina la sua posizione</string>
     <string name="perf_show">Mostra l\'overlay</string>
     <string name="perf_fps">Frequenza dei fotogrammi</string>
