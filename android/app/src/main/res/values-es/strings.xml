@@ -101,6 +101,15 @@
     <string name="opt_page_advanced_hint_driver">Controlador de GPU, VSync, renderizado multihilo, registro, caché de shaders</string>
     <string name="opt_record_thread">Renderizado multihilo</string>
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos. Se aplica tras reiniciar.</string>
+    <string name="opt_tv_role">Este dispositivo con un televisor</string>
+    <string name="opt_tv_role_hint">En la mano: el juego en el televisor y los controles aquí. Misma imagen: en los dos. Dejado a un lado: todo en el televisor, esta pantalla a oscuras.</string>
+    <string-array name="tv_roles">
+        <item>En la mano</item>
+        <item>Misma imagen</item>
+        <item>Dejado a un lado</item>
+    </string-array>
+    <string name="dark_text">El juego está en el televisor.</string>
+    <string name="dark_use">Usar esta pantalla para los controles</string>
     <string name="opt_orientation">Orientación de pantalla</string>
     <string name="opt_orientation_hint">Automática gira la imagen cuando das la vuelta al dispositivo.</string>
     <string-array name="orientation_modes">

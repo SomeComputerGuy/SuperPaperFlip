@@ -101,6 +101,15 @@
     <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, renderização multithread, registo, cache de shaders</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos. Vale depois de reiniciar.</string>
+    <string name="opt_tv_role">Este dispositivo com uma TV</string>
+    <string name="opt_tv_role_hint">Na mão: o jogo na TV, os controlos aqui. Mesma imagem: nos dois. Pousado: tudo na TV, este ecrã escuro.</string>
+    <string-array name="tv_roles">
+        <item>Na mão</item>
+        <item>Mesma imagem</item>
+        <item>Pousado</item>
+    </string-array>
+    <string name="dark_text">O jogo está na TV.</string>
+    <string name="dark_use">Usar este ecrã para os controlos</string>
     <string name="opt_orientation">Orientação do ecrã</string>
     <string name="opt_orientation_hint">Automática vira a imagem quando viras o dispositivo ao contrário.</string>
     <string-array name="orientation_modes">

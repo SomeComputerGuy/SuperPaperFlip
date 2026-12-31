@@ -33,7 +33,7 @@
 | While the game is prepared: its own logo, characters and music | Now, tried on Android TV and Linux |
 | Two screens: the game's characters on the lower one while the game is prepared, then a still picture | Now, not tried yet |
 | Two screens: the game on top, a map and the HUD below | Planned |
-| TV over USB-C | Planned |
+| TV over USB-C: the game there, the controls or nothing here | Now, not tried yet |
 
 ## Graphics
 

@@ -101,6 +101,15 @@
     <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, multithreaded renderen, logboek, shadercache</string>
     <string name="opt_record_thread">Multithreaded renderen</string>
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar. Geldt na opnieuw starten.</string>
+    <string name="opt_tv_role">Dit apparaat met een tv</string>
+    <string name="opt_tv_role_hint">In de hand: het spel op de tv, de besturing hier. Zelfde beeld: op allebei. Weggelegd: alles op de tv, hier donker.</string>
+    <string-array name="tv_roles">
+        <item>In de hand</item>
+        <item>Zelfde beeld</item>
+        <item>Weggelegd</item>
+    </string-array>
+    <string name="dark_text">Het spel is op de tv.</string>
+    <string name="dark_use">Dit scherm voor de besturing gebruiken</string>
     <string name="opt_orientation">Schermstand</string>
     <string name="opt_orientation_hint">Automatisch draait het beeld om als je het apparaat omdraait.</string>
     <string-array name="orientation_modes">
