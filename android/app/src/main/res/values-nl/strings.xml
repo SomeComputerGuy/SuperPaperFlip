@@ -306,6 +306,8 @@
     <string name="opt_music_volume_hint">De muziek van het spel, ook op deze pagina\'s.</string>
     <string name="opt_effects_volume">Effecten</string>
     <string name="opt_effects_volume_hint">Stappen, klappen en al het andere.</string>
+    <string name="opt_mono">Mono</string>
+    <string name="opt_mono_hint">Beide oren horen alles. Geldt na opnieuw starten.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Volumeversterking</string>
     <string name="opt_audio_boost_hint">Maakt het spel luider. Harde momenten worden begrensd, zodat het niet kraakt.</string>

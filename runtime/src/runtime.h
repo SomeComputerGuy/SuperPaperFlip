@@ -1,5 +1,6 @@
 // Guest memory, logging and the folders of the game.
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -33,6 +34,7 @@ extern std::string cache_dir;  // host directory for shader caches ("" = platfor
 extern std::string code_dir;   // the compiled game code
 inline std::string pictures_file() { return code_dir + "-pictures"; }  // redraw/pictures.h
 extern std::string language;   // of the app, two letters: that of the game if its disc has it
+extern std::atomic<bool> mono;  // from the start of the game
 }
 
 // ---- crash logs (main.cpp) ----

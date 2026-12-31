@@ -128,4 +128,5 @@
 | A button that turns the settings' music off | Now |
 | Volume | Now, on computers not tried yet |
 | Separate volumes for music and effects | Now, not tried on a device yet |
+| Mono sound | Now, not tried on a device yet |
 | Sounds of the Wii Remote's speaker | Now, from the same speakers as everything else |

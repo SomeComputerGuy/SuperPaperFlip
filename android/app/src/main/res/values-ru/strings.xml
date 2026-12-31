@@ -306,6 +306,8 @@
     <string name="opt_music_volume_hint">Музыка игры, в том числе на этих страницах.</string>
     <string name="opt_effects_volume">Эффекты</string>
     <string name="opt_effects_volume_hint">Шаги, удары и всё остальное.</string>
+    <string name="opt_mono">Моно</string>
+    <string name="opt_mono_hint">Оба уха слышат всё. Применяется после перезапуска.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Усиление громкости</string>
     <string name="opt_audio_boost_hint">Делает игру громче. Громкие моменты сглаживаются, чтобы звук не трещал.</string>

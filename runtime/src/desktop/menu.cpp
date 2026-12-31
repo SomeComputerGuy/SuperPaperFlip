@@ -314,6 +314,7 @@ std::vector<Row> game() {
         heading("opt_group_sound"), volume("volume"), volume("music_volume"), volume("effects_volume"),
         {.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts, .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts),
          .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false, .usual = 0},
+        toggle("opt_mono", "opt_mono_hint", "mono", false),
         heading("opt_group_text"), language(),
         {.kind = Row::Choice, .label = text("opt_text_size"), .hint = text("opt_text_size_hint"), .values = sizes, .at = text_size(), .act = [](int i) {
              options::set("text_size", i);

@@ -24,6 +24,7 @@ std::string save_dir = "save";
 std::string cache_dir;
 std::string code_dir;
 std::string language;
+std::atomic<bool> mono{false};
 }  // namespace config
 
 static std::mutex g_log_mutex;

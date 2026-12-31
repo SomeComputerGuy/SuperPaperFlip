@@ -433,6 +433,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "volume") audio::set_volume(value);
     else if (n == "music_volume") console::set_music_volume(value);
     else if (n == "effects_volume") console::set_effects_volume(value);
+    else if (n == "mono") config::mono = value != 0;
     else if (n == "muted") audio::set_muted(value != 0);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);

@@ -1319,6 +1319,7 @@ final class OptionsMenu extends Dialog {
             rows.removeCallbacks(reloadSounds);
             rows.postDelayed(reloadSounds, 400);
         });
+        toggle(R.string.opt_mono, R.string.opt_mono_hint, "mono", false);
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, "low_latency_audio", false);
         group(R.string.opt_group_text);
         choice(R.string.opt_language, R.string.opt_language_hint, AppLanguage.NAMES, AppLanguage.now(a, a.prefs), -1,
