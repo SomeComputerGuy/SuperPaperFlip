@@ -78,6 +78,31 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     mods::set_option("cheat_coins", 0);
     st32(kPouch + 0x1C, 30), run("pouchMain", 0);
     check(r("evt_shop_wait_coin_sfx", 0x30, 3, 30) == 999 && r("evt_shop_wait_coin_sfx", 0x30, 3, 25) == 25, "nor for those of a free item, but for those that are paid");
+    mods::set_option("cheat_heal", 1);
+    check(r("pouchAddHp", 0, 3, 5) == 999, "any healing fills the HP");
+    mods::set_option("cheat_heal", 0), mods::set_option("cheat_hp", 0), mods::set_option("cheat_xp", 1), mods::set_option("hard", 1);
+    check(r("pouchAddHp", 0, 3, -3) == (uint32_t)-6 && r("pouchAddHp", 0, 3, 5) == 5 && r("npcHandleHitXp", 0x98, 31, 101) == 51, "the harder game: twice the damage, half the points");
+    mods::set_option("hard", 0), mods::set_option("cheat_hp", 1), mods::set_option("cheat_xp", 5);
+
+    const bool sound = !r("hudDisp", 0x140, 3, 0);
+    mods::set_option("no_warning", 1), mods::set_option("cheat_light", 1);
+    check(sound && r("hudDisp", 0x140, 3, 0) == 1 && r("hudDisp", 0x1EC, 3, 0) == 1 && r("an2_dark", 0xFC, 0, 1) == 9, "no warning at low HP, no darkness");
+    mods::set_option("no_warning", 0), mods::set_option("cheat_light", 0);
+
+    const uint32_t kSlots = kPouch + 0xB4, kPixlSlots = kPouch + 0xC4;
+    memset(ppc_ptr(kSlots), 0, 0x50);
+    st32(kSlots, 0x010100D8), st32(kPixlSlots, 0x000000DE), st8(kPouch + 0x10C, 7), st32(kPouch + 0x310, 0);
+    st32(kStory, 0), mods::set_option("give", mods::kCards | mods::kMaps), mods::set_option("give", mods::kStrength | mods::kCharacters | mods::kPixls);
+    run("pouchMain", 0);
+    check(!ld32(kSlots + 4), "nothing is given before a game is loaded");
+    st32(kStory, 5), run("pouchMain", 0);
+    check(ld32(kSlots) == 0x010100D8 && ld32(kSlots + 4) == 0x010000D9 && ld32(kSlots + 12) == 0x010000DB, "the characters are there, Mario stays in use");
+    check(ld32(kPixlSlots) == 0x010000DE && ld32(kPixlSlots + 4) == 0x010000DD && ld32(kPixlSlots + 40) == 0x010000E7 && !ld32(kPixlSlots + 44), "each Pixl once");
+    check(ld8(kPouch + 0x10C) == 7 && ld8(kPouch + 0x20B) == 1 && ld32(kPouch + 0x344) == 0xFFFFFFFF && ld32(kPouch + 0x310) == 0xFFFF, "all cards and maps");
+    check(ld32(kPouch + 8) == 99 && ld32(kPouch + 0xC) == 999 && ld32(kPouch + 0x10) == 999, "attack and HP");
+    st32(kPouch + 8, 1), run("pouchMain", 0);
+    check(ld32(kPouch + 8) == 1, "only once");
+
     c.f[31].ps0 = 2;
     run("marioSpeedFactor", 0x98);
     check(c.f[31].ps0 == 3, "the player is faster");

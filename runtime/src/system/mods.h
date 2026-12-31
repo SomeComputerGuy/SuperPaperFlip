@@ -29,4 +29,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
 // A switch by its name in the settings, from any thread. false: there is no such switch
 bool set_option(const std::string& name, int value);
 
+// "give" adds these to the game once, in its next step
+enum Gift { kCards = 1, kMaps = 2, kStrength = 4, kCharacters = 8, kPixls = 16 };
+
 }  // namespace mods

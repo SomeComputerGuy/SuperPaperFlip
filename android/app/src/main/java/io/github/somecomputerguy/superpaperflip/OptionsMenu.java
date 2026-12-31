@@ -875,7 +875,10 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, "instant_text", false);
         toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, "one_is_no", false);
+        toggle(R.string.opt_no_warning, R.string.opt_no_warning_hint, "no_warning", false);
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
+        group(R.string.opt_group_challenge);
+        toggle(R.string.opt_hard, R.string.opt_hard_hint, "hard", false);
         group(R.string.opt_group_cheats);
         note(a.getString(R.string.cheats_backup));
         boolean cheats = a.prefs.getBoolean("cheats", false);
@@ -884,6 +887,7 @@ final class OptionsMenu extends Dialog {
             String[] times = {a.getString(R.string.opt_off), "×2", "×5", "×10"};
             int[] each = {1, 2, 5, 10};
             cheat(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, "cheat_hp");
+            cheat(R.string.opt_cheat_heal, R.string.opt_cheat_heal_hint, "cheat_heal");
             cheat(R.string.opt_cheat_hits, R.string.opt_cheat_hits_hint, "cheat_hits");
             cheat(R.string.opt_cheat_flip, R.string.opt_cheat_flip_hint, "cheat_flip");
             cheat(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, "cheat_strike");
@@ -898,7 +902,20 @@ final class OptionsMenu extends Dialog {
             cheat(R.string.opt_cheat_status, R.string.opt_cheat_status_hint, "cheat_status");
             cheat(R.string.opt_cheat_clock, R.string.opt_cheat_clock_hint, "cheat_clock");
             cheat(R.string.opt_cheat_tokens, R.string.opt_cheat_tokens_hint, "cheat_tokens");
+            cheat(R.string.opt_cheat_light, R.string.opt_cheat_light_hint, "cheat_light");
+            gift(R.string.opt_give_cards, R.string.opt_give_cards_hint, 1);
+            gift(R.string.opt_give_maps, R.string.opt_give_maps_hint, 2);
+            gift(R.string.opt_give_strength, R.string.opt_give_strength_hint, 4);
+            gift(R.string.opt_give_characters, R.string.opt_give_characters_hint, 8);
+            gift(R.string.opt_give_pixls, R.string.opt_give_pixls_hint, 16);
         }
+    }
+
+    /** `what`: mods::Gift */
+    private void gift(int label, int hint, int what) {
+        indentNext = true;
+        submenu(row(label, hint), () -> new GameDialog(getContext()).title(label).message(R.string.give_text).button(R.string.opt_cancel, null)
+                .button(R.string.give_go, () -> Native.setOption("give", what)).show());
     }
 
     private void cheat(int label, int hint, String key) {

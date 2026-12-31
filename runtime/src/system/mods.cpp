@@ -13,16 +13,18 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0};
+std::atomic<uint32_t> gifts{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"skip_fade", &skip_fade}, {"intro_skip", &intro_skip}, {"instant_text", &instant_text}, {"one_is_no", &one_is_no},
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
-    {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens}};
+    {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}};
 
 uint32_t g_pouch, g_story;  // where the program has them
-constexpr uint32_t kMostCoins = 999;
+constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
 bool cheat(const std::atomic<int>& option) { return on(cheats) && on(option); }
@@ -83,7 +85,9 @@ void korean_question(Cpu* c) { no_button(c, ld32(c->r[1] + 0x70)); }
 // ---- cheats
 
 void add_hp(Cpu* c) {
-    if (cheat(hp) && (int32_t)c->r[3] < 0) c->r[3] = 0;
+    const auto more = (int32_t)c->r[3];
+    if (more < 0) c->r[3] = cheat(hp) ? 0 : on(hard) ? 2 * more : more;
+    if (more > 0 && cheat(heal)) c->r[3] = kMostHp;  // the game stops at the player's own most
 }
 void can_be_hurt(Cpu* c) {  // the answer, at the end
     if (cheat(hits)) c->r[3] = 0;
@@ -109,15 +113,43 @@ void enemy_hp(Cpu* c) {  // r23 is the damage, r24 the enemy, r0 what it has lef
 void used_item(Cpu* c) {  // the branch around taking it out of the bag, for things that are not items
     if (cheat(keep)) c->cr[0] = 1;
 }
+// Into the first free slot of `count`, as the game's pouchAddItem does it, but the one in use stays.
+void unlock(uint32_t slots, int count, uint32_t item) {
+    uint32_t free = 0;
+    for (int i = count - 1; i >= 0; i--) {
+        const uint32_t slot = slots + 4 * i, has = ld16(slot + 2);
+        if (has == item) return st8(slot, 1);
+        if (!has) free = slot;
+    }
+    if (free) st8(free, 1), st8(free + 1, 0), st16(free + 2, item);
+}
+void give(uint32_t what) {
+    if (what & kCards)
+        for (uint32_t i = 0; i < 256; i++) {
+            const uint32_t card = g_pouch + 0x10C + i, known = g_pouch + 0x328 + i / 32 * 4;
+            if (!ld8(card)) st8(card, 1);
+            st32(known, ld32(known) | 1u << i % 32);
+        }
+    if (what & kMaps) st32(g_pouch + 0x30C, 0xFFFFFFFF), st32(g_pouch + 0x310, ld32(g_pouch + 0x310) | 0xFFFF);
+    if (what & kStrength) st32(g_pouch + 0x8, kMostAttack), st32(g_pouch + 0xC, kMostHp), st32(g_pouch + 0x10, kMostHp);
+    if (what & kCharacters)
+        for (uint32_t item = 216; item <= 219; item++) unlock(g_pouch + 0xB4, 4, item);
+    if (what & kPixls)
+        for (uint32_t item = 221; item <= 231; item++) unlock(g_pouch + 0xC4, 16, item);  // 220 is Tippi, who is none of them
+}
+
 uint32_t g_coins = 0;  // at the end of the step before
 void every_step(Cpu*) {  // after the game's scripts, before the number of coins on the screen moves
     if (cheat(coins)) st32(g_pouch + 0x1C, kMostCoins);
     g_coins = ld32(g_pouch + 0x1C);
     if (cheat(tokens)) st32(g_pouch + 0x688, 9999);
+    if (gifts.load(std::memory_order_relaxed) && ld32(g_story)) give(gifts.exchange(0));  // not before a game is loaded
 }
 void picked_coins(Cpu* c) { c->r[3] *= times(pickup, 1); }
 void enemy_points(Cpu* c) {
-    if ((int32_t)c->r[31] > 0) c->r[31] *= times(xp, 1);
+    if ((int32_t)c->r[31] <= 0) return;
+    c->r[31] *= times(xp, 1);
+    if (on(hard)) c->r[31] = (c->r[31] + 1) / 2;
 }
 void price(Cpu* c) {  // of what a shop sells: for its list, for the question and for paying
     if (cheat(shop)) c->r[5] = 0;
@@ -153,6 +185,13 @@ void clock_second(Cpu* c) {  // the branch for "not yet"
     if (cheat(clock)) c->cr[2] = 1;
 }
 
+void warning(Cpu* c) {  // "Is its sound still playing?" Then the game starts no other.
+    if (on(quiet)) c->r[3] = 1;
+}
+void darkness(Cpu* c) {  // of four rooms in 7-2: with this bit of the game's state it is not drawn
+    if (cheat(light)) c->r[0] |= 8;
+}
+
 constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
 
 }  // namespace
@@ -181,7 +220,9 @@ const std::vector<Place> kPlaces = {
     {"marioSpeedFactor", 0x98, 0xFC20F890, kAll, speed_factor},
     {"marioJump", 0xA8, 0xC01F0CD8, kAll, jump_time}, {"marioJump", 0x1D4, 0xD01F0CE0, kAll, jump_height},
     {"marioStatusApplyStatuses", 0, 0x9421FFE0, kAll, new_status},
-    {"hudMain", 0x468, 0x41820118, kAll, clock_second}};
+    {"hudMain", 0x468, 0x41820118, kAll, clock_second},
+    {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
+    {"an2_dark", 0xFC, 0x54000739, kAll, darkness}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();
@@ -208,6 +249,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
 bool set_option(const std::string& name, int value) {
     for (const auto& o : kOptions)
         if (name == o.name) return o.value->store(value, std::memory_order_relaxed), true;
+    if (name == "give") return gifts.fetch_or(value), true;
     return false;
 }
 

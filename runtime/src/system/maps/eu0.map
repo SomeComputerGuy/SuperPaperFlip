@@ -96,3 +96,5 @@ KPADRead func 802E15A0
 KPADInit func 802E1CB8
 KPADDisableDPD func 802E2014
 KPADEnableDPD func 802E2030
+hudDisp func 8019A16C
+an2_dark func 81831B60

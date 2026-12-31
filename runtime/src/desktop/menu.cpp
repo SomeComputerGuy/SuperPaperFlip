@@ -14,6 +14,7 @@
 #include "../runtime.h"
 #include "../states.h"
 #include "../system/ios.h"
+#include "../system/mods.h"
 #include "../ui/assets.h"
 #include "../vk/vk_window.h"
 #include "controls.h"
@@ -308,19 +309,26 @@ std::vector<Row> mods() {
     };
     std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true), toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                              toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false), toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
-                             toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
+                             toggle("opt_no_warning", "opt_no_warning_hint", "no_warning", false), toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_challenge"), toggle("opt_hard", "opt_hard_hint", "hard", false), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
     if (!options::number("cheats", 0)) return rows;
     const std::vector<std::string> times = {text("opt_off"), "×2", "×5", "×10"};
-    for (Row r : {toggle("opt_cheat_hp", "opt_cheat_hp_hint", "cheat_hp", false), toggle("opt_cheat_hits", "opt_cheat_hits_hint", "cheat_hits", false),
+    for (Row r : {toggle("opt_cheat_hp", "opt_cheat_hp_hint", "cheat_hp", false), toggle("opt_cheat_heal", "opt_cheat_heal_hint", "cheat_heal", false), toggle("opt_cheat_hits", "opt_cheat_hits_hint", "cheat_hits", false),
                   toggle("opt_cheat_flip", "opt_cheat_flip_hint", "cheat_flip", false), toggle("opt_cheat_strike", "opt_cheat_strike_hint", "cheat_strike", false),
                   toggle("opt_cheat_keep", "opt_cheat_keep_hint", "cheat_keep", false), toggle("opt_cheat_coins", "opt_cheat_coins_hint", "cheat_coins", false),
                   choice("opt_cheat_pickup", "opt_cheat_pickup_hint", "cheat_pickup", kTimes, times, 1), choice("opt_cheat_xp", "opt_cheat_xp_hint", "cheat_xp", kTimes, times, 1),
                   toggle("opt_cheat_shop", "opt_cheat_shop_hint", "cheat_shop", false), choice("opt_cheat_speed", "opt_cheat_speed_hint", "cheat_speed", kSpeeds, {text("opt_off"), "×1.5", "×2"}, 100),
                   toggle("opt_cheat_moon", "opt_cheat_moon_hint", "cheat_moon", false), toggle("opt_cheat_status", "opt_cheat_status_hint", "cheat_status", false),
-                  toggle("opt_cheat_clock", "opt_cheat_clock_hint", "cheat_clock", false), toggle("opt_cheat_tokens", "opt_cheat_tokens_hint", "cheat_tokens", false)}) {
+                  toggle("opt_cheat_clock", "opt_cheat_clock_hint", "cheat_clock", false), toggle("opt_cheat_tokens", "opt_cheat_tokens_hint", "cheat_tokens", false),
+                  toggle("opt_cheat_light", "opt_cheat_light_hint", "cheat_light", false)}) {
         r.indent = true;
         rows.push_back(std::move(r));
     }
+    const std::pair<const char*, mods::Gift> gifts[] = {{"opt_give_cards", mods::kCards}, {"opt_give_maps", mods::kMaps}, {"opt_give_strength", mods::kStrength},
+                                                        {"opt_give_characters", mods::kCharacters}, {"opt_give_pixls", mods::kPixls}};
+    for (const auto& [name, what] : gifts)
+        rows.push_back({.kind = Row::Open, .label = text(name), .hint = text((std::string(name) + "_hint").c_str()), .act = [name, what](int) {
+            sure(name, text("give_text"), "give_go", [what] { ::mods::set_option("give", what); });
+        }, .indent = true});
     return rows;
 }
 
