@@ -316,7 +316,7 @@
     <string name="opt_effects_volume">効果音</string>
     <string name="opt_effects_volume_hint">足音や攻撃の音など、そのほかの音です。</string>
     <string name="opt_mono">モノラル</string>
-    <string name="opt_mono_hint">両耳ですべての音が聞こえます。再起動後に反映されます。</string>
+    <string name="opt_mono_hint">両耳ですべての音が聞こえます。</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">音量ブースト</string>
     <string name="opt_audio_boost_hint">ゲームの音を大きくします。大きな音は、ノイズが出ないようにおさえます。</string>

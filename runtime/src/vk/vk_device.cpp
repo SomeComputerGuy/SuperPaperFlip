@@ -1919,7 +1919,6 @@ void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen&
         vkCmdSetScissor(cmd, 0, 1, &sc);
     }
     pc[4] = scr.srgb ? 1.0f : 0.0f;
-    pc[5] = kUpscaleSharpness;
     constexpr float kTurn[4] = {1, 0, -1, 0};
     pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
     pc[12] = (float)scr.part.offset.x, pc[13] = (float)scr.part.offset.y;
@@ -1939,6 +1938,7 @@ void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen&
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
     const bool enlarged = std::max(pc[14] / (pc[2] * ext.width), pc[15] / (pc[3] * ext.height)) < 0.95f;  // as in present.frag
     const bool sharpened = enlarged && !raspberry_pi4();  // the sampler alone enlarges too, softer and four times faster
+    pc[5] = sharpened ? kUpscaleSharpness : 0;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sharpened || scr.srgb || pc[16] > 0 ? pipelines.full : pipelines.copy());
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);

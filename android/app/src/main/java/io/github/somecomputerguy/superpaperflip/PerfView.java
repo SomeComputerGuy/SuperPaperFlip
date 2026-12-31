@@ -43,9 +43,10 @@ final class PerfView extends View {
 
     void resetAverage() { stats.resetAverage(); }
 
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        post(look);
+    @Override protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        removeCallbacks(look);
+        if (visibility == VISIBLE) post(look);
     }
 
     @Override protected void onDetachedFromWindow() {

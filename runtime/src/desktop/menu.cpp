@@ -412,6 +412,7 @@ void leave_menu() {
 void pause(bool on) {
     live::pause(on);
     audio::set_paused(on);
+    performance::restart();
 }
 
 void show(bool bare) {

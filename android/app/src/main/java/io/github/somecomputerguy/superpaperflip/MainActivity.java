@@ -970,6 +970,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void pauseGame() {
         if (!playing) return;
         Native.setPaused(!resumed || menusPausing > 0);
+        if (perf != null) perf.resetAverage();
         showNews();
     }
 

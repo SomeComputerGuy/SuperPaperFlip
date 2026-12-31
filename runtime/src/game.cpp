@@ -88,7 +88,6 @@ public:
         start.settings.save_folder = config::save_dir;
         start.settings.seconds = seconds_now();
         start.settings.language = language();
-        start.settings.sound = config::mono ? 0 : 1;
         start.settings.own_options = kOwnOptions;
         std::string error;
         if (!console::prepare(start, error)) fatal("the game can't be started: %s", error.c_str());

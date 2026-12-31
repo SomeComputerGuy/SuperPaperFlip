@@ -86,6 +86,23 @@ void device() {
     check(gaps_before == 0 && gaps == 1 && dropped == 0 && jump < steepest * 1.03f, "a device with another clock hears no gaps and no jumps");
     const int left = queue::size();
     check(left > target_frames() / 2 && left < target_frames() * 3 / 2, "and the delay stays the same");
+
+    // the middle of what is queued, away from the fades
+    const auto sides = [](bool mono) {
+        flush(), set_mono(mono);
+        int16_t out[480][2];
+        queue::pull(out[0], 480);
+        const std::vector<int16_t> apart = [] {
+            std::vector<int16_t> v;
+            for (int i = 0; i < 2 * target_frames() + 960; i++) v.push_back(9000), v.push_back(-3000);
+            return v;
+        }();
+        queue::put(apart.data(), (int)apart.size() / 2);
+        for (int i = 0; i < 2; i++) queue::pull(out[0], 480);
+        set_mono(false);
+        return std::pair(out[240][0], out[240][1]);
+    };
+    check(sides(false) == std::pair<int16_t, int16_t>(9000, -3000) && sides(true) == std::pair<int16_t, int16_t>(3000, 3000), "in mono both sides play both");
 }
 
 }  // namespace

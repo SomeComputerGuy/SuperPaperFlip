@@ -25,7 +25,7 @@ constexpr uint32_t kFade = 240;     // frames (5 ms): each start, end and jump o
 bool g_playing = false;             // consumer only: false until the queue is as full as it should be
 std::atomic<float> g_gain{1.0f};
 std::atomic<float> g_boost{1.0f};
-std::atomic<bool> g_muted{false};
+std::atomic<bool> g_muted{false}, g_mono{false};
 constexpr float kCeiling = 31000.0f;
 constexpr float kRelease = 2.1e-4f;
 float g_limit = 1.0f;
@@ -93,6 +93,8 @@ void pull(int16_t* out, int frames) {
         const float level = std::min(starts ? in : 1, ends && n - i <= fade ? (n - i - 1) / (float)fade : 1);
         for (int side = 0; side < 2; side++) out[i * 2 + side] = (int16_t)((then[side] * in + now[side] * (1 - in)) * level);
     }
+    if (g_mono.load(std::memory_order_relaxed))
+        for (uint32_t i = 0; i < n; i++) out[i * 2] = out[i * 2 + 1] = (int16_t)((out[i * 2] + out[i * 2 + 1]) / 2);
     if (ends) g_playing = false, g_gaps += !quiet;
     g_silent = quiet && !g_playing;
     const float volume = g_muted.load(std::memory_order_relaxed) ? 0 : g_gain.load(std::memory_order_relaxed);
@@ -158,6 +160,8 @@ void set_volume(int percent) {
 }
 
 void set_muted(bool on) { g_muted = on; }
+
+void set_mono(bool on) { g_mono = on; }
 
 void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 15) / 20.0f); }
 

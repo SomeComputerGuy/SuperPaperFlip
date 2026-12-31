@@ -17,6 +17,7 @@ void stats(uint64_t& gaps, uint64_t& dropped);  // times the queue ran empty / f
 void set_paused(bool paused);                   // app in the background: fades out and stops the device
 void flush();                                   // drop what is queued
 void set_muted(bool on);
+void set_mono(bool on);                         // both sides play what they had apart
 void set_boost_db(int db);
 void set_volume(int percent);                   // 0 to 100, as it is heard: half of it sounds half as loud
 

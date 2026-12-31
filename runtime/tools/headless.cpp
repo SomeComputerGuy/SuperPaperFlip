@@ -521,7 +521,6 @@ int run(int argc, char** argv) {
         }
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
-        else if (option == "--sound-mode") start.settings.sound = whole<uint8_t>(next());
         else if (option == "--own-options") start.settings.own_options = true;
         else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();

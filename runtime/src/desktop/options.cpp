@@ -64,7 +64,7 @@ void apply(const std::string& name) {
     else if (name == "volume") audio::set_volume(number(name, 100)), menu_audio::set_volume(number(name, 100));
     else if (name == "music_volume") console::set_music_volume(number(name, 100)), menu_audio::set_music_volume(number(name, 100));
     else if (name == "record_thread") gfx::rec::use(on(true));
-    else if (name == "mono") config::mono = on(false);
+    else if (name == "mono") audio::set_mono(on(false));
     else if (name == "effects_volume") console::set_effects_volume(number(name, 100));
     else if (name == "auto_state") states::set_auto(number(name, 0));
     else if (name == "res_lines") live::set_lines(number(name, 0) > 0 ? std::clamp(number(name, 0), 240, 2160) : 0);

@@ -904,19 +904,18 @@ void GxRenderer::show() {
     vkCmdCopyImage(command_buffer(), R.tv.img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, color_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(parts.size()), parts.data());
 }
 
+void GxRenderer::drop_scene() {
+    if (!other_.image) return;
+    std::erase_if(framebuffers_, [&](Framebuffer& f) {
+        if (f.color != other_.image) return false;
+        retire_framebuffer(f.framebuffer);
+        return true;
+    });
+    retire_image(other_);
+    other_ = {};
+}
+
 void GxRenderer::change_scene(const gx::Frame& f, uint32_t draws) {
-    if (!looks::over_scene()) {
-        if (other_.image) {
-            std::erase_if(framebuffers_, [&](Framebuffer& f) {
-                if (f.color != other_.image) return false;
-                retire_framebuffer(f.framebuffer);
-                return true;
-            });
-            retire_image(other_);
-            other_ = {};
-        }
-        return;
-    }
     // the level is what most is drawn in
     std::vector<uint32_t> times(f.views.size());
     for (uint32_t n = 0; n < draws; ++n) times[f.draws[n].view]++;
@@ -1229,6 +1228,7 @@ const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
 
 void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options, bool wanted) {
     resize(options);
+    if (!looks::over_scene()) drop_scene();
     cached_ = &cached;
     take_vertices(f, cached);
     take_textures(f);
@@ -1283,7 +1283,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
         from = to;
         if (!c) break;
         if (c->scene) {
-            if (wanted) change_scene(f, c->draws);
+            if (wanted && looks::over_scene()) change_scene(f, c->draws);
         } else if (c->to_display()) copy_to_display(*c);
         else copy_to_texture(*c);
         if (!next.rect.empty()) clear_ = next;
