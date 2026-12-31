@@ -14,7 +14,8 @@ class Partition {
 public:
     virtual ~Partition() = default;
     // Bytes that belong to no file are zero, whatever the source has there: the game reads a few bytes past the end of some
-    // files and needs them so. false: a file cannot be read.
+    // files and needs them so. That is also why a read that starts in a file gets nothing of the next one: rebuilt images have
+    // them close together. false: a file cannot be read.
     bool read(uint64_t at, uint32_t size, uint8_t* to);
     // a whole file, by its name on the disc, e.g. "rel/relF.bin"; the main program is "/main.dol"
     bool file(const std::string& name, std::vector<uint8_t>& out);

@@ -94,7 +94,7 @@ static void put32(Bytes& b, size_t at, uint32_t v) {
 }
 
 // a small disc: a file of an odd length in a folder, and one behind it
-static void make_disc(const std::string& folder) {
+static void make_disc(const std::string& folder, uint32_t next = 0x10040) {
     fs::create_directories(folder + "/sys");
     fs::create_directories(folder + "/files/setup");
     const auto save = [&](const std::string& name, const Bytes& b) { std::ofstream(folder + "/" + name, std::ios::binary).write((const char*)b.data(), b.size()); };
@@ -103,7 +103,7 @@ static void make_disc(const std::string& folder) {
     put32(boot, 0x420, 0x8000 >> 2);
     put32(boot, 0x424, 0x9000 >> 2);
     const std::string names("\0setup\0odd.dat\0next.dat\0", 24);
-    const uint32_t entries[][3] = {{0x01000000, 0, 4}, {0x01000001, 0, 3}, {7, 0x10000 >> 2, 37}, {15, 0x10040 >> 2, 4}};
+    const uint32_t entries[][3] = {{0x01000000, 0, 4}, {0x01000001, 0, 3}, {7, 0x10000 >> 2, 37}, {15, next >> 2, 4}};
     for (const auto& e : entries) for (uint32_t v : e) put32(table, table.size(), v);
     table.insert(table.end(), names.begin(), names.end());
     put32(boot, 0x428, (uint32_t)(table.size() + 3) >> 2);
@@ -123,7 +123,12 @@ static void start_state(const std::string& folder) {
     Bytes got(0x60, 0xFF), want(0x60);
     std::fill(want.begin(), want.begin() + 5, 0xAA);
     std::fill(want.begin() + 0x20, want.begin() + 0x24, 0xBB);
-    check(disc->read(0x10020, 0x60, got.data()) && got == want, "zeros between the end of a file and the next one");
+    check(disc->read(0x10020, 0x20, got.data()) && disc->read(0x10040, 0x40, got.data() + 0x20) && got == want, "zeros between the end of a file and the next one");
+    make_disc(folder, 0x10028);  // as in a rebuilt image
+    const auto close = disc::open_folder(folder, err);
+    check(close && close->read(0x10020, 0x20, got.data()) && std::equal(got.begin(), got.begin() + 0x20, want.begin()), "and when the next one is close");
+    check(close && close->read(0x10028, 4, got.data()) && got[0] == 0xBB, "which is read, too");
+    make_disc(folder);
     check(disc->read(0x8000, 0x60, got.data()) && got == Bytes(0x60, 0xDD), "the main program at its place on the disc");
 
     recomp::Program program;

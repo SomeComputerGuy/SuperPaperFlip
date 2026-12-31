@@ -42,6 +42,7 @@ bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
     for (; it != parts_.end() && it->first < at + size; ++it) {
         const uint64_t from = std::max(at, it->first), end = std::min(at + size, it->first + it->second.size);
         if (from < end && !read_part(it->first, it->second, (uint32_t)(from - it->first), (uint32_t)(end - from), to + (from - at))) return false;
+        if (from == at && from < end) break;  // it reads this file, and past its end if at all
     }
     return true;
 }
