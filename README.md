@@ -148,14 +148,17 @@ You can also [build it yourself](docs/BUILD.md).
 - Make an empty folder called `portable` next to the program.
 - Everything is kept in there from then on (what you already have isn't moved for you).
 - When you update, move the folder next to the new program.
+- **Mac tip:** if macOS ignores it, move `SuperPaperFlip.app` on its own to another folder in Finder, put `portable` next to it and start it again. Do this after every update, too.
 
 </details>
 
 <details>
 <summary><b>Updating, and keeping your save safe</b></summary>
 
-1. Save in the game and close it.
-2. Copy the `save` folder somewhere safe. The list above says where it is. On Android, connect the device to a computer to reach it.
+1. Save in the game. Close it before you copy or replace files.
+2. Copy the `save` folder somewhere safe. The list above says where it is.
+   - **Android phone or handheld:** connect it to a computer to reach the folder.
+   - **Android TV:** open the options, choose the **?** at the top right and **Share game logs**. Turn on **Include save files** and save the .zip to a USB drive. Or copy the folder with `adb pull`.
 3. Install the new version over the old one. On a computer, just start the new one.
 
 **After updating:**
@@ -163,6 +166,7 @@ You can also [build it yourself](docs/BUILD.md).
 - If the new version changes how the game is translated, the first start prepares it again. This can take as long as the first time.
 - Pictures that a new version draws better are redrawn. You can play meanwhile and let it go on later.
 - Save states from an older version may not load, so save in the game, too.
+- **To put a save back:** close the game and copy the files back into the `save` folder, on an Android TV with `adb push`.
 - Android won't let you go back to an older version without uninstalling, and that can delete your save.
 
 </details>

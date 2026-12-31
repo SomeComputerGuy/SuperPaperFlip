@@ -44,7 +44,7 @@
 | Choose the resolution, up to 4K | Now, on Android, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
 | HD texture packs | Planned |
 | Your own Adreno driver package | Now, not tried yet |
-| Profiles for each device | Planned |
+| Profiles for each device | Now, for the Raspberry Pi 4 and the Orange Pi 5; more are planned |
 | Performance overlay | Planned |
 
 ## Frame rate

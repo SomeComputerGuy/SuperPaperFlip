@@ -2,7 +2,7 @@ name: windows
 on:
   push:
     branches: ["**"]
-    paths: ["runtime/**", "cmake/**", "CMakeLists.txt", "tools/windows/**", ".github/**"]
+    paths-ignore: ["README.md", "docs/**"]
   workflow_call:
   workflow_dispatch:
 permissions:
