@@ -207,6 +207,8 @@
     <string name="opt_cheat_stylish_hint">Elke sprong op een vijand eindigt in een stijlvolle beweging, zonder schudden.</string>
     <string name="opt_cheat_pit_key">Sleutel bij de laatste vijand</string>
     <string name="opt_cheat_pit_key_hint">In de Pit of 100 Trials heeft de laatste vijand van elke verdieping de sleutel.</string>
+    <string name="opt_cheat_missed">Gemiste voorwerpen terug</string>
+    <string name="opt_cheat_missed_hint">Een aanvalsvoorwerp dat geen vijand vindt, gaat terug in de tas.</string>
     <string name="opt_give_cards">Alle kaarten</string>
     <string name="opt_give_cards_hint">Minstens één van elke kaart.</string>
     <string name="opt_give_maps">Alle schatkaarten</string>

@@ -102,3 +102,4 @@ npcDropItem func 801E27F8
 npcs data 8056CA08
 charPixlItemWinOpen func 80194350
 player data 804CECD8
+itemNoEffect func 800269A0

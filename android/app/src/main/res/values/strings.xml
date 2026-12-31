@@ -210,6 +210,8 @@
     <string name="opt_cheat_stylish_hint">Every jump on an enemy ends in a stylish move, without shaking.</string>
     <string name="opt_cheat_pit_key">Pit key from the last enemy</string>
     <string name="opt_cheat_pit_key_hint">In the Pit of 100 Trials, the last enemy of each floor has the key.</string>
+    <string name="opt_cheat_missed">Missed items come back</string>
+    <string name="opt_cheat_missed_hint">An attack item that finds no enemy goes back into the bag.</string>
     <string name="opt_give_cards">All cards</string>
     <string name="opt_give_cards_hint">At least one of every card.</string>
     <string name="opt_give_maps">All treasure maps</string>

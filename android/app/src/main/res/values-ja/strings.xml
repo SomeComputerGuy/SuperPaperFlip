@@ -207,6 +207,8 @@
     <string name="opt_cheat_stylish_hint">敵を踏むたびに、振らなくてもスタイリッシュな技が決まります。</string>
     <string name="opt_cheat_pit_key">最後の敵がカギを持つ</string>
     <string name="opt_cheat_pit_key_hint">100部屋ダンジョンで、各階の最後の敵がカギを落とします。</string>
+    <string name="opt_cheat_missed">空振りアイテムが戻る</string>
+    <string name="opt_cheat_missed_hint">敵がいないときに使った攻撃アイテムは、バッグに戻ります。</string>
     <string name="opt_give_cards">すべてのカード</string>
     <string name="opt_give_cards_hint">すべてのカードが1枚以上手に入ります。</string>
     <string name="opt_give_maps">すべての宝の地図</string>

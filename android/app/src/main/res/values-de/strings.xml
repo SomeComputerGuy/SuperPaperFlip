@@ -207,6 +207,8 @@
     <string name="opt_cheat_stylish_hint">Jeder Sprung auf einen Gegner endet mit einer Stilaktion, ohne Schütteln.</string>
     <string name="opt_cheat_pit_key">Schlüssel beim letzten Gegner</string>
     <string name="opt_cheat_pit_key_hint">In der Grube der 100 Prüfungen hat der letzte Gegner jeder Ebene den Schlüssel.</string>
+    <string name="opt_cheat_missed">Wirkungslose Items zurück</string>
+    <string name="opt_cheat_missed_hint">Ein Angriffs-Item, das keinen Gegner findet, kommt zurück in die Tasche.</string>
     <string name="opt_give_cards">Alle Karten</string>
     <string name="opt_give_cards_hint">Mindestens eine von jeder Karte.</string>
     <string name="opt_give_maps">Alle Schatzkarten</string>

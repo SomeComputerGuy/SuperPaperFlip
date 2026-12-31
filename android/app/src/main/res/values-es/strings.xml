@@ -207,6 +207,8 @@
     <string name="opt_cheat_stylish_hint">Cada salto sobre un enemigo acaba en una acrobacia, sin agitar.</string>
     <string name="opt_cheat_pit_key">Llave en el último enemigo</string>
     <string name="opt_cheat_pit_key_hint">En las Cien Mazmorras, el último enemigo de cada piso tiene la llave.</string>
+    <string name="opt_cheat_missed">Recuperar objetos fallidos</string>
+    <string name="opt_cheat_missed_hint">Un objeto de ataque que no encuentra enemigos vuelve a la bolsa.</string>
     <string name="opt_give_cards">Todas las cartas</string>
     <string name="opt_give_cards_hint">Al menos una de cada carta.</string>
     <string name="opt_give_maps">Todos los mapas del tesoro</string>

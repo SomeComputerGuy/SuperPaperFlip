@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstring>
 #include <string_view>
+#include <utility>
 
 #include "../guest_map.h"
 
@@ -13,7 +14,7 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0};
 std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -21,7 +22,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}};
 
 uint32_t g_pouch, g_story, g_npcs, g_room, g_player;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
@@ -110,8 +111,17 @@ void enemy_hp(Cpu* c) {  // r23 is the damage, r24 the enemy, r0 what it has lef
     if (cheat(strike) && (int32_t)c->r[23] > 0 && (int32_t)c->r[0] > 0 && !fights_on(ld32(c->r[24] + 0x49C))) c->r[0] = 0;
 }
 
+uint32_t g_used = 0;  // the item that was taken out of the bag last
 void used_item(Cpu* c) {  // the branch around taking it out of the bag, for things that are not items
     if (cheat(keep)) c->cr[0] = 1;
+    g_used = cheat(keep) || c->r[3] < 0x41 || c->r[3] >= 0xD8 ? 0 : c->r[3];
+}
+// The message of an item's script r3 comes (r4: for the first time). Message 0, "no effect": the item goes back into the bag.
+void no_effect(Cpu* c) {
+    if (!c->r[4] || !g_used || ld32(ld32(c->r[3] + 0x14))) return;
+    const uint32_t item = std::exchange(g_used, 0);
+    for (uint32_t slot = g_pouch + 0x60; cheat(missed) && slot < g_pouch + 0x74; slot += 2)
+        if (!ld16(slot)) return st16(slot, item);
 }
 // Into the first free slot of `count`, as the game's pouchAddItem does it, but the one in use stays.
 void unlock(uint32_t slots, int count, uint32_t item) {
@@ -289,7 +299,7 @@ const std::vector<Place> kPlaces = {
     {"hudMain", 0x468, 0x41820118, kAll, clock_second},
     {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
     {"an2_dark", 0xFC, 0x54000739, kAll, darkness},
-    {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}};
+    {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}, {"itemNoEffect", 0, 0x94210000, kUpper, no_effect}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();

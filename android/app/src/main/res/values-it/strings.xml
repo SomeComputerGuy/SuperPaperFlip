@@ -207,6 +207,8 @@
     <string name="opt_cheat_stylish_hint">Ogni salto su un nemico finisce con un\'acrobazia, senza scuotere.</string>
     <string name="opt_cheat_pit_key">Chiave all\'ultimo nemico</string>
     <string name="opt_cheat_pit_key_hint">Nel Labirinto dei 100 livelli, l\'ultimo nemico di ogni piano ha la chiave.</string>
+    <string name="opt_cheat_missed">Recupera oggetti a vuoto</string>
+    <string name="opt_cheat_missed_hint">Un oggetto d\'attacco che non trova nemici torna nella borsa.</string>
     <string name="opt_give_cards">Tutte le carte</string>
     <string name="opt_give_cards_hint">Almeno una di ogni carta.</string>
     <string name="opt_give_maps">Tutte le mappe del tesoro</string>

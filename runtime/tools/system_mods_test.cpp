@@ -102,6 +102,16 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     st32(kList + 0x4F0, 0);
     check(leaves(3) == 0x30, "the last one leaves it");
 
+    const uint32_t kScript = kNpcs + 0x180;
+    st32(kScript + 0x14, kScript + 0x20), st32(kScript + 0x20, 0), memset(ppc_ptr(kPouch + 0x60), 0, 20), st16(kPouch + 0x60, 0x50);
+    mods::set_option("cheat_keep", 0), mods::set_option("cheat_missed", 1);
+    const auto use = [&](uint32_t item, uint32_t first) { r("pausewinUpdate", 0x4F0, 3, item), c.r[3] = kScript, r("itemNoEffect", 0, 4, first); return ld32(kPouch + 0x60); };
+    check(use(0x47, 0) == 0x00500000 && use(0x47, 1) == 0x00500047 && !ld16(kPouch + 0x64), "an item without effect goes back into the bag, once");
+    st16(kPouch + 0x62, 0), st32(kScript + 0x20, 0x49);
+    check(use(0x47, 1) == 0x00500000, "but not one that did something");
+    st32(kScript + 0x20, 0), mods::set_option("cheat_keep", 1);
+    check(use(0x47, 1) == 0x00500000, "nor one that never left it");
+
     const uint32_t kSlots = kPouch + 0xB4, kPixlSlots = kPouch + 0xC4;
     memset(ppc_ptr(kSlots), 0, 0x50);
     st32(kSlots, 0x010100D8), st32(kPixlSlots, 0x000000DE), st8(kPouch + 0x10C, 7), st32(kPouch + 0x310, 0);

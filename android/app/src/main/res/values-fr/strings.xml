@@ -207,6 +207,8 @@
     <string name="opt_cheat_stylish_hint">Chaque saut sur un ennemi finit par une acrobatie, sans secouer.</string>
     <string name="opt_cheat_pit_key">Clé sur le dernier ennemi</string>
     <string name="opt_cheat_pit_key_hint">Dans le Puits des 100 épreuves, le dernier ennemi de chaque étage a la clé.</string>
+    <string name="opt_cheat_missed">Récupérer les objets ratés</string>
+    <string name="opt_cheat_missed_hint">Un objet d\'attaque qui ne trouve aucun ennemi retourne dans le sac.</string>
     <string name="opt_give_cards">Toutes les cartes</string>
     <string name="opt_give_cards_hint">Au moins un exemplaire de chaque carte.</string>
     <string name="opt_give_maps">Tous les plans au trésor</string>

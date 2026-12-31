@@ -325,6 +325,7 @@ Switch them on and off while you play. Back up your save first.
 - **Full healing:** everything that heals fills all your HP
 - **No darkness in 7-2**
 - **Always stylish:** every jump on an enemy ends in a stylish move, without shaking
+- **Missed items come back:** an attack item that finds no enemy goes back into the bag
 - **Pit key from the last enemy:** in the Pit of 100 Trials, the last enemy of each floor has the key
 - **Once, at the press of a button:** all cards, all treasure maps, highest attack and HP, all characters, all Pixls
 

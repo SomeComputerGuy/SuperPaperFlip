@@ -320,7 +320,8 @@ std::vector<Row> mods() {
                   toggle("opt_cheat_moon", "opt_cheat_moon_hint", "cheat_moon", false), toggle("opt_cheat_status", "opt_cheat_status_hint", "cheat_status", false),
                   toggle("opt_cheat_clock", "opt_cheat_clock_hint", "cheat_clock", false), toggle("opt_cheat_tokens", "opt_cheat_tokens_hint", "cheat_tokens", false),
                   toggle("opt_cheat_light", "opt_cheat_light_hint", "cheat_light", false),
-                  toggle("opt_cheat_stylish", "opt_cheat_stylish_hint", "cheat_stylish", false), toggle("opt_cheat_pit_key", "opt_cheat_pit_key_hint", "cheat_pit_key", false)}) {
+                  toggle("opt_cheat_stylish", "opt_cheat_stylish_hint", "cheat_stylish", false), toggle("opt_cheat_pit_key", "opt_cheat_pit_key_hint", "cheat_pit_key", false),
+                  toggle("opt_cheat_missed", "opt_cheat_missed_hint", "cheat_missed", false)}) {
         r.indent = true;
         rows.push_back(std::move(r));
     }

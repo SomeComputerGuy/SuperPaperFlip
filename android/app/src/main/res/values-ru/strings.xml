@@ -207,6 +207,8 @@
     <string name="opt_cheat_stylish_hint">Каждый прыжок на врага завершается трюком, трясти не нужно.</string>
     <string name="opt_cheat_pit_key">Ключ у последнего врага</string>
     <string name="opt_cheat_pit_key_hint">В Pit of 100 Trials ключ оставляет последний враг каждого этажа.</string>
+    <string name="opt_cheat_missed">Возврат предметов</string>
+    <string name="opt_cheat_missed_hint">Атакующий предмет, не нашедший врага, возвращается в сумку.</string>
     <string name="opt_give_cards">Все карточки</string>
     <string name="opt_give_cards_hint">Хотя бы по одной карточке каждого вида.</string>
     <string name="opt_give_maps">Все карты сокровищ</string>
