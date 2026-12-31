@@ -74,6 +74,10 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(ld32(kPouch + 0x1C) == 999 && ld32(kPouch + 0x688) == 9999, "coins and tokens are full");
     check(r("mobj_blk", 0x444, 3, 1) == 10 && r("npcHandleHitXp", 0x98, 31, 100) == 500 && r("npcHandleHitXp", 0x98, 31, -100) == (uint32_t)-100, "coins and points are multiplied");
     check(!r("evt_shop_howzit_select_item", 0x1B8, 5, 30) && !r("evt_choco_machine_get_bar", 0x110, 5, 50) && !r("select_disp", 0x850, 5, 30), "shops are free");
+    check(r("evt_shop_wait_coin_sfx", 0x30, 3, 994) == 999, "a shop waits for no coins that are given back");
+    mods::set_option("cheat_coins", 0);
+    st32(kPouch + 0x1C, 30), run("pouchMain", 0);
+    check(r("evt_shop_wait_coin_sfx", 0x30, 3, 30) == 999 && r("evt_shop_wait_coin_sfx", 0x30, 3, 25) == 25, "nor for those of a free item, but for those that are paid");
     c.f[31].ps0 = 2;
     run("marioSpeedFactor", 0x98);
     check(c.f[31].ps0 == 3, "the player is faster");

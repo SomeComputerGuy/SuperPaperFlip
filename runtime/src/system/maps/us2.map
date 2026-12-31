@@ -19,6 +19,7 @@ itemHandlePickupEffect func 80077630
 itemBlkGiveContainingItem func 8007CE48
 mobj_blk func 800F68CC
 mobj_blk_multicoin func 800F721C
+evt_shop_wait_coin_sfx func 8010CB80
 evt_shop_howzit_select_item func 8010DD9C
 evt_shop_get_card_bag func 8010EA78
 evt_shop_select_card func 8010EFA4

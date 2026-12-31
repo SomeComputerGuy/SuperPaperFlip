@@ -22,6 +22,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens}};
 
 uint32_t g_pouch, g_story;  // where the program has them
+constexpr uint32_t kMostCoins = 999;
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
 bool cheat(const std::atomic<int>& option) { return on(cheats) && on(option); }
@@ -108,8 +109,10 @@ void enemy_hp(Cpu* c) {  // r23 is the damage, r24 the enemy, r0 what it has lef
 void used_item(Cpu* c) {  // the branch around taking it out of the bag, for things that are not items
     if (cheat(keep)) c->cr[0] = 1;
 }
-void every_step(Cpu*) {
-    if (cheat(coins)) st32(g_pouch + 0x1C, 999);
+uint32_t g_coins = 0;  // at the end of the step before
+void every_step(Cpu*) {  // after the game's scripts, before the number of coins on the screen moves
+    if (cheat(coins)) st32(g_pouch + 0x1C, kMostCoins);
+    g_coins = ld32(g_pouch + 0x1C);
     if (cheat(tokens)) st32(g_pouch + 0x688, 9999);
 }
 void picked_coins(Cpu* c) { c->r[3] *= times(pickup, 1); }
@@ -118,6 +121,11 @@ void enemy_points(Cpu* c) {
 }
 void price(Cpu* c) {  // of what a shop sells: for its list, for the question and for paying
     if (cheat(shop)) c->r[5] = 0;
+}
+// After each payment the script waits for the sound of coins being counted, except when the player has 999 (r3). It never
+// comes if nothing was paid or every_step gives the coins back.
+void paid(Cpu* c) {
+    if (cheat(coins) || (cheat(shop) && c->r[3] == g_coins)) c->r[3] = kMostCoins;
 }
 void speed_factor(Cpu* c) {
     if (const int percent = times(speed, 100); percent != 100) c->f[31].ps0 = (float)(c->f[31].ps0 * percent / 100);
@@ -168,6 +176,7 @@ const std::vector<Place> kPlaces = {
     {"evt_shop_get_card_bag", 0x134, 0x7EE3BB78, kAll, price}, {"evt_shop_select_card", 0x1A8, 0x48000001, kCall, price},
     {"evt_shop_get_map_info", 0xF8, 0x7F83E378, kAll, price}, {"evt_shop_flimm_select_item", 0xF8, 0x7F83E378, kAll, price},
     {"evt_shop_select_item", 0xF8, 0x7F83E378, kAll, price}, {"evt_choco_machine_get_bar", 0x110, 0x48000001, kCall, price},
+    {"evt_shop_wait_coin_sfx", 0x30, 0x2C0303E7, kAll, paid},
     {"select_disp", 0x850, 0x4CC63182, kAll, price, 0x85C},
     {"marioSpeedFactor", 0x98, 0xFC20F890, kAll, speed_factor},
     {"marioJump", 0xA8, 0xC01F0CD8, kAll, jump_time}, {"marioJump", 0x1D4, 0xD01F0CE0, kAll, jump_height},
