@@ -78,6 +78,7 @@ namespace {
           "  --sound <file>             what the console plays, as WAV\n"
           "  --press <n>                holds 2 in 3 of n readings of the remote\n"
           "  --saves <folder>           keeps the save files there\n"
+          "  --language <n>             the console's (system/settings.h; default: the disc's region's, as in the app)\n"
           "  --own-options              with --changed: \"+\" is the app's own button, and \"-\" opens the game's menu\n"
           "  --record <file> <n> <m>    m pictures from picture n on, for gx_replay\n"
           "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n"
@@ -475,6 +476,7 @@ int run(int argc, char** argv) {
     if (argc < 3) usage();
     std::string code, error, folder = argv[1];
     bool interpret = false, changed = false;
+    int language = -1;
     std::string state_at;
     std::vector<std::string> without;
     std::vector<Watched> watched;
@@ -501,6 +503,7 @@ int run(int argc, char** argv) {
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
         else if (option == "--own-options") start.settings.own_options = true;
+        else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
@@ -537,6 +540,13 @@ int run(int argc, char** argv) {
     const wii::Bytes map = read_file(argv[2]);
     wii::Bytes dol, packed;
     if (disc && (!disc->file("/main.dol", dol) || !disc->file("rel/relF.bin", packed))) fatal("the disc has no program");
+    if (disc) {
+        uint8_t id[4] = {};
+        disc->read(0, sizeof id, id);
+        console::Region region;
+        if (!console::region_of((char)id[3], region)) fatal("the disc is of no known region");
+        start.settings.language = language < 0 ? console::default_language(region) : (uint8_t)language;
+    }
     recomp::Program program;
     wii::Bytes unpacked;
     wii::Module module;
