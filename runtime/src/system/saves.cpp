@@ -127,6 +127,12 @@ bool write_folder([[maybe_unused]] const std::string& folder) {
 #endif
 }
 
+// FAT writes a new name first and where its contents are only with the file or folder itself, so both are flushed.
+bool rename_for_good(const std::string& from, const std::string& to) {
+    const fs::path folder = fs::path(to).parent_path();
+    return rename_over(from, to) && write_folder(to) && write_folder(folder.empty() ? "." : folder.string());
+}
+
 bool write_file(const std::string& path, const std::vector<uint8_t>& contents) {
     const std::string part = path + kNew;
     FILE* f = fopen(part.c_str(), "wb");
@@ -136,8 +142,7 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& contents) {
 bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path) {
     bool ok = f && written && fflush(f) == 0 && on_device(fileno(f));
     if (f) ok &= fclose(f) == 0;
-    const fs::path folder = fs::path(path).parent_path();
-    if (ok && rename_over(part, path)) return write_folder(folder.empty() ? "." : folder.string());
+    if (ok && rename_for_good(part, path)) return true;
     unlink(part.c_str());
     return false;
 }

@@ -253,19 +253,6 @@ static void interrupted() {
     const Levels before = {9, 6, 7, 8}, after = {20, 21, 7, 8};
     prepare();
     check(finish() && levels() == before && !fs::exists(g_at / "save/restoring"), "ended while a backup is read: nothing has changed");
-    // a move that ends between its two names: the drive has the folder in both places
-    const fs::path now = g_at / "save/R8PE";
-    const auto old_ones = [] { return std::ranges::count_if(fs::directory_iterator(g_at / "save"), [](const auto& f) { return f.path().filename().string().starts_with("before-"); }); };
-    {
-        prepare(), restore({true, false, false});
-        const Bytes list = read(g_at / "save/restored/files");
-        const std::string text(list.begin(), list.end());
-        const size_t from = text.find("before-");
-        const fs::path was = g_at / "save" / (text.substr(from, text.find('\n', from) - from) + ".R8PE");
-        for (const char* name : {"wiimario02", "wiimario03"}) fs::copy(now / name, waits / name);  // completed before
-        fs::rename(now, was), fs::copy(waits, now, fs::copy_options::recursive);
-        check(from != text.npos && finish() && levels() == after && nothing_left() && old_ones() == 1, "ended while the restored save takes its place");
-    }
     prepare(), restore({true, false, false});
     put(waits / "wiimario02.new", words("half"));
     check(finish() && levels() == after, "ended while the files are completed");
@@ -431,8 +418,6 @@ static void before_all() {
 static bool nothing_left() {
     for (const std::string& name : names(g_at / "states"))
         if (name.find(".new") != name.npos || name.find(".old") != name.npos) return false;
-    for (const auto& f : fs::recursive_directory_iterator(g_at / "save"))
-        if (f.path().filename() == "restore-part") return false;
     return !fs::exists(g_at / "save/restoring") && !fs::exists(g_at / "save/restored") && !fs::exists(g_at / "save/restore-done");
 }
 
@@ -536,7 +521,7 @@ static void older_backup() {
 #ifdef __linux__
     if (const pid_t child = fork()) waitpid(child, nullptr, 0);
     else {
-        g_steps = 3, g_then = Then::End;  // the note is flushed, gets its name and its folder is flushed
+        g_steps = 4, g_then = Then::End;  // the note is flushed, gets its name, which is flushed, and its folder, too
         to_file({true, false, false});
         _exit(0);
     }
