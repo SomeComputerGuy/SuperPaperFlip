@@ -216,6 +216,13 @@ Slot slot(int slot) {
     return s;
 }
 
+std::string why_not(const std::string& file) {
+    console::StateInfo info;
+    std::string why;
+    if (console::state_info(file, g_game, info, why)) return "";
+    return why.ends_with("the app") ? "backup_states_other_app" : why.ends_with("the game") ? "backup_states_other_edition" : "backup_states_damaged";
+}
+
 bool remove(int slot) {
     if (slot < 1 || slot > kAllSlots) return false;
     {

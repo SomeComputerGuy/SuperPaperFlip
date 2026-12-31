@@ -1,0 +1,8 @@
+# backups and restores of save files, without the game (runtime/src/backup.cpp)
+add_executable(backup_test EXCLUDE_FROM_ALL runtime/tools/backup_test.cpp runtime/src/backup.cpp runtime/src/system/saves.cpp runtime/src/system/save_file.cpp runtime/src/system/wii_save.cpp)
+target_include_directories(backup_test PRIVATE runtime/include runtime/src ${libarchive_SOURCE_DIR}/libarchive)
+target_link_libraries(backup_test PRIVATE archive_static)
+if(WIN32)
+  windows_program(backup_test)
+  target_sources(backup_test PRIVATE runtime/src/platform_windows.cpp runtime/src/crash_info.cpp)
+endif()

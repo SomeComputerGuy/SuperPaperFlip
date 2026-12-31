@@ -25,15 +25,6 @@ namespace {
 constexpr const char *kNew = ".new", *kFolder = "/backups/";
 std::mutex g_one;  // at a time: all calls use the same names for unfinished files
 
-// until the device has it, not only the system
-bool finish(FILE* f) {
-#ifdef _WIN32
-    return fflush(f) == 0 && _commit(_fileno(f)) == 0;
-#else
-    return fflush(f) == 0 && fsync(fileno(f)) == 0;
-#endif
-}
-
 bool rename_over(const std::string& from, const std::string& to) {
 #ifdef _WIN32
     // a virus scanner or an indexer may hold a new file for a moment
@@ -111,6 +102,15 @@ bool read_file(const std::string& path, std::vector<uint8_t>& to) {
     return ok;
 }
 
+bool on_device(int file) {
+#ifdef _WIN32
+    return _commit(file) == 0;
+#else
+    // another app's document or a network drive may not know this step
+    return fsync(file) == 0 || errno == EINVAL || errno == ENOSYS || errno == EROFS;
+#endif
+}
+
 // The new name of a file lasts only when its folder is written, too. Windows has no such step; some storage of
 // Android devices cannot do it, which is no failure.
 bool write_folder([[maybe_unused]] const std::string& folder) {
@@ -134,7 +134,7 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& contents) {
 }
 
 bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path) {
-    bool ok = f && written && finish(f);
+    bool ok = f && written && fflush(f) == 0 && on_device(fileno(f));
     if (f) ok &= fclose(f) == 0;
     const fs::path folder = fs::path(path).parent_path();
     if (ok && rename_over(part, path)) return write_folder(folder.empty() ? "." : folder.string());

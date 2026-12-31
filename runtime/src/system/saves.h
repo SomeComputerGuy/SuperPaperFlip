@@ -25,6 +25,7 @@ bool put_in_place(FILE* f, bool written, const std::string& part, const std::str
 
 bool read_file(const std::string& path, std::vector<uint8_t>& to);
 bool write_file(const std::string& path, const std::vector<uint8_t>& contents);  // in one step, too, but without a backup
+bool on_device(int file);  // waits until the device has it, not only the system
 bool write_folder(const std::string& folder);  // new names in it last from then on
 
 }  // namespace console::saves
