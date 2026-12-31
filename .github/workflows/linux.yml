@@ -1,5 +1,8 @@
 name: linux
 on:
+  push:
+    branches: ["**"]
+    paths: ["runtime/**", "cmake/**", "CMakeLists.txt", "tools/linux/**", ".github/**"]
   workflow_call:
   workflow_dispatch:
 permissions:

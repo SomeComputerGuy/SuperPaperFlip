@@ -1,5 +1,8 @@
 name: windows
 on:
+  push:
+    branches: ["**"]
+    paths: ["runtime/**", "cmake/**", "CMakeLists.txt", "tools/windows/**", ".github/**"]
   workflow_call:
   workflow_dispatch:
 permissions:
