@@ -46,16 +46,28 @@ std::string no_window() {
 std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
     using ui::Button;
     using ui::text;
-    constexpr const char* kGame = "game";  // the option that keeps the place of the player's copy
+    constexpr const char *kGame = "game", *kAccepted = "game_accepted";  // the options that keep the place of the player's copy, and which changed program may run
     std::string path = given.empty() ? options::word(kGame) : given;
     for (;;) {
         ui::SetupPage page;
         page.info = text("setup_welcome");
         if (!path.empty()) {
             std::string why, file;
+            game::accept(options::word(kAccepted));
             if (auto opened = game::open(path, why, &file)) {
                 options::set(kGame, path);
                 return opened;
+            }
+            if (why == "game_changed") {
+                file = std::filesystem::path(path).filename().string();
+                ui::Dialog d;
+                d.title = text("game_changed_title");
+                d.text = text(why, {file});
+                d.buttons = {{text("opt_cancel"), Button::Cancel}, {text("load_anyway"), Button::Red}};
+                if (!stage.windowless() && stage.ask(d) == 1) {
+                    options::set(kAccepted, game::changed());
+                    continue;
+                }
             }
             page.words = path + "\n" + text(why, {file});
             page.problem = true;

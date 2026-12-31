@@ -149,7 +149,9 @@ final class Pads {
 
     /** the game's texts show the buttons of device(); its own while the keyboard is used */
     void show() {
-        if (device() == null || keysUsed) InputMapper.hide();
+        final int pictures = InputMapper.pictures(prefs);
+        if (pictures > InputMapper.GAMES_OWN) map().showAs(pictures);
+        else if (pictures == InputMapper.GAMES_OWN || device() == null || keysUsed) InputMapper.hide();
         else map().show();
         changed.run();
     }

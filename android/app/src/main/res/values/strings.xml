@@ -39,6 +39,9 @@
     <string name="game_unreadable">The game can\'t be read from this file. It may be damaged or incomplete, or not a disc image.</string>
     <string name="game_gone">“%1$s” can\'t be found any more. It was moved or deleted, or its drive is not connected. Please choose your game again.</string>
     <string name="game_unknown">SuperPaperFlip does not know this version of the game.</string>
+    <string name="game_changed_title">This copy of the game was changed</string>
+    <string name="game_changed">“%1$s” is Super Paper Mario, but its program is not the original one. That can come from a mod or from damage.\n\nIt may work. It can also crash, stop at some place or damage your saves. Back up your saves first.</string>
+    <string name="load_anyway">Load anyway</string>
     <string name="work_channel">Game setup</string>
     <string name="work_compiling">Preparing the game code</string>
     <string name="check_running">Checking the game files...</string>
@@ -90,6 +93,9 @@
     <string name="opt_page_res_hint">Rendering resolution, enlarging</string>
     <string name="opt_resolution">Rendering resolution</string>
     <string name="opt_resolution_hint">Automatic fits the screen. Higher is sharper and more demanding.</string>
+    <string name="opt_dyn_res">Dynamic resolution</string>
+    <string name="opt_dyn_res_hint">Lowers the resolution when the game can\'t keep its frame rate, and raises it again when it can. At most to half of the chosen one, and not below 540p.</string>
+    <string name="opt_dyn_res_none">Does not work with this graphics driver</string>
     <string name="opt_best">Find the best settings</string>
     <string name="opt_best_hint">Measures for about a minute which graphics settings this device can hold, then asks before it changes anything</string>
     <string name="opt_slow_hint">Offer it when the game is too slow</string>
@@ -194,6 +200,11 @@
     <string name="opt_perf">Performance overlay</string>
     <string name="opt_perf_hint">Frame rate, frame time, load, temperatures, battery, settings in use, position</string>
     <string name="opt_perf_hint_tv">Frame rate, frame time, load, temperatures, settings in use</string>
+    <string name="opt_perf_screen">Screen of the overlay</string>
+    <string-array name="perf_screens">
+        <item>With the game</item>
+        <item>Second screen</item>
+    </string-array>
     <string name="opt_perf_reset">Reset its position</string>
     <string name="perf_show">Show the overlay</string>
     <string name="perf_fps">Frame rate</string>
@@ -262,6 +273,15 @@
     </string-array>
     <string name="opt_page_controller">Set up buttons</string>
     <string name="opt_page_controller_hint">See and try what each button does, or change it; sticks</string>
+    <string name="opt_button_pictures">Button pictures</string>
+    <string name="opt_button_pictures_hint">The buttons the game shows in its texts and on the title screen. Automatic: those of the controller you use.</string>
+    <string-array name="button_pictures">
+        <item>Automatic</item>
+        <item>Wii Remote</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Rumble</string>
     <string name="opt_rumble_hint">On the controller, or on this device when you play by touch or the controller can\'t rumble</string>
     <string name="opt_rumble_strength">Rumble strength</string>
@@ -399,6 +419,8 @@
     <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
     <string name="opt_one_is_no">“Cancel” answers No</string>
     <string name="opt_one_is_no_hint">In questions with Yes and No, the button for “Cancel” chooses No. On the Wii it does nothing there.</string>
+    <string name="opt_talk_on">Hold a button to keep speech going</string>
+    <string name="opt_talk_on_hint">While you hold the button that jumps, speech goes on by itself, page after page. It stops at questions.</string>
     <string name="opt_redrawn">Redrawn pictures</string>
     <string name="opt_redrawn_hint">Off shows the pictures as they are on the disc. The redrawn ones are kept.</string>
     <string name="opt_group_cheats">Cheats</string>
@@ -493,6 +515,10 @@
     <string name="opt_title">Back to the title screen</string>
     <string name="opt_title_hint">Leaves the running game, for example to choose another save.</string>
     <string name="opt_title_go">To the title</string>
+    <string name="opt_new_game">Start a new game</string>
+    <string name="opt_new_game_hint">Looks for an empty file and goes to the title screen. Your saves stay as they are.</string>
+    <string name="new_game_free">File %1$d is empty. Choose it on the title screen, and a new game begins. Your other files stay as they are.</string>
+    <string name="new_game_none">All four files of the game are in use, so there is no room for a new game. On the title screen you can delete one of them. Make a backup first.</string>
     <string name="opt_restart">Restart</string>
     <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
     <string name="restart_text">Unsaved progress is lost.</string>
@@ -728,6 +754,7 @@
     <string name="folders_hint">Where your saves, save states and settings are kept</string>
     <string name="kept_save_whole">Whole save from before a restore</string>
     <string name="kept_save_file">File %1$d, level %2$d</string>
+    <string name="save_played">play time %s</string>
     <string name="backup_import_more">Single files work too: the game\'s own save files (wiimario00 to wiimario03), data.bin from a Wii, or slot1–5.state and .png of save states. Choose them together: long-press the first, then tap the others.</string>
     <string name="backup_dolphin">Choose a Dolphin folder</string>
     <string name="backup_dolphin_hint">Brings in your save from the Dolphin emulator. Choose Dolphin\'s folder “Wii”, a folder above it or the folder of the save.</string>

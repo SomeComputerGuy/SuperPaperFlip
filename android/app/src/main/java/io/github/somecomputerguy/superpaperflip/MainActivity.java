@@ -69,9 +69,9 @@ import java.util.function.Consumer;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2, ALLOW_FOLDERS = 8, PICK_FOLDER = 9;
     private static final String TAG = "superpaperflip";
-    static final String GAME = "game", GAME_NAME = "game_name";
+    static final String GAME = "game", GAME_NAME = "game_name", ACCEPTED = "game_accepted";
     private static final long SAVE_WAIT_MS = 15000;
-    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
+    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, ACCEPTED, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, CHOOSE_DRIVER = 4, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
@@ -203,10 +203,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void applySettings() {
-        SafeStart.option("lines", prefs.getInt("res_lines", 0));
+        SafeStart.option("lines", lines());
         applyAspect();
         if (prefs.contains("vsync") || SafeStart.on) SafeStart.option("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        SafeStart.option("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
+        SafeStart.option("redrawn", redrawn() ? 1 : 0);
         for (String name : SafeStart.SWITCHES)
             if (prefs.contains(name) || SafeStart.on) SafeStart.option(name, prefs.getBoolean(name, false) ? 1 : 0);
         for (String name : SafeStart.NUMBERS)
@@ -297,7 +297,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** "Reset picture": what a slow or faulty graphics chip may not take goes back to its start. */
     private void startWithPictureReset() {
         final SharedPreferences.Editor e = prefs.edit();
-        for (String name : new String[] {"res_lines", "tv_aspect", "vsync", "record_thread"}) e.remove(name);
+        for (String name : new String[] {"res_lines", "dyn_res", "tv_aspect", "vsync", "record_thread"}) e.remove(name);
         SafeStart.resetLooks(e);
         e.commit();
         Native.setOption("vsync", 0);
@@ -345,11 +345,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void restartFresh() { restart(null, false); }
 
+    private static volatile Uri tried;  // the file opened last
+
+    /** A changed copy of the game that fits: whether to play it is for the player to say. */
+    private void askChanged(String text) {
+        new GameDialog(this).title(R.string.game_changed_title).message(text).cancelable(false).button(R.string.opt_cancel, null)
+                .button(R.string.load_anyway, () -> {
+                    prefs.edit().putString(ACCEPTED, Native.changedGame()).commit();
+                    open(tried);
+                }).destructive().show();
+    }
+
     private void open(Uri file) {
         Context app = getApplicationContext();
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (WorkService.Work.start(this, WorkService.Work.OPEN, () -> {
             SharedPreferences p = app.getSharedPreferences("settings", MODE_PRIVATE);
+            tried = file;
+            Native.acceptGame(p.getString(ACCEPTED, ""));
             int why = openGame(app, file, language);
             if (why == 0) {
                 ready = Native.isPrepared();
@@ -380,6 +393,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             switch (why) {
                 case "game_wrong": return R.string.game_wrong;
                 case "game_unknown": return R.string.game_unknown;
+                case "game_changed": return R.string.game_changed;
                 default: return R.string.game_unreadable;
             }
         } catch (FileNotFoundException | SecurityException e) {
@@ -399,7 +413,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         askNotifications();
         Context app = getApplicationContext();
-        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0) != 0, apart);
+        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), prefs.getString(ACCEPTED, ""), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", redrawn() ? 1 : 0) != 0, apart);
         if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> {
             String err = PrepareService.Job.run(app, what);
             ready = Native.isPrepared();  // also if it ended at the pictures
@@ -436,7 +450,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (opened) checkAndStart();
             else {
                 String[] why = err.split(" ", 2);  // the text, and the file's name
-                showSetup(getString(Integer.parseInt(why[0]), why[1]));
+                final String text = getString(Integer.parseInt(why[0]), why[1]);
+                showSetup(text);
+                if (Integer.parseInt(why[0]) == R.string.game_changed && tried != null) askChanged(text);
             }
         } else if (err == null) {
             complete = true;
@@ -1855,10 +1871,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void setLines(int lines) {
         prefs.edit().putInt("res_lines", lines).apply();
-        SafeStart.option("lines", lines);
+        SafeStart.option("lines", lines());
         sizeSurface();
         onTv.sizeSurface();
     }
+
+    /** the lines the game draws; 0: as many as its surface has */
+    int lines() {
+        final int own = prefs.getInt("res_lines", 0), most = Profiles.lines();
+        return own != 0 || most == 0 || pictureLines() <= most ? own : most;
+    }
+
+    private boolean redrawn() { return prefs.getBoolean("redrawn", Profiles.redrawn()); }
 
     String linesName(int lines) {
         if (lines != 0) return lines == 480 ? getString(R.string.res_original, "480p") : lines + "p";
@@ -1878,7 +1902,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     int surfaceLines(int displayLines) { return Math.min(displayLines, Math.max(TV_LINES, prefs.getInt("res_lines", 0))); }
 
     /** what "Automatic" is where it is less than the screen has, else 0: the Shield holds 60 pictures a second everywhere only up to TV_LINES */
-    int automaticLines() { return (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pictureOnTv()) && pictureLines() > TV_LINES ? TV_LINES : 0; }
+    int automaticLines() {
+        final int most = Profiles.lines();
+        if (most != 0) return pictureLines() > most ? most : 0;
+        return (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pictureOnTv()) && pictureLines() > TV_LINES ? TV_LINES : 0;
+    }
 
     /** the height of the 16:9 picture on the screen that it is on, in points */
     int pictureLines() {
@@ -1953,17 +1981,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final boolean there = onTv.surface() != null, before = both;
         both = !there && bothOffered() && SafeStart.used("both_below", prefs.getBoolean("both_below", false) ? 1 : 0) != 0;
         applyAspect();
+        SafeStart.option("lines", lines());  // Automatic may be another on this display
         applyLevelPage();
         pagePlace.setVisibility(there || both ? View.VISIBLE : View.GONE);
         if (both != before) pagePlace.getParent().requestLayout();
         second.place(both || there && tvRole() == Displays.IN_HAND ? pagePlace : null);
         dark.cover(allOnTv());
         for (Hint h : new Hint[] {fastHint, soundHint, optionsHint}) h.move(overPicture());
-        final FrameLayout over = overGame();
-        if (perf != null && perf.getParent() != over && over != null) {
-            if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
-            over.addView(perf);
-        }
+        placePerf();
     }
 
     // ---- the game
@@ -2038,8 +2063,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (perf != null && !on) {
             if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
             perf = null;
-        } else if (perf != null) perf.show();
-        else if (on && overGame() != null) overGame().addView(perf = new PerfView(this, prefs, this::perfSettings));
+            return;
+        }
+        if (perf == null && on) perf = new PerfView(this, prefs, this::perfSettings);
+        placePerf();
+        if (perf != null) perf.show();
+    }
+
+    /** over the game, or on the other screen while that shows its page */
+    void placePerf() {
+        if (perf == null) return;
+        final FrameLayout page = hasSecondScreen() && prefs.getInt("perf_screen", 0) == 1 ? second.frame() : null, over = page != null ? page : overGame();
+        if (over == null || perf.getParent() == over) return;
+        if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
+        perf.onPage = page != null;
+        over.addView(perf);
     }
 
     private java.util.List<String> perfSettings() {
@@ -2049,7 +2087,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");
         if (prefs.getInt("old_tv", 0) != 0) l.add("Old TV");
         if (prefs.getInt("sharpening", 0) != 0) l.add("Sharpened " + prefs.getInt("sharpening", 0) + "%");
-        if (!prefs.getBoolean("redrawn", true)) l.add("Game's own pictures");
+        if (!redrawn()) l.add("Game's own pictures");
         final String driver = Native.gpuDriver();
         if (!driver.isEmpty()) l.add(driver);
         l.add("v" + CrashLogs.appVersion(this));

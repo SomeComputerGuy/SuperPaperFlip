@@ -37,7 +37,7 @@ final class Backup {
     static final int CREATE = 5, FILES = 6, FOLDER = 7;
     private static final String TAG = "superpaperflip", WHOLE = "backup.zip", SETTINGS_NOW = "settings.properties", DOLPHIN = "dolphin";  // the files are in the cache folder
     // not of use on another device, or not the player's
-    private static final Set<String> STAYS = Set.of(MainActivity.GAME, MainActivity.GAME_NAME, "crash_seen_ms", "exit_seen_ms", "crash_shared", "phone_gl_version", "gpu_driver",
+    private static final Set<String> STAYS = Set.of(MainActivity.GAME, MainActivity.GAME_NAME, MainActivity.ACCEPTED, "crash_seen_ms", "exit_seen_ms", "crash_shared", "phone_gl_version", "gpu_driver",
             "start_skip", "start_trying", Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED);
     private static final Map<String, Integer> TEXTS = Map.ofEntries(Map.entry("files_not_written", R.string.files_not_written), Map.entry("backup_unreadable", R.string.backup_unreadable),
             Map.entry("backup_damaged", R.string.backup_damaged), Map.entry("restore_unreadable", R.string.restore_unreadable), Map.entry("backup_nothing_files", R.string.backup_nothing_files),

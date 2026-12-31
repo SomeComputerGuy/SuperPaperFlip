@@ -51,6 +51,7 @@ Look look(const std::vector<uint8_t>& s) {
     l.state = s[1] & kUnused ? State::Unused : State::Used;
     if (l.state == State::Unused) return l.sound = true, l;
     l.level = (int)word(s, 0x1B14), l.coins = (int)word(s, 0x1B2C);
+    l.minutes = (int)(word(s, 0x1C) / 3600);  // the game counts its steps, 60 a second, and goes on counting where a save is loaded
     for (size_t i = 0x4C; i < 0x6C && s[i] > ' ' && s[i] <= '~'; i++) l.room += (char)s[i];
     // key items, items, stored items; characters and Pixls, whose number is in the second half
     l.sound = l.level >= 1 && l.level <= 99 && within(s, 0x1B30, 32, 2, 16, 64) && within(s, 0x1B70, 10, 2, 65, 215) && within(s, 0x1B84, 32, 2, 65, 215) &&

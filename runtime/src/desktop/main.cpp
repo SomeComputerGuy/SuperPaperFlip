@@ -37,6 +37,7 @@
 #include "controls.h"
 #include "crash_page.h"
 #include "desktop.h"
+#include "display_keeper.h"
 #include "last_session.h"
 #include "menu.h"
 #include "menu_audio.h"
@@ -45,6 +46,7 @@
 #include "places.h"
 #include "profiles.h"
 #include "stage.h"
+#include "teach.h"
 #include "updater.h"
 
 namespace fs = std::filesystem;
@@ -187,6 +189,7 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
 }  // namespace
 
 int run(int argc, char** argv) {
+    if (const int result = display_keeper::run(argc, argv); result >= 0) return result;
 #ifdef _WIN32
     if (argc == 6 && !strcmp(argv[1], "--prepare-part")) {
         (void)freopen("NUL", "w", stderr);
@@ -257,6 +260,7 @@ int run(int argc, char** argv) {
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     use_folders();
     if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) options::load(settings);
+    teach::recall();
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();

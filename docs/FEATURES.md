@@ -24,6 +24,7 @@
 | Korea | Now |
 | RVZ, WBFS, ISO, WIA, CISO, GCZ and NFS | Now |
 | Disc images inside archives | Now |
+| “Load anyway” for a copy whose program was changed but still fits a known version | Now, not tried with such a copy yet |
 
 ## Screens
 
@@ -43,7 +44,9 @@
 | Higher resolution than on the Wii | Now |
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | More of the scene instead of the bars on screens that are not 16:9, or stretched, or cut | Now, not tried on a device yet |
-| Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield, 4K shows fewer than 60 fps; fewer than 480 not tried on a device yet |
+| Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield, 4K holds 60 fps in most rooms, not in all, so Automatic draws 1440p there; fewer than 480 not tried on a device yet |
+| Dynamic resolution: lower while the graphics chip is too slow, back up when it can | Now, off by default; not tried on a device yet |
+| Match the display to the game's resolution in full screen (computers) | Now, not tried on a display yet |
 | Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now, not tried on a device yet |
 | Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |
 | Sharpness, colors, brightness, contrast, gamma | Now, not tried on a device yet |
@@ -53,8 +56,9 @@
 | A crash of the game alone doesn't switch the driver back | Now, not tried on a device yet |
 | Drawing on a thread of its own, can be switched off | Now, the switch is not tried on a device yet |
 | Screen orientation: automatic or fixed, on Android | Now, not tried on a device yet |
-| Profiles for each device | Now, for the Raspberry Pi 4 and the Orange Pi 5; more are planned |
+| Profiles for each device | Now, for the Raspberry Pi 4, the Orange Pi 5, the AYN Thor, the Pixel 10 and 11, and Android TV boxes with a 4K TV (1440p at first); with Android on the two boards, and on a TV at the Thor and the Pixels, not tried yet |
 | Performance overlay | Now, not tried on a device yet |
+| Performance overlay on the second screen of a handheld | Now, not tried on a device yet |
 
 ## Frame rate
 
@@ -74,11 +78,13 @@
 | Pointing with the right stick, a finger or the mouse | Now |
 | Motion sensors | Now, not tried yet |
 | Button pictures that match your controller | Now, in texts and on the title screen |
+| Choose the button pictures: Wii Remote, Xbox, PlayStation or Nintendo | Now, not tried yet |
 | Change any button | Now |
 | Keys and mouse buttons to choose, also on Android | Now, not tried yet |
 | Dead zones of the sticks | Now, not tried yet |
 | Shortcuts for save states, sound and more | Now, not tried yet |
 | Guide for a new controller, and a notice when it is gone | Now, not tried yet |
+| Set up a controller that the computer does not know, by pressing its buttons one after another | Now, not tried with a real one yet |
 | Layout editor and flexible style for the touch controls | Now, not tried yet |
 | Rumble | Now, not tried yet |
 | Scenes and text run faster while a button is held | Now, tried in tests |
@@ -92,6 +98,7 @@
 | Skips the safety screens at the start | Now, can be turned off |
 | Instant text | Now, tried on Linux |
 | “Cancel” answers No | Now, tried on Linux |
+| Hold a button to keep speech going | Now, tried in tests only |
 | Intro Skip | Now, tried on Linux |
 | Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, tried on Linux |
 | Harder game, other enemies, HP bars under enemies | Now, tried on Linux |
@@ -111,12 +118,13 @@
 | Delete one save state | Now |
 | A button that restarts the game | Now |
 | Back to the title screen | Now, tried in tests |
+| Start a new game: finds an empty file and opens the title screen; existing saves are not touched | Now, not tried on a device yet |
 | A dot on every changed option, and a button that resets the page | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
 | A damaged save file is shown as damaged, not as a game of level 0 | Now |
 | The picture goes on while a slow drive takes a save | Now, not tried on such a drive yet |
 | Backup and restore of saves, save states and settings in one file | Now, not tried on a device yet |
-| Earlier saves: the last ten of each file, and the whole save from before a restore | Now, not tried on a device yet |
+| Earlier saves: the last ten of each file with level and play time, and the whole save from before a restore | Now, not tried on a device yet |
 | Saves from Dolphin | Now, not tried on a device yet |
 | Saves from a Wii (`data.bin`) | Now, with the player's own key file; not tried with a real one yet |
 | Saves, save states and crash logs in Android's Files app | Now, not tried on a device yet |

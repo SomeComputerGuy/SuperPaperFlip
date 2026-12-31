@@ -127,6 +127,7 @@ Report search(Run& run, const Values& now) {
     const live::Kept kept = live::keep_picture();
     if (kept != live::Kept::Yes) return {.state = kept == live::Kept::NoMemory ? State::Memory : State::Failed};
     Report r;
+    gfx::hold_dynamic_resolution(true);
     try {
         Pictures pictures(run, w.display);
         r = Search(now, w, pictures).run();
@@ -134,6 +135,7 @@ Report search(Run& run, const Values& now) {
     }
     use(now);
     live::bring_picture_back();
+    gfx::hold_dynamic_resolution(false);
     return run.stop ? Report{} : r;
 }
 

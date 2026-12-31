@@ -36,6 +36,9 @@
     <string name="game_unreadable">Das Spiel kann aus dieser Datei nicht gelesen werden. Vielleicht ist sie beschädigt oder unvollständig oder kein Disc-Abbild.</string>
     <string name="game_gone">„%1$s“ ist nicht mehr zu finden. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht verbunden. Bitte wähle dein Spiel noch einmal.</string>
     <string name="game_unknown">SuperPaperFlip kennt diese Version des Spiels nicht.</string>
+    <string name="game_changed_title">Diese Kopie des Spiels wurde verändert</string>
+    <string name="game_changed">„%1$s“ ist Super Paper Mario, aber das Programm darin ist nicht das Original. Das kann an einer Mod oder an einem Schaden liegen.\n\nVielleicht läuft es. Es kann aber auch abstürzen, an einer Stelle hängen bleiben oder deine Spielstände beschädigen. Sichere sie vorher.</string>
+    <string name="load_anyway">Trotzdem laden</string>
     <string name="work_channel">Spiel einrichten</string>
     <string name="work_compiling">Spielcode wird vorbereitet</string>
     <string name="check_running">Spieldateien werden geprüft...</string>
@@ -87,6 +90,9 @@
     <string name="opt_page_res_hint">Renderauflösung, Vergrößern</string>
     <string name="opt_resolution">Renderauflösung</string>
     <string name="opt_resolution_hint">Automatisch passt zum Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
+    <string name="opt_dyn_res">Dynamische Auflösung</string>
+    <string name="opt_dyn_res_hint">Senkt die Auflösung, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht. Höchstens auf die Hälfte der gewählten und nicht unter 540p.</string>
+    <string name="opt_dyn_res_none">Funktioniert mit diesem Grafiktreiber nicht</string>
     <string name="opt_best">Beste Einstellungen finden</string>
     <string name="opt_best_hint">Misst etwa eine Minute lang, welche Grafikeinstellungen dieses Gerät schafft, und fragt, bevor es etwas ändert</string>
     <string name="opt_slow_hint">Anbieten, wenn das Spiel zu langsam ist</string>
@@ -191,6 +197,11 @@
     <string name="opt_perf">Leistungs-Overlay</string>
     <string name="opt_perf_hint">Bildrate, Bildzeit, Last, Temperaturen, Akku, benutzte Einstellungen, Position</string>
     <string name="opt_perf_hint_tv">Bildrate, Bildzeit, Last, Temperaturen, benutzte Einstellungen</string>
+    <string name="opt_perf_screen">Bildschirm des Overlays</string>
+    <string-array name="perf_screens">
+        <item>Beim Spiel</item>
+        <item>Zweiter Bildschirm</item>
+    </string-array>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="perf_show">Overlay anzeigen</string>
     <string name="perf_fps">Bildrate</string>
@@ -259,6 +270,15 @@
     </string-array>
     <string name="opt_page_controller">Tasten einrichten</string>
     <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern; Sticks</string>
+    <string name="opt_button_pictures">Tastenbilder</string>
+    <string name="opt_button_pictures_hint">Die Tasten, die das Spiel in seinen Texten und auf dem Titelbild zeigt. Automatisch: die deines Controllers.</string>
+    <string-array name="button_pictures">
+        <item>Automatisch</item>
+        <item>Wii-Fernbedienung</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Vibration</string>
     <string name="opt_rumble_hint">Am Controller, oder an diesem Gerät, wenn du per Touch spielst oder der Controller nicht vibrieren kann</string>
     <string name="opt_rumble_strength">Stärke der Vibration</string>
@@ -396,6 +416,8 @@
     <string name="opt_instant_text_hint">Sprechblasen zeigen den ganzen Text auf einmal.</string>
     <string name="opt_one_is_no">„Zurück“ antwortet Nein</string>
     <string name="opt_one_is_no_hint">Bei Fragen mit Ja und Nein wählt die Taste für „Zurück“ Nein. Auf der Wii tut sie dort nichts.</string>
+    <string name="opt_talk_on">Taste halten, damit Gespräche weiterlaufen</string>
+    <string name="opt_talk_on_hint">Solange du die Taste zum Springen hältst, laufen Gespräche von selbst weiter, Seite für Seite. Bei Fragen halten sie an.</string>
     <string name="opt_redrawn">Neu gezeichnete Bilder</string>
     <string name="opt_redrawn_hint">Aus zeigt die Bilder, wie sie auf der Disc sind. Die neu gezeichneten bleiben erhalten.</string>
     <string name="opt_group_cheats">Cheats</string>
@@ -490,6 +512,10 @@
     <string name="opt_title">Zurück zum Titelbild</string>
     <string name="opt_title_hint">Verlässt das laufende Spiel, zum Beispiel um einen anderen Spielstand zu wählen.</string>
     <string name="opt_title_go">Zum Titelbild</string>
+    <string name="opt_new_game">Neues Spiel beginnen</string>
+    <string name="opt_new_game_hint">Sucht eine leere Datei und geht zum Titelbild. Deine Spielstände bleiben, wie sie sind.</string>
+    <string name="new_game_free">Datei %1$d ist leer. Wähle sie auf dem Titelbild, dann beginnt ein neues Spiel. Deine anderen Dateien bleiben, wie sie sind.</string>
+    <string name="new_game_none">Alle vier Dateien des Spiels sind belegt, für ein neues Spiel ist kein Platz. Auf dem Titelbild kannst du eine davon löschen. Mach vorher eine Sicherung.</string>
     <string name="opt_restart">Neu starten</string>
     <string name="opt_restart_hint">Beendet das Spiel und startet es sofort wieder.</string>
     <string name="restart_text">Ungespeicherter Fortschritt geht verloren.</string>
@@ -725,6 +751,7 @@
     <string name="folders_hint">Wo deine Spielstände, Speicherstände und Einstellungen liegen</string>
     <string name="kept_save_whole">Ganzer Spielstand von vor einer Wiederherstellung</string>
     <string name="kept_save_file">Datei %1$d, Level %2$d</string>
+    <string name="save_played">Spielzeit %s</string>
     <string name="backup_import_more">Einzelne Dateien gehen auch: die Spielstände des Spiels (wiimario00 bis wiimario03), data.bin von einer Wii oder slot1–5.state und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen.</string>
     <string name="backup_dolphin">Dolphin-Ordner auswählen</string>
     <string name="backup_dolphin_hint">Holt deinen Spielstand aus dem Emulator Dolphin. Wähle den Ordner „Wii“ von Dolphin, einen Ordner darüber oder den Ordner des Spielstands.</string>

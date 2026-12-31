@@ -13,6 +13,9 @@ final class Native {
     static native String licenses();
 
     static native String openGame(String path, String language);
+    // after openGame() said "game_changed": the number of the changed program; openGame() opens it after acceptGame() with that
+    static native String changedGame();
+    static native void acceptGame(String program);
     static native String gameVersion();
     static native String unpackedGame();
     static native boolean isPrepared();
@@ -60,7 +63,8 @@ final class Native {
     static native String[] backupRestore(int parts, String settings);  // the error, then why some save states stay out; `settings`: a file with those in use, if they are restored
     static native String backupSettle();  // makes it so
     static native void backupForget();
-    static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level"
+    static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level:minutes played"
+    static native int freeFile();  // 1 to 4, the first of the game's files without a save; 0: there is none
 
     // songs of the opened game, by number (runtime/src/setup_songs.h)
     static native int songAfter(int song);
@@ -138,6 +142,7 @@ final class Native {
     static native boolean giveItem(int number);
     static native float[] perfStats();  // fps, ms, longest ms, pictures shown per second, 0, frames and seconds since the start, width, height
     static native boolean vsyncMatters();
+    static native boolean dynamicResolutionPossible();
     static native void stop();
     static native String reportInfo();
 
