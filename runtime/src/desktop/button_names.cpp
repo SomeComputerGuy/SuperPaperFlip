@@ -182,7 +182,7 @@ std::vector<std::string> functions() {
     n[kShakeToo] = text("pad_second", {n[kShake]});
     n[kOptionsToo] = text("pad_second", {n[kOptions]});
     std::ranges::copy(ui::text_list("pad_point_ways"), n.begin() + kPointUp);
-    static constexpr const char* kActions[] = {"act_save_state", "act_load_state", "act_mute", "pc_fullscreen", "act_fast"};
+    static constexpr const char* kActions[] = {"act_save_state", "act_load_state", "act_mute", "pc_fullscreen", "act_fast", "act_next_character", "act_next_pixl"};
     for (int i = 0; i < (int)std::size(kActions); i++) n[kSaveState + i] = text(kActions[i]);
     return n;
 }

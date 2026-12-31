@@ -37,6 +37,7 @@
 #include "recomp/wii_program.h"
 #include "runtime.h"
 #include "system/devices.h"
+#include "system/captions.h"
 #include "system/mods.h"
 #include "system/scenes.h"
 #include "system/state.h"
@@ -383,6 +384,12 @@ void retrace(uint32_t fields) {
     scenes::after_field();
 #endif
     if (static bool fast = false; scenes::fast() != fast) printf("field %u: the scene runs %s\n", fields, (fast = !fast) ? "faster" : "as usual");
+    static std::vector<std::string> heard;
+    std::vector<std::string> hears;
+    for (const captions::Caption& s : captions::now()) hears.push_back(std::string(1, "<->"[s.side + 1]) + s.text);
+    for (const std::string& s : hears)
+        if (std::ranges::find(heard, s) == heard.end()) printf("field %u: heard %s\n", fields, s.c_str());
+    heard = std::move(hears);
     for (Watched& w : g_watched) {
         if (w.each) {
             if (fields % w.each == 0) printf("field %u: %s %.1f %.1f %.1f\n", fields, w.name.c_str(), ldf32(w.address), ldf32(w.address + 4), ldf32(w.address + 8));

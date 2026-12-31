@@ -13,15 +13,15 @@ import java.util.Locale;
 /** Which button of one controller does what in the game, how far its sticks are pushed, and what its maker calls its buttons. */
 final class InputMapper {
     static final int JUMP = 0, PIXL = 1, FLIP_TOO = 2, QUICK = 3, FLIP = 4, SHAKE = 5, SHAKE_TOO = 6, POINTER = 7, OPTIONS = 8, PLUS = 9, OPTIONS_TOO = 10,
-            UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, POINT_UP = 15, POINT_DOWN = 16, POINT_LEFT = 17, POINT_RIGHT = 18, SAVE_STATE = 19, LOAD_STATE = 20, MUTE = 21, FAST = 22, FUNCTIONS = 23;
+            UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, POINT_UP = 15, POINT_DOWN = 16, POINT_LEFT = 17, POINT_RIGHT = 18, SAVE_STATE = 19, LOAD_STATE = 20, MUTE = 21, FAST = 22, NEXT_CHARACTER = 23, NEXT_PIXL = 24, FUNCTIONS = 25;
     // the bits of input::PadButton that do it (runtime/src/input/layout.h). PLUS is the game's menu. The game's code is
     // changed for that: its "-" opens the menu, as "+" does on a Wii, and the page of the Remote's buttons is left out
     private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 2, 1 << 3, 1 << 10, 1 << 11, 1 << 8, 0, 1 << 13, 0, 1 << 4, 1 << 5, 1 << 6, 1 << 7,
-            0, 0, 0, 0, 0, 0, 0, 1 << 14};
+            0, 0, 0, 0, 0, 0, 0, 1 << 14, 0, 0};
 
     // as the options list them
     static final int[] ORDER = {JUMP, PIXL, FLIP, FLIP_TOO, QUICK, POINTER, SHAKE, SHAKE_TOO, PLUS, OPTIONS, OPTIONS_TOO, UP, DOWN, LEFT, RIGHT,
-            POINT_UP, POINT_DOWN, POINT_LEFT, POINT_RIGHT, FAST, SAVE_STATE, LOAD_STATE, MUTE};
+            POINT_UP, POINT_DOWN, POINT_LEFT, POINT_RIGHT, FAST, NEXT_CHARACTER, NEXT_PIXL, SAVE_STATE, LOAD_STATE, MUTE};
 
     static final String SETTING = "buttons", STICKS = "sticks";
     // before a saved map; an older one is from when "+" opened the game's menu, "-" the options and the left stick, pressed, the options, too
@@ -221,6 +221,8 @@ final class InputMapper {
         n[LOAD_STATE] = c.getString(R.string.act_load_state);
         n[MUTE] = c.getString(R.string.act_mute);
         n[FAST] = c.getString(R.string.act_fast);
+        n[NEXT_CHARACTER] = c.getString(R.string.act_next_character);
+        n[NEXT_PIXL] = c.getString(R.string.act_next_pixl);
         return n;
     }
 

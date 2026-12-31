@@ -74,6 +74,7 @@ final class Native {
     static native boolean waitsAtStart();
     static native int newestState();
     static native void saveOnLeave();
+    static final int NEXT_CHARACTER = 1, NEXT_PIXL = 2;  // for "switch"
     static native void setOption(String name, int value);
     static native String[] items();
     static native String[] soundTexts();

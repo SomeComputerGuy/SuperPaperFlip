@@ -177,6 +177,8 @@
     <string name="act_save_state">Enregistrer un état</string>
     <string name="act_load_state">Charger cet état</string>
     <string name="act_mute">Couper et remettre le son</string>
+    <string name="act_next_character">Personnage suivant</string>
+    <string name="act_next_pixl">Pixl suivant</string>
     <string name="act_fast">Avance rapide (maintenir)</string>
     <string name="sound_off">Son coupé</string>
     <string name="sound_on">Son rétabli</string>

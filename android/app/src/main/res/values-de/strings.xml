@@ -177,6 +177,8 @@
     <string name="act_save_state">Speicherstand anlegen</string>
     <string name="act_load_state">Diesen Speicherstand laden</string>
     <string name="act_mute">Ton aus und an</string>
+    <string name="act_next_character">Nächste Figur</string>
+    <string name="act_next_pixl">Nächstes Pixl</string>
     <string name="act_fast">Vorspulen (halten)</string>
     <string name="sound_off">Ton aus</string>
     <string name="sound_on">Ton an</string>

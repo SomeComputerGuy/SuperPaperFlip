@@ -267,7 +267,7 @@ This is the current button layout. It may still change.
 - **Scenes run faster** while you hold the button that flips. Nothing is left out, and a question waits for your answer.
 - **Text runs on** while you hold 1 and 2 together.
 - A new controller is greeted with a guide: choose whether the letters or the places of its buttons count, and try every button.
-- **Controls** in the options also has the dead zones of the sticks, the strength of the rumble, holding a button instead of tapping it, and shortcuts for save states, sound and more.
+- **Controls** in the options also has the dead zones of the sticks, the strength of the rumble, holding a button instead of tapping it, and shortcuts for save states, sound, the next character or Pixl without the Quick Menu, and more.
 
 </details>
 

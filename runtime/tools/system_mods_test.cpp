@@ -142,15 +142,15 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     for (uint32_t i = 0; i < 3; i++) put(kLens + 0x54 + 20 * i, 1);
     put(kLens + 0x94, .1f), put(kLens + 0x94 + 60, 1);
     st32(kLenses + 20, kLens);
-    const auto sound = [&](const char* name, float x) {
+    const auto plays = [&](const char* name, float x) {
         strcpy((char*)ppc_ptr(kSound), name), put(kPlace, x), put(kPlace + 4, 0), put(kPlace + 8, 0);
         c.r[3] = kSound, c.r[7] = kPlace, run("__spsndSFXOn", 0);
         return captions::now();
     };
-    check(sound("SFX_MAP_OPEN_DOOR1", 8).empty(), "no text unless the player wants it");
+    check(plays("SFX_MAP_OPEN_DOOR1", 8).empty(), "no text unless the player wants it");
     mods::set_option("sound_texts", 1);
-    check(sound("SFX_MAP_OPEN_DOOR1", 8).size() == 1 && captions::now()[0].side == 1 && sound("SFX_MAP_OPEN_DOOR1", -8)[0].side == -1 && captions::now().size() == 1, "a sound's text and its side");
-    check(sound("SFX_E_PANSY_SING1", 30).size() == 1 && sound("SFX_E_PANSY_SING1", 1).size() == 2 && !captions::now()[1].side, "sounds far away have none");
+    check(plays("SFX_MAP_OPEN_DOOR1", 8).size() == 1 && captions::now()[0].side == 1 && plays("SFX_MAP_OPEN_DOOR1", -8)[0].side == -1 && captions::now().size() == 1, "a sound's text and its side");
+    check(plays("SFX_E_PANSY_SING1", 30).size() == 1 && plays("SFX_E_PANSY_SING1", 1).size() == 2 && !captions::now()[1].side, "sounds far away have none");
     mods::set_option("sound_texts", 0), st32(kLenses + 20, lens_before);
 
     const uint32_t kEnemy = kNpcs + 0x200, kEye = kNpcs + 0x1000;  // a camera that sees everything as it is, 1000 wide

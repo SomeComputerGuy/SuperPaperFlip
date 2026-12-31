@@ -177,6 +177,8 @@
     <string name="act_save_state">途中セーブする</string>
     <string name="act_load_state">その途中セーブを読み込む</string>
     <string name="act_mute">音のオフとオン</string>
+    <string name="act_next_character">次のキャラクター</string>
+    <string name="act_next_pixl">次のフェアリン</string>
     <string name="act_fast">早送り（長押し）</string>
     <string name="sound_off">音オフ</string>
     <string name="sound_on">音オン</string>

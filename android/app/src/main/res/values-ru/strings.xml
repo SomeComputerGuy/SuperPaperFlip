@@ -177,6 +177,8 @@
     <string name="act_save_state">Сохранить состояние</string>
     <string name="act_load_state">Загрузить это состояние</string>
     <string name="act_mute">Выключить и включить звук</string>
+    <string name="act_next_character">Следующий герой</string>
+    <string name="act_next_pixl">Следующий пиксл</string>
     <string name="act_fast">Ускорение (удерживать)</string>
     <string name="sound_off">Звук выключен</string>
     <string name="sound_on">Звук включён</string>

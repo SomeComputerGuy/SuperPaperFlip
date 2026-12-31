@@ -170,7 +170,7 @@ final class Pads {
 
     private static boolean opensOptions(int function) { return function == InputMapper.OPTIONS || function == InputMapper.OPTIONS_TOO; }
 
-    private static boolean ofTheApp(int function) { return function >= InputMapper.SAVE_STATE && function <= InputMapper.MUTE; }
+    private static boolean ofTheApp(int function) { return function >= InputMapper.SAVE_STATE && function <= InputMapper.MUTE || function == InputMapper.NEXT_CHARACTER || function == InputMapper.NEXT_PIXL; }
 
     /** Is it the button or key for the options, and was it pressed just now? It opens them and closes them. A trigger comes as a key and
      *  as an axis, one after the other when it is pulled slowly: that is one press. Hears every key, in the game and in the menus. */

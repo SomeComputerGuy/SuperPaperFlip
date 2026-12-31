@@ -180,6 +180,8 @@
     <string name="act_save_state">Save a state</string>
     <string name="act_load_state">Load that state</string>
     <string name="act_mute">Sound off and on</string>
+    <string name="act_next_character">Next character</string>
+    <string name="act_next_pixl">Next Pixl</string>
     <string name="act_fast">Fast-forward (hold)</string>
     <string name="sound_off">Sound off</string>
     <string name="sound_on">Sound on</string>

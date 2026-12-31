@@ -1296,6 +1296,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 MenuSounds.release();
                 say(getString(muted ? R.string.sound_off : R.string.sound_on));
                 break;
+            case InputMapper.NEXT_CHARACTER: Native.setOption("switch", Native.NEXT_CHARACTER); break;
+            case InputMapper.NEXT_PIXL: Native.setOption("switch", Native.NEXT_PIXL); break;
             default: break;
         }
     }

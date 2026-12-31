@@ -177,6 +177,8 @@
     <string name="act_save_state">Save state maken</string>
     <string name="act_load_state">Die save state laden</string>
     <string name="act_mute">Geluid uit en aan</string>
+    <string name="act_next_character">Volgend personage</string>
+    <string name="act_next_pixl">Volgende Pixl</string>
     <string name="act_fast">Vooruitspoelen (vasthouden)</string>
     <string name="sound_off">Geluid uit</string>
     <string name="sound_on">Geluid aan</string>

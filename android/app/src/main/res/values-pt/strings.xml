@@ -177,6 +177,8 @@
     <string name="act_save_state">Guardar um estado</string>
     <string name="act_load_state">Carregar esse estado</string>
     <string name="act_mute">Desligar e ligar o som</string>
+    <string name="act_next_character">Personagem seguinte</string>
+    <string name="act_next_pixl">Pixl seguinte</string>
     <string name="act_fast">Avanço rápido (manter)</string>
     <string name="sound_off">Som desligado</string>
     <string name="sound_on">Som ligado</string>
