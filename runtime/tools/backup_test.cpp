@@ -9,6 +9,10 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <set>
+#ifdef __linux__
+#include <sys/syscall.h>
+#endif
 
 #include "backup.h"
 #include "recomp_table.h"
@@ -34,6 +38,15 @@ std::string why_not(const std::string& file) {
     return word == "old" ? "backup_states_other_app" : "";
 }
 }  // namespace states
+
+#ifdef __linux__
+static std::set<std::string> g_flushed;  // by their names at that time
+extern "C" int fsync(int file) {
+    std::error_code e;
+    g_flushed.insert(fs::read_symlink("/proc/self/fd/" + std::to_string(file), e).string());
+    return (int)syscall(SYS_fsync, file);
+}
+#endif
 
 static int g_failed = 0;
 static fs::path g_at;
@@ -96,8 +109,10 @@ static std::string write(const fs::path& to, const backup::Parts& parts) {
 
 static bool restore(const backup::Parts& parts) {
     std::vector<std::string> refused;
-    return backup::restore(parts, refused).empty();
+    return backup::settle(backup::restore(parts, refused).empty()).empty();
 }
+
+static bool finish() { return backup::finish().empty(); }
 
 static size_t sets() {
     size_t n = 0;
@@ -118,34 +133,35 @@ static void whole_backup() {
     check(levels() == Levels{6, 0, 7, 1} && read(backup::settings_file()) == words("volume=50"), "reading it changes nothing");
     std::vector<std::string> refused;
     check(backup::restore({true, true, false}, refused).empty() && refused == std::vector<std::string>{"backup_states_other_app"}, "a save state of another version stays out");
+    check(read(g_at / "states/slot1.state") == words("changed") && backup::settle(true).empty() && std::distance(fs::directory_iterator(g_at / "states"), {}) == 4, "nothing changes before all of it is there");
     check(read(g_at / "states/slot1.state") == words("one") && read(g_at / "states/slot2.state") == words("changed"), "the others are there at once");
     check(levels() == Levels{6, 0, 7, 1}, "the save files wait for the next start");
     put(file(0), game(8));  // the game saves once more before it ends
     backup::forget();
-    check(backup::finish() && levels() == Levels{5, 0, 7, 0} && read(g_at / "save/R8PE/banner.bin") == words("banner"), "then they are in place");
+    check(finish() && levels() == Levels{5, 0, 7, 0} && read(g_at / "save/R8PE/banner.bin") == words("banner"), "then they are in place");
     const auto kept = backup::kept();
     check(kept.size() == 1 && kept[0].whole && kept[0].files.size() == 3 && kept[0].files[0].look.level == 8, "and those from before are kept, with the last save of the game");
-    check(backup::finish() && levels() == Levels{5, 0, 7, 0}, "once only");
+    check(finish() && levels() == Levels{5, 0, 7, 0}, "once only");
     const auto back = backup::read_kept(kept[0].id);
-    check(back.error.empty() && restore({true, false, false}) && backup::finish() && levels() == Levels{8, 0, 7, 1} && sets() == 2, "they can be brought back");
-    backup::read_kept(kept[0].id), restore({true, false, false}), backup::finish();
+    check(back.error.empty() && restore({true, false, false}) && finish() && levels() == Levels{8, 0, 7, 1} && sets() == 2, "they can be brought back");
+    backup::read_kept(kept[0].id), restore({true, false, false}), finish();
     check(levels() == Levels{8, 0, 7, 1} && sets() == 2, "the same save is not kept twice");
 }
 
 static void single_files() {
     start_with({5, 6, 0, 0});
     put(g_at / "in/wiimario01", game(9));
-    check(read_files({g_at / "in/wiimario01"}).error.empty() && restore({true, false, false}) && backup::finish() && levels() == Levels{5, 9, 0, 0}, "one file changes only that one");
+    check(read_files({g_at / "in/wiimario01"}).error.empty() && restore({true, false, false}) && finish() && levels() == Levels{5, 9, 0, 0}, "one file changes only that one");
     put(g_at / "in/wiimario00", Bytes(save_file::kSize)), put(g_at / "in/wiimario02", game(3));
     backup::Found found = read_files({g_at / "in/wiimario00", g_at / "in/wiimario02"});
-    check(found.damaged == std::vector<int>{1} && restore({true, false, false}) && backup::finish() && levels() == Levels{5, 9, 3, 0}, "a damaged one stays out");
+    check(found.damaged == std::vector<int>{1} && restore({true, false, false}) && finish() && levels() == Levels{5, 9, 3, 0}, "a damaged one stays out");
     check(read_files({g_at / "in/wiimario00"}).error == "backup_damaged" && read_files({}).error == "backup_nothing_files", "without a good one there is nothing to restore");
     Bytes foreign = game(3);
     foreign[0x1B70] = 0x70;
     put(g_at / "in/wiimario00", foreign);
     check(!read_files({g_at / "in/wiimario00"}).error.empty(), "neither with an item that the game does not know");
     fs::remove_all(g_at / "save/R8PE");
-    check(read_files({g_at / "in/wiimario02"}).error.empty() && restore({true, false, false}) && backup::finish() && levels() == Levels{0, 0, 3, 0}, "without a save before, the missing files are empty ones");
+    check(read_files({g_at / "in/wiimario02"}).error.empty() && restore({true, false, false}) && finish() && levels() == Levels{0, 0, 3, 0}, "without a save before, the missing files are empty ones");
 
     start_with({5, 0, 0, 0});
     for (int level = 6; level < 9; level++) saves::write((g_at / "save/R8PE").string(), "wiimario00", game(level));
@@ -153,7 +169,7 @@ static void single_files() {
     check(kept.size() == 3 && !kept[0].whole && kept[0].files[0].file == 1, "the files from before each saving are listed");
     std::string id;
     for (const auto& k : kept) if (k.files[0].look.level == 6) id = k.id;
-    check(backup::read_kept(id).error.empty() && restore({true, false, false}) && backup::finish() && levels() == Levels{6, 0, 0, 0}, "and one can be brought back");
+    check(backup::read_kept(id).error.empty() && restore({true, false, false}) && finish() && levels() == Levels{6, 0, 0, 0}, "and one can be brought back");
     check(fs::exists(g_at / "save/R8PE/backups") && sets() == 1, "the earlier copies stay with the save in use");
 }
 
@@ -187,28 +203,116 @@ static void interrupted() {
     const fs::path now = g_at / "save/R8PE", waits = g_at / "save/restored/R8PE";
     const Levels before = {9, 6, 7, 8}, after = {20, 21, 7, 8};
     prepare();
-    check(backup::finish() && levels() == before && !fs::exists(g_at / "save/restoring"), "ended while a backup is read: nothing has changed");
+    check(finish() && levels() == before && !fs::exists(g_at / "save/restoring"), "ended while a backup is read: nothing has changed");
     prepare(), restore({true, false, false});
     put(waits / "wiimario02.new", words("half"));
-    check(backup::finish() && levels() == after, "ended while the files are completed");
+    check(finish() && levels() == after, "ended while the files are completed");
     prepare(), restore({true, false, false});
     for (int n : {2, 3}) fs::copy_file(file(n), waits / file(n).filename());
     fs::rename(now / "backups", waits / "backups");
-    check(backup::finish() && levels() == after && fs::exists(now / "backups") && sets() == 1, "ended after the earlier copies have moved");
+    check(finish() && levels() == after && fs::exists(now / "backups") && sets() == 1, "ended after the earlier copies have moved");
     prepare(), restore({true, false, false});
     for (int n : {2, 3}) fs::copy_file(file(n), waits / file(n).filename());
     fs::rename(now / "backups", waits / "backups");
     fs::create_directories(g_at / "save/before-20261231-101112");
     fs::rename(now, g_at / "save/before-20261231-101112/R8PE");
-    check(backup::finish() && levels() == after && sets() == 1, "ended between the two changes of names");
+    check(finish() && levels() == after && sets() == 1, "ended between the two changes of names");
 #ifndef _WIN32
     if (geteuid() != 0) {
         prepare(), restore({true, false, false});
         fs::permissions(waits, fs::perms::owner_read | fs::perms::owner_exec);  // the device does not take the rest of the files
-        check(!backup::finish() && levels() == before, "when it cannot be put in place, the save from before stays");
+        check(!finish() && levels() == before, "when it cannot be put in place, the save from before stays");
         if (fs::exists(waits)) fs::permissions(waits, fs::perms::owner_all);
     }
 #endif
+}
+
+// a backup that lacks what the player chose is none
+static void unreadable() {
+    const auto start = [] {
+        start_with({5, 0, 0, 0});
+        put(g_at / "states/slot1.state", words("one")), put(g_at / "settings", words("volume=50"));
+    };
+    const fs::path zip = g_at / "all.zip";
+    start();
+    fs::rename(g_at / "save", g_at / "pulled out");
+    check(write(zip, {true, false, true}) == "backup_unreadable" && backup::there().save, "no backup without the save files");
+    start();
+    for (int n = 0; n < 4; n++) put(file(n), {});
+    check(write(zip, {true, false, false}) == "backup_unreadable", "nor with empty ones only");
+    start();
+    fs::remove_all(g_at / "states");
+    check(write(zip, {true, true, false}) == "backup_unreadable" && write(zip, {true, false, false}).empty(), "nor without the save states");
+    check(backup::read_kept("before-20260101-000000").error == "restore_unreadable", "an earlier save that is gone cannot be brought back");
+#ifndef _WIN32
+    if (geteuid() == 0) return;
+    start();
+    fs::permissions(g_at / "save/R8PE", fs::perms::none);
+    check(write(zip, {true, false, true}) == "backup_unreadable" && backup::there().save, "nor from a folder that cannot be read");
+    fs::permissions(g_at / "save/R8PE", fs::perms::owner_all);
+    put(g_at / "save/R8PP/wiimario00", game(3));
+    fs::permissions(g_at / "save/R8PP", fs::perms::none);
+    check(write(zip, {true, false, false}) == "backup_unreadable", "also when it is one of two");
+    fs::permissions(g_at / "save/R8PP", fs::perms::owner_all);
+#endif
+}
+
+// a power cut after a restore, whose files the device did not have yet
+static void not_whole() {
+    const fs::path waits = g_at / "save/restored/R8PE", zip = g_at / "all.zip";
+    const auto prepare = [&] {
+        start_with({5, 6, 7, 8});
+        write(zip, {true, false, false});
+        put(file(0), game(9));
+        read_files({zip}), restore({true, false, false});
+    };
+    const auto refused = [&](const std::string& what) {
+        check(backup::finish() == "backup_not_whole" && levels() == Levels{9, 6, 7, 8} && sets() == 0 && !fs::exists(waits.parent_path()) && finish(), what);
+    };
+#ifdef __linux__
+    g_flushed.clear(), prepare();
+    bool all = true;
+    for (const char* name : {"R8PE/wiimario00", "R8PE/wiimario01", "R8PE/wiimario02", "R8PE/wiimario03", "R8PE/banner.bin", "R8PE"}) all &= g_flushed.contains(fs::weakly_canonical(g_at / "save/restoring/save" / name).string());
+    check(all, "the device has the restored files before they take their place");
+#endif
+    prepare(), put(waits / "wiimario00", {});
+    refused("a restored file that is empty is not used");
+    prepare(), put(waits / "wiimario02", Bytes(save_file::kSize));
+    refused("nor one of zeros");
+    prepare(), fs::remove(waits / "wiimario03");
+    refused("nor a save that lacks a file");
+    prepare(), put(waits / "banner.bin", words("ban"));
+    refused("nor one with a short banner");
+    prepare(), put(waits.parent_path() / "files", {});
+    refused("nor one whose list is gone");
+    prepare(), put(file(3), {});  // a damaged one in use goes on with the others when the backup has none for it
+    put(g_at / "in/wiimario00", game(20));
+    read_files({g_at / "in/wiimario00"});
+    check(restore({true, false, false}) && finish() && levels() == Levels{20, 6, 7, -1}, "a file that the backup does not have stays as it is, also a damaged one");
+}
+
+static void all_or_nothing() {
+    const fs::path zip = g_at / "all.zip";
+    start_with({5, 0, 0, 0});
+    put(g_at / "states/slot1.state", words("one")), put(g_at / "states/slot1.png", words("picture")), put(g_at / "settings", words("volume=50"));
+    write(zip, {true, true, true});
+    put(file(0), game(9)), put(g_at / "states/slot1.state", words("later"));
+    read_files({zip});
+    std::vector<std::string> refused;
+    check(backup::restore({true, true, true}, refused).empty() && backup::settle(false) == "files_not_written", "the settings cannot be written");
+    check(read(g_at / "states/slot1.state") == words("later") && std::distance(fs::directory_iterator(g_at / "states"), {}) == 2, "then the save states stay");
+    put(file(0), game(10));
+    check(finish() && levels() == Levels{10, 0, 0, 0} && sets() == 0, "and the save does not change at the next start");
+}
+
+static void names() {
+    start_with({5, 0, 0, 0});
+    put(g_at / "save/before-chapter5/R8PE/wiimario00", game(4)), put(g_at / "save/before-20261231-101112-2/R8PE/wiimario00", game(3));
+    check(backup::kept().size() == 1 && backup::kept()[0].id == "before-20261231-101112-2", "a copy that the player made is not one of the earlier saves");
+    put(g_at / "mine.zip", words("older")), put(g_at / "mine", words("other"));
+    const auto target = [](const char* name) { return backup::target((g_at / name).string()); };
+    check(target("mine").asks && target("mine").file == (g_at / "mine.zip").string(), "a backup is not written over another without a question");
+    check(!target("new").asks && target("new").file == (g_at / "new.zip").string() && !target("mine.zip").asks && target("other.ZIP").file == (g_at / "other.ZIP").string(), "which the system's window has asked for the whole name");
 }
 
 static void from_consoles() {
@@ -249,10 +353,10 @@ static void from_consoles() {
     put(nand / "52385050/data/wiimario00", game(30)), put(nand / "52385045/data/wiimario00", game(31)), put(nand / "52385045/data/wiimario02", game(32));
     put(nand / "524D4745/data/other", words("another game"));
     const auto found = backup::read_folder((g_at / "dolphin").string());
-    check(found.error.empty() && found.other.empty() && restore({true, false, false}) && backup::finish() && levels() == Levels{31, 0, 32, 0}, "a folder of Dolphin: the save of this game");
+    check(found.error.empty() && found.other.empty() && restore({true, false, false}) && finish() && levels() == Levels{31, 0, 32, 0}, "a folder of Dolphin: the save of this game");
     fs::remove_all(nand / "52385045");
     const auto other = backup::read_folder((g_at / "dolphin").string());
-    check(other.error.empty() && other.other == "R8PP" && restore({true, false, false}) && backup::finish() && levels()[0] == 30, "or that of another version of it");
+    check(other.error.empty() && other.other == "R8PP" && restore({true, false, false}) && finish() && levels()[0] == 30, "or that of another version of it");
     check(backup::read_folder((g_at / "in").string()).error == "backup_wii_wrong_key" && backup::read_folder((g_at / "states").string()).error == "backup_nothing_folder", "a folder of an SD card, and one without a save");
 }
 
@@ -265,6 +369,10 @@ int main(int argc, char** argv) {
     single_files();
     damaged_zips();
     interrupted();
+    unreadable();
+    not_whole();
+    all_or_nothing();
+    names();
     from_consoles();
     fs::remove_all(argv[1]);
     printf("%s\n", g_failed ? "FAILED" : "all ok");

@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <thread>
 
 #include "runtime.h"
@@ -32,10 +33,12 @@ using Bytes = std::vector<uint8_t>;
 
 constexpr uint64_t kSaveFile = 1 << 20, kState = 512ull << 20, kAll = states::kSlots * kState + (64 << 20);
 constexpr size_t kPart = 1 << 20;
+constexpr const char *kNewState = ".state.new", *kNewPicture = ".new.png";
 constexpr int kMaxEntries = 2048, kMaxFolders = 4000, kTime = 15;
-constexpr const char *kGames[] = {"R8PE", "R8PP", "R8PJ", "R8PK"}, *kBanner = "banner.bin", *kHistory = "backups", *kBefore = "before-", *kIncoming = "restoring", *kReady = "restored";
+constexpr const char *kGames[] = {"R8PE", "R8PP", "R8PJ", "R8PK"}, *kBanner = "banner.bin", *kHistory = "backups", *kBefore = "before-", *kIncoming = "restoring", *kReady = "restored", *kList = "files";
 
 std::string g_saves, g_states, g_settings, g_game;
+std::vector<std::pair<int, bool>> g_waiting;  // the save states beside those in use, and whether they have a picture
 
 fs::path incoming() { return fs::path(g_saves) / kIncoming; }
 fs::path ready() { return fs::path(g_saves) / kReady; }
@@ -54,10 +57,12 @@ bool drop(const fs::path& path) {
     return !e;
 }
 
-std::vector<std::string> names_in(const fs::path& folder) {
+// `whole`: becomes false when not all of them could be read. A folder that is not there has none.
+std::vector<std::string> names_in(const fs::path& folder, bool* whole = nullptr) {
     std::vector<std::string> names;
     std::error_code e;
     for (fs::directory_iterator it(folder, e), end; !e && it != end; it.increment(e)) names.push_back(it->path().filename().string());
+    if (whole && e && e != std::errc::no_such_file_or_directory) *whole = false;
     std::sort(names.begin(), names.end());
     return names;
 }
@@ -80,8 +85,14 @@ bool duplicate(const fs::path& from, const fs::path& to) {
     return true;
 }
 
-bool holds_save(const fs::path& folder) {
-    const auto names = names_in(folder);
+bool flush(const fs::path& file) {
+    FILE* f = fopen(file.string().c_str(), "r+b");
+    const bool ok = f && saves::on_device(fileno(f));
+    return f && fclose(f) == 0 && ok;
+}
+
+bool holds_save(const fs::path& folder, bool* whole = nullptr) {
+    const auto names = names_in(folder, whole);
     return std::any_of(names.begin(), names.end(), save_file::is_one);
 }
 
@@ -102,11 +113,11 @@ struct Opened {
     ~Opened() { if (fd >= 0) ::close(fd); }
 };
 
-bool add(archive* zip, const fs::path& file, const std::string& name, bool pack) {
+std::string add(archive* zip, const fs::path& file, const std::string& name, bool pack) {
     std::error_code e;
     const uint64_t size = fs::file_size(file, e);
     const Opened in{e ? -1 : ::open(file.string().c_str(), O_RDONLY)};
-    if (in.fd < 0) return false;
+    if (in.fd < 0) return "backup_unreadable";
     const std::unique_ptr<archive_entry, Closed> entry(archive_entry_new());
     archive_entry_set_pathname_utf8(entry.get(), name.c_str());
     archive_entry_set_size(entry.get(), (la_int64_t)size);
@@ -115,15 +126,16 @@ bool add(archive* zip, const fs::path& file, const std::string& name, bool pack)
     archive_entry_set_mtime(entry.get(), (time_t)changed(file), 0);
     if (pack) archive_write_zip_set_compression_deflate(zip);
     else archive_write_zip_set_compression_store(zip);
-    if (archive_write_header(zip, entry.get()) != ARCHIVE_OK) return false;
+    if (archive_write_header(zip, entry.get()) != ARCHIVE_OK) return "files_not_written";
     std::vector<char> part(kPart);
     uint64_t left = size;
     while (left) {
         const auto n = ::read(in.fd, part.data(), (size_t)std::min<uint64_t>(left, part.size()));
-        if (n <= 0 || archive_write_data(zip, part.data(), (size_t)n) != n) return false;
+        if (n <= 0) return "backup_unreadable";
+        if (archive_write_data(zip, part.data(), (size_t)n) != n) return "files_not_written";
         left -= (uint64_t)n;
     }
-    return archive_write_finish_entry(zip) == ARCHIVE_OK;
+    return archive_write_finish_entry(zip) == ARCHIVE_OK ? "" : "files_not_written";
 }
 
 // where a file of a backup goes, empty: nowhere
@@ -249,14 +261,16 @@ bool same(const fs::path& a, const fs::path& b) {
     for (int i = 0; i < save_file::kFiles; i++) {
         const std::string name = "wiimario0" + std::to_string(i);
         Bytes x, y;
-        if (saves::read_file((a / name).string(), x) != saves::read_file((b / name).string(), y) || x != y) return false;
+        const bool one = saves::read_file((a / name).string(), x), other = saves::read_file((b / name).string(), y);
+        std::error_code e, f;
+        if (one != other || x != y || (!one && (fs::exists(a / name, e) || fs::exists(b / name, f) || e || f))) return false;
     }
     return true;
 }
 
 std::vector<std::string> before() {
     std::vector<std::string> all = names_in(g_saves);
-    std::erase_if(all, [](const std::string& name) { return !name.starts_with(kBefore); });
+    std::erase_if(all, [](const std::string& name) { return !save_file::is_earlier(name); });
     return all;
 }
 
@@ -270,6 +284,28 @@ bool complete(const fs::path& folder, const fs::path& now) {
         if (fs::exists(now / name, e) ? !duplicate(now / name, folder / name) : !saves::write_file((folder / name).string(), save_file::unused())) return false;
     }
     return !e && saves::write_folder(folder.string());
+}
+
+// The waiting files against the list of restore(): a power cut may have taken the contents of one, or all of it.
+std::string check(const std::string& game) {
+    const auto lost = [](const fs::path& file) {
+        std::error_code e;
+        return fs::exists(file, e) || e ? "backup_not_placed" : "backup_not_whole";
+    };
+    Bytes list;
+    if (!saves::read_file((ready() / kList).string(), list)) return lost(ready() / kList);
+    std::istringstream lines(std::string(list.begin(), list.end()));
+    std::string name;
+    bool any = false;
+    for (size_t size; lines >> name >> size;) {
+        if (!name.starts_with(game + "/")) continue;
+        Bytes contents;
+        if (!saves::read_file((ready() / name).string(), contents)) return lost(ready() / name);
+        const bool save = save_file::is_one(name.substr(game.size() + 1));
+        if (contents.size() != size || (save && !save_file::look(contents).sound)) return "backup_not_whole";
+        any |= save;
+    }
+    return any ? "" : "backup_not_whole";
 }
 
 // At any moment there is a whole save, at its place or in the folder that waits, and the one before as well.
@@ -295,7 +331,7 @@ bool put(const std::string& game) {
         saves::write_folder(aside.string()), saves::write_folder(g_saves);
         fs::rename(from, now, e);
         if (e) return fs::rename(aside / game, now, back), fs::remove(aside, back), undo();
-        bool spare = !holds_save(aside / game);
+        bool read = true, spare = !holds_save(aside / game, &read) && read;
         for (const std::string& other : before()) spare |= fs::path(g_saves) / other != aside && same(fs::path(g_saves) / other / game, aside / game);
         if (spare) drop(aside);
     } else fs::rename(from, now, e);
@@ -310,8 +346,18 @@ void play(const std::string& game) { g_game = game; }
 const std::string& playing() { return g_game; }
 
 Parts there() {
-    Parts p;
-    for (const char* game : kGames) p.save |= holds_save(fs::path(g_saves) / game);
+    // what cannot be looked at counts as well: write() tells the player
+    const auto out_of_reach = [](const fs::path& folder) {
+        std::error_code e;
+        bool read = true;
+        names_in(folder, &read);
+        return !read || !fs::is_directory(folder, e);
+    };
+    Parts p{out_of_reach(g_saves), out_of_reach(g_states)};
+    for (const char* game : kGames) {
+        bool read = true;
+        p.save |= holds_save(fs::path(g_saves) / game, &read) || !read;
+    }
     std::error_code e;
     for (int n = 1; n <= states::kSlots; n++) p.states |= fs::is_regular_file(fs::path(g_states) / slot_file(n, ".state"), e);
     return p;
@@ -332,19 +378,30 @@ std::string write(int file, const Parts& parts, const std::string& settings) {
     const std::unique_ptr<archive, Closed> zip(archive_write_new());
     archive_write_set_format_zip(zip.get());
     if (archive_write_open_fd(zip.get(), file) != ARCHIVE_OK) return "files_not_written";
-    bool good = true;
+    std::string error;
+    const auto take = [&](const fs::path& from, const std::string& name, bool pack) {
+        if (error.empty()) error = add(zip.get(), from, name, pack);
+    };
+    bool read = true, save = !parts.save, state = !parts.states;
     if (parts.save)
         for (const char* game : kGames)
-            for (const std::string& name : names_in(fs::path(g_saves) / game))
-                if (of_game(name)) good = good && add(zip.get(), fs::path(g_saves) / game / name, "save/" + std::string(game) + "/" + name, true);
+            for (const std::string& name : names_in(fs::path(g_saves) / game, &read)) {
+                const fs::path from = fs::path(g_saves) / game / name;
+                if (!of_game(name)) continue;
+                take(from, "save/" + std::string(game) + "/" + name, true);
+                save |= save_file::is_one(name) && look_at(from).sound;
+            }
     if (parts.states)
-        for (const std::string& name : names_in(g_states))
-            if (state_slot(name)) good = good && add(zip.get(), fs::path(g_states) / name, "states/" + name, false);
-    if (parts.settings) good = good && add(zip.get(), settings, g_settings, true);
-    if (!good) LOG("[backup] %s", archive_error_string(zip.get()) ? archive_error_string(zip.get()) : "cannot read a file");
-    good &= archive_write_close(zip.get()) == ARCHIVE_OK;
-    good = good && saves::on_device(file);
-    return good ? "" : "files_not_written";
+        for (const std::string& name : names_in(g_states, &read)) {
+            if (!state_slot(name)) continue;
+            take(fs::path(g_states) / name, "states/" + name, false);
+            state |= name.ends_with(".state");
+        }
+    if (error.empty() && !(read && save && state)) error = "backup_unreadable";
+    if (parts.settings) take(settings, g_settings, true);
+    if (!error.empty()) LOG("[backup] %s: %s", error.c_str(), archive_error_string(zip.get()) ? archive_error_string(zip.get()) : "a file or a folder");
+    const bool written = archive_write_close(zip.get()) == ARCHIVE_OK && saves::on_device(file);
+    return !error.empty() ? error : written ? "" : "files_not_written";
 }
 
 Found read(const std::vector<File>& files) {
@@ -427,9 +484,10 @@ Found read_folder(const std::string& folder) {
     if (!places.empty()) {
         const fs::path to = incoming() / "save" / (places[0].game.empty() ? g_game.empty() ? kGames[0] : g_game : places[0].game);
         fs::create_directories(to, e);
-        for (const std::string& name : names_in(places[0].at))
+        bool read = true;
+        for (const std::string& name : names_in(places[0].at, &read))
             if (of_game(low(name)) && !duplicate(places[0].at / name, to / low(name))) return result("files_not_written");
-        return result("");
+        return result(read ? "" : "restore_unreadable");
     }
     std::string error = "backup_nothing_folder";
     for (const fs::path& at : wii) {
@@ -447,48 +505,71 @@ Found read_folder(const std::string& folder) {
 Found read_kept(const std::string& id) {
     const auto all = kept();
     const auto it = std::find_if(all.begin(), all.end(), [&](const Kept& k) { return k.id == id; });
-    if (it == all.end()) return result("backup_unreadable");
+    if (it == all.end()) return result("restore_unreadable");
     if (!begin()) return result("files_not_written");
     const fs::path to = incoming() / "save" / g_game;
     std::error_code e;
     fs::create_directories(to, e);
     if (!it->whole) return duplicate(fs::path(g_saves) / g_game / kHistory / id, to / id.substr(0, id.find('.'))) ? result("") : result("files_not_written");
-    for (const std::string& name : names_in(fs::path(g_saves) / id / g_game))
+    bool read = true;
+    for (const std::string& name : names_in(fs::path(g_saves) / id / g_game, &read))
         if (of_game(name) && !duplicate(fs::path(g_saves) / id / g_game / name, to / name)) return result("files_not_written");
-    return result("");
+    return result(read ? "" : "restore_unreadable");
 }
 
 std::string settings_file() { return (incoming() / "settings").string(); }
 
 std::string restore(const Parts& parts, std::vector<std::string>& refused) {
     std::error_code e;
-    const auto failed = [] { return forget(), "files_not_written"; };
+    const auto failed = [] { return settle(false); };
+    g_waiting.clear();
     if (parts.states) {
         fs::create_directories(g_states, e);
         for (const int n : look().slots) {
-            const fs::path from = incoming() / "states", to = g_states, part = to / slot_file(n, ".state.new"), picture = to / slot_file(n, ".new.png");
+            const fs::path from = incoming() / "states", to = g_states, part = to / slot_file(n, kNewState), picture = to / slot_file(n, kNewPicture);
             if (const std::string why = states::why_not((from / slot_file(n, ".state")).string()); !why.empty()) {
                 if (std::find(refused.begin(), refused.end(), why) == refused.end()) refused.push_back(why);
                 continue;
             }
             // another folder may be on another drive
-            const bool pictured = fs::copy_file(from / slot_file(n, ".png"), picture, fs::copy_options::overwrite_existing, e);
-            e.clear();
-            fs::copy_file(from / slot_file(n, ".state"), part, fs::copy_options::overwrite_existing, e);
-            FILE* f = e ? nullptr : fopen(part.string().c_str(), "r+b");
-            if (!saves::put_in_place(f, f != nullptr, part.string(), (to / slot_file(n, ".state")).string())) return fs::remove(picture, e), failed();
-            if (pictured) fs::rename(picture, to / slot_file(n, ".png"), e);
-            else fs::remove(to / slot_file(n, ".png"), e);
+            const bool pictured = fs::copy_file(from / slot_file(n, ".png"), picture, fs::copy_options::overwrite_existing, e) && flush(picture);
+            g_waiting.emplace_back(n, pictured);
+            if (!fs::copy_file(from / slot_file(n, ".state"), part, fs::copy_options::overwrite_existing, e) || !flush(part)) return failed();
         }
     }
     if (parts.save) {
-        for (const std::string& game : names_in(incoming() / "save")) saves::write_folder((incoming() / "save" / game).string());
-        e.clear();
-        if (!drop(ready())) return failed();
-        fs::rename(incoming() / "save", ready(), e);
+        const fs::path from = incoming() / "save";
+        std::string list;
+        bool good = true;
+        for (const std::string& game : names_in(from, &good)) {
+            for (const std::string& name : names_in(from / game, &good)) {
+                const uint64_t size = fs::file_size(from / game / name, e);
+                good = good && !e && flush(from / game / name);
+                list += game + "/" + name + " " + std::to_string(size) + "\n";
+            }
+            saves::write_folder((from / game).string());
+        }
+        if (!good || !saves::write_file((from / kList).string(), Bytes(list.begin(), list.end())) || !drop(ready())) return failed();
+        fs::rename(from, ready(), e);
         if (e || !saves::write_folder(g_saves)) return failed();
     }
     return "";
+}
+
+std::string settle(bool good) {
+    std::error_code e;
+    for (const auto& [n, pictured] : g_waiting) {
+        const fs::path at = g_states, part = at / slot_file(n, kNewState), picture = at / slot_file(n, kNewPicture);
+        if (good) good = saves::put_in_place(fopen(part.string().c_str(), "r+b"), true, part.string(), (at / slot_file(n, ".state")).string());
+        if (good && pictured) fs::rename(picture, at / slot_file(n, ".png"), e);
+        else if (good) fs::remove(at / slot_file(n, ".png"), e);
+        else fs::remove(part, e);
+        fs::remove(picture, e);
+    }
+    g_waiting.clear();
+    if (!good) drop(ready());
+    forget();
+    return good ? "" : "files_not_written";
 }
 
 void forget() { drop(incoming()); }
@@ -520,20 +601,31 @@ std::vector<Kept> kept() {
     return all;
 }
 
-bool finish() {
+std::string finish() {
     forget();
-    bool good = true;
-    for (const std::string& game : names_in(ready())) {
-        const bool put_there = known(game) && put(game);
-        LOG("[backup] the restored save %s", put_there ? "is in place" : "could not be put in place");
-        good &= put_there;
+    bool read = true, waits = false;
+    std::string error;
+    for (const std::string& game : names_in(ready(), &read)) {
+        if (!known(game)) continue;
+        std::string why = check(game);
+        if (why.empty() && !put(game)) why = "backup_not_placed";
+        LOG("[backup] the restored save %s", why.empty() ? "is in place" : why.c_str());
+        if (!why.empty()) error = why;
         // the only one there is waits for the next start
         std::error_code e;
-        if (fs::exists(fs::path(g_saves) / game, e)) drop(ready() / game);
+        if (why == "backup_not_whole" || fs::exists(fs::path(g_saves) / game, e)) drop(ready() / game);
+        waits |= fs::exists(ready() / game, e);
     }
+    if (!read) return "backup_not_placed";
+    if (!waits) drop(ready());
+    return error;
+}
+
+Target target(const std::string& chosen) {
+    if (low(chosen).ends_with(".zip")) return {chosen, false};
     std::error_code e;
-    fs::remove(ready(), e);
-    return good;
+    const std::string file = chosen + ".zip";
+    return {file, fs::exists(file, e) || e};
 }
 
 }  // namespace backup

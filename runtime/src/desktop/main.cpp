@@ -145,8 +145,7 @@ void use_folders() {
 
 // What the options left to be done before the game runs. false: some files are still there.
 bool tidy(const fs::path& cache) {
-    bool done = !options::number("delete_save", 0) || places::all().empty(Kind::Save);
-    if (options::number("remove_game", 0)) done &= places::all().remove_states();
+    bool done = places::all().carry_out();
     const std::pair<const char*, fs::path> all[] = {{"forget_shaders", cache / "shaders"}, {"remove_game", cache / "code"}, {"remove_game", cache / "code-pictures"}, {"remove_game", cache / "shaders"}};
     for (const auto& [option, folder] : all) {
         if (!options::number(option, 0)) continue;
@@ -154,7 +153,7 @@ bool tidy(const fs::path& cache) {
         fs::remove_all(folder, e);
         done &= !e;
     }
-    for (const char* option : {"delete_save", "forget_shaders", "remove_game"})
+    for (const char* option : {"forget_shaders", "remove_game"})
         if (options::number(option, 0)) options::set(option, 0);
     return done;
 }
@@ -234,6 +233,7 @@ int run(int argc, char** argv) {
     if (std::ifstream letters(cache / "shaders" / "pages" / "lettering.ttf", std::ios::binary); letters) ui::use_game_font({std::istreambuf_iterator<char>(letters), {}});
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
+    options::use_own((data / "this-computer").string(), (data / "settings").string());
     places::load(data, {cache, state});
     if (!a.prepare && !places::reachable(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
@@ -247,7 +247,7 @@ int run(int argc, char** argv) {
     fs::create_directories(code, e);
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
     use_folders();
-    const bool restored = backup::finish();
+    const std::string not_restored = backup::finish();
     // before the copy: it has the restored save
     if (!a.prepare && !places::change(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
@@ -311,7 +311,7 @@ int run(int argc, char** argv) {
     controls::init();
     menu::prepare(*game, larger ? larger : redrawn());
     if (!tidied) menu::tell(ui::text("pc_not_deleted"));
-    if (!restored) menu::tell(ui::text("backup_not_placed"));
+    if (!not_restored.empty()) menu::tell(ui::text(not_restored));
     last_session::prepare();
     pthread_detach(platform::deep_thread([&] {
         platform::set_thread_name("boot");

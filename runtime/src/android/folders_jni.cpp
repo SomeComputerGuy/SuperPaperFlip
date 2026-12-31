@@ -67,7 +67,8 @@ JNI_FN(jlongArray, folderCopyNow)(JNIEnv* env, jclass, jstring file, jstring bas
         g_total = (long long)total;
         return !g_stop;
     };
-    const folders::Result result = p.take(job) ? p.run(job, copy) : folders::Result::Done;
+    const folders::Waits waits = p.take(job);
+    const folders::Result result = waits == folders::Waits::Job ? p.run(job, copy) : waits == folders::Waits::Stuck ? folders::Result::NotNoted : folders::Result::Done;
     if (result == folders::Result::Done && !job.to.empty() && p.custom(job.kind)) hide(job.kind, job.to.string());
     const jlong v[3] = {(jlong)result, (jlong)copy.need, (jlong)copy.free};
     jlongArray a = env->NewLongArray(3);
@@ -99,8 +100,8 @@ JNI_FN(jboolean, folderDropOld)(JNIEnv* env, jclass, jstring file, jstring base,
     return places(env, file, base).drop_old({(Kind)kind, text(env, at)});
 }
 
-JNI_FN(jboolean, folderEmpty)(JNIEnv* env, jclass, jstring file, jstring base, jint kind) { return places(env, file, base).empty((Kind)kind); }
-JNI_FN(jboolean, folderRemoveStates)(JNIEnv* env, jclass, jstring file, jstring base) { return places(env, file, base).remove_states(); }
+JNI_FN(jboolean, folderDeleteLater)(JNIEnv* env, jclass, jstring file, jstring base, jint kind) { return places(env, file, base).order((Kind)kind); }
+JNI_FN(jboolean, foldersDelete)(JNIEnv* env, jclass, jstring file, jstring base) { return places(env, file, base).carry_out(); }
 JNI_FN(jstring, folderBase)(JNIEnv* env, jclass, jint kind, jstring chosen) { return env->NewStringUTF(folders::base_of((Kind)kind, text(env, chosen)).string().c_str()); }
 JNI_FN(jboolean, folderHolds)(JNIEnv* env, jclass, jint kind, jstring at) { return folders::holds((Kind)kind, text(env, at)); }
 JNI_FN(jlong, folderSize)(JNIEnv* env, jclass, jint kind, jstring at) { return (jlong)folders::size_of((Kind)kind, text(env, at)); }

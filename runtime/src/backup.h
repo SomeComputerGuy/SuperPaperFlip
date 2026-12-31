@@ -43,8 +43,11 @@ Found read(const std::vector<File>& files);
 Found read_folder(const std::string& folder);  // of Dolphin, or of an SD card, or one above it
 Found read_kept(const std::string& id);
 std::string settings_file();  // those that were found
-// `refused`: the texts about the save states that stay out. The save itself comes at the next start.
+// Restoring is all or nothing: restore() puts the files beside those in use, the caller takes over the settings, and settle()
+// ends it. good: the save states are in use from then on, the save comes at the next start. Otherwise all of it is withdrawn.
+// `refused`: the texts about the save states that stay out.
 std::string restore(const Parts& parts, std::vector<std::string>& refused);
+std::string settle(bool good);
 void forget();
 
 struct Kept {
@@ -56,7 +59,14 @@ struct Kept {
 };
 std::vector<Kept> kept();  // the newest first
 
-// Before the game runs. false: the restored save could not be put in place, and the one from before is still there.
-bool finish();
+// Before the game runs. After an error the save from before is still there.
+std::string finish();
+
+// The file for a backup when the player chose this name. asks: that file is there, and the system's window asked about another name.
+struct Target {
+    std::string file;
+    bool asks;
+};
+Target target(const std::string& chosen);
 
 }  // namespace backup

@@ -466,4 +466,6 @@
     <string name="remove_game_text">This deletes what SuperPaperFlip made from your game: the prepared game code, the redrawn pictures, the shader cache and your save states.\n\nYour own game file isn\'t touched. Also kept: your game save, settings, crash logs and graphics drivers.\n\nThe game stops and the setup opens, where you can choose your game again.</string>
     <string name="opt_safe_restart_hint">Starts the plain game this one time: original resolution, original pictures, no game changes and no cheats. Your own settings come back at the next start.</string>
     <string name="crash_reset_text">“Reset picture” sets the resolution and the other picture settings back to their starting values for good. Your game save and all other settings stay.</string>
+    <string name="restore_unreadable">the save can\'t be read. Nothing was changed.</string>
+    <string name="backup_not_whole">The restored save was damaged when it was to be put in place, and was not used. Your save from before is still there. Restore the backup again.</string>
 </resources>

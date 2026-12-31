@@ -106,10 +106,11 @@ std::vector<Row> page() {
         }
         rows.push_back({.kind = Row::Delete, .label = places::label(o.kind), .hint = shown(o.at), .values = {text("delete_save_go")}, .act = [o](int) {
                             sure("folder_old_title", text("folder_old_text", {shown(o.at)}), "delete_save_go", [o] {
+                                places::all().order(o);
                                 files_menu::work("folder_deleting", [o]() -> std::function<void()> {
                                     const bool ok = folders::remove(o.kind, o.at);
                                     return [o, ok] {
-                                        if (ok) places::all().drop_old(o);
+                                        places::all().end_drop(o, ok);
                                         g_view.refill();
                                         if (!ok) tell_now(text("pc_not_deleted"));
                                     };

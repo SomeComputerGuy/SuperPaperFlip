@@ -2,6 +2,7 @@
 #include "save_file.h"
 
 #include <algorithm>
+#include <string_view>
 
 namespace console::save_file {
 namespace {
@@ -29,6 +30,16 @@ bool within(const std::vector<uint8_t>& s, size_t at, int count, size_t step, ui
 }  // namespace
 
 bool is_one(const std::string& name) { return name.size() == 10 && name.starts_with("wiimario0") && name[9] >= '0' && name[9] < '0' + kFiles; }
+
+bool is_earlier(const std::string& folder) {
+    constexpr std::string_view kName = "before-00000000-000000";
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    if (folder.size() < kName.size()) return false;
+    for (size_t i = 0; i < kName.size(); i++)
+        if (kName[i] == '0' ? !digit(folder[i]) : folder[i] != kName[i]) return false;
+    const std::string_view more = std::string_view(folder).substr(kName.size());
+    return more.empty() || (more.size() > 1 && more[0] == '-' && std::all_of(more.begin() + 1, more.end(), digit));
+}
 
 Look look(const std::vector<uint8_t>& s) {
     Look l;

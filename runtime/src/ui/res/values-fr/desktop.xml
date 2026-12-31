@@ -27,4 +27,6 @@
     <string name="folder_not_opened">Le dossier n\'a pas pu s\'ouvrir. Ouvrez-le dans votre gestionnaire de fichiers.</string>
     <string name="portable_on">Mode portable : tout est gardé dans le dossier « portable » à côté du programme.\n%1$s</string>
     <string name="portable_read_only">SuperPaperFlip ne peut pas écrire dans son dossier portable :\n%1$s\n\nAutorisez l\'écriture dans ce dossier ou renommez-le pour utiliser les dossiers standard.</string>
+    <string name="pc_backup_there">Il y a déjà un fichier de ce nom :\n%1$s\n\nLe remplacer ?</string>
+    <string name="pc_backup_replace">Remplacer</string>
 </resources>

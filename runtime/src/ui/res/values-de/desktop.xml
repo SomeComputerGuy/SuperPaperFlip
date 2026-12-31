@@ -27,4 +27,6 @@
     <string name="folder_not_opened">Der Ordner konnte nicht geöffnet werden. Öffne ihn in deinem Dateimanager.</string>
     <string name="portable_on">Portabler Modus: Alles liegt im Ordner „portable“ neben dem Programm.\n%1$s</string>
     <string name="portable_read_only">SuperPaperFlip kann nicht in seinen portablen Ordner schreiben:\n%1$s\n\nMach den Ordner beschreibbar oder benenne ihn um, um die Standardordner zu benutzen.</string>
+    <string name="pc_backup_there">Es gibt schon eine Datei mit diesem Namen:\n%1$s\n\nErsetzen?</string>
+    <string name="pc_backup_replace">Ersetzen</string>
 </resources>

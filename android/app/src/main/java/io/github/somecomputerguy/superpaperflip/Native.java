@@ -37,8 +37,8 @@ final class Native {
     static native void folderStop();
     static native String[] foldersOld(String file, String base);   // kind, "+" if newer, path
     static native boolean folderDropOld(String file, String base, int kind, String at);
-    static native boolean folderEmpty(String file, String base, int kind);
-    static native boolean folderRemoveStates(String file, String base);
+    static native boolean folderDeleteLater(String file, String base, int kind);  // the files in use, at the next start
+    static native boolean foldersDelete(String file, String base);                // what is to be deleted at this start
     static native String folderBase(int kind, String chosen);
     static native boolean folderHolds(int kind, String at);
     static native long folderSize(int kind, String at);
@@ -46,7 +46,7 @@ final class Native {
     static native boolean folderWrite(String at, byte[] contents);
 
     // backups (runtime/src/backup.h); parts: 1 the game's save, 2 the save states. Errors are names of texts, "" is none.
-    static native boolean finishRestore();
+    static native String finishRestore();
     static native int backupThere();
     static native long backupStatesSize();
     static native String backupWrite(int file, int parts, String settings);
@@ -55,6 +55,7 @@ final class Native {
     static native String[] backupReadKept(String id);
     static native String backupSettings();
     static native String[] backupRestore(int parts);  // the error, then why some save states stay out
+    static native String backupSettle(boolean good);  // the end of it, after the settings; false: all of it is withdrawn
     static native void backupForget();
     static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level"
 

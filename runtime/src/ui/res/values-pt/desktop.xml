@@ -27,4 +27,6 @@
     <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>
     <string name="portable_on">Modo portátil: tudo é guardado na pasta “portable” ao lado do programa.\n%1$s</string>
     <string name="portable_read_only">O SuperPaperFlip não consegue escrever na sua pasta portátil:\n%1$s\n\nPermite a escrita na pasta ou muda-lhe o nome para usar as pastas padrão.</string>
+    <string name="pc_backup_there">Já existe um ficheiro com este nome:\n%1$s\n\nSubstituir?</string>
+    <string name="pc_backup_replace">Substituir</string>
 </resources>

@@ -64,12 +64,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2, ALLOW_FOLDERS = 8, PICK_FOLDER = 9;
-    static final String DELETE_SAVE = "delete_save", REMOVE_STATES = "remove_states";  // for the next start
     private static final String TAG = "superpaperflip";
     static final String GAME = "game", GAME_NAME = "game_name";
     private static final long SAVE_WAIT_MS = 15000;
@@ -84,7 +84,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static boolean opened, ready, complete;  // the player's copy; whether its code is prepared; its pictures, too, or the player wants to play now
     private static boolean apart;          // see load()
     private static boolean crashOffered;   // once per process
-    private static boolean notPlaced;      // a restored save is still beside the one from before
+    private static String notPlaced = "";  // why a restored save is not in place, the name of a text
+    private static boolean notDeleted;
 
     private Pads pads;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -140,12 +141,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void startFolders() {
         Folders.start(this);
         if (!Folders.missing(CrashLogs.work(this)).isEmpty()) return;
-        boolean done = !prefs.getBoolean(DELETE_SAVE, false) || Folders.emptySave(this);
-        done &= !prefs.getBoolean(REMOVE_STATES, false) || Folders.removeStates(this);
-        if (!done) Log.w(TAG, "some files could not be deleted");
-        if (prefs.contains(DELETE_SAVE) || prefs.contains(REMOVE_STATES)) prefs.edit().remove(DELETE_SAVE).remove(REMOVE_STATES).commit();
+        notDeleted = !Folders.delete(this);
         placeFolders();
-        notPlaced = !Native.finishRestore();
+        notPlaced = Native.finishRestore();
         Folders.watchSettings(this);
     }
 
@@ -1312,12 +1310,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.opt_cancel, null).button(R.string.res_restart_now, () -> restart(null, false)).destructive().show();
     }
 
-    private void askRestart(int title, int text, int go, Runnable first, File clear, boolean all) {
+    private void askRestart(int title, int text, int go, BooleanSupplier first, File clear, boolean all) {
         new GameDialog(this).title(title).message(text).button(R.string.opt_cancel, null).button(go, () -> {
-            first.run();
-            restart(clear, all);
+            if (first.getAsBoolean()) restart(clear, all);
+            else tellNotSaved();
         }).destructive().show();
     }
+
+    private void tellNotSaved() { new GameDialog(this).message(R.string.folder_not_saved).button(R.string.opt_ok, null).show(); }
 
     void askSwitchSafe() {
         final boolean safe = !SafeStart.on;
@@ -1330,15 +1330,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void askRemoveGame() {
         final File code = new File(getNoBackupFilesDir(), "code");
         new GameDialog(this).title(R.string.remove_game_title).message(R.string.remove_game_text).button(R.string.opt_cancel, null).button(R.string.remove_game_go, () -> {
-            prefs.edit().remove(GAME).remove(GAME_NAME).putBoolean(REMOVE_STATES, true).commit();
+            if (!Folders.deleteLater(this, Folders.STATES)) {
+                tellNotSaved();
+                return;
+            }
+            prefs.edit().remove(GAME).remove(GAME_NAME).commit();
             restart(new File[] {code, new File(code.getPath() + "-pictures"), new File(getCacheDir(), "shaders")}, true, false);
         }).destructive().show();
     }
 
-    void askClearShaders() { askRestart(R.string.opt_shaders, R.string.clear_shaders_text, R.string.clear_shaders_restart, () -> {}, new File(getCacheDir(), "shaders"), false); }
+    void askClearShaders() { askRestart(R.string.opt_shaders, R.string.clear_shaders_text, R.string.clear_shaders_restart, () -> true, new File(getCacheDir(), "shaders"), false); }
 
     void askDeleteSave() {
-        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> prefs.edit().putBoolean(DELETE_SAVE, true).commit(), null, true);
+        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> Folders.deleteLater(this, Folders.SAVE), null, true);
     }
 
     void askOtherGame() {
@@ -1350,7 +1354,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         askRestart(R.string.reset_settings_title, R.string.reset_settings_text, R.string.reset_settings_go, () -> {
             SharedPreferences.Editor e = prefs.edit();
             for (String k : prefs.getAll().keySet()) if (!KEPT_ON_RESET.contains(k)) e.remove(k);
-            e.commit();
+            return e.commit();
         }, null, false);
     }
 
@@ -1581,8 +1585,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (first && leaveState()) goOnWhereLeft();
         Native.start();
         handler.post(memoryCheck);
-        if (notPlaced) new GameDialog(this).title(R.string.backup_title).message(R.string.backup_not_placed).button(R.string.opt_ok, null).show();
-        notPlaced = false;
+        if (!notPlaced.isEmpty())
+            new GameDialog(this).title(R.string.backup_title).message(notPlaced.equals("backup_not_whole") ? R.string.backup_not_whole : R.string.backup_not_placed).button(R.string.opt_ok, null).show();
+        notPlaced = "";
+        if (notDeleted) new GameDialog(this).title(R.string.folder_old_title).message(R.string.folder_not_deleted).button(R.string.opt_ok, null).show();
+        notDeleted = false;
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver)).button(R.string.opt_ok, null).show();
     }

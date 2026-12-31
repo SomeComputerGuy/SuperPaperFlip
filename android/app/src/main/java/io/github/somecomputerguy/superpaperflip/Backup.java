@@ -32,9 +32,9 @@ final class Backup {
     private static final String TAG = "superpaperflip";
     // not of use on another device, or not the player's
     private static final Set<String> STAYS = Set.of(MainActivity.GAME, MainActivity.GAME_NAME, "crash_seen_ms", "exit_seen_ms", "crash_shared", "phone_gl_version", "gpu_driver",
-            "start_skip", "start_trying", MainActivity.DELETE_SAVE, MainActivity.REMOVE_STATES, Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED);
+            "start_skip", "start_trying", Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED);
     private static final Map<String, Integer> TEXTS = Map.ofEntries(Map.entry("files_not_written", R.string.files_not_written), Map.entry("backup_unreadable", R.string.backup_unreadable),
-            Map.entry("backup_damaged", R.string.backup_damaged), Map.entry("backup_nothing_files", R.string.backup_nothing_files),
+            Map.entry("backup_damaged", R.string.backup_damaged), Map.entry("restore_unreadable", R.string.restore_unreadable), Map.entry("backup_nothing_files", R.string.backup_nothing_files),
             Map.entry("backup_nothing_folder", R.string.backup_nothing_folder), Map.entry("backup_wii_key", R.string.backup_wii_key),
             Map.entry("backup_wii_wrong_key", R.string.backup_wii_wrong_key), Map.entry("backup_states_other_app", R.string.backup_states_other_app),
             Map.entry("backup_states_other_edition", R.string.backup_states_other_edition), Map.entry("backup_states_damaged", R.string.backup_states_damaged));
@@ -67,7 +67,12 @@ final class Backup {
 
     private void pickNew() {
         if (pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, fileName()), CREATE)) return;
-        a.pickFile(R.string.folder_choose, null, folder -> write(Uri.fromFile(new File(folder, fileName()))));
+        a.pickFile(R.string.folder_choose, null, folder -> {
+            final String name = fileName();
+            File to = new File(folder, name);
+            for (int i = 2; to.exists(); i++) to = new File(folder, name.replace(".zip", "-" + i + ".zip"));
+            write(Uri.fromFile(to));
+        });
     }
 
     private boolean pick(Intent i, int request) {
@@ -155,6 +160,13 @@ final class Backup {
     }
 
     static boolean use(Properties p, SharedPreferences prefs) {
+        final Properties before = settings(prefs);
+        if (put(p, prefs).commit()) return true;
+        put(before, prefs).apply();  // Android uses the new ones already, although it could not write them
+        return false;
+    }
+
+    private static SharedPreferences.Editor put(Properties p, SharedPreferences prefs) {
         final Map<String, ?> now = prefs.getAll();
         SharedPreferences.Editor to = prefs.edit();
         for (String k : now.keySet()) if (!STAYS.contains(k)) to.remove(k);
@@ -172,7 +184,7 @@ final class Backup {
                     Log.w(TAG, "a setting that is no number: " + k);
                 }
         }
-        return to.commit();
+        return to;
     }
 
     // ---- from files, from Dolphin, from before
@@ -296,7 +308,8 @@ final class Backup {
         a.withProgress(R.string.backup_importing, () -> {
             String[] r = Native.backupRestore(parts);
             if (r[0].isEmpty() && all && !use(new File(Native.backupSettings()), a.prefs)) r[0] = "files_not_written";
-            Native.backupForget();
+            final String end = Native.backupSettle(r[0].isEmpty());
+            if (r[0].isEmpty()) r[0] = end;
             return r;
         }, r -> {
             if (r == null || !r[0].isEmpty()) {

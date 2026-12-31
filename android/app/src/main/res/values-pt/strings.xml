@@ -463,4 +463,6 @@
     <string name="remove_game_text">Isto apaga o que o SuperPaperFlip criou a partir do teu jogo: o código preparado, as imagens redesenhadas, a cache de shaders e os teus estados guardados.\n\nO teu próprio ficheiro do jogo não é alterado. Também ficam: o teu jogo guardado, as definições, os registos de falhas e os controladores gráficos.\n\nO jogo fecha e abre-se a configuração inicial, onde podes escolher o jogo outra vez.</string>
     <string name="opt_safe_restart_hint">Inicia desta vez o jogo simples: resolução e imagens originais, sem alterações ao jogo nem truques. As tuas definições voltam no próximo arranque.</string>
     <string name="crash_reset_text">“Repor imagem” volta a pôr a resolução e as outras definições de imagem nos valores iniciais, de forma permanente. O teu jogo guardado e todas as outras definições ficam.</string>
+    <string name="restore_unreadable">não foi possível ler o jogo guardado. Nada foi alterado.</string>
+    <string name="backup_not_whole">O jogo guardado reposto estava danificado ao ser posto no lugar e não foi usado. O teu jogo guardado anterior ainda está lá. Repõe a cópia outra vez.</string>
 </resources>

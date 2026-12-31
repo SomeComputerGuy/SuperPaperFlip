@@ -75,16 +75,20 @@ std::string write(const std::string& file, const Parts& parts) {
     return error;
 }
 
+void write_to(const std::string& file, const Parts& parts) {
+    work("backup_exporting", [file, parts]() -> std::function<void()> {
+        const std::string error = write(file, parts);
+        return [error, file] { error.empty() ? tell_now(text("backup_exported", {file}), "backup_title") : failed(error); };
+    });
+}
+
 void choose_file() {
     chooser::save(window(), kZip, file_name(g_parts), [parts = g_parts](bool opened, const std::vector<std::string>& files) {
         if (!opened) return tell_now(text("pc_no_chooser"));
         if (files.empty()) return;
-        std::string file = files[0];
-        if (!file.ends_with(".zip")) file += ".zip";
-        work("backup_exporting", [file, parts]() -> std::function<void()> {
-            const std::string error = write(file, parts);
-            return [error, file] { error.empty() ? tell_now(text("backup_exported", {file}), "backup_title") : failed(error); };
-        });
+        const backup::Target to = backup::target(files[0]);
+        if (!to.asks) return write_to(to.file, parts);
+        sure("backup_title", text("pc_backup_there", {to.file}), "pc_backup_replace", [=] { write_to(to.file, parts); });
     });
 }
 
@@ -94,7 +98,7 @@ void put_back() {
         std::string error = backup::restore(parts, refused);
         return [parts, refused, error]() mutable {
             if (error.empty() && parts.settings && !options::take(backup::settings_file())) error = "files_not_written";
-            backup::forget();
+            if (const std::string end = backup::settle(error.empty()); error.empty()) error = end;
             if (!error.empty()) return failed(error);
             std::string said;
             const auto line = [&](const char* name) { said += (said.empty() ? "" : "\n") + text(name); };

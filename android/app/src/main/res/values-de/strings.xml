@@ -463,4 +463,6 @@
     <string name="remove_game_text">Das löscht, was SuperPaperFlip aus deinem Spiel gemacht hat: den vorbereiteten Spielcode, die neu gezeichneten Bilder, den Shader-Cache und deine Speicherstände.\n\nDeine eigene Spieldatei wird nicht angerührt. Auch das bleibt: dein Spielstand, Einstellungen, Absturzprotokolle und Grafiktreiber.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du dein Spiel wieder auswählen.</string>
     <string name="opt_safe_restart_hint">Startet dieses eine Mal das unveränderte Spiel: Originalauflösung, Originalbilder, keine Spieländerungen und keine Cheats. Beim nächsten Start gelten wieder deine Einstellungen.</string>
     <string name="crash_reset_text">„Bild zurücksetzen“ stellt die Auflösung und die anderen Bildeinstellungen dauerhaft auf ihre Anfangswerte zurück. Dein Spielstand und alle anderen Einstellungen bleiben.</string>
+    <string name="restore_unreadable">der Spielstand kann nicht gelesen werden. Es wurde nichts geändert.</string>
+    <string name="backup_not_whole">Der wiederhergestellte Spielstand war beim Übernehmen beschädigt und wurde nicht verwendet. Dein vorheriger Spielstand ist noch da. Stelle die Sicherung noch einmal wieder her.</string>
 </resources>

@@ -219,7 +219,7 @@ JNI_FN(void, stopCheck)(JNIEnv*, jclass) { g_stop_check = true; }
 
 // ---- backups (backup.h)
 
-JNI_FN(jboolean, finishRestore)(JNIEnv*, jclass) { return backup::finish(); }
+JNI_FN(jstring, finishRestore)(JNIEnv* env, jclass) { return env->NewStringUTF(backup::finish().c_str()); }
 JNI_FN(jint, backupThere)(JNIEnv*, jclass) {
     const backup::Parts p = backup::there();
     return (p.save ? 1 : 0) | (p.states ? 2 : 0);
@@ -244,6 +244,7 @@ JNI_FN(jobjectArray, backupRestore)(JNIEnv* env, jclass, jint parts) {
     all.insert(all.begin(), error);
     return words(env, all);
 }
+JNI_FN(jstring, backupSettle)(JNIEnv* env, jclass, jboolean good) { return env->NewStringUTF(backup::settle(good).c_str()); }
 JNI_FN(void, backupForget)(JNIEnv*, jclass) { backup::forget(); }
 JNI_FN(jobjectArray, backupKept)(JNIEnv* env, jclass) {
     std::vector<std::string> all;

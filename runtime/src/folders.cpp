@@ -26,13 +26,13 @@ constexpr const char *kNames[kKinds] = {"save", "states",
 #else
                                                         "settings"};
 #endif
-constexpr const char *kCopying = "-copying", *kRemoving = "-removing";
+constexpr const char *kCopying = "-copying", *kOrders = "at-start";
 constexpr const char *kJob = "job", *kPart = "part", *kOld = "old", *kLeft = "left";
 constexpr size_t kBuffer = 1 << 20;
 
 // in the folder of the saves: those of each version of the game, and what backup.cpp keeps beside them
-bool a_game(const std::string& name) { return name.size() == 4 && name.starts_with("R8P"); }
-bool of_saves(const std::string& name) { return a_game(name) || name.starts_with("before-") || name == "restored"; }
+bool a_game(const std::string& name) { return name == "R8PE" || name == "R8PP" || name == "R8PJ" || name == "R8PK"; }
+bool of_saves(const std::string& name) { return a_game(name) || console::save_file::is_earlier(name) || name == "restored"; }
 
 std::vector<fs::path> tops(const fs::path& at, bool& ok) {
     std::vector<fs::path> found;
@@ -231,20 +231,31 @@ Result fill(Copy& job, const fs::path& made) {
     return Result::Done;
 }
 
-void clear(Kind kind, const fs::path& at) {
+// What is not the app's goes on to `to`; a folder that is empty then goes away.
+void move_others(Kind kind, const fs::path& from, const fs::path& to) {
+    std::vector<fs::path> others;
     std::error_code e;
-    if (kind == Kind::Save) {
-        bool all;
-        for (const fs::path& top : tops(at, all)) fs::remove_all(at / top, e);
-    } else {
+    for (fs::directory_iterator it(from, e), end; !e && it != end; it.increment(e))
+        if (!belongs(kind, it->path().filename())) others.push_back(it->path().filename());
+    for (const fs::path& other : others)
+        if (!fs::exists(to / other, e) && !e) fs::rename(from / other, to / other, e);
+    fs::remove(from, e);
+}
+
+// The app's own files, one by one where they are: others may be beside them. false: some are still there, or out of reach.
+bool clear(Kind kind, const fs::path& at) {
+    std::error_code e;
+    if (!fs::exists(at, e)) return !e && fs::exists(at.parent_path(), e);  // a card that was taken out still has them
+    if (kind == Kind::Settings) return fs::remove(at, e);
+    const auto left = [&](bool& read) {
         std::vector<fs::path> files;
-        list(kind, at, files);
-        for (const fs::path& f : files) fs::remove(at / f, e);
-    }
-#ifdef __ANDROID__
-    fs::remove(at / ".nomedia", e);
-#endif
-    fs::remove(at, e);
+        if (kind == Kind::Save) return tops(at, read);
+        read = list(kind, at, files);
+        return files;
+    };
+    bool read = true;
+    for (const fs::path& f : left(read)) fs::remove_all(at / f, e);
+    return left(read).empty() && read && fs::exists(at, e);
 }
 
 }  // namespace
@@ -357,7 +368,10 @@ Result copy(Copy& job) {
             if (e) {
                 r = Result::NotWritten;
                 if (!kept.empty()) fs::rename(kept, job.to, e);
-            } else if (!kept.empty()) job.kept = kept.string();
+            } else if (!kept.empty()) {
+                if (job.kind != Kind::Settings) move_others(job.kind, kept, job.to);
+                if (fs::exists(kept, e)) job.kept = kept.string();
+            }
         }
         sync(job.to.parent_path());
     }
@@ -368,24 +382,13 @@ Result copy(Copy& job) {
 }
 
 bool remove(Kind kind, const fs::path& at) {
+    if (!clear(kind, at)) return false;
     std::error_code e;
-    if (!fs::exists(at, e)) return !e;
-    if (kind == Kind::Settings) return fs::remove(at, e);
-    finish_removing(kind, at);
-    const fs::path away = plus(at, kRemoving);
-    if (fs::exists(away, e)) return false;
-    fs::rename(at, away, e);
-    if (e) return false;
-    finish_removing(kind, at);
-    return !holds(kind, at) && !holds(kind, away);
-}
-
-void finish_removing(Kind kind, const fs::path& at) {
-    std::error_code e;
-    const fs::path away = plus(at, kRemoving);
-    if (!fs::exists(away, e)) return;
-    clear(kind, away);
-    if (fs::exists(away, e) && !fs::exists(at, e)) fs::rename(away, at, e);
+#ifdef __ANDROID__
+    if (fs::directory_iterator it(at, e), end; !e && it != end && it->path().filename() == ".nomedia" && ++it == end) fs::remove(at / ".nomedia", e);
+#endif
+    if (kind != Kind::Settings) fs::remove(at, e);  // not with others in it
+    return true;
 }
 
 bool write_whole(const fs::path& file, const std::string& text) {
@@ -412,6 +415,7 @@ void sync(const fs::path& path) {
 void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed, bool relative) {
     relative_ = relative;
     file_ = file;
+    orders_ = file.parent_path() / kOrders;
     standard_ = standard;
     closed_ = std::move(closed);
     lines_.clear();
@@ -431,12 +435,6 @@ void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs
         std::erase_if(now, [](const auto& l) { return l.first == kPart; });
         if (fs::exists(unfinished(made), e)) forget_unfinished(made);
         if (!fs::exists(unfinished(made), e) && fs::exists(fs::path(made).parent_path(), e)) store(std::move(now));
-    }
-    for (const Kind kind : {Kind::Save, Kind::States}) {
-        std::error_code e;
-        if (!custom(kind) || !fs::exists(plus(at(kind), kRemoving), e)) continue;
-        finish_removing(kind, at(kind));
-        make(kind, at(kind));
     }
 }
 
@@ -499,7 +497,9 @@ std::vector<Old> Places::old() const {
             const std::string kind = std::string(kNames[k]) + "|";
             if (!value.starts_with(kind)) continue;
             const fs::path here = value.substr(kind.size());
-            if (holds((Kind)k, here) && !same(here, at((Kind)k))) out.push_back({(Kind)k, here, name == kLeft});
+            std::vector<fs::path> files;
+            const bool read = list((Kind)k, here, files);  // the last one is the end of it, also of one that was cut short
+            if ((!files.empty() || !read) && !same(here, at((Kind)k))) out.push_back({(Kind)k, here, name == kLeft});
         }
     return out;
 }
@@ -521,31 +521,87 @@ void Places::place(Lines& lines, Kind kind, const fs::path& at) const {
 }
 
 bool Places::set(Kind kind, const fs::path& at) {
+    if (!forget_orders(kind)) return false;
     Lines now = lines_;
     if (const fs::path before = this->at(kind); !same(before, at)) note_copy(now, name(kind), before.generic_string(), newer(changed(kind, before), changed(kind, at)));
     place(now, kind, at);
     return store(std::move(now));
 }
 
-bool Places::drop_old(const Old& old) {
-    const bool ok = remove(old.kind, old.at);
-    Lines now = lines_;
-    if (ok) std::erase_if(now, [&](const auto& l) { return is_old(l.first) && l.second == std::string(name(old.kind)) + "|" + old.at.generic_string(); });
-    return store(std::move(now)) && ok;
+std::vector<Old> Places::orders() const {
+    std::vector<Old> all;
+    std::ifstream in(orders_);
+    for (std::string line; std::getline(in, line);)
+        for (int k = 0; k < kKinds; k++)
+            if (const std::string kind = std::string(kNames[k]) + "|"; line.starts_with(kind) && line.size() > kind.size()) all.push_back({(Kind)k, found(line.substr(kind.size()))});
+    return all;
 }
 
-bool Places::empty(Kind kind) {
-    const fs::path here = at(kind);
+bool Places::note_orders(const std::vector<Old>& orders) const {
+    std::string text;
+    for (const Old& o : orders) text += std::string(name(o.kind)) + "|" + written(o.at) + "\n";
     std::error_code e;
-    if (!custom(kind)) return folders::remove(kind, here);
-    return !fs::exists(here, e) || (folders::remove(kind, here) && make(kind, here));
+    if (!text.empty()) return std::count(text.begin(), text.end(), '\n') == (ptrdiff_t)orders.size() && write_whole(orders_, text);
+    fs::remove(orders_, e);  // needs no space
+    return !e;
 }
 
-bool Places::remove_states() {
-    bool ok = empty(Kind::States);
-    for (const Old& old : this->old())
-        if (old.kind == Kind::States && !old.newer) ok &= drop_old(old);
-    return ok;
+bool Places::order(Kind kind) {
+    std::vector<Old> all = orders();
+    all.push_back({kind, at(kind)});
+    for (const Old& o : old())
+        if (kind == Kind::States && o.kind == kind && !o.newer) all.push_back(o);
+    return note_orders(all);
+}
+
+bool Places::order(const Old& old) {
+    std::vector<Old> all = orders();
+    all.push_back(old);
+    return note_orders(all);
+}
+
+bool Places::carry_out() {
+    const std::vector<Old> all = orders();
+    std::vector<Old> wait;
+    bool ok = true;
+    for (const Old& o : all) {
+        std::error_code e;
+        const std::string line = std::string(name(o.kind)) + "|" + o.at.generic_string();
+        if (!fs::exists(o.at, e) && !fs::exists(o.at.parent_path(), e)) wait.push_back(o);  // for its card or drive
+        else if (same(o.at, at(o.kind))) ok &= custom(o.kind) ? clear(o.kind, o.at) : folders::remove(o.kind, o.at);
+        else if (std::any_of(lines_.begin(), lines_.end(), [&](const auto& l) { return is_old(l.first) && l.second == line; })) {
+            const bool gone = folders::remove(o.kind, o.at);
+            if (gone) forget_old(o);
+            ok &= gone;
+        }
+    }
+    return (all.size() == wait.size() || note_orders(wait)) && ok;
+}
+
+void Places::forget_old(const Old& old) {
+    Lines now = lines_;
+    std::erase_if(now, [&](const auto& l) { return is_old(l.first) && l.second == std::string(name(old.kind)) + "|" + old.at.generic_string(); });
+    store(std::move(now));
+}
+
+void Places::end_drop(const Old& old, bool gone) {
+    if (gone) forget_old(old);
+    std::vector<Old> all = orders();
+    std::erase_if(all, [&](const Old& o) { return o.kind == old.kind && o.at == old.at; });
+    note_orders(all);
+}
+
+bool Places::drop_old(const Old& old) {
+    order(old);  // without space for it, an end of the program in between leaves some files, and the folder in the list
+    const bool gone = folders::remove(old.kind, old.at);
+    end_drop(old, gone);
+    return gone;
+}
+
+// Another folder is chosen: the files that were to be deleted are not those in use any more.
+bool Places::forget_orders(Kind kind) const {
+    std::vector<Old> all = orders();
+    return !std::erase_if(all, [&](const Old& o) { return o.kind == kind; }) || note_orders(all);
 }
 
 bool Places::want(const Job& job) {
@@ -557,30 +613,27 @@ bool Places::want(const Job& job) {
     return store(std::move(now));
 }
 
-bool Places::take(Job& job) {
+Waits Places::take(Job& job) {
     const std::string s = find(kJob);
-    if (s.empty()) return false;
+    if (s.empty()) return Waits::Nothing;
+    const size_t a = s.find('|'), b = s.find('|', a + 1);
+    const auto* kind = std::find(std::begin(kNames), std::end(kNames), s.substr(0, a));
+    const bool known = b != s.npos && kind != std::end(kNames);
+    if (known) job = {(Kind)(kind - kNames), s.substr(a + 1, b - a - 1) == "copy", s.substr(b + 1)};
     Lines now = lines_;
     std::erase_if(now, [](const auto& l) { return l.first == kJob; });
-    if (!store(std::move(now))) return false;
-    const size_t a = s.find('|'), b = s.find('|', a + 1);
-    if (b == s.npos) return false;
-    for (int k = 0; k < kKinds; k++)
-        if (s.substr(0, a) == kNames[k]) {
-            job = {(Kind)k, s.substr(a + 1, b - a - 1) == "copy", s.substr(b + 1)};
-            return true;
-        }
-    return false;
+    if (!store(std::move(now))) return known ? Waits::Stuck : Waits::Nothing;
+    return known ? Waits::Job : Waits::Nothing;
 }
 
 Result Places::run(const Job& job, Copy& copy) {
-    if (!job.copy) return make(job.kind, job.to) && set(job.kind, job.to) ? Result::Done : Result::NotWritten;
+    if (!job.copy) return !make(job.kind, job.to) ? Result::NotWritten : set(job.kind, job.to) ? Result::Done : Result::NotNoted;
     std::error_code e;
     const fs::path from = at(job.kind);
     const std::string kind = name(job.kind), to = job.to.generic_string();
     Lines now = lines_, during = lines_;
     during.emplace_back(kPart, kind + "|" + to);
-    if (!store(during)) return Result::NotWritten;
+    if (!forget_orders(job.kind) || !store(during)) return Result::NotNoted;
     copy.kind = job.kind;
     copy.from = from;
     copy.to = job.to;
@@ -593,9 +646,10 @@ Result Places::run(const Job& job, Copy& copy) {
     if (!copy.kept.empty()) note_copy(now, kind, copy.kept);
     place(now, job.kind, job.to);
     if (store(std::move(now))) return r;
+    if (!copy.kept.empty() && job.kind != Kind::Settings) move_others(job.kind, job.to, copy.kept);
     remove(job.kind, job.to);
     if (!copy.kept.empty() && !fs::exists(job.to, e)) fs::rename(copy.kept, job.to, e);
-    return Result::NotWritten;
+    return Result::NotNoted;
 }
 
 }  // namespace folders

@@ -253,7 +253,7 @@ final class FolderPage {
             long[] r = Folders.copyNow(a.getApplicationContext());
             if (r[0] == Folders.DONE || r[0] == Folders.STOPPED) return null;
             return (r[0] == Folders.NO_SPACE ? a.getString(R.string.space_text, mb(r[1]), mb(r[2]), mb(Math.max(0, r[1] - r[2])))
-                    : a.getString(r[0] == Folders.NOT_WRITTEN ? R.string.folder_not_written : R.string.folder_different)) + "\n\n" + a.getString(R.string.folder_failed_text, shown(at(kind)));
+                    : a.getString(r[0] == Folders.NOT_WRITTEN ? R.string.folder_not_written : r[0] == Folders.NOT_NOTED ? R.string.folder_not_saved : R.string.folder_different)) + "\n\n" + a.getString(R.string.folder_failed_text, shown(at(kind)));
         })) a.getWindow().getDecorView().postDelayed(() -> {
             if (WorkService.Work.running() == WorkService.Work.COPY && !a.isDestroyed()) a.showWorkScreen(WorkService.Work.COPY);
         }, PAGE_AFTER_MS);

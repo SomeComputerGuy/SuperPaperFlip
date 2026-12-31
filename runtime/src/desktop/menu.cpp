@@ -189,10 +189,10 @@ void ask_reset(const ui::Rows& page) {
 }
 
 // `then` leaves a note among the options for the next start (main.cpp), which comes at once.
-Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<void()> then) {
+Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<bool()> then) {
     return {.kind = Row::Delete, .label = text(label), .hint = text(hint), .values = {text(go)}, .act = [=](int) {
                 sure(head, text(words), yes, [then] {
-                    then();
+                    if (!then()) return tell_now(text("folder_not_saved"));
                     g_wish = Wish::Restart;
                 });
             }};
@@ -203,7 +203,7 @@ std::vector<Row> saves() {
                              toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false)};
     for (Row& r : files_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_delete"));
-    rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { options::set("delete_save", 1); }));
+    rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { return places::all().order(folders::Kind::Save); }));
     return rows;
 }
 
@@ -212,7 +212,7 @@ std::vector<Row> advanced() {
     if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", "opt_vsync_hint", "vsync", false));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));
-    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { options::set("forget_shaders", 1); }));
+    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { return options::set("forget_shaders", 1); }));
     return rows;
 }
 
@@ -333,8 +333,10 @@ std::vector<Row> game() {
     if (!places::by_launcher()) {
         rows.push_back(heading("opt_group_delete"));
         rows.push_back(restarting("opt_remove_game", "opt_remove_game_hint", "remove_game_go", "remove_game_title", "remove_game_text", "remove_game_go", [] {
-            options::set("remove_game", 1);
-            options::set("game", "");
+            const std::string game = options::word("game");
+            if (options::set("remove_game", 1) && options::set("game", "") && places::all().order(folders::Kind::States)) return true;
+            options::set("remove_game", 0), options::set("game", game);
+            return false;
         }));
     }
     return rows;

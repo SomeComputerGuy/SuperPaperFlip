@@ -26,7 +26,7 @@ bool files(Kind kind, const std::filesystem::path& at, std::vector<std::filesyst
 uint64_t size_of(Kind kind, const std::filesystem::path& at);
 
 constexpr uint64_t kSpare = 32ull << 20;  // stays free besides a copy
-enum class Result { Done, Stopped, NoSpace, NotWritten, Different };
+enum class Result { Done, Stopped, NoSpace, NotWritten, Different, NotNoted };  // the last one: the app's own list could not be written
 struct Copy {
     Kind kind;
     std::filesystem::path from, to;
@@ -41,8 +41,7 @@ bool make(Kind kind, const std::filesystem::path& at);
 std::filesystem::path unfinished(const std::filesystem::path& to);
 void forget_unfinished(const std::filesystem::path& to);
 
-bool remove(Kind kind, const std::filesystem::path& at);
-void finish_removing(Kind kind, const std::filesystem::path& at);
+bool remove(Kind kind, const std::filesystem::path& at);  // only what is the app's. false: some of it is still there
 
 bool write_whole(const std::filesystem::path& file, const std::string& text);
 void sync(const std::filesystem::path& path);
@@ -59,6 +58,7 @@ struct Old {
     bool newer = false;
 };
 
+enum class Waits { Nothing, Job, Stuck };  // Stuck: the list cannot be written, so it is not done
 enum class Fit { Good, Same, Inside, NotWritable };
 
 class Places {
@@ -76,12 +76,15 @@ public:
 
     Fit fit(Kind kind, const std::filesystem::path& to) const;
     bool set(Kind kind, const std::filesystem::path& at);
-    bool drop_old(const Old& old);
-    bool empty(Kind kind);
-    bool remove_states();  // those of now, and older ones that are kept
+    // Deleting. Each order names its folder and is for that one only; they are kept beside the list of folders, on this device.
+    bool drop_old(const Old& old);              // at once; the next start ends one that was cut short
+    bool order(const Old& old);                 // the same in parts: before folders::remove(),
+    void end_drop(const Old& old, bool gone);   // and after it
+    bool order(Kind kind);                      // at the next start: the files in use, and the older save states that are kept
+    bool carry_out();                           // at the start
 
     bool want(const Job& job);
-    bool take(Job& job);
+    Waits take(Job& job);
     Result run(const Job& job, Copy& copy);
 
 private:
@@ -90,8 +93,12 @@ private:
     bool store(Lines lines);
     void note_copy(Lines& lines, const std::string& kind, const std::string& at, bool newer = false) const;
     void place(Lines& lines, Kind kind, const std::filesystem::path& at) const;
+    std::vector<Old> orders() const;
+    bool note_orders(const std::vector<Old>& orders) const;
+    bool forget_orders(Kind kind) const;
+    void forget_old(const Old& old);
 
-    std::filesystem::path file_, standard_;
+    std::filesystem::path file_, orders_, standard_;
     std::vector<std::filesystem::path> closed_;
     Lines lines_;
     bool relative_ = false;

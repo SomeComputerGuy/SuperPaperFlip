@@ -19,13 +19,13 @@ import java.util.Properties;
 final class Folders {
     static final int SAVE = 0, STATES = 1, SETTINGS = 2;
     static final int GOOD = 0, SAME = 1, INSIDE = 2;
-    static final int DONE = 0, STOPPED = 1, NO_SPACE = 2, NOT_WRITTEN = 3;
+    static final int DONE = 0, STOPPED = 1, NO_SPACE = 2, NOT_WRITTEN = 3, NOT_NOTED = 5;
     private static final String[] NAMES = {"save", "states", "settings.properties"};
     private static final String UNWRITTEN = "unwritten";
     private static final long WRITE_AFTER_MS = 500;
 
     private static final String[] chosen = new String[NAMES.length];
-    private static boolean loaded, settingsRead;
+    private static boolean loaded, settingsRead, copyTried;
     private static int job = -1;
 
     private Folders() {}
@@ -55,7 +55,8 @@ final class Folders {
 
     static synchronized boolean custom(int kind) { return chosen[kind] != null; }
 
-    static synchronized int copyWaits() { return job; }
+    /** Once per process: when the list cannot be written, it still names the copy. */
+    static synchronized int copyWaits() { return copyTried ? -1 : job; }
 
     static File in(int kind, File folder) { return new File(folder, NAMES[kind]); }
 
@@ -90,6 +91,9 @@ final class Folders {
     static boolean copyLater(Context c, int kind, File to) { return Native.folderCopyLater(list(c).getPath(), base(c).getPath(), kind, to.getPath()); }
 
     static long[] copyNow(Context c) {
+        synchronized (Folders.class) {
+            copyTried = true;
+        }
         try {
             return Native.folderCopyNow(list(c).getPath(), base(c).getPath());
         } finally {
@@ -105,9 +109,9 @@ final class Folders {
 
     static boolean dropOld(Context c, int kind, File at) { return Native.folderDropOld(list(c).getPath(), base(c).getPath(), kind, at.getPath()); }
 
-    static boolean emptySave(Context c) { return Native.folderEmpty(list(c).getPath(), base(c).getPath(), SAVE); }
+    static boolean deleteLater(Context c, int kind) { return Native.folderDeleteLater(list(c).getPath(), base(c).getPath(), kind); }
 
-    static boolean removeStates(Context c) { return Native.folderRemoveStates(list(c).getPath(), base(c).getPath()); }
+    static boolean delete(Context c) { return Native.foldersDelete(list(c).getPath(), base(c).getPath()); }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE); }
 

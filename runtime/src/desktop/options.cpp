@@ -2,11 +2,8 @@
 
 #include <algorithm>
 #include <charconv>
-#include <filesystem>
-#include <fstream>
 #include <map>
 #include <optional>
-#include <utility>
 
 #include "../audio_out.h"
 #include "../live.h"
@@ -17,48 +14,12 @@
 #include "../vk/vk_window.h"
 #include "menu_audio.h"
 #include "profiles.h"
-#include "updater.h"
+#include "settings_file.h"
 
 namespace desktop::options {
 namespace {
 
-std::string g_file;
-std::map<std::string, std::string> g_values;
-
-using Values = std::map<std::string, std::string>;
-
-bool write(const std::string& file, const Values& values) {
-    std::ofstream out(file, std::ios::trunc);
-    for (const auto& [name, value] : values) out << name << "=" << value << "\n";
-    return (bool)out.flush();
-}
-
-bool save() {
-    const std::string part = g_file + ".new";
-    std::error_code e;
-    const bool ok = write(part, g_values);
-    if (ok) std::filesystem::rename(part, g_file, e);
-    if (ok && !e) return true;
-    LOG("[settings] not written: %s", g_file.c_str());
-    return false;
-}
-
-Values read(const std::string& file) {
-    Values values;
-    std::ifstream in(file);
-    for (std::string line; std::getline(in, line);) {
-        if (line.ends_with('\r')) line.pop_back();  // from an editor on Windows
-        if (const size_t at = line.find('='); at != line.npos) values[line.substr(0, at)] = line.substr(at + 1);
-    }
-    return values;
-}
-
-// the place of the player's copy, and what this program notes for itself
-bool stays(const std::string& name) {
-    for (const char* own : {"game", "profile", "start_crash_seen", "start_skip", "start_trying", "delete_save", "forget_shaders", "remove_game", "safe_start", updater::kAuto, updater::kWait, updater::kSkipped})
-        if (name == own) return true;
-    return false;
-}
+SettingsFile g_file;
 
 std::optional<int> whole(const std::string& s) {
     int n = 0;
@@ -88,17 +49,18 @@ void apply(const std::string& name) {
 
 }  // namespace
 
+void use_own(const std::string& file, const std::string& before) { g_file.use_own(file, before); }
+
 void load(const std::string& file) {
-    g_file = file;
-    g_values = read(file);
+    g_file.load(file);
     apply("volume"), apply("audio_boost_db");  // the music of the pages before the game
 }
 
-bool empty() { return g_values.empty(); }
+bool empty() { return g_file.empty(); }
 
 int number(const std::string& name, int otherwise) {
-    const auto it = g_values.find(name);
-    return it == g_values.end() ? otherwise : whole(it->second).value_or(otherwise);
+    const std::string* value = g_file.find(name);
+    return value ? whole(*value).value_or(otherwise) : otherwise;
 }
 
 int in_use(const std::string& name, int otherwise) {
@@ -109,49 +71,33 @@ int in_use(const std::string& name, int otherwise) {
 void be_plain() { g_plain = true; }
 bool is_plain() { return g_plain; }
 
-void forget(const std::string& name) {
-    if (g_values.erase(name)) save();
-}
+void forget(const std::string& name) { g_file.forget(name); }
 
 std::string word(const std::string& name, const std::string& otherwise) {
-    const auto it = g_values.find(name);
-    return it == g_values.end() ? otherwise : it->second;
+    const std::string* value = g_file.find(name);
+    return value ? *value : otherwise;
 }
 
-void set(const std::string& name, const std::string& value) {
-    g_values[name] = value;
-    save();
+bool set(const std::string& name, const std::string& value) {
+    const bool written = g_file.set(name, value);
     apply(name);
+    return written;
 }
 
-void set(const std::string& name, int value) { set(name, std::to_string(value)); }
+bool set(const std::string& name, int value) { return set(name, std::to_string(value)); }
 
-void clear() {
+bool clear() {
     const std::string game = word("game");
-    g_values.clear();
+    const bool written = g_file.clear();
     profiles::first_start();
-    set("game", game);
+    return set("game", game) && written;
 }
 
-bool copy_to(const std::string& file) {
-    Values values = g_values;
-    std::erase_if(values, [](const auto& v) { return stays(v.first); });
-    return write(file, values);
-}
-
-bool take(const std::string& file) {
-    Values values = read(file);
-    std::erase_if(values, [](const auto& v) { return stays(v.first); });
-    for (const auto& [name, value] : g_values)
-        if (stays(name)) values[name] = value;
-    const Values before = std::exchange(g_values, std::move(values));
-    if (save()) return true;
-    g_values = before;
-    return false;
-}
+bool copy_to(const std::string& file) { return g_file.copy_to(file); }
+bool take(const std::string& file) { return g_file.take(file); }
 
 void apply_all() {
-    for (const auto& [name, value] : g_values) apply(name);
+    for (const auto& [name, value] : g_file.shared()) apply(name);
     if (g_plain) for (const auto& [name, value] : kPlain) apply(name);
 }
 

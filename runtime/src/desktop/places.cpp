@@ -139,14 +139,22 @@ bool reachable(Stage& stage, const windows::Options& options) {
         const int sure = ask(stage, "folder_missing_sure", words + text("folder_missing_back"), {{text("opt_back"), Button::Cancel}, {text("folder_usual"), Button::Normal}}, 0);
         if (sure == Stage::kClosed) return false;
         if (sure != 1) continue;
-        for (const Kind kind : gone) all().set(kind, all().standard(kind));
+        bool noted = true;
+        for (const Kind kind : gone) noted &= all().set(kind, all().standard(kind));
+        if (!noted && ask(stage, "folder_failed_title", text("folder_not_saved"), {{text("opt_ok"), Button::Main}}) == Stage::kClosed) return false;
     }
 }
 
 bool change(Stage& stage, const windows::Options& options) {
     folders::Job job;
-    if (!all().take(job)) return true;
+    const folders::Waits waits = all().take(job);
+    if (waits == folders::Waits::Nothing) return true;
     const fs::path from = all().at(job.kind);
+    const auto failed = [&](const std::string& why) {
+        if (!stage.is_open() && !stage.open(options)) return false;
+        return ask(stage, "folder_failed_title", why + "\n\n" + text("folder_failed_text", {shown(from)}), {{text("opt_ok"), Button::Main}}) != Stage::kClosed;
+    };
+    if (waits == folders::Waits::Stuck) return failed(text("folder_not_saved"));
     folders::Copy copy;
     std::atomic<float> done{0};
     std::atomic<bool> stop{false};
@@ -168,10 +176,9 @@ bool change(Stage& stage, const windows::Options& options) {
     }
     const folders::Result result = running.get();
     if (result == folders::Result::Done || result == folders::Result::Stopped) return true;
-    if (!stage.is_open() && !stage.open(options)) return false;
     const std::string why = result == folders::Result::NoSpace ? text("space_text", {megabytes(copy.need), megabytes(copy.free), megabytes(copy.need - std::min(copy.need, copy.free))})
-                            : text(result == folders::Result::Different ? "folder_different" : "folder_not_written");
-    return ask(stage, "folder_failed_title", why + "\n\n" + text("folder_failed_text", {shown(from)}), {{text("opt_ok"), Button::Main}}) != Stage::kClosed;
+                            : text(result == folders::Result::Different ? "folder_different" : result == folders::Result::NotNoted ? "folder_not_saved" : "folder_not_written");
+    return failed(why);
 }
 
 }  // namespace desktop::places

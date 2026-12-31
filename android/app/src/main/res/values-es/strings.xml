@@ -463,4 +463,6 @@
     <string name="remove_game_text">Esto borra lo que SuperPaperFlip ha creado a partir de tu juego: el código preparado, las imágenes redibujadas, la caché de shaders y tus estados guardados.\n\nTu propio archivo del juego no se toca. También se conservan tu partida, los ajustes, los registros de fallos y los controladores gráficos.\n\nEl juego se cierra y se abre la configuración inicial, donde puedes volver a elegir tu juego.</string>
     <string name="opt_safe_restart_hint">Inicia por esta vez el juego sin cambios: resolución e imágenes originales, sin cambios del juego ni trucos. Tus ajustes vuelven en el próximo inicio.</string>
     <string name="crash_reset_text">«Restablecer imagen» devuelve de forma permanente la resolución y los demás ajustes de imagen a sus valores iniciales. Tu partida y los demás ajustes se conservan.</string>
+    <string name="restore_unreadable">no se puede leer la partida. No se ha cambiado nada.</string>
+    <string name="backup_not_whole">La partida restaurada estaba dañada al ponerla en su sitio y no se ha usado. Tu partida anterior sigue ahí. Vuelve a restaurar la copia.</string>
 </resources>

@@ -1,11 +1,16 @@
 // Folders of the player's own: copies, copies that were cut short, and what stays of the old ones: folders_test NEW_FOLDER
 #include <cstddef>
 #include <cstdio>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 
+#include "desktop/settings_file.h"
 #include "folders.h"
 #include "recomp_table.h"
 #include "runtime.h"
@@ -32,6 +37,117 @@ static void put(const fs::path& path, const std::string& words) {
 static std::string read(const fs::path& path) {
     std::ifstream f(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(f), {}};
+}
+
+static Places places(const fs::path& data) {
+    Places p;
+    p.load(data / "folders", data, {});
+    return p;
+}
+
+static void deleting(const fs::path& at) {
+    const fs::path data = at / "data", card = at / "card", usual = data / "save/R8PE/wiimario00", mine = card / "save/R8PE/wiimario00";
+    const auto start = [&] {
+        fs::remove_all(at);
+        fs::create_directories(card);
+        put(usual, "usual");
+        put(card / "save/notes.txt", "the player's");
+        put(card / "save/before-chapter5/R8PE/wiimario00", "the player's");
+        put(card / "save/before-20260101-120000-2/R8PE/wiimario00", "before");
+        put(mine, "mine");
+        places(data).set(Kind::Save, card / "save");
+    };
+    const auto others = [&] { return read(card / "save/notes.txt") == "the player's" && read(card / "save/before-chapter5/R8PE/wiimario00") == "the player's"; };
+    start();
+    check(places(data).order(Kind::Save) && fs::exists(mine) && places(data).carry_out() && !fs::exists(mine) && !fs::exists(card / "save/before-20260101-120000-2") && fs::exists(usual), "the save is deleted at the next start");
+    check(others(), "with a copy that the player made beside it left alone");
+    put(mine, "new");
+    check(places(data).carry_out() && fs::exists(mine), "once only");
+
+    start();
+    places(data).order(Kind::Save);
+    fs::rename(card, at / "away");
+    check(places(data).carry_out(), "without its card there is nothing to delete");
+    check(places(data).set(Kind::Save, data / "save") && places(data).carry_out() && read(usual) == "usual", "the order is not for the folder that is chosen instead");
+    fs::rename(at / "away", card);
+    check(places(data).carry_out() && fs::exists(mine), "and is given up with that");
+
+    start();
+    places(data).order(Kind::Save);
+    put(data / "folders", "");  // chosen some other way
+    check(places(data).carry_out() && fs::exists(usual) && fs::exists(mine), "an order for a folder that is not in use is none");
+
+    start();
+    places(data).order(Kind::Save);
+    fs::rename(card, at / "away");
+    places(data).carry_out();
+    fs::rename(at / "away", card);
+    check(places(data).carry_out() && !fs::exists(mine) && others(), "it waits for its card");
+
+    // an old folder
+    start();
+    places(data).set(Kind::Save, data / "save");
+    std::vector<Old> old = places(data).old();
+    fs::remove(mine);  // cut short here
+    check(old.size() == 1 && places(data).old().size() == 1 && others(), "a folder that is half deleted stays in the list, with the files that are not ours in their place");
+    check(places(data).order(old[0]) && places(data).carry_out() && !fs::exists(card / "save/before-20260101-120000-2") && places(data).old().empty() && others(), "the next start ends it");
+    put(mine, "new");
+    check(places(data).carry_out() && fs::exists(mine), "once");
+
+    start();
+    places(data).set(Kind::Save, data / "save");
+    Places all = places(data);
+    old = all.old();
+    fs::rename(card, at / "away");
+    const bool gone = all.drop_old(old[0]);
+    fs::rename(at / "away", card);
+    check(!gone && places(data).old().size() == 1 && places(data).carry_out() && fs::exists(mine), "without its card an old folder is not deleted, and stays in the list");
+}
+
+// the list of folders cannot be written
+static void full_device([[maybe_unused]] const fs::path& at) {
+#ifndef _WIN32
+    if (geteuid() == 0) return;
+    const fs::path data = at / "data";
+    put(data / "save/R8PE/wiimario00", "mine");
+    fs::create_directories(at / "card");
+    places(data).want({Kind::Save, true, at / "card/save"});
+    fs::permissions(data, fs::perms::owner_read | fs::perms::owner_exec);
+    Places all = places(data);
+    Job job;
+    check(all.take(job) == Waits::Stuck && job.to == at / "card/save", "a copy that cannot be taken off the list is not passed over");
+    Copy copy;
+    check(all.run(job, copy) == Result::NotNoted && !fs::exists(at / "card/save") && all.at(Kind::Save) == data / "save", "nor is it made");
+    check(!all.order(Kind::Save) && !all.set(Kind::Save, at / "card/save"), "neither is anything else that cannot be noted");
+    fs::permissions(data, fs::perms::owner_all);
+#endif
+}
+
+static void settings(const fs::path& at) {
+    using desktop::SettingsFile;
+    const auto is = [](const SettingsFile& s, const char* name, const char* value) { return s.find(name) && *s.find(name) == value; };
+    const std::string own = (at / "data/this-computer").string(), usual = (at / "data/settings").string(), synced = (at / "synced/settings").string();
+    put(usual, "volume=50\ngame=/here/game.iso\ndelete_save=1\nremove_game=1\n");
+    SettingsFile s;
+    s.use_own(own, usual), s.load(usual);
+    check(is(s, "game", "/here/game.iso") && is(s, "volume", "50") && !s.find("remove_game") && read(usual) == "volume=50\n", "what is for this computer moves to a file of its own");
+    put(synced, "volume=70\ngame=/there/game.iso\ndelete_save=1\nremove_game=1\n");
+    s.load(synced);
+    check(is(s, "volume", "70") && is(s, "game", "/here/game.iso") && !s.find("delete_save") && !s.find("remove_game"), "settings from another computer bring neither its game nor its orders");
+    check(s.set("remove_game", "1") && s.set("game", "") && s.set("volume", "80") && read(synced) == "volume=80\n", "and are not given any");
+    SettingsFile next;
+    next.use_own(own, synced), next.load(synced);
+    check(is(next, "remove_game", "1") && is(next, "game", "") && is(next, "volume", "80"), "the next start has them all");
+    put(at / "restored", "volume=20\ngame=/there/game.iso\n");
+    check(next.take((at / "restored").string()) && is(next, "volume", "20") && is(next, "game", "") && read(synced) == "volume=20\n", "settings of a backup");
+    check(!next.take((at / "nothing").string()) && is(next, "volume", "20"), "those that cannot be read change nothing");
+#ifndef _WIN32
+    if (geteuid() == 0) return;
+    fs::permissions(at / "synced", fs::perms::owner_read | fs::perms::owner_exec);
+    put(at / "restored", "volume=30\n");
+    check(!next.take((at / "restored").string()) && is(next, "volume", "20") && !next.set("volume", "5"), "nor those that cannot be written");
+    fs::permissions(at / "synced", fs::perms::owner_all);
+#endif
 }
 
 int main(int argc, char** argv) {
@@ -67,7 +183,7 @@ int main(int argc, char** argv) {
     check(all.want({Kind::Save, true, card / "save"}), "a copy waits for the next start");
     all = load();
     Job job;
-    check(all.take(job) && job.kind == Kind::Save && job.copy && job.to == card / "save" && !load().take(job), "it is made once");
+    check(all.take(job) == Waits::Job && job.kind == Kind::Save && job.copy && job.to == card / "save" && load().take(job) == Waits::Nothing, "it is made once");
     copy = {};
     check(all.run({Kind::Save, true, card / "save"}, copy) == Result::Done && load().at(Kind::Save) == card / "save", "the copy is used");
     check(read(card / "save/R8PE/wiimario00") == "mine" && read(card / "save/R8PE/backups/wiimario00.1") == "earlier" && read(card / "save/before-20260101-120000/R8PE/wiimario00") == "before" &&
@@ -80,9 +196,11 @@ int main(int argc, char** argv) {
     check(!fs::exists(other / "save-copying") && all.at(Kind::Save) == card / "save" && read(list).find("part=") == std::string::npos, "a copy that was cut short goes at the next start");
 
     put(other / "save/R8PE/wiimario00", "theirs");
+    put(other / "save/notes.txt", "theirs too");
     copy = {};
     check(all.run({Kind::Save, true, other / "save"}, copy) == Result::Done && read(other / "save/R8PE/wiimario00") == "mine", "a copy over files that are there");
     check(!copy.kept.empty() && read(fs::path(copy.kept) / "R8PE/wiimario00") == "theirs", "keeps them under another name");
+    check(read(other / "save/notes.txt") == "theirs too" && !fs::exists(fs::path(copy.kept) / "notes.txt"), "and leaves others where they are");
     check(load().old().size() == 3, "all three old ones are known");
     for (const Old& old : load().old()) check(all.drop_old(old), "an old one is deleted");
     check(!fs::exists(card / "save") && read(data / "save/notes.txt") == "not ours" && !fs::exists(data / "save/R8PE") && load().old().empty(), "but not what is not ours");
@@ -96,7 +214,7 @@ int main(int argc, char** argv) {
 
     check(all.run({Kind::States, true, card / "states"}, copy) == Result::Done && read(card / "states/slot1.state") == "state" && load().at(Kind::States) == card / "states", "save states");
     all = load();
-    check(all.remove_states() && fs::is_directory(card / "states") && fs::is_empty(card / "states") && !fs::exists(data / "states/slot1.state"), "all of them can be removed");
+    check(all.order(Kind::States) && load().carry_out() && fs::is_directory(card / "states") && fs::is_empty(card / "states") && !fs::exists(data / "states/slot1.state"), "all of them can be removed");
 
     Places moved;
     moved.load(list, data, {}, true);
@@ -105,6 +223,9 @@ int main(int argc, char** argv) {
     moved.load(at.string() + "-2/data/folders", at.string() + "-2/data", {}, true);
     check(moved.at(Kind::States) == fs::path(at.string() + "-2") / "card/states", "so its folder can be moved");
     fs::rename(at.string() + "-2", at);
+    deleting(at / "deleting");
+    full_device(at / "full");
+    settings(at / "settings test");
     printf(g_failed ? "%d failed\n" : "all ok\n", g_failed);
     return g_failed != 0;
 }

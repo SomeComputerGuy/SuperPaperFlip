@@ -463,4 +463,6 @@
     <string name="remove_game_text">Dit verwijdert wat SuperPaperFlip van je spel heeft gemaakt: de voorbereide spelcode, de opnieuw getekende beelden, de shadercache en je save states.\n\nJe eigen spelbestand blijft onaangeroerd. Ook bewaard: je spel-save, instellingen, crashlogs en grafische stuurprogramma\'s.\n\nHet spel stopt en de installatie opent, waar je je spel opnieuw kunt kiezen.</string>
     <string name="opt_safe_restart_hint">Start deze ene keer het gewone spel: originele resolutie en beelden, geen spelwijzigingen en geen cheats. Bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="crash_reset_text">“Beeld herstellen” zet de resolutie en de andere beeldinstellingen voorgoed terug op hun beginwaarden. Je spel-save en alle andere instellingen blijven.</string>
+    <string name="restore_unreadable">de save kan niet worden gelezen. Er is niets gewijzigd.</string>
+    <string name="backup_not_whole">De herstelde save was beschadigd toen hij op zijn plaats moest worden gezet en is niet gebruikt. Je vorige save is er nog. Herstel de back-up opnieuw.</string>
 </resources>
