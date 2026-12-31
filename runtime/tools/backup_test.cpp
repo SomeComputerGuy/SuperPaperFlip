@@ -157,6 +157,9 @@ static std::set<std::string> names(const fs::path& folder) {
 }
 
 static bool finish() { return backup::finish().empty(); }
+static void before_all();
+static std::string all_of_it();
+static bool nothing_left();
 
 static size_t sets() {
     size_t n = 0;
@@ -257,17 +260,22 @@ static void interrupted() {
         prepare(), restore({true, false, false});
         fs::permissions(waits, fs::perms::owner_read | fs::perms::owner_exec);  // the device does not take the rest of the files
         check(!finish() && levels() == before, "when it cannot be put in place, the save from before stays");
-        fs::permissions(g_at / "save/restoring/save/R8PE", fs::perms::owner_all);
-        check(finish() && levels() == before && !fs::exists(g_at / "save/restoring"), "and what was to be put there goes as soon as it can");
+        for (const char* in : {"save/restoring/save/R8PE", "save/restore-done/save/R8PE"})
+            if (fs::exists(g_at / in)) fs::permissions(g_at / in, fs::perms::owner_all);
+        check(finish() && levels() == before && nothing_left(), "and what was to be put there goes as soon as it can");
 
         // the list of a restore that is in use cannot be deleted, and the player goes on
-        const fs::path ready = g_at / "save/restored";
-        const auto play_on = [&] {
+        const fs::path ready = g_at / "save/restored", stuck = g_at / "save/restore-done/stuck";
+        const auto lock = [&](bool on) {
+            if (on) put(stuck / "file", {});
+            for (const fs::path& p : {ready, stuck}) if (fs::exists(p)) fs::permissions(p, on ? fs::perms::owner_read | fs::perms::owner_exec : fs::perms::owner_all);
+        };
+        const auto play_on = [&](int file = 0) {
             prepare(), restore({true, false, false});
-            fs::permissions(ready, fs::perms::owner_read | fs::perms::owner_exec);
+            lock(true);
             const bool in_use = finish() && levels() == after && fs::exists(ready / "files");
-            fs::permissions(ready, fs::perms::owner_all);
-            saves::write((g_at / "save/R8PE").string(), "wiimario00", game(40));
+            lock(false);
+            saves::write((g_at / "save/R8PE").string(), "wiimario0" + std::to_string(file), game(40));
             return in_use;
         };
         check(play_on() && finish() && levels() == Levels{40, 21, 7, 8} && !fs::exists(ready), "what is played after a restore stays when only its list was left");
@@ -275,17 +283,38 @@ static void interrupted() {
         put(g_at / "in/wiimario03", game(33));
         read_files({g_at / "in/wiimario03"});
         check(again && restore({true, false, false}) && levels() == Levels{40, 21, 7, 8} && finish() && levels() == Levels{40, 21, 7, 33}, "also when another restore follows");
-        const bool half = play_on();
-        put(ready / "save/R8PP/wiimario00", words("damaged"));  // a second game that is not in its place yet
-        Bytes list = read(ready / "files");
-        const Bytes more = words("save R8PP/wiimario00 100 0 0\n");
-        list.insert(list.begin() + (std::find(list.begin(), list.end(), '\n') - list.begin()) + 1, more.begin(), more.end());
-        put(ready / "files", list);
-        backup::finish();
-        bool kept = false;
-        for (const auto& k : backup::kept())
-            for (const auto& f : k.files) kept |= f.look.level == 40;
-        check(half && levels() == before && kept, "a restore that has to be taken back leaves a copy of what was played since");
+        for (const int file : {0, 2}) {  // one that the restore brought, and another one
+            const bool half = play_on(file);
+            put(ready / "save/R8PP/wiimario00", words("damaged"));  // a second game that is not in its place yet
+            Bytes list = read(ready / "files");
+            const Bytes more = words("save R8PP/wiimario00 100 0 0\n");
+            list.insert(list.begin() + (std::find(list.begin(), list.end(), '\n') - list.begin()) + 1, more.begin(), more.end());
+            put(ready / "files", list);
+            backup::finish();
+            bool kept = false;
+            for (const auto& k : backup::kept())
+                for (const auto& f : k.files) kept |= f.look.level == 40;
+            check(half && levels() == before && kept, "a restore that has to be taken back leaves a copy of what was played since");
+        }
+
+        before_all(), restore({true, true, true}), lock(true);
+        const bool all = finish() && all_of_it() == "new" && fs::exists(ready / "files");
+        lock(false), put(settings(), words("volume=3")), fs::remove(g_at / "states/slot3.state");
+        backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", [](const std::string&) { return false; });
+        check(all && finish() && read(settings()) == words("volume=3") && levels() == Levels{20, 21, 22, 23} && nothing_left(), "and what is set since");
+        backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", take_settings);
+
+        before_all(), restore({true, true, false});  // the save waits for the next start, and that finds it damaged
+        put(g_at / "states/slot1.state", words("a newer one")), put(ready / "save/R8PE/wiimario01", {});
+        check(backup::finish() == "backup_not_whole" && read(g_at / "states/slot1.state") == words("a newer one") && read(g_at / "states/slot2.state") == words("old2") && nothing_left(), "a save state from after the restore stays when that is taken back");
+
+        before_all(), put(stuck / "file", {}), fs::permissions(stuck, fs::perms::owner_read | fs::perms::owner_exec);
+        std::vector<std::string> refused;
+        backup::restore({false, true, false}, settings(), refused), fs::permissions(g_at / "save/restoring", fs::perms::owner_read | fs::perms::owner_exec);
+        const bool only_states = backup::settle().empty() && fs::exists(ready / "files");
+        lock(false), read_files({g_at / "in/none"});
+        put(g_at / "in/wiimario03", game(33)), read_files({g_at / "in/wiimario03"});
+        check(only_states && restore({true, false, false}) && read(g_at / "states/slot1.state") == words("new1"), "save states that were restored stay with the next restore");
     }
 #endif
 }
@@ -384,7 +413,7 @@ static void before_all() {
 static bool nothing_left() {
     for (const std::string& name : names(g_at / "states"))
         if (name.find(".new") != name.npos || name.find(".old") != name.npos) return false;
-    return !fs::exists(g_at / "save/restoring") && !fs::exists(g_at / "save/restored");
+    return !fs::exists(g_at / "save/restoring") && !fs::exists(g_at / "save/restored") && !fs::exists(g_at / "save/restore-done");
 }
 
 static void all_or_nothing() {
