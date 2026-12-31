@@ -6,6 +6,7 @@
 #include "recomp/compile.h"
 
 namespace disc { class Partition; }
+namespace hud { class Rooms; }
 
 namespace game {
 
@@ -17,6 +18,8 @@ struct Game {
     virtual std::string version() const = 0;
     // the player's copy, for the music of the pages (setup_songs.h)
     virtual std::shared_ptr<disc::Partition> disc() const = 0;
+    // the rooms as its scripts build them, for the second screen's map; any thread
+    virtual bool rooms(hud::Rooms& to) const = 0;
     // the console below the game (system/system.h); the game's code is loaded
     virtual void prepare() = 0;
     // starts the game's first thread and draws its pictures (live.h) until stop(); on the render thread

@@ -10,9 +10,9 @@
 #include <string_view>
 #include <utility>
 
-#include "../guest_map.h"
-#include "../runtime.h"
 #include "../system/remote.h"
+#include "live.h"
+#include "game_memory.h"
 
 namespace hud {
 
@@ -29,6 +29,7 @@ constexpr Use kUses[] = {
     {"pluswinWp", &Addresses::plus_menu, "pluswinMain", 0x14}, {"searchWp", &Addresses::search, "searchMain", 0xFC}, {"levelUpWp", &Addresses::level_up, "levelUpCheck", 0x10},
     {"charmWp", &Addresses::charm, "charmCheck", 0x14}, {"caseWp", &Addresses::bars, "sceneCheck", 0x18}, {"camPtrTbl", &Addresses::cameras, "camCheck3d", 0, 8},
     {"evtDoorWp", &Addresses::doors, "doorMoving", 0}, {"windowWp", &Addresses::windows, "windowCheckOpen", 0}, {"hudWp", &Addresses::own_hud, "hudMain", 0x168},
+    {"npcWp", &Addresses::people, "npcGetWorkPtr", 0}, {"mobjWp", &Addresses::objects, "mobjReset", 0x10}, {"itemWp", &Addresses::items, "itemNameToPtr", 0x18},
     {"fadeWp", &Addresses::fades, "fadeIsFinish", 0}, {"acWp", &Addresses::actions, "acRunning", 0}};
 constexpr uint32_t kRoom = 0x44, kStory = 0x140;  // in the global work
 
@@ -48,29 +49,6 @@ uint32_t data_word(const recomp::Program& program, uint32_t at) {
             return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
         }
     return 0;
-}
-
-// ---- the game's memory: what a pointer that leads nowhere has is 0
-
-bool there(uint32_t at, uint32_t size) {
-    const auto in = [&](uint32_t base, uint32_t length) { return at >= base && at - base <= length - size; };
-    return !(at & 3) && (in(guestmap::kTextBase, guestmap::kTextSize) || in(guestmap::kMem2Base, guestmap::kMem2Size));
-}
-struct Part {  // of the memory, `size` bytes that are all there, or none
-    uint32_t at;
-    Part(uint32_t from, uint32_t size) : at(there(from, size) ? from : 0) {}
-    explicit operator bool() const { return at; }
-    int32_t word(uint32_t o) const { return at ? (int32_t)ld32(at + o) : 0; }
-    uint16_t half(uint32_t o) const { return at ? ld16(at + o) : 0; }
-    int8_t byte(uint32_t o) const { return at ? (int8_t)ld8(at + o) : 0; }
-    float number(uint32_t o) const { return at ? (float)ldf32(at + o) : 0; }
-};
-Part behind(uint32_t pointer, uint32_t size) { return Part(ld32(pointer), size); }
-
-template <size_t N>
-void text(char (&to)[N], uint32_t from) {
-    memset(to, 0, N);
-    if (from >= guestmap::kTextBase && from < guestmap::kTextBase + guestmap::kTextSize - N) strncpy(to, (const char*)ppc_ptr(from), N - 1);
 }
 
 // The score for the next level: ten thousand, then twice two and two and so on
@@ -142,7 +120,7 @@ Moment moment(const Addresses& at, const State& s, const Part& doors) {
 
 // ---- the running game
 
-struct Seen { uint64_t position; State state; };
+struct Seen { uint64_t position; State state; std::shared_ptr<const Live> live; };
 constexpr size_t kMost = 16;  // steps whose pictures are not drawn yet
 Addresses g_at;
 uint64_t (*g_position)() = nullptr;
@@ -150,6 +128,8 @@ std::atomic<bool> g_watched{false};
 std::mutex g_mutex;
 std::deque<Seen> g_steps;
 State g_shown{};
+std::shared_ptr<const Live> g_live;  // of g_shown
+LiveReader g_reader;                  // the game's thread
 uint32_t g_count = 0, g_loads = 0;  // only the game's thread writes them
 
 void step() {
@@ -157,9 +137,10 @@ void step() {
     State s = read(g_at);
     s.steps = ++g_count, s.loads = g_loads;
     const uint64_t position = g_position ? g_position() : 0;
+    std::shared_ptr<const Live> live = g_reader.read(g_at, s);
     const std::lock_guard<std::mutex> lock(g_mutex);
     if (g_steps.size() == kMost) g_steps.pop_front();
-    g_steps.push_back({position, s});
+    g_steps.push_back({position, s, std::move(live)});
 }
 
 }  // namespace
@@ -192,7 +173,7 @@ bool find(const recomp::Program& program, const console::Map& map, Addresses& to
         const uint32_t from = u.low ? first >> 21 & 31 : 13;
         if ((u.low && first >> 26 != 15) || (last >> 16 & 31) != from || with(base, last) != to.*u.to) return err = std::string("the program has ") + u.name + " elsewhere", false;
     }
-    if (!at("mapName", to.room) || !at("story", to.story)) return false;
+    if (!at("mapName", to.room) || !at("story", to.story) || !at("mapWork", to.shapes)) return false;
     const uint32_t global = data_word(program, to.global);
     if (global + kRoom != to.room || global + kStory != to.story) return err = "the program has its global work elsewhere", false;
     to.global = global;
@@ -243,21 +224,22 @@ void connect(const Addresses& from, uint64_t (*position)()) {
 void watch(bool on) {
     if (g_watched.exchange(on) == on) return;
     const std::lock_guard<std::mutex> lock(g_mutex);
-    g_steps.clear(), g_shown = {}, g_shown.loads = g_loads;
+    g_steps.clear(), g_live = nullptr, g_shown = {}, g_shown.loads = g_loads;
 }
 
 void forget() {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_loads++;
-    g_steps.clear(), g_shown = {}, g_shown.loads = g_loads;
+    g_steps.clear(), g_live = nullptr, g_shown = {}, g_shown.loads = g_loads;
 }
 
-State shown(uint64_t drawn) {
+State shown(uint64_t drawn, std::shared_ptr<const Live>* live) {
     const std::lock_guard<std::mutex> lock(g_mutex);
     bool went_black = false;
-    for (; !g_steps.empty() && g_steps.front().position <= drawn; g_steps.pop_front()) g_shown = g_steps.front().state, went_black |= g_shown.covered >= 1;
+    for (; !g_steps.empty() && g_steps.front().position <= drawn; g_steps.pop_front()) g_shown = g_steps.front().state, g_live = std::move(g_steps.front().live), went_black |= g_shown.covered >= 1;
     State s = g_shown;
     s.went_black = went_black;
+    if (live) *live = g_live;
     return s;
 }
 

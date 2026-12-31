@@ -35,6 +35,7 @@ struct Memory {
     Memory() {
         at.room = global + 0x44, at.story = global + 0x140;
         at.sequence = block(4), at.next_sequence = block(4), at.system_level = block(4), at.cameras = block(4 * 15);
+        at.shapes = at.people = at.objects = at.items = block(4);
         for (int i = 0; i < 15; i++) st32(at.cameras + 4 * i, camera);
         go(kGame, 1), room("he1_01");
     }
@@ -170,7 +171,8 @@ void addresses() {
     small("homebuttonWp", 0x80500020, "homebuttonMain", 0x18), small("pausewinWp", 0x80500024, "pausewinUpdate", 0xE4), small("pluswinWp", 0x80500028, "pluswinMain", 0x14), small("searchWp", 0x8050002C, "searchMain", 0xFC);
     small("levelUpWp", 0x80500030, "levelUpCheck", 0x10), small("charmWp", 0x80500034, "charmCheck", 0x14), small("caseWp", 0x80500038, "sceneCheck", 0x18), small("evtDoorWp", 0x8050003C, "doorMoving", 0);
     small("windowWp", 0x80500040, "windowCheckOpen", 0), small("hudWp", 0x80500044, "hudMain", 0x168), small("fadeWp", 0x80500048, "fadeIsFinish", 0), small("acWp", 0x8050004C, "acRunning", 0);
-    map["mapName"] = 0x804E3F94, map["story"] = 0x804E4090, put(data, 0x80500010, 0x804E3F50);
+    small("npcWp", 0x80500050, "npcGetWorkPtr", 0), small("mobjWp", 0x80500054, "mobjReset", 0x10), small("itemWp", 0x80500058, "itemNameToPtr", 0x18);
+    map["mapWork"] = 0x8050005C, map["mapName"] = 0x804E3F94, map["story"] = 0x804E4090, put(data, 0x80500010, 0x804E3F50);
     recomp::Program program;
     program.add(code), program.add(data);
     Addresses found{};

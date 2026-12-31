@@ -8,6 +8,7 @@
 #include "crash_info.h"
 #include "disc/image.h"
 #include "guest_map.h"
+#include "hud/rooms.h"
 #include "hud/state.h"
 #include "live.h"
 #include "recomp/loader.h"
@@ -73,6 +74,13 @@ public:
         return std::string(head, head + 6) + ", revision " + std::to_string(head[7]);
     }
     std::shared_ptr<disc::Partition> disc() const override { return disc_; }
+
+    bool rooms(hud::Rooms& to) const override {
+        std::string error;
+        if (to.open(program_, map_, error)) return true;
+        LOG("[hud] no map: %s", error.c_str());
+        return false;
+    }
 
     void prepare() override {
         live::Options options;

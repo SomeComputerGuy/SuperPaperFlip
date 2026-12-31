@@ -2,6 +2,7 @@
 // What a second screen has to know of the running game, read from its memory once in each of its steps. The game's code stays as it is.
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <type_traits>
 
@@ -64,9 +65,11 @@ struct State {
 };
 static_assert(std::is_trivially_copyable_v<State>);
 
+struct Live;  // the room around the player (live.h)
+
 struct Addresses {
     uint32_t player, bag, room, story, global, sequence, next_sequence, sequence_work, system_level, home, pause, plus_menu, search, level_up, charm, bars, cameras, doors, windows, own_hud,
-        fades, actions;
+        fades, actions, people, objects, items, shapes;
 };
 // From the program's map, each checked against an instruction that uses it. false: this is not the program we know
 bool find(const recomp::Program& program, const console::Map& map, Addresses& to, std::string& err);
@@ -77,7 +80,7 @@ State read(const Addresses& from);  // between two steps, on the game's thread
 void connect(const Addresses& from, uint64_t (*position)());  // position(): how much has been drawn once the picture of the last step is; null: at once
 void watch(bool on);  // any thread. Off: nothing is read
 void forget();        // the game's thread: a state was loaded
-// Any thread: how it was when the picture was made that is seen, once so much has been drawn.
-State shown(uint64_t drawn);
+// Any thread: how it was when the picture was made that is seen, once so much has been drawn. `live`: the room then, or null
+State shown(uint64_t drawn, std::shared_ptr<const Live>* live = nullptr);
 
 }  // namespace hud

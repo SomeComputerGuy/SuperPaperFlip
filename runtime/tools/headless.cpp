@@ -29,6 +29,7 @@
 #include "gx/parser.h"
 #include "gx/pipe.h"
 #include "hardware.h"
+#include "hud/map.h"
 #include "hud/plan.h"
 #include "input/recording.h"
 #include "recomp/build_code.h"
@@ -369,13 +370,15 @@ void use_slots(uint32_t fields) {
 
 // What a second screen would show. The text of what stays the same is not written again.
 constexpr const char* kPages[] = {"none", "black", "title", "level"};
-struct { bool on = false; hud::Addresses at; hud::Plan plan; std::string last, last_plan; } g_hud;
+struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud::RoomMap> map; std::string last, last_plan, last_map; } g_hud;
 
 void follow_hud(uint32_t fields) {
 #ifdef HEADLESS_DRAWS
-    const hud::State s = hud::shown(live::drawn());
+    std::shared_ptr<const hud::Live> live;
+    const hud::State s = hud::shown(live::drawn(), &live);
 #else
-    const hud::State s = hud::shown(0);
+    std::shared_ptr<const hud::Live> live;
+    const hud::State s = hud::shown(0, &live);
 #endif
     if (!s.steps) return;
     std::ostringstream now, plan;
@@ -393,6 +396,9 @@ void follow_hud(uint32_t fields) {
     const hud::Plan& p = g_hud.plan = hud::next(g_hud.plan, d, s, 1001 / 60000.0f);
     plan << kPages[(int)p.page] << " room " << p.room << (p.black >= 1 ? " dark" : p.black > 0 ? " between" : " seen") << (p.dim > 0 ? " dim" : "");
     if (plan.str() != g_hud.last_plan) printf("field %u: shows %s\n", fields, (g_hud.last_plan = plan.str()).c_str());
+    g_hud.map->finish();
+    const size_t pictures = g_hud.map->show(p.page == hud::Page::Level ? p.room : "", s, live, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, 1192, 768, 1, 1001 / 60000.0f).size();
+    if (const std::string map = (pictures ? "" : "nothing of ") + g_hud.map->describe(); map != g_hud.last_map) printf("field %u: map %s\n", fields, (g_hud.last_map = map).c_str());
 }
 
 void retrace(uint32_t fields) {
@@ -598,6 +604,12 @@ int run(int argc, char** argv) {
     if (!state_at.empty()) g_state.function = names.at(state_at);
     if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
+    if (g_hud.on)
+        g_hud.map = std::make_unique<hud::RoomMap>([&](hud::Rooms& rooms) {
+            console::Map all;
+            std::string why;
+            return (console::map_of(id, all) && rooms.open(program, all, why)) || (fatal("%s", why.c_str()), false);
+        }, [&disc] { return art::read_signs(*disc); }), g_hud.map->finish();
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {
