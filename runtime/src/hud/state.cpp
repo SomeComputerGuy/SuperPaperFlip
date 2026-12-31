@@ -177,13 +177,6 @@ int State::chapter() const {
     return 0;
 }
 
-int State::pit_floor(bool& flopside) const {
-    if (strncmp(room, "dan_", 4)) return 0;
-    const int n = numbers[1];
-    flopside = n >= 100;
-    return n % 100 + 1;
-}
-
 bool find(const recomp::Program& program, const console::Map& map, Addresses& to, std::string& err) {
     const auto at = [&](const char* name, uint32_t& a) {
         const auto it = map.find(name);

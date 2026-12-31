@@ -61,8 +61,6 @@ struct State {
     // 1 to 8 and 1 to 4, for 1-1 to 8-4; 0: the room belongs to none
     int chapter() const;
     int part() const { return chapter() ? room[2] - '0' : 0; }
-    // The Pit of 100 Trials: 1 to 100; `flopside`: the one below. 0: not there
-    int pit_floor(bool& flopside) const;
 };
 static_assert(std::is_trivially_copyable_v<State>);
 

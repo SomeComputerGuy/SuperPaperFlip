@@ -1,7 +1,7 @@
 # the game without picture and sound, from a disc image or an unpacked disc (not part of the app): --target headless
 get_target_property(sources recomp_test SOURCES)
 list(FILTER sources EXCLUDE REGEX "recomp_test.cpp$|interpreter.cpp$|ops.c$|platform.*.cpp$")
-add_executable(headless EXCLUDE_FROM_ALL runtime/tools/headless.cpp runtime/tools/fifo_writer.cpp ${sources} ${SYSTEM_SOURCES} ${HUD_SOURCES} runtime/src/art/picture.cpp runtime/src/disc/partition.cpp runtime/src/disc/folder.cpp runtime/src/disc/image.cpp runtime/src/android/unpack.cpp
+add_executable(headless EXCLUDE_FROM_ALL runtime/tools/headless.cpp runtime/tools/fifo_writer.cpp ${sources} ${SYSTEM_SOURCES} ${HUD_SOURCES} runtime/src/disc/partition.cpp runtime/src/disc/folder.cpp runtime/src/disc/image.cpp runtime/src/android/unpack.cpp
                runtime/src/recomp/wii_program.cpp ${GX_SOURCES})
 target_include_directories(headless PRIVATE runtime/include runtime/src ${LLVM_INCLUDE_DIRS} ${CMAKE_BINARY_DIR})
 target_compile_definitions(headless PRIVATE ${RECOMP_TARGET_DEFINE})

@@ -74,13 +74,6 @@ void counters() {
     std::string parts;
     for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp3_01", "gn4_01", "wa1_27", "an1_02", "ls4_13", "mac_02", "mg1_01", "dan_01", "he9_01"}) m.room(room), s = read(m.at), parts += std::to_string(s.chapter()) + std::to_string(s.part()) + " ";
     check(parts == "11 24 32 43 54 61 71 84 00 00 00 00 ", "chapters and their parts");
-    m.room("he1_01");
-    bool flopside = true;
-    check(s.pit_floor(flopside) == 0, "no floor outside the Pit");
-    m.room("dan_02"), st8(m.global + 0x545, 34);
-    const bool upper = read(m.at).pit_floor(flopside) == 35 && !flopside;
-    st8(m.global + 0x545, 199);
-    check(upper && read(m.at).pit_floor(flopside) == 100 && flopside, "the Pit's floors");
 }
 
 void moments() {
@@ -218,17 +211,15 @@ void one_screen() {
     a.go(kGame, "he1_01"), a.run();
     const auto nothing = [&](const char* what) {
         a.run(kStep);
-        check(!a.p.window() && !a.p.map && a.p.touch == Touch::None && a.p.black == 1 && !a.p.room[0], std::string("one screen: nothing of a second one, ") + what);
+        check(!a.p.window() && a.p.black == 1 && !a.p.room[0], std::string("one screen: nothing of a second one, ") + what);
     };
     a.d.second = false, nothing("it was pulled out");
     check(!reads(a.d), "and nothing is read for it");
     a.d.second = true, a.run(kStep);
     check(a.p.window() && a.p.black == 1, "a new window starts black");
     a.run();
-    check(a.shows(Page::Level, "he1_01") && a.p.map, "added in the middle of a level, it shows the level");
-    a.d.one_chosen = true, nothing("chosen");
-    check(!reads(a.d), "nor then");
-    a.d.one_chosen = false, a.d.on_tv = true, nothing("the app is on the TV");
+    check(a.shows(Page::Level, "he1_01"), "added in the middle of a level, it shows the level");
+    a.d.on_tv = true, nothing("the app is on the TV");
     check(!reads(a.d), "nor there");
     a.d.on_tv = false, a.run(), a.d.front = false, nothing("the app is not seen");
     check(reads(a.d), "but the game's state is kept");
@@ -239,7 +230,7 @@ void one_screen() {
 void pages() {
     Screens a;
     a.d.phase = Device::kSetup, a.s.steps = 0, a.run();
-    check(a.shows(Page::Title) && a.p.touch == Touch::None, "the title's page while the app is set up");
+    check(a.shows(Page::Title), "the title's page while the app is set up");
     a.d.phase = Device::kStarting, a.run();
     check(a.shows(Page::Title), "and while the game starts");
     a.d.phase = Device::kPlaying, a.s.steps = 1;
@@ -252,9 +243,9 @@ void pages() {
     check(still && a.shows(Page::Title), "and while the title shows scenes of its own");
     a.s.door[0] = a.s.next[0] = 0;
     for (const char* room : {"aa1_01", "aa2_02", "aa3_01", "xyz_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Black), std::string("black in ") + room);
-    for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp2_01", "gn4_01", "wa1_01", "an1_02", "ls1_01", "mac_02", "dan_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Level, room) && a.p.map && a.p.touch == Touch::Game, std::string("the level's page in ") + room);
+    for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp2_01", "gn4_01", "wa1_01", "an1_02", "ls1_01", "mac_02", "dan_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Level, room), std::string("the level's page in ") + room);
     a.go(kGame, "bos_01"), a.run();
-    check(a.shows(Page::Level, "bos_01") && !a.p.map, "without a map where only a boss is");
+    check(a.shows(Page::Level, "bos_01"), "also where only a boss is");
     a.go(kGame, "mg2_01"), a.run();
     check(a.shows(Page::Title), "the title's page in the arcade");
     a.fade(0.5f), a.run(kStep);
@@ -266,16 +257,16 @@ void pages() {
 
     Screens off;
     off.d.level_page = false, off.go(kGame, "he1_01"), off.fade(1), off.s.moment = Moment::Door, off.run();
-    check(off.shows(Page::Title) && off.p.touch == Touch::None && !reads(off.d), "with the setting off it is the title's page always, and nothing is read");
+    check(off.shows(Page::Title) && !reads(off.d), "with the setting off it is the title's page always, and nothing is read");
 }
 
 void doors() {
     Screens a;
     a.go(kGame, "he1_01"), a.run();
     a.s.moment = Moment::Door, a.fade(0.5f), a.run(kStep);
-    check(a.p.black == 0.5f && !strcmp(a.p.room, "he1_01") && a.p.touch == Touch::None, "the page fades with the room");
+    check(a.p.black == 0.5f && !strcmp(a.p.room, "he1_01"), "the page fades with the room");
     a.fade(1), a.run(kStep), a.go(kChange, "he1_01"), strcpy(a.s.next, "he1_02"), a.fade(1), a.run(kStep);
-    check(a.p.black == 1 && !a.p.room[0] && !a.p.map, "black, and the old room is gone");
+    check(a.p.black == 1 && !a.p.room[0], "black, and the old room is gone");
     a.fade(0), a.run(0.5f);
     check(a.p.black == 1, "it stays black until the new room is there");
     a.go(kGame, "he1_02"), a.fade(1), a.run(0.1f);
@@ -309,17 +300,7 @@ void doors() {
     check(a.shows(Page::Level, "he1_03"), "and back");
 }
 
-void waits() {
-    Screens a;
-    a.go(kGame, "he1_01"), a.run(), a.d.mapped = false, a.go(kGame, "he1_02"), a.run(1);
-    check(a.p.black == 1 && !a.p.map, "black until the map is there");
-    a.run(1.2f);
-    check(a.p.black == 0 && !a.p.map && !strcmp(a.p.room, "he1_02"), "after a while the page comes without it");
-    a.d.mapped = true, a.run(kStep);
-    check(a.p.map, "and gets it later");
-    a.d.drawn = false, a.run(3);
-    check(a.p.black == 1, "never a page that isn't whole");
-
+void loads() {
     Screens b;
     b.go(kGame, "he1_01"), b.run(), b.s.loads++, b.s.steps = 0, b.run(kStep);
     check(b.p.black == 1 && !b.p.room[0], "a state was loaded: black at once, and nothing of before");
@@ -371,19 +352,19 @@ void menus() {
     a.go(kGame, "he1_01"), a.run();
     for (int32_t menu : {(int32_t)kPlusMenu, (int32_t)kMinusMenu, (int32_t)kQuickMenu}) {
         a.s.menu = menu, a.s.moment = Moment::Menu, a.run();
-        check(a.shows(Page::Level, "he1_01") && a.p.dim == 1 && a.p.touch == Touch::None, "darker behind the game's menu " + std::to_string(menu));
+        check(a.shows(Page::Level, "he1_01") && a.p.dim == 1, "darker behind the game's menu " + std::to_string(menu));
     }
     a.s.menu = kNewPixl, a.run();
-    check(!a.p.dim && a.p.touch == Touch::None, "but not while what was chosen is done");
+    check(!a.p.dim, "but not while what was chosen is done");
     a.go(kGame, "he1_01"), a.s.moment = Moment::Home, a.run();
     const bool home = a.p.dim == 1;
     a.go(kGame, "he1_01"), a.run(), a.d.menu = true, a.run(0.1f);
     const bool slowly = a.p.dim > 0 && a.p.dim < 1;
     a.run();
-    check(home && slowly && a.p.dim == 1 && a.p.touch == Touch::None, "behind the HOME Menu and ours");
-    a.d.menu = false, a.s.held = true;
-    for (Moment m : {Moment::Talk, Moment::Scene, Moment::Search}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01") && !a.p.dim && a.p.touch == Touch::Page, "a scene changes nothing but what a touch does");
-    for (Moment m : {Moment::Message, Moment::Window}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01") && a.p.touch == Touch::None, "the world stands still");
+    check(home && slowly && a.p.dim == 1, "behind the HOME Menu and ours");
+    a.d.menu = false;
+    for (Moment m : {Moment::Talk, Moment::Scene, Moment::Search}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01") && !a.p.dim, "a scene changes nothing");
+    for (Moment m : {Moment::Message, Moment::Window}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01"), "the world stands still");
 }
 
 }  // namespace
@@ -397,7 +378,7 @@ void hud_tests() {
     one_screen();
     pages();
     doors();
-    waits();
+    loads();
     figures();
     menus();
 }

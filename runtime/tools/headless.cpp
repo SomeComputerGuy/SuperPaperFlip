@@ -391,7 +391,7 @@ void follow_hud(uint32_t fields) {
     hud::Device d;
     d.second = d.front = d.level_page = true, d.phase = hud::Device::kPlaying;
     const hud::Plan& p = g_hud.plan = hud::next(g_hud.plan, d, s, 1001 / 60000.0f);
-    plan << kPages[(int)p.page] << " room " << p.room << (p.map ? " map" : "") << (p.black >= 1 ? " dark" : p.black > 0 ? " between" : " seen") << (p.dim > 0 ? " dim" : "") << " touch " << (int)p.touch;
+    plan << kPages[(int)p.page] << " room " << p.room << (p.black >= 1 ? " dark" : p.black > 0 ? " between" : " seen") << (p.dim > 0 ? " dim" : "");
     if (plan.str() != g_hud.last_plan) printf("field %u: shows %s\n", fields, (g_hud.last_plan = plan.str()).c_str());
 }
 

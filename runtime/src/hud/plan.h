@@ -11,21 +11,17 @@ enum class Page : uint8_t {
     None,   // there is no second display for the app: no window, no timer, nothing is read or drawn for one
     Black,
     Title,  // the logo with the cast
-    Level   // counters and map
+    Level   // of the running game
 };
-enum class Touch : uint8_t { None, Page, Game };  // Page: what only changes the page itself; Game: also what the game does
 
 // What the device and the player's settings say.
 struct Device {
     enum Phase : uint8_t { kSetup, kStarting, kPlaying };  // kPlaying from the game's first picture on
     bool second = false;    // there is a second display of the device's own, and it is on
-    bool one_chosen = false;  // the player wants one screen
     bool on_tv = false;     // the app itself is on a TV
     bool front = false;     // it is seen
     bool menu = false;      // its own menu is open over the game
     bool level_page = false;  // the setting: off, the title's page stays in play
-    bool drawn = true;      // the page that is wanted has all it needs
-    bool mapped = true;     // and the map of its room
     Phase phase = kSetup;
 };
 
@@ -39,9 +35,7 @@ struct Plan {
     Page page = Page::None;
     float black = 1;    // over all of it
     float dim = 0;      // 1: at half its brightness
-    Touch touch = Touch::None;
-    bool map = false;   // of `room`
-    char room[32] = {};
+    char room[32] = {};  // whose page it is
     Figures figures;
     bool window() const { return page != Page::None; }
 
@@ -49,7 +43,6 @@ struct Plan {
     uint32_t loads = 0;
     float own = 1;      // the part of `black` that is not the game's
     float effect = 0;   // for the game's fades that have no number
-    float waited = 0;   // seconds, for `drawn` and `mapped`
     bool changing = false;  // it was black since the room began to change
 };
 

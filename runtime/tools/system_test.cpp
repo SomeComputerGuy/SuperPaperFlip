@@ -432,7 +432,6 @@ int main(int argc, char** argv) {
     save_tests(std::string(argv[1]) + "/saves");
     mods_tests();
     hud_tests();
-    hud_rooms_tests();
     interrupts();
     threads();
     printf("%s\n", g_failed ? "FAILED" : "all ok");
