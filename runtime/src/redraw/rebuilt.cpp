@@ -13,11 +13,13 @@ namespace redraw {
 struct Even {
     float blur;
 };
+struct Squares {};  // it was drawn texel by texel, of straight sides only: each stays a square
+using Drawn = const char*;  // plain circles, bars and arrows that no way finds well enough: their layers, for paint()
 
 struct Way {
     uint64_t texture;
     int w, h;
-    std::variant<Look, Model, Even> how;
+    std::variant<Look, Model, Even, Squares, Drawn> how;
 };
 
 namespace {
@@ -42,6 +44,15 @@ const Beside* beside(const Way& way) {
 }
 
 std::vector<uint32_t> rebuilt(const Way& way, const Drawing& d, const Drawing* beside) {
+    if (const Drawn* const drawn = std::get_if<Drawn>(&way.how)) return paint(d.w, d.h, *drawn);
+    if (std::holds_alternative<Squares>(way.how)) {
+        const int w = d.w * kTimes, h = d.h * kTimes;
+        std::vector<uint32_t> out(size_t(w) * h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) out[size_t(y) * w + x] = d.texels[size_t(y / kTimes) * d.w + x / kTimes];
+        color_empty(out, w, h);
+        return out;
+    }
     if (const Even* const even = std::get_if<Even>(&way.how)) return even_colors(d, even->blur);
     const Look* const look = std::get_if<Look>(&way.how);
     const std::vector<Layer> layers = look ? find_shapes(d, *look) : measure(d, std::get<Model>(way.how), beside);

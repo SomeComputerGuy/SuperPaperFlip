@@ -1,5 +1,5 @@
 // The pictures that the network does not enlarge well, as they are small and made of exact shapes: icons, windows, bubbles, tiles. For
-// each it is only known here which way works best; what it looks like is measured in the player's own picture.
+// each it is known here which way works best; what it looks like is measured in the player's own picture, but for a few plain ones.
 #pragma once
 #include <cstdint>
 #include <vector>

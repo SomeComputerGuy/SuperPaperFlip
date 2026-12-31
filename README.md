@@ -22,7 +22,7 @@ This repository contains no files of the game: no executables, no recompiled or 
 
 SuperPaperFlip is only for playing a copy of the game that you own and dumped yourself from your own disc or console. We do not condone piracy and will not help anyone obtain the game.
 
-All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy. For about 440 of the simpler ones, such as bars, frames, dots and eyes, `runtime/src/redraw` holds the shapes as coordinates and colors.
+All artwork in this repository, including the app icon, was made for this project. The app redraws the game's pictures on your device from your own copy. For 14 plain ones, such as circles, arrows and bars, `runtime/src/redraw` holds the shapes as coordinates and colors.
 
 ## Installation
 

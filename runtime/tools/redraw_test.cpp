@@ -481,6 +481,11 @@ void shapes() {
         const std::vector<Layer> found = measure(d, Model::Ring);
         check(found.size() == 2 && std::abs(found[0].form.p[2] - 13) < 0.3 && std::abs(found[1].form.p[0] - 16.5) < 0.15 && found[1].filling.kind == '-', "a ring is measured");
         const Way* const way = way_of(0x455F20E1735F7961, 56, 56);
+        const Way* const squares = way_of(0x025256042FAE45BA, 16, 16);
+        const std::vector<uint32_t> square = squares ? rebuilt(*squares, {16, 16, std::vector<uint32_t>(256, 0xFF336699)}, nullptr) : std::vector<uint32_t>();
+        const Way* const plain = way_of(0xD28E6B2B3CB4C33F, 152, 56);
+        const std::vector<uint32_t> bar = plain ? rebuilt(*plain, {152, 56, std::vector<uint32_t>(152 * 56)}, nullptr) : std::vector<uint32_t>();
+        check(square.size() == 4096 && square[700] == 0xFF336699 && bar.size() == 152 * 56 * 16 && bar[size_t(28 * 4) * 608 + 304] == 0xFFFFFFFF && !(bar[0] >> 24), "squares stay squares, a plain shape is painted");
         check(way && !way_of(0x455F20E1735F7961, 56, 48) && !way_of(1, 56, 56) && !beside(*way), "a picture that is rebuilt is known by its name and size");
         // white along the lower edge, green beside what is empty at the upper one: that is nearer than the other side
         const std::vector<uint32_t> strip = paint(8, 8, " P 0 4 0 6 8 6 8 8 0 8 f ffffffff P 0 4 0 1 8 1 8 3 0 3 f 00ff00ff");
