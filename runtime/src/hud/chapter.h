@@ -35,15 +35,14 @@ struct ChapterMark {
 };
 struct ChapterCard { int16_t room, card; };  // the first room of the part where an enemy has it, or where it lies
 
-// 0 to 2: nothing but what the game shows by itself; that a room still hides something, and who waits where; all of it
-constexpr int kSpoilers = 3;
-
 int chapter_room(const char* name);                              // its number, or -1
 const char* chapter_room_name(int room);
 const std::vector<int>& chapter_page(int room);                  // all rooms on the page of this one
 std::vector<int> chapter_open(int room, const State& s);         // those of them that the player can have come to
 using Counts = std::array<int, art::kFirstHead>;                 // by art::Sign
 Counts chapter_counts(int room, const State& s, int spoilers);   // what is still there
+std::vector<int> chapter_cards(int room, const State& s);          // the Catch Cards of this part that the player does not know yet, by item
+int chapter_fortune(const State& s);                            // which of the fortune teller's texts says what to do now, -1: none
 bool chapter_hides(int room, const State& s, int spoilers);      // more than chapter_counts() says
 
 class ChapterMap {

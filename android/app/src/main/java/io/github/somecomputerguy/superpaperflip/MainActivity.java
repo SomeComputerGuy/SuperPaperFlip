@@ -1960,6 +1960,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return !tv && !tvConnected() && !second.there() && AppDensity.large(this) && Displays.roomForBoth(r.width(), r.height());
     }
 
+    boolean levelPageShown() { return both || hasSecondScreen() && prefs.getBoolean("level_page", false); }
     void applyLevelPage() { SafeStart.option("level_page", both || prefs.getBoolean("level_page", false) ? 1 : 0); }
 
     boolean allOnTv() { return onTv != null && onTv.surface() != null && tvRole() == Displays.PUT_DOWN; }

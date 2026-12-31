@@ -40,6 +40,7 @@
 #include "recomp/wii_program.h"
 #include "runtime.h"
 #include "system/devices.h"
+#include "system/item_names.h"
 #include "system/captions.h"
 #include "system/mods.h"
 #include "system/scenes.h"
@@ -81,7 +82,7 @@ namespace {
           "  --without <name>           this function stays the game's own\n"
           "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
           "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h, hud/page.h): each change\n"
-          "  --touch <n>:<button>       at field n that button of its page is touched; pieces: all that is on the page is written\n"
+          "  --touch <n>:<button>       at field n that button of its page is touched; pieces: all that is on the page is written; spoilers0 to 2: that option\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
@@ -478,10 +479,11 @@ void follow_hud(uint32_t fields) {
     if (const std::string map = page.map(); map != g_hud.last_map) printf("field %u: map %s\n", fields, (g_hud.last_map = map).c_str());
     if (const std::string now = page.describe(); now != g_hud.last_page) printf("field %u: page %s\n", fields, (g_hud.last_page = now).c_str());
     if (std::exchange(g_hud.pieces, false))
-        for (const hud::Piece& one : pieces) printf("piece %d at %.0f %.0f %.0f %.0f alpha %.2f colour %06X which %d size %.0f align %d count %d%s\n", one.kind, one.x, one.y, one.w, one.h, one.alpha, one.colour, one.which, one.size, one.align, one.count, one.kind == hud::Piece::Text ? (" " + page.text(one.which)).c_str() : "");
+        for (const hud::Piece& one : pieces) printf("piece %d at %.0f %.0f %.0f %.0f alpha %.2f colour %06X which %d size %.0f align %d count %d%s\n", one.kind, one.x, one.y, one.w, one.h, one.alpha, one.colour, one.which, one.size, one.align, one.count, one.kind == hud::Piece::Text || one.kind == hud::Piece::Paragraph ? (" " + page.text(one.which)).c_str() : "");
     for (auto [i, end] = g_hud.touches.equal_range(fields); i != end; ++i) {
         float x = 0, y = 0;
         if (i->second == "pieces") { g_hud.pieces = true; continue; }
+        if (i->second.starts_with("spoilers")) { page.choose({i->second.back() - '0', 0}); continue; }
         if (!page.find(i->second, x, y)) { printf("field %u: touch %s: not there\n", fields, i->second.c_str()); continue; }
         page.touch(hud::Finger::Down, x, y);
         const hud::Order order = page.touch(hud::Finger::Up, x, y);
@@ -644,7 +646,7 @@ int run(int argc, char** argv) {
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
         else if (option == "--hud") g_hud.on = true;
-        else if (option == "--touch") {  // FIELD:BUTTON of the second screen's page, or FIELD:pieces
+        else if (option == "--touch") {  // FIELD:BUTTON of the second screen's page, or FIELD:pieces, FIELD:spoilers0 to 2
             const std::string given = next();
             g_hud.touches.insert({whole<uint32_t>(given.substr(0, given.find(':'))), given.substr(given.find(':') + 1)});
         }
@@ -728,7 +730,7 @@ int run(int argc, char** argv) {
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (g_hud.on)
         g_hud.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[&disc] { return art::read_signs(*disc); }, art::read_icons(std::shared_ptr<disc::Partition>(std::shared_ptr<void>(), disc.get())), mods::message,
-            [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [&disc](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); }}), g_hud.page->finish();
+            [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, item_names::from_japanese, [&disc](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); }}), g_hud.page->finish();
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {

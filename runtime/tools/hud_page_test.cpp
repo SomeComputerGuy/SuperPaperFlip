@@ -17,8 +17,15 @@ struct Shown {
                         for (art::Picture& p : signs) p.w = p.h = 8, p.pixels.assign(64, 0xFF0000FF);
                         return signs;
                     },
-                    [](int) { return art::Picture{4, 4, std::vector<uint32_t>(16, ~0u)}; }, [](std::string_view key) { return "<" + std::string(key) + ">"; }, [](int item) { return "item " + std::to_string(item); },
-                    [](int item) { return item; }, [](const std::string&, std::vector<uint8_t>&) { return false; }}};
+                    [](int) { return art::Picture{4, 4, std::vector<uint32_t>(16, ~0u)}; }, [](std::string_view key) { return key == "place_town_02" ? "Place" : "<" + std::string(key) + ">"; }, [](int item) { return "item " + std::to_string(item); },
+                    [](int item) { return item; }, [](const std::string& text) { return text; },
+                    [](const std::string& path, std::vector<uint8_t>& out) {
+                        using namespace std::string_literals;
+                        const std::string text = path == "msg/US/global.txt" ? "place_town_02\0Flipside\0"s : path == "msg/FR/global.txt" ? "a\0b\0place_town_02\0Place\0"s
+                                                 : path == "msg/FR/machi.txt" ? "fortune_teller_000\0<!STG>\nJe vois\n<k>\nune porte\xE8\n\0fortune_teller_001\0autre\0"s : ""s;
+                        out.assign(text.begin(), text.end());
+                        return !text.empty();
+                    }}};
     Plan plan;
     Device device;
     State s{};
@@ -151,6 +158,43 @@ void maps() {
     check(t.says("<dungeon_001>  <dungeon_002> 10") && chests() == 9, "the other Pit has its own");
 }
 
+void filters() {
+    Shown t;
+    t.run(3);
+    const int things = (int)art::Sign::Things;
+    check(t.has("filter." + std::to_string(things)) && !t.has("filter." + std::to_string((int)art::Sign::Shop)), "a filter for each kind that is there " + t.page.describe());
+    const size_t all = t.all.size();
+    const Order o = t.tap("filter." + std::to_string(things));
+    check(o.what == Order::Filters && o.value == 1 << things && t.all.size() < all && t.has("filter." + std::to_string(things)), "one is switched off, and can be on again");
+    t.page.choose({0, 0}), t.run();
+    check(t.all.size() == all, "as it was kept");
+    const auto hints = [&] { return t.run(3), t.all.size(); };
+    const size_t usual = hints();
+    t.page.choose({1, 0});
+    check(hints() > usual, "from the middle step on it says where something is hidden");
+}
+
+void lists() {
+    Shown t;
+    check(t.has("cards") && !t.says("item 283"), "missing Catch Cards are a list that isn't open at first");
+    t.tap("cards");
+    const auto listed = [&] { return std::ranges::count_if(t.all, [&](const Piece& p) { return p.kind == Piece::Text && t.page.text(p.which).starts_with("item "); }); };
+    const auto before = listed();
+    check(before > 3 && t.has("close"), "it opens " + t.page.describe());
+    memset(t.s.cards, 0xFF, sizeof t.s.cards), t.run();
+    check(!listed() && !t.has("cards"), "with all of them there is none");
+    t.tap("close");
+    memset(t.s.cards, 0, sizeof t.s.cards), strcpy(t.s.room, "ls4_01"), t.s.story = 400, t.run(60), t.tap("cards");
+    check(t.has("cards_page") && t.says("1 / 2  >") && listed() == 22 && t.tap("cards_page").sound && t.says("2 / 2  >") && listed() < 22, "a long one has pages");
+
+    Shown n;
+    n.tap("next"), n.run(3);
+    const auto advice = [&] { return std::ranges::any_of(n.all, [&](const Piece& p) { return p.kind == Piece::Paragraph && n.page.text(p.which) == "Je vois une porte\u00E8 "; }); };
+    check(advice(), "what to do next, in the language of the game " + n.page.describe());
+    n.s.story = 420, n.tap("close"), n.run();
+    check(!n.has("next"), "after the story there is no advice");
+}
+
 }  // namespace
 
 void hud_page_tests() {
@@ -159,4 +203,6 @@ void hud_page_tests() {
     items();
     fingers();
     maps();
+    filters();
+    lists();
 }

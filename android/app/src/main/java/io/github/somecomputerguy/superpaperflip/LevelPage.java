@@ -9,6 +9,9 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
 import android.view.MotionEvent;
 import android.view.View;
 import java.nio.ByteBuffer;
@@ -21,12 +24,12 @@ import java.util.Set;
 /** The page of a level on the second screen: draws what runtime/src/hud/page.h says, and hands it the finger. */
 final class LevelPage extends View {
     private static final int KIND = 0, X = 1, Y = 2, W = 3, H = 4, ALPHA = 5, COLOUR = 6, WHICH = 7, SIZE = 8, ALIGN = 9, COUNT = 10;  // of a piece
-    private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, SETTINGS = 4, FIELD = 5, END = 6;  // Piece::Kind
+    private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, PARAGRAPH = 4, SETTINGS = 5, FIELD = 6, END = 7;  // Piece::Kind
     private static final int[] WORD = {R.string.page_hp, R.string.page_score, R.string.page_coins, R.string.page_pixls, R.string.page_items, R.string.page_game_menu, R.string.page_settings,
-            R.string.page_tap_again, R.string.page_close};  // hud::Word
+            R.string.page_tap_again, R.string.page_close, R.string.page_what_next};  // hud::Word
     private static final int DOWN = 0, MOVES = 1, UP = 2, LOST = 3;  // hud::Finger
     private static final int[] SOUND = {-1, MenuSounds.CURSOR, MenuSounds.DECIDE, MenuSounds.CANCEL};  // hud::Order::Sound
-    private static final int OWN_MENU = 16;
+    private static final int OWN_MENU = 16, FILTERS = 32;
     private static final int INK = 0xFF2A2018;
     private static final int MOST_TEXTS = 2000;
 
@@ -56,7 +59,7 @@ final class LevelPage extends View {
         int[] size = new int[2];
         for (int i = 0; i < count; i++) {
             int kind = (int) room[i * Native.PIECE + KIND], which = (int) room[i * Native.PIECE + WHICH];
-            if (kind == TEXT && !texts.containsKey(which)) {
+            if ((kind == TEXT || kind == PARAGRAPH) && !texts.containsKey(which)) {
                 if (texts.size() > MOST_TEXTS) texts.clear();
                 texts.put(which, Native.secondText(which));
             }
@@ -84,6 +87,7 @@ final class LevelPage extends View {
         int sound = SOUND[then & 15];
         if (sound >= 0) MenuSounds.play(activity, sound);
         if ((then & OWN_MENU) != 0) activity.openOptions();
+        if ((then & FILTERS) != 0) activity.prefs.edit().putInt("page_filters", then >> 8).apply();
         return true;
     }
 
@@ -107,6 +111,8 @@ final class LevelPage extends View {
                 text(canvas, texts.get(which), size, (int) pieces[i + ALIGN], letters);
             } else if (kind == WORDS) {
                 text(canvas, getContext().getString(WORD[which]), size, (int) pieces[i + ALIGN], letters);
+            } else if (kind == PARAGRAPH) {
+                paragraph(canvas, texts.get(which), size, letters);
             } else if (kind == SETTINGS) {
                 if (settings == null) settings = BitmapFactory.decodeResource(getResources(), R.drawable.ctl_menu_overlay);
                 place.inset(0, (place.height() - place.width() * settings.getHeight() / settings.getWidth()) / 2);
@@ -132,6 +138,23 @@ final class LevelPage extends View {
         if (wide > place.width()) paint.setTextSize(size * place.width() / wide);
         paint.setTextAlign(align < 0 ? Paint.Align.LEFT : align > 0 ? Paint.Align.RIGHT : Paint.Align.CENTER);
         canvas.drawText(s, align < 0 ? place.left : align > 0 ? place.right : place.centerX(), place.centerY() - (paint.ascent() + paint.descent()) / 2, paint);
+    }
+
+    /** As many lines as it takes, in the middle of `place`, as large as `size` or as fits. */
+    private void paragraph(Canvas canvas, String s, float size, Typeface letters) {
+        if (s == null) return;
+        TextPaint own = new TextPaint(paint);
+        own.setTypeface(Lettering.covers(s) ? letters : Typeface.DEFAULT_BOLD);
+        StaticLayout lines;
+        do {
+            own.setTextSize(size);
+            lines = StaticLayout.Builder.obtain(s, 0, s.length(), own, (int) place.width()).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0, 1.15f).build();
+            size *= 0.92f;
+        } while (lines.getHeight() > place.height() && size > 8);
+        canvas.save();
+        canvas.translate(place.left, place.centerY() - lines.getHeight() / 2f);
+        lines.draw(canvas);
+        canvas.restore();
     }
 
     /** How many a sign stands for, at its lower right corner */

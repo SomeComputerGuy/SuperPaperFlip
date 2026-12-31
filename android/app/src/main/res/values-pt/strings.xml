@@ -158,6 +158,13 @@
     <string name="opt_level_page">Página do nível no segundo ecrã</string>
     <string name="opt_level_page_here">Página do nível neste dispositivo</string>
     <string name="opt_level_page_hint">Mostra lá, enquanto jogas, mapas da sala e do nível inteiro com o que falta encontrar, e ainda PV, pontos e moedas. Toca lá para trocar de personagem e de Pixl e usar itens.</string>
+    <string name="opt_page_spoilers">Segredos na página do nível</string>
+    <string name="opt_page_spoilers_hint">Quanto os mapas revelam do que o jogo não mostra</string>
+    <string-array name="page_spoilers">
+        <item>Nenhum</item>
+        <item>Tarefas, chefes e onde se esconde mais alguma coisa</item>
+        <item>Tudo</item>
+    </string-array>
     <string name="opt_both">Página por baixo do jogo</string>
     <string name="opt_both_hint">Em cima o jogo, por baixo um mapa da sala com PV, pontos e moedas.</string>
     <string name="page_hp">PV</string>
@@ -169,6 +176,7 @@
     <string name="page_settings">Opções</string>
     <string name="page_tap_again">Toca de novo</string>
     <string name="page_close">Fechar</string>
+    <string name="page_what_next">E agora?</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada.</string>
     <string name="opt_edge_smoothing">Suavização de contornos</string>

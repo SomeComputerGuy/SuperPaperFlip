@@ -134,6 +134,26 @@ bool chapter_hides(int room, const State& s, int spoilers) {
     return std::ranges::any_of(kMarks, [&](const ChapterMark& m) { return m.room == room && is_there(m, s) && !shown(m, s, spoilers); });
 }
 
+std::vector<int> chapter_cards(int room, const State& s) {
+    if (room < 0) return {};
+    const auto part = [](int r) {
+        const std::string page = page_of(kRooms[r].name);
+        return page.empty() ? std::string(kRooms[r].name, 3) : page;
+    };
+    const std::string own = part(room);
+    std::vector<int> out;
+    for (const ChapterCard& c : kCards) {
+        const int bit = c.card - 282;
+        if (part(c.room) == own && !(s.cards[bit / 32] >> bit % 32 & 1) && std::ranges::find(out, (int)c.card) == out.end()) out.push_back(c.card);
+    }
+    return out;
+}
+// The game takes the first text whose number is not below the story's.
+int chapter_fortune(const State& s) {
+    const auto i = std::ranges::lower_bound(kFortunes, s.story);
+    return i == std::end(kFortunes) ? -1 : (int)(i - std::begin(kFortunes));
+}
+
 struct ChapterMap::Page {
     std::function<bool(const std::string&, std::vector<uint8_t>&)> file;
     std::function<ImagePtr(art::Sign)> sign;
@@ -265,6 +285,8 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         const float tall = std::min(0.3f * c.h, 48 * unit);
         int n = 0;
         for (size_t i = 0; i < all.size(); i++) n += all[i] && signs >> i & 1 && p.sign((art::Sign)i);
+        const ImagePtr hint = spoilers == 1 && chapter_hides(one, p.now, 1) ? p.sign(art::Sign::Hint) : nullptr;
+        n += hint != nullptr;
         const float step = std::min(1.15f * tall, c.w * 0.92f / (float)std::max(1, n));
         float x = c.x + c.w / 2 - step * (float)(n - 1) / 2;
         for (size_t i = 0; i < all.size(); i++) {
@@ -273,6 +295,7 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
             put(image, x, c.y + c.h - tall * 0.55f, tall, all[i]);
             x += step;
         }
+        if (hint) put(hint, x, c.y + c.h - tall * 0.55f, tall, 1);
     }
     if (p.drawn->key.room == room)
         if (const ImagePtr head = p.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(p.now.character, 3)))) {

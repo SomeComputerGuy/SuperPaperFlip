@@ -69,16 +69,21 @@ std::string from_japanese(std::string_view text) {
     return out;
 }
 
-std::string message(uint32_t messages, std::string_view key) {
-    std::string plain;
+std::string plain(std::string_view text, bool japanese) {
+    std::string out;
     int depth = 0;
-    for (char c : find(messages, key))
+    for (char c : text)
         if (c == '<') depth++;
         else if (c == '>') depth = 0;
-        else if (!depth) plain += c;
+        else if (!depth) out += c;
+    return japanese || is_utf8(out) ? out : from_western(out);
+}
+
+std::string message(uint32_t messages, std::string_view key) {
     const std::string_view mario = find(messages, "in_pc_mario");
-    if (!mario.empty() && mario[0] == '\x83') return from_japanese(plain);
-    return is_utf8(plain) ? plain : from_western(plain);
+    const bool japanese = !mario.empty() && mario[0] == '\x83';
+    const std::string text = plain(find(messages, key), japanese);
+    return japanese ? from_japanese(text) : text;
 }
 
 std::string name(uint32_t messages, uint32_t entry) {

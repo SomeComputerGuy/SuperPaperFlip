@@ -157,6 +157,12 @@ Signs read_signs(disc::Partition& disc, const Larger& larger) {
     }
     // The heads with a white rim that the game has for its four: Mario, Luigi, Peach, Bowser. Each kind of disc has another number of pictures.
     std::vector<uint8_t> file;
+    constexpr uint32_t kQuestion = 19;
+    for (const char* language : {"us", "jp"})
+        if (Picture one; disc.file(std::string("win/") + language + "/pause.tpl", file) && picture(Bytes(file), kQuestion, larger, 4, one)) {
+            all[(size_t)Sign::Hint] = trimmed(one);
+            break;
+        }
     if (!disc.file("wicon.tpl", file)) return all;
     const Bytes icons(file);
     const uint32_t count = pictures(icons), first = count == 435 ? 408 : count == 470 ? 445 : count == 479 ? 454 : 0;

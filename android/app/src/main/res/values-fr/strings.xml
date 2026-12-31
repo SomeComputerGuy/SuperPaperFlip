@@ -158,6 +158,13 @@
     <string name="opt_level_page">Page du niveau sur le second écran</string>
     <string name="opt_level_page_here">Page du niveau sur cet appareil</string>
     <string name="opt_level_page_hint">Y affiche pendant le jeu les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
+    <string name="opt_page_spoilers">Secrets sur la page du niveau</string>
+    <string name="opt_page_spoilers_hint">Ce que les cartes révèlent et que le jeu ne montre pas</string>
+    <string-array name="page_spoilers">
+        <item>Aucun</item>
+        <item>Tâches, boss et où se cache autre chose</item>
+        <item>Tout</item>
+    </string-array>
     <string name="opt_both">Page sous le jeu</string>
     <string name="opt_both_hint">Le jeu en haut, en dessous la carte de la salle avec PC, points et pièces.</string>
     <string name="page_hp">PC</string>
@@ -169,6 +176,7 @@
     <string name="page_settings">Options</string>
     <string name="page_tap_again">Touchez encore</string>
     <string name="page_close">Fermer</string>
+    <string name="page_what_next">Et ensuite ?</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes.</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>

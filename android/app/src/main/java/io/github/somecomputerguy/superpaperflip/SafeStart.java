@@ -18,7 +18,7 @@ final class SafeStart {
     static final String[] SWITCHES = {"dyn_res", "skip_fade", "intro_skip", "instant_text", "one_is_no", "talk_on", "hold_again", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike",
             "cheat_keep", "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens", "cheat_heal", "cheat_light", "cheat_stylish", "cheat_pit_key",
             "cheat_missed", "hard", "no_warning", "hud_away", "free_walk", "other_enemies", "health_bars", "sound_texts"};
-    static final String[] NUMBERS = {"cheat_pickup", "cheat_xp", "cheat_speed", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma", "colours_apart"};
+    static final String[] NUMBERS = {"cheat_pickup", "cheat_xp", "cheat_speed", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma", "colours_apart", "page_spoilers", "page_filters"};
 
     /** The entry is not in the list of apps; from the recent apps the game starts as usual. */
     static boolean asked(Intent i) {

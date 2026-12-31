@@ -10,8 +10,8 @@
 
 namespace art {
 
-enum class Sign : uint8_t { Door, Shop, People, Places, Things, Save, Mario, Peach, Bowser, Luigi };
-constexpr int kSigns = 10, kFirstHead = 6;
+enum class Sign : uint8_t { Door, Shop, People, Places, Things, Save, Mario, Peach, Bowser, Luigi, Hint };  // Hint: the game's red "?"
+constexpr int kSigns = 11, kFirstHead = 6;
 constexpr int kSignTall = 160;  // pixels: the largest a sign is shown on the screens there are
 using Signs = std::array<Picture, kSigns>;  // one that the disc doesn't have, or that is damaged, is empty
 Signs read_signs(disc::Partition& disc, const Larger& larger = {});

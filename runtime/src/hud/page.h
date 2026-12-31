@@ -16,7 +16,7 @@
 namespace hud {
 
 // The app's own words on it, in the player's language (LevelPage.java has them in this order).
-enum class Word : uint8_t { Hp, Score, Coins, Pixls, Items, GameMenu, Settings, TapAgain, Close, kWords };
+enum class Word : uint8_t { Hp, Score, Coins, Pixls, Items, GameMenu, Settings, TapAgain, Close, WhatNext, kWords };
 
 struct Piece {
     enum Kind : uint8_t {
@@ -24,6 +24,7 @@ struct Piece {
         Plate,     // a rounded rectangle; size: how round
         Text,      // which: LevelPage::text(); as large as `size`, or smaller to fit in
         Words,     // which: Word; the same
+        Paragraph, // as Text, in as many lines as it takes
         Settings,  // the app's sign for its own menu
         Field,     // what follows is seen only in this rounded rectangle, until
         End
@@ -47,9 +48,17 @@ struct Order {
         Refused,   // mods' "refused"
         GameMenu,  // the button for the game's own menu is pressed
         OwnMenu,   // the app's menu opens or closes
+        Filters,   // `value` is kept for the next start: Choices::hidden
     } what = Nothing;
     int value = 0;
     enum Sound : uint8_t { Silent, Cursor, Decide, Cancel } sound = Silent;  // of the app's menus
+};
+
+// What the player has chosen for the page.
+constexpr int kSpoilers = 3;
+struct Choices {
+    int spoilers = 0;      // 0: what the game shows by itself. 1: also tasks, bosses and who joins, and that a room hides more. 2: all of it
+    uint32_t hidden = 0;   // a bit for each art::Sign that is not shown
 };
 
 enum class Finger : uint8_t { Down, Moves, Up, Lost };
@@ -63,12 +72,14 @@ public:
         std::function<std::string(std::string_view key)> message;  // of the game, in its language
         std::function<std::string(int item)> name;
         std::function<int(int item)> icon;
+        std::function<std::string(const std::string&)> japanese;  // from Shift JIS, in show()
         std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file;  // of the disc
     };
     explicit LevelPage(From from);
     ~LevelPage();
     // The app's thread, for each picture of the page. w and h: of the display. The pieces are there until the next one.
     const std::vector<Piece>& show(const Plan& plan, const State& s, const std::shared_ptr<const Live>& live, float w, float h, float seconds);
+    void choose(const Choices& c);
     Order touch(Finger what, float x, float y);  // the first finger; it counts when it is lifted from where it was put down
     const std::string& text(int which) const;
 

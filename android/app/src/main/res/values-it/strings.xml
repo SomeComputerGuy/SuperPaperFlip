@@ -158,6 +158,13 @@
     <string name="opt_level_page">Pagina del livello sul secondo schermo</string>
     <string name="opt_level_page_here">Pagina del livello su questo dispositivo</string>
     <string name="opt_level_page_hint">Mentre giochi, mostra lì le mappe della stanza e di tutto il livello con ciò che resta da trovare, oltre a PV, punti e monete. Tocca lì per cambiare personaggio e Pixl e usare oggetti.</string>
+    <string name="opt_page_spoilers">Segreti sulla pagina del livello</string>
+    <string name="opt_page_spoilers_hint">Quanto le mappe rivelano di ciò che il gioco non mostra</string>
+    <string-array name="page_spoilers">
+        <item>Nessuno</item>
+        <item>Compiti, boss e dove si nasconde altro</item>
+        <item>Tutto</item>
+    </string-array>
     <string name="opt_both">Pagina sotto il gioco</string>
     <string name="opt_both_hint">Sopra il gioco, sotto una mappa della stanza con PV, punti e monete.</string>
     <string name="page_hp">PV</string>
@@ -169,6 +176,7 @@
     <string name="page_settings">Opzioni</string>
     <string name="page_tap_again">Tocca ancora</string>
     <string name="page_close">Chiudi</string>
+    <string name="page_what_next">E adesso?</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi.</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>

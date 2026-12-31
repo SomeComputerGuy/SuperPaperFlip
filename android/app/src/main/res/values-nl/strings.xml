@@ -158,6 +158,13 @@
     <string name="opt_level_page">Levelpagina op het tweede scherm</string>
     <string name="opt_level_page_here">Levelpagina op dit apparaat</string>
     <string name="opt_level_page_hint">Toont daar terwijl je speelt kaarten van de kamer en van het hele level met wat er nog te vinden is, en HP, punten en munten. Tik daar om van personage en Pixl te wisselen en items te gebruiken.</string>
+    <string name="opt_page_spoilers">Geheimen op de levelpagina</string>
+    <string name="opt_page_spoilers_hint">Hoeveel de kaarten verklappen dat het spel zelf niet toont</string>
+    <string-array name="page_spoilers">
+        <item>Geen</item>
+        <item>Taken, bazen en waar nog iets verborgen is</item>
+        <item>Alles</item>
+    </string-array>
     <string name="opt_both">Pagina onder het spel</string>
     <string name="opt_both_hint">Boven het spel, daaronder een kaart van de kamer met HP, punten en munten.</string>
     <string name="page_hp">HP</string>
@@ -169,6 +176,7 @@
     <string name="page_settings">Opties</string>
     <string name="page_tap_again">Tik nog eens</string>
     <string name="page_close">Sluiten</string>
+    <string name="page_what_next">Wat nu?</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag.</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>

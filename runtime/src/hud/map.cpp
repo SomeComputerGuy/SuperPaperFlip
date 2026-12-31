@@ -136,6 +136,12 @@ struct RoomMap::Page {
     int drawn = 0;
     bool building = false, off_map = false;
     bool whole = false;
+    uint32_t signs = ~0u;
+    bool hidden(const Marker& k) const {
+        for (int i = 1; i < art::kFirstHead; i++)
+            if (k.icon == icons[(size_t)i]) return !(signs >> i & 1);
+        return false;
+    }
     float zoom = 1;  // below 1 while the whole room is seen
     float fade = 1, waited = 0, astray = 0, mx = kLost, mz = 0, gather = 1;
     int storey = 0;
@@ -409,7 +415,7 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
         if (wide >= 6 * u) out.push_back({mover, left + z * x, top + z * y, z * wide, z * high});
     }
     place(seconds);
-    const auto show = [&](const Marker& k) { out.push_back({k.icon, left + z * k.shown_x - size * k.wide() / 2, top + z * k.shown_y - size * k.tall / 2, size * k.wide(), size * k.tall, k.strength, k.n}); };
+    const auto show = [&](const Marker& k) { if (!hidden(k)) out.push_back({k.icon, left + z * k.shown_x - size * k.wide() / 2, top + z * k.shown_y - size * k.tall / 2, size * k.wide(), size * k.tall, k.strength, k.n}); };
     for (const Marker& k : markers) show(k);
     for (size_t i = 0; i < people_shown; i++) show(people[i]);
     if (const ImagePtr& head = icons[(size_t)art::Sign::Mario + std::min<size_t>(now.character, 3)]; head && !off_map && mx != kLost) {
@@ -435,13 +441,23 @@ RoomMap::RoomMap(std::function<art::Signs()> signs) : page_(std::make_unique<Pag
 RoomMap::~RoomMap() = default;
 
 ImagePtr RoomMap::sign(art::Sign which) const { return page_->icons[(size_t)which]; }
+uint32_t RoomMap::kinds() const {
+    uint32_t all = 0;
+    const auto add = [&](const Marker& k) {
+        for (int i = 1; i < art::kFirstHead; i++)
+            if (k.icon == page_->icons[(size_t)i]) all |= 1u << i;
+    };
+    for (const Marker& k : page_->markers) add(k);
+    for (size_t i = 0; i < page_->people_shown; i++) add(page_->people[i]);
+    return all;
+}
 void RoomMap::finish() { page_->work.finish(); }
 int RoomMap::drawn() const { return page_->drawn; }
 
 std::string RoomMap::describe() const {
     const Page& p = *page_;
     if (!has_map(p.room) || !p.view || !p.view->plan.image) return "no map";
-    constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "pipe", "lift"};
+    constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "hint", "pipe", "lift"};
     const View& v = *p.view;
     const Point at = on_map(v.deep, p.now.place);
     std::string out = std::string(v.deep ? "3D" : "2D") + " drawn " + std::to_string(p.drawn) + " faces " + std::to_string(v.ground.kinds.size()) + " pale " + std::to_string(std::ranges::count(v.plan.fate, Storeys::Other)) + " storey " + std::to_string(p.storey) + " of " +
@@ -455,9 +471,9 @@ std::string RoomMap::describe() const {
     return out;
 }
 
-std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole) {
+std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole, uint32_t signs) {
     Page& p = *page_;
-    p.whole = whole;
+    p.whole = whole, p.signs = signs;
     p.work.take();
     if (strcmp(room, p.room) != 0 || w != p.w || h != p.h || unit != p.unit) p.w = w, p.h = h, p.unit = unit, p.enter(room);
     if (!has_map(p.room)) return {};
