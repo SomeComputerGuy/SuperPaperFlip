@@ -902,6 +902,31 @@ struct CopyRun {
 
 }  // namespace
 
+void test_textures_beside_the_picture() {
+    // They are there when the list comes into the picture, however long that takes.
+    using namespace gx;
+    CopyRun r;
+    Stream list;
+    list.draw(0x90, 3, 9);
+    while (list.size() % 32) list.u8(0);
+    put(r.mem, 0x100, list);
+    const auto drawn = [&](float x) {
+        const auto words = [](std::vector<float> v) {
+            std::vector<uint32_t> w;
+            for (float f : v) w.push_back(std::bit_cast<uint32_t>(f));
+            return w;
+        };
+        r.frames.clear();
+        r.run(Stream().bp(0x88, 7 | 7 << 10 | uint32_t(TextureFormat::I8) << 20).bp(0x94, 0x1000 >> 5).xf(xf::kMatrices, words({0.0001f, 0, 0, x, 0, 0.0001f, 0, 0, 0, 0, 0.0001f, -10}))
+                  .xf(xf::kProjection, words({1, 0, 1, 0, -0.01f, -0.5f})).xf(xf::kProjection + 6, {1}).call(0x80000100, uint32_t(list.size())).bp(bp::kCopy, 0x4000));
+        CHECK(r.frames.size() == 1);
+        return std::pair(r.frames[0].objects.size(), r.frames[0].new_textures.size());
+    };
+    CHECK(drawn(5) == std::pair(size_t(0), size_t(1)));
+    for (int i = 0; i < 400; ++i) CHECK(drawn(5) == std::pair(size_t(0), size_t(0)));
+    CHECK(drawn(0) == std::pair(size_t(1), size_t(0)));
+}
+
 void test_copies() {
     using namespace gx;
     {  // sizes and formats

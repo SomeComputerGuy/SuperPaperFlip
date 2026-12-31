@@ -244,7 +244,9 @@ void rest() {
 void pace() {
     static Clock::time_point due{};
     if (!g_options.fields || !g_drawn) return;  // the start shows nothing
-    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / field_rate(g_options.fields, gfx::refresh_clock::rate()) / (scenes::fast() ? kFaster : 1)));
+    const double rate = field_rate(g_options.fields, gfx::refresh_clock::rate());
+    gfx::set_game_step((int64_t)(1e9 / rate));
+    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / rate / (scenes::fast() ? kFaster : 1)));
     const auto now = Clock::now();
     due += field;
     if (now >= due + field) due = now;
@@ -357,7 +359,6 @@ void connect(const Options& options) {
     console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
     console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
-    if (options.fields) gfx::set_game_step((int64_t)(1e9 / options.fields));
 }
 
 void run_graphics() {

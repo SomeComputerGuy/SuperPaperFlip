@@ -2179,7 +2179,7 @@ struct Composite {
 Composite g_comp;
 
 using Clock = std::chrono::steady_clock;
-int64_t g_game_step = 16'683'333;
+std::atomic<int64_t> g_game_step{16'683'333};
 constexpr int64_t kFgBlit = 1'000'000;
 struct FgJob {
     std::vector<const Image*> images;

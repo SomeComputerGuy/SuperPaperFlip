@@ -564,13 +564,15 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     if (reader.error) return fail(reader.error);
 
     uint32_t count, use = 0;
+    VertexCache::Vertices v;
+    const Extent* box = nullptr;
     if (d.list) {
-        const VertexCache::Vertices v = vertices_.find(reader, d, frame_.new_vertices, why_);
+        v = vertices_.find(reader, d, frame_.new_vertices, why_);
         if (v.count < 0) return fail(why_);
         count = uint32_t(v.count);
         use = v.use;
         object_.vertices = v.first_word;
-        if (!reader.matrix_bits && topology_of(d.primitive) == Topology::Triangles && outside(r, v.box)) return;
+        box = &v.box;
     } else {
         const size_t at = frame_.vertices.size();
         frame_.vertices.resize(at + size_t(d.count) * reader.words);
@@ -591,6 +593,8 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     case Textures::NewFrame: return draw(r, d);  // everything again: the copies it needs are in memory now
     case Textures::Failed: return fail(why_);
     }
+    // only now: the textures of what is beside the picture are ready when it comes into it
+    if (box && !reader.matrix_bits && topology == Topology::Triangles && outside(r, *box)) return;
     update_view(r);
     update_matrices(r, reader.matrix_bits);
     update_state(r, reader.matrix_bits);
