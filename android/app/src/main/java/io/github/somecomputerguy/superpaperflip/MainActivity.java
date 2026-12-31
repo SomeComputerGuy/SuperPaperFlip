@@ -203,10 +203,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void applySettings() {
-        SafeStart.option("lines", prefs.getInt("res_lines", 0));
+        SafeStart.option("lines", lines());
         applyAspect();
         if (prefs.contains("vsync") || SafeStart.on) SafeStart.option("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        SafeStart.option("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
+        SafeStart.option("redrawn", redrawn() ? 1 : 0);
         for (String name : SafeStart.SWITCHES)
             if (prefs.contains(name) || SafeStart.on) SafeStart.option(name, prefs.getBoolean(name, false) ? 1 : 0);
         for (String name : SafeStart.NUMBERS)
@@ -399,7 +399,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         askNotifications();
         Context app = getApplicationContext();
-        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0) != 0, apart);
+        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", redrawn() ? 1 : 0) != 0, apart);
         if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> {
             String err = PrepareService.Job.run(app, what);
             ready = Native.isPrepared();  // also if it ended at the pictures
@@ -1854,10 +1854,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void setLines(int lines) {
         prefs.edit().putInt("res_lines", lines).apply();
-        SafeStart.option("lines", lines);
+        SafeStart.option("lines", lines());
         sizeSurface();
         onTv.sizeSurface();
     }
+
+    /** the lines the game draws; 0: as many as its surface has */
+    int lines() {
+        final int own = prefs.getInt("res_lines", 0), most = Profiles.lines();
+        return own != 0 || most == 0 || pictureLines() <= most ? own : most;
+    }
+
+    private boolean redrawn() { return prefs.getBoolean("redrawn", Profiles.redrawn()); }
 
     String linesName(int lines) {
         if (lines != 0) return lines == 480 ? getString(R.string.res_original, "480p") : lines + "p";
@@ -1877,7 +1885,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     int surfaceLines(int displayLines) { return Math.min(displayLines, Math.max(TV_LINES, prefs.getInt("res_lines", 0))); }
 
     /** what "Automatic" is where it is less than the screen has, else 0: the Shield holds 60 pictures a second everywhere only up to TV_LINES */
-    int automaticLines() { return (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pictureOnTv()) && pictureLines() > TV_LINES ? TV_LINES : 0; }
+    int automaticLines() {
+        final int most = Profiles.lines();
+        if (most != 0) return pictureLines() > most ? most : 0;
+        return (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pictureOnTv()) && pictureLines() > TV_LINES ? TV_LINES : 0;
+    }
 
     /** the height of the 16:9 picture on the screen that it is on, in points */
     int pictureLines() {
@@ -2048,7 +2060,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");
         if (prefs.getInt("old_tv", 0) != 0) l.add("Old TV");
         if (prefs.getInt("sharpening", 0) != 0) l.add("Sharpened " + prefs.getInt("sharpening", 0) + "%");
-        if (!prefs.getBoolean("redrawn", true)) l.add("Game's own pictures");
+        if (!redrawn()) l.add("Game's own pictures");
         final String driver = Native.gpuDriver();
         if (!driver.isEmpty()) l.add(driver);
         l.add("v" + CrashLogs.appVersion(this));

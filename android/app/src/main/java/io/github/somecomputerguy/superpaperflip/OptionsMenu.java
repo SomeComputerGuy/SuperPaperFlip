@@ -986,7 +986,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, "skip_fade", true);
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);
         group(R.string.opt_group_picture);
-        toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
+        toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", Profiles.redrawn());
     }
 
     private void challengesPage() {
