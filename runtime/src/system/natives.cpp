@@ -73,7 +73,7 @@ void cache_dropped(Cpu* c) {
 
 // The game's own functions. A state may have been saved in one, before it was ours: the thread then goes on in it, as in any other (threads.h).
 PpcFunc g_own_copy = nullptr, g_own_compare = nullptr, g_own_find = nullptr;
-bool goes_on(Cpu* c, PpcFunc own) { return c->preempt && own && (own(c), true); }
+bool goes_on(Cpu* c, PpcFunc own) { return own && calls_again() && (own(c), true); }
 
 // memcpy (to, from, size); the ranges may overlap. The game copies a picture that the graphics chip has made without
 // DCInvalidateRange: the doors of Flipside Tower while they open. A Wii has it in memory by then.

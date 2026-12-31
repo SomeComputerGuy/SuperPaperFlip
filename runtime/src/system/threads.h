@@ -29,5 +29,7 @@ bool save_threads(Cpu* c, uint32_t function, std::vector<uint8_t>& out, std::str
 bool threads_fit(const std::vector<uint8_t>& data);
 // Within `run`, when memory and machine are those of the state: the game goes on there. Does not return.
 [[noreturn]] void load_threads(const std::vector<uint8_t>& data);
+// The running thread is making its calls again after that.
+bool calls_again();
 
 }  // namespace console

@@ -11,6 +11,7 @@
 #include <semaphore>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "disc/partition.h"
@@ -359,6 +360,23 @@ void searches() {
     check(run(2, b, 0) == shapes + 2 * 0x114 && run(2, longer, 0) == shapes && !run(2, high, 0) && !run(2, 0, 0), "the first shape with a name that is not gone");
     st32(group, 0);
     check(!run(2, b, 0), "no rooms, no shape");
+
+    // Another thread's turn or a save state is wanted: only a loaded state goes on in the game's own memcpy.
+    static int fetched, own_runs;
+    fetched = own_runs = 0;
+    const auto dropped = std::exchange(console::g_cache_dropped, [](uint32_t, uint32_t) { fetched++; });
+    for (const auto& n : console::find_natives({{"memcpy", 3}})) {
+        const PpcFunc own = std::exchange(*n.own, [](Cpu*) { own_runs++; });
+        for (const uint32_t why : {0u, 1u, 2u}) {
+            st32(kData + 0x200, 0);
+            c.preempt = why, c.r[3] = kData + 0x200, c.r[4] = a, c.r[5] = 4;
+            n.run(&c);
+            check(ld32(kData + 0x200) == ld32(a), "memcpy copies");
+        }
+        *n.own = own;
+    }
+    console::g_cache_dropped = dropped;
+    check(fetched == 3 && !own_runs, "memcpy fetches what the graphics chip has made, also while another thread is waiting for its turn");
 }
 
 void own_words() {

@@ -330,6 +330,8 @@ void give_way(Cpu* c, uint32_t function) {
     take_interrupts(c);
 }
 
+bool calls_again() { return g_running && g_running->again; }
+
 void at_next_function(void (*run)(Cpu* c, uint32_t function)) {
     g_at_function = run;
     if (g_running) g_running->cpu.preempt |= kAtFunction;
