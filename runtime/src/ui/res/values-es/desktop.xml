@@ -3,6 +3,7 @@
     <string name="pc_cannot_write">No se pudieron escribir los archivos del juego en %1$s. Comprueba el espacio libre.</string>
     <string name="pc_running">SuperPaperFlip ya se está ejecutando.</string>
     <string name="pc_incomplete">El juego extraído no está completo: falta %1$s o es demasiado corto. Vuelve a extraer tu disco.</string>
+    <string name="pc_no_file_window">SuperPaperFlip no pudo abrir la ventana del sistema para elegir un archivo. Instala «zenity» o «xdg-desktop-portal» con el gestor de paquetes de tu sistema y vuelve a intentarlo.\n\nO inicia SuperPaperFlip en un terminal con tu imagen de disco:\n%1$s</string>
     <string name="pc_no_vulkan">No se encontró ningún controlador gráfico con Vulkan. Instala o actualiza el controlador de tu tarjeta gráfica y vuelve a iniciar SuperPaperFlip.</string>
     <string name="pc_slow_graphics">SuperPaperFlip no puede usar tu tarjeta gráfica. Solo se encontraron gráficos por software, que son lentos (%1$s).\n\nInstala o actualiza el controlador de tu tarjeta gráfica. Si está actualizado, comprueba que tu cuenta de usuario puede usar la tarjeta gráfica y vuelve a iniciar SuperPaperFlip.</string>
     <string name="compile_info">Estamos preparando el juego para tu ordenador. Puede tardar varios minutos y algunas versiones nuevas de SuperPaperFlip lo necesitan de nuevo.\n\nMientras tanto, puedes usar otros programas. Si se interrumpe, seguirá donde se quedó.</string>

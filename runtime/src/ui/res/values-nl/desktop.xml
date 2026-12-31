@@ -3,6 +3,7 @@
     <string name="pc_cannot_write">De spelbestanden konden niet naar %1$s worden geschreven. Controleer de vrije opslag.</string>
     <string name="pc_running">SuperPaperFlip is al gestart.</string>
     <string name="pc_incomplete">Het uitgepakte spel is niet volledig: %1$s ontbreekt of is te kort. Pak je schijf opnieuw uit.</string>
+    <string name="pc_no_file_window">SuperPaperFlip kon het systeemvenster voor het kiezen van een bestand niet openen. Installeer “zenity” of “xdg-desktop-portal” met het pakketbeheer van je systeem en probeer het opnieuw.\n\nOf start SuperPaperFlip in een terminal met je schijfkopie:\n%1$s</string>
     <string name="pc_no_vulkan">Er is geen grafisch stuurprogramma met Vulkan gevonden. Installeer of vernieuw het stuurprogramma van je grafische kaart en start SuperPaperFlip dan opnieuw.</string>
     <string name="pc_slow_graphics">SuperPaperFlip kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start SuperPaperFlip opnieuw.</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van SuperPaperFlip opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>

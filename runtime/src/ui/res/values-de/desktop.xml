@@ -3,6 +3,7 @@
     <string name="pc_cannot_write">Die Spieldateien konnten nicht nach %1$s geschrieben werden. Prüfe den freien Speicher.</string>
     <string name="pc_running">SuperPaperFlip läuft bereits.</string>
     <string name="pc_incomplete">Das entpackte Spiel ist nicht vollständig: %1$s fehlt oder ist zu kurz. Bitte entpacke deine Disc noch einmal.</string>
+    <string name="pc_no_file_window">SuperPaperFlip konnte das Systemfenster zum Auswählen einer Datei nicht öffnen. Installiere „zenity“ oder „xdg-desktop-portal“ mit der Paketverwaltung deines Systems und versuche es dann noch einmal.\n\nOder starte SuperPaperFlip in einem Terminal mit deinem Disc-Abbild:\n%1$s</string>
     <string name="pc_no_vulkan">Es wurde kein Grafiktreiber mit Vulkan gefunden. Installiere oder aktualisiere den Treiber deiner Grafikkarte und starte SuperPaperFlip dann erneut.</string>
     <string name="pc_slow_graphics">SuperPaperFlip kann deine Grafikkarte nicht benutzen. Es wurde nur langsame Software-Grafik gefunden (%1$s).\n\nInstalliere oder aktualisiere den Treiber deiner Grafikkarte. Ist er aktuell, prüfe, ob dein Benutzerkonto die Grafikkarte benutzen darf, und starte SuperPaperFlip dann erneut.</string>
     <string name="compile_info">Hier wird das Spiel für deinen Computer vorbereitet. Das kann einige Minuten dauern und ist nach manchen neuen Versionen von SuperPaperFlip noch einmal nötig.\n\nDu kannst solange andere Programme benutzen. Bei einer Unterbrechung geht es später an derselben Stelle weiter.</string>

@@ -1,4 +1,6 @@
 #include <atomic>
+#include <cstdlib>
+#include <filesystem>
 #include <memory>
 
 #include "../runtime.h"
@@ -10,23 +12,34 @@
 namespace desktop {
 namespace {
 
-// The system's window for choosing a file; "": none was chosen.
-std::string choose(Stage& stage, const ui::SetupPage& page) {
+// The system's window for choosing a file; "": none was chosen. false: there is no such window.
+bool choose(Stage& stage, const ui::SetupPage& page, std::string& file) {
     struct Choice {
         std::atomic<bool> done{false};
+        bool window = true;
         std::string file;
     };
     // shared: the system may answer after this has ended
     const auto choice = std::make_shared<Choice>();
     SDL_ShowOpenFileDialog([](void* data, const char* const* files, int) {
         const std::unique_ptr<std::shared_ptr<Choice>> to(static_cast<std::shared_ptr<Choice>*>(data));
-        if (!files) LOG("[setup] no window for choosing a file: %s", SDL_GetError());
+        if (!files) (*to)->window = false, LOG("[setup] no window for choosing a file: %s", SDL_GetError());
         else if (*files) (*to)->file = *files;
         (*to)->done = true;
     }, new std::shared_ptr<Choice>(choice), nullptr, nullptr, 0, nullptr, false);
     while (!choice->done && stage.wait(page)) {}
-    return choice->done ? choice->file : "";
+    file = choice->done ? choice->file : "";
+    return !choice->done || choice->window;
 }
+
+#ifdef __linux__
+std::string no_window() {
+    const char* image = getenv("APPIMAGE");
+    std::error_code e;
+    const std::string program = image ? image : std::filesystem::read_symlink("/proc/self/exe", e).string();
+    return ui::text("pc_no_file_window", {"\"" + program + "\" game.rvz"});
+}
+#endif
 
 }  // namespace
 
@@ -54,8 +67,11 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
             if (pressed == 1 || pressed == Stage::kClosed) return nullptr;
             if (pressed == 0 && stage.ask(about()) == Stage::kClosed) return nullptr;
             if (pressed != 2) continue;
-            path = choose(stage, page);
+            [[maybe_unused]] const bool window = choose(stage, page, path);
             if (!path.empty()) break;
+#ifdef __linux__
+            if (!window) page.words = no_window(), page.problem = true, LOG("[setup] %s", page.words.c_str());
+#endif
         }
     }
 }
