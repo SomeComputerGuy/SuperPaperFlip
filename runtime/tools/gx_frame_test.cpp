@@ -621,6 +621,7 @@ void test_written_memory() {
     GraphicsThread::Host host;
     host.draw = [&](const Frame& x, const FrameBuilder& b) {
         CHECK(x.objects.size() == 2 && x.draws.size() == 2);
+        CHECK(x.copies.size() == 2 && x.copies[0].scene && x.copies[0].draws == 2 && !x.copies[1].scene);
         seen.push_back(x.vertices[0]);
         seen.push_back(b.vertex_cache().words()[x.objects[1].vertices]);
     };
@@ -635,6 +636,7 @@ void test_written_memory() {
     Stream draws, end;
     draws.insert(draws.end(), indices.begin(), indices.end());
     draws.call(0x80000200, uint32_t(indices.size()));
+    draws.push_back(kSceneDrawn);
     end.bp(bp::kCopy, 0x4000).bp(bp::kDrawDone, 2);
     for (uint32_t i = 0; i < 300; ++i) {
         std::fill_n(mem.begin() + 0x100, 9, uint8_t(i));

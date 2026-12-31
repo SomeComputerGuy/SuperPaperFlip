@@ -74,6 +74,7 @@ public:
 private:
     void draw(const Registers& r, const Draw& d) override;
     void action(const Registers& r, uint8_t reg, uint32_t value, uint64_t position) override;
+    void scene_drawn() override { builder_.scene_drawn(); }
     void before() override;
     void after() override;
     void draw_waiting();
