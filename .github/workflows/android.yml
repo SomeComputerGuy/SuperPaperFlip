@@ -74,6 +74,7 @@ jobs:
         run: |
           ls -la android/app/build/outputs/apk/release/
           python3 tools/release/guard.py --abi ${{ matrix.abi }} android/app/build/outputs/apk/release/*.apk
+          sh tools/release/code_mark.sh build/android-cxx ${{ matrix.file }}
 
       - name: Keep the APK for a few days (no game code, not a release)
         uses: actions/upload-artifact@v7

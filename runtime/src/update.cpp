@@ -10,7 +10,7 @@ namespace update {
 
 const char* const kLatestPage = "https://github.com/SomeComputerGuy/SuperPaperFlip/releases/latest";
 const char* const kLatest = "https://api.github.com/repos/SomeComputerGuy/SuperPaperFlip/releases/latest";
-const char* const kAll = "https://api.github.com/repos/SomeComputerGuy/SuperPaperFlip/releases?per_page=20";
+const char* const kAll = "https://api.github.com/repos/SomeComputerGuy/SuperPaperFlip/releases?per_page=5";
 
 namespace {
 

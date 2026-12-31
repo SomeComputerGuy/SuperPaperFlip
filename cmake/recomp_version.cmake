@@ -1,6 +1,6 @@
 include(${CMAKE_CURRENT_LIST_DIR}/recomp_inputs.cmake)
 file(WRITE ${OUT}.tmp "")
-foreach(name VERSION CODEGEN)
+foreach(name VERSION CODEGEN MARK)
   set(all "${EXTRA}")
   foreach(f ${RECOMP_${name}_FILES})
     file(SHA256 ${SRC}/${f} h)

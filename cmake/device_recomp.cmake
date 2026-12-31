@@ -49,7 +49,7 @@ set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_data.S PROPERTIES OBJECT_
 target_sources(superpaperflip PRIVATE runtime/src/recomp/loader.cpp)
 # the code cache's version: the recompiler's sources, the instruction semantics (ops.c, the
 # Cpu layout in ppc.h) and LLVM
-set(RECOMP_VERSION_DEPENDS ${RECOMP_VERSION_FILES})
+set(RECOMP_VERSION_DEPENDS ${RECOMP_MARK_FILES})
 list(TRANSFORM RECOMP_VERSION_DEPENDS PREPEND ${CMAKE_SOURCE_DIR}/)
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/recomp_version.h
   COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/recomp_version.h -DSRC=${CMAKE_SOURCE_DIR} "-DEXTRA=${RECOMP_VERSION_EXTRA}"

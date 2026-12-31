@@ -186,7 +186,7 @@ std::string code_base_key(const Source& source) {
            std::to_string(optLevel) + "\n" + code_switches() + "\n";
 }
 
-std::string code_mark() { return SUPERPAPERFLIP_RECOMP_VERSION; }
+std::string code_mark() { return SUPERPAPERFLIP_RECOMP_MARK; }
 
 std::string code_part_key() { return std::string("codegen ") + SUPERPAPERFLIP_RECOMP_CODEGEN + "\n" + code_switches() + "\n"; }
 

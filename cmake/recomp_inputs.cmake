@@ -4,6 +4,11 @@ set(RECOMP_VERSION_FILES runtime/src/guest_map.h runtime/src/recomp/codegen.cpp
     runtime/src/recomp/program.cpp runtime/src/recomp/program.h runtime/src/recomp/wii_program.cpp runtime/src/recomp/wii_program.h
     runtime/include/ppc.h runtime/include/ppc_nan.h runtime/include/recomp_table.h
     runtime/src/recomp/target.h)
+# what else makes the code be prepared again: a release's code mark covers it too
+set(RECOMP_MARK_FILES ${RECOMP_VERSION_FILES} runtime/src/recomp/known_functions.inc runtime/src/recomp/compile.cpp
+    runtime/src/recomp/loader.cpp runtime/src/recomp/missed.cpp runtime/src/system/natives.cpp runtime/src/system/mods.cpp
+    runtime/src/system/maps/eu0.map runtime/src/system/maps/jp0.map runtime/src/system/maps/jp1.map runtime/src/system/maps/kr0.map
+    runtime/src/system/maps/us0.map runtime/src/system/maps/us1.map runtime/src/system/maps/us2.map)
 set(RECOMP_CODEGEN_FILES runtime/src/recomp/codegen.cpp runtime/src/recomp/codegen.h runtime/src/recomp/locals.cpp
     runtime/src/recomp/locals.h runtime/src/recomp/target.h runtime/include/ppc.h runtime/include/ppc_nan.h)
 if(SUPERPAPERFLIP_RECOMP_TARGET STREQUAL "x86_64")

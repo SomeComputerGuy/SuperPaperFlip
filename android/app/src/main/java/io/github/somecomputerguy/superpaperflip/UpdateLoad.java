@@ -35,7 +35,7 @@ final class UpdateLoad {
     private static final int LATEST_PAGE = 0, LATEST = 1, ALL = 2;
     private static volatile HttpsURLConnection loading;
 
-    private static HttpsURLConnection open(String url) throws IOException {
+    private static HttpsURLConnection open(String url, boolean file) throws IOException {
         if (!Native.updateAllowed(url)) throw new NotGenuine("address " + url);
         HttpsURLConnection c = (HttpsURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(false);
@@ -43,15 +43,15 @@ final class UpdateLoad {
         c.setReadTimeout(TIMEOUT_MS);
         c.setUseCaches(false);
         c.setRequestProperty("User-Agent", "SuperPaperFlip");
-        c.setRequestProperty("Accept-Encoding", "identity");
+        if (file) c.setRequestProperty("Accept-Encoding", "identity");  // a list of releases may come compressed
         return c;
     }
 
     private static boolean redirect(int status) { return status == 301 || status == 302 || status == 303 || status == 307 || status == 308; }
 
-    private static HttpsURLConnection follow(String url) throws IOException {
+    private static HttpsURLConnection follow(String url, boolean file) throws IOException {
         for (int i = 0; i <= REDIRECTS; i++) {
-            HttpsURLConnection c = open(url);
+            HttpsURLConnection c = open(url, file);
             if (!redirect(c.getResponseCode())) return c;
             String to = c.getHeaderField("Location");
             c.disconnect();
@@ -62,7 +62,7 @@ final class UpdateLoad {
     }
 
     private static String newest() throws IOException {
-        HttpsURLConnection c = open(Native.updateAddresses()[LATEST_PAGE]);
+        HttpsURLConnection c = open(Native.updateAddresses()[LATEST_PAGE], false);
         try {
             String to = redirect(c.getResponseCode()) ? c.getHeaderField("Location") : null;
             if (to != null && Native.updateNoneYet(to)) return "";
@@ -78,7 +78,7 @@ final class UpdateLoad {
         if (!pre && !Native.updateNewer(newest(), own)) return new String[] {"0", "", "", "0", "", "0", ""};
         long now = System.currentTimeMillis() / 1000;
         if (now < notBefore && notBefore <= now + 3600) throw new Limited(notBefore);
-        HttpsURLConnection c = follow(Native.updateAddresses()[pre ? ALL : LATEST]);
+        HttpsURLConnection c = follow(Native.updateAddresses()[pre ? ALL : LATEST], false);
         try {
             int status = c.getResponseCode();
             if (status == 403 || status == 429)
@@ -110,7 +110,7 @@ final class UpdateLoad {
 
     static boolean file(String url, File to, long size, String sha256, Progress progress) throws IOException {
         MessageDigest d = sha();
-        HttpsURLConnection c = loading = follow(url);
+        HttpsURLConnection c = loading = follow(url, true);
         try {
             if (c.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("status " + c.getResponseCode());
             long told = c.getContentLengthLong(), done = 0;
