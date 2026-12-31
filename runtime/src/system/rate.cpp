@@ -373,7 +373,7 @@ template <int kF> void halve(Cpu* c) {  // what is added in each step
     if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * 0.5);
 }
 template <int kF> void share(Cpu* c) {  // of a distance that is covered in each step
-    if (fast()) c->f[kF].ps0 = (float)(1 - std::sqrt(1 - c->f[kF].ps0));
+    if (fast()) c->f[kF].ps0 = (float)(1 - std::sqrt(std::max(0.0, 1 - c->f[kF].ps0)));
 }
 template <int kF> void root(Cpu* c) {  // what a value is multiplied by in each step
     if (fast()) c->f[kF].ps0 = (float)std::sqrt(c->f[kF].ps0);
@@ -393,11 +393,16 @@ template <int kSum, int kF> void half_added(Cpu* c) {  // kSum + kF comes next
 template <int kSum, int kF> void half_subtracted(Cpu* c) {  // kSum - kF comes next
     if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 + c->f[kF].ps0 * 0.5;
 }
+// An animation of the map counts its time in whole milliseconds and drops the rest each time: only once a sixtieth.
+void whole_milliseconds(Cpu* c) {
+    const double ms = c->f[2].ps0 * (1000.0 / 60);
+    if (half()) c->f[1].ps0 = (float)(c->f[1].ps0 + (ms - std::floor(ms)) * (60.0 / 1000));
+}
 void line_step(Cpu* c) {  // in place of the game's 0.5
     if (fast()) c->f[29].ps0 = 0.25, c->pc = 0;
 }
 template <int kF, int kShare> void share_of(Cpu* c) {  // the distance itself, as its share is kept for others
-    if (const double part = c->f[kShare].ps0; fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * (1 - std::sqrt(1 - part)) / part);
+    if (const double part = c->f[kShare].ps0; fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * (1 - std::sqrt(std::max(0.0, 1 - part))) / part);
 }
 template <int kTo, int kFrom> void held(Cpu* c) {  // a count that isn't changed in the second half
     if (half()) c->r[kTo] = c->r[kFrom], c->pc = 0;
