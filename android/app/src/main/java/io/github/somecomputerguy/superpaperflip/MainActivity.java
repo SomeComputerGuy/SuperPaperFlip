@@ -40,6 +40,7 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -90,6 +91,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Motion motion;
     private TouchView touch;
     private SecondScreen second;
+    private TvOutput onTv;
+    private DarkCover dark;
+    private View inHand;  // in the place of the picture while that is on the TV
+    private Surface ownSurface;
     private boolean resumed;
     boolean tv;
     private int dpi;
@@ -113,6 +118,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pads.show();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         second = new SecondScreen(this);
+        onTv = new TvOutput(this);
         if (playing) play();
         else {
             checkAndStart();
@@ -1002,9 +1008,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static void dialogShown(Dialog d) {
         openDialogs.remove(d);
         openDialogs.add(d);
+        if (instance != null) instance.tvChanged();
     }
 
-    static void dialogGone(Dialog d) { openDialogs.remove(d); }
+    static void dialogGone(Dialog d) {
+        openDialogs.remove(d);
+        if (instance != null) instance.tvChanged();
+    }
 
     /** The game's lettering is there now. */
     static void letterDialogs() {
@@ -1233,7 +1243,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     int rumbleStrength() { return MenuRules.pick(prefs.getInt("rumble_strength", Rumble.NORMAL), 3, Rumble.NORMAL); }
 
-    private FrameLayout overGame() { return touch != null && touch.getParent() instanceof FrameLayout ? (FrameLayout) touch.getParent() : null; }
+    private FrameLayout overGame() { return allOnTv() ? onTv.frame() : touch != null && touch.getParent() instanceof FrameLayout ? (FrameLayout) touch.getParent() : null; }
 
     private void showNews() {
         if (!playing || isDestroyed()) return;
@@ -1363,7 +1373,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         faceDown.sleep();
     };
 
-    private void brightness(float value) {
+    void brightness(float value) {
         final WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (lp.screenBrightness == value) return;
         lp.screenBrightness = value;
@@ -1796,6 +1806,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putInt("res_lines", lines).apply();
         SafeStart.option("lines", lines);
         sizeSurface();
+        onTv.sizeSurface();
     }
 
     private SurfaceHolder surface;
@@ -1804,28 +1815,83 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void sizeSurface() {
         if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return;
         final Display.Mode mode = getDisplay().getMode();
-        final int lines = Math.min(mode.getPhysicalHeight(), Math.max(TV_LINES, prefs.getInt("res_lines", 0)));
+        final int lines = surfaceLines(mode.getPhysicalHeight());
         surface.setFixedSize(mode.getPhysicalWidth() * lines / mode.getPhysicalHeight(), lines);
     }
 
-    /** what "Automatic" is where it is less than the screen has, else 0: the Shield holds 60 pictures a second everywhere only up to TV_LINES */
-    int automaticLines() { return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) && pictureLines() > TV_LINES ? TV_LINES : 0; }
+    int surfaceLines(int displayLines) { return Math.min(displayLines, Math.max(TV_LINES, prefs.getInt("res_lines", 0))); }
 
-    /** the height of the 16:9 picture on this screen, in points */
+    /** what "Automatic" is where it is less than the screen has, else 0: the Shield holds 60 pictures a second everywhere only up to TV_LINES */
+    int automaticLines() { return (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pictureOnTv()) && pictureLines() > TV_LINES ? TV_LINES : 0; }
+
+    /** the height of the 16:9 picture on the screen that it is on, in points */
     int pictureLines() {
-        Display.Mode m = getDisplay().getMode();
+        Display.Mode m = (pictureOnTv() ? onTv.display() : getDisplay()).getMode();
         int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
         return Math.min(h, w * 9 / 16);
     }
 
     /** whether the screen has another shape than the game's picture */
     boolean aspectMatters() {
-        Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
-        return Math.abs(r.width() * 9 - r.height() * 16) > r.height() * 16 / 100;
+        int w, h;
+        if (pictureOnTv()) {
+            final Display.Mode m = onTv.display().getMode();
+            w = m.getPhysicalWidth();
+            h = m.getPhysicalHeight();
+        } else {
+            final Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
+            w = r.width();
+            h = r.height();
+        }
+        return Math.abs(w * 9 - h * 16) > h * 16 / 100;
     }
 
     // without its row in the options the choice changes nothing: it may have been made on the other side of a foldable
     void applyAspect() { SafeStart.option("tv_aspect", aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
+
+    // ---- a TV that is connected to a phone or a handheld
+
+    int tvRole() { return MenuRules.pick(prefs.getInt("tv_role", Displays.IN_HAND), Displays.PUT_DOWN + 1, Displays.IN_HAND); }
+
+    void setTvRole(int role) {
+        prefs.edit().putInt("tv_role", role).apply();
+        tvChanged();
+    }
+
+    boolean tvConnected() { return onTv != null && onTv.display() != null; }
+
+    /** as it is chosen: while a menu of a device that was put down is open, Android shows that on the TV */
+    private boolean pictureOnTv() { return tvConnected() && tvRole() != Displays.TV_COPY; }
+
+    private boolean allOnTv() { return onTv != null && onTv.surface() != null && tvRole() == Displays.PUT_DOWN; }
+
+    void tvChanged() {
+        if (isDestroyed() || onTv == null) return;
+        final boolean here = playing && resumed && pictureOnTv() && !(tvRole() == Displays.PUT_DOWN && !openDialogs.isEmpty());
+        onTv.show(here ? onTv.display() : null);
+        lookAtTv();
+        watchFaceDown();
+    }
+
+    /** the picture came to the TV or left it */
+    void tvShown() {
+        if (!playing || touch == null) return;
+        Native.setSurface(onTv.surface() != null ? onTv.surface() : ownSurface);
+        lookAtTv();
+    }
+
+    private void lookAtTv() {
+        if (!playing || touch == null) return;
+        final boolean there = onTv.surface() != null;
+        applyAspect();
+        inHand.setVisibility(there ? View.VISIBLE : View.GONE);
+        dark.cover(allOnTv());
+        final FrameLayout over = overGame();
+        if (perf != null && perf.getParent() != over && over != null) {
+            if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
+            over.addView(perf);
+        }
+    }
 
     // ---- the game
 
@@ -1841,8 +1907,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surface = picture.getHolder();
         sizeSurface();
         touch = new TouchView(this, this::handsChanged);
+        final ImageView still = new ImageView(this);
+        if (Displays.other(this, getDisplay().getDisplayId(), false) == null) still.setImageResource(R.drawable.second_screen_wide);
+        still.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        still.setBackgroundColor(0xFF000000);
+        still.setVisibility(View.GONE);
+        inHand = still;
+        dark = new DarkCover(this);
         all.addView(picture);
+        all.addView(inHand);
         all.addView(touch);
+        all.addView(dark);
         perf = null;
         applyPerf();
         if (Native.gameShown()) {
@@ -1857,6 +1932,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
         markFront();
         pauseGame();
+        tvChanged();
         begun = true;
         if (first && leaveState()) goOnWhereLeft();
         Native.start();
@@ -1955,10 +2031,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void surfaceCreated(SurfaceHolder h) {}
 
     @Override
-    public void surfaceChanged(SurfaceHolder h, int format, int width, int height) { Native.setSurface(h.getSurface()); }
+    public void surfaceChanged(SurfaceHolder h, int format, int width, int height) {
+        ownSurface = h.getSurface();
+        if (onTv.surface() == null) Native.setSurface(ownSurface);
+    }
 
     @Override
-    public void surfaceDestroyed(SurfaceHolder h) { Native.setSurface(null); }
+    public void surfaceDestroyed(SurfaceHolder h) {
+        ownSurface = null;
+        if (onTv.surface() == null) Native.setSurface(null);
+    }
 
     @Override
     protected void onStart() {
@@ -1983,7 +2065,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         handler.postDelayed(awayCheck, AWAY_RESUME_MS);
         if (playing) {
-            watchFaceDown();
+            tvChanged();
             motion.start();
             pauseGame();
             MenuMusic.play(this, menusOpen > 0);
@@ -2005,7 +2087,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         if (!isChangingConfigurations()) SetupMusic.stop(this, false);
         if (playing) {
-            watchFaceDown();
+            tvChanged();
             if (!leaveSaved) saveOnLeave();
             motion.stop();
             pads.release();
@@ -2021,6 +2103,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onDestroy() {
         for (Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
+        onTv.release();
         if (instance == this) {
             MenuSounds.release();
             instance = null;
@@ -2108,7 +2191,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void onInputDeviceRemoved(int id) {
         final boolean used = pads.gone(id);
         if (playing && resumed) motion.start();
-        if (used && !touching()) padGone();
+        if (used && (allOnTv() || !touching())) padGone();
     }
 
     @Override

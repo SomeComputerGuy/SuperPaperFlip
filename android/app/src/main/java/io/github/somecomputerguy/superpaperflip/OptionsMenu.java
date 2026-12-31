@@ -788,6 +788,8 @@ final class OptionsMenu extends Dialog {
                 a.prefs.edit().putInt("tv_aspect", MenuRules.ASPECTS[i]).apply();
                 a.applyAspect();
             });
+        if (a.tvConnected())
+            choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), Displays.IN_HAND, i -> a.setTvRole(i));
         if (!MainActivity.isTv(a))
             choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes), a.orientation(a.prefs.getInt("screen_orientation", -1)), a.orientation(-1), i -> {
                 a.prefs.edit().putInt("screen_orientation", i).apply();

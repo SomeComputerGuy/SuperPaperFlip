@@ -104,6 +104,15 @@
     <string name="opt_page_advanced_hint_driver">GPU driver, VSync, multithreaded rendering, log, shader cache</string>
     <string name="opt_record_thread">Multithreaded rendering</string>
     <string name="opt_record_thread_hint">Shares the drawing work with a second CPU core. Faster on most devices, slower on a few. Applies after a restart.</string>
+    <string name="opt_tv_role">This device with a TV</string>
+    <string name="opt_tv_role_hint">In your hand: the game on the TV, the controls here. Same picture: on both. Put down: everything on the TV, dark here.</string>
+    <string-array name="tv_roles">
+        <item>In your hand</item>
+        <item>Same picture</item>
+        <item>Put down</item>
+    </string-array>
+    <string name="dark_text">The game is on the TV.</string>
+    <string name="dark_use">Use this screen for the controls</string>
     <string name="opt_orientation">Screen orientation</string>
     <string name="opt_orientation_hint">Automatic turns the picture over when you turn the device over.</string>
     <string-array name="orientation_modes">

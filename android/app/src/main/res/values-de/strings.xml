@@ -101,6 +101,15 @@
     <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Multithread-Rendering, Protokoll, Shader-Cache</string>
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer. Gilt nach einem Neustart.</string>
+    <string name="opt_tv_role">Dieses Gerät am Fernseher</string>
+    <string name="opt_tv_role_hint">In der Hand: das Spiel auf dem Fernseher, die Steuerung hier. Gleiches Bild: auf beiden. Weggelegt: alles auf dem Fernseher, hier dunkel.</string>
+    <string-array name="tv_roles">
+        <item>In der Hand</item>
+        <item>Gleiches Bild</item>
+        <item>Weggelegt</item>
+    </string-array>
+    <string name="dark_text">Das Spiel läuft auf dem Fernseher.</string>
+    <string name="dark_use">Diesen Bildschirm zum Steuern nutzen</string>
     <string name="opt_orientation">Bildschirmausrichtung</string>
     <string name="opt_orientation_hint">Automatisch dreht das Bild um, wenn du das Gerät umdrehst.</string>
     <string-array name="orientation_modes">

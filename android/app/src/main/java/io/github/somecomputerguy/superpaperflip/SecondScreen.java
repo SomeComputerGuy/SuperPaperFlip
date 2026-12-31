@@ -6,7 +6,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,7 +20,6 @@ import android.widget.ImageView;
 
 /** The other screen of a handheld with two: the app's own picture, and once a game is open its cast, its logo and its Pure Hearts (PageScene). */
 final class SecondScreen implements DisplayManager.DisplayListener {
-    private static final int EXTERNAL = 2, WIFI = 3;  // Display.getType()
     private static final float WIDE = 1.45f;
     private static final int TRIES = 4, WAIT_MS = 500;
 
@@ -81,23 +79,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     /** Not a TV: that shows what the first screen does. */
-    private Display second() {
-        Display pick = null;
-        for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
-            if (d.getDisplayId() != activity.getDisplay().getDisplayId() && d.isValid() && !tv(d) && (pick == null || d.getDisplayId() < pick.getDisplayId())) pick = d;
-        return pick;
-    }
-
-    private static boolean tv(Display d) {
-        // the lower screen of some handhelds says that it is an external one; its maker is Qualcomm
-        if (Build.VERSION.SDK_INT >= 31 && d.getDeviceProductInfo() != null && "QCM".equals(d.getDeviceProductInfo().getManufacturerPnpId())) return false;
-        try {
-            int type = (Integer) Display.class.getMethod("getType").invoke(d);
-            return type == EXTERNAL || type == WIFI;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return false;
-        }
-    }
+    private Display second() { return Displays.other(activity, activity.getDisplay().getDisplayId(), false); }
 
     @Override
     public void onDisplayAdded(int id) { onDisplayChanged(id); }
