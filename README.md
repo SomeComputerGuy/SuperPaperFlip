@@ -318,7 +318,7 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
-- **Resolution:** on Android under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen.
+- **Resolution:** on Android under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen, on a TV up to 1440p.
 - **Too slow?** Choose a lower resolution there.
 
 **Already set up for you**
