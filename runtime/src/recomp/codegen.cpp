@@ -31,6 +31,8 @@ namespace recomp {
 
 namespace {
 struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
+    bool fma;
+    explicit SingleBitsPass(bool fma) : fma(fma) {}
     static bool fits_float(const llvm::ConstantFP* c) {
         llvm::APFloat f = c->getValueAPF();
         bool lost = false;
@@ -161,7 +163,11 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         bool changed = false;
         for (BasicBlock& b : f)
             for (Instruction& i : make_early_inc_range(b)) {
-                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction() && q->getCalledFunction()->getName().starts_with("ppc_is_")) {
+                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction() && q->getCalledFunction()->getName() == "ppc_has_fma") {
+                    q->replaceAllUsesWith(ConstantInt::get(q->getType(), fma));
+                    q->eraseFromParent();
+                    changed = true;
+                } else if (q && q->getCalledFunction() && q->getCalledFunction()->getName().starts_with("ppc_is_")) {
                     const StringRef asks = q->getCalledFunction()->getName();
                     SmallPtrSet<Value*, 16> seen;
                     Value* v = q->getArgOperand(0);
@@ -274,7 +280,8 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
         progress.share = kEmitShare + kOptimizeShare * std::min(1.0, passed / (kPassesPerFunction * sizes));
     });
     llvm::PassBuilder pb(tm.get(), llvm::PipelineTuningOptions(), std::nullopt, &callbacks);
-    pb.registerPeepholeEPCallback([](llvm::FunctionPassManager& fpm, llvm::OptimizationLevel) { fpm.addPass(SingleBitsPass()); });
+    const bool fma = triple.isAArch64() || llvm::is_contained(llvm::split(tm->getTargetFeatureString(), ','), "+fma");
+    pb.registerPeepholeEPCallback([fma](llvm::FunctionPassManager& fpm, llvm::OptimizationLevel) { fpm.addPass(SingleBitsPass(fma)); });
     pb.registerModuleAnalyses(mam);
     pb.registerCGSCCAnalyses(cgam);
     pb.registerFunctionAnalyses(fam);

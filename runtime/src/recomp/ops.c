@@ -123,6 +123,14 @@ OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >>
 #else
 #define KNOWN(name, type) int name(type d) __attribute__((const, nothrow));
 #endif
+/* whether this processor multiplies and adds in one step */
+#if defined(__aarch64__)
+#define ppc_has_fma() 1
+#elif defined(PPC_INTERPRETER)
+#define ppc_has_fma() 0
+#else
+int ppc_has_fma(void) __attribute__((const, nothrow));
+#endif
 KNOWN(ppc_is_single, double)
 KNOWN(ppc_is_float, double)
 static inline uint32_t stfs_bits(double d) { return ppc_is_float(d) ? f32_as_u32((float)d) : ppc_stfs_bits(d); }
@@ -478,9 +486,7 @@ INLINE float raw_divs(RAW_ARGS) { (void)c; (void)tie; return BOTH(a, b) ? (float
 INLINE float raw_muls(RAW_ARGS) { (void)b; (void)tie; return BOTH(a, c) ? (float)a * (float)c : (float)(a * round25(c)); }
 INLINE float raw_rsp(RAW_ARGS) { (void)b; (void)c; (void)tie; return (float)a; }
 INLINE float raw_madds(RAW_ARGS) {
-#if defined(__aarch64__)
-    if (BOTH(a, c) && ppc_is_single(b)) return fmaf((float)a, (float)c, (float)b);
-#endif
+    if (ppc_has_fma() && BOTH(a, c) && ppc_is_single(b)) return fmaf((float)a, (float)c, (float)b);
     double r = BOTH(a, c) ? a * c + b : fma(a, round25(c), b);
     *tie |= ppc_single_tie(r);
     return (float)r;
@@ -564,8 +570,8 @@ INLINE V2f vec_subs(VEC_ARGS, int* tie) { (void)c; (void)tie; return SINGLE2(a, 
 INLINE V2f vec_divs(VEC_ARGS, int* tie) { (void)c; (void)tie; return SINGLE2(a, b) ? NARROW(a) / NARROW(b) : NARROW(a / b); }
 INLINE V2f vec_muls(VEC_ARGS, int* tie) { (void)b; (void)tie; return SINGLE2(a, c) ? NARROW(a) * NARROW(c) : NARROW(a * round25v(c)); }
 INLINE V2f vec_madds(VEC_ARGS, int* tie) {
+    if (ppc_has_fma() && SINGLE2(a, c) && ppc_is_single2(b)) return __builtin_elementwise_fma(NARROW(a), NARROW(c), NARROW(b));
 #if defined(__aarch64__)
-    if (SINGLE2(a, c) && ppc_is_single2(b)) return __builtin_elementwise_fma(NARROW(a), NARROW(c), NARROW(b));
     V2d r = __builtin_elementwise_fma(a, round25v(c), b);
 #else
     V2d r = SINGLE2(a, c) ? a * c + b : __builtin_elementwise_fma(a, round25v(c), b);
