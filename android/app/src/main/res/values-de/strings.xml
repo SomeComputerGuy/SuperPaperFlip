@@ -96,6 +96,11 @@
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_advanced_hint">VSync, Protokoll, Shader-Cache</string>
     <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Protokoll, Shader-Cache</string>
+    <string name="opt_level_page">Levelseite auf dem zweiten Bildschirm</string>
+    <string name="opt_level_page_hint">Zeigt dort beim Spielen KP, Punkte und Münzen. Noch nicht fertig: Karten und Berührung kommen später.</string>
+    <string name="page_hp">KP</string>
+    <string name="page_score">Punkte</string>
+    <string name="page_coins">Münzen</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung.</string>
     <string name="opt_detailed_log">Ausführliches Protokoll</string>

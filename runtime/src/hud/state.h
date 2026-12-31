@@ -59,6 +59,9 @@ struct State {
 
     bool flag(uint32_t n) const { return n < 32 * 42 && flags[n / 32] >> n % 32 & 1; }
     bool in_room() const { return sequence == kGame && stage >= 1 && room[0]; }
+    // 1 to 8 and 1 to 4, for 1-1 to 8-4; 0: the room belongs to none
+    int chapter() const;
+    int part() const { return chapter() ? room[2] - '0' : 0; }
     // The Pit of 100 Trials: 1 to 100; `flopside`: the one below. 0: not there
     int pit_floor(bool& flopside) const;
 };

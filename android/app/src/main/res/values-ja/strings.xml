@@ -96,6 +96,11 @@
     <string name="opt_page_advanced">詳細</string>
     <string name="opt_page_advanced_hint">VSync、ログ、シェーダーキャッシュ</string>
     <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、ログ、シェーダーキャッシュ</string>
+    <string name="opt_level_page">2画面目のステージ画面</string>
+    <string name="opt_level_page_hint">プレイ中にHP、スコア、コインを表示します。未完成です。マップとタッチ操作は今後追加します。</string>
+    <string name="page_hp">HP</string>
+    <string name="page_score">スコア</string>
+    <string name="page_coins">コイン</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末で起きる強いカクつきをおさえますが、反応が少しおくれます。</string>
     <string name="opt_detailed_log">詳細ログ</string>

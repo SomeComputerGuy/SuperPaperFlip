@@ -166,6 +166,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (prefs.contains(name)) Native.setOption(name, prefs.getInt(name, 0));
         Native.setOption("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
+        Native.setOption("level_page", prefs.getBoolean("level_page", false) ? 1 : 0);
         applySound();
     }
 
@@ -902,6 +903,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private int menusOpen, menusPausing;
 
     boolean inFront() { return resumed; }
+    boolean menuIsOpen() { return menusOpen > 0; }
+    boolean hasSecondScreen() { return second.there(); }
 
     /** The options open at once, whatever the game is doing, or close again. A save that it writes is finished behind them (live.cpp). */
     void onMenu() {

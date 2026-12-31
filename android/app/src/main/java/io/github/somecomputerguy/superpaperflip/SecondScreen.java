@@ -1,6 +1,5 @@
 package io.github.somecomputerguy.superpaperflip;
 
-import android.app.Activity;
 import android.app.Presentation;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -19,13 +18,14 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
-/** The other screen of a handheld with two: the app's own picture, and once a game is open its cast, its logo and its Pure Hearts (PageScene). */
+/** The other screen of a handheld with two: the app's own picture, and once a game is open its cast, its logo and its Pure Hearts (PageScene), or the page of a level. */
 final class SecondScreen implements DisplayManager.DisplayListener {
     private static final int EXTERNAL = 2, WIFI = 3;  // Display.getType()
     private static final float WIDE = 1.45f;
     private static final int TRIES = 4, WAIT_MS = 500;
+    private static final float LONGEST = 0.1f;  // seconds between two pictures
 
-    private final Activity activity;
+    private final MainActivity activity;
     private final DisplayManager displays;
     private Picture picture;
     private boolean wanted;
@@ -33,7 +33,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private final Runnable again = this::update;
     private int failed = -1, tries;  // the display that did not take the picture, and how often
 
-    SecondScreen(Activity activity) {
+    SecondScreen(MainActivity activity) {
         this.activity = activity;
         displays = activity.getSystemService(DisplayManager.class);
     }
@@ -55,7 +55,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
 
     private void update() {
         handler.removeCallbacks(again);
-        Display d = wanted ? second() : null;
+        Display d = second();
+        if (page(d, 0) == Native.PAGE_NONE) d = null;
         if (picture != null && (d == null || picture.getDisplay().getDisplayId() != d.getDisplayId())) {
             Picture old = picture;
             picture = null;
@@ -79,6 +80,13 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             if (tries < TRIES) handler.postDelayed(again, tries * WAIT_MS);
         }
     }
+
+    private final float[] look = new float[Native.SECOND_LOOK];
+    private final int[] values = new int[Native.SECOND_VALUES];
+
+    private int page(Display d, float seconds) { return Native.secondPage(d != null, tv(activity.getDisplay()), wanted, activity.menuIsOpen(), seconds, look, values); }
+
+    boolean there() { return second() != null; }
 
     /** Not a TV: that shows what the first screen does. */
     private Display second() {
@@ -111,7 +119,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         update();
     }
 
-    private static final class Picture extends Presentation {
+    private final class Picture extends Presentation {
         Picture(Context outer, Display d) { super(outer, d); }
 
         @Override
@@ -126,7 +134,12 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             still.setImageResource(size.width() > WIDE * size.height() ? R.drawable.second_screen_wide : R.drawable.second_screen);
             still.setScaleType(ImageView.ScaleType.CENTER_CROP);
             all.addView(still);
-            all.addView(new Alive(getContext(), still));
+            LevelPage level = new LevelPage(getContext());
+            View dark = new View(getContext());
+            dark.setBackgroundColor(Color.BLACK);
+            all.addView(new Alive(getContext(), getDisplay(), still, level, dark));
+            all.addView(level);
+            all.addView(dark);
             setContentView(all);
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
@@ -135,17 +148,34 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         }
     }
 
-    private static final class Alive extends PageMotion.Pacer {
-        private final View still;
+    private final class Alive extends PageMotion.Pacer {
+        private final Display display;
+        private final View still, dark;
+        private final LevelPage level;
         private boolean there;
+        private float last = PageMotion.seconds();
 
-        Alive(Context c, View still) {
+        Alive(Context c, Display display, View still, LevelPage level, View dark) {
             super(c);
+            this.display = display;
             this.still = still;
+            this.level = level;
+            this.dark = dark;
         }
 
         @Override
         void move() {
+            float now = PageMotion.seconds();
+            int page = page(display, Math.min(now - last, LONGEST));
+            last = now;
+            if (page == Native.PAGE_NONE) {
+                handler.post(again);
+                return;
+            }
+            dark.setAlpha(1 - (1 - look[Native.BLACK]) * (1 - look[Native.DIM] / 2));
+            level.setVisibility(page == Native.PAGE_LEVEL ? VISIBLE : INVISIBLE);
+            if (page == Native.PAGE_LEVEL) level.show(values);
+            if (page != Native.PAGE_TITLE) return;
             if (!there && Native.secondScene()) {
                 there = true;
                 setAlpha(0);

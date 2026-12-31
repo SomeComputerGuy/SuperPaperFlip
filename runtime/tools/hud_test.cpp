@@ -71,6 +71,10 @@ void counters() {
     check(s.place[0] == 12.5f && s.place[2] == -40 && s.character == 2 && s.pixl == 222 && s.deep, "where the player is, who it is, and 3D");
     check(!strcmp(s.room, "he1_01") && !strcmp(s.door, "doa1_l") && !strcmp(s.before, "mac_02") && s.story == 58 && s.card && s.flag(421) && !s.flag(420) && !s.flag(5000) && s.numbers[351] == 9, "room, story and flags");
 
+    std::string parts;
+    for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp3_01", "gn4_01", "wa1_27", "an1_02", "ls4_13", "mac_02", "mg1_01", "dan_01", "he9_01"}) m.room(room), s = read(m.at), parts += std::to_string(s.chapter()) + std::to_string(s.part()) + " ";
+    check(parts == "11 24 32 43 54 61 71 84 00 00 00 00 ", "chapters and their parts");
+    m.room("he1_01");
     bool flopside = true;
     check(s.pit_floor(flopside) == 0, "no floor outside the Pit");
     m.room("dan_02"), st8(m.global + 0x545, 34);

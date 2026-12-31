@@ -99,6 +99,11 @@
     <string name="opt_page_advanced">Advanced</string>
     <string name="opt_page_advanced_hint">VSync, log, shader cache</string>
     <string name="opt_page_advanced_hint_driver">GPU driver, VSync, log, shader cache</string>
+    <string name="opt_level_page">Level page on the second screen</string>
+    <string name="opt_level_page_hint">Shows HP, score and coins there while you play. Unfinished: maps and touch are still to come.</string>
+    <string name="page_hp">HP</string>
+    <string name="page_score">Score</string>
+    <string name="page_coins">Coins</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Fixes bad stutter on some devices, with slightly more input lag.</string>
     <string name="opt_detailed_log">Detailed log</string>

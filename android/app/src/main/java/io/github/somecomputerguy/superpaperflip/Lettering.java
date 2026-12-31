@@ -23,6 +23,8 @@ final class Lettering {
         return face != null;
     }
 
+    static Typeface face() { return face; }
+
     private static boolean covers(CharSequence s) {
         for (int i = 0; i < s.length(); i++)
             if (s.charAt(i) >= 0x100 && MORE.indexOf(s.charAt(i)) < 0) return false;

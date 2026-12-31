@@ -169,6 +169,14 @@ const char* name(Moment m) {
     return names[(int)m];
 }
 
+int State::chapter() const {
+    constexpr std::string_view kLetters = "hemitaspgnwaanls";
+    if (room[2] < '1' || room[2] > '4' || room[3] != '_') return 0;
+    for (size_t i = 0; i < kLetters.size(); i += 2)
+        if (std::string_view(room).starts_with(kLetters.substr(i, 2))) return (int)i / 2 + 1;
+    return 0;
+}
+
 int State::pit_floor(bool& flopside) const {
     if (strncmp(room, "dan_", 4)) return 0;
     const int n = numbers[1];

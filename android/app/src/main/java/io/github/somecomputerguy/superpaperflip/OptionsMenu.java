@@ -786,6 +786,7 @@ final class OptionsMenu extends Dialog {
                 a.prefs.edit().putInt("tv_aspect", i).apply();
                 a.applyAspect();
             });
+        if (a.hasSecondScreen()) toggle(R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
         group(R.string.opt_group_more);
         pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, this::advancedPage);
     }

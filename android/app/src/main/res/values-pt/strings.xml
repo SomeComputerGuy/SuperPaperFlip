@@ -96,6 +96,11 @@
     <string name="opt_page_advanced">Avançado</string>
     <string name="opt_page_advanced_hint">VSync, registo, cache de shaders</string>
     <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, registo, cache de shaders</string>
+    <string name="opt_level_page">Página do nível no segundo ecrã</string>
+    <string name="opt_level_page_hint">Mostra lá PV, pontos e moedas enquanto jogas. Por acabar: os mapas e o toque vêm mais tarde.</string>
+    <string name="page_hp">PV</string>
+    <string name="page_score">Pontos</string>
+    <string name="page_coins">Moedas</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada.</string>
     <string name="opt_detailed_log">Registo detalhado</string>

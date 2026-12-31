@@ -96,6 +96,11 @@
     <string name="opt_page_advanced">Дополнительно</string>
     <string name="opt_page_advanced_hint">VSync, журнал, кэш шейдеров</string>
     <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, журнал, кэш шейдеров</string>
+    <string name="opt_level_page">Страница уровня на втором экране</string>
+    <string name="opt_level_page_hint">Во время игры показывает там здоровье, очки и монеты. Ещё не готово: карты и касания появятся позже.</string>
+    <string name="page_hp">Здоровье</string>
+    <string name="page_score">Очки</string>
+    <string name="page_coins">Монеты</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода.</string>
     <string name="opt_detailed_log">Подробный журнал</string>

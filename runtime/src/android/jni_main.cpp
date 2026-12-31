@@ -21,6 +21,7 @@
 #include "../crash_info.h"
 #include "../deep_thread.h"
 #include "../game.h"
+#include "../hud/plan.h"
 #include "../input/layout.h"
 #include "../live.h"
 #include "../menu_sounds.h"
@@ -340,6 +341,25 @@ JNI_FN(jintArray, closeScene)(JNIEnv* env, jclass, jint at) {
     return numbers(env, gone);
 }
 
+// ---- what the second screen shows
+
+static hud::Device g_screens;  // the app's main thread
+JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look, jintArray values) {
+    static hud::Plan plan;
+    hud::Device& d = g_screens;
+    d.second = there, d.on_tv = on_tv, d.front = front, d.menu = menu;
+    d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
+    hud::watch(hud::reads(d));
+    const hud::State s = hud::shown(g_started ? live::drawn() : 0);
+    plan = hud::next(plan, d, s, seconds);
+    const jfloat is[] = {plan.black, plan.dim};
+    const bool counts = s.own_hud > 0;  // else its numbers stand still
+    const jint all[] = {s.chapter(), s.part(), counts ? s.shown_hp : s.hp, s.most_hp, counts ? s.shown_score : s.score, s.next_score, counts ? s.shown_coins : s.coins};
+    env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);
+    env->SetIntArrayRegion(values, 0, (jsize)std::size(all), all);
+    return (jint)plan.page;
+}
+
 // ---- the running game
 
 JNI_FN(void, start)(JNIEnv*, jclass) {
@@ -406,6 +426,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "volume") audio::set_volume(value);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);
+    else if (n == "level_page") g_screens.level_page = value != 0;
     else if (!mods::set_option(n, value)) LOG("[settings] there is no %s", n.c_str());
 }
 JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }

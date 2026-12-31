@@ -96,6 +96,11 @@
     <string name="opt_page_advanced">Geavanceerd</string>
     <string name="opt_page_advanced_hint">VSync, logboek, shadercache</string>
     <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, logboek, shadercache</string>
+    <string name="opt_level_page">Levelpagina op het tweede scherm</string>
+    <string name="opt_level_page_hint">Toont daar HP, punten en munten terwijl je speelt. Nog niet af: kaarten en aanraken komen later.</string>
+    <string name="page_hp">HP</string>
+    <string name="page_score">Punten</string>
+    <string name="page_coins">Munten</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag.</string>
     <string name="opt_detailed_log">Uitgebreid logboek</string>
