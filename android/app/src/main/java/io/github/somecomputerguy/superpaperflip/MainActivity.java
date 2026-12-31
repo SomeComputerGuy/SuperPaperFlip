@@ -368,7 +368,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (why == 0 && accepted != null) {
                 if (Native.keepSave()) p.edit().putString(ACCEPTED, accepted).commit();
                 else why = R.string.save_not_kept;
-            }
+            } else if (why == 0 && Native.changedGame().isEmpty()) p.edit().remove(ACCEPTED).commit();  // the next time with a changed copy the save from then is kept, too
             if (why == 0) {
                 ready = Native.isPrepared();
                 complete = Native.isComplete();

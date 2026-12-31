@@ -4,6 +4,7 @@
 
 #include "../best_settings.h"
 #include "../live.h"
+#include "desktop.h"
 #include "rows.h"
 
 namespace desktop::best_menu {
@@ -48,6 +49,7 @@ ui::Dialog running(const best_settings::Report& r) {
 bool begin() {
     best_settings::Values now;
     for (const Named& n : kNamed) now[n.option] = options::number(n.option, 0);
+    windows::tell_display();
     if (!best_settings::start(now)) return false;
     g_begin_until = 0;
     return true;

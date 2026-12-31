@@ -61,6 +61,7 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
                 if (backup::keep_save()) options::set(kAccepted, accepted);
                 else opened.reset(), why = "save_not_kept", file = std::filesystem::path(path).filename().string();
             }
+            if (opened && game::changed().empty()) options::forget(kAccepted);  // the next time with a changed copy the save from then is kept, too
             accepted.clear();
             if (opened) {
                 options::set(kGame, path);

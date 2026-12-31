@@ -38,13 +38,14 @@ bool event(const SDL_Event& e);
 void tick();
 float refresh_rate();
 float own_rate();  // of the display while no other mode is chosen for the game: its modes are as fast as the pictures need
+void tell_display();  // its real size, for live::display_lines()
 SDL_Window* game();
 SDL_Renderer* renderer(SDL_Window* window);  // for a note over the game
 }  // namespace windows
 
 class Stage;
 std::unique_ptr<game::Game> setup(Stage& stage, const std::string& path);
-bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);
+bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);  // false: the end, or without the option "game" another copy
 ui::Dialog about();
 #ifdef __linux__
 void watch_display();  // the program ends when the X server is gone or refuses something

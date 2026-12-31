@@ -205,8 +205,6 @@ bool create(ANativeWindow& w, const char* title, const Options& o) {
 
 void resized() {
     read_size(g_game);
-    const SDL_DisplayMode* own = desktop_behind();
-    live::set_display(own ? (int)std::lround(own->w * own->pixel_density) : 0, own ? (int)std::lround(own->h * own->pixel_density) : 0);
     keep_answering([] { gfx::set_window(&g_game); });
 }
 
@@ -303,6 +301,11 @@ SDL_Window* lend() {
 void take_back() {
     g_lent = false;
     g_pointer_moved = SDL_GetTicks();
+}
+
+void tell_display() {
+    const SDL_DisplayMode* own = desktop_behind();
+    live::set_display(own ? (int)std::lround(own->w * own->pixel_density) : 0, own ? (int)std::lround(own->h * own->pixel_density) : 0);
 }
 
 float refresh_rate() {

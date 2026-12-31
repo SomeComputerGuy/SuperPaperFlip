@@ -124,7 +124,8 @@ private:
             !wii::link_module(std::move(module), guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module_, error)) return false;
         const bool known = console::map_of(program_.sha256, map_);
         if (!known && !find_map()) return error = "unknown program " + program_.sha256, why = "game_unknown", false;
-        if (!known && program_.sha256 != g_accepted) return error = "changed program " + (g_changed = program_.sha256), why = "game_changed", false;
+        g_changed = known ? "" : program_.sha256;
+        if (!known && g_changed != g_accepted) return error = "changed program " + g_changed, why = "game_changed", false;
         if (!known) LOG("[game] a changed program, opened because the player said so: %s", program_.sha256.c_str());
         static recomp::CodePatch changes;
         changes = console::changes(map_, kOwnOptions);
