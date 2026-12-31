@@ -315,7 +315,10 @@ int run(int argc, char** argv) {
     };
     const bool new_player = fs::is_empty(code, e);
     if (!new_player && updated()) return start_new(stage.place(a.windows));
-    if (!prepare(stage, a.windows, *game)) leave();
+    if (!prepare(stage, a.windows, *game)) {
+        if (options::word("game").empty()) return start_new(stage.place(a.windows));
+        leave();
+    }
     if (new_player && updated()) return start_new(stage.place(a.windows));
     if (art::Larger now = larger ? nullptr : redrawn()) stage.use(game->disc(), std::move(now));
 
