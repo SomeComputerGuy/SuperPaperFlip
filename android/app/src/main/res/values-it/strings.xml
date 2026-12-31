@@ -102,7 +102,7 @@
     <string name="opt_record_thread">Rendering multithread</string>
     <string name="opt_record_thread_hint">Divide il lavoro di disegno con un secondo core della CPU. Più veloce sulla maggior parte dei dispositivi, più lento su pochi. Vale dopo un riavvio.</string>
     <string name="opt_tv_role">Questo dispositivo con un televisore</string>
-    <string name="opt_tv_role_hint">In mano: il gioco sul televisore, i comandi qui. Stessa immagine: su entrambi. Appoggiato: tutto sul televisore, qui schermo scuro.</string>
+    <string name="opt_tv_role_hint">In mano: il gioco sul televisore, i comandi qui. Stessa immagine: su entrambi. Appoggiato: tutto sul televisore, qui schermo scuro. Per le ultime due Android deve duplicare lo schermo.</string>
     <string-array name="tv_roles">
         <item>In mano</item>
         <item>Stessa immagine</item>

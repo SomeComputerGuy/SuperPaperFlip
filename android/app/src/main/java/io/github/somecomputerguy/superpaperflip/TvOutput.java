@@ -20,12 +20,18 @@ import android.widget.FrameLayout;
 final class TvOutput implements DisplayManager.DisplayListener {
     private final MainActivity activity;
     private final DisplayManager displays;
+    private static final int TRIES = 4, WAIT_MS = 500;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable again;
     private Window window;
+    private int failed = -1, tries;  // the display that did not take the window, and how often
 
     TvOutput(MainActivity a) {
         activity = a;
         displays = a.getSystemService(DisplayManager.class);
-        displays.registerDisplayListener(this, new Handler(Looper.getMainLooper()));
+        again = a::tvChanged;
+        displays.registerDisplayListener(this, handler);
     }
 
     /** null: none, or the app itself is on it */
@@ -42,15 +48,24 @@ final class TvOutput implements DisplayManager.DisplayListener {
     /** on `tv`, or nowhere (null) */
     void show(Display tv) {
         if (window != null && (tv == null || window.getDisplay().getDisplayId() != tv.getDisplayId())) close();
-        if (window != null || tv == null) return;
+        handler.removeCallbacks(again);
+        if (window != null || tv == null || tv.getDisplayId() == failed && tries >= TRIES) return;
         final Window w = new Window(activity, tv);
         window = w;
-        w.setOnDismissListener(x -> { if (window == w) close(); });
+        w.setOnDismissListener(x -> {
+            if (window != w) return;
+            close();  // Android does that when the display changes
+            handler.postDelayed(again, WAIT_MS);
+        });
         try {
             w.show();
         } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException e) {
             Log.w("superpaperflip", "no window on the TV", e);
             window = null;
+            tries = tv.getDisplayId() == failed ? tries + 1 : 1;
+            failed = tv.getDisplayId();
+            // while the app comes to the front Android may refuse it
+            if (tries < TRIES) handler.postDelayed(again, tries * WAIT_MS);
         }
     }
 
@@ -65,17 +80,21 @@ final class TvOutput implements DisplayManager.DisplayListener {
 
     void release() {
         displays.unregisterDisplayListener(this);
+        handler.removeCallbacks(again);
         if (window != null) close();
     }
 
     @Override
-    public void onDisplayAdded(int id) { activity.tvChanged(); }
+    public void onDisplayAdded(int id) { onDisplayChanged(id); }
 
     @Override
-    public void onDisplayRemoved(int id) { activity.tvChanged(); }
+    public void onDisplayRemoved(int id) { onDisplayChanged(id); }
 
     @Override
-    public void onDisplayChanged(int id) { activity.tvChanged(); }
+    public void onDisplayChanged(int id) {
+        if (id == failed) failed = -1;
+        activity.tvChanged();
+    }
 
     private final class Window extends Presentation implements SurfaceHolder.Callback {
         private Surface surface;

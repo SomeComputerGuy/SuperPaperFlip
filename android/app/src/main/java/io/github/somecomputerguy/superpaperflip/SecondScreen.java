@@ -108,7 +108,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         int at = activity.getDisplay().getDisplayId();
         if (at != first) onTv = Displays.tv(activity.getDisplay());
         first = at;
-        return Native.secondPage(there, onTv, wanted, activity.menuIsOpen(), seconds, look, values);
+        return Native.secondPage(there, activity.allOnTv(), onTv, wanted, activity.menuIsOpen(), seconds, look, values);
     }
 
     boolean there() { return second() != null; }

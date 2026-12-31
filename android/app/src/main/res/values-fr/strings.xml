@@ -102,7 +102,7 @@
     <string name="opt_record_thread">Rendu multithread</string>
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns. S\'applique après un redémarrage.</string>
     <string name="opt_tv_role">Cet appareil avec un téléviseur</string>
-    <string name="opt_tv_role_hint">En main : le jeu sur le téléviseur, les commandes ici. Même image : sur les deux. Posé : tout sur le téléviseur, écran éteint ici.</string>
+    <string name="opt_tv_role_hint">En main : le jeu sur le téléviseur, les commandes ici. Même image : sur les deux. Posé : tout sur le téléviseur, écran éteint ici. Les deux derniers exigent qu\'Android recopie l\'écran.</string>
     <string-array name="tv_roles">
         <item>En main</item>
         <item>Même image</item>

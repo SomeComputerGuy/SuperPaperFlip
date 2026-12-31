@@ -57,6 +57,11 @@ bool reads(const Device& d) { return d.second && !d.on_tv && d.level_page; }
 
 Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     if (!d.second || d.on_tv || !d.front) return {};
+    if (d.dark) {
+        Plan p;
+        p.page = Page::Black;
+        return p;
+    }
     const bool follows = reads(d) && d.phase == Device::kPlaying, plays = follows && s.steps;
     Plan p = was;
     if (was.page == Page::None || (follows && s.loads != was.loads)) p = {}, p.page = Page::Black;  // a new window, another moment of the game

@@ -33,7 +33,7 @@
 | While the game is prepared: its own logo, characters and music | Now, tried on Android TV and Linux |
 | Two screens: the game's characters on the lower one while the game is prepared, then a still picture | Now, not tried yet |
 | Two screens: the game on top, below a map of the room with HP, score and coins | Now, off at first, not tried on a device yet |
-| TV over USB-C: the game there, the controls and the page of the level here, or nothing | Now, not tried yet |
+| TV over USB-C: the game there, the controls and the page of the level here, or nothing (menus then need Android's screen mirroring) | Now, not tried yet |
 | Unfolded phones and tablets: the game above, the page of the level below it | Now, off at first, not tried yet |
 
 ## Graphics

@@ -19,6 +19,7 @@ struct Device {
     enum Phase : uint8_t { kSetup, kStarting, kPlaying };  // kPlaying from the game's first picture on
     bool second = false;    // there is a second display of the device's own, and it is on
     bool on_tv = false;     // the app itself is on a TV
+    bool dark = false;      // the device was put down while the game is on a TV
     bool front = false;     // it is seen
     bool menu = false;      // its own menu is open over the game
     bool level_page = false;  // the setting: off, the title's page stays in play

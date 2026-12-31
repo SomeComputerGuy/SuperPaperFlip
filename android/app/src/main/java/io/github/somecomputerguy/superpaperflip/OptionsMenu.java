@@ -742,7 +742,15 @@ final class OptionsMenu extends Dialog {
         return new int[] {rows.indexOfChild(row), row.indexOfChild(f)};
     }
 
+    private String displays = "";  // what the page was filled for
+
+    private String displaysNow() { return a.tvConnected() + " " + a.hasSecondScreen() + " " + a.bothOffered(); }
+
+    /** a TV came or went: its rows, too */
+    void displaysChanged() { if (isShowing() && !displays.isEmpty() && !displaysNow().equals(displays)) fill(); }
+
     private void fill() {
+        displays = displaysNow();
         boolean same = page == filledPage && tab == filledTab;
         ofPad = false;
         int[] focusAt = same ? focusPath(getCurrentFocus()) : null;

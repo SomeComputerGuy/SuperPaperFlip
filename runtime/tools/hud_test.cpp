@@ -250,6 +250,10 @@ void one_screen() {
     check(a.p.window() && a.p.black == 1, "a new window starts black");
     a.run();
     check(a.shows(Page::Level, "he1_01"), "added in the middle of a level, it shows the level");
+    a.d.dark = true, a.run(kStep);
+    check(a.p.window() && a.shows(Page::Black, "") && a.p.black == 1, "the device was put down: black");
+    a.d.dark = false, a.run();
+    check(a.shows(Page::Level, "he1_01"), "and in the hand again: the level");
     a.d.on_tv = true, nothing("the app is on the TV");
     check(!reads(a.d), "nor there");
     a.d.on_tv = false, a.run(), a.d.front = false, nothing("the app is not seen");

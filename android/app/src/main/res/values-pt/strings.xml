@@ -102,7 +102,7 @@
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos. Vale depois de reiniciar.</string>
     <string name="opt_tv_role">Este dispositivo com uma TV</string>
-    <string name="opt_tv_role_hint">Na mão: o jogo na TV, os controlos aqui. Mesma imagem: nos dois. Pousado: tudo na TV, este ecrã escuro.</string>
+    <string name="opt_tv_role_hint">Na mão: o jogo na TV, os controlos aqui. Mesma imagem: nos dois. Pousado: tudo na TV, este ecrã escuro. As duas últimas precisam que o Android espelhe o ecrã.</string>
     <string-array name="tv_roles">
         <item>Na mão</item>
         <item>Mesma imagem</item>

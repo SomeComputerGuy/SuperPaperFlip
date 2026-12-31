@@ -102,7 +102,7 @@
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer. Gilt nach einem Neustart.</string>
     <string name="opt_tv_role">Dieses Gerät am Fernseher</string>
-    <string name="opt_tv_role_hint">In der Hand: das Spiel auf dem Fernseher, die Steuerung hier. Gleiches Bild: auf beiden. Weggelegt: alles auf dem Fernseher, hier dunkel.</string>
+    <string name="opt_tv_role_hint">In der Hand: das Spiel auf dem Fernseher, die Steuerung hier. Gleiches Bild: auf beiden. Weggelegt: alles auf dem Fernseher, hier dunkel. Für die letzten beiden muss Android den Bildschirm spiegeln.</string>
     <string-array name="tv_roles">
         <item>In der Hand</item>
         <item>Gleiches Bild</item>

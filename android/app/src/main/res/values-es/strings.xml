@@ -102,7 +102,7 @@
     <string name="opt_record_thread">Renderizado multihilo</string>
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos. Se aplica tras reiniciar.</string>
     <string name="opt_tv_role">Este dispositivo con un televisor</string>
-    <string name="opt_tv_role_hint">En la mano: el juego en el televisor y los controles aquí. Misma imagen: en los dos. Dejado a un lado: todo en el televisor, esta pantalla a oscuras.</string>
+    <string name="opt_tv_role_hint">En la mano: el juego en el televisor y los controles aquí. Misma imagen: en los dos. Dejado a un lado: todo en el televisor, esta pantalla a oscuras. Las dos últimas necesitan que Android duplique la pantalla.</string>
     <string-array name="tv_roles">
         <item>En la mano</item>
         <item>Misma imagen</item>

@@ -1249,6 +1249,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private FrameLayout overGame() { return allOnTv() ? onTv.frame() : touch != null && touch.getParent() instanceof FrameLayout ? (FrameLayout) touch.getParent() : null; }
 
+    /** for what belongs to the picture, on the TV or here */
+    private FrameLayout overPicture() { return onTv != null && onTv.surface() != null ? onTv.frame() : overGame(); }
+
     private void showNews() {
         if (!playing || isDestroyed()) return;
         final boolean here = resumed && menusPausing == 0;
@@ -1265,7 +1268,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         fastButton = button;
         final boolean fast = (now & Native.SCENE_FAST) != 0;
         if (fast) prefs.edit().putBoolean("fast_scene_used", true).apply();
-        fastHint.show(overGame(), fast ? getString(R.string.fast_scene_on) : button.isEmpty() ? null : getString(R.string.fast_scene_hint, button));
+        fastHint.show(overPicture(), fast ? getString(R.string.fast_scene_on) : button.isEmpty() ? null : getString(R.string.fast_scene_hint, button));
     }
 
     private final Hint soundHint = new Hint(Gravity.BOTTOM, 18, 80);  // above the other
@@ -1283,7 +1286,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 all.append(s.charAt(0) == '<' ? "« " + words : s.charAt(0) == '>' ? words + " »" : words);
             }
         final String now = all.toString();
-        if (!now.equals(soundsShown)) soundHint.show(overGame(), now.isEmpty() ? null : now);
+        if (!now.equals(soundsShown)) soundHint.show(overPicture(), now.isEmpty() ? null : now);
         soundsShown = now;
         if (on) handler.postDelayed(lookSounds, 100);
     }
@@ -1319,7 +1322,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final String name = pads.inUse() == null && !pads.keysUsed() ? "" : pads.optionsInUse(this);
         final boolean free = inPlay() && !touch.shown() && !name.isEmpty() && !setupWaits(pads.inUse());
         final boolean shown = optionsOnce.look(free, SystemClock.uptimeMillis());
-        optionsHint.show(overGame(), shown ? getString(R.string.options_hint, name) : null);
+        optionsHint.show(overPicture(), shown ? getString(R.string.options_hint, name) : null);
         if (shown) handler.postDelayed(lookOptionsHint, optionsOnce.lasts);
         if (optionsOnce.seen()) prefs.edit().putBoolean("options_hint", true).apply();
     }
@@ -1400,7 +1403,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 : o == MenuRules.ORIENT_UPSIDE_DOWN ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
-    private boolean otherScreen() { return getSystemService(DisplayManager.class).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0; }
+    /** a second one of the device itself */
+    private boolean otherScreen() { return Displays.other(this, getDisplay().getDisplayId(), false) != null; }
 
     private void lies(boolean down) {
         if (down == lying) return;
@@ -1419,7 +1423,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void watchFaceDown() {
-        final boolean here = playing && resumed && !tv && prefs.getBoolean("face_down", false) && !otherScreen();
+        final boolean here = playing && resumed && !tv && prefs.getBoolean("face_down", false) && !otherScreen() && !tvConnected();
         if (faceDown == null && !here) return;
         faceDownOffered();
         faceDown.run(here);
@@ -1803,7 +1807,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             prefs.edit().putString(OnscreenControls.layoutKey(prefs), layout).putFloat("onscreen_opacity", opacity).apply();
             holdForDialog(false);
             applyControlsLook();
+            tvChanged();
         });
+        tvChanged();
     }
 
     void setLines(int lines) {
@@ -1830,7 +1836,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the height of the 16:9 picture on the screen that it is on, in points */
     int pictureLines() {
-        Display.Mode m = (pictureOnTv() ? onTv.display() : getDisplay()).getMode();
+        final Display on = pictureOnTv() ? onTv.display() : null;
+        final Display.Mode m = (on != null ? on : getDisplay()).getMode();
         int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
         return Math.min(h, w * 9 / 16);
     }
@@ -1839,8 +1846,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     boolean aspectMatters() {
         if (both) return false;
         int w, h;
-        if (pictureOnTv()) {
-            final Display.Mode m = onTv.display().getMode();
+        final Display on = pictureOnTv() ? onTv.display() : null;
+        if (on != null) {
+            final Display.Mode m = on.getMode();
             w = m.getPhysicalWidth();
             h = m.getPhysicalHeight();
         } else {
@@ -1876,14 +1884,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void applyLevelPage() { SafeStart.option("level_page", both || prefs.getBoolean("level_page", false) ? 1 : 0); }
 
-    private boolean allOnTv() { return onTv != null && onTv.surface() != null && tvRole() == Displays.PUT_DOWN; }
+    boolean allOnTv() { return onTv != null && onTv.surface() != null && tvRole() == Displays.PUT_DOWN; }
 
     void tvChanged() {
         if (isDestroyed() || onTv == null) return;
-        final boolean here = playing && resumed && pictureOnTv() && !(tvRole() == Displays.PUT_DOWN && !openDialogs.isEmpty());
+        final boolean here = playing && pictured && resumed && pictureOnTv() && !(tvRole() == Displays.PUT_DOWN && (!openDialogs.isEmpty() || touch.editing()));
         onTv.show(here ? onTv.display() : null);
         lookAtTv();
         watchFaceDown();
+        if (openMenu != null) openMenu.displaysChanged();
     }
 
     /** the picture came to the TV or left it */
@@ -1904,6 +1913,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (both != before) pagePlace.getParent().requestLayout();
         second.place(both || there && tvRole() == Displays.IN_HAND ? pagePlace : null);
         dark.cover(allOnTv());
+        for (Hint h : new Hint[] {fastHint, soundHint, optionsHint}) h.move(overPicture());
         final FrameLayout over = overGame();
         if (perf != null && perf.getParent() != over && over != null) {
             if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
@@ -1913,8 +1923,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- the game
 
+    private boolean pictured;  // the loading page leaves, or was not needed
+
     private void play() {
         if (isDestroyed()) return;
+        pictured = false;
         final boolean first = !begun;
         final String failedDriver = first ? applyDriver() : null;  // before anything draws
         playing = true;
@@ -1997,6 +2010,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void atFirstPicture() {
+        pictured = true;
         getWindow().setBackgroundDrawableResource(android.R.color.black);
         MenuSounds.prepare(this);
     }
@@ -2026,6 +2040,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     return;
                 }
                 atFirstPicture();
+                tvChanged();
                 handsChanged();
                 setupMusic(null);
                 page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {

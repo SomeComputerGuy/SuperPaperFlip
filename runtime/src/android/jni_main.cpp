@@ -462,10 +462,10 @@ static struct {
     std::unique_ptr<hud::RoomMap> map;
     std::vector<hud::Sprite> sprites;
 } g_second;
-JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look, jintArray values) {
+JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look, jintArray values) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
-    d.second = there, d.on_tv = on_tv, d.front = front, d.menu = menu;
+    d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu;
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
     hud::watch(hud::reads(d));
     const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);

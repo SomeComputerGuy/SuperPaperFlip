@@ -21,6 +21,9 @@ final class Hint {
         this.margin = margin;
     }
 
+    /** to where the picture is now */
+    void move(FrameLayout over) { if (view != null && over != null && view.getParent() != over) show(over, view.getText().toString()); }
+
     boolean shown() { return view != null; }
 
     /** null: hidden */

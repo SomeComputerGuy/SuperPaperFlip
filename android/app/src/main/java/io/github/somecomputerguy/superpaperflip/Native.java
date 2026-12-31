@@ -77,7 +77,7 @@ final class Native {
     static native boolean sceneFailed();
 
     /** What the second screen shows now (runtime/src/hud/plan.h), one of PAGE_*: the only place that decides it. NONE: it has no window. It fades by `seconds`. */
-    static native int secondPage(boolean there, boolean onTv, boolean front, boolean menu, float seconds, float[] look, int[] values);
+    static native int secondPage(boolean there, boolean dark, boolean onTv, boolean front, boolean menu, float seconds, float[] look, int[] values);
     /** The map of the room for the level's page (runtime/src/hud/map.h), after secondPage(). Returns how many pictures are in `sprites`, SPRITE numbers each: which, x, y, width, height, how strong, how many it stands for. */
     static native int secondMap(int w, int h, float unit, int colour, float seconds, float[] sprites);
     static native java.nio.ByteBuffer secondPicture(int sprite, int[] size);
