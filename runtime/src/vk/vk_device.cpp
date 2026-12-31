@@ -2143,9 +2143,10 @@ void present_drc_window() {
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
+    const bool covered = !page && sc.passNoClear && sc.pipelineNoClear && trim_covers({quad_pixels(own_shape(R.drc), ScreenRect{}, sc.extent, 0, false)}, {0, 0, (int)sc.extent.width, (int)sc.extent.height});
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    bi.renderPass = sc.pass;
-    bi.framebuffer = sc.fbs[idx];
+    bi.renderPass = covered ? sc.passNoClear : sc.pass;
+    bi.framebuffer = covered ? sc.fbsNoClear[idx] : sc.fbs[idx];
     bi.renderArea = {{0, 0}, out};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
@@ -2156,7 +2157,7 @@ void present_drc_window() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     if (sc.pipeline && !(page && page->covers())) {
-        draw_screen(cmd, sc.pipeline, R.drc, own_shape(R.drc), ScreenRect{}, sc.extent, 0, sc.turn);
+        draw_screen(cmd, covered ? sc.pipelineNoClear : sc.pipeline, R.drc, own_shape(R.drc), ScreenRect{}, sc.extent, 0, sc.turn);
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
