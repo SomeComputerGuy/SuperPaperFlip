@@ -43,6 +43,7 @@
 #include "../system/mods.h"
 #include "../system/scenes.h"
 #include "../system/sound_mixer.h"
+#include "../vk/between.h"
 #include "../vk/lsfg.h"
 #include "../vk/native_window.h"
 #include "../vk/vk_record.h"
@@ -646,6 +647,7 @@ JNI_FN(jboolean, frameGenDllTested)(JNIEnv* env, jclass, jstring path) {
     bool tested = false;
     return gfx::fg::check_dll(jstr(env, path), &tested).empty() && tested;
 }
+JNI_FN(void, setBetween)(JNIEnv*, jclass, jint times) { gfx::between::set(times); }
 JNI_FN(jstring, frameGenError)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::fg::last_error().c_str()); }
 JNI_FN(jboolean, frameGenRiskyGpu)(JNIEnv*, jclass) { return gfx::fg::risky_gpu(); }
 JNI_FN(void, setFrameGenRiskAccepted)(JNIEnv*, jclass, jboolean on) { gfx::fg::set_risk_accepted(on); }

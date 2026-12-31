@@ -141,6 +141,7 @@ final class Native {
     static native boolean vsyncMatters();
     static native String checkFrameGenDll(String path);        // null: a Lossless.dll that can be used
     static native boolean frameGenDllTested(String path);
+    static native void setBetween(int times);                  // our own pictures in between, 0: none
     static native String frameGenError();                      // why it did not start, else ""
     static native boolean frameGenRiskyGpu();
     static native void setFrameGenRiskAccepted(boolean on);

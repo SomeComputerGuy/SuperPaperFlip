@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <vector>
 
+#include "../vk/between.h"
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
 #include "chooser.h"
@@ -19,15 +20,17 @@ namespace {
 namespace fs = std::filesystem;
 using namespace menu;
 
-// What the game draws itself, and with Lossless Scaling so many times the game's pictures; 0: nothing in between.
+// What the game draws itself, and with pictures calculated in between so many times the game's, by Lossless Scaling or, from kBuiltin on, by us; 0: nothing in between.
+constexpr int kBuiltin = 10;
 struct Rate {
     int drawn, between;
-    int times() const { return std::max(between, 1); }
+    int times() const { return std::max(between % kBuiltin, 1); }
     int fps() const { return drawn * times(); }
-    bool lossless() const { return between > 1; }
+    bool lossless() const { return between > 1 && between < kBuiltin; }
+    bool builtin() const { return between > kBuiltin; }
 };
 constexpr int kDrawn[] = {60};  // what the game can draw itself
-constexpr Rate kRates[] = {{60, 0}, {120, 0}, {180, 0}, {240, 0}, {60, 2}, {60, 3}, {60, 4}, {120, 2}};
+constexpr Rate kRates[] = {{60, 0}, {120, 0}, {180, 0}, {240, 0}, {60, kBuiltin + 2}, {60, kBuiltin + 3}, {60, kBuiltin + 4}, {120, kBuiltin + 2}, {60, 2}, {60, 3}, {60, 4}, {120, 2}};
 constexpr int kFlows[] = {25, 50, 75, 100};
 constexpr uintmax_t kLargest = 64 << 20;
 const std::vector<SDL_DialogFileFilter> kDll = {{"Lossless.dll", "dll"}, {"*", "*"}};
@@ -58,12 +61,12 @@ Rate rate() {
     const int drawn = options::in_use("frame_rate", 60), between = options::in_use("between", 0);
     Rate best = kRates[0];
     for (const Rate& r : rates(there()))
-        if (r.drawn <= drawn && r.between <= between && r.fps() > best.fps()) best = r;
+        if (r.drawn <= drawn && (!r.between || (r.between / kBuiltin == between / kBuiltin && r.between <= between)) && r.fps() > best.fps()) best = r;
     return best;
 }
 
 std::string name_of(const Rate& r) {
-    return text(r.lossless() ? "fps_lossless" : "fps_native", {std::to_string(r.fps()), std::to_string(r.times()), std::to_string(r.drawn)});
+    return text(r.lossless() ? "fps_lossless" : r.builtin() ? "fps_builtin" : "fps_native", {std::to_string(r.fps()), std::to_string(r.times()), std::to_string(r.drawn)});
 }
 
 void choose(const Rate& r) {
@@ -133,7 +136,7 @@ std::vector<Row> rows() {
                         sure("opt_fg_remove_dll", text("opt_fg_remove_confirm"), "opt_fg_remove_dll", [] {
                             std::error_code e;
                             fs::remove(g_dll, e);
-                            if (options::number("between", 0)) options::set("between", 0);
+                            if (options::number("between", 0) < kBuiltin) options::set("between", 0);
                             apply();
                             g_view.refill();
                         });
@@ -148,11 +151,12 @@ void use(const std::string& data) {
     if (there()) gfx::fg::check_dll(g_dll.string(), &g_tested);
 }
 
-bool running() { return rate().lossless(); }
+bool running() { return rate().times() > 1; }
 
 void apply() {
     const Rate r = rate();
     gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), options::number("fg_quality", 0) != 0, (float)options::number("fg_flow", 50) / 100, r.times(), options::number("fg_ui_detection", 1) != 0);
+    gfx::between::set(r.builtin() ? r.times() : 0);
 }
 
 std::string name() {

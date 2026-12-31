@@ -82,7 +82,7 @@ final class Lossless {
 
     int rate(int[] rates) {
         final int drawn = SafeStart.used("frame_rate", a.prefs.getInt("frame_rate", 60)), between = SafeStart.used("between", a.prefs.getInt("between", 0));
-        return FrameRate.current(drawn, !allowed() ? 0 : between, rates);
+        return FrameRate.current(drawn, between < FrameRate.BUILTIN && !allowed() ? 0 : between, rates);
     }
 
     /** `after` runs when it is decided */
@@ -115,11 +115,12 @@ final class Lossless {
         Native.setOption("display_hz", Math.round(FrameRate.fastest(display)));
         Native.setFrameGenRiskAccepted(a.prefs.getBoolean("fg_risk_ok", false));
         Native.applyFrameGen(FrameRate.lossless(rate), dll(a).getAbsolutePath(), a.prefs.getBoolean("fg_quality", false), flow() / 100f, FrameRate.times(rate), a.prefs.getBoolean("fg_ui_detection", true));
+        Native.setBetween(FrameRate.builtin(rate) ? FrameRate.times(rate) : 0);
         a.applyDisplayMode();
     }
 
     static String name(Context c, int rate) {
-        return c.getString(FrameRate.lossless(rate) ? R.string.fps_lossless : R.string.fps_native, FrameRate.fps(rate), FrameRate.times(rate), FrameRate.base(rate));
+        return c.getString(FrameRate.lossless(rate) ? R.string.fps_lossless : FrameRate.builtin(rate) ? R.string.fps_builtin : R.string.fps_native, FrameRate.fps(rate), FrameRate.times(rate), FrameRate.base(rate));
     }
 
     // ---- Lossless Scaling's own settings
@@ -197,7 +198,7 @@ final class Lossless {
     void remove() {
         final File f = dll(a);
         if (f.exists() && !f.delete()) Log.w("superpaperflip", "Lossless.dll not deleted");
-        if (a.prefs.getInt("between", 0) > 0) a.prefs.edit().putInt("between", 0).remove("fg_risk_ok").apply();
+        if (a.prefs.getInt("between", 0) < FrameRate.BUILTIN) a.prefs.edit().putInt("between", 0).remove("fg_risk_ok").apply();
         apply();
     }
 }

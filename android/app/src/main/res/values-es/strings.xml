@@ -119,8 +119,9 @@
     <string name="opt_aspect">Relación de aspecto</string>
     <string name="opt_aspect_hint">Original: 16:9 con bandas negras. Expandir: más de la escena en lugar de las bandas, en pantallas que no son 16:9. Estirar: llena la pantalla, pero todo se ve más ancho o más alto. Recortar: llena la pantalla, pero se cortan los bordes.</string>
     <string name="opt_frame_rate">Tasa de fotogramas</string>
-    <string name="opt_frame_rate_hint">Nativo: el juego dibuja cada fotograma. Lossless (tu Lossless.dll): se calculan fotogramas intermedios</string>
+    <string name="opt_frame_rate_hint">Nativo: el juego dibuja cada fotograma. Interpolado y Lossless (tu Lossless.dll): se calculan fotogramas intermedios</string>
     <string name="fps_native">Nativo %1$d</string>
+    <string name="fps_builtin">Interpolado %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
     <string name="fg_title">Generación de fotogramas (Lossless Scaling)</string>
     <string name="fg_not_installed">No instalado</string>

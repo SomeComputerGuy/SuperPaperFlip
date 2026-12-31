@@ -1,10 +1,10 @@
 package io.github.somecomputerguy.superpaperflip;
 
-/** Pictures a second: a number for what the game draws itself (NATIVE, ...) and with Lossless Scaling so many times the game's pictures. */
+/** Pictures a second: a number for what the game draws itself (NATIVE, ...) and with pictures calculated in between so many times the game's, by Lossless Scaling or, from BUILTIN on, by us. */
 final class FrameRate {
-    static final int NATIVE = 1000, NATIVE_120 = 2000, NATIVE_180 = 4000, NATIVE_240 = 5000;
+    static final int NATIVE = 1000, NATIVE_120 = 2000, NATIVE_180 = 4000, NATIVE_240 = 5000, BUILTIN = 10;
     static final int[] DRAWN = {60};  // what the game can draw itself
-    private static final int[] ALL = {NATIVE, NATIVE_120, NATIVE_180, NATIVE_240, NATIVE + 2, NATIVE + 3, NATIVE + 4, NATIVE_120 + 2};
+    private static final int[] ALL = {NATIVE, NATIVE_120, NATIVE_180, NATIVE_240, NATIVE + BUILTIN + 2, NATIVE + BUILTIN + 3, NATIVE + BUILTIN + 4, NATIVE_120 + BUILTIN + 2, NATIVE + 2, NATIVE + 3, NATIVE + 4, NATIVE_120 + 2};
 
     private FrameRate() {}
 
@@ -35,7 +35,7 @@ final class FrameRate {
     static int current(int drawn, int between, int[] values) {
         int best = NATIVE;
         for (int r : values)
-            if (base(r) <= drawn && between(r) <= between && fps(r) > fps(best)) best = r;
+            if (base(r) <= drawn && (between(r) == 0 || between(r) / BUILTIN == between / BUILTIN && between(r) <= between) && fps(r) > fps(best)) best = r;
         return best;
     }
 
@@ -43,11 +43,13 @@ final class FrameRate {
 
     static int between(int rate) { return rate % NATIVE; }
 
-    static int times(int rate) { return Math.max(between(rate), 1); }
+    static int times(int rate) { return Math.max(between(rate) % BUILTIN, 1); }
 
     static int fps(int rate) { return base(rate) * times(rate); }
 
-    static boolean lossless(int rate) { return between(rate) > 1; }
+    static boolean lossless(int rate) { return between(rate) > 1 && between(rate) < BUILTIN; }
+
+    static boolean builtin(int rate) { return between(rate) > BUILTIN; }
 
     static float fastest(float[] display) {
         float most = 0;

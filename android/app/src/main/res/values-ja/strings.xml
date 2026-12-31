@@ -119,8 +119,9 @@
     <string name="opt_aspect">画面比率</string>
     <string name="opt_aspect_hint">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9以外の画面で、黒帯の部分にもゲーム画面を映します。「引き伸ばし」は画面いっぱいに引き伸ばしますが、映像が横や縦に伸びて見えます。「トリミング」は画面いっぱいに映しますが、端が切れます。</string>
     <string name="opt_frame_rate">フレームレート</string>
-    <string name="opt_frame_rate_hint">「ネイティブ」はゲームが全フレームを描きます。「Lossless」（Lossless.dll）は間のフレームを計算して補います。</string>
+    <string name="opt_frame_rate_hint">「ネイティブ」はゲームが全フレームを描きます。「補間」と「Lossless」（Lossless.dll）は間のフレームを計算して補います。</string>
     <string name="fps_native">ネイティブ %1$d</string>
+    <string name="fps_builtin">補間 %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
     <string name="fg_title">フレーム生成（Lossless Scaling）</string>
     <string name="fg_not_installed">未インストール</string>
