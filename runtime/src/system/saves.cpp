@@ -79,6 +79,8 @@ void remove_parts(const std::string& folder) {
 
 bool rename_over(const std::string& from, const std::string& to) {
 #ifdef _WIN32
+    // elsewhere a "read-only" file can be replaced too
+    if (const DWORD now = GetFileAttributesW(fs::path(to).c_str()); now != INVALID_FILE_ATTRIBUTES && (now & FILE_ATTRIBUTE_READONLY)) SetFileAttributesW(fs::path(to).c_str(), now & ~FILE_ATTRIBUTE_READONLY);
     // a virus scanner or an indexer may hold a new file for a moment
     for (int tries = 0;; ++tries) {
         if (MoveFileExW(fs::path(from).c_str(), fs::path(to).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
