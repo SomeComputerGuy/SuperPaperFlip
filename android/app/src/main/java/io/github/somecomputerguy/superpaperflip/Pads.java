@@ -193,6 +193,7 @@ final class Pads {
         pads.replaceAll((device, p) -> {
             final Pad now = new Pad();
             now.optionsAxis = p.optionsAxis;
+            now.optionsKey = p.optionsKey;
             return now;
         });
         send();

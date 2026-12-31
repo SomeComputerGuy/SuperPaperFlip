@@ -1,22 +1,14 @@
 #include "forms.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
 
+#include "painted.h"
 #include "pixels.h"
 
 namespace redraw {
-
-std::string number(double v, int decimals) {
-    char s[340];  // the largest there is
-    std::string out(s, std::to_chars(s, std::end(s), v, std::chars_format::fixed, decimals).ptr);
-    out.erase(out.find_last_not_of('0') + 1);
-    if (out.back() == '.') out.pop_back();
-    return out == "-0" ? "0" : out;
-}
 
 namespace {
 
@@ -168,7 +160,6 @@ Extent extent(const Form& f) {
     return e;
 }
 
-// Does not depend on the system's language.
 std::string polygon(const Points& p, double larger = 0) {
     std::string s = "P " + number(larger) + ' ' + std::to_string(p.size());
     for (const auto& [x, y] : p) s += ' ' + number(x) + ' ' + number(y);

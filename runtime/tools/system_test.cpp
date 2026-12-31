@@ -386,6 +386,8 @@ void own_words() {
     check(changed(before + "Controles" + after) == before + "Ajustes  " + after, "a shorter word keeps the length");
     check(changed(before + "Other" + after) == before + "Other" + after, "an unknown word stays");
     check(changed(before) == before, "a text that ends early stays");
+    const std::string names("\0sousa_02\0\0\0\0sousa_03\0", 22);
+    check(changed(names + before + "Controls" + after) == names + before + "Settings" + after, "in all memory the program's name comes first");
     check(changed("Press <icon PAD_MINUS 0.67 28 0 2> and") == "Press <icon PAD_PLUS 0.670 28 0 2> and", "the sign in 1-3 asks for the button that is there");
 
     const auto put = [](Bytes& b, size_t i, size_t v) { b[2 * i] = uint8_t(v >> 8), b[2 * i + 1] = uint8_t(v); };

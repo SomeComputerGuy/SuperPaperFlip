@@ -79,7 +79,7 @@ void state_loaded() {
 
 void change_text(char* text, size_t size) {
     const std::string_view all(text, size);
-    if (const size_t at = all.find(kName); at != all.npos) {
+    for (size_t at = 0; (at = all.find(kName, at)) != all.npos; at++) {  // in all memory the program's own list of names has it, too
         const size_t word = at + kName.size();
         for (const Word& w : kWords) {
             if (word + w.old.size() >= size || all.substr(word, w.old.size()) != w.old || text[word + w.old.size()]) continue;
@@ -88,7 +88,7 @@ void change_text(char* text, size_t size) {
             break;
         }
     }
-    if (const size_t at = all.find(kSign); at != all.npos) std::memcpy(text + at, kOwnSign.data(), kOwnSign.size());
+    for (size_t at = 0; (at = all.find(kSign, at)) != all.npos; at++) std::memcpy(text + at, kOwnSign.data(), kOwnSign.size());
 }
 
 bool change_pictures(uint8_t* file, size_t size) {

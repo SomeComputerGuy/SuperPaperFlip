@@ -20,8 +20,8 @@ final class InputMapper {
             KeyEvent.KEYCODE_DPAD_RIGHT};
     // the four on the right, where the key codes say what is printed on them instead of where they are
     private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X};
-    // the bits of input::PadButton that do it (runtime/src/input/layout.h). PLUS is the game's menu, which its "+" opens. The page of the
-    // Remote's buttons that its "-" opens is left out
+    // the bits of input::PadButton that do it (runtime/src/input/layout.h). PLUS is the game's menu. The game's code is
+    // changed for that: its "-" opens the menu, as "+" does on a Wii, and the page of the Remote's buttons is left out
     private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 2, 1 << 3, 1 << 10, 1 << 11, 1 << 8, 0, 1 << 13, 0, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
 
     // as the options list them

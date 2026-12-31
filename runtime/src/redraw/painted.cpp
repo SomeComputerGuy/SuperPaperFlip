@@ -2,11 +2,21 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 #include <utility>
 
 namespace redraw {
+
+std::string number(double v, int decimals) {
+    char s[340];  // the largest there is
+    std::string out(s, std::to_chars(s, std::end(s), v, std::chars_format::fixed, decimals).ptr);
+    out.erase(out.find_last_not_of('0') + 1);
+    if (out.back() == '.') out.pop_back();
+    return out == "-0" ? "0" : out;
+}
 
 namespace {
 

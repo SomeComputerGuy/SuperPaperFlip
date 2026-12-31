@@ -158,9 +158,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          for i in $(seq 240); do
+          for i in $(seq 200); do
             [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" != false ] || break
-            [ "$i" -lt 240 ] || { echo "the release is still not published; run this job again when it is"; exit 1; }
+            [ "$i" -lt 200 ] || { echo "the release is still not published; run this job again when it is"; exit 1; }
             sleep 60
           done
           ls -la superpaperflip-macos-*
