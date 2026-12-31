@@ -328,6 +328,9 @@
     <string name="opt_other_game_hint">For another version of the game, or if the file was moved. Restarts the app.</string>
     <string name="other_game_text">The app restarts and asks for the disc image of your game. Your saves and settings stay. Unsaved progress is lost.</string>
     <string name="opt_group_trouble">If something goes wrong</string>
+    <string name="opt_title">Back to the title screen</string>
+    <string name="opt_title_hint">Leaves the running game, for example to choose another save.</string>
+    <string name="opt_title_go">To the title</string>
     <string name="opt_restart">Restart</string>
     <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
     <string name="restart_text">Unsaved progress is lost.</string>

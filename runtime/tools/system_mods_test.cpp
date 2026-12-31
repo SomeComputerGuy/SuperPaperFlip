@@ -142,6 +142,17 @@ void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(scenes::fast() && !given.fast, "its own button works at once");
     remote.fast = false, step(), held_by(0), step();
 
+    const uint32_t next_map = map.at("nextMap"), title = map.at("titleName");
+    st32(next_map, 1), st32(next_map + 4, 1);
+    scenes::to_title(), sequence(3, 2), step(3);
+    check(ld32(kSeq + 4) == 2 && !(scenes::state() & scenes::kInRoom), "the way back to the title waits for the next room");
+    sequence(2, 2), step();
+    check(ld32(kSeq + 4) == 3 && ld32(next_map) == title && ld32(next_map + 4) == 0, "and leaves it as the game itself does");
+    sequence(2, 2), step(5);
+    check(ld32(kSeq + 4) == 2 && scenes::state() & scenes::kInRoom, "once");
+    scenes::to_title(), sequence(1, 1), step(), sequence(2, 2), step();
+    check(ld32(kSeq + 4) == 2, "but not from the title");
+
     remote.buttons = input::kOne | input::kTwo;
     check(step(20) == 10, "text runs while 1 and 2 are held");
     remote.buttons = input::kTwo;
@@ -166,7 +177,7 @@ void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"player", kMario}, {"nowSeq", kSeq}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"player", kMario}, {"nowSeq", kSeq}, {"nextMap", kSeq + 0x10}, {"titleName", kSeq + 0x20}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};

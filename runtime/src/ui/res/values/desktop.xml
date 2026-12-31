@@ -8,6 +8,13 @@
     <string name="pc_slow_graphics">SuperPaperFlip can\'t use your graphics card. Only slow software graphics was found (%1$s).\n\nInstall or update the driver of your graphics card. If it is up to date, check that your user account may use the graphics card, then start SuperPaperFlip again.</string>
     <string name="compile_info">This gets the game ready for your computer. It can take several minutes, and some new versions of SuperPaperFlip need it again.\n\nYou can use other programs in the meantime. If it gets interrupted, it picks up where it left off.</string>
     <string name="pc_crash_text">A crash log was saved. Please attach it if you report the problem on GitHub:\n%1$s</string>
+    <string name="crash_safe_mode">Safe mode</string>
+    <string name="crash_safe_text">“Safe mode” starts the plain game this one time: original resolution, no redrawn pictures, no game changes and no cheats. Your own settings come back at the next start.</string>
+    <string name="crash_reset">Reset picture</string>
+    <string name="crash_reset_text">“Reset picture” sets the resolution, the picture shape and VSync back to their starting values for good. Your game save and all other settings stay.</string>
+    <string name="your_files">Open the folder of your files</string>
+    <string name="your_files_hint">Your game saves and settings.</string>
+    <string name="folder_not_opened">The folder could not be opened. Open it in your file manager.</string>
     <string name="portable_hidden">Is a folder “portable” beside SuperPaperFlip not used? Quit, move SuperPaperFlip by itself to another folder in Finder, put “portable” beside it there and start it again.</string>
     <string name="pc_update_folder">This copy of SuperPaperFlip can\'t replace its own files here:\n%1$s\n\nYou can download the new version from GitHub:\n%2$s</string>
     <string name="pc_update_move">macOS runs the app from a hidden copy, so it can\'t update itself yet.\n\nClose it, move SuperPaperFlip.app to the Applications folder in Finder, and open it there. It will offer the update again.</string>

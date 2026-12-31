@@ -34,6 +34,7 @@
 #include "../setup_songs.h"
 #include "../system/ios.h"
 #include "../system/mods.h"
+#include "../system/scenes.h"
 #include "../vk/vk_window.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
@@ -394,6 +395,8 @@ JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leav
 // the game writes a file now
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
 // bits of live::news()
+JNI_FN(jboolean, inRoom)(JNIEnv*, jclass) { return (scenes::state() & scenes::kInRoom) != 0; }
+JNI_FN(void, toTitle)(JNIEnv*, jclass) { scenes::to_title(); }
 JNI_FN(jint, waitForNews)(JNIEnv*, jclass, jint known) { return (jint)live::wait_for_news((uint32_t)known); }
 // ---- the player's settings; the running game takes them on at once
 

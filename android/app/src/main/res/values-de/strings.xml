@@ -325,6 +325,9 @@
     <string name="opt_other_game_hint">Für eine andere Version des Spiels oder wenn die Datei verschoben wurde. Startet die App neu.</string>
     <string name="other_game_text">Die App startet neu und fragt nach dem Disc-Abbild deines Spiels. Spielstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="opt_group_trouble">Bei Problemen</string>
+    <string name="opt_title">Zurück zum Titelbild</string>
+    <string name="opt_title_hint">Verlässt das laufende Spiel, zum Beispiel um einen anderen Spielstand zu wählen.</string>
+    <string name="opt_title_go">Zum Titelbild</string>
     <string name="opt_restart">Neu starten</string>
     <string name="opt_restart_hint">Beendet das Spiel und startet es sofort wieder.</string>
     <string name="restart_text">Ungespeicherter Fortschritt geht verloren.</string>

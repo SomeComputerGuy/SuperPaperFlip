@@ -56,6 +56,8 @@ final class Native {
     static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();
     static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4;
+    static native boolean inRoom();  // toTitle() works
+    static native void toTitle();
     static native int waitForNews(int known);  // until what the game wants to show beside its picture is something else
     static native String gpuDriver();         // name and version of the one that runs, "" before the game starts
     static native boolean gpuDriverFailed();  // the chosen one could not be loaded: the system's runs

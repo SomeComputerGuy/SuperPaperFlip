@@ -5,6 +5,8 @@ mapName data 80525594
 story data 80525690
 player data 80510458
 nowSeq data 805AE0B8
+nextMap data 805AE918
+titleName data 80336262
 RunQueue data 80549030
 IdleContext data 80549130
 mapWork data 805ADFF0

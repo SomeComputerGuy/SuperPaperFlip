@@ -325,6 +325,9 @@
     <string name="opt_other_game_hint">Для другой версии игры или если файл перемещён. Перезапускает приложение.</string>
     <string name="other_game_text">Приложение перезапустится и попросит образ диска вашей игры. Сохранения и настройки остаются. Несохранённый прогресс теряется.</string>
     <string name="opt_group_trouble">Если что-то не так</string>
+    <string name="opt_title">Вернуться к титульному экрану</string>
+    <string name="opt_title_hint">Выходит из текущей игры, например чтобы выбрать другое сохранение.</string>
+    <string name="opt_title_go">К титулу</string>
     <string name="opt_restart">Перезапустить</string>
     <string name="opt_restart_hint">Закрывает игру и сразу запускает её снова.</string>
     <string name="restart_text">Несохранённый прогресс теряется.</string>

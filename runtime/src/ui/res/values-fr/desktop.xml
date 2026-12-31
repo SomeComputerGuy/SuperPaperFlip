@@ -8,6 +8,13 @@
     <string name="pc_slow_graphics">SuperPaperFlip ne peut pas utiliser votre carte graphique. Seul un rendu logiciel lent a été trouvé (%1$s).\n\nInstallez ou mettez à jour le pilote de votre carte graphique. S\'il est à jour, vérifiez que votre compte utilisateur peut utiliser la carte graphique, puis relancez SuperPaperFlip.</string>
     <string name="compile_info">Le jeu se prépare pour votre ordinateur. Cela peut prendre plusieurs minutes, et certaines nouvelles versions de SuperPaperFlip le demandent à nouveau.\n\nVous pouvez utiliser d\'autres programmes en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>
     <string name="pc_crash_text">Un journal de plantage a été enregistré. Joignez-le si vous signalez le problème sur GitHub :\n%1$s</string>
+    <string name="crash_safe_mode">Mode sans échec</string>
+    <string name="crash_safe_text">« Mode sans échec » lance le jeu tel quel cette fois-ci : résolution d’origine, sans images redessinées, sans modifications du jeu et sans triches. Vos réglages reviennent au prochain démarrage.</string>
+    <string name="crash_reset">Réinitialiser l\'image</string>
+    <string name="crash_reset_text">« Réinitialiser l’image » remet définitivement la résolution, le format de l’image et la VSync à leurs valeurs de départ. Votre sauvegarde et tous les autres réglages restent.</string>
+    <string name="your_files">Ouvrir le dossier de vos fichiers</string>
+    <string name="your_files_hint">Vos sauvegardes et vos réglages.</string>
+    <string name="folder_not_opened">Le dossier n\'a pas pu s\'ouvrir. Ouvrez-le dans votre gestionnaire de fichiers.</string>
     <string name="portable_hidden">Un dossier « portable » à côté de SuperPaperFlip n\'est pas utilisé ? Quittez, déplacez SuperPaperFlip seul dans un autre dossier avec le Finder, placez-y « portable » à côté, puis relancez-le.</string>
     <string name="pc_update_folder">Cette copie de SuperPaperFlip ne peut pas remplacer ses propres fichiers ici :\n%1$s\n\nVous pouvez télécharger la nouvelle version sur GitHub :\n%2$s</string>
     <string name="pc_update_move">macOS lance l\'application depuis une copie cachée : elle ne peut pas encore se mettre à jour.\n\nFermez-la, déplacez SuperPaperFlip.app dans le dossier Applications avec le Finder et ouvrez-la à cet endroit. Elle proposera de nouveau la mise à jour.</string>

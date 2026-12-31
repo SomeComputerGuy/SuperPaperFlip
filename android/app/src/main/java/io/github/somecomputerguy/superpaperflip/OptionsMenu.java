@@ -1235,6 +1235,12 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.PRE, Updater.USUAL_PRE);
         }
         group(R.string.opt_group_trouble);
+        submenu(row(R.string.opt_title, R.string.opt_title_hint), () -> new GameDialog(getContext()).title(R.string.opt_title).message(R.string.restart_text)
+                .button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
+                    Native.toTitle();
+                    closeToGame();
+                }).destructive().show());
+        if (!Native.inRoom()) dimLast();
         submenu(rowText(a.getString(R.string.opt_restart), a.getString(R.string.opt_restart_hint)), a::askRestart);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
     }

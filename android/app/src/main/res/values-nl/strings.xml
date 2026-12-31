@@ -325,6 +325,9 @@
     <string name="opt_other_game_hint">Voor een andere versie van het spel, of als het bestand is verplaatst. Start de app opnieuw.</string>
     <string name="other_game_text">De app start opnieuw en vraagt om de schijfkopie van je spel. Je saves en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="opt_group_trouble">Bij problemen</string>
+    <string name="opt_title">Terug naar het titelscherm</string>
+    <string name="opt_title_hint">Verlaat het lopende spel, bijvoorbeeld om een ander opgeslagen spel te kiezen.</string>
+    <string name="opt_title_go">Naar de titel</string>
     <string name="opt_restart">Herstarten</string>
     <string name="opt_restart_hint">Sluit het spel en start het meteen weer.</string>
     <string name="restart_text">Niet-opgeslagen voortgang gaat verloren.</string>

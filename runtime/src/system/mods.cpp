@@ -194,9 +194,10 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (it == map.end()) return err = std::string("the program's map has no ") + name, false;
         return at = it->second, true;
     };
-    uint32_t player = 0, now = 0;
-    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("player", player) || !find("nowSeq", now)) return false;
-    scenes::known_at(player, now);
+    scenes::Addresses at_scenes;
+    if (!find("pouch", g_pouch) || !find("story", g_story)
+        || !find("player", at_scenes.player) || !find("nowSeq", at_scenes.now) || !find("nextMap", at_scenes.next_map) || !find("titleName", at_scenes.title_name)) return false;
+    scenes::known_at(at_scenes);
     const auto word = [&](uint32_t a) { return program.inText(a) ? program.word(a) : 0; };
     uint32_t at = 0;
     for (const Place& s : kPlaces) {

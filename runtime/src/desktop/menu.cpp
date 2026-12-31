@@ -1,8 +1,12 @@
 #include "menu.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <future>
 #include <map>
 #include <optional>
@@ -13,6 +17,7 @@
 #include "../runtime.h"
 #include "../states.h"
 #include "../system/ios.h"
+#include "../system/scenes.h"
 #include "../ui/assets.h"
 #include "../vk/vk_window.h"
 #include "controls.h"
@@ -258,6 +263,18 @@ void watch_place() {
     });
 }
 
+void open_folder() {
+    std::error_code e;
+    const std::string path = std::filesystem::absolute(std::filesystem::path(config::save_dir).parent_path(), e).generic_string();
+    std::string address = path.starts_with('/') ? "file://" : "file:///";
+    for (const unsigned char c : path) {
+        char out[4];
+        snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
+        address += out;
+    }
+    if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened") + "\n\n" + path);
+}
+
 std::vector<Row> game() {
     std::vector<std::string> boosts = {text("opt_off")}, sizes;
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
@@ -273,9 +290,10 @@ std::vector<Row> game() {
              g_view.refill();
          }, .usual = kUsualTextSize},
     };
+    rows.push_back(heading("opt_group_files"));
+    rows.push_back({.kind = Row::Open, .label = text("your_files"), .hint = text("your_files_hint"), .act = [](int) { open_folder(); }});
     // The launcher gives its own copy of the game at every start.
     if (!places::by_launcher()) {
-        rows.push_back(heading("opt_group_files"));
         rows.push_back({.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
             sure("opt_other_game", text("other_game_text"), "res_restart_now", [] {
                 options::set("game", "");
@@ -285,6 +303,12 @@ std::vector<Row> game() {
     }
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
+    rows.push_back({.kind = Row::Open, .label = text("opt_title"), .hint = text("opt_title_hint"), .act = [](int) {
+        sure("opt_title", text("restart_text"), "opt_title_go", [] {
+            scenes::to_title();
+            g_leaving = true;
+        });
+    }, .enabled = (scenes::state() & scenes::kInRoom) != 0});
     rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
         ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
             {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {

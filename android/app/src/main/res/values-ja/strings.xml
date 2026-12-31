@@ -325,6 +325,9 @@
     <string name="opt_other_game_hint">別のバージョンのゲームを使うときや、ファイルを移動したときに選びます。アプリを再起動します。</string>
     <string name="other_game_text">アプリを再起動し、ゲームのディスクイメージを選び直します。セーブデータと設定は残りますが、セーブしていない進行状況は失われます。</string>
     <string name="opt_group_trouble">困ったときは</string>
+    <string name="opt_title">タイトル画面に戻る</string>
+    <string name="opt_title_hint">プレイ中のゲームをやめます。別のセーブデータを選ぶときなどに使います。</string>
+    <string name="opt_title_go">タイトルへ</string>
     <string name="opt_restart">再起動</string>
     <string name="opt_restart_hint">ゲームを終了して、すぐにもう一度起動します。</string>
     <string name="restart_text">セーブしていない進行状況は失われます。</string>

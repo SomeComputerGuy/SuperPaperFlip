@@ -22,6 +22,16 @@ namespace {
 
 std::string g_file;
 std::map<std::string, std::string> g_values;
+const std::map<std::string, std::string> kPlain = {{"res_lines", "480"}, {"redrawn", "0"}, {"vsync", "0"}, {"tv_aspect", "0"}, {"leave_state", "0"}, {"cheats", "0"}, {"skip_fade", "0"},
+                                                   {"intro_skip", "0"}, {"instant_text", "0"}, {"one_is_no", "0"}, {"hold_again", "0"}};
+std::map<std::string, std::string> g_plain;  // in the place of the player's, until one is changed
+bool g_is_plain = false;
+
+const std::string* find(const std::string& name) {
+    for (const auto* values : {&g_plain, &g_values})
+        if (const auto it = values->find(name); it != values->end()) return &it->second;
+    return nullptr;
+}
 
 void save() {
     const std::string part = g_file + ".new";
@@ -72,16 +82,17 @@ void load(const std::string& file) {
 bool empty() { return g_values.empty(); }
 
 int number(const std::string& name, int otherwise) {
-    const auto it = g_values.find(name);
-    return it == g_values.end() ? otherwise : whole(it->second).value_or(otherwise);
+    const std::string* value = find(name);
+    return value ? whole(*value).value_or(otherwise) : otherwise;
 }
 
 std::string word(const std::string& name, const std::string& otherwise) {
-    const auto it = g_values.find(name);
-    return it == g_values.end() ? otherwise : it->second;
+    const std::string* value = find(name);
+    return value ? *value : otherwise;
 }
 
 void set(const std::string& name, const std::string& value) {
+    g_plain.erase(name);
     g_values[name] = value;
     save();
     apply(name);
@@ -98,6 +109,14 @@ void clear() {
 
 void apply_all() {
     for (const auto& [name, value] : g_values) apply(name);
+    for (const auto& [name, value] : g_plain) apply(name);
 }
+
+void plain() {
+    g_plain = kPlain;
+    g_is_plain = true;
+}
+
+bool is_plain() { return g_is_plain; }
 
 }  // namespace desktop::options

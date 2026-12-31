@@ -4,6 +4,8 @@ mapName data 804B8E94
 story data 804B8F90
 player data 804A3D58
 nowSeq data 805419B8
+nextMap data 80542218
+titleName data 80333C0A
 RunQueue data 804DC930
 IdleContext data 804DCA30
 mapWork data 805418F0

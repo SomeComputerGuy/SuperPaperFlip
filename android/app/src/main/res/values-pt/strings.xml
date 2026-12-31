@@ -325,6 +325,9 @@
     <string name="opt_other_game_hint">Para outra versão do jogo ou se o ficheiro foi movido. Reinicia a aplicação.</string>
     <string name="other_game_text">A aplicação reinicia e pede a imagem de disco do teu jogo. Os jogos guardados e as definições ficam. O progresso não guardado perde-se.</string>
     <string name="opt_group_trouble">Em caso de problemas</string>
+    <string name="opt_title">Voltar ao ecrã de título</string>
+    <string name="opt_title_hint">Sai do jogo em curso, por exemplo para escolher outro.</string>
+    <string name="opt_title_go">Ir para o título</string>
     <string name="opt_restart">Reiniciar</string>
     <string name="opt_restart_hint">Fecha o jogo e volta a abri-lo logo a seguir.</string>
     <string name="restart_text">O progresso não guardado perde-se.</string>

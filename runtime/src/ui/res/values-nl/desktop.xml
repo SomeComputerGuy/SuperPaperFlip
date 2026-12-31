@@ -8,6 +8,13 @@
     <string name="pc_slow_graphics">SuperPaperFlip kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start SuperPaperFlip opnieuw.</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van SuperPaperFlip opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s</string>
+    <string name="crash_safe_mode">Veilige modus</string>
+    <string name="crash_safe_text">“Veilige modus” start deze ene keer het gewone spel: originele resolutie, geen opnieuw getekende beelden, geen spelwijzigingen en geen cheats. Je eigen instellingen komen bij de volgende start terug.</string>
+    <string name="crash_reset">Beeld herstellen</string>
+    <string name="crash_reset_text">“Beeld herstellen” zet de resolutie, de beeldverhouding en VSync blijvend terug op hun beginwaarden. Je opgeslagen spel en alle andere instellingen blijven.</string>
+    <string name="your_files">De map met je bestanden openen</string>
+    <string name="your_files_hint">Je opgeslagen spellen en instellingen.</string>
+    <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>
     <string name="portable_hidden">Wordt een map “portable” naast SuperPaperFlip niet gebruikt? Stop, verplaats alleen SuperPaperFlip in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>
     <string name="pc_update_folder">Deze kopie van SuperPaperFlip kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
     <string name="pc_update_move">macOS start de app vanuit een verborgen kopie, dus kan hij zichzelf nog niet bijwerken.\n\nSluit de app, verplaats SuperPaperFlip.app in de Finder naar de map Programma\'s en open hem daar. Dan biedt hij de update opnieuw aan.</string>

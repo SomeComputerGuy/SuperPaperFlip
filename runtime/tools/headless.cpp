@@ -61,6 +61,7 @@ namespace {
           "  --code <folder>            compiled code, made there if it is missing (default: interpreted)\n"
           "  --interpret                interprets all the same; with the functions that runs with that code found missing\n"
           "  --changed                  the program with our changes, as the app runs it (natives.h, mods.h)\n"
+          "  --title <n>                with --changed: goes back to the title at field n\n"
           "  --option <name=value@n>    with --changed: a setting of the player (mods.cpp), from field n on; without @n from the start\n"
           "  --fields <n>               stops after n television fields (default 2000)\n"
           "  --rate <n>                 60 or 120 of them in a second\n"
@@ -111,7 +112,7 @@ wii::Bytes read_file(const std::string& path) {
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
-uint32_t g_last_field = 2000;
+uint32_t g_last_field = 2000, g_title_at = 0;
 FILE* g_log = nullptr;
 std::string g_memory_file;
 std::map<std::string, uint64_t> g_counts;
@@ -372,6 +373,7 @@ void retrace(uint32_t fields) {
     pause_saves(fields);
 #endif
     set_options(fields);
+    if (g_title_at && fields == g_title_at) scenes::to_title();
 #ifndef HEADLESS_DRAWS  // there live.cpp does it
     scenes::after_field();
 #endif
@@ -513,6 +515,7 @@ int run(int argc, char** argv) {
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
+        else if (option == "--title") g_title_at = whole<uint32_t>(next());
         else if (option == "--state-again") g_state.again = true;
         else if (option == "--state-file") g_state.file = next();
         else if (option == "--state-at") state_at = next();

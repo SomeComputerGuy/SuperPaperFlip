@@ -203,6 +203,9 @@ int Stage::event(const SDL_Event& e) {
         default: break;
         }
         break;
+    case SDL_EVENT_DROP_FILE:
+        dropped_ = e.drop.data ? e.drop.data : "";
+        return dropped_.empty() ? kNothing : kDropped;
     default: break;
     }
     return kNothing;
@@ -262,10 +265,10 @@ int Stage::frame(const ui::SetupPage& page) {
     return kNothing;
 }
 
-int Stage::ask(const ui::SetupPage& page) {
+int Stage::ask(const ui::SetupPage& page, bool takes_file) {
     if (windowless_) return say(page.words), kClosed;
     for (;;)
-        if (const int result = frame(page); result != kNothing) return result;
+        if (const int result = frame(page); result != kNothing && (result != kDropped || takes_file)) return result;
 }
 
 int Stage::ask(ui::Dialog dialog) {
@@ -275,7 +278,7 @@ int Stage::ask(ui::Dialog dialog) {
     dialog_ = std::move(dialog);
     told_ = false;
     int result = kNothing;
-    while (result == kNothing) result = frame(page_);
+    while (result == kNothing || result == kDropped) result = frame(page_);
     dialog_.reset();
     return result;
 }
@@ -310,7 +313,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         page.detail = job.detail ? job.detail() : ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         const bool asking = dialog_ && !told_;
         const int pressed = frame(page);
-        if (result != Work::Done || pressed == kNothing) continue;
+        if (result != Work::Done || pressed == kNothing || pressed == kDropped) continue;
         if (asking) dialog_.reset();
         if (pressed == kClosed || (asking && pressed == 1)) {
             result = pressed == kClosed ? Work::Closed : Work::Cancelled;

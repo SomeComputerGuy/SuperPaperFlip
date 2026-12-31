@@ -64,9 +64,13 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
         if (stage.windowless()) page.words = "wrong-input game " + page.words;
         page.buttons = {{text("menu_about"), Button::Normal}, {text("opt_quit"), Button::Normal}, {text("setup_choose"), Button::Main}};
         for (;;) {
-            const int pressed = stage.ask(page);
+            const int pressed = stage.ask(page, true);
             if (pressed == 1 || pressed == Stage::kClosed) return nullptr;
             if (pressed == 0 && stage.ask(about()) == Stage::kClosed) return nullptr;
+            if (pressed == Stage::kDropped) {
+                path = stage.dropped();
+                break;
+            }
             if (pressed != 2) continue;
             [[maybe_unused]] const bool window = choose(stage, page, path);
             if (!path.empty()) break;

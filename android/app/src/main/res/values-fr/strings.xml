@@ -325,6 +325,9 @@
     <string name="opt_other_game_hint">Pour une autre version du jeu ou si le fichier a été déplacé. Redémarre l\'application.</string>
     <string name="other_game_text">L\'application redémarre et demande l\'image de disque de votre jeu. Les sauvegardes et les réglages restent. La progression non sauvegardée est perdue.</string>
     <string name="opt_group_trouble">En cas de problème</string>
+    <string name="opt_title">Retour à l\'écran titre</string>
+    <string name="opt_title_hint">Quitte la partie en cours, par exemple pour en choisir une autre.</string>
+    <string name="opt_title_go">À l\'écran titre</string>
     <string name="opt_restart">Redémarrer</string>
     <string name="opt_restart_hint">Ferme le jeu et le relance aussitôt.</string>
     <string name="restart_text">La progression non sauvegardée est perdue.</string>

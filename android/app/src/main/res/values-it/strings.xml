@@ -325,6 +325,9 @@
     <string name="opt_other_game_hint">Per un\'altra versione del gioco o se il file è stato spostato. Riavvia l\'app.</string>
     <string name="other_game_text">L\'app si riavvia e chiede l\'immagine del disco del tuo gioco. Salvataggi e impostazioni restano. I progressi non salvati vanno persi.</string>
     <string name="opt_group_trouble">In caso di problemi</string>
+    <string name="opt_title">Torna alla schermata del titolo</string>
+    <string name="opt_title_hint">Lascia la partita in corso, per esempio per sceglierne un’altra.</string>
+    <string name="opt_title_go">Al titolo</string>
     <string name="opt_restart">Riavvia</string>
     <string name="opt_restart_hint">Chiude il gioco e lo avvia subito di nuovo.</string>
     <string name="restart_text">I progressi non salvati vanno persi.</string>
