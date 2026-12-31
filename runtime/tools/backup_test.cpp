@@ -259,6 +259,33 @@ static void interrupted() {
         check(!finish() && levels() == before, "when it cannot be put in place, the save from before stays");
         fs::permissions(g_at / "save/restoring/save/R8PE", fs::perms::owner_all);
         check(finish() && levels() == before && !fs::exists(g_at / "save/restoring"), "and what was to be put there goes as soon as it can");
+
+        // the list of a restore that is in use cannot be deleted, and the player goes on
+        const fs::path ready = g_at / "save/restored";
+        const auto play_on = [&] {
+            prepare(), restore({true, false, false});
+            fs::permissions(ready, fs::perms::owner_read | fs::perms::owner_exec);
+            const bool in_use = finish() && levels() == after && fs::exists(ready / "files");
+            fs::permissions(ready, fs::perms::owner_all);
+            saves::write((g_at / "save/R8PE").string(), "wiimario00", game(40));
+            return in_use;
+        };
+        check(play_on() && finish() && levels() == Levels{40, 21, 7, 8} && !fs::exists(ready), "what is played after a restore stays when only its list was left");
+        const bool again = play_on();
+        put(g_at / "in/wiimario03", game(33));
+        read_files({g_at / "in/wiimario03"});
+        check(again && restore({true, false, false}) && levels() == Levels{40, 21, 7, 8} && finish() && levels() == Levels{40, 21, 7, 33}, "also when another restore follows");
+        const bool half = play_on();
+        put(ready / "save/R8PP/wiimario00", words("damaged"));  // a second game that is not in its place yet
+        Bytes list = read(ready / "files");
+        const Bytes more = words("save R8PP/wiimario00 100 0 0\n");
+        list.insert(list.begin() + (std::find(list.begin(), list.end(), '\n') - list.begin()) + 1, more.begin(), more.end());
+        put(ready / "files", list);
+        backup::finish();
+        bool kept = false;
+        for (const auto& k : backup::kept())
+            for (const auto& f : k.files) kept |= f.look.level == 40;
+        check(half && levels() == before && kept, "a restore that has to be taken back leaves a copy of what was played since");
     }
 #endif
 }

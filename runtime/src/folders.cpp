@@ -557,7 +557,8 @@ bool Places::note_orders(const std::vector<Old>& orders) const {
     for (const Old& o : orders) text += std::string(name(o.kind)) + "|" + written(o.at) + "\n";
     std::error_code e;
     if (!text.empty()) return std::count(text.begin(), text.end(), '\n') == (ptrdiff_t)orders.size() && write_whole(orders_, text);
-    fs::remove(orders_, e);  // needs no space
+    fs::remove(orders_, e);
+    sync(orders_.parent_path());
     return !e;
 }
 
@@ -576,21 +577,25 @@ bool Places::order(const Old& old) {
 }
 
 bool Places::carry_out() {
-    const std::vector<Old> all = orders();
-    std::vector<Old> wait;
-    bool ok = true;
-    for (const Old& o : all) {
+    std::vector<Old> now = orders(), wait;
+    const auto later = std::stable_partition(now.begin(), now.end(), [](const Old& o) {
         std::error_code e;
+        return fs::exists(o.at, e) || fs::exists(o.at.parent_path(), e);
+    });
+    wait.assign(later, now.end()), now.erase(later, now.end());
+    // An order that stayed would delete at the next start what the player has saved until then.
+    if (!now.empty() && !note_orders(wait)) return false;
+    bool ok = true;
+    for (const Old& o : now) {
         const std::string line = std::string(name(o.kind)) + "|" + o.at.generic_string();
-        if (!fs::exists(o.at, e) && !fs::exists(o.at.parent_path(), e)) wait.push_back(o);  // for its card or drive
-        else if (same(o.at, at(o.kind))) ok &= custom(o.kind) ? clear(o.kind, o.at) : folders::remove(o.kind, o.at);
+        if (same(o.at, at(o.kind))) ok &= custom(o.kind) ? clear(o.kind, o.at) : folders::remove(o.kind, o.at);
         else if (std::any_of(lines_.begin(), lines_.end(), [&](const auto& l) { return is_old(l.first) && l.second == line; })) {
             const bool gone = folders::remove(o.kind, o.at);
             if (gone) forget_old(o);
             ok &= gone;
         }
     }
-    return (all.size() == wait.size() || note_orders(wait)) && ok;
+    return ok;
 }
 
 void Places::forget_old(const Old& old) {

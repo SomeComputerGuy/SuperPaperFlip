@@ -21,6 +21,7 @@
 #include <sstream>
 #include <thread>
 
+#include "gx/hash.h"
 #include "runtime.h"
 #include "state_names.h"
 #include "states.h"
@@ -291,7 +292,7 @@ bool complete(const fs::path& folder, const fs::path& now) {
 // ---- a restore: what it changes, and the way back
 
 struct List {
-    struct File { std::string name; uint64_t size = 0; bool replaces = false, comes = true; };  // replaces: there was one before; !comes: that goes away
+    struct File { std::string name; uint64_t size = 0; bool replaces = false, comes = true; uint64_t sum = 0; };  // replaces: there was one before; !comes: that goes away; sum: of a save file
     std::vector<File> saves, states;  // "R8PE/wiimario00", "slot1.state"
     bool settings = false;
     uint64_t settings_size = 0, settings_now_size = 0;
@@ -306,7 +307,7 @@ struct List {
 std::string text(const List& l) {
     std::ostringstream out;
     out << "before " << l.before << "\n";
-    for (const auto& f : l.saves) out << "save " << f.name << " " << f.size << " " << f.replaces << "\n";
+    for (const auto& f : l.saves) out << "save " << f.name << " " << f.size << " " << f.replaces << " " << f.sum << "\n";
     for (const auto& f : l.states) out << (f.comes ? "state " : "gone ") << f.name << " " << f.size << " " << f.replaces << "\n";
     if (l.settings) out << "settings " << l.settings_size << " " << l.settings_now_size << "\n";
     out << "end\n";
@@ -324,7 +325,7 @@ bool parse(const Bytes& from, List& l) {
             l.settings = true;
             if (!(in >> l.settings_size >> l.settings_now_size)) return false;
         } else if (!(in >> f.name >> f.size >> f.replaces)) return false;
-        else if (word == "save" && f.name.size() > 5 && f.name[4] == '/' && known(f.name.substr(0, 4)) && of_game(f.name.substr(5))) l.saves.push_back(f);
+        else if (word == "save" && f.name.size() > 5 && f.name[4] == '/' && known(f.name.substr(0, 4)) && of_game(f.name.substr(5)) && in >> f.sum) l.saves.push_back(f);
         else if ((word == "state" || word == "gone") && state_slot(f.name)) f.comes = word == "state", l.states.push_back(f);
         else return false;
     }
@@ -409,11 +410,29 @@ bool history(const fs::path& from, const fs::path& to) {  // the earlier copies 
     return move(from / kHistory, to / kHistory);
 }
 
-bool back(const Item& i) {
+// The player has gone on since: the game has written the save, or a save state of another size is in its place.
+bool played(const List& l, const Item& i) {
+    std::error_code e;
+    if (!i.folder) {
+        const auto f = std::find_if(l.states.begin(), l.states.end(), [&](const auto& s) { return s.name == i.now.filename(); });
+        const uint64_t size = fs::file_size(i.now, e);
+        return !e && f != l.states.end() && f->size && size != f->size && (!f->name.ends_with(states::kState) || states::why_not(i.now.string()).empty());
+    }
+    return std::any_of(l.saves.begin(), l.saves.end(), [&](const auto& f) {
+        Bytes contents;
+        return i.now.filename() == f.name.substr(0, 4) && (!saves::read_file((i.now / f.name.substr(5)).string(), contents) || gx::hash64(contents.data(), contents.size()) != f.sum);
+    });
+}
+
+bool back(const List& l, const Item& i) {
     std::error_code e;
     const bool in_use = i.comes && at(i) == At::InUse, before = !e && fs::exists(i.before, e), now = !e && fs::exists(i.now, e);
     if (e) return false;
-    if (in_use && now && ((i.folder && before && !history(i.now, i.before)) || !move(i.now, i.next))) return false;
+    if (in_use && now) {
+        const bool since = played(l, i);
+        if (since && !i.folder) return true;
+        if ((i.folder && before && !history(i.now, i.before)) || !move(i.now, since ? fs::path(g_saves) / free_name() / i.now.filename() : i.next)) return false;
+    }
     if (!before) return true;
     if (!in_use && now && i.folder && !move(i.now, fs::path(g_saves) / free_name() / i.now.filename())) return false;  // of a game that ran meanwhile
     return move(i.before, i.now);
@@ -432,8 +451,8 @@ bool undo(const fs::path& in, List& l) {
     if (!saves::read_file((in / kList).string(), list)) return false;
     if (!parse(list, l)) l = seen(in);
     bool ok = true;
-    for (const Item& i : save_items(l, in)) ok &= back(i);
-    for (const Item& i : state_items(l)) ok &= back(i);
+    for (const Item& i : save_items(l, in)) ok &= back(l, i);
+    for (const Item& i : state_items(l)) ok &= back(l, i);
     if (fs::file_size(in / kSettingsNow, e) == l.settings_now_size && !e && l.settings) ok &= take_settings(in / kSettingsNow, l.settings_now_size);
     if (!l.before.empty()) fs::remove(fs::path(g_saves) / l.before, e);  // not with a save in it
     return ok && (l.states.empty() || saves::write_folder(g_states)) && saves::write_folder(g_saves);
@@ -449,6 +468,13 @@ bool end(const fs::path& in, const List& l) {
     return true;
 }
 
+// All of it was in use, and only its list stayed: there is nothing to go back to any more.
+bool ended(const List& l, const fs::path& in) {
+    const auto saves = save_items(l, in), states = state_items(l);
+    return !saves.empty() && std::all_of(saves.begin(), saves.end(), [](const Item& i) { return at(i) == At::InUse; }) &&
+           std::none_of(states.begin(), states.end(), [](const Item& i) { return at(i) == At::Waits || at(i) == At::Unknown; });
+}
+
 bool give_up() {
     List l;
     std::error_code e;
@@ -456,6 +482,14 @@ bool give_up() {
     if (undo(incoming(), l) && end(incoming(), l)) return true;
     LOG("[backup] a restore could not be undone");
     return false;
+}
+
+// Before another restore.
+bool clear_ready() {
+    List l;
+    Bytes list;
+    const bool done = saves::read_file((ready() / kList).string(), list) && parse(list, l) && ended(l, ready());
+    return (done || undo(ready(), l)) && end(ready(), l);
 }
 
 bool withdraw() { return give_up() && saves::rename_over(ready().string(), incoming().string()) && saves::write_folder(g_saves) && give_up(); }
@@ -724,7 +758,7 @@ std::string restore(const Parts& parts, const std::string& settings, std::vector
     std::error_code e;
     const fs::path in = incoming();
     // a save state that is still written uses the same names
-    if (!states_written() || (fs::exists(ready(), e) && !([] { List l; return undo(ready(), l) && end(ready(), l); }()))) return forget(), "files_not_written";
+    if (!states_written() || (fs::exists(ready(), e) && !clear_ready())) return forget(), "files_not_written";
     List l;
     l.before = free_name();
     const auto failed = [&] {
@@ -759,8 +793,9 @@ std::string restore(const Parts& parts, const std::string& settings, std::vector
         for (const std::string& game : names_in(in / "save", &good)) {
             const bool there = fs::exists(fs::path(g_saves) / game, e);
             for (const std::string& name : names_in(in / "save" / game, &good)) {
-                l.saves.push_back({game + "/" + name, fs::file_size(in / "save" / game / name, e), there});
-                good = good && !e && flush(in / "save" / game / name);
+                Bytes contents;
+                good = good && saves::read_file((in / "save" / game / name).string(), contents) && flush(in / "save" / game / name);
+                l.saves.push_back({game + "/" + name, contents.size(), there, true, gx::hash64(contents.data(), contents.size())});
             }
             good = good && saves::write_folder((in / "save" / game).string());
         }
@@ -832,13 +867,15 @@ std::string finish() {
     }
     List l;
     Bytes list;
-    std::string why = !saves::read_file((ready() / kList).string(), list) ? "backup_not_placed" : !parse(list, l) ? "backup_not_whole" : check(l);
+    std::string why = !saves::read_file((ready() / kList).string(), list) ? "backup_not_placed" : !parse(list, l) ? "backup_not_whole" : "";
+    const bool done = why.empty() && ended(l, ready());
+    if (why.empty() && !done) why = check(l);
     const auto saves = save_items(l, ready()), states = state_items(l);
     const auto place = [&] {
         for (const Item& i : saves)
             if (fs::exists(i.next, e) && !complete(i.next, fs::exists(i.now, e) ? i.now : i.before)) return false;
         for (const auto* items : {&states, &saves})
-            if (!std::all_of(items->begin(), items->end(), forward)) return false;
+            if (!done && !std::all_of(items->begin(), items->end(), forward)) return false;
         for (const Item& i : saves)
             if (!history(i.before, i.now)) return false;
         return (states.empty() || saves::write_folder(g_states)) && saves::write_folder(g_saves) && (!l.settings || take_settings(ready() / kSettings, l.settings_size));
@@ -848,7 +885,7 @@ std::string finish() {
     LOG("[backup] what was restored %s", why.empty() ? "is in place" : why.c_str());
     if (why == "restore_not_ended") return why;
     if (why.empty()) {
-        if (!end(ready(), l)) return "";  // the next start finds all in its place
+        if (!end(ready(), l)) return LOG("[backup] its list could not be deleted"), "";  // the next start does it
         for (const Item& i : saves) {
             bool read = true, spare = !holds_save(i.before, &read) && read;
             for (const std::string& other : before()) spare |= other != l.before && same(fs::path(g_saves) / other / i.now.filename(), i.before);

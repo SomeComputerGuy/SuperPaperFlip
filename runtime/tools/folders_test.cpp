@@ -97,6 +97,18 @@ static void deleting(const fs::path& at) {
     fs::rename(at / "away", card);
     check(places(data).carry_out() && !fs::exists(mine) && others(), "it waits for its card");
 
+#ifndef _WIN32
+    if (geteuid() != 0) {
+        start();
+        places(data).order(Kind::Save);
+        fs::permissions(data, fs::perms::owner_read | fs::perms::owner_exec);
+        const bool said = !places(data).carry_out(), left = read(mine) == "mine";
+        put(mine, "new");
+        fs::permissions(data, fs::perms::owner_all);
+        check(said && left, "an order that cannot be taken back is not carried out");
+    }
+#endif
+
     // an old folder
     start();
     places(data).set(Kind::Save, data / "save");
