@@ -32,8 +32,9 @@ struct Form {
     std::vector<double> p;
 };
 
-// How far each point is outside of it, less than 0 inside.
-void outside(const Form& f, const float* x, const float* y, size_t count, float* out);
+// How far each point is outside of it, less than 0 inside. `within` more than 0: the points are a row from left to right, and those
+// farther from the edge than that only have to be on the right side of it.
+void outside(const Form& f, const float* x, const float* y, size_t count, float* out, double within = 0);
 // The size of a small change of each number, that moves an edge by about 1/5 texel.
 std::vector<double> steps(const Form& f);
 

@@ -2,6 +2,7 @@
 // on top of the other. It needs nothing but the picture's texels.
 #pragma once
 #include <algorithm>
+#include <functional>
 
 #include "forms.h"
 #include "pixels.h"
@@ -16,8 +17,15 @@ struct Look {
     double hold = 0;  // more than 0: then all numbers together once more, held to what they were by so much
 };
 
+// Some pictures take many seconds. This is asked all the time while one is measured; if it is true, Stopped is thrown.
+using Stop = std::function<bool()>;
+struct Stopped {};
+inline void stop_if(const Stop& stop) {
+    if (stop && stop()) throw Stopped{};
+}
+
 // Empty: it is not made of such shapes.
-std::vector<Layer> find_shapes(const Drawing& d, const Look& look);
+std::vector<Layer> find_shapes(const Drawing& d, const Look& look, const Stop& stop = {});
 
 struct Mask {
     int w, h;

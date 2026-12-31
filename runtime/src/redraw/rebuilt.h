@@ -1,11 +1,11 @@
 // The pictures that the network does not enlarge well, as they are small and made of exact shapes: icons, windows, bubbles, tiles. For
-// each it is known here which way works best; what it looks like is measured in the player's own picture, but for a few plain ones.
+// each it is known here which way works best; what it looks like is measured in the player's own picture.
 #pragma once
 #include <cstdint>
 #include <vector>
 
 #include "../art/picture.h"
-#include "pixels.h"
+#include "fitter.h"
 
 namespace redraw {
 
@@ -20,6 +20,6 @@ struct Beside {
 const Beside* beside(const Way& way);
 
 // The picture kTimes as large, red in the lowest byte. Empty: it could not be measured.
-std::vector<uint32_t> rebuilt(const Way& way, const Drawing& d, const Drawing* beside);
+std::vector<uint32_t> rebuilt(const Way& way, const Drawing& d, const Drawing* beside, const Stop& stop = {});
 
 }  // namespace redraw

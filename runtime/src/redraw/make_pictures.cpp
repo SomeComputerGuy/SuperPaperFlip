@@ -183,10 +183,11 @@ std::optional<art::Picture> picture_in(disc::Partition& disc, const char* name, 
 }
 
 // The picture itself, or nothing.
-std::vector<uint32_t> draw(Job& j) {
+std::vector<uint32_t> draw(Job& j, const Stop& stop) {
     if (!j.icon.empty()) return j.icon;
     if (j.way) {
-        std::vector<uint32_t> now = rebuilt(*j.way, j.drawing, j.next_to_it ? &*j.next_to_it : nullptr);
+        std::vector<uint32_t> now = rebuilt(*j.way, j.drawing, j.next_to_it ? &*j.next_to_it : nullptr, stop);
+        if (now.empty()) LOG("[redraw] %016llX is not what it should be and stays as it is", (unsigned long long)j.texture);
         if (is_mask(j.drawing))
             for (uint32_t& t : now) t = (t >> 24) * 0x01010101u;
         return now;
@@ -220,8 +221,8 @@ std::vector<uint32_t> draw(Job& j) {
     return now;
 }
 
-std::vector<uint8_t> finish(Job& j, Packing packing) {
-    std::vector<uint32_t> now = draw(j);
+std::vector<uint8_t> finish(Job& j, Packing packing, const Stop& stop) {
+    std::vector<uint32_t> now = draw(j, stop);
     if (now.empty()) return {};
     int w = (j.drawing.w - 2 * j.beside) * kTimes, h = (j.drawing.h - 2 * j.above) * kTimes;
     std::vector<uint8_t> out;
@@ -405,7 +406,9 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
             for (Job j; queue.take(j);) {
                 const uint64_t bytes = j.bytes;
                 std::vector<uint8_t> levels;
-                if (!stopped()) levels = finish(j, packing);
+                try {
+                    if (!stopped()) levels = finish(j, packing, stopped);
+                } catch (const Stopped&) {}
                 if (!levels.empty() && !storage_has(path, limits.reserve)) full = true;
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
                 else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()), kRules)) {
@@ -462,7 +465,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     continue;
                 }
                 const int beside = p.repeat_s && !way ? kRepeated : 0, above = p.repeat_t && !way ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way};
+                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way, {}};
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {

@@ -57,15 +57,34 @@ void nearest(double x0, double y0, double x1, double y1, const float* x, const f
     }
 }
 
-void polygon(const Points& p, double larger, const float* x, const float* y, size_t count, float* out) {
+// The points of a row that are no farther than `reach` from a line lie between these two.
+std::pair<size_t, size_t> near_line(double ax, double ay, double bx, double by, double reach, const float* x, double y, size_t count) {
+    if (ay > by) std::swap(ax, bx), std::swap(ay, by);
+    if (y < ay - reach || y > by + reach) return {0, 0};
+    const auto at = [&](double v) { return by - ay < 1e-9 ? ax : ax + (bx - ax) * std::clamp((v - ay) / (by - ay), 0.0, 1.0); };
+    double from = at(y - reach), to = at(y + reach);
+    if (by - ay < 1e-9) from = ax, to = bx;
+    if (from > to) std::swap(from, to);
+    const auto first = std::lower_bound(x, x + count, float(from - reach)), last = std::upper_bound(first, x + count, float(to + reach));
+    return {size_t(first - x), size_t(last - x)};
+}
+
+void nearest_within(double ax, double ay, double bx, double by, double reach, const float* x, const float* y, size_t count, float* out) {
+    if (!count) return;
+    const auto [from, to] = near_line(ax, ay, bx, by, reach, x, double(y[0]), count);
+    if (from < to) nearest(ax, ay, bx, by, x + from, y + from, to - from, out + from);
+}
+
+void polygon(const Points& p, double larger, const float* x, const float* y, size_t count, float* out, double within) {
     std::fill_n(out, count, kFar);
     thread_local std::vector<float> side;
     side.assign(count, 1.0f);
     for (size_t k = 0; k < p.size(); k++) {
         const auto &a = p[k], &b = p[(k + 1) % p.size()];
-        nearest(a[0], a[1], b[0], b[1], x, y, count, out);
+        if (within > 0) nearest_within(a[0], a[1], b[0], b[1], larger + within, x, y, count, out);
+        else nearest(a[0], a[1], b[0], b[1], x, y, count, out);
         const float x0 = float(a[0]), y0 = float(a[1]), y1 = float(b[1]);
-        if (y0 == y1) continue;
+        if (y0 == y1 || (within > 0 && count && (y0 <= y[0]) == (y1 <= y[0]))) continue;
         const float steep = float(b[0] - a[0]) / (y1 - y0);
         for (size_t i = 0; i < count; i++) {
             const bool crosses = ((y0 <= y[i]) != (y1 <= y[i])) & (x[i] < x0 + (y[i] - y0) * steep);
@@ -76,9 +95,11 @@ void polygon(const Points& p, double larger, const float* x, const float* y, siz
     for (size_t i = 0; i < count; i++) out[i] = side[i] * std::sqrt(out[i]) - more;
 }
 
-void lines(const std::vector<std::array<double, 4>>& all, double half, const float* x, const float* y, size_t count, float* out) {
+void lines(const std::vector<std::array<double, 4>>& all, double half, const float* x, const float* y, size_t count, float* out, double within) {
     std::fill_n(out, count, kFar);
-    for (const auto& l : all) nearest(l[0], l[1], l[2], l[3], x, y, count, out);
+    for (const auto& l : all)
+        if (within > 0) nearest_within(l[0], l[1], l[2], l[3], std::abs(half) + within, x, y, count, out);
+        else nearest(l[0], l[1], l[2], l[3], x, y, count, out);
     const float r = float(std::abs(half));
     for (size_t i = 0; i < count; i++) out[i] = std::sqrt(out[i]) - r;
 }
@@ -241,7 +262,7 @@ std::string text(const Rgba& c) {
 
 }  // namespace
 
-void outside(const Form& f, const float* x, const float* y, size_t count, float* out) {
+void outside(const Form& f, const float* x, const float* y, size_t count, float* out, double within) {
     const auto& p = f.p;
     switch (f.kind) {
     case Kind::All: std::fill_n(out, count, -1000.0f); return;
@@ -269,13 +290,13 @@ void outside(const Form& f, const float* x, const float* y, size_t count, float*
         for (size_t i = 0; i < count; i++) out[i] = std::max(out[i], (x[i] - cx) * nx + (y[i] - cy) * ny - d);
         return;
     }
-    case Kind::Polygon: polygon(points(p.data(), p.size() / 2), 0, x, y, count, out); return;
-    case Kind::RoundPolygon: polygon(points(p.data() + 1, p.size() / 2), std::max(p[0], 0.0), x, y, count, out); return;
-    case Kind::Star4: polygon(star(p, 4), std::max(p[5], 0.0), x, y, count, out); return;
-    case Kind::Star5: polygon(star(p, 5), std::max(p[5], 0.0), x, y, count, out); return;
-    case Kind::Line: lines({{p[0], p[1], p[2], p[3]}}, p[4], x, y, count, out); return;
-    case Kind::Angle: lines({{p[0], p[1], p[2], p[3]}, {p[2], p[3], p[4], p[5]}}, p[6], x, y, count, out); return;
-    case Kind::Cross: lines({{p[0], p[1], p[2], p[3]}, {p[4], p[5], p[6], p[7]}}, p[8], x, y, count, out); return;
+    case Kind::Polygon: polygon(points(p.data(), p.size() / 2), 0, x, y, count, out, within); return;
+    case Kind::RoundPolygon: polygon(points(p.data() + 1, p.size() / 2), std::max(p[0], 0.0), x, y, count, out, within); return;
+    case Kind::Star4: polygon(star(p, 4), std::max(p[5], 0.0), x, y, count, out, within); return;
+    case Kind::Star5: polygon(star(p, 5), std::max(p[5], 0.0), x, y, count, out, within); return;
+    case Kind::Line: lines({{p[0], p[1], p[2], p[3]}}, p[4], x, y, count, out, within); return;
+    case Kind::Angle: lines({{p[0], p[1], p[2], p[3]}, {p[2], p[3], p[4], p[5]}}, p[6], x, y, count, out, within); return;
+    case Kind::Cross: lines({{p[0], p[1], p[2], p[3]}, {p[4], p[5], p[6], p[7]}}, p[8], x, y, count, out, within); return;
     case Kind::Arc: {
         const float cx = float(p[0]), cy = float(p[1]), r = float(p[2]), c = float(std::cos(p[3])), s = float(std::sin(p[3])), half = float(std::abs(p[5]));
         const float most = float(std::clamp(p[4], 0.0, kPi)), ec = std::cos(most), es = std::sin(most);
@@ -286,7 +307,7 @@ void outside(const Form& f, const float* x, const float* y, size_t count, float*
         }
         return;
     }
-    case Kind::Curve: polygon(curve(p), 0, x, y, count, out); return;
+    case Kind::Curve: polygon(curve(p), 0, x, y, count, out, within); return;
     }
 }
 
@@ -311,7 +332,7 @@ Cover cover(const Form& f, int w, int h) {
     for (size_t j = 0; j < down; j++) {
         std::ranges::fill(y, (float(c.top) + float(j) + 0.5f) / kTimes);
         float* const out = &c.part[j * across];
-        outside(f, x.data(), y.data(), across, out);
+        outside(f, x.data(), y.data(), across, out, 0.75 / kTimes);
         for (size_t i = 0; i < across; i++) out[i] = std::min(std::max(0.5f - out[i] * kTimes, 0.0f), 1.0f);
     }
     return c;

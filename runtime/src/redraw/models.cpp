@@ -23,11 +23,19 @@ constexpr int kHole = -1;
 using Pieces = std::vector<Piece>;
 using Build = std::function<Pieces(const Numbers&)>;
 
+// A colour that changes across its shape: from the middle of its circle outwards, from its top down, or in some even way.
+struct Run {
+    int color;
+    enum { Out, Down, Even } way;
+    Numbers at{};  // where its colours are, 0 to 1 of the shape
+};
+
 struct Plan {
     std::vector<Numbers> starts;
     Numbers step;
     Build build;
     int first_row = 0;  // what is above doesn't count
+    std::vector<Run> runs{};
 };
 
 constexpr double kFar = 99;  // beyond any edge of these pictures, for parts that go on there
@@ -42,7 +50,7 @@ Numbers same(double v, size_t count) { return Numbers(count, v); }
 // Finds the numbers of a plan. The colours are none of them: for given shapes they follow from the texels.
 class Tuner {
 public:
-    Tuner(const Drawing& d, Build build, int first_row = 0) : w_(d.w), h_(d.h), build_(std::move(build)), first_row_(first_row) {
+    Tuner(const Drawing& d, Build build, int first_row = 0, std::vector<Run> runs = {}, const Stop& stop = {}) : stop_(stop), w_(d.w), h_(d.h), build_(std::move(build)), first_row_(first_row), runs_(std::move(runs)) {
         for (const uint32_t t : d.texels) {
             const float a = float(t >> 24) / 255;
             texels_.push_back({float(t & 255) / 255 * a, float(t >> 8 & 255) / 255 * a, float(t >> 16 & 255) / 255 * a, a});
@@ -69,6 +77,7 @@ public:
             keep_ = false;
             std::vector<std::vector<float>> slope(n);
             for (size_t i = 0; i < n; i++) {
+                stop_if(stop_);
                 Numbers a = v, b = v;
                 a[i] += step[i], b[i] -= step[i];
                 slope[i] = off(a);
@@ -77,13 +86,20 @@ public:
             }
             std::vector<float> weight(r.size());
             for (size_t k = 0; k < r.size(); k++) weight[k] = float(1 / std::sqrt(1 + double(r[k]) * r[k] / (soft * soft)));
+            // most numbers change a small part of the picture only
+            std::vector<std::pair<size_t, size_t>> part;
+            for (const std::vector<float>& s : slope) {
+                const auto changed = [](float e) { return e != 0; };
+                const auto last = std::find_if(s.rbegin(), s.rend(), changed);
+                part.push_back({size_t(std::ranges::find_if(s, changed) - s.begin()), size_t(s.rend() - last)});
+            }
             Numbers a(n * n), b(n);
             for (size_t i = 0; i < n; i++) {
                 std::vector<float> row(r.size());
-                for (size_t k = 0; k < r.size(); k++) row[k] = slope[i][k] * weight[k], b[i] -= double(row[k]) * r[k];
+                for (size_t k = part[i].first; k < part[i].second; k++) row[k] = slope[i][k] * weight[k], b[i] -= double(row[k]) * r[k];
                 for (size_t j = 0; j <= i; j++) {
                     double sum = 0;
-                    for (size_t k = 0; k < r.size(); k++) sum += double(row[k] * slope[j][k]);
+                    for (size_t k = std::max(part[i].first, part[j].first); k < std::min(part[i].second, part[j].second); k++) sum += double(row[k] * slope[j][k]);
                     a[i * n + j] = a[j * n + i] = sum;
                 }
             }
@@ -121,7 +137,11 @@ public:
     std::vector<Layer> layers(const Numbers& v, bool shaded = false, const Point* light = nullptr) {
         const Pieces pieces = build_(v);
         const std::vector<std::vector<float>> parts = parts_of(pieces);
-        const std::vector<Rgba> mixed = colors(parts);
+        const std::vector<Rgba> mixed = colors(parts, parts.size());
+        std::vector<std::vector<float>> split = parts;
+        add_runs(split, pieces);
+        const std::vector<Rgba> of_runs = runs_.empty() ? std::vector<Rgba>{} : colors(split, parts.size());
+        size_t next = parts.size();
         std::vector<Filling> fillings;
         for (size_t c = 0; c < parts.size(); c++) {
             // from the texels that are of nothing else, if there are some
@@ -141,8 +161,17 @@ public:
                     color[k] = (all[all.size() / 2] + all[(all.size() - 1) / 2]) / 2;
                 }
             Filling f{'f', {}, {}, {color}};
-            if (light) f = falling_off(own, at, *light);
-            else if (shaded && own.size() >= 10) f = fill(own, at, false).filling;
+            const auto run = std::ranges::find(runs_, int(c), &Run::color);
+            if (run != runs_.end() && run->way != Run::Even) {
+                f = place_of(*run, pieces);
+                for (size_t i = 0; i < f.at.size(); i++) {
+                    Rgba at_it{0, 0, 0, 255};
+                    for (size_t k = 0; k < 3; k++) at_it[k] = std::clamp(of_runs[next + i][k] * 255, 0.0, 255.0);
+                    f.colors.push_back(at_it);
+                }
+                next += f.at.size();
+            } else if (light) f = falling_off(own, at, *light);
+            else if ((shaded || run != runs_.end()) && own.size() >= 10) f = fill(own, at, false).filling;
             fillings.push_back(std::move(f));
         }
         std::vector<Layer> out;
@@ -151,43 +180,119 @@ public:
     }
 
 private:
+    struct Area {
+        int left, top, right, bottom;
+    };
+
+    // Grows by where two covers are not the same.
+    static void add_difference(Area& area, const Cover& a, const Cover& b) {
+        const auto at = [](const Cover& c, int x, int y) { return x < c.left || x >= c.right || y < c.top || y >= c.bottom ? 0.0f : c.part[size_t(y - c.top) * size_t(c.right - c.left) + size_t(x - c.left)]; };
+        const int left = std::min(a.left, b.left), right = std::max(a.right, b.right);
+        for (int y = std::min(a.top, b.top); y < std::max(a.bottom, b.bottom); y++) {
+            int from = left, to = right;
+            while (from < to && at(a, from, y) == at(b, from, y)) from++;
+            if (from == to) continue;
+            while (at(a, to - 1, y) == at(b, to - 1, y)) to--;
+            area = {std::min(area.left, from), std::min(area.top, y), std::max(area.right, to), std::max(area.bottom, y + 1)};
+        }
+    }
+
     // How much of each texel each colour has.
     std::vector<std::vector<float>> parts_of(const Pieces& pieces) {
         int n = 0;
         for (const Piece& p : pieces) n = std::max(n, p.color + 1);
-        const size_t across = size_t(w_) * kTimes, all = across * size_t(h_) * kTimes;
-        std::vector<std::vector<float>> sheet(static_cast<size_t>(n), std::vector<float>(all));
-        if (keep_) kept_.clear();
+        const bool some = !keep_ && kept_.size() == pieces.size();  // only what differs from the kept ones is laid again
+        std::vector<Cover> made(pieces.size());
+        std::vector<const Cover*> covers;
+        Area area = some ? Area{w_ * kTimes, h_ * kTimes, 0, 0} : Area{0, 0, w_ * kTimes, h_ * kTimes};
         for (size_t i = 0; i < pieces.size(); i++) {
             const Piece& p = pieces[i];
-            const bool known = !keep_ && i < kept_.size() && kept_[i].first == p.p;
-            Cover made;
-            if (!known) made = cover({p.kind, p.p}, w_, h_);
-            const Cover& c = known ? kept_[i].second : made;
-            const size_t width = size_t(std::max(c.right - c.left, 0));
-            for (int y = c.top; y < c.bottom; y++) {
-                const float* const from = &c.part[size_t(y - c.top) * width];
-                for (size_t k = 0; k < sheet.size(); k++) {
-                    float* const to = &sheet[k][size_t(y) * across + size_t(c.left)];
-                    if (int(k) == p.color)
-                        for (size_t x = 0; x < width; x++) to[x] = to[x] * (1 - from[x]) + from[x];
-                    else
-                        for (size_t x = 0; x < width; x++) to[x] *= 1 - from[x];
+            if (some && kept_[i].first == p.p) {
+                covers.push_back(&kept_[i].second);
+                continue;
+            }
+            made[i] = cover({p.kind, p.p}, w_, h_);
+            covers.push_back(&made[i]);
+            if (some) add_difference(area, kept_[i].second, made[i]);
+        }
+        std::vector<std::vector<float>> out = some ? kept_parts_ : std::vector<std::vector<float>>(size_t(n), std::vector<float>(texels_.size()));
+        area = {area.left / kTimes * kTimes, area.top / kTimes * kTimes, (area.right + kTimes - 1) / kTimes * kTimes, (area.bottom + kTimes - 1) / kTimes * kTimes};
+        if (area.left < area.right && area.top < area.bottom) {
+            const size_t across = size_t(area.right - area.left), down = size_t(area.bottom - area.top);
+            std::vector<std::vector<float>> sheet(size_t(n), std::vector<float>(across * down));
+            for (size_t i = 0; i < pieces.size(); i++) {
+                const Cover& c = *covers[i];
+                const int left = std::max(c.left, area.left), right = std::min(c.right, area.right);
+                if (left >= right) continue;
+                const size_t width = size_t(right - left);
+                for (int y = std::max(c.top, area.top); y < std::min(c.bottom, area.bottom); y++) {
+                    const float* const from = &c.part[size_t(y - c.top) * size_t(c.right - c.left) + size_t(left - c.left)];
+                    for (size_t k = 0; k < sheet.size(); k++) {
+                        float* const to = &sheet[k][size_t(y - area.top) * across + size_t(left - area.left)];
+                        if (int(k) == pieces[i].color)
+                            for (size_t x = 0; x < width; x++) to[x] = to[x] * (1 - from[x]) + from[x];
+                        else
+                            for (size_t x = 0; x < width; x++) to[x] *= 1 - from[x];
+                    }
                 }
             }
-            if (keep_) kept_.push_back({p.p, std::move(made)});
+            for (size_t k = 0; k < sheet.size(); k++)
+                for (size_t y = 0; y < down; y++)
+                    for (size_t x = 0; x < across; x += kTimes) {
+                        const float* const from = &sheet[k][y * across + x];
+                        float& to = out[k][(size_t(area.top) + y) / kTimes * size_t(w_) + (size_t(area.left) + x) / kTimes];
+                        if (y % kTimes == 0) to = 0;
+                        to += (from[0] + from[1] + from[2] + from[3]) / (kTimes * kTimes);
+                    }
         }
-        std::vector<std::vector<float>> out(sheet.size(), std::vector<float>(texels_.size()));
-        for (size_t k = 0; k < sheet.size(); k++)
-            for (int y = 0; y < h_ * kTimes; y++)
-                for (int x = 0; x < w_; x++) {
-                    const float* const from = &sheet[k][size_t(y) * across + size_t(x) * kTimes];
-                    out[k][size_t(y / kTimes) * w_ + x] += (from[0] + from[1] + from[2] + from[3]) / (kTimes * kTimes);
-                }
+        if (keep_) {
+            kept_.clear();
+            for (size_t i = 0; i < pieces.size(); i++) kept_.push_back({pieces[i].p, std::move(made[i])});
+            kept_parts_ = out;
+        }
         return out;
     }
 
-    std::vector<Rgba> colors(const std::vector<std::vector<float>>& parts) const {
+    // Where a run begins and how long it is.
+    static Filling place_of(const Run& run, const Pieces& pieces) {
+        const Piece& p = *std::ranges::find(pieces, run.color, &Piece::color);
+        if (run.way == Run::Out) return {'r', {p.p[0], p.p[1], p.p[2], p.p[2]}, run.at, {}};
+        double top = 1e9, bottom = -1e9;
+        if (p.kind == Kind::Oval) top = p.p[1] - p.p[3], bottom = p.p[1] + p.p[3];
+        else
+            for (size_t i = 1; i < p.p.size(); i += 2) top = std::min(top, p.p[i]), bottom = std::max(bottom, p.p[i]);
+        Filling f{'l', {kPi / 2}, {}, {}};
+        for (const double a : run.at) f.at.push_back(top + (bottom - top) * a);
+        return f;
+    }
+
+    // Splits a part among the colours of its run; of an even one there are how it changes across, down and from the middle outwards.
+    void add_runs(std::vector<std::vector<float>>& parts, const Pieces& pieces) const {
+        for (const Run& run : runs_) {
+            const std::vector<float> whole = parts[size_t(run.color)];
+            const size_t n = run.way == Run::Even ? 3 : run.at.size(), first = parts.size();
+            parts.resize(first + n, std::vector<float>(whole.size()));
+            const Filling f = run.way == Run::Even ? Filling{} : place_of(run, pieces);
+            for (size_t t = 0; t < whole.size(); t++) {
+                if (whole[t] == 0) continue;
+                const double x = int(t) % w_ + 0.5, y = int(t) / w_ + 0.5;
+                if (run.way == Run::Even) {
+                    const double a = x / w_ - 0.5, b = y / h_ - 0.5;
+                    parts[first][t] = float(whole[t] * a), parts[first + 1][t] = float(whole[t] * b), parts[first + 2][t] = float(whole[t] * (a * a + b * b));
+                    continue;
+                }
+                const double at = std::clamp(run.way == Run::Out ? std::hypot(x - f.from[0], y - f.from[1]) / f.from[2] : y, f.at.front(), f.at.back());
+                size_t i = 0;
+                while (i + 2 < n && f.at[i + 1] < at) i++;
+                const double part = (at - f.at[i]) / (f.at[i + 1] - f.at[i]);
+                parts[first + i][t] = float(whole[t] * (1 - part)), parts[first + i + 1][t] = float(whole[t] * part);
+            }
+            if (run.way != Run::Even) std::ranges::fill(parts[size_t(run.color)], 0.0f);
+        }
+    }
+
+    // `plain`: so many are colours, the rest their runs.
+    std::vector<Rgba> colors(const std::vector<std::vector<float>>& parts, size_t plain) const {
         const size_t n = parts.size(), first = size_t(first_row_) * w_;
         std::vector<Rgba> out(n);
         std::vector<double> weight(texels_.size(), 1.0);
@@ -215,21 +320,30 @@ private:
                 weight[t] = 1 / std::sqrt(1 + most * most / 0.01);
             }
             for (size_t i = 0; i < n; i++)
-                for (size_t k = 0; k < 3; k++) out[i][k] = std::clamp(b[i * 3 + k], 0.0, 1.0);
+                for (size_t k = 0; k < 3; k++) out[i][k] = plain == n ? std::clamp(b[i * 3 + k], 0.0, 1.0) : b[i * 3 + k];
         }
         return out;
     }
 
     std::vector<float> off(const Numbers& v) {
-        const std::vector<std::vector<float>> parts = parts_of(build_(v));
-        const std::vector<Rgba> c = colors(parts);
+        const Pieces pieces = build_(v);
+        std::vector<std::vector<float>> parts = parts_of(pieces);
+        const size_t plain = parts.size();
+        add_runs(parts, pieces);
+        const std::vector<Rgba> c = colors(parts, plain);
+        std::vector<char> alpha(parts.size(), 1);  // how an even run changes is no part of its own
+        size_t next = plain;
+        for (const Run& run : runs_) {
+            if (run.way == Run::Even) std::fill_n(&alpha[next], 3, char(0));
+            next += run.way == Run::Even ? 3 : run.at.size();
+        }
         std::vector<float> out;
         out.reserve(texels_.size() * 4);
         for (size_t t = size_t(first_row_) * w_; t < texels_.size(); t++) {
             std::array<float, 4> sum{};
             for (size_t i = 0; i < parts.size(); i++) {
                 for (size_t k = 0; k < 3; k++) sum[k] += parts[i][t] * float(c[i][k]);
-                sum[3] += parts[i][t];
+                if (alpha[i]) sum[3] += parts[i][t];
             }
             for (size_t k = 0; k < 4; k++) out.push_back(sum[k] - texels_[t][k]);
         }
@@ -264,12 +378,15 @@ private:
         return f;
     }
 
+    Stop stop_;
     int w_, h_;
     Build build_;
     int first_row_;
+    std::vector<Run> runs_;
     std::vector<std::array<float, 4>> texels_;
     bool keep_ = false;
     std::vector<std::pair<Numbers, Cover>> kept_;
+    std::vector<std::vector<float>> kept_parts_;  // what they made
 };
 
 // ---- the models: numbers to begin with, from the size of what is drawn, and the pieces for given numbers
@@ -510,6 +627,115 @@ std::optional<Plan> bubble_edge(const Drawing& d) {
     }};
 }
 
+// ---- signs, buttons and plain parts
+
+Numbers placed(const Bounds& b, const Numbers& at) {
+    Numbers out;
+    for (size_t i = 0; i < at.size(); i += 2) out.insert(out.end(), {b.x(at[i]), b.y(at[i + 1])});
+    return out;
+}
+
+// A sign with a rim and the same once more below it as its shadow: `at` are the corners of the sign in its bounds.
+Plan sign(const Bounds& b, const Numbers& at) {
+    const size_t n = at.size();
+    Plan p{{}, same(0.15, 2 * n + 4), [n](const Numbers& v) {
+        Numbers rim{v[2 * n]}, shadow{v[2 * n + 1]};
+        for (size_t i = 0; i < n; i++) rim.push_back(v[i]), shadow.push_back(v[i] + v[2 * n + 2 + i % 2]);
+        return Pieces{{Kind::RoundPolygon, shadow, 0}, {Kind::RoundPolygon, rim, 1}, {Kind::Polygon, part(v, n, n), 2}};
+    }};
+    for (const double q : {0.0, 1.0}) {
+        const Bounds in{b.l + 2, b.t + 2, b.r - 3 - q, b.b - 3 - q};
+        Numbers v = placed({b.l + 1, b.t + 1, b.r - 2 - q, b.b - 2 - q}, at);
+        const Numbers inner = placed(in, at);
+        v.insert(v.end(), inner.begin(), inner.end());
+        v.insert(v.end(), {1, 1, 1 + q, 1 + q});
+        p.starts.push_back(v);
+    }
+    return p;
+}
+
+// upright, the same on both sides, with two rims; its inside runs from one colour to another
+Plan arrow(const Bounds& b) {
+    Plan p{{}, same(0.15, 28), [](const Numbers& v) {
+        Pieces out;
+        const double x = v[0];
+        for (int i = 0; i < 3; i++) {
+            const double* const q = &v[size_t(1 + 9 * i)];  // the tip, then wing, its lower corner, where the stem begins, the stem's end
+            out.push_back({Kind::Polygon, {x, q[0], x + q[1], q[2], x + q[3], q[4], x + q[5], q[6], x + q[7], q[8], x - q[7], q[8], x - q[5], q[6], x - q[3], q[4], x - q[1], q[2]}, i});
+        }
+        return out;
+    }, 0, {{2, Run::Down, {0.15, 0.32, 0.48, 0.65, 0.82, 0.98}}}};
+    const double half = b.w() / 2;
+    for (const double rim : {2.5, 3.5}) {
+        Numbers v{(b.l + b.r) / 2};
+        for (int i = 0; i < 3; i++) {
+            const double in = rim * i;
+            v.insert(v.end(), {b.t + in * 1.4, half - in * 1.4, b.y(0.5), half * 0.47, b.y(0.67) - in * 1.2, half * 0.33 - in * 0.45, b.y(0.6) - in * 1.3, half * 0.38 - in * 0.8, b.b - in});
+        }
+        p.starts.push_back(v);
+    }
+    return p;
+}
+
+// round, with a dark rim and a light spot
+Plan button(const Bounds& b) {
+    Plan p{{}, same(0.1, 7), [](const Numbers& v) { return Pieces{circle(v[0], v[1], v[2], 0), circle(v[0], v[1], v[3], 1), circle(v[4], v[5], v[2] * 0.35, 2)}; }, 0, {{1, Run::Out, {0.45, 0.67, 0.9}}, {2, Run::Out, {0, 0.5, 0.77, 1}}}};
+    const double x = (b.l + b.r) / 2, y = (b.t + b.b) / 2, r = (b.w() + b.h()) / 4;
+    for (const double k : {0.25, 0.35}) p.starts.push_back({x, y, r, r * 0.82, x - r * 0.35, y - r * 0.35, r * k});
+    return p;
+}
+
+// four ovals in each other; the innermost runs from light to dark
+Plan ball(const Bounds& b) {
+    const double x = (b.l + b.r) / 2, y = (b.t + b.b) / 2, w = b.w() / 2, h = b.h() / 2;
+    return {{{x, y, w, h, y, w * 0.955, h * 0.957, y - h * 0.04, w * 0.955, h * 0.92, y - h * 0.035, w * 0.875, h * 0.855}}, same(0.15, 13), [](const Numbers& v) {
+        Pieces out;
+        for (size_t i = 0; i < 4; i++) out.push_back({Kind::Oval, {v[0], v[1 + 3 * i], v[2 + 3 * i], v[3 + 3 * i]}, int(i)});
+        return out;
+    }, 0, {{3, Run::Down, {0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1}}}};
+}
+
+// two dark blades across each other, a light bar on each
+Plan two_blades(const Bounds& b) {
+    Plan p{{}, same(0.15, 24), [](const Numbers& v) {
+        return Pieces{{Kind::Polygon, part(v, 0, 8), 0}, {Kind::Polygon, part(v, 8, 8), 0}, box(v[16], v[17], v[18], v[19], 1), {Kind::Polygon, {v[20], v[21], v[22], v[23], v[22], v[23] + v[18] - v[16], v[20], v[21] + v[18] - v[16]}, 1}};
+    }};
+    for (const double q : {0.25, 0.32}) {
+        Numbers v = placed(b, {q, 0, 1 - q, 0, 1 - q, 1, q, 1, 0, q, 1, q, 1, 1 - q, 0, 1 - q});
+        v.insert(v.end(), {b.x(0.42), b.y(0.15), b.x(0.58), b.y(0.85), b.x(0.15), b.y(0.42), b.x(0.85), b.y(0.42)});
+        p.starts.push_back(v);
+    }
+    return p;
+}
+
+// a bent line and a wide one below it, from side to side
+Plan chevrons(const Drawing& d) {
+    const double w = d.w, h = d.h;
+    return {{{w / 2, h * 0.54, 1, 2.2, w / 2, h * 0.9, h, 1}}, {0.15, 0.15, 0.01, 0.15, 0.15, 0.15, 0.15, 0.01}, [w](const Numbers& v) {
+        const double far = w;
+        return Pieces{{Kind::Angle, {v[0] - far, v[1] - far * v[2], v[0], v[1], v[0] + far, v[1] - far * v[2], v[3]}, 0},
+            {Kind::Polygon, {v[4] - far, v[5] - far * v[7], v[4], v[5], v[4] + far, v[5] - far * v[7], v[4] + far, v[6] - far * v[7], v[4], v[6], v[4] - far, v[6] - far * v[7]}, 0}};
+    }};
+}
+
+// level ones from side to side: two edges, each a dark line with a lighter one
+Plan stripes(const Drawing& d) {
+    const double h = d.h;
+    return {{{2, 3, 4.3, h - 3, h - 2, h - 0.7, h + 2}, {2, 3, 4.3, h - 3, h - 2, h - 0.7, h + 0.5}}, same(0.1, 7), [](const Numbers& v) {
+        const auto level = [](double from, double to, int color) { return box(-kFar, from, kFar, to, color); };
+        return Pieces{{Kind::All, {}, 0}, level(v[3], v[6], 1), level(v[0], v[1], 2), level(v[1], v[2], 3), level(v[4], v[5], 2)};
+    }};
+}
+
+Plan slab(const Bounds& b) {
+    return {{{b.l, b.t, b.r, b.b, b.h() * 0.2}, {b.l, b.t, b.r, b.b, b.h() * 0.35}}, same(0.15, 5), [](const Numbers& v) { return Pieces{{Kind::RoundBox, v, 0}}; }};
+}
+
+// all of it but a quarter of an oval around the upper left corner
+Plan glow(const Drawing& d) {
+    return {{{0, 0, double(d.w), double(d.h)}}, same(0.15, 4), [](const Numbers& v) { return Pieces{{Kind::All, {}, 0}, {Kind::Oval, v, kHole}}; }, 0, {{0, Run::Even}}};
+}
+
 // ---- the word
 
 // A letter of straight strokes, as wide as they are upright and level; its corners are then found one by one.
@@ -575,7 +801,7 @@ std::vector<Point> large_g(const Drawing& d) {
     return g;
 }
 
-std::vector<Layer> intelligent(const Drawing& d, const Drawing& letters) {
+std::vector<Layer> intelligent(const Drawing& d, const Drawing& letters, const Stop& stop) {
     constexpr std::string_view kWord = "INTELLIGENT";
     const std::vector<Point> g = large_g(letters);
     if (g.empty()) return {};
@@ -620,10 +846,10 @@ std::vector<Layer> intelligent(const Drawing& d, const Drawing& letters) {
                 for (const Point& c : g) p.insert(p.end(), {v[0] + c[0] * (v[2] - v[0]) + v[4] * (c[1] - 0.5), v[1] + c[1] * (v[3] - v[1]) + v[5] * (c[0] - 0.5)});
                 return p;
             };
-            Tuner t(cut(left, above, to + 3, int(bottom) + 3), [&](const Numbers& v) { return on_ground(placed(v)); });
+            Tuner t(cut(left, above, to + 3, int(bottom) + 3), [&](const Numbers& v) { return on_ground(placed(v)); }, 0, {}, stop);
             form = placed(t.run({double(from - left), top - above, double(to - left), bottom - above, 0, 0}, same(0.15, 6), 25, 0.1).v);
         } else {
-            Tuner t(cut(left, 0, to + 2, d.h), on_ground);
+            Tuner t(cut(left, 0, to + 2, d.h), on_ground, 0, {}, stop);
             double least = 1e18;
             for (const double upright : {3.8, 4.6})
                 for (const double level : {3.4, 4.2}) {
@@ -644,15 +870,15 @@ std::vector<Layer> intelligent(const Drawing& d, const Drawing& letters) {
         }
         for (const Numbers& f : forms) out.push_back({Kind::Polygon, f, 1});
         return out;
-    });
+    }, 0, {}, stop);
     const Numbers v = t.run({2.2, 0.4, 0.8}, same(0.15, 3), 25, 0.15).v;
     return t.layers(t.run(v, same(0.045, 3), 12, 0.08).v);
 }
 
 }  // namespace
 
-std::vector<Layer> measure(const Drawing& d, Model model, const Drawing* letters) {
-    if (model == Model::Intelligent) return letters ? intelligent(d, *letters) : std::vector<Layer>{};
+std::vector<Layer> measure(const Drawing& d, Model model, const Drawing* letters, const Stop& stop) {
+    if (model == Model::Intelligent) return letters ? intelligent(d, *letters, stop) : std::vector<Layer>{};
     const std::optional<Bounds> b = bounds(d);
     if (!b) return {};
     // so much more than measured, where a thin part next to a texel's edge is seen too thick or too thin
@@ -677,9 +903,19 @@ std::vector<Layer> measure(const Drawing& d, Model model, const Drawing* letters
     case Model::Blobs: p = blobs(*b), whole = false; break;
     case Model::BubbleEdge: p = bubble_edge(d), more = {{0, 0.25}}, whole = false; break;
     case Model::Intelligent: break;
+    case Model::Check: p = sign(*b, {0, 0.38, 0.13, 0.2, 0.41, 0.6, 0.86, 0, 1, 0.16, 0.42, 1}), whole = false; break;
+    case Model::CrossMark: p = sign(*b, {0, 0.23, 0.28, 0, 0.5, 0.26, 0.72, 0, 1, 0.27, 0.73, 0.5, 1, 0.73, 0.72, 1, 0.5, 0.72, 0.16, 1, 0, 0.7, 0.28, 0.48}), whole = false; break;
+    case Model::Arrow: p = arrow(*b); break;
+    case Model::Button: p = button(*b), whole = false; break;
+    case Model::Ball: p = ball(*b), whole = false; break;
+    case Model::TwoBlades: p = two_blades(*b), whole = false; break;
+    case Model::Chevrons: p = chevrons(d), whole = false; break;
+    case Model::Stripes: p = stripes(d); break;
+    case Model::Slab: p = slab(*b); break;
+    case Model::Glow: p = glow(d), whole = false; break;
     }
     if (!p) return {};
-    Tuner t(d, p->build, p->first_row);
+    Tuner t(d, p->build, p->first_row, p->runs, stop);
     Tuner::Result best{{}, 1e18};
     for (const Numbers& start : p->starts)
         if (Tuner::Result r = t.run(start, p->step, 25, 0.15); r.cost < best.cost) best = std::move(r);

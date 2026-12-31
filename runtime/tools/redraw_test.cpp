@@ -484,8 +484,24 @@ void shapes() {
         const Way* const squares = way_of(0x025256042FAE45BA, 16, 16);
         const std::vector<uint32_t> square = squares ? rebuilt(*squares, {16, 16, std::vector<uint32_t>(256, 0xFF336699)}, nullptr) : std::vector<uint32_t>();
         const Way* const plain = way_of(0xD28E6B2B3CB4C33F, 152, 56);
-        const std::vector<uint32_t> bar = plain ? rebuilt(*plain, {152, 56, std::vector<uint32_t>(152 * 56)}, nullptr) : std::vector<uint32_t>();
-        check(square.size() == 4096 && square[700] == 0xFF336699 && bar.size() == 152 * 56 * 16 && bar[size_t(28 * 4) * 608 + 304] == 0xFFFFFFFF && !(bar[0] >> 24), "squares stay squares, a plain shape is painted");
+        Drawing bar_in{152, 56, std::vector<uint32_t>(152 * 56)};
+        for (int y = 8; y < 48; y++)
+            for (int x = 6; x < 147; x++) bar_in.texels[size_t(y) * 152 + x] = 0xFFFFFFFF;
+        const std::vector<uint32_t> bar = plain ? rebuilt(*plain, bar_in, nullptr) : std::vector<uint32_t>();
+        check(square.size() == 4096 && square[700] == 0xFF336699 && bar.size() == 152 * 56 * 16 && bar[size_t(28 * 4) * 608 + 304] == 0xFFFFFFFF && !(bar[0] >> 24), "squares stay squares, a plain bar is measured");
+        for (const uint64_t texture : {0xD28E6B2B3CB4C33Full, 0x60BF1C62E6833E23ull}) {  // one way each
+            const int wide = texture == 0x60BF1C62E6833E23 ? 48 : 152;
+            const Way* const way = way_of(texture, wide, 56);
+            Drawing box{wide, 56, std::vector<uint32_t>(size_t(wide) * 56)};
+            for (int y = 10; y < 40; y++)
+                for (int x = 10; x < 38; x++) box.texels[size_t(y) * wide + x] = 0xFFFFFFFF;
+            int asked = 0;
+            bool gave_up = false;
+            try {
+                if (way) rebuilt(*way, box, nullptr, [&] { return ++asked == 3; });
+            } catch (const Stopped&) { gave_up = true; }
+            check(gave_up && asked == 3, "a picture in work is given up at once");
+        }
         check(way && !way_of(0x455F20E1735F7961, 56, 48) && !way_of(1, 56, 56) && !beside(*way), "a picture that is rebuilt is known by its name and size");
         // white along the lower edge, green beside what is empty at the upper one: that is nearer than the other side
         const std::vector<uint32_t> strip = paint(8, 8, " P 0 4 0 6 8 6 8 8 0 8 f ffffffff P 0 4 0 1 8 1 8 3 0 3 f 00ff00ff");

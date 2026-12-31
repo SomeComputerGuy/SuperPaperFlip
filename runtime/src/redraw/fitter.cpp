@@ -21,6 +21,7 @@ struct Source {
     int w, h;
     std::vector<Texel> texels;
     std::vector<Rgba> straight;
+    const Stop& stop;
 };
 
 double apart(const Texel& a, const Texel& b) {
@@ -269,7 +270,7 @@ Areas areas(const Source& s, double limit, int thick) {
 class Goal {
 public:
     // `hard`: a texel there is all or nothing
-    Goal(const std::vector<float>& want, const std::vector<float>& weight, const Mask& hard) : w(hard.w), h(hard.h), mask(w, h) {
+    Goal(const std::vector<float>& want, const std::vector<float>& weight, const Mask& hard, const Stop& stop) : stop(stop), w(hard.w), h(hard.h), mask(w, h) {
         for (size_t i = 0; i < want.size(); i++) mask.on[i] = want[i] > 0.5f;
         const Mask a = wider(wider(mask, true), true), b = wider(wider(inverse(mask), true), true);
         std::vector<size_t> near, far;
@@ -327,6 +328,7 @@ public:
         return sum;
     }
 
+    const Stop& stop;
     const int w, h;
     Mask mask;
     int left, top, right, bottom;
@@ -355,6 +357,7 @@ Form fitted(const Goal& g, Form f) {
     double now = cost(r), hold = 0.05;
     for (int round = 0; round < 14; round++) {
         for (size_t i = 0; i < n; i++) {
+            stop_if(g.stop);
             Form a = f, b = f;
             a.p[i] += step[i], b.p[i] -= step[i];
             g.off(a, up), g.off(b, down);
@@ -901,7 +904,7 @@ std::optional<Built> build(const Source& s, const Areas& areas, const std::vecto
         }
         if (any_mixed) hard = narrower(hard);
         if (std::ranges::none_of(want, [](float v) { return v > 0.5f; })) continue;
-        Found f = find(Goal(want, weight, hard));
+        Found f = find(Goal(want, weight, hard, s.stop));
         out.cost += f.cost;
         Filled filled{{'-', {}, {}, {}}, 0};
         if (!clear[size_t(k)]) {
@@ -961,6 +964,7 @@ void refine(const Source& s, std::vector<Layer>& layers, double held) {
     for (int round = 0; round < 8; round++) {
         std::vector<std::vector<std::pair<uint32_t, float>>> slope(n);
         for (size_t i = 0; i < n; i++) {
+            stop_if(s.stop);
             std::vector<float> side[2];
             for (const int up : {0, 1}) {
                 std::vector<Layer> all = layers;
@@ -1260,9 +1264,9 @@ bool solved(std::vector<double> a, std::vector<double>& b, size_t n, size_t side
     return true;
 }
 
-std::vector<Layer> find_shapes(const Drawing& d, const Look& look) {
+std::vector<Layer> find_shapes(const Drawing& d, const Look& look, const Stop& stop) {
     constexpr int kMostAreas = 40;
-    Source s{d.w, d.h, {}, {}};
+    Source s{d.w, d.h, {}, {}, stop};
     for (const uint32_t t : d.texels) {
         const float a = float(t >> 24);
         s.texels.push_back({float(t & 255) * a / 255, float(t >> 8 & 255) * a / 255, float(t >> 16 & 255) * a / 255, a});
