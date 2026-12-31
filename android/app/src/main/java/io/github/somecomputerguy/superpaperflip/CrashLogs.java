@@ -84,7 +84,7 @@ final class CrashLogs {
         d.button(R.string.crash_start_game, then).primary()
                 .button(tv ? R.string.crash_save : R.string.crash_share, () -> share(a, prefs, List.of(log), then, again));
         if (!tv) d.button(R.string.crash_github, () -> reportOnGitHub(a, prefs, () -> read(log), false, again, then));
-        d.show();
+        d.button(R.string.opt_quit, ((MainActivity) a)::quitApp).destructive().show();
     }
 
     private static void details(Activity a, int text) {
