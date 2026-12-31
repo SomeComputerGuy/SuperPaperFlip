@@ -48,6 +48,7 @@ struct GuestThread {
     std::vector<uint32_t> chain;
     bool again = false, took_state = false;  // took_state: it is the one that ran when the state was taken
     int32_t cpu_budget = 0;      // the clock when its turn came
+    uint64_t away = 0;           // see away()
     jmp_buf end;
     uint32_t entry = 0;          // of the first thread
     void (*prepare)(Cpu*) = nullptr;
@@ -312,11 +313,17 @@ void select_thread(Cpu* c) {
     c->r[3] = 0;
 }
 
+uint64_t& away() {
+    static uint64_t none;  // no thread yet
+    return g_running ? g_running->away : none;
+}
+
 void give_way(Cpu* c, uint32_t function) {
     if (interrupted() || !(c->msr & PPC_MSR_EE) || (int32_t)ld32(machine.addresses.scheduler_off) > 0) return;  // later
     hardware::flush_pipe(c);
     c->preempt = g_at_function ? kAtFunction : 0;
     GuestThread* me = g_running;
+    const uint64_t before = work_done(c) - me->away;
     me->left = *c;  // the function that runs does not know of this call
     me->at = function ? function : kInLoop;
     c->r[3] = 0;
@@ -327,6 +334,7 @@ void give_way(Cpu* c, uint32_t function) {
     *c = me->left;
     me->at = kInSelect;
     c->budget = budget, c->preempt = preempt;
+    me->away = work_done(c) - before;
     take_interrupts(c);
 }
 

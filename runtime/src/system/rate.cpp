@@ -11,7 +11,9 @@
 #include "../guest_map.h"
 #include "../runtime.h"
 #include "clock.h"
+#include "interrupts.h"
 #include "machine.h"
+#include "threads.h"
 
 namespace rate {
 namespace {
@@ -30,17 +32,21 @@ enum : uint32_t {
     kRequests = kState + 0x14,   // how many things the step asked to be drawn
     kDue = kState + 0x18,        // the retrace at which the console would draw the step
     kWait = kState + 0x1C,       // how long that is after the one at which it is drawn first
+    kAhead = kState + 0x3C,      // the frame counter is one ahead
     kSeeds = kState + 0x20,      // where the random numbers stood when it was first drawn (2)
     kStart = kState + 0x28,      // when that was
     kTook = kState + 0x30,       // the work of drawing it first
     kStep = kState + 0x38,       // the number of the step that is drawn
     kBetween = kState + 0x40,    // a matrix
 };
-struct Variables { uint32_t requests, request, order, camera, seeds[2]; } g_at;  // how many requests, the first one, their pointers in the order they are drawn
+struct Variables { uint32_t globals, requests, request, order, camera, seeds[2]; } g_at;  // how many requests, the first one, their pointers in the order they are drawn
 struct Functions { uint32_t camera, picture_done; } g_call;
 
 bool fast() { return ld32(kParts) != 0; }
 bool again() { return ld32(kPart) != 0; }  // the same step is drawn once more
+uint64_t g_picture_start = 0, g_picture_away = 0;  // the work when the last one began, and what others had taken by then
+uint64_t g_due_away = 0;                           // the same at the retrace kDue
+uint32_t g_picture_at = 0;                               // its retrace
 uint32_t retraces() { return console::machine.video.fields - ld32(kFirst); }
 
 // The addresses that rate_places.inc lists for a use
@@ -55,22 +61,38 @@ bool listed(List list, uint32_t address) { return std::ranges::binary_search(g_l
 uint64_t ld64(uint32_t at) { return (uint64_t)ld32(at) << 32 | ld32(at + 4); }
 void st64(uint32_t at, uint64_t v) { st32(at, (uint32_t)(v >> 32)), st32(at + 4, (uint32_t)v); }
 
+void count(int retraces) {  // in the game's frame counter
+    const uint32_t at = ld32(g_at.globals) + 0x14;
+    st32(at, ld32(at) + retraces);
+}
+void pass(Cpu* c, uint64_t work) {  // time without anything; what is due meanwhile comes at its time
+    while (work) {
+        const uint32_t part = (uint32_t)std::min<uint64_t>(work, (uint32_t)std::max(c->budget, 0) + 1);
+        c->budget -= (int32_t)part, work -= part;
+        if (c->budget < 0) ppc_clock(c);
+    }
+}
+
 // The console draws the last step from its next retrace on and begins this one as soon as that is done. So does this: at the same
 // time to the tick, though the first picture came earlier and the last one took less, as what moves by itself did not again.
 void begin_step(Cpu* c) {
     const uint32_t parts = std::max(ld32(kParts), 1u);
     if (fast() && ld32(kDue)) {
+        if (ld32(kAhead)) st32(kAhead, 0), count(-1);
         const uint32_t next = retraces() + 1, due = ld32(kDue);
-        const uint64_t done = console::work_done(c);
-        if (!again()) st64(kTook, done - ld64(kStart) * console::kWorkPerTick);
+        // Interrupts and other threads are no part of what drawing takes: others come while it is drawn the last time.
+        const uint64_t took = console::work_done(c) - g_picture_start - (console::away() - g_picture_away);
+        if (!again()) st64(kTook, took);
         if (next <= due) {
             st32(kPart, std::min(next + parts - due, parts) - 1), st32(g_at.requests, ld32(kRequests)), c->pc = 0;
             return;
         }
-        const uint64_t begins = (ld64(kStart) + ld32(kWait)) * console::kWorkPerTick + ld64(kTook);
-        for (uint64_t now = done; now < begins; now = console::work_done(c)) {  // what is due until then comes at its time
-            c->budget -= (int32_t)std::min<uint64_t>(begins - now, (uint32_t)std::max(c->budget, 0) + 1);
-            if (c->budget < 0) ppc_clock(c);
+        const uint64_t drawn = (ld64(kStart) + ld32(kWait)) * console::kWorkPerTick;
+        if (g_picture_at == due) pass(c, ld64(kTook) > took ? ld64(kTook) - took : 0);
+        else {
+            while (console::work_done(c) < drawn) pass(c, drawn - console::work_done(c));
+            const uint64_t since = console::work_done(c) - drawn - (console::away() - g_due_away);
+            pass(c, ld64(kTook) > since ? ld64(kTook) - since : 0);
         }
         st32(kPart, 0);
     }
@@ -88,6 +110,7 @@ void count_retrace(Cpu* c) {
     const uint32_t parts = ld32(kParts), part = retraces() % parts, sixtieth = retraces() / parts;
     console::schedule(c, console::Event::Retrace, console::machine.video.field_start + (part + 1) * kSixtieth / parts - part * kSixtieth / parts);
     st32(kSeen, sixtieth != ld32(kCounted)), st32(kCounted, sixtieth);
+    if (ld32(kSeen) && sixtieth == ld32(kDue) / parts) g_due_away = console::away();
     between(c);
 }
 // Only a finished picture waits for any of them (r0: the count now, r30: before).
@@ -177,9 +200,10 @@ void look_at_place(Drawing& d, uint32_t function, uint32_t argument, bool follow
         return;
     }
 }
-void sort(Cpu*) {  // a picture begins
-    g_picture++;
+void sort(Cpu* c) {  // a picture begins
+    g_picture++, g_picture_at = retraces(), g_picture_start = console::work_done(c), g_picture_away = console::away();
     if (ld32(kStep) != g_step) g_step = ld32(kStep), g_drawings.clear(), g_cameras.clear();  // a save state
+    if (g_picture_at < (again() ? ld32(kDue) : (g_picture_at + ld32(kParts) - 1) / ld32(kParts) * ld32(kParts))) st32(kAhead, 1), count(1);  // the console draws it after its next retrace
     if (again()) {  // sorted from the same order as before, or equal ones would change theirs
         for (uint32_t i = 0; i < ld32(kRequests); i++) st32(ld32(g_at.order) + i * 4, ld32(g_at.request) + i * 16);
         for (uint32_t i = 0; i < 2; i++) st32(g_at.seeds[i], ld32(kSeeds + i * 4));  // it takes the same random numbers again
@@ -187,7 +211,7 @@ void sort(Cpu*) {  // a picture begins
     }
     for (uint32_t i = 0; i < 2; i++) st32(kSeeds + i * 4, ld32(g_at.seeds[i]));
     const uint32_t parts = ld32(kParts), n = retraces(), due = (n + parts - 1) / parts * parts;
-    st32(kDue, due), st64(kStart, console::machine.video.field_start), st32(kWait, (due - n) * kSixtieth / parts);
+    st32(kDue, due), st64(kStart, console::machine.video.field_start), st32(kWait, due == n ? 0 : kSixtieth - n % parts * kSixtieth / parts);
     st32(kRequests, ld32(g_at.requests));
     st32(kStep, ++g_step);
     std::erase_if(g_drawings, [](const auto& d) { return g_step - d.second.step > 1; });
@@ -264,7 +288,7 @@ struct Place {
     int32_t to;    // how far it may go on, 0: it doesn't; the number of the list or variable
     uint32_t at[7];
 };
-enum Variable : int32_t { kRequestCount = 100, kRequest, kOrder, kCameraNumber, kSeed, kSeed2, kCamera, kPictureDone };
+enum Variable : int32_t { kGlobals = 100, kRequestCount, kRequest, kOrder, kCameraNumber, kSeed, kSeed2, kCamera, kPictureDone };
 #include "rate_places.inc"
 
 }  // namespace
@@ -277,12 +301,12 @@ bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites
     if (known == std::end(kPrograms)) return err = "the places for more than 60 pictures a second are not known in this program", false;
     const int disc = known->column;
     for (auto& list : g_lists) list.clear();
-    uint32_t* const variables[] = {&g_at.requests, &g_at.request, &g_at.order, &g_at.camera, &g_at.seeds[0], &g_at.seeds[1], &g_call.camera, &g_call.picture_done};
+    uint32_t* const variables[] = {&g_at.globals, &g_at.requests, &g_at.request, &g_at.order, &g_at.camera, &g_at.seeds[0], &g_at.seeds[1], &g_call.camera, &g_call.picture_done};
     for (const Place& p : kPlaces) {
         const uint32_t at = p.at[disc];
         if (!at) continue;
         if (p.run) sites.push_back({at, p.run, p.to ? at + p.to : 0, p.run == begin_step ? 0 : kParts});
-        else if (p.to >= kRequestCount) *variables[p.to - kRequestCount] = at;
+        else if (p.to >= kGlobals) *variables[p.to - kGlobals] = at;
         else g_lists[p.to].push_back(at);
     }
     for (auto& list : g_lists) std::ranges::sort(list);

@@ -11,6 +11,7 @@ constexpr struct { std::string_view hash; int column; } kPrograms[] = {
     {"5989832e69984bd1ddd193985a5e713b3ce1669a564d104d9c89e1f53bfdbee4", 6},  // kr0
 };
 const Place kPlaces[] = {
+    {nullptr, kGlobals, {0x8056D198, 0x8056C9F8, 0x8056CB78, 0x805AE178, 0x80542498, 0x80541A78, 0x805D7978}},
     {nullptr, kRequestCount, {0x8056D7F0, 0x8056D050, 0x8056D1D0, 0x805AE7D0, 0x80542AF0, 0x805420D0, 0x805D7F80}},
     {nullptr, kRequest, {0x8056D7E8, 0x8056D048, 0x8056D1C8, 0x805AE7C8, 0x80542AE8, 0x805420C8, 0x805D7F78}},
     {nullptr, kOrder, {0x8056D7EC, 0x8056D04C, 0x8056D1CC, 0x805AE7CC, 0x80542AEC, 0x805420CC, 0x805D7F7C}},
