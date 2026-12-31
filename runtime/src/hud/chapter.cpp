@@ -219,6 +219,8 @@ struct ChapterMap::Page {
     std::shared_ptr<const Drawn> draw(const Key& k) {
         auto out = std::make_shared<Drawn>();
         out->key = k;
+        const auto elsewhere = [&page = chapter_page(k.page)](const auto& one) { return !std::ranges::binary_search(page, one.first); };
+        std::erase_if(rooms, elsewhere), std::erase_if(small, elsewhere);
         Raster to((int)k.w, (int)k.h);
         const auto middle = [&](int room) {
             const Rect r = inner(cell(k, room));

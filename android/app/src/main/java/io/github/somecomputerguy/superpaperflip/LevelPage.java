@@ -144,6 +144,7 @@ final class LevelPage extends View {
     private void paragraph(Canvas canvas, String s, float size, Typeface letters) {
         if (s == null) return;
         TextPaint own = new TextPaint(paint);
+        own.setTextAlign(Paint.Align.LEFT);  // the layout puts each line in the middle
         own.setTypeface(Lettering.covers(s) ? letters : Typeface.DEFAULT_BOLD);
         StaticLayout lines;
         do {
