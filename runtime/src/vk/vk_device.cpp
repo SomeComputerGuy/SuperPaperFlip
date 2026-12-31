@@ -2262,16 +2262,25 @@ struct FgSent {
 uint32_t g_fg_present_id = 0;
 FgSent g_fg_sent[64];
 
+// when the pictures of a window were on the display, each told once
+uint32_t past_times(VkSwapchainKHR of, VkPastPresentationTimingGOOGLE (&t)[16]) {
+    // never room for more than there are: gamescope's layer before 3.17 removes as many as there is room for and destroys memory
+    uint32_t n = 0;
+    if (vkGetPastPresentationTimingGOOGLE(R.device, of, &n, nullptr) != VK_SUCCESS || !n) return 0;
+    n = std::min<uint32_t>(n, std::size(t));
+    const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, of, &n, t);
+    return r == VK_SUCCESS || r == VK_INCOMPLETE ? n : 0;
+}
+
 void fg_read_shown() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!g_display_timing || !g_sc.sc || g_sc.stale) return;
     VkPastPresentationTimingGOOGLE t[16];
-    uint32_t n = 16;
+    uint32_t n = 0;
     refresh_clock::Clock v;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, g_sc.sc, &n, t);
-        if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
+        if (!(n = past_times(g_sc.sc, t))) return;
     }
     const bool clock = refresh_clock::read(v);
     const int64_t slept = native_window::slept();
