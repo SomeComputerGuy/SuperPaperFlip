@@ -5,7 +5,6 @@ mobjWp data 8056C910
 acWp data 8056C950
 caseWp data 8056C978
 itemWp data 8056C9E0
-evtDoorWp data 8056CA20
 shopWp data 8056CA30
 seqCurrent data 8056CAB8
 seqNext data 8056CABC

@@ -157,12 +157,18 @@
     </string-array>
     <string name="opt_level_page">Страница уровня на втором экране</string>
     <string name="opt_level_page_here">Страница уровня на этом устройстве</string>
-    <string name="opt_level_page_hint">Во время игры показывает там карту комнаты, в которой вы находитесь, а также здоровье, очки и монеты.</string>
+    <string name="opt_level_page_hint">Во время игры показывает там карту комнаты, в которой вы находитесь, а также здоровье, очки и монеты. Нажимайте там, чтобы сменить персонажа или пиксла и использовать предметы.</string>
     <string name="opt_both">Страница под игрой</string>
     <string name="opt_both_hint">Сверху игра, под ней карта комнаты, здоровье, очки и монеты.</string>
     <string name="page_hp">Здоровье</string>
     <string name="page_score">Очки</string>
     <string name="page_coins">Монеты</string>
+    <string name="page_pixls">Пиксл</string>
+    <string name="page_items">Предметы</string>
+    <string name="page_game_menu">Меню игры</string>
+    <string name="page_settings">Настройки</string>
+    <string name="page_tap_again">Нажмите ещё раз</string>
+    <string name="page_close">Закрыть</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода.</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>

@@ -4,16 +4,13 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <condition_variable>
 #include <cstring>
 #include <deque>
-#include <mutex>
 #include <optional>
 #include <string_view>
-#include <thread>
 
-#include "../platform.h"
 #include "side_view.h"
+#include "work.h"
 
 namespace hud {
 
@@ -33,12 +30,6 @@ bool has_map(std::string_view room) {
     for (const std::string_view no : {"bos_", "an3_16", "mac_22", "aa", "mg"})
         if (room.starts_with(no)) return false;
     return !room.empty();
-}
-
-ImagePtr image_of(const art::Picture& p) {
-    std::vector<uint8_t> out(p.pixels.size() * 4);
-    memcpy(out.data(), p.pixels.data(), out.size());
-    return p.pixels.empty() ? nullptr : Image::straight(p.w, p.h, std::move(out));
 }
 
 void rectangle(Outline& to, float x, float y, float w, float h) {
@@ -76,70 +67,6 @@ ImagePtr edge(int side) {
     }
     return std::make_shared<Image>(across ? n : 1, across ? 1 : n, std::move(p));
 }
-
-class Work {
-public:
-    Work() : thread_([this] { loop(); }) {}
-    ~Work() {
-        {
-            const std::lock_guard lock(mutex_);
-            closed_ = true;
-        }
-        wake_.notify_all();
-        thread_.join();
-    }
-    // `job` runs on the map's thread and says what the app's thread has to do with it.
-    void run(std::function<std::function<void()>()> job) {
-        {
-            const std::lock_guard lock(mutex_);
-            jobs_.push_back(std::move(job));
-        }
-        wake_.notify_all();
-    }
-    void take() {
-        for (;;) {
-            std::function<void()> next;
-            {
-                const std::lock_guard lock(mutex_);
-                if (done_.empty()) return;
-                next = std::move(done_.front());
-                done_.pop_front();
-            }
-            next();
-        }
-    }
-    void finish() {
-        std::unique_lock lock(mutex_);
-        wake_.wait(lock, [this] { return jobs_.empty() && !busy_; });
-    }
-
-private:
-    void loop() {
-        platform::set_thread_name("level map");
-        platform::set_background_priority(platform::thread_id(), true);
-        std::unique_lock lock(mutex_);
-        for (;;) {
-            wake_.wait(lock, [this] { return closed_ || !jobs_.empty(); });
-            if (closed_) return;
-            const auto job = std::move(jobs_.front());
-            jobs_.pop_front();
-            busy_ = true;
-            lock.unlock();
-            auto then = job();
-            lock.lock();
-            busy_ = false;
-            done_.push_back(std::move(then));
-            wake_.notify_all();
-        }
-    }
-
-    std::mutex mutex_;
-    std::condition_variable wake_;
-    std::deque<std::function<std::function<void()>()>> jobs_;
-    std::deque<std::function<void()>> done_;
-    bool closed_ = false, busy_ = false;
-    std::thread thread_;
-};
 
 struct View {  // a drawn map
     uint64_t look = 0, depth = 0;
@@ -215,7 +142,7 @@ struct RoomMap::Page {
     std::vector<Marker> markers, people;
     size_t people_shown = 0;
     std::shared_ptr<const Live> peopled;
-    Work work;  // the last one: its thread ends before anything else goes
+    Work work{"level map"};  // the last one: its thread ends before anything else goes
 
     void enter(const char* name);
     void look(float seconds);
@@ -504,6 +431,7 @@ RoomMap::RoomMap(std::function<art::Signs()> signs) : page_(std::make_unique<Pag
 }
 RoomMap::~RoomMap() = default;
 
+ImagePtr RoomMap::sign(art::Sign which) const { return page_->icons[(size_t)which]; }
 void RoomMap::finish() { page_->work.finish(); }
 int RoomMap::drawn() const { return page_->drawn; }
 

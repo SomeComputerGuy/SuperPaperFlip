@@ -5,7 +5,6 @@ mobjWp data 80541810
 acWp data 80541850
 caseWp data 80541878
 itemWp data 805418E0
-evtDoorWp data 80541920
 shopWp data 80541930
 seqCurrent data 805419B8
 seqNext data 805419BC

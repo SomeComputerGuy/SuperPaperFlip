@@ -5,7 +5,6 @@ mobjWp data 805D7730
 acWp data 805D7768
 caseWp data 805D7790
 itemWp data 805D77E0
-evtDoorWp data 805D7820
 shopWp data 805D7830
 seqCurrent data 805D78B8
 seqNext data 805D78BC

@@ -157,12 +157,18 @@
     </string-array>
     <string name="opt_level_page">Levelseite auf dem zweiten Bildschirm</string>
     <string name="opt_level_page_here">Levelseite auf diesem Gerät</string>
-    <string name="opt_level_page_hint">Zeigt dort beim Spielen eine Karte des Raums, in dem du bist, dazu KP, Punkte und Münzen.</string>
+    <string name="opt_level_page_hint">Zeigt dort beim Spielen eine Karte des Raums, in dem du bist, dazu KP, Punkte und Münzen. Tippe dort, um Figuren und Pixl zu wechseln und Items zu benutzen.</string>
     <string name="opt_both">Seite unter dem Spiel</string>
     <string name="opt_both_hint">Oben das Spiel, darunter eine Karte des Raums mit KP, Punkten und Münzen.</string>
     <string name="page_hp">KP</string>
     <string name="page_score">Punkte</string>
     <string name="page_coins">Münzen</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Items</string>
+    <string name="page_game_menu">Spielmenü</string>
+    <string name="page_settings">Optionen</string>
+    <string name="page_tap_again">Nochmal tippen</string>
+    <string name="page_close">Schließen</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung.</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>

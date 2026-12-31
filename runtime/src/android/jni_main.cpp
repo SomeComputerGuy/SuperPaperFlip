@@ -25,7 +25,7 @@
 #include "../deep_thread.h"
 #include "../disc/image.h"
 #include "../game.h"
-#include "../hud/map.h"
+#include "../hud/page.h"
 #include "../hud/plan.h"
 #include "../input/layout.h"
 #include "../live.h"
@@ -466,10 +466,10 @@ static struct {
     hud::Plan plan;
     hud::State state;
     std::shared_ptr<const hud::Live> live;
-    std::unique_ptr<hud::RoomMap> map;
-    std::vector<hud::Sprite> sprites;
+    std::unique_ptr<hud::LevelPage> page;
+    const std::vector<hud::Piece>* pieces = nullptr;
 } g_second;
-JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look, jintArray values) {
+JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
     d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu;
@@ -478,33 +478,37 @@ JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jbo
     const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);
     plan = hud::next(plan, d, s, seconds);
     const jfloat is[] = {plan.black, plan.dim};
-    const hud::Figures& f = plan.figures;
-    const jint all[] = {f.chapter, f.part, f.hp, f.most_hp, f.score, f.next_score, f.coins};
     env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);
-    env->SetIntArrayRegion(values, 0, (jsize)std::size(all), all);
     return (jint)plan.page;
 }
-// The map of the room on the level's page, after secondPage(). In `to` for each picture its number, place and size in the field, how strong it is, and how many it stands for.
-JNI_FN(jint, secondMap)(JNIEnv* env, jclass, jint w, jint h, jfloat unit, jint colour, jfloat seconds, jfloatArray to) {
-    constexpr size_t kEach = 7;
-    auto& all = g_second.sprites;
+// What is on the level's page, after secondPage(). In `to` for each piece the numbers of hud::Piece in their order; if they don't fit, how many pieces there are and nothing in it.
+JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, jfloatArray to) {
     if (!g_game || !g_started) return 0;
-    if (!g_second.map)
-        g_second.map = std::make_unique<hud::RoomMap>([disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); });
-    const uint32_t c = (uint32_t)colour & 0xFFFFFF;
-    all = g_second.map->show(g_second.plan.room, g_second.state, g_second.live, {hud::mix(c, 0, 0.2f), hud::mix(c, 0xFFFFFF, 0.5f), hud::mix(c, 0, 0.65f)}, (float)w, (float)h, unit, seconds);
-    all.resize(std::min(all.size(), (size_t)env->GetArrayLength(to) / kEach));
+    if (!g_second.page)
+        g_second.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); }, art::read_icons(g_game->disc(), larger()),
+            mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }});
+    const auto& all = *(g_second.pieces = &g_second.page->show(g_second.plan, g_second.state, g_second.live, (float)w, (float)h, seconds));
     std::vector<jfloat> out;
-    for (const hud::Sprite& s : all) out.insert(out.end(), {(jfloat)s.image->id, s.x, s.y, s.w, s.h, s.alpha, (jfloat)s.count});
-    env->SetFloatArrayRegion(to, 0, (jsize)out.size(), out.data());
+    for (const hud::Piece& p : all) out.insert(out.end(), {(jfloat)p.kind, p.x, p.y, p.w, p.h, p.alpha, (jfloat)p.colour, (jfloat)p.which, p.size, (jfloat)p.align, (jfloat)p.count});
+    if ((jsize)out.size() <= env->GetArrayLength(to)) env->SetFloatArrayRegion(to, 0, (jsize)out.size(), out.data());
     return (jint)all.size();
 }
-// The picture of a sprite of the last secondMap(), as a bitmap has it; it is there until the next one.
-JNI_FN(jobject, secondPicture)(JNIEnv* env, jclass, jint sprite, jintArray size) {
-    const hud::Image& i = *g_second.sprites.at((size_t)sprite).image;
+// The picture of a piece of the last secondPieces(), as a bitmap has it; it is there until the next one.
+JNI_FN(jobject, secondPicture)(JNIEnv* env, jclass, jint piece, jintArray size) {
+    const hud::Image& i = *g_second.pieces->at((size_t)piece).image;
     const jint is[] = {i.w, i.h};
     env->SetIntArrayRegion(size, 0, 2, is);
     return env->NewDirectByteBuffer((void*)i.pixels.data(), (jlong)i.pixels.size());
+}
+JNI_FN(jstring, secondText)(JNIEnv* env, jclass, jint which) { return env->NewStringUTF(g_second.page->text(which).c_str()); }
+// A finger on the level's page (hud::Finger). Returns what the app has to do for it: the sound of its menus (hud::Order::Sound), and 16 to open or close its own menu.
+JNI_FN(jint, secondTouch)(JNIEnv*, jclass, jint what, jfloat x, jfloat y) {
+    if (!g_second.page) return 0;
+    const hud::Order order = g_second.page->touch((hud::Finger)what, x, y);
+    if (order.what == hud::Order::Switch) mods::set_option("switch", order.value);
+    if (order.what == hud::Order::Refused) mods::set_option("refused", 1);
+    if (order.what == hud::Order::GameMenu) live::controls().tap(input::kMinus);
+    return order.sound | (order.what == hud::Order::OwnMenu ? 16 : 0);
 }
 
 // ---- the running game

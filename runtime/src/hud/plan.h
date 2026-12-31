@@ -31,6 +31,8 @@ struct Figures {
     int32_t chapter = 0, part = 0, hp = 0, most_hp = 0, score = 0, next_score = 0, coins = 0;
 };
 
+enum class Touch : uint8_t { None, Menus, All };  // what of the level's page can be touched: nothing, what opens and closes the menus, all
+
 // What the second display shows now. What it does next also depends on what it shows.
 struct Plan {
     Page page = Page::None;
@@ -38,6 +40,7 @@ struct Plan {
     float dim = 0;      // 1: at half its brightness
     char room[32] = {};  // whose page it is
     Figures figures;
+    Touch touch = Touch::None;
     bool window() const { return page != Page::None; }
 
     // for the next step

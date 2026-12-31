@@ -160,12 +160,18 @@
     </string-array>
     <string name="opt_level_page">Level page on the second screen</string>
     <string name="opt_level_page_here">Level page on this device</string>
-    <string name="opt_level_page_hint">While you play, it shows a map of the room you are in, with HP, score and coins.</string>
+    <string name="opt_level_page_hint">While you play, it shows a map of the room you are in, with HP, score and coins. Tap there to change characters and Pixls and to use items.</string>
     <string name="opt_both">Page below the game</string>
     <string name="opt_both_hint">The game above, below it a map of the room with HP, score and coins.</string>
     <string name="page_hp">HP</string>
     <string name="page_score">Score</string>
     <string name="page_coins">Coins</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Items</string>
+    <string name="page_game_menu">Game menu</string>
+    <string name="page_settings">Settings</string>
+    <string name="page_tap_again">Tap again</string>
+    <string name="page_close">Close</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Fixes bad stutter on some devices, with slightly more input lag.</string>
     <string name="opt_edge_smoothing">Edge smoothing</string>

@@ -157,12 +157,18 @@
     </string-array>
     <string name="opt_level_page">Página de nivel en la segunda pantalla</string>
     <string name="opt_level_page_here">Página de nivel en este dispositivo</string>
-    <string name="opt_level_page_hint">Muestra allí, mientras juegas, un mapa de la sala en la que estás, con PC, puntos y monedas.</string>
+    <string name="opt_level_page_hint">Muestra allí, mientras juegas, un mapa de la sala en la que estás, con PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
     <string name="opt_both">Página debajo del juego</string>
     <string name="opt_both_hint">Arriba el juego y debajo un mapa de la sala con PC, puntos y monedas.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Puntos</string>
     <string name="page_coins">Monedas</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Objetos</string>
+    <string name="page_game_menu">Menú del juego</string>
+    <string name="page_settings">Opciones</string>
+    <string name="page_tap_again">Toca otra vez</string>
+    <string name="page_close">Cerrar</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles.</string>
     <string name="opt_edge_smoothing">Suavizado de bordes</string>

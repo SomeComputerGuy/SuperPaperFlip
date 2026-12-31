@@ -22,11 +22,13 @@
 namespace {
 
 constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kPouch = 0x80600000, kStory = 0x80601000, kEnemy = 0x80602000,
-                   kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100, kText2 = 0x8060B000, kMario = kPlayer, kSeq = 0x8060C000;
+                   kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100, kText2 = 0x8060B000, kMario = kPlayer, kSeq = 0x8060C000, kDoors = 0x8060D000;
 
 uint32_t at(const console::Map& map, const char* function, uint32_t offset) { return map.at(function) + offset; }
 
 bool g_can = true;
+int g_heard = 0;
+void heard(Cpu* c) { g_heard += !strcmp((const char*)ppc_ptr(c->r[3]), "SFX_SYS_SELECT_NG1"), c->r[3] = c->r[4] = 77; }
 void can_change(Cpu* c) { c->r[3] = g_can, c->r[31] = c->f[1].ps0 = 77; }  // the game's answer; it uses registers
 
 void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
@@ -305,6 +307,25 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     mods::set_option("switch", mods::kNextCharacter);
     for (int i = 0; i < 16; i++) run("pouchMain", 0);  // a scene, where the game does not ask
     check(!step(), "also while the game does not look for it");
+    check(!g_heard, "without a sound");
+
+    const uint32_t kBag = kPouch + 0x60, kWay = kDoors + 0x20;
+    const auto uses = [&](int item) { return mods::set_option("switch", item | mods::kAloud), step() ? opened() : 0; };
+    const auto refused = [&] { return run("pouchMain", 0), run("pouchMain", 0), std::exchange(g_heard, 0) == 1; };
+    for (int i = 0; i < 10; i++) st16(kBag + 2 * i, 0);
+    st16(kBag, 0x41), st16(kBag + 6, 0x47), st32(kDoors, kWay), st16(kWay, 0), st32(kPlayer, 0);
+    check(uses(0x41) == 0x28 && ld32(kMenu + 0x2C) == 0x41 && !refused(), "an item of the bag comes into use");
+    check(!uses(0x42) && refused(), "one that is not in the bag is refused with the game's sound");
+    st32(kPlayer, 0x02000000);
+    check(!uses(0x41) && refused(), "so is every one while the player walks in the background");
+    st32(kPlayer, 0), st16(kWay, 0x400);
+    check(!uses(0x47) && refused() && uses(0x41) == 0x28, "and some on the way there, as in the quick menu");
+    st16(kWay, 0);
+    mods::set_option("switch", 0x41 | mods::kAloud);
+    for (int i = 0; i < 16; i++) run("pouchMain", 0);
+    check(refused(), "a wish that the game never took is heard, too");
+    mods::set_option("refused", 1);
+    check(refused() && !refused(), "the sound alone");
 }
 
 void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
@@ -405,7 +426,8 @@ void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 void mods_tests() {
     console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}, {"cameras", 0x80605F00}, {"itemDataTable", kNpcs + 0x3000}, {"nowSeq", kSeq}, {"nextMap", kSeq + 0x10}, {"titleName", kSeq + 0x20}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
-    for (const char* name : {"msgSearch", "pixlCanChange"}) map.insert({name, kCode + kEach * (uint32_t)map.size()});
+    map["evtDoorWp"] = kDoors;
+    for (const char* name : {"msgSearch", "pixlCanChange", "__spsndSFXOn"}) map.insert({name, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};
         for (const mods::Place& k : mods::kPlaces) {
@@ -447,6 +469,7 @@ void mods_tests() {
     check(mods::find_sites(program(0, true), map, found, err), "they are found where other versions have them " + err);
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     g_ppc_text_table[(at(map, "pixlCanChange", 0) - guestmap::kTextBase) / 4] = can_change;
+    g_ppc_text_table[(at(map, "__spsndSFXOn", 0) - guestmap::kTextBase) / 4] = heard;
     game_changes(map, sites);
     cheats(map, sites);
     hands(map, sites);

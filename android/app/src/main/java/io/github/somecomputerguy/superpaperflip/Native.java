@@ -82,14 +82,15 @@ final class Native {
     static native boolean sceneFailed();
 
     /** What the second screen shows now (runtime/src/hud/plan.h), one of PAGE_*: the only place that decides it. NONE: it has no window. It fades by `seconds`. */
-    static native int secondPage(boolean there, boolean dark, boolean onTv, boolean front, boolean menu, float seconds, float[] look, int[] values);
-    /** The map of the room for the level's page (runtime/src/hud/map.h), after secondPage(). Returns how many pictures are in `sprites`, SPRITE numbers each: which, x, y, width, height, how strong, how many it stands for. */
-    static native int secondMap(int w, int h, float unit, int colour, float seconds, float[] sprites);
-    static native java.nio.ByteBuffer secondPicture(int sprite, int[] size);
-    static final int SPRITE = 7;
+    static native int secondPage(boolean there, boolean dark, boolean onTv, boolean front, boolean menu, float seconds, float[] look);
+    /** What is on the level's page (runtime/src/hud/page.h), after secondPage(). Returns how many pieces there are, PIECE numbers each; none of them is in `pieces` if they don't fit. */
+    static native int secondPieces(int w, int h, float seconds, float[] pieces);
+    static native java.nio.ByteBuffer secondPicture(int piece, int[] size);
+    static native String secondText(int which);
+    static native int secondTouch(int what, float x, float y);  // what the app has to do for it, see LevelPage
+    static final int PIECE = 11;
     static final int PAGE_NONE = 0, PAGE_BLACK = 1, PAGE_TITLE = 2, PAGE_LEVEL = 3;
     static final int BLACK = 0, DIM = 1, SECOND_LOOK = 2;  // of `look`: how far it is covered by black, and how far it is at half its brightness
-    static final int CHAPTER = 0, PART = 1, HP = 2, MOST_HP = 3, SCORE = 4, NEXT_SCORE = 5, COINS = 6, SECOND_VALUES = 7;  // of `values`; chapter 0: none
 
     static native float placeScene(float w, float h, float side, float[] taken, float cardWide, float cardTall);
     static native void placeSecondScene(float w, float h);
