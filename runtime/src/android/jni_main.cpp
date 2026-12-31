@@ -353,8 +353,8 @@ JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean on_tv, jb
     const hud::State s = hud::shown(g_started ? live::drawn() : 0);
     plan = hud::next(plan, d, s, seconds);
     const jfloat is[] = {plan.black, plan.dim};
-    const bool counts = s.own_hud > 0;  // else its numbers stand still
-    const jint all[] = {s.chapter(), s.part(), counts ? s.shown_hp : s.hp, s.most_hp, counts ? s.shown_score : s.score, s.next_score, counts ? s.shown_coins : s.coins};
+    const hud::Figures& f = plan.figures;
+    const jint all[] = {f.chapter, f.part, f.hp, f.most_hp, f.score, f.next_score, f.coins};
     env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);
     env->SetIntArrayRegion(values, 0, (jsize)std::size(all), all);
     return (jint)plan.page;

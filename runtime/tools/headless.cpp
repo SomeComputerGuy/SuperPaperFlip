@@ -380,7 +380,7 @@ void follow_hud(uint32_t fields) {
     if (!s.steps) return;
     std::ostringstream now, plan;
     now << hud::name(s.moment) << " seq " << s.sequence << '.' << s.stage << " room " << s.room << " door " << s.door << " before " << s.before << " next " << s.next << " story " << s.story << (s.deep ? " 3D" : " 2D")
-        << " hp " << s.hp << '/' << s.most_hp << " coins " << s.coins << " score " << s.score << '/' << s.next_score << " level " << s.level << " attack " << s.attack << " tokens " << s.tokens
+        << " hp " << s.hp << '/' << s.most_hp << " coins " << s.coins << " score " << s.score << '/' << s.next_score << " shown " << s.shown_hp << ' ' << s.shown_coins << ' ' << s.shown_score << " level " << s.level << " attack " << s.attack << " tokens " << s.tokens
         << " as " << (int)s.character << " of " << (int)s.characters << " pixl " << s.pixl << " of " << s.pixls << " effects " << s.effects << " menu " << s.menu << '.' << s.menu_page
         << (s.card ? " card" : "") << (s.held ? " held" : "") << " fade " << (s.dark >= 1 ? "black" : s.dark > 0 ? "dark" : "no") << '/' << (s.covered >= 1 ? "whole" : s.covered > 0 ? "part" : "no") << '/' << s.effect
         << " doors " << s.doors_on << " pipes " << s.pipes_on << " items";
@@ -597,7 +597,7 @@ int run(int argc, char** argv) {
     std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
     if (!state_at.empty()) g_state.function = names.at(state_at);
     if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
-    if (g_hud.on && !hud::find(program, names, g_hud.at, error)) fatal("%s", error.c_str());
+    if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {

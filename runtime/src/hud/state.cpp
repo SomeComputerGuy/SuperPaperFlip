@@ -150,7 +150,7 @@ std::atomic<bool> g_watched{false};
 std::mutex g_mutex;
 std::deque<Seen> g_steps;
 State g_shown{};
-uint32_t g_count = 0, g_loads = 0;  // the game's thread
+uint32_t g_count = 0, g_loads = 0;  // only the game's thread writes them
 
 void step() {
     if (!g_watched.load(std::memory_order_relaxed)) return;
@@ -231,7 +231,7 @@ State read(const Addresses& at) {
         if (const uint32_t which = bag.half(0xC4 + 4 * i + 2) - 220u; which < 12 && bag.byte(0xC4 + 4 * i)) s.pixls |= 1u << which;
     for (uint32_t i = 0; i < 2; i++) s.maps_owned[i] = (uint32_t)bag.word(0x30C + 4 * i), s.maps_found[i] = (uint32_t)bag.word(0x314 + 4 * i);
     for (uint32_t i = 0; i < 8; i++) s.cards[i] = (uint32_t)bag.word(0x328 + 4 * i);
-    s.own_hud = hud.number(0x10), s.shown_hp = hud.word(0x50), s.shown_most_hp = hud.word(0x54), s.shown_coins = hud.word(0x58), s.shown_score = hud.word(0x5C);
+    s.shown_hp = hud.word(0x50), s.shown_most_hp = hud.word(0x54), s.shown_coins = hud.word(0x58), s.shown_score = hud.word(0x5C);
 
     s.menu = behind(at.pause, 0x40).word(0x1C);
     if (s.menu == kPlusMenu) s.menu_page = behind(at.plus_menu, 0x88).word(0x84);
@@ -250,12 +250,12 @@ void connect(const Addresses& from, uint64_t (*position)()) {
 void watch(bool on) {
     if (g_watched.exchange(on) == on) return;
     const std::lock_guard<std::mutex> lock(g_mutex);
-    g_steps.clear(), g_shown = {};
+    g_steps.clear(), g_shown = {}, g_shown.loads = g_loads;
 }
 
 void forget() {
-    g_loads++;
     const std::lock_guard<std::mutex> lock(g_mutex);
+    g_loads++;
     g_steps.clear(), g_shown = {}, g_shown.loads = g_loads;
 }
 

@@ -251,6 +251,14 @@ void shapes() {
         wrong += !read_shapes("he1_01", packed(bad), out, err);
     }
     check(wrong, "damaged anywhere");
+    const auto put = [&](uint32_t at, uint32_t v) { for (int i = 0; i < 4; i++) a.bytes[0x100 + 0x20 + at + i] = (uint8_t)(v >> (24 - 8 * i)); };
+    const auto whole = a.bytes;
+    put(mesh, 0), put(mesh + 8, 0), put(mesh + 0x10, strip), put(strip, 0xFFFFFFFF);
+    check(!read_shapes("he1_01", packed(a.bytes), out, err), "corners without any data, four thousand million of them");
+    a.bytes = whole, put(mesh, 0), put(mesh + 8, 0x200), put(mesh + 0x10, strip), put(strip, 0x7FFFFFFF);
+    check(!read_shapes("he1_01", packed(a.bytes), out, err), "more corners than the file has room for");
+    a.bytes = whole, put(mesh + 4, 0x7FFFFFFF);
+    check(!read_shapes("he1_01", packed(a.bytes), out, err), "more strips than that");
 }
 
 }  // namespace

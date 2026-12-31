@@ -150,6 +150,9 @@ void steps() {
     check(!shown(~0ull).steps && loads, "nothing of before stays when a state is loaded");
     step(400, 4);
     check(shown(400).loads == loads && shown(400).hp == 4, "and it goes on after that");
+    watch(false), forget();
+    watch(true);
+    check(shown(~0ull).loads == loads + 1, "states that were loaded while nobody looked are counted when somebody does");
     watch(false), step(500, 5);
     check(!shown(~0ull).steps, "off again");
     console::g_on_step = nullptr;
@@ -324,6 +327,45 @@ void waits() {
     check(b.shows(Page::Level, "ta1_01"), "then the page of its room");
 }
 
+void figures() {
+    Screens a;
+    a.s.hp = 20, a.s.most_hp = a.s.shown_most_hp = 25, a.s.coins = 200, a.s.score = 5000, a.s.next_score = 10000, a.s.shown_hp = 12, a.s.shown_score = 4000, a.s.shown_coins = 120;
+    a.go(kGame, "he1_02"), a.run();
+    const Figures f = a.p.figures;
+    check(f.chapter == 1 && f.part == 1 && f.hp == 12 && f.most_hp == 25 && f.score == 4000 && f.next_score == 10000 && f.coins == 120, "the numbers as the game counts them up");
+    bool rises = true;
+    int32_t last = 0;
+    for (int32_t coins : {120, 140, 160, 200}) {
+        a.s.shown_coins = coins, a.s.moment = coins == 140 ? Moment::Scene : Moment::Play, a.run(kStep);
+        rises &= a.p.figures.coins == coins && coins >= last, last = coins;
+    }
+    check(rises, "also while the game's own are away: they never run back");
+
+    const State before = a.s;
+    a.d.level_page = false, a.s = State{};
+    bool kept = true;
+    int seen = 0;
+    for (int i = 0; i < 60; i++) {
+        a.p = next(a.p, a.d, a.s, kStep);
+        if (a.p.page == Page::Level) seen++, kept &= a.p.figures.coins == 200 && a.p.figures.chapter == 1;
+    }
+    check(seen > 1 && kept && a.shows(Page::Title), "the page goes with its numbers when it is switched off");
+    a.s = before, a.fade(0.5f), a.d.level_page = true, a.run(), a.d.level_page = false, a.s = State{}, a.run(kStep);
+    check(a.p.page == Page::Level && a.p.black >= 0.5f, "and in the middle of a fade it doesn't get brighter");
+    a.run(), a.s = State{}, a.s.loads = 3, a.run(kStep);
+    a.d.level_page = true, a.p = next(a.p, a.d, a.s, kStep);
+    const bool stays = a.p.page == Page::Title && a.p.black < 1;
+    a.s = before, a.s.loads = 3, a.fade(0), a.p = next(a.p, a.d, a.s, kStep);
+    check(stays && a.p.page == Page::Title && a.p.black < 1, "switched on after a state was loaded: the title fades, it isn't cut");
+    a.run();
+    check(a.shows(Page::Level, "he1_02"), "and the page comes");
+
+    a.go(kGame, "ta2_01"), a.run(kStep);
+    check(!strcmp(a.p.room, "he1_02") && a.p.black < 1 && a.p.figures.chapter == 1, "the chapter changes with the room, not before");
+    a.run();
+    check(a.p.figures.chapter == 3 && a.p.figures.part == 2, "and then it does");
+}
+
 void menus() {
     Screens a;
     a.go(kGame, "he1_01"), a.run();
@@ -356,5 +398,6 @@ void hud_tests() {
     pages();
     doors();
     waits();
+    figures();
     menus();
 }

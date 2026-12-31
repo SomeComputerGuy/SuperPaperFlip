@@ -31,6 +31,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private boolean wanted;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable again = this::update;
+    private int first = -1;  // the display of the app itself; -1: look again whether it is a TV
+    private boolean onTv;
     private int failed = -1, tries;  // the display that did not take the picture, and how often
 
     SecondScreen(MainActivity activity) {
@@ -55,6 +57,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
 
     private void update() {
         handler.removeCallbacks(again);
+        first = -1;
         Display d = second();
         if (page(d, 0) == Native.PAGE_NONE) d = null;
         if (picture != null && (d == null || picture.getDisplay().getDisplayId() != d.getDisplayId())) {
@@ -84,7 +87,12 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private final float[] look = new float[Native.SECOND_LOOK];
     private final int[] values = new int[Native.SECOND_VALUES];
 
-    private int page(Display d, float seconds) { return Native.secondPage(d != null, tv(activity.getDisplay()), wanted, activity.menuIsOpen(), seconds, look, values); }
+    private int page(Display d, float seconds) {
+        int at = activity.getDisplay().getDisplayId();
+        if (at != first) onTv = tv(activity.getDisplay());
+        first = at;
+        return Native.secondPage(d != null, onTv, wanted, activity.menuIsOpen(), seconds, look, values);
+    }
 
     boolean there() { return second() != null; }
 

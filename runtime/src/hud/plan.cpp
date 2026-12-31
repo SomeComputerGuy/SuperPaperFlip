@@ -72,7 +72,8 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     const bool follows = reads(d) && d.phase == Device::kPlaying, plays = follows && s.steps;
     Plan p = was;
     if (was.page == Page::None || (follows && s.loads != was.loads)) p = {}, p.page = Page::Black;  // a new window, another moment of the game
-    p.loads = follows ? s.loads : 0;
+    p.loads = s.loads;
+    if (!follows) p.own = std::max(p.own, was.black);
 
     const float games = plays ? game_black(p, s, seconds, p.effect) : 0;
     const bool leaves = plays && (s.sequence == kChange || s.card), covered = p.page == Page::Black || std::max(games, p.own) >= 1 || (plays && s.went_black);
@@ -80,7 +81,7 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
 
     // Before the game's first step, or its first after a state was loaded, the page stays.
     const Page page = plays ? page_of(s, p.page) : follows ? p.page : Page::Title;
-    const char* const room = !plays ? p.room : page == Page::Level && !leaves && s.in_room() ? s.room : "";
+    const char* const room = !plays && page == Page::Level ? p.room : page == Page::Level && !leaves && s.in_room() ? s.room : "";
     const bool turns = page != p.page, moves = strcmp(room, p.room);
     if ((turns || (moves && p.room[0])) && !covered) {
         // Another page or room comes only while nothing is seen: with the game's fade, or without one with ours.
@@ -99,6 +100,7 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
         p.own = towards(p.own, 0, seconds / (p.page == Page::Title ? kTitleAppears : kAppear));
     }
     p.black = p.page == Page::Black ? 1 : std::max(games, p.own);
+    if (plays && page == Page::Level && p.page == page && (p.black >= 1 || !strcmp(p.room, s.room))) p.figures = {s.chapter(), s.part(), s.shown_hp, s.shown_most_hp, s.shown_score, s.next_score, s.shown_coins};
     p.map = has_map(p.room) && d.mapped;
 
     const bool stands = d.menu || (plays && (s.moment == Moment::Home || s.menu == kPlusMenu || s.menu == kMinusMenu || s.menu == kQuickMenu));

@@ -638,6 +638,7 @@ struct Matrix {
     }
 };
 constexpr int kMostJoints = 20000;
+constexpr size_t kMostTriangles = 100000;  // of a file; the largest one has 11502
 
 // The file's things are joints; all offsets count from the end of its header.
 struct Joints {
@@ -645,6 +646,8 @@ struct Joints {
     std::vector<Shape>& out;
     const std::string& wanted;
     int count = 0;
+    mutable size_t triangles = 0;
+    mutable bool damaged = false;
 
     std::string text(uint32_t at) const { return at ? data.name(at, 64) : ""; }
 
@@ -656,7 +659,7 @@ struct Joints {
     void mesh(uint32_t at, const Matrix& m, std::vector<Triangle>& to) const {
         const bool packed = data.u8(at + 3);
         const uint32_t strips = data.u32(at + 4), each = 2 * (uint32_t)std::popcount(data.u32(at + 8)), vertices = data.u32(at + 0xC), places = data.u32(vertices) + 4, shift = data.u32(vertices + 0x44) & 15;
-        if (!data.has(at + 0x10, strips, packed ? 8 : 4)) return;
+        if (!data.has(at + 0x10, strips, packed ? 8 : 4) || (strips && !each)) return void(damaged = true);
         const auto place = [&](uint32_t strip, uint32_t i, float (&p)[3]) {
             const uint32_t from = places + 6 * data.u16(strip + (packed ? 3 : 4) + each * i);
             float v[3];
@@ -665,7 +668,8 @@ struct Joints {
         };
         for (uint32_t s = 0; s < strips && !data.bad(); s++) {
             const uint32_t strip = data.u32(at + 0x10 + (packed ? 8 : 4) * s), n = packed ? data.u16(strip + 1) : data.u32(strip);
-            for (uint32_t i = 0; i + 2 < n && !data.bad(); i++) {
+            if (!data.has(strip + (packed ? 3 : 4), n, each) || (triangles += n) > kMostTriangles) return void(damaged = true);
+            for (uint32_t i = 0; i + 2 < n; i++) {
                 Triangle t;
                 place(strip, i, t.at[0]), place(strip, i + (i & 1 ? 2 : 1), t.at[1]), place(strip, i + (i & 1 ? 1 : 2), t.at[2]);
                 to.push_back(t);
@@ -713,7 +717,7 @@ bool read_shapes(const std::string& name, const std::vector<uint8_t>& packed, st
         if (tree.empty()) return err.clear(), true;  // nothing to run into
         Joints joints{data, out, tree};
         joints.joint(data.u32(info + 4), {{{10, 0, 0, 0}, {0, 10, 0, 0}, {0, 0, 10, 0}}}, -1, false, 0);
-        if (data.bad() || joints.count >= kMostJoints) return false;
+        if (data.bad() || joints.damaged || joints.count >= kMostJoints) return false;
         return err.clear(), true;
     }
     return false;

@@ -41,7 +41,6 @@ struct State {
 
     int32_t hp, most_hp, flip, coins, score, next_score, level, attack, tokens;  // next_score 0: there is no higher level
     int32_t shown_hp, shown_most_hp, shown_coins, shown_score;                   // as the game's own numbers count up to them
-    float own_hud;     // 0: the game's own is away, 1: it is there
     uint8_t character, characters;  // 0 Mario, 1 Peach, 2 Bowser, 3 Luigi; a bit for each who can be chosen
     uint16_t pixl;                  // item number, 0: none
     uint32_t pixls;                 // a bit for each of the twelve items from 220 on who can be chosen
