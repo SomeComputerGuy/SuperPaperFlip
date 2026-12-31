@@ -408,11 +408,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private String spaceText() {
+        long need = COMPILE_SPACE;  // in all; the code from before that still fits is used again
+        final File[] code = new File(getNoBackupFilesDir(), "code").listFiles();
+        if (code != null) for (File f : code) need -= f.length();
         long free = new StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
         // without its code the game can't start; the pictures can be redrawn again
-        if (free < COMPILE_SPACE && new File(getNoBackupFilesDir(), "code-pictures").delete()) free = new StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
-        if (free >= COMPILE_SPACE) return null;
-        return getString(R.string.space_title) + "\n\n" + spaceText(COMPILE_SPACE, free);
+        if (free < need && new File(getNoBackupFilesDir(), "code-pictures").delete()) free = new StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
+        if (free >= need) return null;
+        return getString(R.string.space_title) + "\n\n" + spaceText(need, free);
     }
 
     String spaceText(long need, long free) {
