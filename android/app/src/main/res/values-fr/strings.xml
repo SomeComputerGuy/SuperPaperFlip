@@ -337,7 +337,7 @@
     <string name="opt_one_is_no">« Annuler » répond Non</string>
     <string name="opt_one_is_no_hint">Aux questions Oui ou Non, le bouton « Annuler » choisit Non. Sur la Wii, il n\'y fait rien.</string>
     <string name="opt_redrawn">Images redessinées</string>
-    <string name="opt_redrawn_hint">Désactivé : les images s\'affichent comme sur le disque. Les images redessinées sont conservées.</string>
+    <string name="opt_redrawn_hint">Non : les images s\'affichent comme sur le disque. Les images redessinées sont conservées.</string>
     <string name="opt_group_cheats">Triches</string>
     <string name="cheats_backup">Faites une copie de la sauvegarde du jeu avant d\'utiliser les triches.</string>
     <string name="opt_cheats">Activer les triches</string>

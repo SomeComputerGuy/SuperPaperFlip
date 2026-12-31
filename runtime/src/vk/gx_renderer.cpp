@@ -611,10 +611,21 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     std::vector<gx::Row> more_rows;
     for (size_t n = 0; n < placed.size(); ++n) {
         const gx::TextureSet& s = f.textures[f.draws[n].textures];
-        bool copied = false;
-        for (uint32_t i = 0; i < 8; ++i) copied |= (s.used >> i & 1) && s.slot[i].texture < textures_.size() && textures_[s.slot[i].texture].framebuffer;
+        gx::CopiedTextures copied;
+        for (uint32_t i = 0; i < 8; ++i) {
+            if (!(s.used >> i & 1) || s.slot[i].texture >= textures_.size() || !textures_[s.slot[i].texture].framebuffer) continue;
+            const gx::CopyShape c(textures_[s.slot[i].texture].copy);
+            copied.any |= 1u << i;
+            if (c.x <= 0 && c.x + c.source_width >= gx::kScreenWidth) copied.across |= 1u << i;
+            if (c.y <= 0 && c.y + c.source_height >= gx::kScreenHeight) copied.down |= 1u << i;
+        }
         placed[n] = options_.wide.of(f, f.draws[n], pipelines[f.draws[n].pipeline], cached, copied);
-        if (placed[n].texture) more_rows.insert(more_rows.end(), placed[n].texture->begin(), placed[n].texture->end());
+        for (const auto& c : placed[n].coordinates) {
+            const gx::State& state = f.states[f.draws[n].state];
+            more_rows.insert(more_rows.end(), c.rows.begin(), c.rows.end());
+            const size_t third = state.coord_rows[c.number] + 2;  // the shader takes them from one place; not every matrix has it
+            more_rows.push_back(third < f.rows.size() ? f.rows[third] : gx::Row{});
+        }
     }
     size_t words = 0;
     auto place = [&](const auto& v) {
@@ -722,7 +733,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         }
         const gx::State& state = f.states[d.state];
         std::memcpy(c.state, &state, sizeof state);
-        if (at.texture) c.state[offsetof(gx::State, coord_rows) / 4] = more_at, more_at += 2;
+        for (const auto& k : at.coordinates) c.state[offsetof(gx::State, coord_rows) / 4 + k.number] = more_at, more_at += 3;
         for (int i = 0; i < 4; ++i) {
             const uint32_t *v = state.tev_colors + 2 * i, *k = state.tev_constants + 2 * i;
             const float color[4] = {signed_part(v[0], 0), signed_part(v[1], 12), signed_part(v[1], 0), signed_part(v[0], 12)};

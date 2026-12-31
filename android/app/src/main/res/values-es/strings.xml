@@ -337,7 +337,7 @@
     <string name="opt_one_is_no">«Cancelar» responde No</string>
     <string name="opt_one_is_no_hint">En las preguntas de sí o no, el botón de «Cancelar» elige No. En la Wii no hace nada ahí.</string>
     <string name="opt_redrawn">Imágenes redibujadas</string>
-    <string name="opt_redrawn_hint">Desactivado: las imágenes se ven como en el disco. Las redibujadas se conservan.</string>
+    <string name="opt_redrawn_hint">No: las imágenes se ven como en el disco. Las redibujadas se conservan.</string>
     <string name="opt_group_cheats">Trucos</string>
     <string name="cheats_backup">Haz una copia de tu partida antes de usar trucos.</string>
     <string name="opt_cheats">Activar trucos</string>
