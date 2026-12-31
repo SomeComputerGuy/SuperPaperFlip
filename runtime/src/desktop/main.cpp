@@ -289,9 +289,12 @@ int run(int argc, char** argv) {
     using menu::Wish;
     Wish wish = Wish::None;
     uint64_t covered = 0;
+    // SDL would look at the controllers every millisecond, and at everything else as well: done here instead, less often while the game runs.
+    SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");
     for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
-        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() ? 50 : 15)) {
+        SDL_UpdateJoysticks();
+        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : controls::connected() ? 3 : windows::shown() ? 50 : 15)) {
             do {
                 controls::event(event);
                 if (menu::is_open()) menu::event(event);
@@ -316,6 +319,7 @@ int run(int argc, char** argv) {
             updater::clean_up();
         }
     }
+    SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "1");
     if (!windows::shown()) {
         // The game is starting and cannot be stopped yet, but it may be drawing: its window and Vulkan have to last as long as the process.
         LOG("[exit] closed while the game was starting");

@@ -262,6 +262,8 @@ void event(const SDL_Event& e) {
     }
 }
 
+bool connected() { return !g_pads.empty(); }
+
 bool options_wanted() { return std::exchange(g_options, false); }
 
 void hold(bool on) {

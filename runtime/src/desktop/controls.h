@@ -11,6 +11,7 @@ namespace desktop::controls {
 
 void init();
 void event(const SDL_Event& e);
+bool connected();       // a controller
 bool options_wanted();  // since the last call: the button or key for the options was pressed
 
 // While the options are open the game hears nothing, and what is still held when they close was not pressed in the game.
