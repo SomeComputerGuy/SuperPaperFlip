@@ -203,6 +203,10 @@
     <string name="opt_no_warning_hint">L\'alerte sonore quand il vous reste peu de PC est coupée.</string>
     <string name="opt_cheat_light">Pas d\'obscurité en 7-2</string>
     <string name="opt_cheat_light_hint">Les salles sombres du chapitre 7-2 sont éclairées. Leur énigme disparaît.</string>
+    <string name="opt_cheat_stylish">Toujours stylé</string>
+    <string name="opt_cheat_stylish_hint">Chaque saut sur un ennemi finit par une acrobatie, sans secouer.</string>
+    <string name="opt_cheat_pit_key">Clé sur le dernier ennemi</string>
+    <string name="opt_cheat_pit_key_hint">Dans le Puits des 100 épreuves, le dernier ennemi de chaque étage a la clé.</string>
     <string name="opt_give_cards">Toutes les cartes</string>
     <string name="opt_give_cards_hint">Au moins un exemplaire de chaque carte.</string>
     <string name="opt_give_maps">Tous les plans au trésor</string>

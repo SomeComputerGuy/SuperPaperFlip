@@ -98,3 +98,6 @@ KPADDisableDPD func 802DF10C
 KPADEnableDPD func 802DF128
 hudDisp func 8019933C
 an2_dark func 818317D4
+marioStylish func 8012D0F8
+npcDropItem func 801E2248
+npcs data 8056D1A8

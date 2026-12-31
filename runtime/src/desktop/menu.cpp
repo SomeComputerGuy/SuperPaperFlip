@@ -319,7 +319,8 @@ std::vector<Row> mods() {
                   toggle("opt_cheat_shop", "opt_cheat_shop_hint", "cheat_shop", false), choice("opt_cheat_speed", "opt_cheat_speed_hint", "cheat_speed", kSpeeds, {text("opt_off"), "×1.5", "×2"}, 100),
                   toggle("opt_cheat_moon", "opt_cheat_moon_hint", "cheat_moon", false), toggle("opt_cheat_status", "opt_cheat_status_hint", "cheat_status", false),
                   toggle("opt_cheat_clock", "opt_cheat_clock_hint", "cheat_clock", false), toggle("opt_cheat_tokens", "opt_cheat_tokens_hint", "cheat_tokens", false),
-                  toggle("opt_cheat_light", "opt_cheat_light_hint", "cheat_light", false)}) {
+                  toggle("opt_cheat_light", "opt_cheat_light_hint", "cheat_light", false),
+                  toggle("opt_cheat_stylish", "opt_cheat_stylish_hint", "cheat_stylish", false), toggle("opt_cheat_pit_key", "opt_cheat_pit_key_hint", "cheat_pit_key", false)}) {
         r.indent = true;
         rows.push_back(std::move(r));
     }

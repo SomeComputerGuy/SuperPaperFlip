@@ -203,6 +203,10 @@
     <string name="opt_no_warning_hint">No suena el aviso cuando te quedan pocos PC.</string>
     <string name="opt_cheat_light">Sin oscuridad en 7-2</string>
     <string name="opt_cheat_light_hint">Las salas oscuras del capítulo 7-2 están iluminadas. Así pierden su acertijo.</string>
+    <string name="opt_cheat_stylish">Siempre con estilo</string>
+    <string name="opt_cheat_stylish_hint">Cada salto sobre un enemigo acaba en una acrobacia, sin agitar.</string>
+    <string name="opt_cheat_pit_key">Llave en el último enemigo</string>
+    <string name="opt_cheat_pit_key_hint">En las Cien Mazmorras, el último enemigo de cada piso tiene la llave.</string>
     <string name="opt_give_cards">Todas las cartas</string>
     <string name="opt_give_cards_hint">Al menos una de cada carta.</string>
     <string name="opt_give_maps">Todos los mapas del tesoro</string>

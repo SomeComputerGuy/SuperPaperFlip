@@ -13,7 +13,7 @@
 namespace {
 
 constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kPouch = 0x80600000, kStory = 0x80601000, kEnemy = 0x80602000,
-                   kPlayer = 0x80604000;
+                   kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100;
 
 uint32_t at(const console::Map& map, const char* function, uint32_t offset) { return map.at(function) + offset; }
 
@@ -89,6 +89,19 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(sound && r("hudDisp", 0x140, 3, 0) == 1 && r("hudDisp", 0x1EC, 3, 0) == 1 && r("an2_dark", 0xFC, 0, 1) == 9, "no warning at low HP, no darkness");
     mods::set_option("no_warning", 0), mods::set_option("cheat_light", 0);
 
+    mods::set_option("cheat_stylish", 1), mods::set_option("cheat_pit_key", 1);
+    check(r("marioStylish", 0x164, 3, -1u) == 8 && r("marioStylish", 0x164, 3, 2) == 2, "a stylish move at every jump on an enemy");
+    const uint32_t kList = kNpcs + 0x200;
+    st32(kNpcs, kNpcs + 0x10), st32(kNpcs + 0x14, 4), st32(kNpcs + 0x18, kList);
+    for (uint32_t i = 0; i < 4; i++) st32(kList + 0x748 * i + 8, i == 1 ? 0x40001 : 1), st32(kList + 0x748 * i + 0x4F0, i != 2);
+    const auto leaves = [&](uint32_t enemy) { return c.r[3] = kList + 0x748 * enemy, r("npcDropItem", 0, 4, 0x30); };
+    memcpy(ppc_ptr(kRoom), "he1_01", 7);
+    const bool here = leaves(0) == 0x30;
+    memcpy(ppc_ptr(kRoom), "dan_01", 7);
+    check(here && !leaves(0) && ld32(kList + 0x748 * 3 + 0x574) == 0x30, "the key of the Pit goes on to a living enemy");
+    st32(kList + 0x4F0, 0);
+    check(leaves(3) == 0x30, "the last one leaves it");
+
     const uint32_t kSlots = kPouch + 0xB4, kPixlSlots = kPouch + 0xC4;
     memset(ppc_ptr(kSlots), 0, 0x50);
     st32(kSlots, 0x010100D8), st32(kPixlSlots, 0x000000DE), st8(kPouch + 0x10C, 7), st32(kPouch + 0x310, 0);
@@ -123,7 +136,7 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"pouch", kPouch}, {"story", kStory}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};

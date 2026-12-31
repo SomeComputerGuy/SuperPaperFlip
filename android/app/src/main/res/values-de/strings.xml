@@ -203,6 +203,10 @@
     <string name="opt_no_warning_hint">Der Warnton bei wenig KP bleibt aus.</string>
     <string name="opt_cheat_light">Keine Dunkelheit in 7-2</string>
     <string name="opt_cheat_light_hint">Die dunklen Räume in Kapitel 7-2 sind hell. Das nimmt ihnen das Rätsel.</string>
+    <string name="opt_cheat_stylish">Immer mit Stil</string>
+    <string name="opt_cheat_stylish_hint">Jeder Sprung auf einen Gegner endet mit einer Stilaktion, ohne Schütteln.</string>
+    <string name="opt_cheat_pit_key">Schlüssel beim letzten Gegner</string>
+    <string name="opt_cheat_pit_key_hint">In der Grube der 100 Prüfungen hat der letzte Gegner jeder Ebene den Schlüssel.</string>
     <string name="opt_give_cards">Alle Karten</string>
     <string name="opt_give_cards_hint">Mindestens eine von jeder Karte.</string>
     <string name="opt_give_maps">Alle Schatzkarten</string>

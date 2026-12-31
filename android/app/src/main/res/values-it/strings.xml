@@ -203,6 +203,10 @@
     <string name="opt_no_warning_hint">Il suono di avviso quando hai pochi PV resta spento.</string>
     <string name="opt_cheat_light">Niente buio in 7-2</string>
     <string name="opt_cheat_light_hint">Le stanze buie del capitolo 7-2 sono illuminate. Così perdono il loro enigma.</string>
+    <string name="opt_cheat_stylish">Sempre con stile</string>
+    <string name="opt_cheat_stylish_hint">Ogni salto su un nemico finisce con un\'acrobazia, senza scuotere.</string>
+    <string name="opt_cheat_pit_key">Chiave all\'ultimo nemico</string>
+    <string name="opt_cheat_pit_key_hint">Nel Labirinto dei 100 livelli, l\'ultimo nemico di ogni piano ha la chiave.</string>
     <string name="opt_give_cards">Tutte le carte</string>
     <string name="opt_give_cards_hint">Almeno una di ogni carta.</string>
     <string name="opt_give_maps">Tutte le mappe del tesoro</string>

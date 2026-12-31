@@ -903,6 +903,8 @@ final class OptionsMenu extends Dialog {
             cheat(R.string.opt_cheat_clock, R.string.opt_cheat_clock_hint, "cheat_clock");
             cheat(R.string.opt_cheat_tokens, R.string.opt_cheat_tokens_hint, "cheat_tokens");
             cheat(R.string.opt_cheat_light, R.string.opt_cheat_light_hint, "cheat_light");
+            cheat(R.string.opt_cheat_stylish, R.string.opt_cheat_stylish_hint, "cheat_stylish");
+            cheat(R.string.opt_cheat_pit_key, R.string.opt_cheat_pit_key_hint, "cheat_pit_key");
             gift(R.string.opt_give_cards, R.string.opt_give_cards_hint, 1);
             gift(R.string.opt_give_maps, R.string.opt_give_maps_hint, 2);
             gift(R.string.opt_give_strength, R.string.opt_give_strength_hint, 4);

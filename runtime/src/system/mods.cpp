@@ -13,7 +13,7 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0};
 std::atomic<uint32_t> gifts{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -21,9 +21,9 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}};
 
-uint32_t g_pouch, g_story;  // where the program has them
+uint32_t g_pouch, g_story, g_npcs, g_room;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
@@ -192,6 +192,24 @@ void darkness(Cpu* c) {  // of four rooms in 7-2: with this bit of the game's st
     if (cheat(light)) c->r[0] |= 8;
 }
 
+// "How was the Wii Remote shaken?" (0 to 9; more: not at all), once after a jump on an enemy. 8 is the best move.
+void shaken(Cpu* c) {
+    if (cheat(stylish) && c->r[3] > 9) c->r[3] = 8;
+}
+// The enemy r3 is defeated and leaves item r4. In the Pit, one of a floor's enemies has the key: it hands it on to another
+// one, as evt_dan_decide_key_enemy counts them, until it is the last.
+void left_item(Cpu* c) {
+    const uint32_t enemy = c->r[3], item = c->r[4];
+    if (!cheat(pit_key) || (item != 0x2C && item != 0x30) || memcmp(ppc_ptr(g_room), "dan_", 4)) return;
+    const uint32_t npcs = ld32(g_npcs);
+    uint32_t other = ld32(npcs + 8);
+    for (uint32_t n = ld32(npcs + 4); n; n--, other += 0x748) {
+        if (other == enemy || (ld32(other + 8) & 0x40001) != 1 || (int32_t)ld32(other + 0x4F0) <= 0) continue;
+        st32(other + 0x574, item), st32(enemy + 0x574, 0), c->r[4] = 0;
+        return;
+    }
+}
+
 constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
 
 }  // namespace
@@ -222,7 +240,8 @@ const std::vector<Place> kPlaces = {
     {"marioStatusApplyStatuses", 0, 0x9421FFE0, kAll, new_status},
     {"hudMain", 0x468, 0x41820118, kAll, clock_second},
     {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
-    {"an2_dark", 0xFC, 0x54000739, kAll, darkness}};
+    {"an2_dark", 0xFC, 0x54000739, kAll, darkness},
+    {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();
@@ -231,7 +250,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (it == map.end()) return err = std::string("the program's map has no ") + name, false;
         return at = it->second, true;
     };
-    if (!find("pouch", g_pouch) || !find("story", g_story)) return false;
+    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("npcs", g_npcs) || !find("mapName", g_room)) return false;
     const auto word = [&](uint32_t a) { return program.inText(a) ? program.word(a) : 0; };
     uint32_t at = 0;
     for (const Place& s : kPlaces) {

@@ -203,6 +203,10 @@
     <string name="opt_no_warning_hint">O som de aviso com poucos PV fica desligado.</string>
     <string name="opt_cheat_light">Sem escuridão em 7-2</string>
     <string name="opt_cheat_light_hint">As salas escuras do capítulo 7-2 ficam iluminadas. Perdem assim o seu enigma.</string>
+    <string name="opt_cheat_stylish">Sempre com estilo</string>
+    <string name="opt_cheat_stylish_hint">Cada salto sobre um inimigo acaba numa acrobacia, sem agitar.</string>
+    <string name="opt_cheat_pit_key">Chave no último inimigo</string>
+    <string name="opt_cheat_pit_key_hint">No Pit of 100 Trials, o último inimigo de cada piso tem a chave.</string>
     <string name="opt_give_cards">Todas as cartas</string>
     <string name="opt_give_cards_hint">Pelo menos uma de cada carta.</string>
     <string name="opt_give_maps">Todos os mapas do tesouro</string>

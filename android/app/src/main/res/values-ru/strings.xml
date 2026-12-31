@@ -203,6 +203,10 @@
     <string name="opt_no_warning_hint">Предупреждающий звук при низком здоровье отключён.</string>
     <string name="opt_cheat_light">Без темноты в 7-2</string>
     <string name="opt_cheat_light_hint">Тёмные комнаты главы 7-2 освещены. Их загадка при этом пропадает.</string>
+    <string name="opt_cheat_stylish">Всегда стильно</string>
+    <string name="opt_cheat_stylish_hint">Каждый прыжок на врага завершается трюком, трясти не нужно.</string>
+    <string name="opt_cheat_pit_key">Ключ у последнего врага</string>
+    <string name="opt_cheat_pit_key_hint">В Pit of 100 Trials ключ оставляет последний враг каждого этажа.</string>
     <string name="opt_give_cards">Все карточки</string>
     <string name="opt_give_cards_hint">Хотя бы по одной карточке каждого вида.</string>
     <string name="opt_give_maps">Все карты сокровищ</string>
