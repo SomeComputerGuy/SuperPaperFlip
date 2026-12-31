@@ -11,14 +11,16 @@
 #include <utility>
 
 #include "../guest_map.h"
+#include "../hardware.h"
 #include "clock.h"
+#include "health_bars.h"
 
 namespace mods {
 
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0};
 std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -26,7 +28,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}, {"health_bars", &bars}};
 
 uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
@@ -268,6 +270,16 @@ void enemy_comes(Cpu* c) {
     }
 }
 
+// The game draws what camera r3 sees: before the HUD, over the level.
+constexpr uint32_t kCamera2d = 11;
+void before_camera(Cpu* c) {
+    if (c->r[3] != kCamera2d || !on(bars)) return;
+    const auto& commands = health_bars::commands({g_npcs, g_player, g_cameras});
+    if (commands.empty()) return;
+    hardware::flush_pipe(c);
+    hardware::pipe().write(commands.data(), commands.size());
+}
+
 // The enemy r3 is defeated and leaves item r4. In the Pit, one of a floor's enemies has the key: it hands it on to another
 // one, as evt_dan_decide_key_enemy counts them, until it is the last.
 void left_item(Cpu* c) {
@@ -362,7 +374,7 @@ const std::vector<Place> kPlaces = {
     {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
     {"an2_dark", 0xFC, 0x54000739, kAll, darkness},
     {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}, {"itemNoEffect", 0, 0x94210000, kUpper, no_effect},
-    {"marioUpdateKeyData", 0x380, 0x889A0316, kAll, direction}, {"npcEntryFromSetupEnemy", 0, 0x94210000, kUpper, enemy_comes}};
+    {"marioUpdateKeyData", 0x380, 0x889A0316, kAll, direction}, {"npcEntryFromSetupEnemy", 0, 0x94210000, kUpper, enemy_comes}, {"dispDraw", 0, 0x94210000, kUpper, before_camera}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();

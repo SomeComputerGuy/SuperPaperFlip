@@ -15,6 +15,10 @@ namespace gx {
 
 enum class Primitive : uint8_t { Quads, Quads2, Triangles, Strip, Fan, Lines, LineStrip, Points };
 
+// Two commands the chip does not have, for what is drawn into the game's picture in addition: the registers as they are now
+// are kept, and they are as they were.
+constexpr uint8_t kKeepRegisters = 0x50, kRestoreRegisters = 0x58;
+
 struct List {
     uint32_t address;  // as in the stream
     uint32_t size;
@@ -29,6 +33,7 @@ struct Draw {
     const uint8_t* vertices;  // count * vertex_size bytes, big endian; only valid during the call
     const List* list;         // the display list this draw is in, or nullptr
     uint32_t list_offset;     // of the draw command in that list
+    bool added;               // not the game's: between kKeepRegisters and kRestoreRegisters
 };
 
 // What a renderer implements. The registers passed are those in force at that point of the stream.
@@ -75,6 +80,7 @@ public:
     // A save state is loaded: the stream goes on with another command, whatever the last one was.
     void load(const Registers& saved) {
         registers_.load(saved);
+        added_ = false;
         position_ += partial_.size();
         partial_.clear();
     }
@@ -100,6 +106,8 @@ private:
     Registers registers_;
     Counts counts_;
     std::vector<uint8_t> partial_;
+    Registers kept_;
+    bool added_ = false;
     uint64_t position_ = 0;
     uint64_t command_end_ = 0;       // in the stream, of the command that is carried out now
     const List* list_ = nullptr;     // while in a display list

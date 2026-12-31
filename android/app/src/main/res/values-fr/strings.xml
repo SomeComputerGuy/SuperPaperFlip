@@ -207,6 +207,8 @@
     <string name="opt_no_warning_hint">L\'alerte sonore quand il vous reste peu de PC est coupée.</string>
     <string name="opt_hud_away">Affichage qui s\'efface</string>
     <string name="opt_hud_away_hint">La barre des PV, des points et des pièces s\'efface après 4 secondes sans changement. Elle revient à chaque changement et reste quand il y a peu de PV.</string>
+    <string name="opt_health_bars">Barres de PV des ennemis</string>
+    <string name="opt_health_bars_hint">Une barre sous chaque ennemi montre les PV qui lui restent. Aucune pour ceux qu\'un seul coup suffit à vaincre.</string>
     <string name="opt_cheat_light">Pas d\'obscurité en 7-2</string>
     <string name="opt_cheat_light_hint">Les salles sombres du chapitre 7-2 sont éclairées. Leur énigme disparaît.</string>
     <string name="opt_cheat_stylish">Toujours stylé</string>

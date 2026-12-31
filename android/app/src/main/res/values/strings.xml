@@ -210,6 +210,8 @@
     <string name="opt_no_warning_hint">The warning sound at low HP stays off.</string>
     <string name="opt_hud_away">HUD slides away</string>
     <string name="opt_hud_away_hint">The bar with HP, points and coins slides away after 4 seconds without a change. It comes back at every change and stays at low HP.</string>
+    <string name="opt_health_bars">Enemy HP bars</string>
+    <string name="opt_health_bars_hint">A bar under each enemy shows how much HP it has left. None for enemies that one hit defeats.</string>
     <string name="opt_cheat_light">No darkness in 7-2</string>
     <string name="opt_cheat_light_hint">The dark rooms of chapter 7-2 are lit. This takes away their puzzle.</string>
     <string name="opt_cheat_stylish">Always stylish</string>

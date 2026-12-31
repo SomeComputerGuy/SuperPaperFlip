@@ -111,3 +111,4 @@ itemNoEffect func 80026C10
 marioUpdateKeyData func 8014C7A8
 cameras data 80542368
 npcEntryFromSetupEnemy func 801B81FC
+dispDraw func 800555D4

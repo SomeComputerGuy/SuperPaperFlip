@@ -207,6 +207,8 @@
     <string name="opt_no_warning_hint">Il suono di avviso quando hai pochi PV resta spento.</string>
     <string name="opt_hud_away">Barra a scomparsa</string>
     <string name="opt_hud_away_hint">La barra con PV, punti e monete scompare dopo 4 secondi senza cambiamenti. Torna a ogni cambiamento e resta quando i PV sono pochi.</string>
+    <string name="opt_health_bars">Barre PV dei nemici</string>
+    <string name="opt_health_bars_hint">Una barra sotto ogni nemico mostra i PV rimasti. Nessuna per i nemici che cadono con un solo colpo.</string>
     <string name="opt_cheat_light">Niente buio in 7-2</string>
     <string name="opt_cheat_light_hint">Le stanze buie del capitolo 7-2 sono illuminate. Così perdono il loro enigma.</string>
     <string name="opt_cheat_stylish">Sempre con stile</string>

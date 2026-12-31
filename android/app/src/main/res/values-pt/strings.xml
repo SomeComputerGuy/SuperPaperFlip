@@ -207,6 +207,8 @@
     <string name="opt_no_warning_hint">O som de aviso com poucos PV fica desligado.</string>
     <string name="opt_hud_away">Barra que se recolhe</string>
     <string name="opt_hud_away_hint">A barra de PV, pontos e moedas recolhe-se após 4 segundos sem mudanças. Volta a cada mudança e fica visível com poucos PV.</string>
+    <string name="opt_health_bars">Barras de PV dos inimigos</string>
+    <string name="opt_health_bars_hint">Uma barra sob cada inimigo mostra os PV que lhe restam. Não aparece nos que caem com um só golpe.</string>
     <string name="opt_cheat_light">Sem escuridão em 7-2</string>
     <string name="opt_cheat_light_hint">As salas escuras do capítulo 7-2 ficam iluminadas. Perdem assim o seu enigma.</string>
     <string name="opt_cheat_stylish">Sempre com estilo</string>

@@ -207,6 +207,8 @@
     <string name="opt_no_warning_hint">Der Warnton bei wenig KP bleibt aus.</string>
     <string name="opt_hud_away">Anzeige gleitet weg</string>
     <string name="opt_hud_away_hint">Die Leiste mit KP, Punkten und Münzen gleitet weg, wenn sich 4 Sekunden lang nichts ändert. Bei jeder Änderung kommt sie zurück, bei wenig KP bleibt sie.</string>
+    <string name="opt_health_bars">KP-Leisten der Gegner</string>
+    <string name="opt_health_bars_hint">Eine Leiste unter jedem Gegner zeigt, wie viele KP er noch hat. Keine bei Gegnern, die ein Treffer besiegt.</string>
     <string name="opt_cheat_light">Keine Dunkelheit in 7-2</string>
     <string name="opt_cheat_light_hint">Die dunklen Räume in Kapitel 7-2 sind hell. Das nimmt ihnen das Rätsel.</string>
     <string name="opt_cheat_stylish">Immer mit Stil</string>

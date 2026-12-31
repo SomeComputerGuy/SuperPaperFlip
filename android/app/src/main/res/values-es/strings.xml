@@ -207,6 +207,8 @@
     <string name="opt_no_warning_hint">No suena el aviso cuando te quedan pocos PC.</string>
     <string name="opt_hud_away">Ocultar marcador</string>
     <string name="opt_hud_away_hint">La barra de PV, puntos y monedas se retira tras 4 segundos sin cambios. Vuelve con cada cambio y se queda cuando quedan pocos PV.</string>
+    <string name="opt_health_bars">Barras de PV de enemigos</string>
+    <string name="opt_health_bars_hint">Una barra bajo cada enemigo muestra los PV que le quedan. No aparece en los que caen de un solo golpe.</string>
     <string name="opt_cheat_light">Sin oscuridad en 7-2</string>
     <string name="opt_cheat_light_hint">Las salas oscuras del capítulo 7-2 están iluminadas. Así pierden su acertijo.</string>
     <string name="opt_cheat_stylish">Siempre con estilo</string>

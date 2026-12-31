@@ -878,6 +878,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_free_walk, R.string.opt_free_walk_hint, "free_walk", false);
         toggle(R.string.opt_no_warning, R.string.opt_no_warning_hint, "no_warning", false);
         toggle(R.string.opt_hud_away, R.string.opt_hud_away_hint, "hud_away", false);
+        toggle(R.string.opt_health_bars, R.string.opt_health_bars_hint, "health_bars", false);
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
         group(R.string.opt_group_challenge);
         toggle(R.string.opt_hard, R.string.opt_hard_hint, "hard", false);

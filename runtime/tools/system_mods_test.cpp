@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The player's changes to the game: found by the names in a program's map, and what they do to the registers.
+#include <cmath>
 #include <cstring>
 #include <map>
 #include <string>
@@ -7,6 +8,7 @@
 
 #include "recomp/program.h"
 #include "runtime.h"
+#include "system/health_bars.h"
 #include "system/mods.h"
 #include "system_test.h"
 
@@ -104,6 +106,35 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(comes("he1_01", 132) == 132 && comes("mac_02", 2) == 2 && comes("dan_01", 2) == 2 && comes("he4_11", 2) == 2, "bosses, the towns, the Pit and the bosses' rooms stay");
     mods::set_option("other_enemies", 0);
     check(comes("he1_01", 2) == 2, "and all is as it was when it is off");
+
+    const uint32_t kEnemy = kNpcs + 0x200, kEye = kNpcs + 0x1000;  // a camera that sees everything as it is, 1000 wide
+    st32(kNpcs, kNpcs), st32(kNpcs + 4, 1), st32(kNpcs + 8, kEnemy), st32(map.at("cameras") + 4 * 5, kEye);
+    for (uint32_t i = 0; i < 0x748; i += 4) st32(kEnemy + i, 0);
+    for (uint32_t i = 0; i < 12; i++) st32(kEye + 0x54 + 4 * i, i % 5 ? 0 : 0x3F800000);
+    for (uint32_t i = 0; i < 16; i++) st32(kEye + 0x94 + 4 * i, i == 0 || i == 5 ? 0x3B03126F : i == 15 ? 0x3F800000 : 0);
+    st32(kEnemy + 8, 1), st32(kEnemy + 0x49C, 39), st32(kEnemy + 0x4EC, 10), st32(kEnemy + 0x4F0, 10);
+    const health_bars::Where where{map.at("npcs"), kPlayer, map.at("cameras")};
+    const auto corners = [&] {  // after the state: the command that draws, the corners, the end
+        const auto& all = health_bars::commands(where);
+        const size_t from = all.size() < 67 ? 0 : all.size() - 1 - 16 * 16;
+        return from ? std::vector<uint8_t>(all.begin() + (long)from - 2, all.end() - 1) : std::vector<uint8_t>();
+    };
+    const auto right = [&](const std::vector<uint8_t>& v) { float x; uint32_t w = 0; for (int i = 0; i < 4; i++) w = w << 8 | v[2 + 13 * 16 + i]; memcpy(&x, &w, 4); return x; };
+    const auto full = corners();
+    st32(kEnemy + 0x4F0, 5);
+    const auto hit = corners();
+    check(full.size() == 258 && full[1] == 16 && std::fabs(right(full) - .0415f) < 1e-4f && std::fabs(right(hit)) < 1e-4f, "an enemy's bar is as long as its HP");
+    st32(kEnemy + 0x4F0, 0);
+    const bool none = corners().empty();
+    st32(kEnemy + 0x4F0, 1), st32(kEnemy + 0x4EC, 1);
+    const bool weak = corners().empty();
+    st32(kEnemy + 0x4F0, 99), st32(kEnemy + 0x4EC, 99);
+    check(none && weak && corners().empty(), "none for the defeated, for those one hit defeats and for those nothing defeats");
+    st32(kEnemy + 0x4F0, 10), st32(kEnemy + 0x4EC, 10), st8(kPlayer + 0x35, 1);
+    int pictures = 0;
+    while (!corners().empty() && pictures < 100) pictures++;
+    st8(kPlayer + 0x35, 0);
+    check(pictures == 45 && !corners().empty(), "none in scenes");
 
     const uint32_t kList = kNpcs + 0x200;
     st32(kNpcs, kNpcs + 0x10), st32(kNpcs + 0x14, 4), st32(kNpcs + 0x18, kList);

@@ -164,6 +164,18 @@ void test_parser() {
     std::mt19937 rng(1);
     for (size_t n = 1; n < s.size(); ++n) CHECK(parse(view(mem), s, [&] { return n; }) == whole);
     for (int i = 0; i < 2000; ++i) CHECK(parse(view(mem), s, [&] { return rng() % (1u << rng() % 9); }) == whole);
+    // what is drawn in addition leaves the registers as they were
+    {
+        Record out;
+        gx::Parser p(view(mem), out);
+        Stream before, added;
+        before.bp(gx::bp::kGenMode, 0x123).cp(gx::cp::kVertexParts0, 1 << 9).xf(0, {5});
+        added.u8(gx::kKeepRegisters).bp(gx::bp::kGenMode, 0x456).cp(gx::cp::kVertexParts0, 0).xf(0, {6});
+        CHECK(p.feed(before.data(), before.size()) && p.feed(added.data(), added.size()) && p.registers().bp(gx::bp::kGenMode) == 0x456);
+        const uint8_t back = gx::kRestoreRegisters;
+        CHECK(p.feed(&back, 1) && p.registers().bp(gx::bp::kGenMode) == 0x123 && p.registers().cp(gx::cp::kVertexParts0) == 1 << 9 && p.registers().xf(0) == 5);
+        CHECK(p.feed(&back, 1) && p.registers().bp(gx::bp::kGenMode) == 0x123);
+    }
     // the first part alone is a stream that is not finished yet
     for (size_t n = 0; n < s.size(); ++n) {
         const Result r = parse(view(mem), Bytes(s.begin(), s.begin() + long(n)));
@@ -184,7 +196,7 @@ void test_errors() {
         for (int i = 0; i < 50; ++i) CHECK(parse(view(mem), s, [&] { return rng() % 7; }) == r);
     };
     for (int op = 1; op < 256; ++op) {
-        if (op == 0x08 || op == 0x10 || op == 0x20 || op == 0x28 || op == 0x30 || op == 0x38 || op == 0x40 || op == 0x44 || op == 0x48 || op == 0x61 || (op & 0xC0) == 0x80) continue;
+        if (op == 0x08 || op == 0x10 || op == 0x20 || op == 0x28 || op == 0x30 || op == 0x38 || op == 0x40 || op == 0x44 || op == 0x48 || op == gx::kKeepRegisters || op == gx::kRestoreRegisters || op == 0x61 || (op & 0xC0) == 0x80) continue;
         expect(Stream().bp(0, 1).u8(uint32_t(op)).u32(0).u32(0), "unknown command");
     }
     expect(Stream().bp(0, 1).u8(1), "(byte 5 of the stream)");

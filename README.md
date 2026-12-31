@@ -300,6 +300,7 @@ This is the current button layout. It may still change.
 - **Walk freely in 3D:** the left stick moves you in every direction, not only in eight
 - **No low HP warning:** the warning sound stays off
 - **HUD slides away:** the bar with HP, points and coins leaves the screen while nothing in it changes
+- **Enemy HP bars:** a bar under each enemy shows how much HP it has left
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
 
 **Challenges** (**Mods**)
