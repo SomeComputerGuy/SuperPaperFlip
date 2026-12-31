@@ -72,9 +72,8 @@ void watch_driver() {
     take(g_driver_folder, "SUPERPAPERFLIP_GPU_DRIVER_DIR", true), take(g_hook_folder, "SUPERPAPERFLIP_GPU_HOOK_DIR", true), take(g_driver_probe, "SUPERPAPERFLIP_GPU_DRIVER_PROBE", false);
 }
 
-static void keep_driver(int sig, uintptr_t pc) {
-    // an abort may be our own check of what the driver answered
-    if (!*g_driver_probe || sig == SIGABRT || gfx::driver_fallback()) return;
+static void keep_driver(uintptr_t pc) {
+    if (!*g_driver_probe || gfx::driver_fallback()) return;
     void* frames[64];
     const int count = platform::backtrace_of(frames, 64);
     uint32_t function, offset;
@@ -203,7 +202,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 #endif
     crash_report(sig, si->si_addr, pc);
 #ifdef __ANDROID__
-    keep_driver(sig, pc);
+    keep_driver(pc);
     // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
     // the faulting instruction
     sigaction(sig, &g_prev_action[sig], nullptr);
