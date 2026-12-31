@@ -32,4 +32,9 @@ bool set_option(const std::string& name, int value);
 // "give" adds these to the game once, in its next step
 enum Gift { kCards = 1, kMaps = 2, kStrength = 4, kCharacters = 8, kPixls = 16 };
 
+// "switch" is a wish of the player: another character or Pixl without the quick menu. The game takes it when that menu could
+// open, or it ends after a quarter of a second.
+enum Switch { kNextCharacter = 1, kNextPixl = 2 };  // or the number of one, 216 to 231
+bool switching();  // the quick menu opens for it (game thread)
+
 }  // namespace mods

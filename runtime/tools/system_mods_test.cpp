@@ -13,7 +13,7 @@
 namespace {
 
 constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kPouch = 0x80600000, kStory = 0x80601000, kEnemy = 0x80602000,
-                   kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100;
+                   kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100, kText2 = 0x8060B000;
 
 uint32_t at(const console::Map& map, const char* function, uint32_t offset) { return map.at(function) + offset; }
 
@@ -131,12 +131,27 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
         return c.f[1].ps0 == 0 && c.f[0].ps0 == 3;
     };
     check(jump(0x100, 2) && !jump(0, 2) && !jump(0x100, 8), "the player rises while the button is held");
+
+    const auto step = [&] { return c.r[3] = 0, run("pausewinUpdate", 0x250), c.r[3] && mods::switching(); };
+    const uint32_t kMenu = kText2;
+    const auto opened = [&] { return c.r[3] = kMenu, c.r[4] = 0xA, run("pausewinUpdate", 0x2A8), c.r[4]; };
+    st32(kPlayer + 4, 0), st8(kPlayer + 0x38, 0);
+    check(!step() && opened() == 0xA, "the quick menu is the game's own");
+    mods::set_option("switch", mods::kNextCharacter);
+    check(step() && opened() == 0x14 && ld32(kMenu + 0x2C) == 217 && !step(), "the next character comes without the quick menu");
+    mods::set_option("switch", mods::kNextPixl);
+    check(step() && opened() == 0x1E && ld32(kMenu + 0x2C) >= 221 && ld8(kPixlSlots + 1) + ld8(kPixlSlots + 5) == 1, "the next Pixl, too");
+    mods::set_option("switch", 224), st32(kPlayer + 4, 2);
+    int waited = 0;
+    while (!step() && waited < 30) waited++;
+    st32(kPlayer + 4, 0);
+    check(waited == 30 && !step(), "a wish that can't come true ends");
 }
 
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};

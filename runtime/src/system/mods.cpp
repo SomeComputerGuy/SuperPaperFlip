@@ -14,7 +14,7 @@ namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
 std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0};
-std::atomic<uint32_t> gifts{0};
+std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"skip_fade", &skip_fade}, {"intro_skip", &intro_skip}, {"instant_text", &instant_text}, {"one_is_no", &one_is_no},
@@ -23,7 +23,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
     {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}};
 
-uint32_t g_pouch, g_story, g_npcs, g_room;  // where the program has them
+uint32_t g_pouch, g_story, g_npcs, g_room, g_player;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
@@ -210,6 +210,53 @@ void left_item(Cpu* c) {
     }
 }
 
+// ---- another character or Pixl, by the game's own way without its menu
+
+constexpr uint32_t kFirst = 216, kPixl = 221, kLast = 231;  // characters, then Pixls; 220 is Tippi
+constexpr int kPatience = 15;                                // steps
+uint32_t g_next = 0;                                         // it shall come now
+int g_waited = 0;
+
+// The one in the bag that `want` means and that can be chosen, or 0
+uint32_t wanted(uint32_t want) {
+    const bool pixl = want == kNextPixl || want >= kPixl;
+    const uint32_t slots = g_pouch + (pixl ? 0xC4 : 0xB4);
+    const int count = pixl ? 16 : 4;
+    const auto id = [&](int i) { return (uint32_t)ld16(slots + 4 * i + 2); };
+    int now = -1;
+    for (int i = 0; i < count; i++)
+        if (id(i) && (pixl ? ld8(slots + 4 * i + 1) != 0 : id(i) == kFirst + ld8(g_player + 0x38))) now = i;
+    for (int n = 1; n < count + (now < 0); n++) {
+        const int i = (now + n) % count;
+        if (id(i) >= kFirst && id(i) <= kLast && ld8(slots + 4 * i) && (want <= kNextPixl || id(i) == want)) return id(i);
+    }
+    return 0;
+}
+void quick_buttons(Cpu* c) {  // "Were 1 and 2 pressed?" Then the game sees if the player may change now and pauses.
+    g_next = 0;
+    const uint32_t want = wish.load(std::memory_order_relaxed);
+    if (!want) return;
+    const uint32_t next = ++g_waited > kPatience ? 0 : wanted(want);
+    if (!next) return void((wish = 0, g_waited = 0));
+    if (next >= kPixl && ld32(g_player + 4) & 0x10002) return;  // as the menu refuses it
+    g_next = next, c->r[3] = 1;
+}
+// The menu was opened, or was not for `g_next`: r4 is the next step of the game's quick menu, r3 its data.
+void quick_step(Cpu* c) {
+    if (!g_next) return;
+    st32(c->r[3] + 0x2C, g_next);
+    c->r[4] = 0x14;
+    if (g_next >= kPixl) {  // the menu marks only Pixls in the bag
+        uint32_t before = 0;
+        for (uint32_t slot = g_pouch + 0xC4; slot < g_pouch + 0x104; slot += 4) {
+            if (ld8(slot + 1)) before = ld16(slot + 2);
+            st8(slot + 1, ld16(slot + 2) == g_next);
+        }
+        st32(c->r[3] + 0x34, before), c->r[4] = 0x1E;
+    }
+    g_next = 0, g_waited = 0, wish = 0;
+}
+
 constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
 
 }  // namespace
@@ -223,6 +270,7 @@ const std::vector<Place> kPlaces = {
     {"pouchAddHp", 0, 0x3CA00000, kUpper, add_hp}, {"marioCheckIfCanTakeDamage", 0x164, 0x4E800020, kAll, can_be_hurt, 0x184},
     {"pouchMain", 0, 0x9421FFE0, kAll, every_step}, {"pouchMain", 0x18, 0x2C030000, kAll, flip_card}, {"pouchMain", 0x60, 0x2C030000, kAll, flip_card},
     {"npcTakeDamage", 0xBFC, 0x901804F0, kAll, enemy_hp},
+    {"pausewinUpdate", 0x250, 0x2C030000, kAll, quick_buttons}, {"pausewinUpdate", 0x2A8, 0x9083001C, kAll, quick_step},
     {"pausewinUpdate", 0x4F0, 0x41800010, kAll, used_item},
     {"itemHandlePickupEffect", 0x8C, 0x48000001, kCall, picked_coins}, {"itemHandlePickupEffect", 0x120, 0x48000001, kCall, picked_coins},
     {"itemBlkGiveContainingItem", 0x150, 0x48000001, kCall, picked_coins}, {"itemBlkGiveContainingItem", 0x15C, 0x48000001, kCall, picked_coins},
@@ -250,7 +298,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (it == map.end()) return err = std::string("the program's map has no ") + name, false;
         return at = it->second, true;
     };
-    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("npcs", g_npcs) || !find("mapName", g_room)) return false;
+    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("npcs", g_npcs) || !find("mapName", g_room) || !find("player", g_player)) return false;
     const auto word = [&](uint32_t a) { return program.inText(a) ? program.word(a) : 0; };
     uint32_t at = 0;
     for (const Place& s : kPlaces) {
@@ -265,10 +313,13 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
     return true;
 }
 
+bool switching() { return g_next; }
+
 bool set_option(const std::string& name, int value) {
     for (const auto& o : kOptions)
         if (name == o.name) return o.value->store(value, std::memory_order_relaxed), true;
     if (name == "give") return gifts.fetch_or(value), true;
+    if (name == "switch") return wish = value, true;
     return false;
 }
 
