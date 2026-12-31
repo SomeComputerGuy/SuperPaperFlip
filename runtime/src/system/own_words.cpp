@@ -27,7 +27,7 @@ constexpr Word kWords[] = {
     {"\uC870\uC791 \uBC29\uBC95", "\uC124\uC815"},
 };
 static_assert(std::ranges::all_of(kWords, [](const Word& w) { return w.own.size() <= w.old.size(); }));
-constexpr std::string_view kName("\0sousa_02\0", 10);
+constexpr std::string_view kName("sousa_02\0", 9);  // after a zero; looking for that first would stop at every one of a memory full of them
 
 // A sign in 1-3 asks for "-" and 1, as before; the picture of "-" is that of "+" now.
 constexpr std::string_view kSign = "<icon PAD_MINUS 0.67 ", kOwnSign = "<icon PAD_PLUS 0.670 ";
@@ -80,6 +80,7 @@ void state_loaded() {
 void change_text(char* text, size_t size) {
     const std::string_view all(text, size);
     for (size_t at = 0; (at = all.find(kName, at)) != all.npos; at++) {  // in all memory the program's own list of names has it, too
+        if (!at || text[at - 1]) continue;
         const size_t word = at + kName.size();
         for (const Word& w : kWords) {
             if (word + w.old.size() >= size || all.substr(word, w.old.size()) != w.old || text[word + w.old.size()]) continue;
