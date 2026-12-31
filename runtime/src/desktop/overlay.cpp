@@ -115,6 +115,11 @@ std::string sounds() {
     return all;
 }
 
+bool in_front() {
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(windows::game());
+    return flags & SDL_WINDOW_INPUT_FOCUS && !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN));
+}
+
 }  // namespace
 
 void tick() {
@@ -128,7 +133,7 @@ void tick() {
     const bool says = !menu::is_open() && SDL_GetTicks() < g_until;
     bool hints = false;
     if (!options::number("options_hint", 0)) {
-        hints = g_settings_hint.look(!menu::is_open() && !says, SDL_GetTicks());
+        hints = g_settings_hint.look(!menu::is_open() && !says && in_front(), SDL_GetTicks());
         if (g_settings_hint.seen()) options::set("options_hint", 1);
     }
     const uint32_t news = menu::is_open() ? 0 : live::news();

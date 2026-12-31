@@ -1152,8 +1152,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (on) handler.postDelayed(lookSounds, 100);
     }
 
+    /** the player plays with the buttons on the screen */
+    private boolean touching() { return touch != null && touch.used() && touch.shown(); }
+
     private String fastButton() {
-        if (touch != null && touch.used()) return "A";
+        if (touching()) return "A";
         for (int f : new int[] {InputMapper.FAST, InputMapper.FLIP_TOO, InputMapper.FLIP}) {
             final String name = pads.inUse(this, f);
             if (!name.isEmpty()) return name;
@@ -1917,7 +1920,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void onInputDeviceRemoved(int id) {
         final boolean used = pads.gone(id);
         if (playing && resumed) motion.start();
-        if (used) padGone();
+        if (used && !touching()) padGone();
     }
 
     @Override
