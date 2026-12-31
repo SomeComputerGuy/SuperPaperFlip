@@ -83,23 +83,55 @@ bool Parser::feed(const uint8_t* data, size_t size) {
 }
 
 // Carries out the whole commands in these bytes; returns how many bytes they were.
-size_t Parser::run(const uint8_t* p, size_t size) {
+size_t Parser::run(const uint8_t* const p, const size_t size) {
+    const uint64_t start = position_;
     size_t at = 0;
+    // Most commands only set a register: these need neither the position nor another look at their first byte.
     while (at < size) {
-        if (p[at] == kNop) {
+        const uint8_t* const c = p + at;
+        const size_t have = size - at;
+        if (c[0] == kLoadBp) {
+            if (have < 5) break;
+            if (!bp::is_action(c[1])) {
+                ++counts_.bp;
+                registers_.write_bp(c[1], be32(c + 1) & 0xFFFFFF);
+                at += 5;
+                continue;
+            }
+        } else if (c[0] == kLoadXf) {
+            if (have < 3) break;
+            const uint32_t count = (c[2] & 15) + 1;
+            if (have < 5 + 4 * count) break;
+            load_xf(be16(c + 3), c + 5, count);
+            at += 5 + 4 * count;
+            continue;
+        } else if (c[0] == kLoadCp) {
+            if (have < 6) break;
+            ++counts_.cp;
+            registers_.write_cp(c[1], be32(c + 2));
+            at += 6;
+            continue;
+        } else if (c[0] == kNop) {
             ++at;
-            if (!list_) ++position_;
             continue;
         }
-        const Size need = command_size(p + at, size - at);
-        if (!error_.empty() || !need.whole || need.bytes > size - at) break;
+        if (!list_) position_ = start + at;
+        const Size need = command_size(c, have);
+        if (!error_.empty() || !need.whole || need.bytes > have) break;
         if (!list_) command_end_ = position_ + need.bytes;
-        carry_out(p + at);
+        carry_out(c);
         if (!error_.empty()) break;
         at += need.bytes;
-        if (!list_) position_ = command_end_;
     }
+    if (!list_) position_ = start + at;
     return at;
+}
+
+void Parser::load_xf(uint32_t to, const uint8_t* data, uint32_t count) {
+    ++counts_.xf;
+    uint32_t words[16];
+    for (uint32_t i = 0; i < count; ++i) words[i] = be32(data + 4 * i);
+    registers_.write_xf(to, words, count);
 }
 
 void Parser::carry_out(const uint8_t* p) {
@@ -119,25 +151,14 @@ void Parser::carry_out(const uint8_t* p) {
         ++counts_.cp;
         registers_.write_cp(p[1], be32(p + 2));
         return;
-    case kLoadXf: {
-        ++counts_.xf;
-        uint32_t words[16];
-        const uint32_t count = (p[2] & 15) + 1;
-        for (uint32_t i = 0; i < count; ++i) words[i] = be32(p + 5 + 4 * i);
-        registers_.write_xf(be16(p + 3), words, count);
-        return;
-    }
+    case kLoadXf: return load_xf(be16(p + 3), p + 5, (p[2] & 15) + 1);
     case kLoadXfIndexed: case kLoadXfIndexed + 8: case kLoadXfIndexed + 16: case kLoadXfIndexed + 24: {
-        ++counts_.xf;
         const unsigned array = 12 + (op - kLoadXfIndexed) / 8;
         const uint32_t index = be16(p + 1), count = (p[3] >> 4) + 1, to = be16(p + 3) & 0xFFF;
         const uint32_t from = registers_.cp(cp::kArrayBase + array) + (registers_.cp(cp::kArrayStride + array) & 0xFF) * index;
         const uint8_t* data = memory_.at(from, 4 * count);
         if (!data) return fail(p, "matrix load from array %u, entry %u: 0x%08X is not in memory", array, index, from);
-        uint32_t words[16];
-        for (uint32_t i = 0; i < count; ++i) words[i] = be32(data + 4 * i);
-        registers_.write_xf(to, words, count);
-        return;
+        return load_xf(to, data, count);
     }
     case kCallList: return call_list(p);
     default: break;

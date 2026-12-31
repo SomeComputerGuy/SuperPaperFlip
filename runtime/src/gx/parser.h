@@ -92,6 +92,7 @@ private:
     Size command_size(const uint8_t* p, size_t have);
     size_t run(const uint8_t* p, size_t size);
     void carry_out(const uint8_t* p);
+    void load_xf(uint32_t to, const uint8_t* data, uint32_t count);
     void call_list(const uint8_t* command);
     void fail(const uint8_t* command, const char* format, ...) __attribute__((format(printf, 3, 4)));
 

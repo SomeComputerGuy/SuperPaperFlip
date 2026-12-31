@@ -149,7 +149,11 @@ constexpr Group operator+(Group g, unsigned n) { return Group(unsigned(g) + n); 
 class Registers {
 public:
     // The bits of `value` that count are 24. Returns the value the register has now.
-    uint32_t write_bp(uint8_t reg, uint32_t value);
+    uint32_t write_bp(uint8_t reg, uint32_t value) {
+        // most writes repeat what is there; the colours of TEV share their registers and are looked at one by one
+        if (bp_[reg] == value && bp_mask_ == 0xFFFFFF && reg != bp::kMask && (reg < bp::kTevColor || reg >= bp::kFogRange)) return value;
+        return change_bp(reg, value);
+    }
     void write_cp(uint8_t reg, uint32_t value);
     // Words outside the register file have no effect, as on the chip.
     void write_xf(uint32_t address, const uint32_t* values, uint32_t count);
@@ -186,6 +190,7 @@ public:
 
 private:
     static constexpr int16_t kUnknown = -2;
+    uint32_t change_bp(uint8_t reg, uint32_t value);
     int find_vertex_size(unsigned format) const;
     void changed(Group g) { ++revisions_[size_t(g)]; }
 
