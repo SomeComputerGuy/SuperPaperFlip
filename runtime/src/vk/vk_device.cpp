@@ -1363,7 +1363,7 @@ const uint32_t kPresentPlainFS[] = {
 };
 
 struct PresentPipelines {
-    VkPipeline full = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;  // plain: for a picture that is neither enlarged nor changed
+    VkPipeline full = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;  // plain: neither sharpens nor changes colours
     explicit operator bool() const { return full; }
     VkPipeline copy() const { return plain ? plain : full; }  // full can do it too, if the driver does not take the other
 };
@@ -1807,12 +1807,14 @@ void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 
     out[0] = x / W; out[1] = y / H; out[2] = w / W; out[3] = h / H;
 }
 
+bool raspberry_pi4() { return R.props.vendorID == 0x14E4 && R.props.deviceID == 0xBE485FD3; }
+
 // The Raspberry Pi 4 needs about as long to enlarge the game's picture as to draw it. The window system can do it on the way to
 // the display, a little softer than our shader.
 // So the window's picture is as large as the game's there, with the same bars beside it.
 VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window) {
     const VkExtent2D game = R.tv.part.extent;
-    if (R.props.vendorID != 0x14E4 || !native_window::window_system_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
+    if (!raspberry_pi4() || !native_window::window_system_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
     float at[4];
     fit({}, kPictureShape, at, window, g_tv_aspect);
     const auto with_bars = [](uint32_t size, float share) { return uint32_t(int(size) + 2 * int(std::lround(size * (1 / share - 1) / 2))); };
@@ -1910,7 +1912,8 @@ void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen&
     w.pImageInfo = &ii;
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
     const bool enlarged = std::max(pc[14] / (pc[2] * ext.width), pc[15] / (pc[3] * ext.height)) < 0.95f;  // as in present.frag
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, enlarged || scr.srgb ? pipelines.full : pipelines.copy());
+    const bool sharpened = enlarged && !raspberry_pi4();  // the sampler alone enlarges too, softer and four times faster
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sharpened || scr.srgb ? pipelines.full : pipelines.copy());
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
