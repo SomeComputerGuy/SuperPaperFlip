@@ -309,7 +309,7 @@ std::vector<Row> mods() {
     };
     std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true), toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                              toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false), toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
-                             toggle("opt_no_warning", "opt_no_warning_hint", "no_warning", false), toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_challenge"), toggle("opt_hard", "opt_hard_hint", "hard", false), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
+                             toggle("opt_no_warning", "opt_no_warning_hint", "no_warning", false), toggle("opt_hud_away", "opt_hud_away_hint", "hud_away", false), toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_challenge"), toggle("opt_hard", "opt_hard_hint", "hard", false), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
     if (!options::number("cheats", 0)) return rows;
     const std::vector<std::string> times = {text("opt_off"), "×2", "×5", "×10"};
     for (Row r : {toggle("opt_cheat_hp", "opt_cheat_hp_hint", "cheat_hp", false), toggle("opt_cheat_heal", "opt_cheat_heal_hint", "cheat_heal", false), toggle("opt_cheat_hits", "opt_cheat_hits_hint", "cheat_hits", false),

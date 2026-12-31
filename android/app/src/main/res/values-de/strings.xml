@@ -201,6 +201,8 @@
     <string name="opt_cheat_heal_hint">Alles, was heilt, füllt alle deine KP auf.</string>
     <string name="opt_no_warning">Keine Warnung bei wenig KP</string>
     <string name="opt_no_warning_hint">Der Warnton bei wenig KP bleibt aus.</string>
+    <string name="opt_hud_away">Anzeige gleitet weg</string>
+    <string name="opt_hud_away_hint">Die Leiste mit KP, Punkten und Münzen gleitet weg, wenn sich 4 Sekunden lang nichts ändert. Bei jeder Änderung kommt sie zurück, bei wenig KP bleibt sie.</string>
     <string name="opt_cheat_light">Keine Dunkelheit in 7-2</string>
     <string name="opt_cheat_light_hint">Die dunklen Räume in Kapitel 7-2 sind hell. Das nimmt ihnen das Rätsel.</string>
     <string name="opt_cheat_stylish">Immer mit Stil</string>

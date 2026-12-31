@@ -201,6 +201,8 @@
     <string name="opt_cheat_heal_hint">Tutto ciò che cura ripristina tutti i tuoi PV.</string>
     <string name="opt_no_warning">Nessun avviso di PV bassi</string>
     <string name="opt_no_warning_hint">Il suono di avviso quando hai pochi PV resta spento.</string>
+    <string name="opt_hud_away">Barra a scomparsa</string>
+    <string name="opt_hud_away_hint">La barra con PV, punti e monete scompare dopo 4 secondi senza cambiamenti. Torna a ogni cambiamento e resta quando i PV sono pochi.</string>
     <string name="opt_cheat_light">Niente buio in 7-2</string>
     <string name="opt_cheat_light_hint">Le stanze buie del capitolo 7-2 sono illuminate. Così perdono il loro enigma.</string>
     <string name="opt_cheat_stylish">Sempre con stile</string>

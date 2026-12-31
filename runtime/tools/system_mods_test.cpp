@@ -102,6 +102,19 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     st32(kList + 0x4F0, 0);
     check(leaves(3) == 0x30, "the last one leaves it");
 
+    const uint32_t kHud = kNpcs + 0x1C0;
+    mods::set_option("hud_away", 1), mods::set_option("cheat_coins", 0);
+    c.r[13] = kHud + 0x7E00, st32(kHud, kHud + 8), st32(kHud + 8, 0), st32(kPouch + 0xC, 9), st32(kPouch + 0x10, 10);
+    const auto goes = [&](int steps) { uint32_t n = 0; while (steps--) n += r("hudMain", 0x34, 3, 0); return n; };
+    check(!goes(240) && goes(10) == 10, "the HUD goes when nothing changes");
+    st32(kPouch + 0x1C, 31);
+    check(!goes(240) && goes(1), "and comes with a coin");
+    st32(kHud + 8, 0x40000);
+    const bool clock_there = !goes(1);
+    st32(kHud + 8, 0), st32(kPouch + 0xC, 2);
+    check(clock_there && !goes(300), "it stays with the clock of the Pit and at low HP");
+    mods::set_option("hud_away", 0);
+
     const uint32_t kScript = kNpcs + 0x180;
     st32(kScript + 0x14, kScript + 0x20), st32(kScript + 0x20, 0), memset(ppc_ptr(kPouch + 0x60), 0, 20), st16(kPouch + 0x60, 0x50);
     mods::set_option("cheat_keep", 0), mods::set_option("cheat_missed", 1);
@@ -169,6 +182,8 @@ void mods_tests() {
             const uint32_t a = at(map, k.function, other && k.other ? k.other : k.offset), code = a == wrong ? 0 : k.code;
             for (int i = 0; i < 4; i++) text.bytes[a - kCode + i] = (uint8_t)(code >> (24 - 8 * i));
         }
+        const uint32_t hud = at(map, "hudMain", 0x7C) - kCode;  // where the program takes its data from
+        text.bytes[hud] = 0x80, text.bytes[hud + 1] = 0x8D, text.bytes[hud + 2] = 0x82;
         recomp::Program p;
         p.add(std::move(text));
         return p;

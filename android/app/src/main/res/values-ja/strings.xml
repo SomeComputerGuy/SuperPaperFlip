@@ -201,6 +201,8 @@
     <string name="opt_cheat_heal_hint">回復するものはすべて、HPを満タンにします。</string>
     <string name="opt_no_warning">HP低下の警告音なし</string>
     <string name="opt_no_warning_hint">HPが少ないときの警告音を鳴らしません。</string>
+    <string name="opt_hud_away">情報バーを自動で隠す</string>
+    <string name="opt_hud_away_hint">HP、スコア、コインのバーは、4秒間変化がないと画面の外へ移動します。変化があると戻り、HPが少ないときは表示されたままです。</string>
     <string name="opt_cheat_light">7-2の暗闇なし</string>
     <string name="opt_cheat_light_hint">ステージ7-2の暗い部屋が明るくなります。部屋の謎解きがなくなります。</string>
     <string name="opt_cheat_stylish">いつもスタイリッシュ</string>

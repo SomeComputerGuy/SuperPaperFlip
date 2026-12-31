@@ -14,7 +14,7 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0};
 std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -22,7 +22,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}};
 
 uint32_t g_pouch, g_story, g_npcs, g_room, g_player;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
@@ -198,6 +198,18 @@ void clock_second(Cpu* c) {  // the branch for "not yet"
 void warning(Cpu* c) {  // "Is its sound still playing?" Then the game starts no other.
     if (on(quiet)) c->r[3] = 1;
 }
+// "Must the HUD go?" It slides out, as the game does it in scenes, when for 4 seconds nothing in it has changed. It stays
+// at low HP, while the flip gauge moves and with the clock of the Pit (0x40000 in its flags).
+int16_t g_hud = 0;  // where its data is, from r13
+void hud_step(Cpu* c) {
+    static uint32_t seen[7];
+    static int rest = 0;
+    uint32_t now[7];
+    for (int i = 0; i < 7; i++) now[i] = ld32(g_pouch + 4 + 4 * i);  // level, attack, HP, highest HP, flip gauge, points, coins
+    rest = memcmp(seen, now, sizeof now) ? 0 : std::min(rest + 1, 240);
+    memcpy(seen, now, sizeof now);
+    if (on(hud_away) && rest == 240 && 4 * now[2] > now[3] && !(ld32(ld32(c->r[13] + g_hud)) & 0x40000)) c->r[3] = 1;
+}
 void darkness(Cpu* c) {  // of four rooms in 7-2: with this bit of the game's state it is not drawn
     if (cheat(light)) c->r[0] |= 8;
 }
@@ -296,7 +308,7 @@ const std::vector<Place> kPlaces = {
     {"marioSpeedFactor", 0x98, 0xFC20F890, kAll, speed_factor},
     {"marioJump", 0xA8, 0xC01F0CD8, kAll, jump_time}, {"marioJump", 0x1D4, 0xD01F0CE0, kAll, jump_height},
     {"marioStatusApplyStatuses", 0, 0x9421FFE0, kAll, new_status},
-    {"hudMain", 0x468, 0x41820118, kAll, clock_second},
+    {"hudMain", 0x34, 0x2C030000, kAll, hud_step}, {"hudMain", 0x468, 0x41820118, kAll, clock_second},
     {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
     {"an2_dark", 0xFC, 0x54000739, kAll, darkness},
     {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}, {"itemNoEffect", 0, 0x94210000, kUpper, no_effect}};
@@ -319,6 +331,9 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (!good(offset)) return err = std::string("the program is not as expected in ") + s.function, false;
         sites.push_back({at + offset, other && s.run_other ? s.run_other : s.run});
     }
+    if (!find("hudMain", at)) return false;
+    if (word(at + 0x7C) >> 16 != 0x808D) return err = "the program is not as expected in hudMain", false;
+    g_hud = word(at + 0x7C);
     std::sort(sites.begin(), sites.end(), [](const auto& a, const auto& b) { return a.address < b.address; });
     return true;
 }

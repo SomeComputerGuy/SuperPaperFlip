@@ -201,6 +201,8 @@
     <string name="opt_cheat_heal_hint">Всё, что лечит, восполняет здоровье целиком.</string>
     <string name="opt_no_warning">Без сигнала о низком здоровье</string>
     <string name="opt_no_warning_hint">Предупреждающий звук при низком здоровье отключён.</string>
+    <string name="opt_hud_away">Скрывать панель</string>
+    <string name="opt_hud_away_hint">Панель с ОЗ, очками и монетами уезжает, если 4 секунды ничего не меняется. При любом изменении она возвращается, а при малом запасе ОЗ остаётся.</string>
     <string name="opt_cheat_light">Без темноты в 7-2</string>
     <string name="opt_cheat_light_hint">Тёмные комнаты главы 7-2 освещены. Их загадка при этом пропадает.</string>
     <string name="opt_cheat_stylish">Всегда стильно</string>

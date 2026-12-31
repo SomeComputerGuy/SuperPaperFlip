@@ -201,6 +201,8 @@
     <string name="opt_cheat_heal_hint">Alles wat geneest, vult al je HP aan.</string>
     <string name="opt_no_warning">Geen waarschuwing bij weinig HP</string>
     <string name="opt_no_warning_hint">Het waarschuwingsgeluid bij weinig HP blijft uit.</string>
+    <string name="opt_hud_away">Balk schuift weg</string>
+    <string name="opt_hud_away_hint">De balk met HP, punten en munten schuift weg na 4 seconden zonder verandering. Bij elke verandering komt hij terug, en bij weinig HP blijft hij staan.</string>
     <string name="opt_cheat_light">Geen duisternis in 7-2</string>
     <string name="opt_cheat_light_hint">De donkere kamers van hoofdstuk 7-2 zijn verlicht. Daarmee verdwijnt hun puzzel.</string>
     <string name="opt_cheat_stylish">Altijd stijlvol</string>
