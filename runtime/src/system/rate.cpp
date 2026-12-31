@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <iterator>
 #include <string_view>
 #include <unordered_map>
@@ -32,21 +33,22 @@ enum : uint32_t {
     kRequests = kState + 0x14,   // how many things the step asked to be drawn
     kDue = kState + 0x18,        // the retrace at which the console would draw the step
     kWait = kState + 0x1C,       // how long that is after the one at which it is drawn first
-    kAhead = kState + 0x3C,      // the frame counter is one ahead
     kSeeds = kState + 0x20,      // where the random numbers stood when it was first drawn (2)
     kStart = kState + 0x28,      // when that was
     kTook = kState + 0x30,       // the work of drawing it first
     kStep = kState + 0x38,       // the number of the step that is drawn
+    kAhead = kState + 0x3C,      // the game's clocks are one retrace ahead; which of them stand still, and 1
     kBetween = kState + 0x40,    // a matrix
+    kAheadBy = kState + 0x70,    // how far
 };
 struct Variables { uint32_t globals, requests, request, order, camera, seeds[2]; } g_at;  // how many requests, the first one, their pointers in the order they are drawn
 struct Functions { uint32_t camera, picture_done; } g_call;
 
 bool fast() { return ld32(kParts) != 0; }
 bool again() { return ld32(kPart) != 0; }  // the same step is drawn once more
-uint64_t g_picture_start = 0, g_picture_away = 0;  // the work when the last one began, and what others had taken by then
+uint32_t g_picture_at = 0;                         // the retrace at which the last picture began
+uint64_t g_picture_start = 0, g_picture_away = 0;  // the work when it did, and what others had taken by then
 uint64_t g_due_away = 0;                           // the same at the retrace kDue
-uint32_t g_picture_at = 0;                               // its retrace
 uint32_t retraces() { return console::machine.video.fields - ld32(kFirst); }
 
 // The addresses that rate_places.inc lists for a use
@@ -61,9 +63,20 @@ bool listed(List list, uint32_t address) { return std::ranges::binary_search(g_l
 uint64_t ld64(uint32_t at) { return (uint64_t)ld32(at) << 32 | ld32(at + 4); }
 void st64(uint32_t at, uint64_t v) { st32(at, (uint32_t)(v >> 32)), st32(at + 4, (uint32_t)v); }
 
-void count(int retraces) {  // in the game's frame counter
-    const uint32_t at = ld32(g_at.globals) + 0x14;
-    st32(at, ld32(at) + retraces);
+void move_time(int way) {
+    const uint32_t g = ld32(g_at.globals), stopped = ld32(kAhead) - 1;
+    const uint64_t by = ld64(kAheadBy);
+    st32(g + 0x14, ld32(g + 0x14) + way);
+    constexpr struct { uint32_t at, unless; } kClocks[] = {{0xF8, 4}, {0x100, 4}, {0x118, 1}, {0x120, 2}};
+    for (const auto& k : kClocks)
+        if (!(stopped & k.unless)) st64(g + k.at, way > 0 ? ld64(g + k.at) + by : ld64(g + k.at) - by);
+}
+// What drawing sees of the time: on the console the next retrace has been when a step is drawn. A picture before that gets the frame
+// counter and the game's clocks as they will be then, and they are put back after it.
+void go_ahead() {
+    const uint32_t g = ld32(g_at.globals), stopped = ld32(g + 0x0C) ? 15 : ld32(g + 0x10) & 3;
+    st32(kAhead, stopped + 1), st64(kAheadBy, ld64(g + 0x108));
+    move_time(1);
 }
 void pass(Cpu* c, uint64_t work) {  // time without anything; what is due meanwhile comes at its time
     while (work) {
@@ -78,7 +91,7 @@ void pass(Cpu* c, uint64_t work) {  // time without anything; what is due meanwh
 void begin_step(Cpu* c) {
     const uint32_t parts = std::max(ld32(kParts), 1u);
     if (fast() && ld32(kDue)) {
-        if (ld32(kAhead)) st32(kAhead, 0), count(-1);
+        if (ld32(kAhead)) move_time(-1), st32(kAhead, 0);
         const uint32_t next = retraces() + 1, due = ld32(kDue);
         // Interrupts and other threads are no part of what drawing takes: others come while it is drawn the last time.
         const uint64_t took = console::work_done(c) - g_picture_start - (console::away() - g_picture_away);
@@ -124,6 +137,7 @@ void waited(Cpu* c) {
 using Matrix = std::array<float, 12>;  // 3 rows of 4
 using Spot = std::array<float, 3>;
 struct Part {
+    Matrix given{};      // as the game made it in the first picture; some functions move something after they have drawn it
     Matrix at{}, way{};  // in the world; since the last step
 };
 struct Drawing {
@@ -203,14 +217,14 @@ void look_at_place(Drawing& d, uint32_t function, uint32_t argument, bool follow
 void sort(Cpu* c) {  // a picture begins
     g_picture++, g_picture_at = retraces(), g_picture_start = console::work_done(c), g_picture_away = console::away();
     if (ld32(kStep) != g_step) g_step = ld32(kStep), g_drawings.clear(), g_cameras.clear();  // a save state
-    if (g_picture_at < (again() ? ld32(kDue) : (g_picture_at + ld32(kParts) - 1) / ld32(kParts) * ld32(kParts))) st32(kAhead, 1), count(1);  // the console draws it after its next retrace
+    const uint32_t parts = ld32(kParts), n = g_picture_at, due = again() ? ld32(kDue) : (n + parts - 1) / parts * parts;
+    if (n < due) go_ahead();
     if (again()) {  // sorted from the same order as before, or equal ones would change theirs
         for (uint32_t i = 0; i < ld32(kRequests); i++) st32(ld32(g_at.order) + i * 4, ld32(g_at.request) + i * 16);
         for (uint32_t i = 0; i < 2; i++) st32(g_at.seeds[i], ld32(kSeeds + i * 4));  // it takes the same random numbers again
         return;
     }
     for (uint32_t i = 0; i < 2; i++) st32(kSeeds + i * 4, ld32(g_at.seeds[i]));
-    const uint32_t parts = ld32(kParts), n = retraces(), due = (n + parts - 1) / parts * parts;
     st32(kDue, due), st64(kStart, console::machine.video.field_start), st32(kWait, due == n ? 0 : kSixtieth - n % parts * kSixtieth / parts);
     st32(kRequests, ld32(g_at.requests));
     st32(kStep, ++g_step);
@@ -237,7 +251,14 @@ const Camera& camera() {  // whose view the matrices are made for; its pointer i
     a.picture = g_picture;
     if (a.step != g_step) {
         a.view = ld_matrix(its + kView);
-        const Matrix back = inverse_view(a.view);
+        Matrix back = inverse_view(a.view);
+        constexpr Matrix kNone = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        const Matrix both = product(back, a.view);
+        for (uint32_t i = 0; i < 12; i++)
+            if (i % 4 < 3 && std::fabs(both[i] - kNone[i]) > 1e-3f) {  // it does more than that: what is before the eye counts as the world
+                a.view = back = kNone;
+                break;
+            }
         const bool same = a.step + 1 == g_step && is_same(a.back, back);
         for (uint32_t i = 0; i < 12; i++) a.way[i] = same ? back[i] - a.back[i] : 0;
         a.back = back, a.step = g_step;
@@ -254,16 +275,20 @@ void matrix_loaded(Cpu* c) {  // r3
     const size_t i = d.next++;
     if (i >= d.parts.size()) {
         Part& now = d.parts.emplace_back();
-        now.at = product(a.back, ld_matrix(c->r[3]));
+        now.given = ld_matrix(c->r[3]);
+        now.at = product(a.back, now.given);
         if (i < d.before.size() && is_same(d.before[i].at, now.at))
             for (uint32_t k = 0; k < 12; k++) now.way[k] = now.at[k] - d.before[i].at[k];
         else
             for (uint32_t k = 0; k < 3; k++) now.way[k * 4 + 3] = d.way[k];
     }
-    if (left() == 0) return;
-    Matrix m = d.parts[i].at;
-    for (uint32_t k = 0; k < 12; k++) m[k] -= d.parts[i].way[k] * left();
-    m = product(a.between, m);
+    const Part& part = d.parts[i];
+    Matrix m = part.given;
+    if (left() != 0 && (a.way != Matrix{} || part.way != Matrix{})) {
+        m = part.at;
+        for (uint32_t k = 0; k < 12; k++) m[k] -= part.way[k] * left();
+        m = product(a.between, m);
+    } else if (!again()) return;
     for (uint32_t k = 0; k < 12; k++) stf32(kBetween + k * 4, m[k]);
     c->r[3] = kBetween;
 }
