@@ -83,6 +83,8 @@
     <string name="opt_controls">操作</string>
     <string name="opt_game">ゲーム</string>
     <string name="opt_group_picture">映像</string>
+    <string name="opt_page_res">解像度</string>
+    <string name="opt_page_res_hint">描画解像度、拡大のしかた</string>
     <string name="opt_resolution">描画解像度</string>
     <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
     <string name="res_auto">自動</string>
@@ -96,8 +98,10 @@
         <item>トリミング</item>
     </string-array>
     <string name="opt_group_more">その他</string>
+    <string name="opt_page_screen">画面</string>
     <string name="opt_page_advanced">詳細</string>
     <string name="opt_page_advanced_hint">VSync、マルチスレッド描画、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint_no_vsync">マルチスレッド描画、ログ、シェーダーキャッシュ</string>
     <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、マルチスレッド描画、ログ、シェーダーキャッシュ</string>
     <string name="opt_record_thread">マルチスレッド描画</string>
     <string name="opt_record_thread_hint">描画処理を2つ目のCPUコアに分担します。多くの端末で速くなりますが、一部では遅くなることがあります。再起動後に反映されます。</string>
@@ -144,7 +148,7 @@
     <string name="opt_contrast_hint">明るい所と暗い所の差です。</string>
     <string name="opt_gamma">ガンマ</string>
     <string name="opt_gamma_hint">100%より大きいと暗い所が明るくなります。白と黒は変わりません。</string>
-    <string name="opt_page_quality_hint">輪郭のスムージング、拡大、紙の影、昔のテレビ</string>
+    <string name="opt_page_quality_hint">輪郭のスムージング、紙の影、昔のテレビ</string>
     <string name="opt_edge_smoothing_hint">SMAAが画面の輪郭を見つけてなめらかにします。カウンター、文字、メニューはそのままです。グラフィックチップの負荷が増え、低い解像度で最も効果があります。</string>
     <string name="opt_paper_shadows">紙の影</string>
     <string name="opt_paper_shadows_hint">ステージにあるものすべてが、切り抜いた紙のように、後ろのものへやわらかい影を落とします。</string>
@@ -153,7 +157,8 @@
     <string name="look_light">弱い</string>
     <string name="look_strong">強い</string>
     <string name="opt_perf">パフォーマンス表示</string>
-    <string name="opt_perf_hint">フレームレート、負荷、温度、バッテリーを表示します。</string>
+    <string name="opt_perf_hint">フレームレート、フレーム時間、負荷、温度、バッテリー、使用中の設定、位置</string>
+    <string name="opt_perf_hint_tv">フレームレート、フレーム時間、負荷、温度、使用中の設定</string>
     <string name="opt_perf_reset">位置を戻す</string>
     <string name="perf_show">表示する</string>
     <string name="perf_fps">フレームレート</string>
@@ -172,7 +177,7 @@
     <string name="opt_group_delete">データの削除</string>
     <string name="opt_shaders">シェーダーキャッシュ削除</string>
     <string name="opt_shaders_hint">ゲームを再起動します。キャッシュを作り直すまで、場面の読み込みがおそくなったりカクついたりします。</string>
-    <string name="clear_shaders_text">シェーダーキャッシュを消してゲームを再起動します。初回と同じように、各場面の最初の読み込みがおそくなったりカクついたりします。セーブデータと設定は残りますが、セーブ前の進行状況は失われます。</string>
+    <string name="clear_shaders_text">シェーダーキャッシュを消してゲームを再起動します。初回と同じように、各場面の最初の読み込みがおそくなったりカクついたりします。セーブデータ、途中セーブ、設定は残りますが、セーブ前の進行状況は失われます。</string>
     <string name="clear_shaders_restart">削除して再起動</string>
     <string name="opt_group_controller">コントローラー</string>
     <string name="opt_buttons">ボタン割り当て</string>
@@ -221,7 +226,7 @@
         <item>ポインターを右へ</item>
     </string-array>
     <string name="opt_page_controller">ボタンの設定</string>
-    <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます</string>
+    <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます。スティックの調整もここです</string>
     <string name="opt_rumble">振動</string>
     <string name="opt_rumble_hint">コントローラーを振動させます。タッチ操作中や非対応コントローラーでは端末が振動します。</string>
     <string name="opt_rumble_strength">振動の強さ</string>
@@ -285,6 +290,8 @@
     <string name="cs_done">完了</string>
     <string name="cs_nothing">なし</string>
     <string name="opt_group_touch">タッチ画面</string>
+    <string name="opt_page_touch">タッチボタンの配置</string>
+    <string name="opt_page_touch_hint">ボタンの移動、大きさ、表示、十字ボタン、タッチ時の振動</string>
     <string name="opt_onscreen">タッチボタン</string>
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーで設定を開きます。</string>
     <string-array name="onscreen_modes">
@@ -329,6 +336,8 @@
     <string name="edit_layout_flexible">フレキシブル配置：親指を置いた位置にスティックが出ます</string>
     <string name="menu_button_settings">設定</string>
     <string name="opt_group_sound">サウンド</string>
+    <string name="opt_group_volume">音量</string>
+    <string name="opt_group_speakers">スピーカー</string>
     <string name="opt_volume">音量</string>
     <string name="opt_volume_hint">ゲームのすべての音です。</string>
     <string name="opt_music_volume">音楽</string>
@@ -344,7 +353,9 @@
     <string name="opt_low_latency_audio">音のおくれを減らす</string>
     <string name="opt_low_latency_audio_hint">音のズレを減らしますが、機種によってはノイズが出ることがあります。再起動後に有効になります。</string>
     <string name="opt_mods">Mod</string>
-    <string name="opt_group_mods">ゲームの調整</string>
+    <string name="opt_group_modifiers">チャレンジとチート</string>
+    <string name="opt_group_speech">会話</string>
+    <string name="opt_group_start">ゲームの開始</string>
     <string name="opt_skip_fade">起動フェードを省略</string>
     <string name="opt_skip_fade_hint">最初の注意画面とそのフェードを表示しません。再起動後に有効になります。</string>
     <string name="opt_intro_skip">オープニングを省略</string>
@@ -452,9 +463,9 @@
     <string name="restart_text">セーブしていない進行状況は失われます。</string>
     <string name="place_not_saved">今の場面を保存できませんでした。空き容量を確認してください。</string>
     <string name="opt_reset_settings">すべての設定をリセット</string>
-    <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータとゲームファイルは残ります。</string>
+    <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータ、途中セーブ、ゲームファイルは残ります。</string>
     <string name="reset_settings_title">すべての設定をリセットしますか？</string>
-    <string name="reset_settings_text">操作とグラフィックを含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータとゲームファイルは残ります。セーブしていない進行状況は失われます。</string>
+    <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータ、途中セーブ、ゲームファイルは残ります。セーブしていない進行状況は失われます。</string>
     <string name="reset_settings_go">リセット</string>
     <string name="opt_reset_page">このページをリセット</string>
     <string name="opt_reset_page_hint">初期値から変えた項目には点が付きます。このページの項目を初期値に戻します。</string>
@@ -500,9 +511,9 @@
         <item>10分ごと</item>
     </string-array>
     <string name="opt_delete_save">セーブデータを削除</string>
-    <string name="opt_delete_save_hint">ゲームのセーブデータ（進行状況）を削除します。設定とゲームファイルは残ります。</string>
+    <string name="opt_delete_save_hint">ゲームのセーブデータ（進行状況）を削除します。途中セーブ、設定、ゲームファイルは残ります。</string>
     <string name="delete_save_title">セーブデータを削除</string>
-    <string name="delete_save_text">ゲームのセーブデータ（進行状況）をすべて削除します。元には戻せません。\n\n残るもの：設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
+    <string name="delete_save_text">ゲームのセーブデータ（進行状況）をすべて削除します。元には戻せません。\n\n残るもの：途中セーブ、設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
     <string name="delete_save_go">削除</string>
     <string name="quit_confirm">ゲームを終わりますか？</string>
     <string name="gpu_driver_about">Adreno GPUの端末では、標準とは別のグラフィックドライバーを使えます。通常は付属のTurnipドライバーを使いますが、システムドライバーに切り替えたり、ほかのエミュレーターと同じAdrenoTools形式の.zipを追加したりできます。新しいドライバーは再起動後に有効になり、起動できなかった場合は次回システムドライバーに戻ります。</string>

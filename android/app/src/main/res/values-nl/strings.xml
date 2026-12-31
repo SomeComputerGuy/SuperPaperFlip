@@ -83,6 +83,8 @@
     <string name="opt_controls">Besturing</string>
     <string name="opt_game">Spel</string>
     <string name="opt_group_picture">Beeld</string>
+    <string name="opt_page_res">Resolutie</string>
+    <string name="opt_page_res_hint">Renderresolutie, vergroten</string>
     <string name="opt_resolution">Renderresolutie</string>
     <string name="opt_resolution_hint">Automatisch past bij het scherm. Hoger is scherper en zwaarder.</string>
     <string name="res_auto">Automatisch</string>
@@ -96,8 +98,10 @@
         <item>Bijsnijden</item>
     </string-array>
     <string name="opt_group_more">Meer</string>
+    <string name="opt_page_screen">Schermen</string>
     <string name="opt_page_advanced">Geavanceerd</string>
     <string name="opt_page_advanced_hint">VSync, multithreaded renderen, logboek, shadercache</string>
+    <string name="opt_page_advanced_hint_no_vsync">Multithreaded renderen, logboek, shadercache</string>
     <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, multithreaded renderen, logboek, shadercache</string>
     <string name="opt_record_thread">Multithreaded renderen</string>
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar. Geldt na opnieuw starten.</string>
@@ -144,7 +148,7 @@
     <string name="opt_contrast_hint">Het verschil tussen licht en donker.</string>
     <string name="opt_gamma">Gamma</string>
     <string name="opt_gamma_hint">Boven 100%: donkere plekken worden lichter; wit en zwart blijven gelijk.</string>
-    <string name="opt_page_quality_hint">Randen gladmaken, vergroten, papierschaduwen, oude televisie</string>
+    <string name="opt_page_quality_hint">Randen gladmaken, papierschaduwen, oude televisie</string>
     <string name="opt_edge_smoothing_hint">SMAA zoekt de randen in het beeld en maakt ze glad. Tellers, teksten en menu’s blijven zoals ze zijn. Vraagt meer van de grafische chip en helpt het meest bij een lage resolutie.</string>
     <string name="opt_paper_shadows">Papierschaduwen</string>
     <string name="opt_paper_shadows_hint">Alles in een level werpt een zachte schaduw op wat erachter ligt, zoals uitgeknipt papier.</string>
@@ -153,7 +157,8 @@
     <string name="look_light">Licht</string>
     <string name="look_strong">Sterk</string>
     <string name="opt_perf">Prestatieweergave</string>
-    <string name="opt_perf_hint">Framerate, belasting, temperaturen, batterij</string>
+    <string name="opt_perf_hint">Framerate, frametijd, belasting, temperaturen, batterij, gebruikte instellingen, positie</string>
+    <string name="opt_perf_hint_tv">Framerate, frametijd, belasting, temperaturen, gebruikte instellingen</string>
     <string name="opt_perf_reset">Positie terugzetten</string>
     <string name="perf_show">Weergave tonen</string>
     <string name="perf_fps">Framerate</string>
@@ -172,7 +177,7 @@
     <string name="opt_group_delete">Gegevens wissen</string>
     <string name="opt_shaders">Shadercache wissen</string>
     <string name="opt_shaders_hint">Herstart het spel. Scènes laden trager en kunnen haperen tot de cache opnieuw is opgebouwd.</string>
-    <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: het eerste bezoek aan elke scène laadt trager en kan haperen. Spel-saves en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: het eerste bezoek aan elke scène laadt trager en kan haperen. Spel-saves, save states en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="clear_shaders_restart">Wissen en herstarten</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controllerknoppen</string>
@@ -221,7 +226,7 @@
         <item>Wijzen: rechts</item>
     </string-array>
     <string name="opt_page_controller">Knoppen instellen</string>
-    <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen</string>
+    <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen; sticks</string>
     <string name="opt_rumble">Trilfunctie</string>
     <string name="opt_rumble_hint">Op de controller, of op dit apparaat als je met aanraking speelt of de controller niet kan trillen</string>
     <string name="opt_rumble_strength">Sterkte van de trilling</string>
@@ -285,6 +290,8 @@
     <string name="cs_done">Klaar</string>
     <string name="cs_nothing">niets</string>
     <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_page_touch">Indeling van besturing op scherm</string>
+    <string name="opt_page_touch_hint">Knoppen verplaatsen, vergroten of verbergen; richtingkruis; trillen bij aanraken</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar.</string>
     <string-array name="onscreen_modes">
@@ -329,6 +336,8 @@
     <string name="edit_layout_flexible">Flexibele indeling: de stick verschijnt waar je duim landt</string>
     <string name="menu_button_settings">Instellingen</string>
     <string name="opt_group_sound">Geluid</string>
+    <string name="opt_group_volume">Volume</string>
+    <string name="opt_group_speakers">Luidsprekers</string>
     <string name="opt_volume">Volume</string>
     <string name="opt_volume_hint">Alles wat het spel laat horen.</string>
     <string name="opt_music_volume">Muziek</string>
@@ -344,7 +353,9 @@
     <string name="opt_low_latency_audio">Audio met lage latentie</string>
     <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Werkt na een herstart.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_group_mods">Spelwijzigingen</string>
+    <string name="opt_group_modifiers">Uitdagingen en cheats</string>
+    <string name="opt_group_speech">Gesprekken</string>
+    <string name="opt_group_start">Begin van het spel</string>
     <string name="opt_skip_fade">Openingsovergang overslaan</string>
     <string name="opt_skip_fade_hint">De veiligheidsschermen aan het begin en hun overgangen worden overgeslagen. Werkt na een herstart.</string>
     <string name="opt_intro_skip">Intro overslaan</string>
@@ -452,9 +463,9 @@
     <string name="restart_text">Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="place_not_saved">De plek waar je bent kon niet worden opgeslagen. Is er genoeg vrije ruimte?</string>
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
-    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel en de gamebestanden blijven.</string>
+    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, save states en gamebestanden blijven.</string>
     <string name="reset_settings_title">Alle instellingen herstellen?</string>
-    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing en graphics, en de app start opnieuw. Je opgeslagen spel en de gamebestanden blijven. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en schermen, en de app start opnieuw. Je opgeslagen spel, save states en gamebestanden blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="reset_settings_go">Herstellen</string>
     <string name="opt_reset_page">Deze pagina herstellen</string>
     <string name="opt_reset_page_hint">Een stip staat bij elke optie die niet op de standaard staat. Dit zet die op deze pagina terug.</string>
@@ -500,9 +511,9 @@
         <item>Elke 10 min</item>
     </string-array>
     <string name="opt_delete_save">Save verwijderen</string>
-    <string name="opt_delete_save_hint">Verwijdert je spel-saves (je voortgang). Instellingen en spelbestanden blijven.</string>
+    <string name="opt_delete_save_hint">Verwijdert je spel-saves (je voortgang). Save states, instellingen en spelbestanden blijven.</string>
     <string name="delete_save_title">Save verwijderen</string>
-    <string name="delete_save_text">Dit verwijdert al je spel-saves (je voortgang). Dit kan niet ongedaan worden gemaakt.\n\nBlijft: instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
+    <string name="delete_save_text">Dit verwijdert al je spel-saves (je voortgang). Dit kan niet ongedaan worden gemaakt.\n\nBlijft: save states, instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
     <string name="delete_save_go">Verwijderen</string>
     <string name="quit_confirm">Het spel nu stoppen?</string>
     <string name="gpu_driver_about">Op apparaten met een Adreno-GPU kan het spel een andere grafische driver gebruiken dan die van het systeem. Er zit een Turnip-driver bij de app die op Adreno-GPU\'s standaard wordt gebruikt. Hier kun je overschakelen naar de systeemdriver of je eigen driverpakket installeren: een .zip in AdrenoTools-formaat, zoals andere emulators gebruiken. Een nieuwe driver geldt na een herstart. Als het spel er niet mee start, gaat de volgende start terug naar de systeemdriver.</string>

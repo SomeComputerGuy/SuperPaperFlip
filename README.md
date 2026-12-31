@@ -313,45 +313,56 @@ These are new and have not been tried on a device yet.
 
 **Game changes** (**Mods** in the options)
 
-- **Skip the opening fade** (on from the start): the safety screens at the start are left out
-- **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
+*While playing*
+
+- **Walk freely in 3D:** the left stick moves you in every direction, not only in eight
+- **Enemy HP bars:** a bar under each enemy shows how much HP it has left
+- **HUD slides away:** the bar with HP, points and coins leaves the screen while nothing in it changes
+- **No low HP warning:** the warning sound stays off
+- **Sounds as text:** doors, enemies, explosions and warnings appear as text, with the side they come from
+
+*Speech*
+
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **“Cancel” answers No** (off from the start): in questions with Yes and No, the button for “Cancel” chooses No; on the Wii it does nothing there
-- **Walk freely in 3D:** the left stick moves you in every direction, not only in eight
-- **No low HP warning:** the warning sound stays off
-- **HUD slides away:** the bar with HP, points and coins leaves the screen while nothing in it changes
-- **Enemy HP bars:** a bar under each enemy shows how much HP it has left
-- **Sounds as text:** doors, enemies, explosions and warnings appear as text, with the side they come from
+
+*Starting the game*
+
+- **Skip the opening fade** (on from the start): the safety screens at the start are left out
+- **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
+
+*Picture*
+
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
 
-**Challenges** (**Mods**)
+**Challenges** (**Mods > Challenges**)
 
 - **Harder game:** you lose twice the HP, and defeated enemies give half the points
 - **Other enemies:** in the levels, every room has other enemies than usual, different at each visit; bosses stay
 
-**Cheats** (**Mods > Enable cheats**, off from the start)
+**Cheats** (**Mods > Cheats**, off from the start)
 
 Switch them on and off while you play. Back up your save first.
 
-- **Unlimited HP**
-- **Enemies can't hurt you**
-- **Unlimited flip:** stay in 3D as long as you like
 - **One-hit wins:** any hit that does damage defeats a normal enemy. Bosses fight as usual.
+- **Enemies can't hurt you**
+- **Always stylish:** every jump on an enemy ends in a stylish move, without shaking
+- **More points:** defeated enemies give 2, 5 or 10 times the points
+- **Unlimited HP**
+- **Full healing:** everything that heals fills all your HP
+- **No bad effects:** poison, slowness, reversed controls and the like
 - **Never use up items**
+- **Missed items come back:** an attack item that finds no enemy goes back into the bag
+- **Free shops:** items, cards and maps in shops cost 0 coins, and so does the machine for Choco-bars
 - **999 coins**
 - **More coins:** each one counts 2, 5 or 10 times
-- **More points:** defeated enemies give 2, 5 or 10 times the points
-- **Free shops:** items, cards and maps in shops cost 0 coins, and so does the machine for Choco-bars
+- **9999 arcade tokens**
+- **Unlimited flip:** stay in 3D as long as you like
 - **Move faster:** 1.5 or 2 times as fast
 - **Moon jump:** hold the jump button to keep rising
-- **No bad effects:** poison, slowness, reversed controls and the like
 - **No countdown** in the Pit of 100 Trials
-- **9999 arcade tokens**
-- **Full healing:** everything that heals fills all your HP
-- **No darkness in 7-2**
-- **Always stylish:** every jump on an enemy ends in a stylish move, without shaking
-- **Missed items come back:** an attack item that finds no enemy goes back into the bag
 - **Pit key from the last enemy:** in the Pit of 100 Trials, the last enemy of each floor has the key
+- **No darkness in 7-2**
 - **Once, at the press of a button:** all cards, all treasure maps, highest attack and HP, all characters, all Pixls
 - **Give me an item:** a list of all items, by their names in the game; choose one and it is in your bag
 
@@ -361,10 +372,11 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
-- **Resolution:** under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
+- **Resolution:** under **Graphics > Resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
 - **Too slow?** Choose a lower resolution there.
-- **Edge smoothing, enlarging, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
-- **Colours and sharpness:** on their own page under **Graphics**. Counters, texts and menus stay as they are.
+- **Enlarging:** on the same page, how a picture smaller than your display is made larger.
+- **Edge smoothing, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
+- **Colors and sharpness:** on their own page under **Graphics**. Counters, texts and menus stay as they are.
 
 **Already set up for you**
 

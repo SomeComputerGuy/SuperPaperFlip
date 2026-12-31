@@ -83,6 +83,8 @@
     <string name="opt_controls">Controlos</string>
     <string name="opt_game">Jogo</string>
     <string name="opt_group_picture">Imagem</string>
+    <string name="opt_page_res">Resolução</string>
+    <string name="opt_page_res_hint">Resolução de renderização, ampliação</string>
     <string name="opt_resolution">Resolução de renderização</string>
     <string name="opt_resolution_hint">Automática adapta-se ao ecrã. Mais alta é mais nítida e mais exigente.</string>
     <string name="res_auto">Automática</string>
@@ -96,8 +98,10 @@
         <item>Recortar</item>
     </string-array>
     <string name="opt_group_more">Mais</string>
+    <string name="opt_page_screen">Ecrãs</string>
     <string name="opt_page_advanced">Avançado</string>
     <string name="opt_page_advanced_hint">VSync, renderização multithread, registo, cache de shaders</string>
+    <string name="opt_page_advanced_hint_no_vsync">Renderização multithread, registo, cache de shaders</string>
     <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, renderização multithread, registo, cache de shaders</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos. Vale depois de reiniciar.</string>
@@ -144,7 +148,7 @@
     <string name="opt_contrast_hint">A diferença entre claro e escuro.</string>
     <string name="opt_gamma">Gama</string>
     <string name="opt_gamma_hint">Acima de 100%: as zonas escuras ficam mais claras; o branco e o preto não mudam.</string>
-    <string name="opt_page_quality_hint">Suavização dos contornos, ampliação, sombras de papel, televisor antigo</string>
+    <string name="opt_page_quality_hint">Suavização dos contornos, sombras de papel, televisor antigo</string>
     <string name="opt_edge_smoothing_hint">O SMAA encontra os contornos na imagem e suaviza-os. Contadores, textos e menus ficam como estão. Exige mais do chip gráfico e ajuda sobretudo a baixa resolução.</string>
     <string name="opt_paper_shadows">Sombras de papel</string>
     <string name="opt_paper_shadows_hint">Tudo o que está num nível projeta uma sombra suave sobre o que está atrás, como papel recortado.</string>
@@ -153,7 +157,8 @@
     <string name="look_light">Leve</string>
     <string name="look_strong">Forte</string>
     <string name="opt_perf">Sobreposição de desempenho</string>
-    <string name="opt_perf_hint">Taxa de fotogramas, carga, temperaturas, bateria</string>
+    <string name="opt_perf_hint">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, bateria, definições em uso, posição</string>
+    <string name="opt_perf_hint_tv">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, definições em uso</string>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="perf_show">Mostrar a sobreposição</string>
     <string name="perf_fps">Taxa de fotogramas</string>
@@ -172,7 +177,7 @@
     <string name="opt_group_delete">Apagar dados</string>
     <string name="opt_shaders">Apagar cache de shaders</string>
     <string name="opt_shaders_hint">Reinicia o jogo. As cenas carregam mais devagar e podem engasgar até a cache ser refeita.</string>
-    <string name="clear_shaders_text">O jogo reinicia sem a cache de shaders, como no primeiro arranque: a primeira visita a cada cena carrega mais devagar e pode engasgar. Os jogos guardados e as definições ficam. O progresso não guardado perde-se.</string>
+    <string name="clear_shaders_text">O jogo reinicia sem a cache de shaders, como no primeiro arranque: a primeira visita a cada cena carrega mais devagar e pode engasgar. Os jogos guardados, os estados guardados e as definições ficam. O progresso não guardado perde-se.</string>
     <string name="clear_shaders_restart">Apagar e reiniciar</string>
     <string name="opt_group_controller">Comando</string>
     <string name="opt_buttons">Botões do comando</string>
@@ -221,7 +226,7 @@
         <item>Apontar para a direita</item>
     </string-array>
     <string name="opt_page_controller">Configurar botões</string>
-    <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o</string>
+    <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o; sticks</string>
     <string name="opt_rumble">Vibração</string>
     <string name="opt_rumble_hint">No comando, ou neste dispositivo quando jogas ao toque ou o comando não consegue vibrar</string>
     <string name="opt_rumble_strength">Força da vibração</string>
@@ -285,6 +290,8 @@
     <string name="cs_done">Concluído</string>
     <string name="cs_nothing">nada</string>
     <string name="opt_group_touch">Ecrã tátil</string>
+    <string name="opt_page_touch">Disposição dos controlos no ecrã</string>
+    <string name="opt_page_touch_hint">Mover, redimensionar ou esconder botões; cruz; vibrar ao tocar</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder.</string>
     <string-array name="onscreen_modes">
@@ -329,6 +336,8 @@
     <string name="edit_layout_flexible">Disposição flexível: o stick aparece onde o teu polegar pousa</string>
     <string name="menu_button_settings">Definições</string>
     <string name="opt_group_sound">Som</string>
+    <string name="opt_group_volume">Volume</string>
+    <string name="opt_group_speakers">Colunas</string>
     <string name="opt_volume">Volume</string>
     <string name="opt_volume_hint">Tudo o que o jogo toca.</string>
     <string name="opt_music_volume">Música</string>
@@ -344,7 +353,9 @@
     <string name="opt_low_latency_audio">Áudio de baixa latência</string>
     <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_group_mods">Alterações ao jogo</string>
+    <string name="opt_group_modifiers">Desafios e batotas</string>
+    <string name="opt_group_speech">Diálogos</string>
+    <string name="opt_group_start">Início do jogo</string>
     <string name="opt_skip_fade">Saltar o desvanecimento inicial</string>
     <string name="opt_skip_fade_hint">Os ecrãs de segurança do início e os seus desvanecimentos não aparecem. Aplica-se após reiniciar.</string>
     <string name="opt_intro_skip">Saltar a introdução</string>
@@ -452,9 +463,9 @@
     <string name="restart_text">O progresso não guardado perde-se.</string>
     <string name="place_not_saved">Não foi possível guardar o ponto onde estás. Há espaço livre suficiente?</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
-    <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a aplicação. Os teus jogos guardados e os ficheiros do jogo ficam.</string>
+    <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a aplicação. Os teus jogos guardados, estados guardados e ficheiros do jogo ficam.</string>
     <string name="reset_settings_title">Repor todas as definições?</string>
-    <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos e gráficos, e a aplicação reinicia. Os teus jogos guardados e os ficheiros do jogo ficam. O progresso não guardado perde-se.</string>
+    <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e ecrãs, e a aplicação reinicia. Os teus jogos guardados, estados guardados e ficheiros do jogo ficam. O progresso não guardado perde-se.</string>
     <string name="reset_settings_go">Repor</string>
     <string name="opt_reset_page">Repor esta página</string>
     <string name="opt_reset_page_hint">Um ponto marca cada opção que não está no padrão. Isto repõe as desta página.</string>
@@ -500,9 +511,9 @@
         <item>A cada 10 min</item>
     </string-array>
     <string name="opt_delete_save">Apagar jogo guardado</string>
-    <string name="opt_delete_save_hint">Apaga os teus jogos guardados (o teu progresso). As definições e os ficheiros do jogo ficam.</string>
+    <string name="opt_delete_save_hint">Apaga os teus jogos guardados (o teu progresso). Os estados guardados, as definições e os ficheiros do jogo ficam.</string>
     <string name="delete_save_title">Apagar jogo guardado</string>
-    <string name="delete_save_text">Isto apaga todos os teus jogos guardados (o teu progresso). Não pode ser desfeito.\n\nFicam: as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
+    <string name="delete_save_text">Isto apaga todos os teus jogos guardados (o teu progresso). Não pode ser desfeito.\n\nFicam: os estados guardados, as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
     <string name="delete_save_go">Apagar</string>
     <string name="quit_confirm">Sair do jogo agora?</string>
     <string name="gpu_driver_about">Em dispositivos com GPU Adreno, o jogo pode usar um driver gráfico diferente do do sistema. Um driver Turnip vem incluído na aplicação e é usado por predefinição em GPUs Adreno. Aqui podes mudar para o driver do sistema ou instalar o teu próprio pacote de driver: um .zip no formato AdrenoTools, como usam outros emuladores. Um driver novo aplica-se depois de reiniciar. Se o jogo não arrancar com ele, o arranque seguinte volta ao driver do sistema.</string>

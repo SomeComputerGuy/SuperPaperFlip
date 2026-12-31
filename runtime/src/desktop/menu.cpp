@@ -206,10 +206,20 @@ Row restarting(const char* label, const char* hint, const char* go, const char* 
             }};
 }
 
+Row to_title() {
+    return {.kind = Row::Open, .label = text("opt_title"), .hint = text("opt_title_hint"), .act = [](int) {
+                sure("opt_title", text("restart_text"), "opt_title_go", [] {
+                    scenes::to_title();
+                    g_leaving = true;
+                });
+            }, .enabled = (scenes::state() & scenes::kInRoom) != 0};
+}
+
 std::vector<Row> saves() {
     std::vector<Row> rows = {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
                              toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false)};
     for (Row& r : files_menu::rows()) rows.push_back(std::move(r));
+    rows.insert(std::ranges::find(rows, text("opt_export"), &Row::label), to_title());
     rows.push_back(heading("opt_group_delete"));
     rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { return places::all().order(folders::Kind::Save); }));
     return rows;
@@ -230,7 +240,6 @@ std::vector<Row> quality() {
     static constexpr int kTwo[] = {0, 1};
     const std::vector<std::string> strengths = {text("opt_off"), text("look_light"), text("look_strong")};
     return {title("opt_page_quality"), choice("opt_edge_smoothing", "opt_edge_smoothing_hint", "smaa", kTwo, {text("opt_off"), "SMAA"}, 0),
-            choice("opt_enlarging", "opt_enlarging_hint", "fsr", kTwo, {text("opt_enlarging_usual"), "FSR 1"}, 0),
             choice("opt_paper_shadows", "opt_paper_shadows_hint", "paper_shadows", kSteps, strengths, 0), choice("opt_old_tv", "opt_old_tv_hint", "old_tv", kSteps, strengths, 0)};
 }
 
@@ -250,30 +259,37 @@ std::vector<Row> looks() {
             choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100)};
 }
 
+std::string lines_name(int n) {
+    const std::string name = std::to_string(n) + "p";
+    return n == 0 ? text("res_auto") : n == 480 ? text("res_original", {name}) : name;
+}
+
+std::vector<Row> resolution() {
+    static constexpr int kTwo[] = {0, 1};
+    std::vector<std::string> names;
+    for (const int n : kLines) names.push_back(lines_name(n));
+    return {title("opt_page_res"), choice("opt_resolution", "opt_resolution_hint", "res_lines", kLines, names, 0),
+            choice("opt_enlarging", "opt_enlarging_hint", "fsr", kTwo, {text("opt_enlarging_usual"), "FSR 1"}, 0)};
+}
+
 std::vector<Row> graphics() {
     g_shape = {windows::fullscreen(), windows::other_shape()};
-    const int saved = options::number("res_lines", 0);
-    const int usual = profiles::usual("res_lines", 0);
-    Row resolution{.kind = Row::Choice, .label = text("opt_resolution"), .hint = text("opt_resolution_hint"), .act = [](int i) { options::set("res_lines", kLines[i]); }};
-    for (const int n : kLines) {
-        if (n == saved) resolution.at = (int)resolution.values.size();
-        if (n == usual) resolution.usual = (int)resolution.values.size();
-        const std::string name = std::to_string(n) + "p";
-        resolution.values.push_back(n == 0 ? text("res_auto") : n == 480 ? text("res_original", {name}) : name);
-    }
-    std::vector<Row> rows = {heading("opt_group_picture"), resolution};
+    Row res = page("opt_page_res", text("opt_page_res_hint"), resolution);
+    res.values = {lines_name(options::number("res_lines", 0))};
+    std::vector<Row> rows = {heading("opt_group_picture"), res};
     if (g_shape.second) {
         static constexpr int kModes[] = {0, 3, 1, 2};  // as gfx::set_tv_aspect() has them
         const std::vector<std::string> modes = ui::text_list("aspect_modes");
         rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = (int)(std::ranges::find(kModes, std::clamp(options::number("tv_aspect", 0), 0, 3)) - kModes),
                         .act = [](int i) { options::set("tv_aspect", kModes[i]); }, .usual = 0});
     }
-    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
-    rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_quality", text("opt_page_quality_hint"), quality));
     rows.push_back(page("opt_page_looks", text("opt_page_looks_hint"), looks));
     rows.push_back(performance::row());
-    rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
+    rows.push_back(heading("opt_page_screen"));
+    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
+    rows.push_back(heading("opt_group_more"));
+    rows.push_back(page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "opt_page_advanced_hint_no_vsync"), advanced));
     return rows;
 }
 
@@ -323,15 +339,21 @@ Row safe_mode() {
             }};
 }
 
-std::vector<Row> game() {
-    std::vector<std::string> boosts = {text("opt_off")}, sizes;
+std::vector<Row> sound() {
+    std::vector<std::string> boosts = {text("opt_off")};
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
-    for (const int s : kTextSizes) sizes.push_back(text("opt_volume_percent", {std::to_string(s)}));
-    std::vector<Row> rows = {
-        heading("opt_group_sound"), volume("volume"), volume("music_volume"), volume("effects_volume"),
+    return {
+        heading("opt_group_volume"), volume("volume"), volume("music_volume"), volume("effects_volume"),
         {.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts, .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts),
          .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false, .usual = 0},
-        toggle("opt_mono", "opt_mono_hint", "mono", false),
+        heading("opt_group_speakers"), toggle("opt_mono", "opt_mono_hint", "mono", false),
+    };
+}
+
+std::vector<Row> game() {
+    std::vector<std::string> sizes;
+    for (const int s : kTextSizes) sizes.push_back(text("opt_volume_percent", {std::to_string(s)}));
+    std::vector<Row> rows = {
         heading("opt_group_text"), language(),
         {.kind = Row::Choice, .label = text("opt_text_size"), .hint = text("opt_text_size_hint"), .values = sizes, .at = text_size(), .act = [](int i) {
              options::set("text_size", i);
@@ -354,12 +376,6 @@ std::vector<Row> game() {
     rows.push_back(folders_menu::row());
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
-    rows.push_back({.kind = Row::Open, .label = text("opt_title"), .hint = text("opt_title_hint"), .act = [](int) {
-        sure("opt_title", text("restart_text"), "opt_title_go", [] {
-            scenes::to_title();
-            g_leaving = true;
-        });
-    }, .enabled = (scenes::state() & scenes::kInRoom) != 0});
     if (options::is_plain()) rows.push_back(safe_mode());
     else rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
         ask("opt_restart", text("opt_restart_hint") + (options::in_use("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
@@ -393,28 +409,36 @@ std::vector<Row> items_page() {
     return rows;
 }
 
-std::vector<Row> mods() {
+std::vector<Row> challenges_page() { return {title("opt_group_challenge"), toggle("opt_hard", "opt_hard_hint", "hard", false), toggle("opt_other_enemies", "opt_other_enemies_hint", "other_enemies", false)}; }
+
+std::vector<Row> cheats_page() {
     Row cheats = toggle("opt_cheats", nullptr, "cheats", false);
     cheats.act = [](int on) {
         options::set("cheats", on);
         g_view.refill();
     };
-    std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true), toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
-                             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false), toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
-                             toggle("opt_free_walk", "opt_free_walk_hint", "free_walk", false), toggle("opt_no_warning", "opt_no_warning_hint", "no_warning", false), toggle("opt_hud_away", "opt_hud_away_hint", "hud_away", false), toggle("opt_health_bars", "opt_health_bars_hint", "health_bars", false),
-                             toggle("opt_sound_texts", "opt_sound_texts_hint", "sound_texts", false), toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_challenge"), toggle("opt_hard", "opt_hard_hint", "hard", false), toggle("opt_other_enemies", "opt_other_enemies_hint", "other_enemies", false), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
+    std::vector<Row> rows = {title("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
     if (!options::number("cheats", 0)) return rows;
     const std::vector<std::string> times = {text("opt_off"), "×2", "×5", "×10"};
-    for (Row r : {toggle("opt_cheat_hp", "opt_cheat_hp_hint", "cheat_hp", false), toggle("opt_cheat_heal", "opt_cheat_heal_hint", "cheat_heal", false), toggle("opt_cheat_hits", "opt_cheat_hits_hint", "cheat_hits", false),
-                  toggle("opt_cheat_flip", "opt_cheat_flip_hint", "cheat_flip", false), toggle("opt_cheat_strike", "opt_cheat_strike_hint", "cheat_strike", false),
-                  toggle("opt_cheat_keep", "opt_cheat_keep_hint", "cheat_keep", false), toggle("opt_cheat_coins", "opt_cheat_coins_hint", "cheat_coins", false),
-                  choice("opt_cheat_pickup", "opt_cheat_pickup_hint", "cheat_pickup", kTimes, times, 1), choice("opt_cheat_xp", "opt_cheat_xp_hint", "cheat_xp", kTimes, times, 1),
-                  toggle("opt_cheat_shop", "opt_cheat_shop_hint", "cheat_shop", false), choice("opt_cheat_speed", "opt_cheat_speed_hint", "cheat_speed", kSpeeds, {text("opt_off"), "×1.5", "×2"}, 100),
-                  toggle("opt_cheat_moon", "opt_cheat_moon_hint", "cheat_moon", false), toggle("opt_cheat_status", "opt_cheat_status_hint", "cheat_status", false),
-                  toggle("opt_cheat_clock", "opt_cheat_clock_hint", "cheat_clock", false), toggle("opt_cheat_tokens", "opt_cheat_tokens_hint", "cheat_tokens", false),
-                  toggle("opt_cheat_light", "opt_cheat_light_hint", "cheat_light", false),
-                  toggle("opt_cheat_stylish", "opt_cheat_stylish_hint", "cheat_stylish", false), toggle("opt_cheat_pit_key", "opt_cheat_pit_key_hint", "cheat_pit_key", false),
-                  toggle("opt_cheat_missed", "opt_cheat_missed_hint", "cheat_missed", false)}) {
+    for (Row r : {toggle("opt_cheat_strike", "opt_cheat_strike_hint", "cheat_strike", false),
+                  toggle("opt_cheat_hits", "opt_cheat_hits_hint", "cheat_hits", false),
+                  toggle("opt_cheat_stylish", "opt_cheat_stylish_hint", "cheat_stylish", false),
+                  choice("opt_cheat_xp", "opt_cheat_xp_hint", "cheat_xp", kTimes, times, 1),
+                  toggle("opt_cheat_hp", "opt_cheat_hp_hint", "cheat_hp", false),
+                  toggle("opt_cheat_heal", "opt_cheat_heal_hint", "cheat_heal", false),
+                  toggle("opt_cheat_status", "opt_cheat_status_hint", "cheat_status", false),
+                  toggle("opt_cheat_keep", "opt_cheat_keep_hint", "cheat_keep", false),
+                  toggle("opt_cheat_missed", "opt_cheat_missed_hint", "cheat_missed", false),
+                  toggle("opt_cheat_shop", "opt_cheat_shop_hint", "cheat_shop", false),
+                  toggle("opt_cheat_coins", "opt_cheat_coins_hint", "cheat_coins", false),
+                  choice("opt_cheat_pickup", "opt_cheat_pickup_hint", "cheat_pickup", kTimes, times, 1),
+                  toggle("opt_cheat_tokens", "opt_cheat_tokens_hint", "cheat_tokens", false),
+                  toggle("opt_cheat_flip", "opt_cheat_flip_hint", "cheat_flip", false),
+                  choice("opt_cheat_speed", "opt_cheat_speed_hint", "cheat_speed", kSpeeds, {text("opt_off"), "×1.5", "×2"}, 100),
+                  toggle("opt_cheat_moon", "opt_cheat_moon_hint", "cheat_moon", false),
+                  toggle("opt_cheat_clock", "opt_cheat_clock_hint", "cheat_clock", false),
+                  toggle("opt_cheat_pit_key", "opt_cheat_pit_key_hint", "cheat_pit_key", false),
+                  toggle("opt_cheat_light", "opt_cheat_light_hint", "cheat_light", false)}) {
         r.indent = true;
         rows.push_back(std::move(r));
     }
@@ -429,6 +453,31 @@ std::vector<Row> mods() {
     item.indent = true;
     rows.push_back(std::move(item));
     return rows;
+}
+
+// A page of switches, which shows whether any of them is on.
+Row switched_page(const char* label, ui::Rows rows, std::initializer_list<const char*> switches) {
+    Row r = page(label, "", std::move(rows));
+    r.values = {on_off()[std::ranges::any_of(switches, [](const char* s) { return options::number(s, 0) != 0; })]};
+    return r;
+}
+
+std::vector<Row> mods() {
+    return {heading("opt_group_modifiers"), switched_page("opt_group_challenge", challenges_page, {"hard", "other_enemies"}), switched_page("opt_group_cheats", cheats_page, {"cheats"}),
+            heading("opt_group_playing"),
+            toggle("opt_free_walk", "opt_free_walk_hint", "free_walk", false),
+            toggle("opt_health_bars", "opt_health_bars_hint", "health_bars", false),
+            toggle("opt_hud_away", "opt_hud_away_hint", "hud_away", false),
+            toggle("opt_no_warning", "opt_no_warning_hint", "no_warning", false),
+            toggle("opt_sound_texts", "opt_sound_texts_hint", "sound_texts", false),
+            heading("opt_group_speech"),
+            toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false),
+            toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
+            heading("opt_group_start"),
+            toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
+            toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
+            heading("opt_group_picture"),
+            toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true)};
 }
 
 void leave_menu() {
@@ -450,7 +499,7 @@ void show(bool bare) {
     pause(true);
     controls::hold(true);
     if (g_loading.valid()) g_background = g_loading.get();
-    g_view.tabs = {{text("opt_saves"), with_reset(saves)}, {text("opt_graphics"), with_reset(graphics)}, {text("opt_controls"), with_reset(controls_menu::rows)}, {text("opt_game"), with_reset(game)}, {text("opt_mods"), with_reset(mods)}};
+    g_view.tabs = {{text("opt_saves"), with_reset(saves)}, {text("opt_graphics"), with_reset(graphics)}, {text("opt_group_sound"), with_reset(sound)}, {text("opt_controls"), with_reset(controls_menu::rows)}, {text("opt_game"), with_reset(game)}, {text("opt_mods"), with_reset(mods)}};
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
     g_view.on_close = leave_menu;

@@ -21,6 +21,7 @@
     <string name="pc_update_ask_text">Soll SuperPaperFlip bei jedem Start auf GitHub nach einer neuen Version suchen? Vor dem Installieren wirst du gefragt.\n\nÜber dich und dein Spiel wird nichts gesendet.</string>
     <string name="pc_fullscreen">Vollbild</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="opt_perf_hint">Bildrate, Bildzeit, Last, Temperaturen, Akku, benutzte Einstellungen</string>
     <string name="pc_keys_note">Wähle eine Aktion und drücke dann die Taste dafür. Ist diese Taste schon belegt, tauschen die beiden; bliebe dabei etwas ohne Taste, wirst du vorher gefragt. Esc öffnet immer die Einstellungen, %1$s das Vollbild. In den Einstellungen gehen immer die Pfeiltasten, Enter und Esc, dazu die hier gewählten Tasten.</string>
     <string name="pc_rumble_hint">Am zuletzt benutzten Controller</string>
     <string name="pc_not_deleted">Einige Dateien konnten nicht gelöscht werden. Versuche es noch einmal.</string>

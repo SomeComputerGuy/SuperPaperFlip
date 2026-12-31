@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="menu_about">About and licences</string>
+    <string name="opt_page_looks">Colours and sharpness</string>
+    <string name="opt_saturation_hint">How strong the colours are. 0%: black and white.</string>
+    <string name="opt_old_tv_hint">The picture gets the lines and the coloured dots of a tube television.</string>
+    <string-array name="menu_places">
+        <item>Automatic</item>
+        <item>Top left</item>
+        <item>Top centre</item>
+        <item>Top right</item>
+        <item>Bottom left</item>
+        <item>Bottom centre</item>
+        <item>Bottom right</item>
+    </string-array>
 </resources>

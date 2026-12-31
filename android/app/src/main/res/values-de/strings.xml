@@ -83,6 +83,8 @@
     <string name="opt_controls">Steuerung</string>
     <string name="opt_game">Spiel</string>
     <string name="opt_group_picture">Bild</string>
+    <string name="opt_page_res">Auflösung</string>
+    <string name="opt_page_res_hint">Renderauflösung, Vergrößern</string>
     <string name="opt_resolution">Renderauflösung</string>
     <string name="opt_resolution_hint">Automatisch passt zum Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
     <string name="res_auto">Automatisch</string>
@@ -96,8 +98,10 @@
         <item>Zuschneiden</item>
     </string-array>
     <string name="opt_group_more">Mehr</string>
+    <string name="opt_page_screen">Bildschirme</string>
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_advanced_hint">VSync, Multithread-Rendering, Protokoll, Shader-Cache</string>
+    <string name="opt_page_advanced_hint_no_vsync">Multithread-Rendering, Protokoll, Shader-Cache</string>
     <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Multithread-Rendering, Protokoll, Shader-Cache</string>
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer. Gilt nach einem Neustart.</string>
@@ -144,7 +148,7 @@
     <string name="opt_contrast_hint">Der Unterschied zwischen Hell und Dunkel.</string>
     <string name="opt_gamma">Gamma</string>
     <string name="opt_gamma_hint">Über 100 %: Dunkle Stellen werden heller, Weiß und Schwarz bleiben.</string>
-    <string name="opt_page_quality_hint">Kantenglättung, Vergrößern, Papierschatten, alter Fernseher</string>
+    <string name="opt_page_quality_hint">Kantenglättung, Papierschatten, alter Fernseher</string>
     <string name="opt_edge_smoothing_hint">SMAA findet die Kanten im Bild und glättet sie. Zähler, Texte und Menüs bleiben, wie sie sind. Belastet den Grafikchip stärker und hilft am meisten bei niedriger Auflösung.</string>
     <string name="opt_paper_shadows">Papierschatten</string>
     <string name="opt_paper_shadows_hint">Alles in einem Level wirft einen weichen Schatten auf das, was dahinter liegt, wie ausgeschnittenes Papier.</string>
@@ -153,7 +157,8 @@
     <string name="look_light">Leicht</string>
     <string name="look_strong">Stark</string>
     <string name="opt_perf">Leistungs-Overlay</string>
-    <string name="opt_perf_hint">Bildrate, Last, Temperaturen, Akku</string>
+    <string name="opt_perf_hint">Bildrate, Bildzeit, Last, Temperaturen, Akku, benutzte Einstellungen, Position</string>
+    <string name="opt_perf_hint_tv">Bildrate, Bildzeit, Last, Temperaturen, benutzte Einstellungen</string>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="perf_show">Overlay anzeigen</string>
     <string name="perf_fps">Bildrate</string>
@@ -172,7 +177,7 @@
     <string name="opt_group_delete">Daten löschen</string>
     <string name="opt_shaders">Shader-Cache löschen</string>
     <string name="opt_shaders_hint">Startet das Spiel neu. Szenen laden langsamer und können ruckeln, bis der Cache neu aufgebaut ist.</string>
-    <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Der erste Besuch jeder Szene lädt langsamer und kann ruckeln. Spielstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Der erste Besuch jeder Szene lädt langsamer und kann ruckeln. Spielstände, Speicherstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="clear_shaders_restart">Löschen und neu starten</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controller-Tasten</string>
@@ -221,7 +226,7 @@
         <item>Zeigen: rechts</item>
     </string-array>
     <string name="opt_page_controller">Tasten einrichten</string>
-    <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern</string>
+    <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern; Sticks</string>
     <string name="opt_rumble">Vibration</string>
     <string name="opt_rumble_hint">Am Controller, oder an diesem Gerät, wenn du per Touch spielst oder der Controller nicht vibrieren kann</string>
     <string name="opt_rumble_strength">Stärke der Vibration</string>
@@ -285,6 +290,8 @@
     <string name="cs_done">Fertig</string>
     <string name="cs_nothing">nichts</string>
     <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_page_touch">Layout der Bildschirm-Steuerung</string>
+    <string name="opt_page_touch_hint">Tasten verschieben, vergrößern oder ausblenden; Steuerkreuz; Vibrieren beim Tippen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste.</string>
     <string-array name="onscreen_modes">
@@ -329,6 +336,8 @@
     <string name="edit_layout_flexible">Flexibles Layout: Der Stick erscheint dort, wo der Daumen aufsetzt</string>
     <string name="menu_button_settings">Einstellungen</string>
     <string name="opt_group_sound">Ton</string>
+    <string name="opt_group_volume">Lautstärke</string>
+    <string name="opt_group_speakers">Lautsprecher</string>
     <string name="opt_volume">Lautstärke</string>
     <string name="opt_volume_hint">Alles, was das Spiel spielt.</string>
     <string name="opt_music_volume">Musik</string>
@@ -344,7 +353,9 @@
     <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>
     <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt nach einem Neustart.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_group_mods">Spieländerungen</string>
+    <string name="opt_group_modifiers">Herausforderungen und Cheats</string>
+    <string name="opt_group_speech">Gespräche</string>
+    <string name="opt_group_start">Spielbeginn</string>
     <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>
     <string name="opt_skip_fade_hint">Die Sicherheitshinweise am Anfang und ihre Überblendungen entfallen. Wirkt nach einem Neustart.</string>
     <string name="opt_intro_skip">Intro überspringen</string>
@@ -452,9 +463,9 @@
     <string name="restart_text">Ungespeicherter Fortschritt geht verloren.</string>
     <string name="place_not_saved">Deine Stelle konnte nicht gespeichert werden. Ist genug Speicherplatz frei?</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
-    <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände und Spieldateien bleiben.</string>
+    <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherstände und Spieldateien bleiben.</string>
     <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
-    <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung und Grafik, und die App startet neu. Spielstände und Spieldateien bleiben. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Bildschirme, und die App startet neu. Spielstände, Speicherstände und Spieldateien bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="reset_settings_go">Zurücksetzen</string>
     <string name="opt_reset_page">Diese Seite zurücksetzen</string>
     <string name="opt_reset_page_hint">Ein Punkt zeigt jede Option, die nicht auf dem Standard steht. Das setzt die auf dieser Seite zurück.</string>
@@ -500,9 +511,9 @@
         <item>Alle 10 Min.</item>
     </string-array>
     <string name="opt_delete_save">Spielstand löschen</string>
-    <string name="opt_delete_save_hint">Löscht deine Spielstände (deinen Fortschritt). Einstellungen und Spieldateien bleiben.</string>
+    <string name="opt_delete_save_hint">Löscht deine Spielstände (deinen Fortschritt). Speicherstände, Einstellungen und Spieldateien bleiben.</string>
     <string name="delete_save_title">Spielstand löschen</string>
-    <string name="delete_save_text">Das löscht alle deine Spielstände (deinen Fortschritt). Das lässt sich nicht rückgängig machen.\n\nBleibt: Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
+    <string name="delete_save_text">Das löscht alle deine Spielstände (deinen Fortschritt). Das lässt sich nicht rückgängig machen.\n\nBleibt: Speicherstände, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
     <string name="delete_save_go">Löschen</string>
     <string name="quit_confirm">Spiel jetzt beenden?</string>
     <string name="gpu_driver_about">Auf Geräten mit Adreno-GPU kann das Spiel einen anderen Grafiktreiber als den des Systems nutzen. Ein Turnip-Treiber liegt der App bei und wird auf Adreno-GPUs standardmäßig genutzt. Hier kannst du zum Systemtreiber wechseln oder ein eigenes Treiberpaket installieren: eine .zip im AdrenoTools-Format, wie andere Emulatoren sie nutzen. Ein neuer Treiber gilt nach einem Neustart. Startet das Spiel damit nicht, kehrt der nächste Start zum Systemtreiber zurück.</string>
