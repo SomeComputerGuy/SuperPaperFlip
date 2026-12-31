@@ -11,7 +11,7 @@ namespace gfx::native_window {
 double display_rate() { return 60; }
 bool mailbox_never_tears() { return false; }
 bool covered(ANativeWindow*) { return false; }
-bool display_enlarges(ANativeWindow*) { return false; }
+bool window_system_enlarges(ANativeWindow*) { return false; }
 int64_t slept() { return 0; }
 #ifdef _WIN32
 const char* vulkan_library() { return "vulkan-1.dll"; }

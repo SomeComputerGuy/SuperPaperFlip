@@ -1374,7 +1374,7 @@ struct Swapchain {
     VkSwapchainKHR sc = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_UNDEFINED;
     VkExtent2D extent{};
-    VkExtent2D window_size{};  // larger than extent if the display enlarges what is drawn
+    VkExtent2D window_size{};  // larger than extent if the window system enlarges what is drawn
     bool page = false;         // one of the app is drawn, not the game
     int turn = 0;
     bool turnOnly = false;
@@ -1807,11 +1807,12 @@ void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 
     out[0] = x / W; out[1] = y / H; out[2] = w / W; out[3] = h / H;
 }
 
-// The Raspberry Pi 4 would need longer to enlarge the game's picture than to draw it, and its display does it for nothing.
+// The Raspberry Pi 4 needs about as long to enlarge the game's picture as to draw it. The window system can do it on the way to
+// the display, a little softer than our shader.
 // So the window's picture is as large as the game's there, with the same bars beside it.
 VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window) {
     const VkExtent2D game = R.tv.part.extent;
-    if (R.props.vendorID != 0x14E4 || !native_window::display_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
+    if (R.props.vendorID != 0x14E4 || !native_window::window_system_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
     float at[4];
     fit({}, kPictureShape, at, window, g_tv_aspect);
     const auto with_bars = [](uint32_t size, float share) { return uint32_t(int(size) + 2 * int(std::lround(size * (1 / share - 1) / 2))); };

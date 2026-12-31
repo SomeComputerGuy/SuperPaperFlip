@@ -23,7 +23,7 @@ namespace gfx::native_window {
 constexpr bool kHiddenBlocks = false, kCanTear = false, kTurned = true, kAsksTimes = true;
 inline bool mailbox_never_tears() { return false; }
 inline bool covered(ANativeWindow*) { return false; }
-inline bool display_enlarges(ANativeWindow*) { return false; }
+inline bool window_system_enlarges(ANativeWindow*) { return false; }
 inline int64_t slept() { return 0; }
 inline const char* vulkan_library() { return "libvulkan.so"; }
 inline double display_rate() {
@@ -43,7 +43,7 @@ inline VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR&)
 constexpr bool kHiddenBlocks = true, kCanTear = true, kTurned = false, kAsksTimes = false;
 bool mailbox_never_tears();
 bool covered(ANativeWindow* window);
-bool display_enlarges(ANativeWindow* window);  // a smaller picture fills the window without our doing
+bool window_system_enlarges(ANativeWindow* window);  // a smaller picture fills the window without our doing
 int64_t slept();
 double display_rate();
 const char* vulkan_library();
