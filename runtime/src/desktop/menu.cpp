@@ -361,6 +361,7 @@ std::vector<Row> mods() {
                                                         {"opt_give_characters", mods::kCharacters}, {"opt_give_pixls", mods::kPixls}};
     for (const auto& [name, what] : gifts)
         rows.push_back({.kind = Row::Open, .label = text(name), .hint = text((std::string(name) + "_hint").c_str()), .act = [name, what](int) {
+            if (!(scenes::state() & scenes::kInRoom)) return tell_now(text("give_item_no_game"));
             sure(name, text("give_text"), "give_go", [what] { ::mods::set_option("give", what); });
         }, .indent = true});
     Row item = page("opt_give_item", text("opt_give_item_hint"), items_page);

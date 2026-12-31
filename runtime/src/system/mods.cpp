@@ -176,12 +176,19 @@ void fill_bag(Cpu* c) {
 }
 
 uint32_t g_coins = 0;  // at the end of the step before
+// A room is open: what is given stays in the player's game. On the title screen the last one's is still there, too.
+bool in_game() { return scenes::state() & scenes::kInRoom; }
+
+constexpr int kPatience = 15;  // steps
+std::atomic<int> g_waited{0};  // how long the wish for another character is there
+
 void every_step(Cpu* c) {  // after the game's scripts, before the number of coins on the screen moves
-    fill_bag(c);
+    if (wish && ++g_waited > kPatience) wish = 0;
+    if (in_game()) fill_bag(c);
     if (cheat(coins)) st32(g_pouch + 0x1C, kMostCoins);
     g_coins = ld32(g_pouch + 0x1C);
     if (cheat(tokens)) st32(g_pouch + 0x688, 9999);
-    if (gifts.load(std::memory_order_relaxed) && ld32(g_story)) give(gifts.exchange(0));  // not before a game is loaded
+    if (gifts.load(std::memory_order_relaxed) && in_game()) give(gifts.exchange(0));
 }
 void picked_coins(Cpu* c) { c->r[3] *= times(pickup, 1); }
 void enemy_points(Cpu* c) {
@@ -319,9 +326,7 @@ void left_item(Cpu* c) {
 // ---- another character or Pixl, by the game's own way without its menu
 
 constexpr uint32_t kFirst = 216, kPixl = 221, kLast = 231;  // characters, then Pixls; 220 is Tippi
-constexpr int kPatience = 15;                                // steps
 uint32_t g_next = 0;                                         // it shall come now
-int g_waited = 0;
 
 // The one in the bag that `want` means and that can be chosen, or 0
 uint32_t wanted(uint32_t want) {
@@ -342,8 +347,8 @@ void quick_buttons(Cpu* c) {  // "Were 1 and 2 pressed?" Then the game sees if t
     g_next = 0;
     const uint32_t want = wish.load(std::memory_order_relaxed);
     if (!want) return;
-    const uint32_t next = ++g_waited > kPatience ? 0 : wanted(want);
-    if (!next) return void((wish = 0, g_waited = 0));
+    const uint32_t next = wanted(want);
+    if (!next) return void(wish = 0);
     if (next >= kPixl && ld32(g_player + 4) & 0x10002) return;  // as the menu refuses it
     g_next = next, c->r[3] = 1;
 }
@@ -360,7 +365,7 @@ void quick_step(Cpu* c) {
         }
         st32(c->r[3] + 0x34, before), c->r[4] = 0x1E;
     }
-    g_next = 0, g_waited = 0, wish = 0;
+    g_next = 0, wish = 0;
 }
 
 constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
@@ -443,7 +448,7 @@ bool switching() { return g_next; }
 std::vector<Item> items() {
     std::vector<Item> all;
     const uint32_t messages = g_messages;
-    if (!messages || !ld32(g_story)) return all;
+    if (!messages || !in_game()) return all;
     const std::lock_guard<std::mutex> lock(g_waiting_mutex);
     for (uint32_t number = kFirstItem; number <= kLastItem; number++) {
         std::string name = item_names::name(messages, g_items + kItemSize * number);
@@ -458,7 +463,7 @@ bool give_item(uint32_t number) {
     const std::lock_guard<std::mutex> lock(g_waiting_mutex);
     size_t room = 0;
     for (uint32_t i = 0; i < kBagPlaces; i++) room += !ld16(g_pouch + kBag + 2 * i);
-    if (number < kFirstItem || number > kLastItem || g_waiting.size() >= room) return false;
+    if (!in_game() || number < kFirstItem || number > kLastItem || g_waiting.size() >= room) return false;
     g_waiting.push_back(number), g_any_waiting = true;
     return true;
 }
@@ -469,7 +474,7 @@ bool set_option(const std::string& name, int value) {
         if (name == o.name) return o.value->store(value, std::memory_order_relaxed), true;
     if (name == "give_item") return give_item((uint32_t)value);
     if (name == "give") return gifts.fetch_or(value), true;
-    if (name == "switch") return wish = value, true;
+    if (name == "switch") return g_waited = 0, wish = value, true;
     return false;
 }
 

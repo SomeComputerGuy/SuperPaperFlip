@@ -134,8 +134,8 @@ void heard(uint32_t name, uint32_t position, uint32_t camera) {
     const std::lock_guard<std::mutex> lock(g_mutex);
     const auto same = std::ranges::find_if(g_shown, [&](const Shown& s) { return s.caption.text == text; });
     const Clock::time_point until = Clock::now() + kStays;
-    if (same != g_shown.end()) *same = {caption, until};
-    else g_shown.push_back({caption, until});
+    if (same != g_shown.end()) g_shown.erase(same);
+    g_shown.push_back({caption, until});
     if (g_shown.size() > kMost) g_shown.erase(g_shown.begin());
 }
 

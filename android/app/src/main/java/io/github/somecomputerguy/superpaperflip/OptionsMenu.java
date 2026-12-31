@@ -940,8 +940,11 @@ final class OptionsMenu extends Dialog {
     /** `what`: mods::Gift */
     private void gift(int label, int hint, int what) {
         indentNext = true;
-        submenu(row(label, hint), () -> new GameDialog(getContext()).title(label).message(R.string.give_text).button(R.string.opt_cancel, null)
-                .button(R.string.give_go, () -> Native.setOption("give", what)).show());
+        submenu(row(label, hint), () -> {
+            GameDialog d = new GameDialog(getContext()).title(label);
+            if (Native.inRoom()) d.message(R.string.give_text).button(R.string.opt_cancel, null).button(R.string.give_go, () -> Native.setOption("give", what)).show();
+            else d.message(R.string.give_item_no_game).button(R.string.opt_ok, null).show();
+        });
     }
 
     private void cheat(int label, int hint, String key) {

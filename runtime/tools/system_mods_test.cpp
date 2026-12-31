@@ -123,7 +123,10 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     for (uint32_t i = 65; i <= 215; i++) st32(kItems + 0x2C * i + 0x10, 0);
     st32(kItems + 0x2C * 65 + 0x10, kWords), st32(c.r[13] - 0x7FE8, kMessages), st32(kStory, 2);
     for (uint32_t i = 0; i < 10; i++) st16(kPouch + 0x60 + 2 * i, i < 8 ? 70 : 0);
-    run("pouchMain", 0);
+    const auto room_open = [&](bool open) { st32(kSeq, open ? 2 : 1), st32(kSeq + 4, open ? 2 : 1), scenes::after_field(); };
+    room_open(false), run("pouchMain", 0);
+    check(mods::items().empty() && !mods::give_item(65), "no items on the title screen");
+    room_open(true), run("pouchMain", 0);
     const auto items = mods::items();
     check(items.size() == 1 && items[0].number == 65 && items[0].name == "Eis\u00FC" && !items[0].held, "items have the names of the game");
     const bool taken = mods::give_item(65) && mods::give_item(65) && !mods::give_item(65) && !mods::give_item(216), waits = !ld16(kPouch + 0x70);
@@ -232,10 +235,11 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     const uint32_t kSlots = kPouch + 0xB4, kPixlSlots = kPouch + 0xC4;
     memset(ppc_ptr(kSlots), 0, 0x50);
     st32(kSlots, 0x010100D8), st32(kPixlSlots, 0x000000DE), st8(kPouch + 0x10C, 7), st32(kPouch + 0x310, 0);
-    st32(kStory, 0), mods::set_option("give", mods::kCards | mods::kMaps), mods::set_option("give", mods::kStrength | mods::kCharacters | mods::kPixls);
+    const auto room = [](bool open) { st32(kSeq, open ? 2 : 1), st32(kSeq + 4, open ? 2 : 1), scenes::after_field(); };
+    st32(kStory, 5), room(false), mods::set_option("give", mods::kCards | mods::kMaps), mods::set_option("give", mods::kStrength | mods::kCharacters | mods::kPixls);
     run("pouchMain", 0);
-    check(!ld32(kSlots + 4), "nothing is given before a game is loaded");
-    st32(kStory, 5), run("pouchMain", 0);
+    check(!ld32(kSlots + 4), "nothing is given on the title screen");
+    room(true), run("pouchMain", 0);
     check(ld32(kSlots) == 0x010100D8 && ld32(kSlots + 4) == 0x010000D9 && ld32(kSlots + 12) == 0x010000DB, "the characters are there, Mario stays in use");
     check(ld32(kPixlSlots) == 0x010000DE && ld32(kPixlSlots + 4) == 0x010000DD && ld32(kPixlSlots + 40) == 0x010000E7 && !ld32(kPixlSlots + 44), "each Pixl once");
     check(ld8(kPouch + 0x10C) == 7 && ld8(kPouch + 0x20B) == 1 && ld32(kPouch + 0x344) == 0xFFFFFFFF && ld32(kPouch + 0x310) == 0xFFFF, "all cards and maps");
@@ -270,9 +274,12 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(step() && opened() == 0x1E && ld32(kMenu + 0x2C) >= 221 && ld8(kPixlSlots + 1) + ld8(kPixlSlots + 5) == 1, "the next Pixl, too");
     mods::set_option("switch", 224), st32(kPlayer + 4, 2);
     int waited = 0;
-    while (!step() && waited < 30) waited++;
+    while (!step() && waited < 30) run("pouchMain", 0), waited++;
     st32(kPlayer + 4, 0);
     check(waited == 30 && !step(), "a wish that can't come true ends");
+    mods::set_option("switch", mods::kNextCharacter);
+    for (int i = 0; i < 16; i++) run("pouchMain", 0);  // a scene, where the game does not ask
+    check(!step(), "also while the game does not look for it");
 }
 
 void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
