@@ -7,4 +7,8 @@
     <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van SuperPaperFlip opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s</string>
     <string name="portable_hidden">Wordt een map “portable” naast SuperPaperFlip niet gebruikt? Stop, verplaats alleen SuperPaperFlip in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>
+    <string name="pc_update_folder">Deze kopie van SuperPaperFlip kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
+    <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
+    <string name="pc_update_open">Pagina openen</string>
+    <string name="pc_update_ask_text">Wil je dat SuperPaperFlip bij elke start op GitHub naar een nieuwe versie zoekt? Er wordt pas iets geïnstalleerd nadat je toestemming geeft.\n\nEr wordt niets over jou of je spel verstuurd.</string>
 </resources>

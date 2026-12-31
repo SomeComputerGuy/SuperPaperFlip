@@ -33,6 +33,9 @@ public:
         std::string rest, rest_info, rest_button;
         std::function<void()> work, cancel;
         std::shared_ptr<disc::Partition> disc;  // its music is played meanwhile
+        std::string stop;  // on the button, which then ends the work without a question
+        std::function<std::string()> detail;
+        std::function<bool()> fixed;  // it can no longer be stopped
     };
     Work work(ui::SetupPage page, const Job& job);
     bool wait(const ui::SetupPage& page) { return frame(page) != kClosed; }  // a little; what is pressed meanwhile does nothing

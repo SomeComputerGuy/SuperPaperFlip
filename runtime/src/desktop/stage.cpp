@@ -279,17 +279,18 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     const Uint64 start = SDL_GetTicks();
     Work result = Work::Done;
     page.info = job.info;
-    page.buttons = {{ui::text("opt_cancel"), Button::Red}};
+    page.buttons = {job.stop.empty() ? Button{ui::text("opt_cancel"), Button::Red} : Button{job.stop, Button::Cancel}};
     disc_ = job.disc;
     while (!finished) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
-        if (job.optional() && page.status != job.rest && !page.stopping) {
+        if (job.optional && job.optional() && page.status != job.rest && !page.stopping) {
             page.status = job.rest, page.info = job.rest_info;
             page.buttons = {{job.rest_button, Button::Main}};
             if (dialog_ && !told_) dialog_.reset();
         }
         page.done = job.progress();
-        page.detail = ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
+        if (job.fixed && job.fixed()) page.stopping = true;
+        page.detail = job.detail ? job.detail() : ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         const bool asking = dialog_ && !told_;
         const int pressed = frame(page);
         if (result != Work::Done || pressed == kNothing) continue;
@@ -301,7 +302,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             page.buttons[0].text = ui::text("compile_stopping");
             page.stopping = true;
             job.cancel();
-        } else if (!asking && pressed == 0 && job.optional()) {
+        } else if (!asking && pressed == 0 && !page.stopping && (!job.stop.empty() || (job.optional && job.optional()))) {
             page.buttons[0].text = ui::text("compile_stopping");
             page.stopping = true;
             job.cancel();

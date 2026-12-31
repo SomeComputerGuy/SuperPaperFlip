@@ -42,6 +42,7 @@
 #include "places.h"
 #include "profiles.h"
 #include "stage.h"
+#include "updater.h"
 
 namespace fs = std::filesystem;
 
@@ -207,6 +208,7 @@ int run(int argc, char** argv) {
     if (std::ifstream letters(cache / "shaders" / "pages" / "lettering.ttf", std::ios::binary); letters) ui::use_game_font({std::istreambuf_iterator<char>(letters), {}});
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
+    updater::use(data.string());
     options::load((data / "settings").string());
     profiles::first_start();
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
@@ -229,7 +231,23 @@ int run(int argc, char** argv) {
     const bool any = getenv("SUPERPAPERFLIP_SOFTWARE_GRAPHICS") != nullptr;
     if (const auto found = windows::graphics(software); found == windows::Graphics::None || (found == windows::Graphics::Software && !any))
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
+    const auto updated = [&] {
+        const updater::Next next = updater::at_start(stage);
+        if (next == updater::Next::Quit) leave();
+        return next == updater::Next::Restart;
+    };
+    const auto start_new = [&] {
+        stage.close();
+        menu_audio::end();
+        SDL_Quit();
+        log_flush();
+        platform::unlock_file();
+        return platform::start_again(argv, nullptr);
+    };
+    const bool new_player = fs::is_empty(code, e);
+    if (!new_player && updated()) return start_new();
     if (!prepare(stage, a.windows, *game)) leave();
+    if (new_player && updated()) return start_new();
     if (art::Larger now = larger ? nullptr : redrawn()) stage.use(game->disc(), std::move(now));
 
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
@@ -258,7 +276,10 @@ int run(int argc, char** argv) {
             } else stage.show(starting());
         } else if (stage.is_open()) {
             if (gfx::frames_finished() >= covered) stage.close();
-        } else windows::look_for_cover();
+        } else {
+            windows::look_for_cover();
+            updater::clean_up();
+        }
     }
     if (windows::shown()) {
         windows::keep_answering([&] { game->stop(); });

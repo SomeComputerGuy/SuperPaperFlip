@@ -7,4 +7,8 @@
     <string name="compile_info">O jogo está a ser preparado para o teu computador. Pode demorar vários minutos, e algumas versões novas do SuperPaperFlip obrigam a repetir.\n\nEntretanto, podes usar outros programas. Se for interrompido, continua onde ficou.</string>
     <string name="pc_crash_text">Foi guardado um registo de falha. Se relatares o problema no GitHub, anexa-o:\n%1$s</string>
     <string name="portable_hidden">Uma pasta “portable” ao lado do SuperPaperFlip não é usada? Sai, move só o SuperPaperFlip para outra pasta no Finder, põe “portable” ao lado dele e volta a abri-lo.</string>
+    <string name="pc_update_folder">Esta cópia do SuperPaperFlip não consegue substituir os seus próprios ficheiros aqui:\n%1$s\n\nPodes transferir a nova versão do GitHub:\n%2$s</string>
+    <string name="pc_update_page">Podes transferir a nova versão do GitHub:\n%1$s</string>
+    <string name="pc_update_open">Abrir página</string>
+    <string name="pc_update_ask_text">Queres que o SuperPaperFlip procure uma nova versão no GitHub em cada arranque? Pergunta-te antes de a instalar.\n\nNada sobre ti ou o teu jogo é enviado.</string>
 </resources>

@@ -547,12 +547,18 @@ void print_backtrace(int fd) {
 #ifndef __ANDROID__
 constexpr const char* kShownPipe = "SUPERPAPERFLIP_SHOWN_PIPE";
 
+static std::string g_program;
+
+void use_program(const std::string& file) { g_program = file; }
+
 #ifdef __APPLE__
-static void run_again(char** argv) {
+std::string program_file() {
     char own[PROC_PIDPATHINFO_MAXSIZE];
     uint32_t size = sizeof own;
-    if (_NSGetExecutablePath(own, &size) == 0) execv(own, argv);
+    return _NSGetExecutablePath(own, &size) == 0 ? own : "";
 }
+
+static void run_again(char** argv) { execv((g_program.empty() ? program_file() : g_program).c_str(), argv); }
 
 static int pipe2(int ends[2], int) {
     if (pipe(ends) != 0) return -1;
@@ -560,13 +566,14 @@ static int pipe2(int ends[2], int) {
     return 0;
 }
 #else
-static void run_again(char** argv) {
+std::string program_file() {
     char own[PATH_MAX];
-    const ssize_t n = readlink("/proc/self/exe", own, sizeof own - 1);
-    if (n > 0) {
-        own[n] = 0;
-        execv(own, argv);
-    }
+    const ssize_t n = readlink("/proc/self/exe", own, sizeof own);
+    return n > 0 && n < (ssize_t)sizeof own ? std::string(own, (size_t)n) : "";
+}
+
+static void run_again(char** argv) {
+    execv((g_program.empty() ? program_file() : g_program).c_str(), argv);
     execv("/proc/self/exe", argv);
 }
 #endif
@@ -629,9 +636,8 @@ bool lock_file(const std::string& path, bool must) {
     return true;
 }
 
-void unlock_file() {
-    for (const auto& [path, fd] : g_locks) close(fd);
-    g_locks.clear();
+void unlock_file(const std::string& path) {
+    std::erase_if(g_locks, [&](const auto& lock) { return (path.empty() || lock.first == path) && (close(lock.second), true); });
 }
 #endif
 

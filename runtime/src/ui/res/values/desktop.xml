@@ -7,4 +7,8 @@
     <string name="compile_info">This gets the game ready for your computer. It can take several minutes, and some new versions of SuperPaperFlip need it again.\n\nYou can use other programs in the meantime. If it gets interrupted, it picks up where it left off.</string>
     <string name="pc_crash_text">A crash log was saved. Please attach it if you report the problem on GitHub:\n%1$s</string>
     <string name="portable_hidden">Is a folder “portable” beside SuperPaperFlip not used? Quit, move SuperPaperFlip by itself to another folder in Finder, put “portable” beside it there and start it again.</string>
+    <string name="pc_update_folder">This copy of SuperPaperFlip can\'t replace its own files here:\n%1$s\n\nYou can download the new version from GitHub:\n%2$s</string>
+    <string name="pc_update_page">You can download the new version from GitHub:\n%1$s</string>
+    <string name="pc_update_open">Open page</string>
+    <string name="pc_update_ask_text">Should SuperPaperFlip check GitHub for a new version at every start? It always asks before installing it.\n\nNothing about you or your game is sent.</string>
 </resources>

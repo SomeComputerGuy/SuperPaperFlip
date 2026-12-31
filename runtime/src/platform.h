@@ -86,7 +86,9 @@ void print_backtrace(int fd = -1);  // also into fd (a crash log) when >= 0
 int start_again(char** argv, const std::function<void(bool)>& wait);
 void shown_again();
 bool lock_file(const std::string& path, bool must = true);
-void unlock_file();
+void unlock_file(const std::string& path = "");  // "": all
+std::string program_file();
+void use_program(const std::string& file);  // which start_again starts, in place of this one
 #endif
 
 }  // namespace platform
