@@ -23,6 +23,7 @@ struct Site {
     uint32_t address;
     PpcFunc run;
     uint32_t to = 0;
+    uint32_t when = 0;  // address of a word: it runs only while that isn't 0, and costs next to nothing otherwise; 0: always
 };
 
 struct Source {

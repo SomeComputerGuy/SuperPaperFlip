@@ -42,7 +42,12 @@ bool Hooks::parse(const std::string& text, std::string& err) {
             return false;
         }
         if (!site) functions.insert(a);
-        else sites[a] = line.size() > 9 ? (uint32_t)strtoul(line.c_str() + 9, nullptr, 16) : 0;
+        else {
+            Site& s = sites[a];
+            char* rest = line.data() + 1;
+            strtoul(rest, &rest, 16);
+            s.to = (uint32_t)strtoul(rest, &rest, 16), s.when = (uint32_t)strtoul(rest, &rest, 16);
+        }
     }
     return true;
 }
@@ -113,12 +118,12 @@ public:
     }
 
 private:
-    // no calls (and no instruction hooks or traces, which call): see emit
+    // no calls (and no instruction hooks or traces, which call): see emit. Hooks that seldom run are left to the copy.
     bool leaf() const {
         static const bool on = !getenv("SUPERPAPERFLIP_RECOMP_LEAF_SPLIT") || atoi(getenv("SUPERPAPERFLIP_RECOMP_LEAF_SPLIT")) != 0;
         if (!on || (cur >= P.caveLo && cur < P.caveHi)) return false;
         for (uint32_t a = cur; a < end; a += 4) {
-            if (H.sites.count(a)) return false;
+            if (const auto s = H.sites.find(a); s != H.sites.end() && !s->second.when) return false;
             Decoded d = decode(P.word(a));
             uint32_t w = P.word(a);
             if ((d.kind == Kind::Branch || d.kind == Kind::BranchCond || d.kind == Kind::BranchLr || d.kind == Kind::BranchCtr) && (w & 1))
@@ -151,6 +156,9 @@ private:
         if (fastTo) {
             auto* slow = llvm::BasicBlock::Create(C, "slow", F);
             llvm::Value* flag = load32(offsetof(Cpu, preempt));  // as ppcop_enter
+            std::set<uint32_t> words;
+            for (auto s = H.sites.lower_bound(start); s != H.sites.end() && s->first < end; ++s)
+                if (words.insert(s->second.when).second) flag = B.CreateOr(flag, word(s->second.when));
             B.CreateCondBr(B.CreateICmpNE(flag, B.getInt32(0)), slow, body, llvm::MDBuilder(C).createBranchWeights(1, 1 << 20));
             B.SetInsertPoint(slow);
             tail(fastTo);
@@ -177,7 +185,7 @@ private:
             } else if (B.GetInsertBlock()->hasTerminator()) {
                 B.SetInsertPoint(llvm::BasicBlock::Create(C, "", F));  // unreachable code after a jump
             }
-            if (const auto s = H.sites.find(a); s != H.sites.end()) site(a, s->second);
+            if (const auto s = H.sites.find(a); s != H.sites.end() && !fastTo) site(a, s->second);
             instruction(a, P.word(a));
             if (!fastTo) S.instructions++;  // (a function split in two: counted once)
         }
@@ -252,12 +260,19 @@ private:
     void store32(size_t off, llvm::Value* v) { B.CreateStore(v, field(off)); }
     void store32(size_t off, uint32_t v) { store32(off, B.getInt32(v)); }
 
-    void site(uint32_t a, uint32_t to) {
-        if (to) store32(offsetof(Cpu, pc), a);
+    llvm::Value* word(uint32_t at) { return B.CreateCall(M.getFunction("ppcop_word"), {B.getInt32(at)}); }
+    void site(uint32_t a, const Hooks::Site& s) {
+        auto* next = s.to || s.when ? llvm::BasicBlock::Create(C, "", F) : nullptr;
+        if (s.when) {
+            auto* runs = llvm::BasicBlock::Create(C, "", F);
+            B.CreateCondBr(B.CreateICmpNE(word(s.when), B.getInt32(0)), runs, next, llvm::MDBuilder(C).createBranchWeights(1, 1 << 20));
+            B.SetInsertPoint(runs);
+        }
+        if (s.to) store32(offsetof(Cpu, pc), a);
         B.CreateCall(external("site_" + sym(a)), {c});
-        if (!to) return;
-        auto* next = llvm::BasicBlock::Create(C, "", F);
-        B.CreateCondBr(B.CreateICmpEQ(load32(offsetof(Cpu, pc)), B.getInt32(0)), blocks.at(to), next);
+        if (!next) return;
+        if (s.to) B.CreateCondBr(B.CreateICmpEQ(load32(offsetof(Cpu, pc)), B.getInt32(0)), blocks.at(s.to), next);
+        else B.CreateBr(next);
         B.SetInsertPoint(next);
     }
 
@@ -311,7 +326,7 @@ private:
         blocks.clear();
         loopHeads.clear();
         for (uint32_t a = cur; a < end; a += 4) {
-            if (const auto s = H.sites.find(a); s != H.sites.end() && s->second) label(s->second);
+            if (const auto s = H.sites.find(a); s != H.sites.end() && s->second.to) label(s->second.to);
             uint32_t w = P.word(a), op = w >> 26;
             uint32_t t = 0xFFFFFFFFu;
             if (op == 18 && !(w & 1) && !P.importCalls.count(a)) t = (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);

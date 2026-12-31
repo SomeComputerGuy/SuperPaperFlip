@@ -20,8 +20,9 @@ namespace recomp {
 
 struct Hooks {
     std::set<uint32_t> functions;  // routed through hook_X; the game's code becomes f_X_orig
-    std::map<uint32_t, uint32_t> sites;  // site_X(c) runs before the instruction at X; it may go on at another one (0: not)
-    // hooks.txt syntax: one hex address per line ("@ADDR": instruction site, "@ADDR TO": it may jump), "#" comments
+    struct Site { uint32_t to = 0, when = 0; };  // as in source.h
+    std::map<uint32_t, Site> sites;  // site_X(c) runs before the instruction at X
+    // hooks.txt syntax: one hex address per line ("@ADDR TO WHEN": instruction site), "#" comments
     bool parse(const std::string& text, std::string& err);
 };
 

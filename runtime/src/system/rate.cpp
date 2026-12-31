@@ -24,7 +24,7 @@ std::atomic<uint32_t> g_wanted{1};  // steps in a sixtieth
 constexpr uint32_t kState = guestmap::kModBase + 0x100;
 constexpr uint32_t kMostParts = 4;  // 240 steps a second
 enum : uint32_t {
-    kParts = kState,          // steps in a sixtieth
+    kParts = kState,          // steps in a sixtieth; 0: one, as the game was made
     kLater = kState + 0x04,   // this step's number in its sixtieth. In those after the first runs only what follows time and what is changed
     kPeriod = kState + 0x08,  // the sixtieth of the last step
     kInside = kState + 0x0C,  // the unit that runs whole now; 0: none
@@ -53,7 +53,7 @@ constexpr uint32_t kRepeated = 0x80000000;                                      
 constexpr uint32_t kNpcSize = 0x748, kNpcSeconds = 0x444, kNpcTicks = 0x430;     // a character's own length of the step
 uint32_t globals() { return ld32(g_at.globals); }
 
-bool fast() { return ld32(kParts) > 1; }
+bool fast() { return ld32(kParts) != 0; }
 bool later() { return ld32(kLater) != 0; }
 // How many steps the first one of a sixtieth stands for in what runs only then
 uint32_t steps_since() { return ld32(kSince) + 1; }
@@ -294,7 +294,7 @@ void begin_step(Cpu*) {
         constexpr uint32_t kField = (uint32_t)(console::kTicksPerSecond * 1001 / 60'000) + 1;
         for (uint32_t at = kScales; at < kKept; at += 4) st32(at, 0);
         for (uint32_t i = 0; i < kMostParts; i++) stf32(kScales + i * 4, 1);
-        st32(kParts, wanted), st32(kSince, 0), st32(kPeriod, console::machine.video.fields / wanted);
+        st32(kParts, wanted > 1 ? wanted : 0), st32(kSince, 0), st32(kPeriod, console::machine.video.fields / wanted);
         st32(g + kPerSecond, 60 * wanted);
         console::machine.video.field_ticks = kField / wanted;
         g_drawings.clear();
@@ -510,7 +510,7 @@ bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites
     for (const Place& p : kPlaces) {
         const uint32_t at = p.at[disc];
         if (!at) continue;
-        if (p.run) sites.push_back({at, p.run, p.to ? at + p.to : 0});
+        if (p.run) sites.push_back({at, p.run, p.to ? at + p.to : 0, p.run == begin_step ? 0 : kParts});
         else if (p.to >= kGlobals) *variables[p.to - kGlobals] = at;
         else g_lists[p.to].push_back(at);
     }

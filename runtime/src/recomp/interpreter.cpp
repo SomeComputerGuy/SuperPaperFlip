@@ -116,11 +116,13 @@ void interpret(Cpu* c, uint32_t pc) {
         }
         if (!again && !g_has_site.empty() && g_has_site[(pc - guestmap::kTextBase) / 4]) {
             const Site& s = g_sites[pc];
-            c->pc = pc;
-            s.run(c);
-            if (s.to && !c->pc) {
-                pc = s.to;
-                continue;
+            if (!s.when || ld32(s.when)) {
+                c->pc = pc;
+                s.run(c);
+                if (s.to && !c->pc) {
+                    pc = s.to;
+                    continue;
+                }
             }
         }
         const uint32_t w = ld32(pc);

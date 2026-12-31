@@ -57,6 +57,9 @@ __attribute__((always_inline)) void ppcop_back(Cpu* __restrict c, uint32_t work)
 }
 __attribute__((always_inline)) void ppcop_call(Cpu* __restrict c) { c->budget -= PPC_CALL_WORK; }
 
+/* whether one of our functions runs at a place (emit.cpp, site) */
+__attribute__((always_inline)) uint32_t ppcop_word(uint32_t at) { return ld32(at); }
+
 /* a conditional branch: counts CTR down if it says so; 1: it is taken */
 __attribute__((always_inline)) uint32_t ppcop_taken(Cpu* __restrict c, uint32_t w) {
     uint32_t taken = 1;

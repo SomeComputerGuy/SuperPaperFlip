@@ -203,6 +203,8 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.d(14, 3, 0, 1);
     c.label("site_float");
     c.d(52, 1, 9, 256);
+    c.label("site_off");  // its word is 0
+    c.d(14, 0, 0, 1);
     c.label("site_jump");  // left out by our function
     c.d(14, 3, 3, 100);
     c.label("site_end");
@@ -390,7 +392,7 @@ void add_native() {
     if (!test_program(p, error)) return;
     g_source.natives = {{g_labels.at("replaced"), native}};
     g_source.sites = {{g_labels.at("site_branch"), take_branch}, {g_labels.at("site_float"), triple}, {g_labels.at("site_jump"), jump, g_labels.at("site_end")},
-                      {g_labels.at("site_end"), add_one}};
+                      {g_labels.at("site_end"), add_one, 0, kText}, {g_labels.at("site_off"), add_one, 0, kList + 0x1000}};
 }
 
 uint32_t read32(uint32_t at) {
