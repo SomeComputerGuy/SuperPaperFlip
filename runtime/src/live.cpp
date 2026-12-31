@@ -88,6 +88,7 @@ PlayedWith g_played_with;
 std::atomic<uint64_t> g_game_us{0};  // that the game's thread has worked
 std::atomic<uint32_t> g_place{0};    // another number for each room that was entered; 0: none is open
 std::atomic<bool> g_stood{false};    // since the last picture
+std::atomic<bool> g_pausing{false};  // from the wish on: stopping the game slows the last pictures
 
 gx::Memory memory() { return {ppc_ptr(guestmap::kTextBase), guestmap::kTextSize, ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size}; }
 
@@ -148,7 +149,7 @@ void note_played() {
     const double game = (double)(us - std::exchange(worked, us)) / 1000;
     const uint32_t shaders = g_renderer->pipelines().counts().waits, place = g_place;
     const bool waited = std::exchange(waits, shaders) != shaders;  // happens once, says nothing about the settings
-    const bool fast = scenes::fast(), stood = g_stood.exchange(false) || fast, moved = std::exchange(before, place) != place;
+    const bool fast = scenes::fast(), stood = g_stood.exchange(false) || g_pausing || fast, moved = std::exchange(before, place) != place;
     g_slow = slow_play::on_picture(place && !stood && !(scenes::state() & scenes::kHint), frame_rate());
     const PlayedWith with = played_with();
     const std::lock_guard<std::mutex> lock(g_play_mutex);
@@ -401,7 +402,7 @@ uint64_t drawn() { return g_drawn ? g_graphics->drawn() : 0; }
 
 void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);
-    g_paused = on;
+    g_paused = g_pausing = on;
     g_changed.notify_all();
 }
 
