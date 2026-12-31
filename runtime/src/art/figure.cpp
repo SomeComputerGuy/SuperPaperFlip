@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 
@@ -278,10 +279,11 @@ bool Figure::apply(const Key& key, float part, float length) {
     for (const NodeStep& s : key.nodes) {
         if ((at += s.skip) >= now_.nodes.size()) return false;
         const float by = (float)s.by * kStep;
-        if (part >= 1 || s.out == 90) {  // 90: at once
+        if (part >= 1) {
             now_.nodes[at] += by;
             continue;
         }
+        if (std::abs(s.out) >= 89) continue;  // it stays as it is until the key
         const float t = part, t2 = t * t, t3 = t2 * t;
         now_.nodes[at] += (t3 - t2) * length * std::tan((float)s.out * kDegrees) + (3 * t2 - 2 * t3) * by + (t3 - 2 * t2 + t) * length * std::tan((float)s.in * kDegrees);
     }
