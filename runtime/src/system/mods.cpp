@@ -20,6 +20,7 @@
 #include "clock.h"
 #include "health_bars.h"
 #include "item_names.h"
+#include "rate.h"
 #include "scenes.h"
 
 namespace mods {
@@ -514,6 +515,7 @@ bool give_item(uint32_t number) {
 }
 
 bool set_option(const std::string& name, int value) {
+    if (name == "frame_rate") return rate::want(value), true;
     if (name == "talk_on") return scenes::set_talk_on(value != 0), true;
     if (name == "hold_again") return scenes::set_hold(value != 0), true;
     for (const auto& o : kOptions)

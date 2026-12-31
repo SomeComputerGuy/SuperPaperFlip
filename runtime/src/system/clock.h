@@ -31,6 +31,7 @@ void clock_start(Cpu* c);
 void set_handler(Event event, void (*handler)(Cpu* c, uint64_t at));
 
 uint64_t now(const Cpu* c);
+uint64_t work_done(const Cpu* c);  // the same in units of work, kWorkPerTick in a tick
 void look(Cpu* c, uint32_t ticks);  // the clock moves on while the game looks at something
 void schedule(Cpu* c, Event event, uint64_t at);  // kNever: not at all
 uint64_t due(Event event);

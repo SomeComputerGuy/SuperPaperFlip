@@ -14,7 +14,7 @@
 namespace live {
 
 struct Options {
-    double fields = 60 * 1000 / 1001.0;  // a second, as in console::Start::pictures; 0: as fast as it goes
+    bool paced = true;                // no faster than the console
     std::function<void()> loaded;     // on the game's thread, when a state takes the place of what was played
     // for tests
     double width = 0, height = 0;                                     // of the pictures, without a window

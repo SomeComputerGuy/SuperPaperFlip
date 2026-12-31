@@ -1589,10 +1589,11 @@ static int g_between = 0;  // between::times() for this frame; not with Lossless
 static bool gen_on() { return g_between || fg::loaded(); }
 static int gen_multiplier() { return g_between ? g_between : fg::config().multiplier; }
 static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_window::kAsksTimes || native_window::mailbox_never_tears() || g_present_wait || g_display_timing); }
+static std::atomic<int64_t> g_game_step{16'683'333};  // from one of the pictures of the game to the next
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
-    const int shown = 60;
+    const int shown = (int)((1'000'000'000 / 60 + g_game_step / 2) / g_game_step) * 60;
     float rate;
     int8_t compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     if (gen_on()) {
@@ -2205,7 +2206,6 @@ struct Composite {
 Composite g_comp;
 
 using Clock = std::chrono::steady_clock;
-int64_t g_game_step = 16'683'333;
 constexpr int64_t kFgBlit = 1'000'000;
 struct FgJob {
     std::vector<Shot> images;
@@ -2633,7 +2633,7 @@ void fg_present_thread() {
         if (job.submission) job.arrival = wait_record_submitted(job.submission);
         if (last != Clock::time_point{}) {
             double d = std::chrono::duration<double>(job.arrival - last).count();
-            if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
+            if (d > 0.24e-9 * g_game_step && d < 0.2) interval += (d - interval) * 0.1;
         }
         last = job.arrival;
         if (job.planned) {
@@ -2831,7 +2831,7 @@ bool present_frame_fg() {
     Clock::time_point now = Clock::now();
     if (last != Clock::time_point{}) {
         double d = std::chrono::duration<double>(now - last).count();
-        if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
+        if (d > 0.24e-9 * g_game_step && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
     bool generate = !g_showing_again && gen_multiplier() / interval <= native_window::display_rate() * 1.1;
@@ -2935,7 +2935,7 @@ bool present_frame_between() {
     const Clock::time_point now = Clock::now();
     if (last != Clock::time_point{}) {
         const double d = std::chrono::duration<double>(now - last).count();
-        if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
+        if (d > 0.24e-9 * g_game_step && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
     const int slots = gen_multiplier();
