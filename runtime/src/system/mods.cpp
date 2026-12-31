@@ -119,6 +119,7 @@ bool fights_on(uint32_t tribe) {
            || (tribe >= 270 && tribe <= 337)   // from O'Chunks to the shadow heroes, with their blocks, hands, missiles and shots
            || tribe == 437                     // King Sammer
            || (tribe >= 453 && tribe <= 461)   // the figures of the arcade's games
+           || (tribe >= 499 && tribe <= 501)   // the heads of the Underchomp
            || (tribe >= 511 && tribe <= 514);  // Brobot L-type's hands and feet
 }
 void enemy_hp(Cpu* c) {  // r23 is the damage, r24 the enemy, r0 what it has left
