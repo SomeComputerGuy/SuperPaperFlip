@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// 120, 180 or 240 steps a second in place of the game's 60. The game follows elapsed time in most of what it does; what counts steps
-// is changed at single places (rate_places.inc), and what isn't changed yet runs whole, in the first step of each sixtieth (rate.cpp).
-// At 60 none of these places does anything.
+// 120, 180 or 240 pictures a second in place of the game's 60. The game's own step stays as it is, 60 times a second and at the
+// same times, so that it plays exactly as before. In between, what it asked to be drawn is drawn again, a part of the way further
+// (rate.cpp; the places in the program are in rate_places.inc). At 60 none of them does anything.
 #pragma once
 #include <cmath>
 #include <string>
@@ -12,8 +12,8 @@
 
 namespace rate {
 
-void want(int steps);  // 60, 120, 180 or 240 a second, from any thread; the running game changes within a sixtieth
-int parts();           // steps in a sixtieth, on the game's thread
+void want(int pictures);  // 60, 120, 180 or 240 a second, from any thread; the running game changes within a sixtieth
+int parts();              // pictures in a sixtieth, on the game's thread
 
 // Whether each picture stands equally long
 inline bool even(int fps, float hz) {
