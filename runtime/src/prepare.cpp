@@ -20,7 +20,6 @@ std::atomic<bool> g_draws = false, g_wanted = true;
 
 std::string make_code(const game::Game& game) {
     const std::string key = recomp::code_cache_key(game.source(), config::code_dir);
-    recomp::begin_code_cache(config::code_dir);
     std::vector<std::string> objects;
     std::string error = recomp::compile_code(game.source(), config::code_dir, objects);
     if (error.empty()) recomp::finish_code_cache(config::code_dir, key, objects, error);
@@ -31,7 +30,11 @@ bool pictures_missing(const game::Game& game) { return g_wanted && !redraw::done
 
 }  // namespace
 
-bool ready(const game::Game& game) { return recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(game.source(), config::code_dir)); }
+bool ready(const game::Game& game) {
+    if (recomp::code_cache_ready(config::code_dir, recomp::code_cache_key(game.source(), config::code_dir))) return true;
+    recomp::begin_code_cache(config::code_dir);  // what an older version left is of no use: its room is free before anyone asks how much there is
+    return false;
+}
 bool complete(const game::Game& game) { return ready(game) && (!pictures_missing(game) || !redraw::room(config::pictures_file())); }
 void want_pictures(bool on) { g_wanted = on; }
 void try_pictures_again() { redraw::try_again(config::pictures_file()); }
