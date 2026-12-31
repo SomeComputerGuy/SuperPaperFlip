@@ -242,7 +242,7 @@ std::vector<Row> saves() {
 
 std::vector<Row> advanced() {
     std::vector<Row> rows = {title("opt_page_advanced")};
-    if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", "opt_vsync_hint", "vsync", false));
+    if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()));
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));

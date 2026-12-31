@@ -48,4 +48,5 @@
     <string name="portable_read_only">SuperPaperFlip kan niet naar zijn draagbare map schrijven:\n%1$s\n\nMaak de map beschrijfbaar, of hernoem hem om de standaardmappen te gebruiken.</string>
     <string name="pc_backup_there">Er is al een bestand met deze naam:\n%1$s\n\nVervangen?</string>
     <string name="pc_backup_replace">Vervangen</string>
+    <string name="pc_vsync_off_hint">Uit: minder input-lag, maar het beeld kan scheuren.</string>
 </resources>

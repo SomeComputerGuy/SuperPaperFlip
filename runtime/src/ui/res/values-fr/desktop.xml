@@ -48,4 +48,5 @@
     <string name="portable_read_only">SuperPaperFlip ne peut pas écrire dans son dossier portable :\n%1$s\n\nAutorisez l\'écriture dans ce dossier ou renommez-le pour utiliser les dossiers standard.</string>
     <string name="pc_backup_there">Il y a déjà un fichier de ce nom :\n%1$s\n\nLe remplacer ?</string>
     <string name="pc_backup_replace">Remplacer</string>
+    <string name="pc_vsync_off_hint">Non : moins de retard des commandes, mais l\'image peut se déchirer.</string>
 </resources>
