@@ -108,9 +108,23 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Tasti del controller</string>
     <string name="opt_buttons_hint">Che cosa fa ogni tasto del controller nel gioco</string>
-    <string name="opt_buttons_note">Scegli un\'azione, poi premi il tasto del controller per essa. Se quel tasto del controller è già in uso, i due si scambiano, così ogni azione mantiene un tasto. Home / Guide apre sempre il menu.</string>
+    <string name="opt_buttons_note">Scegli un\'azione, poi premi il tasto del controller per essa. Se quel tasto del controller è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Anche Home / Guide apre il menu, a meno che il dispositivo non riservi quel tasto per sé.</string>
     <string name="opt_buttons_press">Premi il tasto del controller per %1$s (ora: %2$s).\n\nHome / Guide o Annulla lo lascia com\'è.</string>
     <string name="opt_buttons_reset">Ripristina predefiniti</string>
+    <string name="opt_buttons_default">Predefiniti</string>
+    <string name="opt_buttons_custom">Personalizzati</string>
+    <string name="btn_bottom">Tasto in basso (%1$s)</string>
+    <string name="btn_right">Tasto a destra (%1$s)</string>
+    <string name="btn_left">Tasto a sinistra (%1$s)</string>
+    <string name="btn_top">Tasto in alto (%1$s)</string>
+    <string name="btn_cross">Croce</string>
+    <string name="btn_circle">Cerchio</string>
+    <string name="btn_square">Quadrato</string>
+    <string name="btn_triangle">Triangolo</string>
+    <string name="button_taken">%1$s ora è «%2$s». Se lo usi per «%3$s», «%2$s» lo perde.</string>
+    <string name="button_back">«%1$s» riavrà %2$s quando lo togli a «%3$s».</string>
+    <string name="button_take">Usa</string>
+    <string name="button_settings_stay">%1$s apre le impostazioni. Scegli prima un altro tasto per «%2$s», poi questo è libero.</string>
     <string name="cs_buttons_for">Per: %1$s</string>
     <string-array name="pad_functions">
         <item>Salta / Conferma</item>
@@ -131,6 +145,74 @@
     </string-array>
     <string name="pad_right_stick">Levetta destra</string>
     <string name="pad_second">%1$s, secondo tasto</string>
+    <string-array name="pad_point_ways">
+        <item>Punta in alto</item>
+        <item>Punta in basso</item>
+        <item>Punta a sinistra</item>
+        <item>Punta a destra</item>
+    </string-array>
+    <string name="opt_page_controller">Configura tasti</string>
+    <string name="opt_page_controller_hint">Vedi e prova cosa fa ogni tasto, o cambialo</string>
+    <string name="opt_rumble">Vibrazione</string>
+    <string name="opt_rumble_hint">Sul controller, o su questo dispositivo quando giochi con il touch o il controller non può vibrare</string>
+    <string name="opt_rumble_strength">Intensità della vibrazione</string>
+    <string name="rumble_weak">Debole</string>
+    <string name="rumble_normal">Normale</string>
+    <string name="rumble_strong">Forte</string>
+    <string name="opt_rumble_test">Prova vibrazione</string>
+    <string name="opt_hold_again">Tieni premuto invece di premere in fretta</string>
+    <string name="opt_hold_again_hint">Finché tieni premuto il tasto per saltare o quello del Pixl, vale come premuto più volte. Così non risponde mai a una domanda.</string>
+    <string name="opt_sticks">Stick</string>
+    <string name="opt_sticks_hint">Zona morta e corsa, per stick consumati</string>
+    <string name="sticks_note">Muovi uno stick: l\'immagine mostra quanto è inclinato e che cosa riceve il gioco. In questa pagina gli stick non muovono il menu, lo fa la croce direzionale.</string>
+    <string name="stick_left">Stick sinistro</string>
+    <string name="stick_right">Stick destro</string>
+    <string name="stick_dead">Zona morta</string>
+    <string name="stick_dead_hint">Quanto va inclinato lo stick prima che il gioco se ne accorga. Aumentala se Mario cammina da solo.</string>
+    <string name="stick_full">Al massimo da</string>
+    <string name="stick_full_hint">Da qui in poi per il gioco lo stick è inclinato del tutto. Riducilo se Mario non raggiunge la velocità massima.</string>
+    <string name="stick_shows">Inclinato %1$s · nel gioco %2$s</string>
+    <string name="opt_group_shortcuts">Scorciatoie</string>
+    <string name="shortcuts_note">Qui non è assegnato nulla finché non scegli. Se scegli di nuovo lo stesso tasto, torna a fare quello che faceva prima. Lo stato salvato da qui ha un posto tutto suo; il successivo lo sostituisce senza chiedere. Prima di caricare quello stato viene salvato anche il momento in cui sei: «Prima dell\'ultimo caricamento» nella lista degli stati.</string>
+    <string name="act_save_state">Salva uno stato</string>
+    <string name="act_load_state">Carica quello stato</string>
+    <string name="act_mute">Audio spento e acceso</string>
+    <string name="act_fast">Avanti veloce (tieni premuto)</string>
+    <string name="sound_off">Audio spento</string>
+    <string name="sound_on">Audio acceso</string>
+    <string name="fast_scene_hint">Tieni premuto %1$s per l\'avanti veloce</string>
+    <string name="fast_scene_on">Avanti veloce</string>
+    <string name="options_hint">Premi %1$s per aprire le impostazioni.</string>
+    <string name="opt_group_keys">Tastiera e mouse</string>
+    <string name="opt_keys">Tasti e pulsanti del mouse</string>
+    <string name="opt_keys_hint">Che cosa fa ogni tasto o pulsante del mouse nel gioco</string>
+    <string name="opt_keys_press">Premi il tasto o il pulsante del mouse per %1$s, oppure gira la rotellina (ora: %2$s).\n\nEsc o Annulla lo lascia com\'è.</string>
+    <string name="keys_note">Scegli un\'azione, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Esc apre sempre le impostazioni.</string>
+    <string name="mouse_note">Va bene anche il mouse: i pulsanti destro, centrale e laterali e la rotellina. Il pulsante sinistro punta sempre sull\'immagine.</string>
+    <string name="mouse_right">Pulsante destro del mouse</string>
+    <string name="mouse_middle">Pulsante centrale del mouse</string>
+    <string name="mouse_other">Pulsante %1$s del mouse</string>
+    <string name="wheel_up">Rotellina in su</string>
+    <string name="wheel_down">Rotellina in giù</string>
+    <string name="cs_title">Configura controller</string>
+    <string name="cs_menu_hint">Vedi cosa fa ogni tasto nel gioco e provali</string>
+    <string name="cs_no_controller">Nessun controller collegato. Collegane uno (o premi uno dei suoi tasti) e riprova.</string>
+    <string name="cs_offer_title">Nuovo controller</string>
+    <string name="cs_offer_text">%1$s è collegato.\n\nConfigurarlo? Vedrai cosa fanno i suoi tasti nel gioco e potrai provarli. Puoi cambiarli dopo in Comandi › Configura tasti › Configura controller.</string>
+    <string name="cs_offer_never">Non chiedere</string>
+    <string name="cs_offer_later">Più tardi</string>
+    <string name="cs_offer_yes">Configura</string>
+    <string name="pad_lost_title">Controller scollegato</string>
+    <string name="pad_lost_text">Riaccendilo per continuare a giocare.</string>
+    <string name="cs_face_text">Come devono funzionare i quattro tasti a destra?\n\nPer posizione: quello a destra salta e conferma, quello in basso usa il Pixl e annulla. Quello a sinistra apre il menu veloce, quello in alto è la svolta.\n\nPer lettere: A salta e conferma, B usa il Pixl e annulla, X è la svolta e Y apre il menu veloce.</string>
+    <string name="cs_face_letters">Per lettere</string>
+    <string name="cs_face_position">Per posizione</string>
+    <string name="cs_try_title">Prova</string>
+    <string name="cs_try_text">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito, o %2$s per cambiare i tasti.</string>
+    <string name="cs_try_only">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito.</string>
+    <string name="cs_change">Cambia</string>
+    <string name="cs_done">Fatto</string>
+    <string name="cs_nothing">niente</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro.</string>
@@ -139,8 +221,41 @@
         <item>Fino al tocco</item>
         <item>Mai</item>
     </string-array>
+    <string name="controls_classic">Classico</string>
+    <string name="controls_flexible">Flessibile</string>
+    <string name="opt_controls_style">Stile dei comandi su schermo</string>
+    <string name="opt_controls_style_hint">Flessibile: uno stick compare dove appoggi il pollice nella metà sinistra. Nella destra il dito indica un punto dell\'immagine.</string>
+    <string name="opt_controls_edit">Modifica la disposizione su schermo</string>
+    <string name="opt_controls_edit_hint">Sposta, ridimensiona e nascondi i tasti; regola l\'opacità</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
+    <string name="opt_touch_buzz">Vibra al tocco</string>
+    <string name="opt_touch_buzz_hint">Questo dispositivo vibra per un attimo quando premi un pulsante sullo schermo</string>
+    <string name="opt_stick_follows">La croce segue il pollice</string>
+    <string name="opt_stick_follows_hint">La croce o lo stick si sposta quando il pollice scivola oltre il bordo. No: resta al suo posto.</string>
+    <string name="opt_menu_place">Tasto menu</string>
+    <string name="opt_menu_place_hint">Posizione del tasto sullo schermo che apre queste impostazioni. Si sposta se c’è un altro tasto.</string>
+    <string-array name="menu_places">
+        <item>Automatico</item>
+        <item>In alto a sinistra</item>
+        <item>In alto al centro</item>
+        <item>In alto a destra</item>
+        <item>In basso a sinistra</item>
+        <item>In basso al centro</item>
+        <item>In basso a destra</item>
+    </string-array>
+    <string name="edit_size_minus">Dimensione −</string>
+    <string name="edit_size_plus">Dimensione +</string>
+    <string name="edit_hide">Nascondi</string>
+    <string name="edit_show">Mostra</string>
+    <string name="edit_opacity">Opacità %1$d%%</string>
+    <string name="edit_reset">Ripristina</string>
+    <string name="edit_done">Fine</string>
+    <string name="edit_help">Trascina per spostare, pizzica o usa Dimensione per ridimensionare, tocca per selezionare.</string>
+    <string name="edit_opacity_one">Opacità: solo il comando selezionato (tocca uno spazio vuoto per tutti)</string>
+    <string name="edit_opacity_all">Opacità: tutti i comandi (tocca un comando per solo quello)</string>
+    <string name="edit_layout_classic">Layout classico</string>
+    <string name="edit_layout_flexible">Layout flessibile: lo stick compare dove appoggi il pollice</string>
     <string name="menu_button_settings">Impostazioni</string>
     <string name="opt_group_sound">Audio</string>
     <string name="opt_volume">Volume</string>
@@ -209,6 +324,8 @@
     <string name="opt_hud_away_hint">La barra con PV, punti e monete scompare dopo 4 secondi senza cambiamenti. Torna a ogni cambiamento e resta quando i PV sono pochi.</string>
     <string name="opt_health_bars">Barre PV dei nemici</string>
     <string name="opt_health_bars_hint">Una barra sotto ogni nemico mostra i PV rimasti. Nessuna per i nemici che cadono con un solo colpo.</string>
+    <string name="opt_sound_texts">Suoni come testo</string>
+    <string name="opt_sound_texts_hint">I suoni che ti dicono qualcosa appaiono in basso come testo: porte, nemici, esplosioni, avvisi. « e » mostrano da che lato arrivano.</string>
     <string name="opt_cheat_light">Niente buio in 7-2</string>
     <string name="opt_cheat_light_hint">Le stanze buie del capitolo 7-2 sono illuminate. Così perdono il loro enigma.</string>
     <string name="opt_cheat_stylish">Sempre con stile</string>
@@ -242,11 +359,17 @@
     <string name="res_restart_now">Riavvia ora</string>
     <string name="opt_text_size">Dimensione del testo</string>
     <string name="opt_text_size_hint">Dimensione dei testi dell\'app, non di quelli del gioco. Il menu cambia subito, le altre pagine al prossimo avvio.</string>
+    <string name="opt_group_playing">Durante il gioco</string>
+    <string name="opt_face_down">A faccia in giù = pausa</string>
+    <string name="opt_face_down_hint">Se appoggi il dispositivo con lo schermo verso il basso, il gioco va in pausa e lo schermo si spegne. Sollevalo per continuare. Non fa nulla finché è collegata una TV o un altro schermo.</string>
     <string name="opt_group_files">File del gioco</string>
     <string name="opt_other_game">Scegli un\'altra immagine del disco</string>
     <string name="opt_other_game_hint">Per un\'altra versione del gioco o se il file è stato spostato. Riavvia l\'app.</string>
     <string name="other_game_text">L\'app si riavvia e chiede l\'immagine del disco del tuo gioco. Salvataggi e impostazioni restano. I progressi non salvati vanno persi.</string>
     <string name="opt_group_trouble">In caso di problemi</string>
+    <string name="opt_title">Torna alla schermata del titolo</string>
+    <string name="opt_title_hint">Lascia la partita in corso, per esempio per sceglierne un’altra.</string>
+    <string name="opt_title_go">Al titolo</string>
     <string name="opt_restart">Riavvia</string>
     <string name="opt_restart_hint">Chiude il gioco e lo avvia subito di nuovo.</string>
     <string name="restart_text">I progressi non salvati vanno persi.</string>
@@ -271,6 +394,8 @@
     <string name="opt_slot">Stato %1$d</string>
     <string name="opt_auto_slot">Salvataggio auto %1$d</string>
     <string name="opt_last_slot">Ultima sessione</string>
+    <string name="opt_quick_slot">Scorciatoia</string>
+    <string name="opt_before_slot">Prima dell\'ultimo caricamento</string>
     <string name="opt_slot_incompatible">%1$s · da un\'altra versione dell\'app, non si può caricare</string>
     <string name="opt_slot_save">Salva</string>
     <string name="opt_slot_load">Carica</string>
@@ -380,4 +505,74 @@
     <string name="update_refused">L\'aggiornamento non è stato installato. Puoi riprovare ora o aggiornare più tardi.</string>
     <string name="update_blocked">Android ha bloccato questo aggiornamento su questo dispositivo. Puoi scaricare la nuova versione da GitHub:\n%1$s</string>
     <string name="update_failed">Non è stato possibile installare l\'aggiornamento. Hai ancora la versione %1$s.</string>
+    <string name="sound_alarm">Allarme</string>
+    <string name="sound_appears">Appare qualcosa</string>
+    <string name="sound_applause">Applausi</string>
+    <string name="sound_attack">Attacco nemico</string>
+    <string name="sound_barking">Latrati</string>
+    <string name="sound_barrier">Si chiude una barriera</string>
+    <string name="sound_bell">Campana</string>
+    <string name="sound_bones_fall">Ossa che crollano</string>
+    <string name="sound_bones_rise">Le ossa si rialzano</string>
+    <string name="sound_breaking">Qualcosa si rompe</string>
+    <string name="sound_breath">Soffio nemico</string>
+    <string name="sound_camera">Scatto di fotocamera</string>
+    <string name="sound_cheering">Acclamazioni</string>
+    <string name="sound_coins">Tintinnio di monete</string>
+    <string name="sound_correct">Risposta giusta</string>
+    <string name="sound_countdown">Conto alla rovescia</string>
+    <string name="sound_crowd">Mormorio di folla</string>
+    <string name="sound_crying">Pianto</string>
+    <string name="sound_door_appears">Appare una porta</string>
+    <string name="sound_door_closes">Si chiude una porta</string>
+    <string name="sound_door_opens">Si apre una porta</string>
+    <string name="sound_drums">Rullo di tamburi</string>
+    <string name="sound_eating">Qualcosa viene mangiato</string>
+    <string name="sound_electricity">Crepitio elettrico</string>
+    <string name="sound_elevator">L\'ascensore si muove</string>
+    <string name="sound_enemy_appears">Appare un nemico</string>
+    <string name="sound_enemy_beaten">Nemico sconfitto</string>
+    <string name="sound_enemy_dash">Il nemico carica</string>
+    <string name="sound_enemy_ready">Il nemico si prepara</string>
+    <string name="sound_explosion">Esplosione</string>
+    <string name="sound_fart">Una scoreggia</string>
+    <string name="sound_fight">Zuffa</string>
+    <string name="sound_fire">Fuoco</string>
+    <string name="sound_flies">Ronzio di mosche</string>
+    <string name="sound_flush">Sciacquone</string>
+    <string name="sound_fuse">Una miccia brucia</string>
+    <string name="sound_gauge">Il tempo in 3D sta finendo</string>
+    <string name="sound_gong">Gong</string>
+    <string name="sound_grows">Qualcosa cresce</string>
+    <string name="sound_item_out">Esce uno strumento</string>
+    <string name="sound_key">Una chiave</string>
+    <string name="sound_knocking">Bussano</string>
+    <string name="sound_laser">Raggio laser</string>
+    <string name="sound_laughing">Risate</string>
+    <string name="sound_locked">Chiuso a chiave</string>
+    <string name="sound_low_hp">Pochi PV</string>
+    <string name="sound_magic">Magia</string>
+    <string name="sound_noise">Rumore stridente</string>
+    <string name="sound_phone">Squilla un telefono</string>
+    <string name="sound_rattling">Sferragliare</string>
+    <string name="sound_roar">Ruggito</string>
+    <string name="sound_rolling">Qualcosa rotola</string>
+    <string name="sound_rumbling">Boato</string>
+    <string name="sound_rustling">Fruscio</string>
+    <string name="sound_scream">Urlo</string>
+    <string name="sound_shot">Uno sparo</string>
+    <string name="sound_singing">Canto</string>
+    <string name="sound_snap">Schiocco di dita</string>
+    <string name="sound_stomach">Brontolio di stomaco</string>
+    <string name="sound_stone">Una pietra scorre</string>
+    <string name="sound_suction">Qualcosa aspira</string>
+    <string name="sound_switch">Un interruttore</string>
+    <string name="sound_target">Sei nel mirino</string>
+    <string name="sound_thud">Un tonfo</string>
+    <string name="sound_thunder">Tuono</string>
+    <string name="sound_trap">Una trappola</string>
+    <string name="sound_unlock">Si apre una serratura</string>
+    <string name="sound_whirlpool">Vortice</string>
+    <string name="sound_whistling">Fischi</string>
+    <string name="sound_wrong">Risposta sbagliata</string>
 </resources>

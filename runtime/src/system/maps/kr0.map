@@ -2,6 +2,10 @@ program 5989832e69984bd1ddd193985a5e713b3ce1669a564d104d9c89e1f53bfdbee4
 pouch data 80549310
 mapName data 8055CEF4
 story data 8055CFF0
+player data 80547D40
+nowSeq data 805D78B8
+nextMap data 805D80B8
+titleName data 80358F16
 RunQueue data 80570DF0
 IdleContext data 80570EF0
 mapWork data 805D77F0
@@ -52,6 +56,10 @@ msgReadTags func 8025300C
 strcmp func 80260804
 evt_choco_machine_get_bar func 818167EC
 msgMain func 80251ABC
+msgWindow_Main func 80255BF4
+msgWindow_Clear_Main func 80256400
+wpadGetButtonsPressed func 8022FF20
+wpadGetButtonsHeldRepeat func 8022FF34
 DecrementerExceptionCallback func 80271980
 DCInvalidateRange func 80272410
 DCFlushRange func 8027243C
@@ -106,7 +114,6 @@ marioStylish func 80129700
 npcDropItem func 801DC28C
 npcs data 805D7988
 charPixlItemWinOpen func 801911D8
-player data 80547D40
 itemNoEffect func 80026C10
 marioUpdateKeyData func 8014C7A8
 cameras data 80542368
@@ -114,3 +121,4 @@ npcEntryFromSetupEnemy func 801B81FC
 dispDraw func 800555D4
 itemDataTable data 80426AB8
 msgSearch func 80254FF0
+__spsndSFXOn func 80232FAC

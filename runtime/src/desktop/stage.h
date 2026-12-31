@@ -15,7 +15,7 @@ namespace desktop {
 
 class Stage {
 public:
-    static constexpr int kNothing = -1, kClosed = -2, kBack = -3;
+    static constexpr int kNothing = -1, kClosed = -2, kBack = -3, kDropped = -4;
 
     explicit Stage(bool windowless) : windowless_(windowless) {}  // then it says everything on stdout, and each question is answered with kClosed
     ~Stage() { close(); }
@@ -23,7 +23,8 @@ public:
     bool windowless() const { return windowless_; }
     bool is_open() const { return window_ != nullptr; }
     void close();
-    int ask(const ui::SetupPage& page);
+    int ask(const ui::SetupPage& page, bool takes_file = false);  // then kDropped, too: a file was dropped on the window
+    const std::string& dropped() const { return dropped_; }
     int ask(ui::Dialog dialog);
 
     enum class Work { Done, Cancelled, Closed };
@@ -66,7 +67,7 @@ private:
     ui::DialogView over_;
     ui::SetupPage page_;
     std::optional<ui::Dialog> dialog_;
-    std::string shown_;
+    std::string shown_, dropped_;
     std::shared_ptr<disc::Partition> disc_;
     std::unique_ptr<art::Scene> coming_;  // until it is ready
     Uint64 fades_ = 0;  // since when the page before does

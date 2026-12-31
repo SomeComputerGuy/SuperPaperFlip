@@ -16,7 +16,8 @@ enum PadButton : uint32_t {
     kPadUp = 1 << 4, kPadDown = 1 << 5, kPadLeft = 1 << 6, kPadRight = 1 << 7,
     kShoulderLeft = 1 << 8, kShoulderRight = 1 << 9, kTriggerLeft = 1 << 10, kTriggerRight = 1 << 11,
     kStart = 1 << 12, kSelect = 1 << 13,
-    kPadButtons = 14
+    kFastForward = 1 << 14,  // no button of its own: what the player has chosen for it
+    kPadButtons = 15
 };
 
 // What each button does.
@@ -24,6 +25,7 @@ struct Action {
     uint32_t buttons = 0;    // of the Remote
     bool shake = false;
     bool point = false;      // turns the pointer on and off
+    bool fast = false;       // Remote::fast
 };
 struct Mapping {
     Action of[kPadButtons];
@@ -32,8 +34,9 @@ struct Mapping {
 
 struct Pad {
     uint32_t buttons = 0;           // PadButton
-    float lx = 0, ly = 0, rx = 0, ry = 0;  // sticks, -1 to 1, to the right and down
+    float lx = 0, ly = 0, rx = 0, ry = 0;  // sticks, -1 to 1, to the right and down, without their dead zones
     bool one_stick = false;                // the one whose button turns the pointer on has no right stick
+    bool keys = false;                     // a key does it
 };
 
 class Controls {
@@ -43,7 +46,7 @@ public:
     void set_mapping(const Mapping& mapping);
 
     void pad(const Pad& state);                   // when something changes
-    void keys(uint32_t buttons, bool shake, bool point = false);  // the Remote's buttons that keys or buttons on the screen hold down
+    void keys(uint32_t buttons, bool shake, bool point = false);  // the Remote's buttons that buttons on the screen hold down
     void touch(bool down, float x, float y);      // finger or mouse, as Remote::x and y
     // The controller's sensors: turning in degrees a second and acceleration in g, to the right, up and towards the
     // player; lying flat it feels 0, 1, 0. `seconds` since the report before.

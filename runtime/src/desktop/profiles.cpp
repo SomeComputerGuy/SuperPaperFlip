@@ -43,6 +43,12 @@ void first_start() {
     options::set("profile", device);
 }
 
+void reset_picture() {
+    options::set("res_lines", usual("res_lines", 0));
+    options::set("vsync", 0);
+    options::set("tv_aspect", 0);
+}
+
 int usual(const char* option, int otherwise) {
     const int profile = options::number("profile", kCustom);
     if (profile > kCustom && profile < (int)std::size(kProfiles))

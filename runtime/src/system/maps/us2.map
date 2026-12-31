@@ -2,6 +2,10 @@ program b8d8bc3eda9af94378d5e89f60946c4e935a21fec44e53a670663563c6ba2cb8
 pouch data 804D0428
 mapName data 804E3F94
 story data 804E4090
+player data 804CEE58
+nowSeq data 8056CAB8
+nextMap data 8056D318
+titleName data 80333FAA
 RunQueue data 80507A30
 IdleContext data 80507B30
 mapWork data 8056C9F0
@@ -12,6 +16,10 @@ RunQueueHint data 8056D58C
 RunQueueBits data 8056D590
 memcpy func 80004000
 msgMain func 8002F3A0
+msgWindow_Main func 800330B8
+msgWindow_Clear_Main func 800338C4
+wpadGetButtonsPressed func 80235AB8
+wpadGetButtonsHeldRepeat func 80235ACC
 msgReadTags func 80030AB8
 select_disp func 8003D134
 hitNameToPtr func 8006F7A8
@@ -101,7 +109,6 @@ marioStylish func 8012D528
 npcDropItem func 801E2B10
 npcs data 8056CB88
 charPixlItemWinOpen func 80194760
-player data 804CEE58
 itemNoEffect func 80026920
 marioUpdateKeyData func 80150580
 cameras data 804C9F80
@@ -109,3 +116,4 @@ npcEntryFromSetupEnemy func 801BEA94
 dispDraw func 8005B028
 itemDataTable data 803B7E78
 msgSearch func 80032590
+__spsndSFXOn func 80238C34

@@ -65,9 +65,15 @@
 | Motion sensors | Now, not tried yet |
 | Button pictures that match your controller | Now, in texts and on the title screen |
 | Change any button | Now |
-| Layout editor for the touch controls | Planned |
-| Rumble | Planned |
-| Fast-forward cutscenes | Planned |
+| Keys and mouse buttons to choose, also on Android | Now, not tried yet |
+| Dead zones of the sticks | Now, not tried yet |
+| Shortcuts for save states, sound and more | Now, not tried yet |
+| Guide for a new controller, and a notice when it is gone | Now, not tried yet |
+| Layout editor and flexible style for the touch controls | Now, not tried yet |
+| Rumble | Now, not tried yet |
+| Scenes and text run faster while a button is held | Now, tried in tests |
+| Holding a button instead of tapping it | Now, not tried yet |
+| Pause when the device lies face down | Now, not tried yet |
 
 ## Mods and cheats
 
@@ -90,12 +96,14 @@
 | Continue where I left off | Now |
 | Delete one save state | Now |
 | A button that restarts the game | Now |
+| Back to the title screen | Now, tried in tests |
 | A dot on every changed option, and a button that resets the page | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
 | Backup and restore | Planned |
 | Saves from a Wii or Dolphin | Planned |
 | Your own folders | Planned |
-| Safe mode | Planned |
+| Opening the folder of your files | Now on computers, not tried yet |
+| Safe mode | After a crash on computers, not tried yet |
 
 ## Updates
 

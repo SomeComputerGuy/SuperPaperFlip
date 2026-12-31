@@ -108,9 +108,23 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controllerknoppen</string>
     <string name="opt_buttons_hint">Wat elke controllerknop in het spel doet</string>
-    <string name="opt_buttons_note">Kies een actie en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee, zodat elke actie een knop houdt. Home / Guide opent altijd het menu.</string>
+    <string name="opt_buttons_note">Kies een actie en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee; zou iets zonder knop blijven, dan wordt het je eerst gevraagd. Ook Home / Guide opent het menu, tenzij je apparaat die knop zelf gebruikt.</string>
     <string name="opt_buttons_press">Druk de controllerknop in voor %1$s (nu: %2$s).\n\nHome / Guide of Annuleren houdt het zoals het is.</string>
     <string name="opt_buttons_reset">Naar standaard terugzetten</string>
+    <string name="opt_buttons_default">Standaard</string>
+    <string name="opt_buttons_custom">Aangepast</string>
+    <string name="btn_bottom">Onderste knop (%1$s)</string>
+    <string name="btn_right">Rechterknop (%1$s)</string>
+    <string name="btn_left">Linkerknop (%1$s)</string>
+    <string name="btn_top">Bovenste knop (%1$s)</string>
+    <string name="btn_cross">Kruis</string>
+    <string name="btn_circle">Cirkel</string>
+    <string name="btn_square">Vierkant</string>
+    <string name="btn_triangle">Driehoek</string>
+    <string name="button_taken">%1$s is nu “%2$s”. Gebruik je die voor “%3$s”, dan raakt “%2$s” hem kwijt.</string>
+    <string name="button_back">“%1$s” krijgt %2$s terug als je die weghaalt bij “%3$s”.</string>
+    <string name="button_take">Gebruiken</string>
+    <string name="button_settings_stay">%1$s opent de instellingen. Kies eerst een andere knop voor “%2$s”, dan is deze vrij.</string>
     <string name="cs_buttons_for">Voor: %1$s</string>
     <string-array name="pad_functions">
         <item>Springen / Bevestigen</item>
@@ -131,6 +145,74 @@
     </string-array>
     <string name="pad_right_stick">Rechterstick</string>
     <string name="pad_second">%1$s, tweede knop</string>
+    <string-array name="pad_point_ways">
+        <item>Wijzen: omhoog</item>
+        <item>Wijzen: omlaag</item>
+        <item>Wijzen: links</item>
+        <item>Wijzen: rechts</item>
+    </string-array>
+    <string name="opt_page_controller">Knoppen instellen</string>
+    <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen</string>
+    <string name="opt_rumble">Trilfunctie</string>
+    <string name="opt_rumble_hint">Op de controller, of op dit apparaat als je met aanraking speelt of de controller niet kan trillen</string>
+    <string name="opt_rumble_strength">Sterkte van de trilling</string>
+    <string name="rumble_weak">Zwak</string>
+    <string name="rumble_normal">Normaal</string>
+    <string name="rumble_strong">Sterk</string>
+    <string name="opt_rumble_test">Trilfunctie testen</string>
+    <string name="opt_hold_again">Vasthouden in plaats van snel drukken</string>
+    <string name="opt_hold_again_hint">Zolang je de knop voor springen of die voor de Pixl vasthoudt, telt hij steeds opnieuw als ingedrukt. Een vraag beantwoordt hij zo nooit.</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Dode zone en bereik, voor versleten sticks</string>
+    <string name="sticks_note">Beweeg een stick: de afbeelding toont hoe ver hij is geduwd en wat het spel krijgt. Op deze pagina bewegen de sticks niet door het menu, dat doet de richtingsknop.</string>
+    <string name="stick_left">Linkerstick</string>
+    <string name="stick_right">Rechterstick</string>
+    <string name="stick_dead">Dode zone</string>
+    <string name="stick_dead_hint">Hoe ver je de stick duwt voordat het spel het merkt. Groter als Mario vanzelf loopt.</string>
+    <string name="stick_full">Volledig vanaf</string>
+    <string name="stick_full_hint">Vanaf hier ziet het spel de stick als helemaal ingeduwd. Kleiner als Mario niet op volle snelheid komt.</string>
+    <string name="stick_shows">Geduwd %1$s · in het spel %2$s</string>
+    <string name="opt_group_shortcuts">Snelkoppelingen</string>
+    <string name="shortcuts_note">Hier is niets ingesteld tot je iets kiest. Kies je hetzelfde nog een keer, dan gaat het weg en doet de knop weer wat hij eerst deed. De save state van hier heeft een eigen plek; de volgende vervangt hem zonder te vragen. Voordat die save state wordt geladen, wordt ook het moment van nu bewaard: “Voor het laatste laden” in de lijst met save states.</string>
+    <string name="act_save_state">Save state maken</string>
+    <string name="act_load_state">Die save state laden</string>
+    <string name="act_mute">Geluid uit en aan</string>
+    <string name="act_fast">Vooruitspoelen (vasthouden)</string>
+    <string name="sound_off">Geluid uit</string>
+    <string name="sound_on">Geluid aan</string>
+    <string name="fast_scene_hint">Houd %1$s ingedrukt om vooruit te spoelen</string>
+    <string name="fast_scene_on">Vooruitspoelen</string>
+    <string name="options_hint">Druk op %1$s voor de instellingen.</string>
+    <string name="opt_group_keys">Toetsenbord en muis</string>
+    <string name="opt_keys">Toetsen en muisknoppen</string>
+    <string name="opt_keys_hint">Wat elke toets of muisknop in het spel doet</string>
+    <string name="opt_keys_press">Druk op de toets of muisknop voor %1$s, of draai aan het muiswiel (nu: %2$s).\n\nMet Esc of Annuleren blijft het zoals het is.</string>
+    <string name="keys_note">Kies een actie en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee; zou iets zonder toets blijven, dan wordt het je eerst gevraagd. Esc opent altijd de instellingen.</string>
+    <string name="mouse_note">De muis kan ook: de rechter-, middelste en zijknoppen en het muiswiel. De linkerknop wijst altijd naar het beeld.</string>
+    <string name="mouse_right">Rechtermuisknop</string>
+    <string name="mouse_middle">Middelste muisknop</string>
+    <string name="mouse_other">Muisknop %1$s</string>
+    <string name="wheel_up">Muiswiel omhoog</string>
+    <string name="wheel_down">Muiswiel omlaag</string>
+    <string name="cs_title">Controller instellen</string>
+    <string name="cs_menu_hint">Zien wat elke knop in het spel doet en ze uitproberen</string>
+    <string name="cs_no_controller">Er is geen controller aangesloten. Sluit er een aan (of druk op een van zijn knoppen) en probeer het opnieuw.</string>
+    <string name="cs_offer_title">Nieuwe controller</string>
+    <string name="cs_offer_text">%1$s is aangesloten.\n\nInstellen? Je ziet wat zijn knoppen in het spel doen en kunt ze uitproberen. Je kunt ze later wijzigen bij Besturing › Knoppen instellen › Controller instellen.</string>
+    <string name="cs_offer_never">Niet vragen</string>
+    <string name="cs_offer_later">Later</string>
+    <string name="cs_offer_yes">Instellen</string>
+    <string name="pad_lost_title">Controller losgekoppeld</string>
+    <string name="pad_lost_text">Zet hem weer aan om verder te spelen.</string>
+    <string name="cs_face_text">Hoe moeten de vier knoppen rechts werken?\n\nOp positie: de rechter springt en bevestigt, de onderste gebruikt de Pixl en annuleert. De linker opent het snelmenu, de bovenste wisselt 2D/3D.\n\nOp letters: A springt en bevestigt, B gebruikt de Pixl en annuleert, X wisselt 2D/3D en Y opent het snelmenu.</string>
+    <string name="cs_face_letters">Op letters</string>
+    <string name="cs_face_position">Op positie</string>
+    <string name="cs_try_title">Probeer het</string>
+    <string name="cs_try_text">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent, of op %2$s om de knoppen te wijzigen.</string>
+    <string name="cs_try_only">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent.</string>
+    <string name="cs_change">Wijzigen</string>
+    <string name="cs_done">Klaar</string>
+    <string name="cs_nothing">niets</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar.</string>
@@ -139,8 +221,41 @@
         <item>Tot aanraken</item>
         <item>Nooit</item>
     </string-array>
+    <string name="controls_classic">Klassiek</string>
+    <string name="controls_flexible">Flexibel</string>
+    <string name="opt_controls_style">Stijl van besturing op scherm</string>
+    <string name="opt_controls_style_hint">Flexibel: er verschijnt een stick waar je duim op de linkerhelft neerkomt. Op de rechterhelft wijst een vinger het beeld aan.</string>
+    <string name="opt_controls_edit">Schermindeling bewerken</string>
+    <string name="opt_controls_edit_hint">Knoppen verplaatsen, vergroten en verbergen; dekking instellen</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
+    <string name="opt_touch_buzz">Trillen bij aanraken</string>
+    <string name="opt_touch_buzz_hint">Dit apparaat trilt kort als je op een knop op het scherm drukt</string>
+    <string name="opt_stick_follows">Het richtingkruis volgt de duim</string>
+    <string name="opt_stick_follows_hint">Het kruis of de stick schuift mee als je duim voorbij de rand glijdt. Uit: het blijft op zijn plek.</string>
+    <string name="opt_menu_place">Menuknop</string>
+    <string name="opt_menu_place_hint">Plaats van de knop op het scherm die deze instellingen opent. Voor een andere knop schuift hij opzij.</string>
+    <string-array name="menu_places">
+        <item>Automatisch</item>
+        <item>Linksboven</item>
+        <item>Midden boven</item>
+        <item>Rechtsboven</item>
+        <item>Linksonder</item>
+        <item>Midden onder</item>
+        <item>Rechtsonder</item>
+    </string-array>
+    <string name="edit_size_minus">Grootte −</string>
+    <string name="edit_size_plus">Grootte +</string>
+    <string name="edit_hide">Verbergen</string>
+    <string name="edit_show">Tonen</string>
+    <string name="edit_opacity">Dekking %1$d%%</string>
+    <string name="edit_reset">Terugzetten</string>
+    <string name="edit_done">Klaar</string>
+    <string name="edit_help">Sleep om te verplaatsen, knijp of gebruik Grootte om te vergroten, tik om te selecteren.</string>
+    <string name="edit_opacity_one">Dekking: alleen de geselecteerde besturing (tik op een lege plek voor alle)</string>
+    <string name="edit_opacity_all">Dekking: alle besturingen (tik op een besturing voor alleen die)</string>
+    <string name="edit_layout_classic">Klassieke indeling</string>
+    <string name="edit_layout_flexible">Flexibele indeling: de stick verschijnt waar je duim landt</string>
     <string name="menu_button_settings">Instellingen</string>
     <string name="opt_group_sound">Geluid</string>
     <string name="opt_volume">Volume</string>
@@ -209,6 +324,8 @@
     <string name="opt_hud_away_hint">De balk met HP, punten en munten schuift weg na 4 seconden zonder verandering. Bij elke verandering komt hij terug, en bij weinig HP blijft hij staan.</string>
     <string name="opt_health_bars">HP-balken van vijanden</string>
     <string name="opt_health_bars_hint">Een balk onder elke vijand toont hoeveel HP hij nog heeft. Niet bij vijanden die na één klap verslagen zijn.</string>
+    <string name="opt_sound_texts">Geluiden als tekst</string>
+    <string name="opt_sound_texts_hint">Geluiden die je iets vertellen staan onderaan als tekst: deuren, vijanden, explosies, een waarschuwing. « en » tonen van welke kant ze komen.</string>
     <string name="opt_cheat_light">Geen duisternis in 7-2</string>
     <string name="opt_cheat_light_hint">De donkere kamers van hoofdstuk 7-2 zijn verlicht. Daarmee verdwijnt hun puzzel.</string>
     <string name="opt_cheat_stylish">Altijd stijlvol</string>
@@ -242,11 +359,17 @@
     <string name="res_restart_now">Nu herstarten</string>
     <string name="opt_text_size">Tekstgrootte</string>
     <string name="opt_text_size_hint">Grootte van de teksten van de app, niet van het spel. Het menu verandert meteen, andere pagina\'s bij de volgende start.</string>
+    <string name="opt_group_playing">Tijdens het spelen</string>
+    <string name="opt_face_down">Ondersteboven = pauze</string>
+    <string name="opt_face_down_hint">Ligt het apparaat met het scherm naar beneden, dan pauzeert het spel en gaat het scherm uit. Pak het op om verder te gaan. Doet niets zolang er een tv of ander scherm is aangesloten.</string>
     <string name="opt_group_files">Spelbestanden</string>
     <string name="opt_other_game">Andere schijfkopie kiezen</string>
     <string name="opt_other_game_hint">Voor een andere versie van het spel, of als het bestand is verplaatst. Start de app opnieuw.</string>
     <string name="other_game_text">De app start opnieuw en vraagt om de schijfkopie van je spel. Je saves en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="opt_group_trouble">Bij problemen</string>
+    <string name="opt_title">Terug naar het titelscherm</string>
+    <string name="opt_title_hint">Verlaat het lopende spel, bijvoorbeeld om een ander opgeslagen spel te kiezen.</string>
+    <string name="opt_title_go">Naar de titel</string>
     <string name="opt_restart">Herstarten</string>
     <string name="opt_restart_hint">Sluit het spel en start het meteen weer.</string>
     <string name="restart_text">Niet-opgeslagen voortgang gaat verloren.</string>
@@ -271,6 +394,8 @@
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_auto_slot">Automatisch opslaan %1$d</string>
     <string name="opt_last_slot">Laatste sessie</string>
+    <string name="opt_quick_slot">Snelkoppeling</string>
+    <string name="opt_before_slot">Voor het laatste laden</string>
     <string name="opt_slot_incompatible">%1$s · van een andere app-versie, kan niet worden geladen</string>
     <string name="opt_slot_save">Opslaan</string>
     <string name="opt_slot_load">Laden</string>
@@ -380,4 +505,74 @@
     <string name="update_refused">De update is niet geïnstalleerd. Je kunt het nu opnieuw proberen of later bijwerken.</string>
     <string name="update_blocked">Android heeft deze update op dit apparaat geblokkeerd. Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="update_failed">De update kon niet worden geïnstalleerd. Je hebt nog steeds versie %1$s.</string>
+    <string name="sound_alarm">Alarm</string>
+    <string name="sound_appears">Er verschijnt iets</string>
+    <string name="sound_applause">Applaus</string>
+    <string name="sound_attack">Vijand valt aan</string>
+    <string name="sound_barking">Geblaf</string>
+    <string name="sound_barrier">Versperring gaat dicht</string>
+    <string name="sound_bell">Bel</string>
+    <string name="sound_bones_fall">Botten vallen uiteen</string>
+    <string name="sound_bones_rise">Botten staan weer op</string>
+    <string name="sound_breaking">Er breekt iets</string>
+    <string name="sound_breath">Vijand blaast</string>
+    <string name="sound_camera">Camera klikt</string>
+    <string name="sound_cheering">Gejuich</string>
+    <string name="sound_coins">Munten rinkelen</string>
+    <string name="sound_correct">Goed antwoord</string>
+    <string name="sound_countdown">Aftellen</string>
+    <string name="sound_crowd">Geroezemoes</string>
+    <string name="sound_crying">Gehuil</string>
+    <string name="sound_door_appears">Er verschijnt een deur</string>
+    <string name="sound_door_closes">Deur gaat dicht</string>
+    <string name="sound_door_opens">Deur gaat open</string>
+    <string name="sound_drums">Tromgeroffel</string>
+    <string name="sound_eating">Er wordt gegeten</string>
+    <string name="sound_electricity">Elektriciteit knettert</string>
+    <string name="sound_elevator">Lift beweegt</string>
+    <string name="sound_enemy_appears">Vijand verschijnt</string>
+    <string name="sound_enemy_beaten">Vijand is verslagen</string>
+    <string name="sound_enemy_dash">Vijand stormt af</string>
+    <string name="sound_enemy_ready">Vijand maakt zich klaar</string>
+    <string name="sound_explosion">Explosie</string>
+    <string name="sound_fart">Een scheet</string>
+    <string name="sound_fight">Gevecht</string>
+    <string name="sound_fire">Vuur</string>
+    <string name="sound_flies">Vliegen zoemen</string>
+    <string name="sound_flush">Wc spoelt door</string>
+    <string name="sound_fuse">Een lont brandt</string>
+    <string name="sound_gauge">3D-tijd raakt op</string>
+    <string name="sound_gong">Gong</string>
+    <string name="sound_grows">Er groeit iets</string>
+    <string name="sound_item_out">Er komt een item uit</string>
+    <string name="sound_key">Een sleutel</string>
+    <string name="sound_knocking">Geklop</string>
+    <string name="sound_laser">Laserstraal</string>
+    <string name="sound_laughing">Gelach</string>
+    <string name="sound_locked">Op slot</string>
+    <string name="sound_low_hp">Weinig HP</string>
+    <string name="sound_magic">Toverij</string>
+    <string name="sound_noise">Schel geluid</string>
+    <string name="sound_phone">Telefoon gaat</string>
+    <string name="sound_rattling">Gerammel</string>
+    <string name="sound_roar">Gebrul</string>
+    <string name="sound_rolling">Er rolt iets</string>
+    <string name="sound_rumbling">Gerommel</string>
+    <string name="sound_rustling">Geritsel</string>
+    <string name="sound_scream">Gil</string>
+    <string name="sound_shot">Een schot</string>
+    <string name="sound_singing">Gezang</string>
+    <string name="sound_snap">Vingerknip</string>
+    <string name="sound_stomach">Maag knort</string>
+    <string name="sound_stone">Steen schuift</string>
+    <string name="sound_suction">Er zuigt iets</string>
+    <string name="sound_switch">Een schakelaar</string>
+    <string name="sound_target">Er wordt op je gemikt</string>
+    <string name="sound_thud">Een plof</string>
+    <string name="sound_thunder">Donder</string>
+    <string name="sound_trap">Een val</string>
+    <string name="sound_unlock">Een slot gaat open</string>
+    <string name="sound_whirlpool">Draaikolk</string>
+    <string name="sound_whistling">Gefluit</string>
+    <string name="sound_wrong">Fout antwoord</string>
 </resources>

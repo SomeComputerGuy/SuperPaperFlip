@@ -1,20 +1,24 @@
 #include "menu.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <future>
 #include <map>
 #include <optional>
 #include <utility>
 
 #include "../audio_out.h"
-#include "../input/layout.h"
 #include "../live.h"
 #include "../runtime.h"
 #include "../states.h"
 #include "../system/ios.h"
 #include "../system/mods.h"
+#include "../system/scenes.h"
 #include "../ui/assets.h"
 #include "../vk/vk_window.h"
 #include "controls.h"
@@ -23,6 +27,7 @@
 #include "last_session.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
+#include "overlay.h"
 #include "places.h"
 #include "resolutions.h"
 #include "rows.h"
@@ -53,7 +58,7 @@ SDL_Window* g_window = nullptr;  // while the menu is open
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::string g_pending;  // words to show as soon as it can
 Wish g_wish = Wish::None;
-bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true;
+bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_lost_shown = false;
 std::pair<bool, bool> g_shape;  // of the window, as the rows show it
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
 ui::Input g_repeat{};
@@ -63,7 +68,7 @@ uint32_t g_not_kept = 0;
 std::optional<uint64_t> g_place;  // while the place is saved for a restart: which state it had before
 
 std::string slot_name(int slot) {
-    return slot == states::kLastSlot ? text("opt_last_slot") : slot > states::kSlots ? text("opt_auto_slot", {std::to_string(slot - states::kSlots)}) : text("opt_slot", {std::to_string(slot)});
+    return slot == states::kBeforeSlot ? text("opt_before_slot") : slot == states::kQuickSlot ? text("opt_quick_slot") : slot == states::kLastSlot ? text("opt_last_slot") : slot > states::kSlots ? text("opt_auto_slot", {std::to_string(slot - states::kSlots)}) : text("opt_slot", {std::to_string(slot)});
 }
 
 std::string result_text(const states::Last& r) {
@@ -219,12 +224,7 @@ std::vector<Row> graphics() {
         rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = std::clamp(options::number("tv_aspect", 0), 0, (int)modes.size() - 1),
                         .act = [](int i) { options::set("tv_aspect", i); }, .usual = 0});
     }
-#ifdef __APPLE__
-    const std::string key = text("pc_fullscreen_mac");
-#else
-    const std::string key = "F11";
-#endif
-    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = key, .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
+    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
     rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
     return rows;
@@ -264,6 +264,18 @@ void watch_place() {
     });
 }
 
+void open_folder() {
+    std::error_code e;
+    const std::string path = std::filesystem::absolute(std::filesystem::path(config::save_dir).parent_path(), e).generic_string();
+    std::string address = path.starts_with('/') ? "file://" : "file:///";
+    for (const unsigned char c : path) {
+        char out[4];
+        snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
+        address += out;
+    }
+    if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened") + "\n\n" + path);
+}
+
 std::vector<Row> game() {
     std::vector<std::string> boosts = {text("opt_off")}, sizes;
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
@@ -279,9 +291,10 @@ std::vector<Row> game() {
              g_view.refill();
          }, .usual = kUsualTextSize},
     };
+    rows.push_back(heading("opt_group_files"));
+    rows.push_back({.kind = Row::Open, .label = text("your_files"), .hint = text("your_files_hint"), .act = [](int) { open_folder(); }});
     // The launcher gives its own copy of the game at every start.
     if (!places::by_launcher()) {
-        rows.push_back(heading("opt_group_files"));
         rows.push_back({.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
             sure("opt_other_game", text("other_game_text"), "res_restart_now", [] {
                 options::set("game", "");
@@ -291,6 +304,12 @@ std::vector<Row> game() {
     }
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
+    rows.push_back({.kind = Row::Open, .label = text("opt_title"), .hint = text("opt_title_hint"), .act = [](int) {
+        sure("opt_title", text("restart_text"), "opt_title_go", [] {
+            scenes::to_title();
+            g_leaving = true;
+        });
+    }, .enabled = (scenes::state() & scenes::kInRoom) != 0});
     rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
         ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
             {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
@@ -321,7 +340,8 @@ std::vector<Row> mods() {
     };
     std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true), toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                              toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false), toggle("opt_one_is_no", "opt_one_is_no_hint", "one_is_no", false),
-                             toggle("opt_free_walk", "opt_free_walk_hint", "free_walk", false), toggle("opt_no_warning", "opt_no_warning_hint", "no_warning", false), toggle("opt_hud_away", "opt_hud_away_hint", "hud_away", false), toggle("opt_health_bars", "opt_health_bars_hint", "health_bars", false), toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_challenge"), toggle("opt_hard", "opt_hard_hint", "hard", false), toggle("opt_other_enemies", "opt_other_enemies_hint", "other_enemies", false), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
+                             toggle("opt_free_walk", "opt_free_walk_hint", "free_walk", false), toggle("opt_no_warning", "opt_no_warning_hint", "no_warning", false), toggle("opt_hud_away", "opt_hud_away_hint", "hud_away", false), toggle("opt_health_bars", "opt_health_bars_hint", "health_bars", false),
+                             toggle("opt_sound_texts", "opt_sound_texts_hint", "sound_texts", false), toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true), heading("opt_group_challenge"), toggle("opt_hard", "opt_hard_hint", "hard", false), toggle("opt_other_enemies", "opt_other_enemies_hint", "other_enemies", false), heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats};
     if (!options::number("cheats", 0)) return rows;
     const std::vector<std::string> times = {text("opt_off"), "×2", "×5", "×10"};
     for (Row r : {toggle("opt_cheat_hp", "opt_cheat_hp_hint", "cheat_hp", false), toggle("opt_cheat_heal", "opt_cheat_heal_hint", "cheat_heal", false), toggle("opt_cheat_hits", "opt_cheat_hits_hint", "cheat_hits", false),
@@ -415,7 +435,7 @@ void press(ui::Input key, bool repeats) {
     g_repeat_at = repeats && g_same_page ? SDL_GetTicks() + kRepeatAfter : 0;
 }
 
-// What a key does here: those of every program, and those of the game.
+// What a key does here: those of every program, and those that the player chose for the game.
 std::optional<ui::Input> way(SDL_Scancode key) {
     using ui::Input;
     switch (key) {
@@ -425,21 +445,21 @@ std::optional<ui::Input> way(SDL_Scancode key) {
     case SDL_SCANCODE_KP_ENTER: return Input::Ok;
     case SDL_SCANCODE_ESCAPE:
     case SDL_SCANCODE_BACKSPACE: return Input::Back;
+    case SDL_SCANCODE_LEFT: return Input::Left;
+    case SDL_SCANCODE_RIGHT: return Input::Right;
+    case SDL_SCANCODE_UP: return Input::Up;
+    case SDL_SCANCODE_DOWN: return Input::Down;
     default: break;
     }
-    for (const auto& k : input::kKeyLayout) {
-        if (k.key != key) continue;
-        switch (k.action.buttons) {
-        case input::kTwo: return Input::Ok;
-        case input::kOne: return Input::Back;
-        case input::kLeft: return Input::Left;
-        case input::kRight: return Input::Right;
-        case input::kUp: return Input::Up;
-        case input::kDown: return Input::Down;
-        default: return std::nullopt;
-        }
+    switch (controls::function_of_key(key)) {
+    case pad_map::kJump: return Input::Ok;
+    case pad_map::kPixl: return Input::Back;
+    case pad_map::kLeft: return Input::Left;
+    case pad_map::kRight: return Input::Right;
+    case pad_map::kUp: return Input::Up;
+    case pad_map::kDown: return Input::Down;
+    default: return std::nullopt;
     }
-    return std::nullopt;
 }
 
 void pad_button(const SDL_GamepadButtonEvent& e) {
@@ -462,7 +482,7 @@ void pad_button(const SDL_GamepadButtonEvent& e) {
 }
 
 void pad_stick(const SDL_GamepadAxisEvent& e) {
-    if (e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
+    if ((e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) || controls_menu::sticks_shown()) return;
     const int side = e.axis == SDL_GAMEPAD_AXIS_LEFTX ? 1 : 2;
     if (abs(e.value) < kRest && g_axis == side) {
         g_axis = 0;
@@ -484,6 +504,7 @@ void watch_results() {
         if (r.result == states::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
     } else if (r.number == g_result) return;
     g_result = r.number;
+    if (r.slot == states::kQuickSlot && !is_open()) return overlay::say(result_text(r));
     if (r.result == states::Result::Loaded) return;
     if (r.result != states::Result::Saved) {
         if (is_open()) tell_now(result_text(r));
@@ -530,7 +551,7 @@ bool is_open() { return g_window != nullptr; }
 void want(Wish wish) { g_wish = wish; }
 
 void event(const SDL_Event& e) {
-    if (controls_menu::takes(e)) return;
+    if (controls_menu::event(e)) return;
     const auto point = [&](float x, float y, bool down) {
         const float density = SDL_GetWindowPixelDensity(g_window);
         g_view.pointer(x * density, y * density, down, std::exchange(g_mouse_down, down));
@@ -568,8 +589,21 @@ Wish tick() {
             g_wanted = false;
             show(!g_pending.empty());
             if (!g_pending.empty()) tell_now(std::exchange(g_pending, ""));
+        } else if (windows::shown() && !states::waits_at_start()) {
+            if (button_names::Pad pad; controls::take_new(pad)) {
+                show(true);
+                controls_menu::offer(pad);
+            } else if (controls::take_lost()) {
+                show(true);
+                tell_now(text("pad_lost_text"), "pad_lost_title");
+                g_lost_shown = true;
+            }
         }
         return g_wish;
+    }
+    if (g_lost_shown && controls::connected()) {
+        g_lost_shown = false;
+        g_view.dismiss();
     }
     const Uint64 now = SDL_GetTicks();
     if (g_repeat_at && now >= g_repeat_at) {
@@ -614,7 +648,7 @@ Wish tick() {
 void close(bool back_to_game) {
     if (!is_open()) return;
     if (!g_view.bare) g_tab = g_view.tab();
-    g_leaving = false;
+    g_leaving = g_lost_shown = false;
     g_saving = 0;
     controls_menu::reset();
     update_menu::reset();

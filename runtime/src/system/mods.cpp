@@ -13,16 +13,18 @@
 
 #include "../guest_map.h"
 #include "../hardware.h"
+#include "captions.h"
 #include "clock.h"
 #include "health_bars.h"
 #include "item_names.h"
+#include "scenes.h"
 
 namespace mods {
 
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0}, other_enemies{0}, bars{0}, sound_texts{0};
 std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -30,7 +32,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}, {"health_bars", &bars}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}, {"health_bars", &bars}, {"sound_texts", &sound_texts}};
 
 uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras, g_items, g_message_place;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
@@ -363,13 +365,21 @@ void quick_step(Cpu* c) {
 
 constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
 
+void a_sound(Cpu* c) {  // name, volume, side, later, place, ...
+    if (sound_texts.load(std::memory_order_relaxed)) captions::heard(c->r[3], c->r[7], ld32(g_cameras + 4 * 5));
+}
+
 }  // namespace
 
 const std::vector<Place> kPlaces = {
+    {"__spsndSFXOn", 0, 0x9421FFA0, 0xFFFFFFFF, a_sound},
     {"seq_logoMain", 0x128, 0x48000001, kCall, first_fade}, {"seq_logoMain", 0x1C4, 0x7C662010, kAll, button_time},
     {"seq_logoMain", 0x1E8, 0x41820014, kAll, button_pressed}, {"seq_logoMain", 0x1F0, 0x38030001, kAll, next_screen},
     {"seq_loadMain", 0x8C, 0x48000001, kCall, new_game}, {"seq_loadMain", 0xF4, 0x48000001, kCall, new_game},
     {"msgMain", 0x1C4, 0x5460077B, kAll, write_page}, {"msgMain", 0x3C0, 0x5460077B, kAll, write_page},
+    {"msgMain", 0x390, 0x546305AE, kAll, scenes::turns_page}, {"msgWindow_Main", 0x320, 0x546305AE, kAll, scenes::turns_page},
+    {"msgWindow_Clear_Main", 0x168, 0x546305AE, kAll, scenes::turns_page},
+    {"wpadGetButtonsHeldRepeat", 0, 0x1C030840, kAll, scenes::asks}, {"wpadGetButtonsPressed", 0x10, 0x4E800020, kAll, scenes::pressed},
     {"msgReadTags", 0xE5C, 0x9803F242, kAll, question, 0x11C8, korean_question},
     {"pouchAddHp", 0, 0x3CA00000, kUpper, add_hp}, {"marioCheckIfCanTakeDamage", 0x164, 0x4E800020, kAll, can_be_hurt, 0x184},
     {"pouchMain", 0, 0x9421FFE0, kAll, every_step}, {"pouchMain", 0x18, 0x2C030000, kAll, flip_card}, {"pouchMain", 0x60, 0x2C030000, kAll, flip_card},
@@ -403,7 +413,11 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (it == map.end()) return err = std::string("the program's map has no ") + name, false;
         return at = it->second, true;
     };
-    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("npcs", g_npcs) || !find("mapName", g_room) || !find("player", g_player) || !find("cameras", g_cameras) || !find("itemDataTable", g_items)) return false;
+    scenes::Addresses at_scenes;
+    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("npcs", g_npcs) || !find("mapName", g_room) || !find("player", g_player) || !find("cameras", g_cameras)
+        || !find("itemDataTable", g_items) || !find("nowSeq", at_scenes.now) || !find("nextMap", at_scenes.next_map) || !find("titleName", at_scenes.title_name)) return false;
+    at_scenes.player = g_player;
+    scenes::known_at(at_scenes);
     const auto word = [&](uint32_t a) { return program.inText(a) ? program.word(a) : 0; };
     uint32_t at = 0;
     for (const Place& s : kPlaces) {
@@ -450,6 +464,7 @@ bool give_item(uint32_t number) {
 }
 
 bool set_option(const std::string& name, int value) {
+    if (name == "hold_again") return scenes::set_hold(value != 0), true;
     for (const auto& o : kOptions)
         if (name == o.name) return o.value->store(value, std::memory_order_relaxed), true;
     if (name == "give_item") return give_item((uint32_t)value);

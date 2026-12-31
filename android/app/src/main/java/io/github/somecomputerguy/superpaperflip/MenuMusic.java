@@ -64,7 +64,7 @@ final class MenuMusic {
                 float peak = 0;
                 for (int c = 0; c < channels; c++) peak = Math.max(peak, Math.abs(pcm[i + c] * gain));
                 limit = Math.min(peak > CEILING ? CEILING / peak : 1f, limit + (1f - limit) * RELEASE);
-                float k = gain * limit * fade * volume;
+                float k = gain * limit * fade * (MainActivity.muted() ? 0 : volume);
                 for (int c = 0; c < channels; c++) pcm[i + c] = (short) Math.max(-32768, Math.min(32767, Math.round(pcm[i + c] * k)));
             }
         }

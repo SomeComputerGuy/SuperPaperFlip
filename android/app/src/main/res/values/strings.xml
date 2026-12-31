@@ -111,9 +111,23 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controller buttons</string>
     <string name="opt_buttons_hint">Which controller button does what in the game</string>
-    <string name="opt_buttons_note">Choose an action, then press the controller button for it. If that controller button is already in use, the two swap, so every action keeps a button. Home / Guide always opens the menu.</string>
+    <string name="opt_buttons_note">Choose an action, then press the controller button for it. If that controller button is already in use, the two swap; if one would be left without a button, you are asked first. Home / Guide opens the menu too, unless your device keeps that button for itself.</string>
     <string name="opt_buttons_press">Press the controller button for %1$s (now: %2$s).\n\nHome / Guide or Cancel keeps it as it is.</string>
     <string name="opt_buttons_reset">Reset to default</string>
+    <string name="opt_buttons_default">Default</string>
+    <string name="opt_buttons_custom">Custom</string>
+    <string name="btn_bottom">Bottom face button (%1$s)</string>
+    <string name="btn_right">Right face button (%1$s)</string>
+    <string name="btn_left">Left face button (%1$s)</string>
+    <string name="btn_top">Top face button (%1$s)</string>
+    <string name="btn_cross">Cross</string>
+    <string name="btn_circle">Circle</string>
+    <string name="btn_square">Square</string>
+    <string name="btn_triangle">Triangle</string>
+    <string name="button_taken">%1$s is “%2$s” now. If you use it for “%3$s”, “%2$s” loses it.</string>
+    <string name="button_back">“%1$s” gets %2$s back when you take it away from “%3$s”.</string>
+    <string name="button_take">Use it</string>
+    <string name="button_settings_stay">%1$s opens the settings. Choose another button for “%2$s” first, then this one is free.</string>
     <string name="cs_buttons_for">For: %1$s</string>
     <string-array name="pad_functions">
         <item>Jump / Confirm</item>
@@ -134,6 +148,74 @@
     </string-array>
     <string name="pad_right_stick">Right stick</string>
     <string name="pad_second">%1$s, second button</string>
+    <string-array name="pad_point_ways">
+        <item>Point up</item>
+        <item>Point down</item>
+        <item>Point left</item>
+        <item>Point right</item>
+    </string-array>
+    <string name="opt_page_controller">Set up buttons</string>
+    <string name="opt_page_controller_hint">See and try what each button does, or change it</string>
+    <string name="opt_rumble">Rumble</string>
+    <string name="opt_rumble_hint">On the controller, or on this device when you play by touch or the controller can\'t rumble</string>
+    <string name="opt_rumble_strength">Rumble strength</string>
+    <string name="rumble_weak">Weak</string>
+    <string name="rumble_normal">Normal</string>
+    <string name="rumble_strong">Strong</string>
+    <string name="opt_rumble_test">Test rumble</string>
+    <string name="opt_hold_again">Hold instead of tapping quickly</string>
+    <string name="opt_hold_again_hint">While you hold the button that jumps or the one for the Pixl, it counts as pressed again and again. It never answers a question.</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Dead zone and range, for worn sticks</string>
+    <string name="sticks_note">Move a stick: the picture shows how far it is pushed and what the game gets. On this page the sticks do not move through the menu, the D-pad does.</string>
+    <string name="stick_left">Left stick</string>
+    <string name="stick_right">Right stick</string>
+    <string name="stick_dead">Dead zone</string>
+    <string name="stick_dead_hint">How far the stick is pushed before the game notices. Larger if Mario walks by himself.</string>
+    <string name="stick_full">Full push at</string>
+    <string name="stick_full_hint">From here on the game sees a full push. Smaller if Mario does not reach full speed.</string>
+    <string name="stick_shows">Pushed %1$s · in the game %2$s</string>
+    <string name="opt_group_shortcuts">Shortcuts</string>
+    <string name="shortcuts_note">Nothing is set here until you choose it. Choosing the same one again takes it away, and the button does again what it did before. The save state made here has a place of its own; the next one replaces it without asking. Before that state is loaded, the moment you are at is saved too: “Before the last load” in the list of save states.</string>
+    <string name="act_save_state">Save a state</string>
+    <string name="act_load_state">Load that state</string>
+    <string name="act_mute">Sound off and on</string>
+    <string name="act_fast">Fast-forward (hold)</string>
+    <string name="sound_off">Sound off</string>
+    <string name="sound_on">Sound on</string>
+    <string name="fast_scene_hint">Hold %1$s to fast-forward</string>
+    <string name="fast_scene_on">Fast-forwarding</string>
+    <string name="options_hint">Press %1$s for the settings.</string>
+    <string name="opt_group_keys">Keyboard and mouse</string>
+    <string name="opt_keys">Keys and mouse buttons</string>
+    <string name="opt_keys_hint">Which key or mouse button does what in the game</string>
+    <string name="opt_keys_press">Press the key or mouse button for %1$s, or turn the wheel (now: %2$s).\n\nEsc or Cancel keeps it as it is.</string>
+    <string name="keys_note">Choose an action, then press the key for it. If that key is already in use, the two swap; if one would be left without a key, you are asked first. Esc always opens the settings.</string>
+    <string name="mouse_note">The mouse works too: the right, middle and side buttons and the wheel. The left button always points at the picture.</string>
+    <string name="mouse_right">Right mouse button</string>
+    <string name="mouse_middle">Middle mouse button</string>
+    <string name="mouse_other">Mouse button %1$s</string>
+    <string name="wheel_up">Mouse wheel up</string>
+    <string name="wheel_down">Mouse wheel down</string>
+    <string name="cs_title">Set up controller</string>
+    <string name="cs_menu_hint">See what each button does in the game and try them out</string>
+    <string name="cs_no_controller">No controller is connected. Connect one (or press one of its buttons) and try again.</string>
+    <string name="cs_offer_title">New controller</string>
+    <string name="cs_offer_text">%1$s is connected.\n\nSet it up? You see what its buttons do in the game and can try them out. You can change them later at Controls > Set up buttons > Set up controller.</string>
+    <string name="cs_offer_never">Don\'t ask</string>
+    <string name="cs_offer_later">Later</string>
+    <string name="cs_offer_yes">Set up</string>
+    <string name="pad_lost_title">Controller disconnected</string>
+    <string name="pad_lost_text">Switch it on again to go on playing.</string>
+    <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: the right one jumps and confirms, the bottom one uses the Pixl and cancels. The left one opens the Quick Menu, the top one flips.\n\nBy letters: A jumps and confirms, B uses the Pixl and cancels, X flips and Y opens the Quick Menu.</string>
+    <string name="cs_face_letters">By letters</string>
+    <string name="cs_face_position">By position</string>
+    <string name="cs_try_title">Try it</string>
+    <string name="cs_try_text">Press any button to see what it does, then %1$s when you are done or %2$s to change the buttons.</string>
+    <string name="cs_try_only">Press any button to see what it does, then %1$s when you are done.</string>
+    <string name="cs_change">Change</string>
+    <string name="cs_done">Done</string>
+    <string name="cs_nothing">nothing</string>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture.</string>
@@ -142,8 +224,41 @@
         <item>Hide until touched</item>
         <item>Never</item>
     </string-array>
+    <string name="controls_classic">Classic</string>
+    <string name="controls_flexible">Flexible</string>
+    <string name="opt_controls_style">On-screen controls style</string>
+    <string name="opt_controls_style_hint">Flexible: a stick appears where your thumb lands on the left half. On the right half a finger points at the picture.</string>
+    <string name="opt_controls_edit">Edit on-screen layout</string>
+    <string name="opt_controls_edit_hint">Move, resize and hide buttons; set the opacity</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
+    <string name="opt_touch_buzz">Buzz at a touch</string>
+    <string name="opt_touch_buzz_hint">This device buzzes briefly when you press a button on the screen</string>
+    <string name="opt_stick_follows">The directions follow the thumb</string>
+    <string name="opt_stick_follows_hint">The cross or the stick moves along when your thumb slides past its edge. Off: it stays in place.</string>
+    <string name="opt_menu_place">Menu button</string>
+    <string name="opt_menu_place_hint">The place of the button on the screen that opens these settings. It moves aside for another button.</string>
+    <string-array name="menu_places">
+        <item>Automatic</item>
+        <item>Top left</item>
+        <item>Top center</item>
+        <item>Top right</item>
+        <item>Bottom left</item>
+        <item>Bottom center</item>
+        <item>Bottom right</item>
+    </string-array>
+    <string name="edit_size_minus">Size −</string>
+    <string name="edit_size_plus">Size +</string>
+    <string name="edit_hide">Hide</string>
+    <string name="edit_show">Show</string>
+    <string name="edit_opacity">Opacity %1$d%%</string>
+    <string name="edit_reset">Reset</string>
+    <string name="edit_done">Done</string>
+    <string name="edit_help">Drag to move, pinch or Size to resize, tap to select.</string>
+    <string name="edit_opacity_one">Opacity: only the selected control (tap an empty spot for all)</string>
+    <string name="edit_opacity_all">Opacity: all controls (tap a control for only that one)</string>
+    <string name="edit_layout_classic">Classic layout</string>
+    <string name="edit_layout_flexible">Flexible layout: the stick appears where your thumb lands</string>
     <string name="menu_button_settings">Settings</string>
     <string name="opt_group_sound">Sound</string>
     <string name="opt_volume">Volume</string>
@@ -212,6 +327,8 @@
     <string name="opt_hud_away_hint">The bar with HP, points and coins slides away after 4 seconds without a change. It comes back at every change and stays at low HP.</string>
     <string name="opt_health_bars">Enemy HP bars</string>
     <string name="opt_health_bars_hint">A bar under each enemy shows how much HP it has left. None for enemies that one hit defeats.</string>
+    <string name="opt_sound_texts">Sounds as text</string>
+    <string name="opt_sound_texts_hint">Sounds that tell you something appear as text at the bottom: doors, enemies, explosions, a warning. « and » show the side they come from.</string>
     <string name="opt_cheat_light">No darkness in 7-2</string>
     <string name="opt_cheat_light_hint">The dark rooms of chapter 7-2 are lit. This takes away their puzzle.</string>
     <string name="opt_cheat_stylish">Always stylish</string>
@@ -245,11 +362,17 @@
     <string name="res_restart_now">Restart now</string>
     <string name="opt_text_size">Text size</string>
     <string name="opt_text_size_hint">Size of the app\'s own texts, not the game\'s. The menu changes at once, other pages at the next start.</string>
+    <string name="opt_group_playing">While playing</string>
+    <string name="opt_face_down">Face down = pause</string>
+    <string name="opt_face_down_hint">When the device lies face down, the game pauses and the screen turns off. Pick it up to go on. Does nothing while a TV or another screen is connected.</string>
     <string name="opt_group_files">Game files</string>
     <string name="opt_other_game">Choose another disc image</string>
     <string name="opt_other_game_hint">For another version of the game, or if the file was moved. Restarts the app.</string>
     <string name="other_game_text">The app restarts and asks for the disc image of your game. Your saves and settings stay. Unsaved progress is lost.</string>
     <string name="opt_group_trouble">If something goes wrong</string>
+    <string name="opt_title">Back to the title screen</string>
+    <string name="opt_title_hint">Leaves the running game, for example to choose another save.</string>
+    <string name="opt_title_go">To the title</string>
     <string name="opt_restart">Restart</string>
     <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
     <string name="restart_text">Unsaved progress is lost.</string>
@@ -274,6 +397,8 @@
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_last_slot">Last session</string>
+    <string name="opt_quick_slot">Shortcut</string>
+    <string name="opt_before_slot">Before the last load</string>
     <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>
     <string name="opt_slot_save">Save</string>
     <string name="opt_slot_load">Load</string>
@@ -383,4 +508,74 @@
     <string name="update_refused">The update was not installed. You can try again now or update later.</string>
     <string name="update_blocked">Android blocked this update on this device. You can download the new version from GitHub:\n%1$s</string>
     <string name="update_failed">The update could not be installed. You still have version %1$s.</string>
+    <string name="sound_alarm">Alarm</string>
+    <string name="sound_appears">Something appears</string>
+    <string name="sound_applause">Applause</string>
+    <string name="sound_attack">Enemy attacks</string>
+    <string name="sound_barking">Barking</string>
+    <string name="sound_barrier">Barrier closes</string>
+    <string name="sound_bell">Bell</string>
+    <string name="sound_bones_fall">Bones fall apart</string>
+    <string name="sound_bones_rise">Bones rise again</string>
+    <string name="sound_breaking">Something breaks</string>
+    <string name="sound_breath">Enemy breathes out</string>
+    <string name="sound_camera">Camera clicks</string>
+    <string name="sound_cheering">Cheering</string>
+    <string name="sound_coins">Coins clink</string>
+    <string name="sound_correct">Right answer</string>
+    <string name="sound_countdown">Countdown</string>
+    <string name="sound_crowd">Crowd murmurs</string>
+    <string name="sound_crying">Crying</string>
+    <string name="sound_door_appears">A door appears</string>
+    <string name="sound_door_closes">Door closes</string>
+    <string name="sound_door_opens">Door opens</string>
+    <string name="sound_drums">Drum roll</string>
+    <string name="sound_eating">Something is eaten</string>
+    <string name="sound_electricity">Electricity crackles</string>
+    <string name="sound_elevator">Lift moves</string>
+    <string name="sound_enemy_appears">Enemy appears</string>
+    <string name="sound_enemy_beaten">Enemy is beaten</string>
+    <string name="sound_enemy_dash">Enemy charges</string>
+    <string name="sound_enemy_ready">Enemy gets ready</string>
+    <string name="sound_explosion">Explosion</string>
+    <string name="sound_fart">A fart</string>
+    <string name="sound_fight">Fighting</string>
+    <string name="sound_fire">Fire</string>
+    <string name="sound_flies">Flies buzz</string>
+    <string name="sound_flush">Toilet flushes</string>
+    <string name="sound_fuse">A fuse burns</string>
+    <string name="sound_gauge">3D time runs out</string>
+    <string name="sound_gong">Gong</string>
+    <string name="sound_grows">Something grows</string>
+    <string name="sound_item_out">An item comes out</string>
+    <string name="sound_key">A key</string>
+    <string name="sound_knocking">Knocking</string>
+    <string name="sound_laser">Laser beam</string>
+    <string name="sound_laughing">Laughing</string>
+    <string name="sound_locked">Locked</string>
+    <string name="sound_low_hp">Low HP</string>
+    <string name="sound_magic">Magic</string>
+    <string name="sound_noise">Shrill noise</string>
+    <string name="sound_phone">Phone rings</string>
+    <string name="sound_rattling">Rattling</string>
+    <string name="sound_roar">Roar</string>
+    <string name="sound_rolling">Something rolls</string>
+    <string name="sound_rumbling">Rumbling</string>
+    <string name="sound_rustling">Rustling</string>
+    <string name="sound_scream">Scream</string>
+    <string name="sound_shot">A shot</string>
+    <string name="sound_singing">Singing</string>
+    <string name="sound_snap">Fingers snap</string>
+    <string name="sound_stomach">Stomach growls</string>
+    <string name="sound_stone">Stone slides</string>
+    <string name="sound_suction">Something sucks in air</string>
+    <string name="sound_switch">A switch</string>
+    <string name="sound_target">You are targeted</string>
+    <string name="sound_thud">A thud</string>
+    <string name="sound_thunder">Thunder</string>
+    <string name="sound_trap">A trap</string>
+    <string name="sound_unlock">A lock opens</string>
+    <string name="sound_whirlpool">Whirlpool</string>
+    <string name="sound_whistling">Whistling</string>
+    <string name="sound_wrong">Wrong answer</string>
 </resources>

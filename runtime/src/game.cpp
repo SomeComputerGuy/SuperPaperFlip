@@ -15,6 +15,7 @@
 #include "states.h"
 #include "system/devices.h"
 #include "system/mods.h"
+#include "system/scenes.h"
 #include "system/system.h"
 #include "vk/vk_window.h"
 
@@ -78,7 +79,9 @@ public:
         options.loaded = audio::flush;
         live::connect(options);
         audio::init();
-        console::g_on_sound = audio::play;
+        console::g_on_sound = [](const int16_t* pairs, uint32_t count, uint32_t rate) {
+            if (!scenes::fast()) audio::play(pairs, count, rate);
+        };
         console::set_module(std::move(module_));
         console::Start start{};
         start.disc = disc_.get(), start.program = &program_, start.map = map_;

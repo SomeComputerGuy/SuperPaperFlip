@@ -58,6 +58,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 
 /** The options in the game: tabs above, a card with rows, below it "Quit" and "Back"; behind them the game's own cast (PageScene). */
 final class OptionsMenu extends Dialog {
@@ -450,6 +451,7 @@ final class OptionsMenu extends Dialog {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         final boolean options = a.pads().optionsPressed(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN && a.pads().usedInMenu(e.getDevice()) && ofPad) fill();
         if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime()) || closing) return true;
         int code = e.getKeyCode();
         if (options && !worksHere(code)) {
@@ -488,7 +490,7 @@ final class OptionsMenu extends Dialog {
             closeToGame();
             return true;
         }
-        return super.dispatchGenericMotionEvent(e);
+        return stickMoved(e) || super.dispatchGenericMotionEvent(e);
     }
 
     private long unanswered = -1;
@@ -742,6 +744,7 @@ final class OptionsMenu extends Dialog {
 
     private void fill() {
         boolean same = page == filledPage && tab == filledTab;
+        ofPad = false;
         int[] focusAt = same ? focusPath(getCurrentFocus()) : null;
         View row = focusAt != null ? rows.getChildAt(focusAt[0]) : same ? anchor : null;
         int rowAt = rows.indexOfChild(row);
@@ -879,6 +882,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_no_warning, R.string.opt_no_warning_hint, "no_warning", false);
         toggle(R.string.opt_hud_away, R.string.opt_hud_away_hint, "hud_away", false);
         toggle(R.string.opt_health_bars, R.string.opt_health_bars_hint, "health_bars", false);
+        toggle(R.string.opt_sound_texts, R.string.opt_sound_texts_hint, "sound_texts", false);
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
         group(R.string.opt_group_challenge);
         toggle(R.string.opt_hard, R.string.opt_hard_hint, "hard", false);
@@ -998,16 +1002,26 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", Updater.AUTO, Updater.PRE);
 
     private void set(String key, boolean on) {
         a.prefs.edit().putBoolean(key, on).apply();
         if (!OF_THE_APP.contains(key)) Native.setOption(key, on ? 1 : 0);
+        else if (key.equals("touch_buzz") || key.equals("stick_follows")) a.applyControlsLook();
+        else if (key.equals("face_down")) a.watchFaceDown();
+        else if (key.equals("rumble")) {
+            a.rumble().enabled = on;
+            if (on) a.rumble().confirm();
+        }
     }
 
     private void controls() {
         group(R.string.opt_group_controller);
-        pageRow(R.string.opt_buttons, R.string.opt_buttons_hint, this::buttonsPage);
+        pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, this::controllerPage);
+        rumbleRows();
+        toggle(R.string.opt_hold_again, R.string.opt_hold_again_hint, "hold_again", false);
+        group(R.string.opt_group_keys);
+        pageRow(R.string.opt_keys, R.string.opt_keys_hint, usualOrNot(a.pads().keys().map.isUsual()), this::keysPage);
         if (a.tv) return;
         group(R.string.opt_group_touch);
         int mode = OnscreenControls.mode(a.prefs, false);
@@ -1015,48 +1029,207 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putInt("onscreen_mode", i).apply();
             a.applyControlsLook();
         });
+        final boolean never = mode == OnscreenControls.NEVER;
+        choice(R.string.opt_controls_style, R.string.opt_controls_style_hint, new String[] {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)}, OnscreenControls.flexible(a.prefs) ? 1 : 0, 0, i -> {
+            a.prefs.edit().putInt("onscreen_style", i).apply();
+            a.applyControlsLook();
+        });
+        if (never) dimLast();
+        submenu(row(R.string.opt_controls_edit, R.string.opt_controls_edit_hint), () -> {
+            a.editControls();
+            dismiss();
+        });
+        if (never) dimLast();
         String[] sizes = new String[OnscreenControls.SIZES.length];
         for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, OnscreenControls.SIZES[i]);
         choice(R.string.opt_onscreen_size, R.string.opt_onscreen_size_hint, sizes, OnscreenControls.size(a.prefs), OnscreenControls.SIZE_DEFAULT, i -> {
             a.prefs.edit().putInt("onscreen_size", i).apply();
             a.applyControlsLook();
         });
-        if (mode == OnscreenControls.NEVER) dimLast();
+        if (never) dimLast();
+        toggle(R.string.opt_touch_buzz, R.string.opt_touch_buzz_hint, "touch_buzz", false);
+        if (never) dimLast();
+        toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, "stick_follows", true);
+        if (never) dimLast();
+        choice(R.string.opt_menu_place, R.string.opt_menu_place_hint, a.getResources().getStringArray(R.array.menu_places), OnscreenControls.menuPlace(a.prefs), 0, i -> {
+            a.prefs.edit().putInt("menu_place", i).apply();
+            a.applyControlsLook();
+        });
+        if (never) dimLast();
+    }
+
+    private void rumbleRows() {
+        Rumble rumble = a.rumble();
+        if (!rumble.canVibrate()) return;
+        toggle(R.string.opt_rumble, a.tv ? 0 : R.string.opt_rumble_hint, "rumble", true);
+        if (!a.prefs.getBoolean("rumble", true)) return;
+        if (rumble.adjustable())
+            choice(row(R.string.opt_rumble_strength, 0), new String[] {a.getString(R.string.rumble_weak), a.getString(R.string.rumble_normal), a.getString(R.string.rumble_strong)},
+                    a.rumbleStrength(), Rumble.NORMAL, false, i -> {
+                        a.prefs.edit().putInt("rumble_strength", i).apply();
+                        rumble.strength(i);
+                        rumble.confirm();
+                    });
+        submenu(row(R.string.opt_rumble_test, 0), rumble::test);
+    }
+
+    private boolean ofPad;  // the page is about the controller in use
+
+    private String usualOrNot(boolean usual) { return a.getString(usual ? R.string.opt_buttons_default : R.string.opt_buttons_custom); }
+
+    private void controllerPage() {
+        pageTitle(R.string.opt_page_controller);
+        ofPad = true;
+        InputMapper m = a.pads().map();
+        submenu(row(R.string.cs_title, R.string.cs_menu_hint), () -> {
+            InputDevice d = a.pads().device();
+            if (d != null) ControllerSetup.start(a, d, this::fill);
+            else new GameDialog(getContext()).title(R.string.cs_title).message(R.string.cs_no_controller).button(R.string.opt_ok, null).show();
+        });
+        pageRow(R.string.opt_buttons, R.string.opt_buttons_hint, usualOrNot(m.map.isUsual()), this::buttonsPage);
+        pageRow(R.string.opt_sticks, R.string.opt_sticks_hint, usualOrNot(m.usualSticks()), this::sticksPage);
+    }
+
+    private StickPicture sticks;  // while its page shows
+    private boolean hatHeld;
+
+    private void sticksPage() {
+        pageTitle(R.string.opt_sticks);
+        StickPicture picture = new StickPicture(getContext(), a.pads().map());
+        if (sticks != null) picture.show(sticks.pushed());
+        sticks = picture;
+        rows.addView(sticks, new LinearLayout.LayoutParams(-1, px(StickPicture.TALL)));
+        note(ofPad() + a.getString(R.string.sticks_note));
+        for (int side : new int[] {InputMapper.STICK_LEFT, InputMapper.STICK_RIGHT}) {
+            group(side == InputMapper.STICK_LEFT ? R.string.stick_left : R.string.stick_right);
+            stickRow(R.string.stick_dead, R.string.stick_dead_hint, side, 0, InputMapper.DEAD_MOST);
+            stickRow(R.string.stick_full, R.string.stick_full_hint, side + 1, InputMapper.FULL_LEAST, 100);
+        }
+    }
+
+    private void stickRow(int label, int hint, int which, int least, int most) {
+        String[] steps = new String[(most - least) / InputMapper.STICK_STEP + 1];
+        for (int i = 0; i < steps.length; i++) steps[i] = a.getString(R.string.opt_volume_percent, least + i * InputMapper.STICK_STEP);
+        choice(row(label, hint), steps, (a.pads().map().sticks[which] - least) / InputMapper.STICK_STEP, (InputMapper.USUAL_STICKS[which] - least) / InputMapper.STICK_STEP, false, i -> {
+            a.pads().map().setStick(a.prefs, which, least + i * InputMapper.STICK_STEP);
+            a.pads().changed();
+            fill();
+        });
+    }
+
+    private boolean sticksShown() { return sticks != null && sticks.isAttachedToWindow(); }
+
+    // The sticks only show how far they are pushed: Android makes presses of the directional pad of what is left.
+    private boolean stickMoved(MotionEvent e) {
+        if (!Pads.isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
+        boolean other = a.pads().stickUsedInMenu(e);
+        if (other && ofPad) fill();
+        if (!sticksShown()) return false;
+        InputDevice d = a.pads().device();
+        if (d != null && d.getId() == e.getDeviceId()) sticks.show(InputMapper.pushed(e));
+        boolean hat = e.getAxisValue(MotionEvent.AXIS_HAT_X) != 0 || e.getAxisValue(MotionEvent.AXIS_HAT_Y) != 0, was = hatHeld;
+        hatHeld = hat;
+        return !hat && !was;
+    }
+
+    private String ofPad() {
+        ofPad = true;
+        InputDevice d = a.pads().device();
+        return d != null ? a.getString(R.string.cs_buttons_for, d.getName()) + "\n\n" : "";
+    }
+
+    private void functionHead(int function) {
+        if (function != InputMapper.FAST) return;
+        group(R.string.opt_group_shortcuts);
+        note(a.getString(R.string.shortcuts_note));
+    }
+
+    private void functionRow(String name, String button, Runnable pick) {
+        LinearLayout r = rowText(name, null);
+        TextView b = valueButton(button, false, true);
+        values.put(b, new String[] {button});
+        r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
+        r.setOnClickListener(x -> {
+            sound(MenuSounds.DECIDE);
+            pick.run();
+        });
     }
 
     private void buttonsPage() {
         pageTitle(R.string.opt_buttons);
-        InputDevice d = a.pads().device();
-        note((d != null ? a.getString(R.string.cs_buttons_for, d.getName()) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
+        note(ofPad() + a.getString(R.string.opt_buttons_note));
         InputMapper m = a.pads().map();
         String[] names = InputMapper.names(a);
         for (final int n : InputMapper.ORDER) {
-            LinearLayout r = rowText(names[n], null);
-            TextView b = valueButton(m.mark(a, n), false, true);
-            values.put(b, new String[] {m.mark(a, n)});
-            r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
-            r.setOnClickListener(x -> {
-                sound(MenuSounds.DECIDE);
-                pickButton(m, n, names[n]);
-            });
+            functionHead(n);
+            functionRow(names[n], m.inUse(a, n), () -> pickButton(n, names));
         }
-        if (!m.isDefault())
+        if (!m.map.isUsual())
             submenu(row(R.string.opt_buttons_reset, 0), () -> {
-                m.reset(a.prefs);
+                m.reset();
+                m.save(a.prefs);
                 a.pads().changed();
                 fill();
             });
     }
 
-    private void pickButton(InputMapper m, int i, String name) {
-        new GameDialog(getContext()).title(name).message(a.getString(R.string.opt_buttons_press, name, m.mark(a, i)))
+    private void pickButton(int i, String[] names) {
+        InputMapper now = a.pads().map();
+        String button = now.stickPoints(i) ? now.inUse(a, i) : now.placeName(a, now.map.code[i]);
+        new GameDialog(getContext()).title(names[i]).message(a.getString(R.string.opt_buttons_press, names[i], button))
                 .button(R.string.opt_cancel, null)
-                .captureButton(code -> {
-                    m.assign(a.prefs, i, code);
-                    a.pads().changed();
-                    sound(MenuSounds.DECIDE);
-                    fill();
+                .captureButton((code, from) -> {
+                    a.pads().usedInMenu(from);
+                    InputMapper m = a.pads().map();
+                    if (m.map.shutsSettings(i, code)) {
+                        fill();
+                        new GameDialog(getContext()).title(names[i]).message(a.getString(R.string.button_settings_stay, m.name(a, code), names[m.function(code)])).button(R.string.opt_ok, null).show();
+                    } else take(m.map, i, code, names, c -> m.name(a, c), () -> m.save(a.prefs));
                 }).show();
+    }
+
+    private void keysPage() {
+        pageTitle(R.string.opt_keys);
+        note(a.getString(R.string.keys_note) + "\n\n" + a.getString(R.string.mouse_note));
+        KeyMap keys = a.pads().keys();
+        String[] names = InputMapper.names(a);
+        for (final int n : InputMapper.ORDER) {
+            if (n == InputMapper.OPTIONS || n == InputMapper.OPTIONS_TOO) continue;
+            functionHead(n);
+            String now = keys.names(a, n);
+            functionRow(names[n], now, () -> new GameDialog(getContext()).title(names[n]).message(a.getString(R.string.opt_keys_press, names[n], now))
+                    .button(R.string.opt_cancel, null)
+                    .captureKey((code, from) -> take(keys.map, n, code, names, c -> KeyMap.name(a, c), () -> keys.save(a.prefs)))
+                    .show());
+        }
+        if (!keys.map.isUsual())
+            submenu(row(R.string.opt_buttons_reset, 0), () -> {
+                keys.reset();
+                keys.save(a.prefs);
+                a.pads().changed();
+                fill();
+            });
+    }
+
+    /** Function i gets the button or key; another one may have it, which then loses it or gets one in its place. */
+    private void take(ButtonMap map, int i, int code, String[] names, IntFunction<String> name, Runnable save) {
+        ButtonMap after = map.after(i, code);
+        int loser = map.loses(i, code);
+        Runnable go = () -> {
+            map.assign(i, code);
+            save.run();
+            a.pads().changed();
+            sound(MenuSounds.DECIDE);
+            fill();
+        };
+        if (loser < 0) {
+            go.run();
+            return;
+        }
+        String words = a.getString(R.string.button_taken, name.apply(code), names[loser], names[i]);
+        int back = after.waits(loser);
+        if (back != 0) words += "\n" + a.getString(R.string.button_back, names[loser], name.apply(back), names[after.owner(back)]);
+        new GameDialog(getContext()).title(names[i]).message(words).button(R.string.opt_cancel, null).button(R.string.button_take, go).show();
     }
 
     private final Runnable reloadSounds = this::reloadSoundsNow;
@@ -1088,6 +1261,10 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putInt("text_size", i).apply();
             scaleText();
         });
+        if (a.faceDownOffered()) {
+            group(R.string.opt_group_playing);
+            toggle(R.string.opt_face_down, R.string.opt_face_down_hint, "face_down", false);
+        }
         group(R.string.opt_group_files);
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
         if (BuildConfig.UPDATES) {
@@ -1097,6 +1274,12 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.PRE, Updater.USUAL_PRE);
         }
         group(R.string.opt_group_trouble);
+        submenu(row(R.string.opt_title, R.string.opt_title_hint), () -> new GameDialog(getContext()).title(R.string.opt_title).message(R.string.restart_text)
+                .button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
+                    Native.toTitle();
+                    closeToGame();
+                }).destructive().show());
+        if (!Native.inRoom()) dimLast();
         submenu(rowText(a.getString(R.string.opt_restart), a.getString(R.string.opt_restart_hint)), a::askRestart);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
     }
@@ -1104,7 +1287,7 @@ final class OptionsMenu extends Dialog {
     // ---- saves
 
     private static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
-    private static final int OWN_SLOTS = 5, ALL_SLOTS = 8;  // runtime/src/states.h
+    private static final int OWN_SLOTS = 5, ALL_SLOTS = 10;  // runtime/src/states.h
 
     private void saves() {
         group(R.string.opt_group_saving);
@@ -1458,10 +1641,15 @@ final class OptionsMenu extends Dialog {
 
     private void pageRow(int label, int hint, Runnable p) { submenu(row(label, hint), () -> openPage(p)); }
 
-    private void submenu(LinearLayout r, Runnable open) {
+    private void pageRow(int label, int hint, String value, Runnable p) { submenu(row(label, hint), value, () -> openPage(p)); }
+
+    private void submenu(LinearLayout r, Runnable open) { submenu(r, "", open); }
+
+    private void submenu(LinearLayout r, String value, Runnable open) {
         subRows.add(r);
-        TextView b = valueButton("", false, true);
-        r.addView(b, new LinearLayout.LayoutParams(Math.round(valueH() * 1.6f), valueH()));
+        TextView b = valueButton(value, false, true);
+        if (!value.isEmpty()) values.put(b, new String[] {a.getString(R.string.opt_buttons_default), a.getString(R.string.opt_buttons_custom)});
+        r.addView(b, new LinearLayout.LayoutParams(value.isEmpty() ? Math.round(valueH() * 1.6f) : -2, valueH()));
         r.setOnClickListener(x -> {
             sound(MenuSounds.DECIDE);
             b.animate().translationX(px(10)).setDuration(70).withEndAction(() ->

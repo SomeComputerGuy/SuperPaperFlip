@@ -129,7 +129,7 @@ You can also [build it yourself](docs/BUILD.md).
 <details>
 <summary><b>4. Pick your game and play</b></summary>
 
-- **Pick the file:** choose your disc image.
+- **Pick the file:** choose your disc image. On a computer you can also drop it on the window.
 - **First-time setup:** the app prepares the game for your device.
   - On the Shield TV Pro this took between 12 and 22 minutes in our tests.
   - You can stop it and go on later.
@@ -264,6 +264,23 @@ This is the current button layout. It may still change.
 | The options | Start | Options or Start |
 | Point | Right stick | Right stick |
 
+- **Scenes run faster** while you hold the button that flips. Nothing is left out, and a question waits for your answer.
+- **Text runs on** while you hold 1 and 2 together.
+- A new controller is greeted with a guide: choose whether the letters or the places of its buttons count, and try every button.
+- **Controls** in the options also has the dead zones of the sticks, the strength of the rumble, holding a button instead of tapping it, and shortcuts for save states, sound and more.
+
+</details>
+
+<details>
+<summary><b>Touch</b></summary>
+
+- The buttons on the screen have the names of the Wii Remote's. A finger beside them points at the picture.
+- **Flexible style:** a stick appears where your thumb lands on the left half of the screen.
+- **Edit on-screen layout:** move each button, make it larger or smaller, hide it, or make it more see-through.
+- **Face down = pause**, in the **Game** options: lay the device on its face, and the game stands still.
+
+These are new and have not been tried on a device yet.
+
 </details>
 
 <details>
@@ -283,6 +300,7 @@ This is the current button layout. It may still change.
 | Esc | The options |
 | F11 or Alt+Enter | Full screen |
 
+- Every key can be changed, also to a mouse button or the wheel: **Controls** in the options.
 - Hold the left mouse button to point.
 - Letters are for a US keyboard. On other keyboards, the keys in the same places work.
 
@@ -301,6 +319,7 @@ This is the current button layout. It may still change.
 - **No low HP warning:** the warning sound stays off
 - **HUD slides away:** the bar with HP, points and coins leaves the screen while nothing in it changes
 - **Enemy HP bars:** a bar under each enemy shows how much HP it has left
+- **Sounds as text:** doors, enemies, explosions and warnings appear as text, with the side they come from
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
 
 **Challenges** (**Mods**)

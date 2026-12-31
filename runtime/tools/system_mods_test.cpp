@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The player's changes to the game: found by the names in a program's map, and what they do to the registers.
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -8,15 +9,18 @@
 
 #include "recomp/program.h"
 #include "runtime.h"
+#include "system/captions.h"
 #include "system/health_bars.h"
 #include "system/item_names.h"
+#include "system/machine.h"
 #include "system/mods.h"
+#include "system/scenes.h"
 #include "system_test.h"
 
 namespace {
 
 constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kPouch = 0x80600000, kStory = 0x80601000, kEnemy = 0x80602000,
-                   kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100, kText2 = 0x8060B000;
+                   kPlayer = 0x80604000, kNpcs = 0x80608000, kRoom = 0x80608100, kText2 = 0x8060B000, kMario = kPlayer, kSeq = 0x8060C000;
 
 uint32_t at(const console::Map& map, const char* function, uint32_t offset) { return map.at(function) + offset; }
 
@@ -126,6 +130,28 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     run("pouchMain", 0);
     check(taken && waits && ld16(kPouch + 0x70) == 65 && ld16(kPouch + 0x72) == 65 && mods::items()[0].held == 2 && !mods::give_item(65), "an item comes into the bag while there is room");
     check(item_names::from_japanese("\x83\x7E\x83\x80\x82\xA0\x81\x5B\x90\x46\x82\x52\x82\x6F") == "ミムあー色３Ｐ", "Japanese names");
+
+    // sounds as text: a camera that sees x from -10 to 10
+    const auto text_for = [](const char* s) { const char* t = captions::text_for(s); return std::string(t ? t : ""); };
+    check(text_for("SFX_MAP_STG4_DOOR_OPEN1") == "sound_door_opens" && text_for("SFX_E_HAMMERBROS_ATTACK1") == "sound_attack" && text_for("SFX_P_MARIO_JUMP1").empty() && text_for("SFX_E_NINJA_BOMB_FIRE1") == "sound_explosion"
+          && text_for("SFX_EVT_KEY_SEARCH1").empty() && text_for("BGM_MAP_STG1").empty(), "sounds that say something have a text");
+    const uint32_t kLens = kNpcs + 0x7400, kPlace = kLens + 0x100, kSound = kLens + 0x120, kLenses = map.at("cameras");
+    const uint32_t lens_before = ld32(kLenses + 20);
+    for (uint32_t i = 0; i < 0xD4; i += 4) st32(kLens + i, 0);
+    const auto put = [](uint32_t at, float v) { st32(at, std::bit_cast<uint32_t>(v)); };
+    for (uint32_t i = 0; i < 3; i++) put(kLens + 0x54 + 20 * i, 1);
+    put(kLens + 0x94, .1f), put(kLens + 0x94 + 60, 1);
+    st32(kLenses + 20, kLens);
+    const auto sound = [&](const char* name, float x) {
+        strcpy((char*)ppc_ptr(kSound), name), put(kPlace, x), put(kPlace + 4, 0), put(kPlace + 8, 0);
+        c.r[3] = kSound, c.r[7] = kPlace, run("__spsndSFXOn", 0);
+        return captions::now();
+    };
+    check(sound("SFX_MAP_OPEN_DOOR1", 8).empty(), "no text unless the player wants it");
+    mods::set_option("sound_texts", 1);
+    check(sound("SFX_MAP_OPEN_DOOR1", 8).size() == 1 && captions::now()[0].side == 1 && sound("SFX_MAP_OPEN_DOOR1", -8)[0].side == -1 && captions::now().size() == 1, "a sound's text and its side");
+    check(sound("SFX_E_PANSY_SING1", 30).size() == 1 && sound("SFX_E_PANSY_SING1", 1).size() == 2 && !captions::now()[1].side, "sounds far away have none");
+    mods::set_option("sound_texts", 0), st32(kLenses + 20, lens_before);
 
     const uint32_t kEnemy = kNpcs + 0x200, kEye = kNpcs + 0x1000;  // a camera that sees everything as it is, 1000 wide
     st32(kNpcs, kNpcs), st32(kNpcs + 4, 1), st32(kNpcs + 8, kEnemy), st32(map.at("cameras") + 4 * 5, kEye);
@@ -249,10 +275,87 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(waited == 30 && !step(), "a wish that can't come true ends");
 }
 
+void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
+    Cpu c = {};
+    input::Remote remote, given;
+    const auto pressed = [&](const char* function, uint32_t offset, uint32_t channel = 0) { return c.r[3] = 0, c.r[0] = channel, sites.at(at(map, function, offset))(&c), c.r[3]; };
+    const auto page = [&] { return pressed("msgMain", 0x390) || pressed("msgWindow_Main", 0x320) || pressed("msgWindow_Clear_Main", 0x168); };
+    const auto step = [&](int times = 1) {
+        int pages = 0;
+        for (int i = 0; i < times; i++) given = scenes::read(remote), console::machine.remote.held = given.buttons, scenes::after_field(), pages += page();
+        return pages;
+    };
+    const auto sequence = [](uint32_t now, uint32_t next) { st32(kSeq, now), st32(kSeq + 4, next); };
+    const auto held_by = [](uint8_t scripts) { st8(kMario + 0x35, scripts); };
+    const auto ask = [&](uint32_t before) {
+        st32(kCode + 0x40, before);
+        c.lr = kCode + 0x4C;
+        sites.at(at(map, "wpadGetButtonsHeldRepeat", 0))(&c);
+    };
+    sequence(2, 2), held_by(0);
+    remote.buttons = input::kA;
+    step(40);
+    check(!scenes::fast() && given.buttons == input::kA, "the button turns while the player moves");
+    held_by(1);
+    step(10);
+    check(!scenes::fast() && given.buttons == input::kA, "and shortly after, as turning holds him, too");
+    step(40);
+    check(scenes::fast() && !given.buttons, "in a scene it makes it faster and does not turn");
+    check(step(10) == 5, "the pages of its text turn");
+    ask(0x7C7D1B78), step();
+    check(scenes::fast(), "the player's own step is no question");
+    ask(0), step();
+    check(!scenes::fast() && !step(3), "a question waits for the player");
+    step(20);
+    check(scenes::fast(), "after the answer it goes on");
+    sequence(3, 2), held_by(0), step(5), sequence(2, 3), step(5), sequence(3, 3), step(5);
+    check(scenes::fast(), "also to the next room");
+    sequence(2, 2), step();
+    check(!scenes::fast() && !given.buttons, "the player moves again, and the held button does nothing");
+    held_by(1), step();
+    check(scenes::fast(), "until the next scene");
+    scenes::stop(), step(50);
+    check(!scenes::fast(), "a loaded state ends it");
+    remote.buttons = 0, step(), remote.fast = true, step(2);
+    check(scenes::fast() && !given.fast, "its own button works at once");
+    remote.fast = false, step(), held_by(0), step();
+
+    const uint32_t next_map = map.at("nextMap"), title = map.at("titleName");
+    st32(next_map, 1), st32(next_map + 4, 1);
+    scenes::to_title(), sequence(3, 2), step(3);
+    check(ld32(kSeq + 4) == 2 && !(scenes::state() & scenes::kInRoom), "the way back to the title waits for the next room");
+    sequence(2, 2), step();
+    check(ld32(kSeq + 4) == 3 && ld32(next_map) == title && ld32(next_map + 4) == 0, "and leaves it as the game itself does");
+    sequence(2, 2), step(5);
+    check(ld32(kSeq + 4) == 2 && scenes::state() & scenes::kInRoom, "once");
+    scenes::to_title(), sequence(1, 1), step(), sequence(2, 2), step();
+    check(ld32(kSeq + 4) == 2, "but not from the title");
+
+    remote.buttons = input::kOne | input::kTwo;
+    check(step(20) == 10, "text runs while 1 and 2 are held");
+    remote.buttons = input::kTwo;
+    check(!step(20), "but not with one of them");
+    const auto again = [&](int times) {
+        int n = 0;
+        for (int i = 0; i < times; i++) step(), n += pressed("wpadGetButtonsPressed", 0x10) == input::kTwo;
+        return n;
+    };
+    check(!again(80), "a held button is pressed once");
+    mods::set_option("hold_again", 1);
+    remote.buttons = 0, step(), remote.buttons = input::kTwo;
+    check(!again(23) && again(80) == 10, "or again and again, if the player wants that");
+    check(!pressed("wpadGetButtonsPressed", 0x10, 0x840), "not on another Remote");
+    bool answered = false;
+    for (int i = 0; i < 40; i++) ask(0), answered |= again(1);
+    check(!answered, "a question gets no answer from it");
+    mods::set_option("hold_again", 0);
+    remote.buttons = 0, step(10);
+}
+
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}, {"cameras", 0x80605F00}, {"itemDataTable", kNpcs + 0x3000}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}, {"cameras", 0x80605F00}, {"itemDataTable", kNpcs + 0x3000}, {"nowSeq", kSeq}, {"nextMap", kSeq + 0x10}, {"titleName", kSeq + 0x20}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
     map.insert({"msgSearch", kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
@@ -297,6 +400,7 @@ void mods_tests() {
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     game_changes(map, sites);
     cheats(map, sites);
+    hands(map, sites);
     for (const char* name : {"cheats", "intro_skip", "instant_text", "one_is_no"}) mods::set_option(name, 0);
     mods::set_option("skip_fade", 1);
 }

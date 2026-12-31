@@ -36,6 +36,8 @@ void keep_answering(const std::function<void()>& change);
 bool event(const SDL_Event& e);
 void tick();
 float refresh_rate();
+SDL_Window* game();
+SDL_Renderer* renderer(SDL_Window* window);  // for a note over the game
 }  // namespace windows
 
 class Stage;

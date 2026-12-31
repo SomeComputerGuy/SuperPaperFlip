@@ -20,6 +20,8 @@ struct Row {
     ImagePtr picture;
     bool first = true, second = true;  // of a slot: it has the first button, and the second one works
     int usual = -1;  // what `at` is when the player has not changed it
+    std::function<void(Canvas&, Rect)> art = nullptr;  // of a note, above its words
+    float art_height = 0;
     bool changed() const { return usual >= 0 && enabled && at != usual; }
 };
 
@@ -51,6 +53,7 @@ public:
     void open(Rows page);
     size_t depth() const { return pages_.size(); }
     void ask(Dialog question, std::function<void(int)> answer);
+    void say(Dialog message);  // in the place of the one that is asked
     bool asking() const { return asking_; }
     bool unseen() const { return asking_ && !dialog_.drawn(); }
     void dismiss() { asking_ = false; }

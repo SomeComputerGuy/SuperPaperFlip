@@ -8,6 +8,13 @@
     <string name="pc_slow_graphics">SuperPaperFlip non può usare la tua scheda grafica. È stata trovata solo la lenta grafica software (%1$s).\n\nInstalla o aggiorna il driver della tua scheda grafica. Se è aggiornato, controlla che il tuo account utente possa usare la scheda grafica, poi avvia di nuovo SuperPaperFlip.</string>
     <string name="compile_info">Il gioco viene preparato per il tuo computer. Può richiedere diversi minuti, e alcune nuove versioni di SuperPaperFlip lo richiedono di nuovo.\n\nNel frattempo puoi usare altri programmi. In caso di interruzione, riprende da dove era arrivato.</string>
     <string name="pc_crash_text">È stato salvato un registro dell\'arresto anomalo. Allegalo se segnali il problema su GitHub:\n%1$s</string>
+    <string name="crash_safe_mode">Modalità sicura</string>
+    <string name="crash_safe_text">“Modalità sicura” avvia il gioco originale solo questa volta: risoluzione originale, senza immagini ridisegnate, senza modifiche al gioco e senza trucchi. Le tue impostazioni tornano al prossimo avvio.</string>
+    <string name="crash_reset">Ripristina immagine</string>
+    <string name="crash_reset_text">“Ripristina immagine” riporta per sempre risoluzione, formato dell’immagine e VSync ai valori iniziali. Il salvataggio e tutte le altre impostazioni restano.</string>
+    <string name="your_files">Apri la cartella dei tuoi file</string>
+    <string name="your_files_hint">I tuoi salvataggi e le tue impostazioni.</string>
+    <string name="folder_not_opened">Non è stato possibile aprire la cartella. Aprila nel tuo gestore di file.</string>
     <string name="portable_hidden">Una cartella «portable» accanto a SuperPaperFlip non viene usata? Esci, sposta solo SuperPaperFlip in un\'altra cartella con il Finder, metti lì accanto «portable» e riavvialo.</string>
     <string name="pc_update_folder">Questa copia di SuperPaperFlip non può sostituire i propri file qui:\n%1$s\n\nPuoi scaricare la nuova versione da GitHub:\n%2$s</string>
     <string name="pc_update_move">macOS avvia l\'app da una copia nascosta, quindi non può ancora aggiornarsi.\n\nChiudila, sposta SuperPaperFlip.app nella cartella Applicazioni dal Finder e aprila da lì. Ti proporrà di nuovo l\'aggiornamento.</string>
@@ -17,6 +24,8 @@
     <string name="pc_update_ask_text">Vuoi che SuperPaperFlip cerchi una nuova versione su GitHub a ogni avvio? Ti chiederà conferma prima di installarla.\n\nNon viene inviato nulla su di te o sul tuo gioco.</string>
     <string name="pc_fullscreen">Schermo intero</string>
     <string name="pc_fullscreen_mac">Opzione+Invio</string>
+    <string name="pc_keys_note">Scegli un\'azione, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Esc apre sempre le impostazioni, %1$s lo schermo intero. Nelle impostazioni funzionano sempre le frecce, Invio ed Esc, oltre ai tasti scelti qui.</string>
+    <string name="pc_rumble_hint">Sull\'ultimo controller usato</string>
     <string name="pc_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
     <string name="pc_update_curl">Per cercare aggiornamenti, SuperPaperFlip ha bisogno della libreria di sistema libcurl, che non è stata trovata. Installala oppure scarica le nuove versioni da GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher tiene aggiornato SuperPaperFlip.</string>

@@ -38,6 +38,7 @@
 #include "runtime.h"
 #include "system/devices.h"
 #include "system/mods.h"
+#include "system/scenes.h"
 #include "system/state.h"
 #include "system/state_file.h"
 #include "system/system.h"
@@ -61,6 +62,7 @@ namespace {
           "  --interpret                interprets all the same; with the functions that runs with that code found missing\n"
           "  --changed                  the program with our changes, as the app runs it (natives.h, mods.h)\n"
           "  --items                    at the end: the items of \"Give me an item\" and how many the player has\n"
+          "  --title <n>                with --changed: goes back to the title at field n\n"
           "  --option <name=value@n>    with --changed: a setting of the player (mods.cpp), from field n on; without @n from the start\n"
           "  --fields <n>               stops after n television fields (default 2000)\n"
           "  --rate <n>                 60 or 120 of them in a second\n"
@@ -88,6 +90,7 @@ namespace {
           "  --pause-saves              pauses in the middle of each save of the game: it has to be finished, and then nothing moves\n"
           "  --slots <folder> <n> <m>   as the app does it: saves in slot 1 at field n, while the game is paused, and loads it at\n"
           "                             field m; n 0: the game waits at its start and goes on from the newest state\n"
+          "  --slot <n>                 another one than slot 1 for that; 9 is the player's shortcut\n"
           "  --size <w> <h>             of the pictures, default 608 480\n"
           "  --paced                    not faster than the console\n"
           "  --shaders <which>          general or fast, only these (gx_replay)\n"
@@ -111,7 +114,7 @@ wii::Bytes read_file(const std::string& path) {
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
-uint32_t g_last_field = 2000;
+uint32_t g_last_field = 2000, g_title_at = 0;
 FILE* g_log = nullptr;
 std::string g_memory_file;
 bool g_list_items = false;
@@ -315,6 +318,7 @@ void take_state(Cpu* c, uint32_t function) {
 struct {
     std::string folder;
     uint32_t save = 0, load = 0;
+    int slot = 1;
 } g_slots;
 
 void wait_for(const char* what, const std::function<bool()>& done) {
@@ -358,13 +362,13 @@ void use_slots(uint32_t fields) {
         live::pause(true);
         std::thread([] {
             const unsigned before = states::last_result().number;
-            states::save(1);
+            states::save(g_slots.slot);
             wait_for("saved", [&] { return states::last_result().number != before; });
             wait_for("all written", [] { return !states::working(); });
             live::pause(false);
         }).detach();
     }
-    if (g_slots.save && fields == g_slots.load) g_slots.load = 0, states::load(1);
+    if (g_slots.save && fields == g_slots.load) g_slots.load = 0, states::load(g_slots.slot);
 }
 #endif
 
@@ -374,6 +378,11 @@ void retrace(uint32_t fields) {
     pause_saves(fields);
 #endif
     set_options(fields);
+    if (g_title_at && fields == g_title_at) scenes::to_title();
+#ifndef HEADLESS_DRAWS  // there live.cpp does it
+    scenes::after_field();
+#endif
+    if (static bool fast = false; scenes::fast() != fast) printf("field %u: the scene runs %s\n", fields, (fast = !fast) ? "faster" : "as usual");
     for (Watched& w : g_watched) {
         if (w.each) {
             if (fields % w.each == 0) printf("field %u: %s %.1f %.1f %.1f\n", fields, w.name.c_str(), ldf32(w.address), ldf32(w.address + 4), ldf32(w.address + 8));
@@ -404,7 +413,7 @@ input::Remote player(uint64_t time) {
     input::Remote remote = g_input.at(time);
     if (g_press_every && ++g_readings % g_press_every < 3) remote.buttons |= input::kTwo;
     if (g_input_log) g_input_log->add(time, remote);
-    return remote;
+    return scenes::read(remote);
 }
 
 class Reports : public gx::Output {
@@ -512,6 +521,7 @@ int run(int argc, char** argv) {
         else if (option == "--items") g_list_items = true;
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
+        else if (option == "--title") g_title_at = whole<uint32_t>(next());
         else if (option == "--state-again") g_state.again = true;
         else if (option == "--state-file") g_state.file = next();
         else if (option == "--state-at") state_at = next();
@@ -527,6 +537,7 @@ int run(int argc, char** argv) {
 #ifdef HEADLESS_DRAWS
         else if (option == "--size") g_live.options.width = whole<int>(next()), g_live.options.height = whole<int>(next());
         else if (option == "--slots") g_slots.folder = next(), g_slots.save = whole<uint32_t>(next()), g_slots.load = whole<uint32_t>(next());
+        else if (option == "--slot") g_slots.slot = whole<int>(next());
         else if (option == "--pause-saves") g_pause_saves = true;
         else if (option == "--paced") g_live.options.fields = -1;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;
