@@ -770,7 +770,7 @@ void register_write(Cpu*, uint32_t address, uint32_t, uint32_t) {
 int main(int argc, char** argv) {
     add_native();
 #ifdef _WIN32
-    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(g_source, argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
+    if (argc == 7 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(g_source, argv[4], argv[5], (size_t)atoll(argv[6])) ? 0 : 1;
 #endif
     const bool unseen = argc == 3 && !strncmp(argv[1], "--unseen", 8);
     if (unseen || (argc == 4 && !strcmp(argv[1], "--fault"))) {
