@@ -375,10 +375,10 @@ Switch them on and off while you play. Back up your save first.
 - The game runs at 60 fps, as on the Wii, also with a European disc.
 - **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways. All are new and not tried on a device yet.
   - The list has what your display can show: 120 fps from about 120 Hz on, 240 fps from about 240 Hz on. 180 fps is there only where every picture stands equally long, for example at 180 or 360 Hz.
-  - The game itself always runs 60 times a second, as on the Wii. So it plays the same, and the buttons do not react faster.
+  - The game itself always runs 60 times a second, as on the Wii. So nothing in it gets faster, and the buttons do not react faster either.
 - **Native:** every picture is drawn completely. In those between two steps of the game, everything that moves, and the view, is drawn a part of its way further.
   - It adds no delay and looks the cleanest, but your device draws two, three or four times as much. What it cannot keep up with makes the game slower.
-  - Fades, sliding textures and appearing letters still change 60 times a second. In long comparisons a few places differed by less than a thousandth of a unit, and a few sounds began 3 thousandths of a second earlier or later.
+  - Fades, sliding textures and appearing letters still change 60 times a second. In comparisons with 60 fps, most of the rooms tried were exactly equal. In some, positions differed a little, or a sound or the start of a room came up to a sixtieth of a second earlier or later. No hit, coin or door was different.
 - **Interpolated:** the app calculates the pictures in between. It needs no other file.
   - A picture in between takes less of the graphics chip than one of the game.
   - It adds about one picture of delay. When the room changes or the view turns, the game's own picture stays for a moment longer instead.
