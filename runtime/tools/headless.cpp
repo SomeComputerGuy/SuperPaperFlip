@@ -770,6 +770,7 @@ int run(int argc, char** argv) {
     }
     start.disc = disc.get(), start.program = &program, start.map = names;
     if (!console::prepare(start, error)) fatal("%s", error.c_str());
+    console::nand::take_the_same_time();
 #ifdef HEADLESS_DRAWS
     gfx::init();
     console::run(program.entry);

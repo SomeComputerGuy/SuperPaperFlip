@@ -26,6 +26,7 @@ std::map<std::string, std::vector<uint8_t>> g_files_before;  // what comes back 
 std::set<std::string> g_folders_before;
 std::future<bool> g_device;  // the change is on its way
 uint32_t g_changes = 0;
+bool g_same_time = false;
 
 std::string path_at(uint32_t address) { return {(const char*)ppc_ptr(address), strnlen((const char*)ppc_ptr(address), 64)}; }
 bool exists(const std::string& path) { return g_files.count(path) || g_folders.count(path); }
@@ -46,6 +47,7 @@ void change_device(std::function<bool()> change) {
     g_files_before = g_files, g_folders_before = g_folders;
     g_changes++;
     g_device = std::async(std::launch::async, std::move(change));
+    if (g_same_time) g_device.wait();
 }
 
 int32_t rename(const std::string& from, const std::string& to) {
@@ -91,6 +93,8 @@ int32_t remove(const std::string& path) {
 uint32_t changes() { return g_changes; }
 
 bool on_its_way() { return g_device.valid() && g_device.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
+
+void take_the_same_time() { g_same_time = true; }
 
 bool settle() {
     if (!g_device.valid() || g_device.get()) return true;
