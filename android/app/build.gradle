@@ -49,6 +49,7 @@ android {
             abiFilters appAbi
         }
         buildConfigField 'boolean', 'PUBLIC_RELEASE', publicRelease.toString()
+        buildConfigField 'boolean', 'UPDATES', (publicRelease && project.hasProperty('superpaperflipVersionName')).toString()
         externalNativeBuild {
             cmake {
                 targets 'superpaperflip'

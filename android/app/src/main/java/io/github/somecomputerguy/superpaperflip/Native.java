@@ -74,6 +74,14 @@ final class Native {
     static native void stop();
     static native String reportInfo();
 
+    static native String[] updateAddresses();
+    static native boolean updateAllowed(String url);
+    static native String updateTag(String page);
+    static native boolean updateNoneYet(String page);
+    static native boolean updateNewer(String version, String than);
+    static native byte[] updateFind(byte[] json, String own, boolean pre);
+    static native long updateAgainAt(long now, long retryAfter, long remaining, long reset);
+
     /** what is printed on the buttons for 2, 1 and A; empty: the game shows its own. `brand`: 0 plain letters, 1 Xbox, 2 PlayStation */
     static native void setButtonMarks(String two, String one, String flip, int brand);
     static native void setPad(int buttons, float lx, float ly, float rx, float ry, boolean oneStick);

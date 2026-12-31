@@ -34,9 +34,10 @@ public final class WorkService extends Service {
 
     /** The one long job that may run, shared by every MainActivity instance. */
     static final class Work {
-        static final int OPEN = 1, COMPILE = 2;
+        static final int OPEN = 1, COMPILE = 2, UPDATE = 3;
         private static final int SHOW_MS = 2000;     // opening mostly takes less: no notification then
-        private static int running;                  // OPEN, COMPILE or 0
+        private static int running;                  // OPEN, COMPILE, UPDATE or 0
+        private static int last;                     // the kind of the newest job
         private static volatile long startedAt;               // SystemClock.elapsedRealtime()
         private static volatile boolean cancelled;
         private static int finished;                 // a finished job not yet shown by an activity
@@ -62,12 +63,13 @@ public final class WorkService extends Service {
         /** Starts `job` (returns null or an error) unless a job is running; the result goes to MainActivity.workFinished. */
         static synchronized boolean start(Context ctx, int kind, Callable<String> job) {
             if (running != 0) return false;
-            running = kind;
+            running = last = kind;
             cancelled = false;
             finished = 0;
             startedAt = SystemClock.elapsedRealtime();
             Context app = ctx.getApplicationContext();
             if (kind == OPEN) new Handler(Looper.getMainLooper()).postDelayed(() -> { if (running() == kind) show(app, WorkService.class); }, SHOW_MS);
+            else if (kind == UPDATE) show(app, WorkService.class);
             new Thread(() -> {
                 String err;
                 try {
@@ -86,7 +88,7 @@ public final class WorkService extends Service {
                     MainActivity a = MainActivity.instance;
                     if (a != null && !a.isDestroyed()) takeFinished(a);
                 });
-            }, kind == OPEN ? "open" : "compile").start();
+            }, kind == OPEN ? "open" : kind == UPDATE ? "update" : "compile").start();
             return true;
         }
 
@@ -94,7 +96,7 @@ public final class WorkService extends Service {
 
         /** The app is in front: what Android may have refused in the background is asked for again. */
         static void showAgain(Context app) {
-            if (opensLong()) show(app, WorkService.class);
+            if (opensLong() || running() == UPDATE) show(app, WorkService.class);
             PrepareService.Job.showAgain();
         }
 
@@ -113,7 +115,7 @@ public final class WorkService extends Service {
             String err;
             boolean wasCancelled;
             synchronized (Work.class) {
-                if (finished == 0) return false;
+                if (finished == 0 || finished == UPDATE && !a.inFront()) return false;
                 kind = finished;
                 err = finishedErr;
                 wasCancelled = finishedCancelled;
@@ -146,6 +148,7 @@ public final class WorkService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         started = startId;
         if (forStates && !opens()) show(this, notification(this, R.string.quit_saving, "", 0));
+        else if (Work.last == Work.UPDATE) show(this, updating());
         else {
             show(this, opening(this));
             if (!bound) bound = bindService(new Intent(this, PrepareService.class), prepare, BIND_AUTO_CREATE);
@@ -177,7 +180,8 @@ public final class WorkService extends Service {
 
     private void update() {
         forStates = forStates && Native.statesWorking();
-        if (!opens() && !forStates) {
+        final boolean loads = Work.running() == Work.UPDATE;
+        if (!opens() && !forStates && !loads) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf(started);
             MainActivity a = MainActivity.instance;
@@ -186,12 +190,20 @@ public final class WorkService extends Service {
             removedActivity = null;
             return;
         }
+        if (loads) update(this, updating());
         handler.postDelayed(update, 1000);
     }
 
     static void update(Service s, Notification n) { s.getSystemService(NotificationManager.class).notify(ID, n); }
 
     static Notification opening(Context c) { return notification(c, R.string.check_running, "", 0); }
+
+    private Notification updating() {
+        long[] p = Updater.progress();
+        int done = p[1] > 0 ? (int) (p[0] * 10000 / p[1]) : 0;
+        long s = Work.elapsedSeconds();
+        return notification(this, R.string.update_loading, done > 0 ? getString(R.string.work_detail, percent(done), s / 60, s % 60) : "", done);
+    }
 
     static int percent(int done) { return Math.min(99, done / 100); }
 

@@ -11,14 +11,17 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** Hands the crash logs (CrashLogs) and the game log's zip (About > Share game logs) to the app the player shares them with. */
+/** Hands the crash logs (CrashLogs) and the game log's zip (About > Share game logs) to the app the player shares them with, and an update to Android's installer. */
 public final class CrashLogProvider extends ContentProvider {
     static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".crashlogs";
+
+    static final String APK = "application/vnd.android.package-archive";
 
     static Uri uri(File log) { return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(log.getName()).build(); }
 
     private File file(Uri u) throws FileNotFoundException {
         String name = u.getLastPathSegment();
+        if (Updater.FILE.equals(name) && Updater.file(getContext()).isFile()) return Updater.file(getContext());
         if (name == null || !CrashLogs.isLogName(name) && !CrashLogs.isGameLogName(name)) throw new FileNotFoundException(String.valueOf(u));
         File f = new File(CrashLogs.dir(getContext()), name);
         if (!f.isFile()) throw new FileNotFoundException(name);
@@ -54,6 +57,7 @@ public final class CrashLogProvider extends ContentProvider {
     @Override
     public String getType(Uri u) {
         String n = u.getLastPathSegment();
+        if (Updater.FILE.equals(n)) return APK;
         return n != null && CrashLogs.isGameLogName(n) ? "application/zip" : "text/plain";
     }
 

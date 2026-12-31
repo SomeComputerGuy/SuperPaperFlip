@@ -13,6 +13,8 @@ namespace recomp {
 std::string machine_name();
 std::string code_base_key(const Source& source);
 std::string code_part_key();
+// changes with everything that makes the code be prepared again; a release tells its own (tools/release/code_mark.sh)
+std::string code_mark();
 // for the code in `dir`, with what earlier runs noted there (missed.h)
 std::string code_cache_key(const Source& source, const std::string& dir);
 // true if `dir` holds all code for `key`

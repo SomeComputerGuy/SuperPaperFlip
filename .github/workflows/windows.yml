@@ -111,11 +111,13 @@ jobs:
       - name: Program
         run: |
           cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/mingw.cmake" \
-            -DSUPERPAPERFLIP_LLVM_DIR="$ROOT/build/llvm-windows/install" -DGLSLC="$GLSLC" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}"
+            -DSUPERPAPERFLIP_LLVM_DIR="$ROOT/build/llvm-windows/install" -DGLSLC="$GLSLC" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}" -DSUPERPAPERFLIP_UPDATES=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }}
           ninja -C build/windows superpaperflip
 
       - name: Package and legal check
-        run: sh tools/windows/package.sh build/windows out "$VERSION"
+        run: |
+          sh tools/windows/package.sh build/windows out "$VERSION"
+          sh tools/release/code_mark.sh build/windows superpaperflip-windows-${{ matrix.arch }} > out/superpaperflip-windows-${{ matrix.arch }}.code
 
       - uses: actions/upload-artifact@v7
         with:

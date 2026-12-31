@@ -67,14 +67,18 @@ final class FilePage {
     private boolean ownHasAny() { return endings == null || a.importedGames().length > 0; }
 
     private boolean openAccess() {
-        for (Intent i : new Intent[] {new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", a.getPackageName(), null)),
-                new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)})
+        return openAccess(a, MainActivity.ALLOW_FILES, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+    }
+
+    /** Opens the page where Android allows something: `own`, the one for this app, or else `all`, the list of apps. */
+    static boolean openAccess(MainActivity a, int request, String own, String all) {
+        for (Intent i : new Intent[] {new Intent(own, Uri.fromParts("package", a.getPackageName(), null)), new Intent(all)})
             try {
                 if (MainActivity.stub(a, i)) continue;
-                a.startActivityForResult(i, MainActivity.ALLOW_FILES);
+                a.startActivityForResult(i, request);
                 return true;
             } catch (ActivityNotFoundException | SecurityException e) {
-                Log.w("superpaperflip", "all files access: " + e);
+                Log.w("superpaperflip", own + ": " + e);
             }
         return false;
     }

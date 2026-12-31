@@ -22,7 +22,7 @@ llvm_map_components_to_libnames(SUPERPAPERFLIP_LLVM_LIBS ${SUPERPAPERFLIP_LLVM_C
 target_sources(superpaperflip PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
                             runtime/src/recomp/codegen.cpp runtime/src/recomp/build_code.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
 set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
-                            runtime/src/recomp/codegen.cpp PROPERTIES
+                            runtime/src/recomp/codegen.cpp runtime/src/update.cpp PROPERTIES
                             INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
 target_compile_definitions(superpaperflip PRIVATE ${RECOMP_TARGET_DEFINE})
 include(cmake/interpreter.cmake)

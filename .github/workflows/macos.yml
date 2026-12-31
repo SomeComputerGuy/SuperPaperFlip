@@ -83,7 +83,7 @@ jobs:
       - name: Program
         run: |
           cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DGLSLC="$GLSLC" -DSUPERPAPERFLIP_OPS_CLANG="$OPS_CLANG" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}"
+            -DGLSLC="$GLSLC" -DSUPERPAPERFLIP_OPS_CLANG="$OPS_CLANG" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}" -DSUPERPAPERFLIP_UPDATES=${{ (inputs.tag || startsWith(github.ref, 'refs/tags/v')) && 'ON' || 'OFF' }}
           ninja -C build/macos -k 0 superpaperflip recomp_test gx_test loader_test system_test redraw_test
           build/macos/recomp_test build/recomp-test
           build/macos/loader_test build/loader-test
@@ -95,7 +95,9 @@ jobs:
           else MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=0 NCNN_VULKAN_DRIVER="$PWD/build/macos/libMoltenVK.dylib" build/macos/redraw_test build/redraw-test; fi
 
       - name: Package and legal check
-        run: tools/macos/package.sh build/macos out "$VERSION"
+        run: |
+          tools/macos/package.sh build/macos out "$VERSION"
+          sh tools/release/code_mark.sh build/macos superpaperflip-macos-${{ matrix.cpu }} > out/superpaperflip-macos-${{ matrix.cpu }}.code
 
       - uses: actions/upload-artifact@v7
         with:
@@ -157,4 +159,8 @@ jobs:
         run: |
           until [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" = false ]; do sleep 60; done
           ls -la superpaperflip-macos-*
+          cut -d' ' -f1-3 superpaperflip-macos-*.code > ours.txt
+          gh release view "$VERSION" --json body -q .body > body.txt
+          { grep -vFf ours.txt body.txt || true; cat superpaperflip-macos-*.code; } > notes.txt
+          gh release edit "$VERSION" --notes-file notes.txt
           gh release upload "$VERSION" superpaperflip-macos-*-"$VERSION".zip --clobber

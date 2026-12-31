@@ -989,6 +989,12 @@ final class OptionsMenu extends Dialog {
         });
         group(R.string.opt_group_files);
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
+        if (BuildConfig.UPDATES) {
+            group(R.string.opt_group_updates);
+            toggle(R.string.opt_auto_update, R.string.opt_auto_update_hint, a.prefs.getBoolean(Updater.AUTO, false), on -> a.prefs.edit().putBoolean(Updater.AUTO, on).apply());
+            submenu(rowText(a.getString(R.string.opt_check_updates), a.getString(R.string.opt_check_updates_hint, Updater.OWN)), a.updater::ask);
+            toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.pre(a.prefs), on -> a.prefs.edit().putBoolean(Updater.PRE, on).apply());
+        }
         group(R.string.opt_group_trouble);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
     }

@@ -219,12 +219,45 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             gpuLossSeen = true;
             if (offerDriverAfterLoss(this::checkAndStart)) return;
         }
+        if (!PrepareService.Job.goesOn(this) && updater.atStart(getIntent().getBooleanExtra(RestartActivity.EXTRA_RESTARTED, false))) return;
         if (!complete || PrepareService.Job.goesOn(this)) {
             runCompile();
             return;
         }
         play();
     }
+
+    // ---- updates
+
+    final Updater updater = new Updater(this);
+
+    boolean gameStarted() { return playing; }
+
+    void showPage(Consumer<Consumer<View>> page) { page.accept(this::setContentView); }
+
+    void showLooking(Consumer<View> show) {
+        LinearLayout box = card();
+        TextView detail = cardText("");
+        box.addView(statusLine(cardText(getString(R.string.update_looking)), detail));
+        show.accept(bannerScreen(box, workFooter(new ArtProgressBar(this), null)));
+        keepScreenOn();
+    }
+
+    void showQuestion(String text, int left, Runnable no, int right, Runnable yes, Runnable notes, Runnable skip, Consumer<View> show) {
+        setupMusic(null);
+        LinearLayout box = card();
+        box.addView(cardText(text));
+        if (notes != null) {
+            box.addView(cardButton(R.string.update_notes, v -> notes.run(), false));
+            box.addView(cardButton(R.string.update_skip, v -> skip.run(), false));
+        }
+        box.addView(cardButton(left, v -> no.run(), false));
+        box.addView(cardButton(right, v -> yes.run(), true));
+        show.accept(bannerScreen(box, null));
+        keepScreenOn();
+    }
+
+    void restartForUpdate() { restart(null, false); }
 
     private void open(Uri file) {
         Context app = getApplicationContext();
@@ -293,7 +326,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // without its code the game can't start; the pictures can be redrawn again
         if (free < COMPILE_SPACE && new File(getNoBackupFilesDir(), "code-pictures").delete()) free = new StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
         if (free >= COMPILE_SPACE) return null;
-        return getString(R.string.space_title) + "\n\n" + getString(R.string.space_text, COMPILE_SPACE >> 20, free >> 20, ((COMPILE_SPACE - free) >> 20) + 1);
+        return getString(R.string.space_title) + "\n\n" + spaceText(COMPILE_SPACE, free);
+    }
+
+    String spaceText(long need, long free) {
+        long needs = (need + (1 << 20) - 1) >> 20, has = free >> 20;
+        return getString(R.string.space_text, needs, has, Math.max(1, needs - has));
     }
 
     /** A job of WorkService.Work finished (called on the main thread, possibly in a later activity). */
@@ -302,7 +340,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             stopDialog.dismiss();
             stopDialog = null;
         }
-        if (kind == WorkService.Work.OPEN) {
+        if (kind == WorkService.Work.UPDATE) updater.finished(err, cancelled);
+        else if (kind == WorkService.Work.OPEN) {
             opened = err == null;
             if (opened) checkAndStart();
             else {
@@ -374,6 +413,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == ALLOW_FILES && filePage != null) filePage.show();
+        if (request == Updater.ALLOW || request == Updater.INSTALL) {
+            updater.back(request, result);
+            return;
+        }
         if (request == CHOOSE_DRIVER) {
             if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
             else driverChosen();
@@ -724,17 +767,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private GameDialog stopDialog;
 
     /** How far the work of WorkService.Work is, also when the app is opened again while it runs. */
-    private void showWorkScreen(int kind) {
-        boolean compile = kind == WorkService.Work.COMPILE;
+    void showWorkScreen(int kind) {
+        boolean compile = kind == WorkService.Work.COMPILE, update = kind == WorkService.Work.UPDATE;
         LinearLayout box = card();
         TextView detail = cardText("");
-        box.addView(statusLine(cardText(getString(compile ? R.string.compile_running : opened || !prefs.contains(GAME) ? R.string.check_running : R.string.game_starting)), detail));
+        box.addView(statusLine(cardText(update ? updater.runningTitle() : getString(compile ? R.string.compile_running : opened || !prefs.contains(GAME) ? R.string.check_running : R.string.game_starting)), detail));
+        if (update) box.addView(cardText(updater.runningText()));
         ArtProgressBar bar = new ArtProgressBar(this);
         bar.setMax(10000);
-        workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : null;
+        workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : update ? cardButton(R.string.update_play, v -> stopWork(), false) : null;
         View screen = bannerScreen(box, workFooter(bar, workCancel));
         if (compile) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(PrepareService.Job.draws() ? R.string.pictures_info : R.string.compile_info)), false);
-        if (compile && WorkService.Work.stopping()) showStopping();
+        if (update) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.update_info)), false);
+        if ((compile || update) && WorkService.Work.stopping()) showStopping();
         final TextView words = (TextView) ((ViewGroup) box.getChildAt(0)).getChildAt(0);
         setupMusic(screen);
         setContentView(screen);
@@ -745,7 +790,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
             @Override
             public void run() {
-                if (!compile || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (!compile && !update || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (update) {
+                    long[] p = Updater.progress();
+                    bar.setProgress((int) (p[0] * 10000 / p[1]));
+                    detail.setText(Updater.installing() ? getString(R.string.update_installing) : getString(R.string.extract_detail_short, p[0] >> 20, (p[1] + (1 << 20) - 1) >> 20));
+                    if (WorkService.Work.stopping()) showStopping();
+                    else {
+                        workCancel.setEnabled(Updater.canStop());
+                        workCancel.setAlpha(Updater.canStop() ? 1 : 0.5f);
+                    }
+                    musicShown();
+                    handler.postDelayed(this, 500);
+                    return;
+                }
                 int done = PrepareService.Job.done();
                 if (PrepareService.Job.draws() && !drawing) {
                     drawing = true;
@@ -767,7 +825,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void stopWork() {
         WorkService.Work.markCancelled();
-        PrepareService.Job.stop();
+        if (WorkService.Work.running() == WorkService.Work.UPDATE) Updater.stop(this);
+        else PrepareService.Job.stop();
         showStopping();
     }
 
@@ -1453,6 +1512,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         setupMusicGoesOn();
         WorkService.Work.showAgain(getApplicationContext());
+        updater.resumed();
+        WorkService.Work.takeFinished(this);
     }
 
     @Override

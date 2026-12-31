@@ -13,6 +13,7 @@ import java.io.File;
  * two never run side by side, empties a folder of its files or deletes a file if asked to, then launches the game again.
  */
 public final class RestartActivity extends Activity {
+    static final String EXTRA_RESTARTED = "restarted";  // to MainActivity: the app restarted itself
     static final String EXTRA_PID = "pid";
     static final String EXTRA_CLEAR = "clear";  // a folder to empty, or a file to delete, once the game can no longer write to it
     static final String EXTRA_ALL = "all";      // with the folders in it
@@ -43,6 +44,7 @@ public final class RestartActivity extends Activity {
             runOnUiThread(() -> {
                 Intent i = new Intent(this, MainActivity.class);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                i.putExtra(EXTRA_RESTARTED, true);
                 startActivity(i);
                 finish();
                 Process.killProcess(Process.myPid());
