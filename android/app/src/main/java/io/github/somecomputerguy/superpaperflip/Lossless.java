@@ -169,6 +169,7 @@ final class Lossless {
             return problem == null ? "" : problem;
         }, problem -> {
             if (problem == null || !problem.isEmpty()) {
+                apply();  // the one from before goes on
                 say(a.getString(R.string.fg_bad_dll, problem));
                 return;
             }
