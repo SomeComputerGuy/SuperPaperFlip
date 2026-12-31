@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 
@@ -109,6 +110,11 @@ private:
     bool load(const std::string& path, std::string& error, std::string& why) {
         recomp::set_code_patch(nullptr);  // that of a copy opened before
         program_.patch = nullptr;
+        uint8_t id[4] = {};
+        console::Region region;
+        disc_->read(0, sizeof id, id);
+        if (memcmp(id, "R8P", 3)) return error = "another game", why = "game_wrong", false;
+        if (!console::region_of((char)id[3], region)) return error = "unknown region " + std::to_string(id[3]), why = "game_unknown", false;
         wii::Bytes main, packed, module;
         if (!disc_->file("/main.dol", main) || !disc_->file("rel/relF.bin", packed)) return error = "it has no program", why = "game_wrong", false;
         if (!wii::load_program(main, packed, program_, error) || !wii::unpack_lz(packed, module, error) ||
