@@ -43,6 +43,7 @@ W(86)  // gfx::GxPipelines::Key::options
 uint texture_kind(uint n) { return bits(k85, int(n) * 2, 2); }
 bool six_bits() { return (k86 & 1u) != 0u; }
 uint layer_count() { return bits(k86, 4, 4); }
+bool layers_moved() { return (k86 & 256u) != 0u; }  // each has its own coordinate, with the rows of its number
 #else
 #define WORD_AT(n) draw.pipeline[(n) >> 2][(n) & 3]
 #define WORD(n) WORD_AT(n)
@@ -50,7 +51,7 @@ uint texture_kind(uint n) { return 0u; }
 bool six_bits() { return (draw.call.z & 1u) != 0u; }
 #endif
 
-#ifdef SMALL
+#if defined SMALL && !defined LAYERS
 const int kCoords = 2;
 #else
 const int kCoords = 8;

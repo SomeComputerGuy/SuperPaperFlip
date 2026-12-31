@@ -133,7 +133,8 @@ vec4 color(Vertex v, int i, vec3 position, vec3 normal) {
 }
 
 // ---- texture coordinates
-vec3 regular_coord(Vertex v, int i) {
+// `rows`: the first word for the rows of its matrix is that of this coordinate
+vec3 regular_coord(Vertex v, int i, int rows) {
     uint source = coord_source(uint(i)), from = bits(source, 7, 5);
     vec4 p = vec4(0.0, 0.0, 1.0, 1.0);
     if (from == 0u) p.xyz = three(v, place(1u));
@@ -146,7 +147,7 @@ vec3 regular_coord(Vertex v, int i) {
     }
     p = mix(p, vec4(1.0), isnan(p));
     if ((source & 4u) == 0u) p.z = 1.0;
-    uint first = state_word(kCoordRows + i) + (i < 4 ? v.matrices[0] >> (6 + 6 * i) & 63u : v.matrices[1] >> (6 * (i - 4)) & 63u);
+    uint first = state_word(kCoordRows + rows) + (i < 4 ? v.matrices[0] >> (6 + 6 * i) & 63u : v.matrices[1] >> (6 * (i - 4)) & 63u);
     vec3 r = vec3(dot(row(first), p), dot(row(first + 1u), p), 1.0);
     if ((source & 2u) != 0u) r.z = dot(row(first + 2u), p);
     return r;
@@ -165,7 +166,7 @@ vec3 coord(Vertex v, int i, vec3 position, vec3 before[kCoords]) {
         return r + vec3(dot(to, vec3(dot(r0, t), dot(r1, t), dot(r2, t))), dot(to, vec3(dot(r0, b), dot(r1, b), dot(r2, b))), 0.0);
     }
     if (kind != 0u) return vec3(colors[kind == 2u ? 0 : 1].xy / 255.0, 1.0);
-    vec3 r = regular_coord(v, i);
+    vec3 r = regular_coord(v, i, i);
     if (second_matrices()) {
         vec4 p = vec4(normalized(i) ? unit(r) : r, 1.0);
         uint first = state_word(kSecondRows + i);
@@ -234,7 +235,13 @@ void main() {
         coords[i] = vec3(made[i].xy * scale, made[i].z); \
         if ((s & wide_bit) != 0u) coords[i].xy += wider * scale; \
     } else coords[i] = vec3(0.0);
-#ifdef FAST
+#if defined LAYERS
+    // one coordinate: that of the draw, or with the rows of each layer
+    COORD(0)
+    vec2 layer_scale = vec2(bits(state_word(kCoordScale), 0, 16), bits(state_word(kCoordScale + 1), 0, 16)) + 1.0;
+#define LAYER(i) coords[i] = layers_moved() && layer_count() > uint(i) ? vec3(regular_coord(v, 0, i).xy * layer_scale, 1.0) : vec3(0.0);
+    LAYER(1) LAYER(2) LAYER(3) LAYER(4) LAYER(5) LAYER(6) LAYER(7)
+#elif defined FAST
     COORD(0) COORD(1)
 #ifndef SMALL
     COORD(2) COORD(3) COORD(4) COORD(5) COORD(6) COORD(7)

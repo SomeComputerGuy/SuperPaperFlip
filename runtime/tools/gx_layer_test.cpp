@@ -172,7 +172,8 @@ struct Pile {
             f.draws.push_back({0, 6, i, 1, 0, i, 0, i, true});
         }
     }
-    uint32_t count(uint32_t first = 0, uint32_t end = 5) const { return same_layers(f, pipelines, {}, first, end); }
+    uint32_t count(uint32_t first = 0, uint32_t end = 5) const { return same_layers(f, pipelines, {}, first, end).count; }
+    bool moved() const { return same_layers(f, pipelines, {}, 0, 5).moved; }
 };
 
 void joined() {
@@ -190,7 +191,13 @@ void joined() {
         return p.count();
     };
     CHECK(third([](Pile& p) { p.f.rows[13][3] = word(1e-12f); }) == 5);
-    CHECK(third([](Pile& p) { p.f.rows[13][3] = word(0.001f); }) == 2);
+    CHECK(third([](Pile& p) { p.f.rows[13][3] = word(0.001f); }) == 5);
+    CHECK(!good.moved());
+    Pile drifts;
+    drifts.f.rows[13][3] = word(1e-12f);
+    CHECK(!drifts.moved());  // less than anybody can see
+    drifts.f.rows[13][3] = word(0.001f);
+    CHECK(drifts.moved());
     CHECK(third([](Pile& p) { p.f.rows[10][3] = word(1); }) == 2);
     CHECK(third([](Pile& p) { p.f.vertices[p.f.objects[2].vertices] = word(1); }) == 2);
     CHECK(third([](Pile& p) { p.f.states[2].alpha = 2; }) == 2);

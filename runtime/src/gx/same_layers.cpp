@@ -51,19 +51,20 @@ bool same_row(const Row& a, const Row& b) {
 
 }  // namespace
 
-uint32_t same_layers(const Frame& f, const std::vector<Pipeline>& pipelines, const std::vector<uint32_t>& cached, uint32_t first, uint32_t end) {
+Layers same_layers(const Frame& f, const std::vector<Pipeline>& pipelines, const std::vector<uint32_t>& cached, uint32_t first, uint32_t end) {
     const DrawCall& d = f.draws[first];
     const Pipeline& p = pipelines[d.pipeline];
-    if (first + 1 >= end || f.draws[first + 1].pipeline != d.pipeline || !possible(f, d, p)) return 1;
+    if (first + 1 >= end || f.draws[first + 1].pipeline != d.pipeline || !possible(f, d, p)) return {1, false};
     const uint32_t* const index = &f.indices[d.first_index];
     uint32_t last = 0;
     for (uint32_t i = 0; i < 6; ++i) {
-        if (index[i] >> 16) return 1;
+        if (index[i] >> 16) return {1, false};
         last = std::max(last, index[i]);
     }
     const Object& o = f.objects[d.first_object];
     const size_t words = size_t(last + 1) * layout_words(p.layout);
     uint32_t count = 1;
+    bool moved = false;
     for (; count < kMostLayers && first + count < end; ++count) {
         const DrawCall& e = f.draws[first + count];
         if (e.pipeline != d.pipeline || e.view != d.view || e.vertices_in_frame != d.vertices_in_frame || !possible(f, e, p)) break;
@@ -74,10 +75,10 @@ uint32_t same_layers(const Frame& f, const std::vector<Pipeline>& pipelines, con
         if (!std::equal(vertices + o.vertices, vertices + o.vertices + words, vertices + other.vertices)) break;
         bool same = true;
         for (uint32_t i = 0; i < 3; ++i) same &= f.rows[o.position + i] == f.rows[other.position + i];
-        for (uint32_t i = 0; i < 2; ++i) same &= same_row(f.rows[f.states[d.state].coord_rows[0] + i], f.rows[f.states[e.state].coord_rows[0] + i]);
         if (!same) break;
+        for (uint32_t i = 0; i < 2; ++i) moved |= !same_row(f.rows[f.states[d.state].coord_rows[0] + i], f.rows[f.states[e.state].coord_rows[0] + i]);
     }
-    return count;
+    return {count, moved};
 }
 
 TextureSet textures_of_layers(const Frame& f, uint32_t first, uint32_t count) {

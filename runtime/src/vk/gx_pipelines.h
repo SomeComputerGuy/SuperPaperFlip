@@ -81,7 +81,7 @@ public:
         gx::Pipeline state;
         uint32_t textures;  // two bits each: 0 anything, 1 linear and 2 nearest, both without smaller levels
         uint32_t options;
-        static constexpr uint32_t kSixBits = 1, kStub = 2, kRoundsDepth = 4, kLayers = 16;  // times their number, see gx/same_layers.h
+        static constexpr uint32_t kSixBits = 1, kStub = 2, kRoundsDepth = 4, kLayers = 16;  // times gx::Layers::number()
     };
     static constexpr uint32_t kWords = sizeof(Key) / 4;
 
@@ -100,7 +100,7 @@ public:
     void next_frame();
     // `number`: that of the state in FrameBuilder::pipelines()
     // `is_general`: with R.dynamicState the draw has to set cull_and_depth() too.
-    // `layers`: that many draws in one. There is no general one for them: VK_NULL_HANDLE until the fast one is ready.
+    // `layers`: gx::Layers::number() of draws that are one. There is no general one for them: VK_NULL_HANDLE until the fast one is ready.
     VkPipeline find(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers = 0);
     // whether draws wait for their fast pipeline
     bool waits(Shaders shaders) const { return shaders == Shaders::Game ? slow_general_ && !no_fast_ : shaders != Shaders::General; }

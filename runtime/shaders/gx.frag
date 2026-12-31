@@ -9,7 +9,7 @@
 // KEEPS_ALL: the alpha test lets everything pass. ONE_ALPHA: what is blended with is what is written.
 // MOST (with FAST, without SMALL): of 16 stages only the first 4 or 8, or all; a state is made quickly from a small shader.
 // LAYERS (with SMALL): several draws in one, see gx/same_layers.h. Layer n has the texture n and its colour in the place
-// of the second matrix n, which such a draw does not have.
+// of the second matrix n, which such a draw does not have. They have one coordinate, or each its own.
 // STUB: only the first texture, to measure what the rest costs.
 #include "gx_state.glsl"
 #ifdef EARLY
@@ -40,7 +40,7 @@ vec4 read_texture(uint n, vec2 at, float level) {
     }
 }
 
-#if defined FAST && !defined LAYERS
+#ifdef FAST
 // The chip chooses the level. The sampler lets it see only those of a picture of ours that are larger than the game's.
 vec4 read_plain_texture(uint n, vec2 at) {
     switch (n) {
@@ -67,7 +67,7 @@ vec2 coordinate(uint n) {
     vec3 c = coords[0];
     switch (n) {
     case 1u: c = coords[1]; break;
-#ifndef SMALL
+#if !defined SMALL || defined LAYERS
     case 2u: c = coords[2]; break;
     case 3u: c = coords[3]; break;
     case 4u: c = coords[4]; break;
@@ -78,6 +78,14 @@ vec2 coordinate(uint n) {
     }
     return projective(n) && c.z != 0.0 ? c.xy / c.z : c.xy;
 }
+
+#ifdef LAYERS
+// all have one size
+vec2 layer_place(uint n) {
+    vec3 steps = draw.texture_steps[0].xyz;
+    return (trunc(coordinate(n) * steps.x) + (texture_kind(n) == 1u ? 0.0 : 0.5)) * steps.yz;
+}
+#endif
 
 // `at` in 1/128 texels, whole numbers; `from` in texels: how far it moves to the next pixel says how small the texture is
 vec4 texel(uint n, vec2 at, vec2 from) {
@@ -513,8 +521,19 @@ void main() {
 #ifdef LAYERS
     // the colour is worked out only for the one that is seen
     bool found = false;
+    if (layers_moved()) {
+        // Each at its own place: to read them all at once takes a small chip less time than to ask after each one.
+        vec4 read[8], seen = vec4(0.0);
+        uint which = 0u;
+#define READ(n) if (layer_count() > n) read[n] = read_plain_texture(n, layer_place(n));
+#define CHOOSE(n) if (layer_count() > n) { layer = n; layer_texel = floor(read[n] * 255.0 + 0.5); if (colored(result)) found = true, which = n, seen = read[n]; }
+        READ(0u) READ(1u) READ(2u) READ(3u) READ(4u) READ(5u) READ(6u) READ(7u)
+        CHOOSE(0u) CHOOSE(1u) CHOOSE(2u) CHOOSE(3u) CHOOSE(4u) CHOOSE(5u) CHOOSE(6u) CHOOSE(7u)
+        layer = which;
+        layer_texel = floor(seen * 255.0 + 0.5);
+    }
     vec2 at = coordinate(0u), here = trunc(at * 128.0);
-#define LAYER(n) if (!found && layer_count() > n) { layer = n; layer_texel = texel(n, here, at); found = colored(result); }
+#define LAYER(n) if (!layers_moved() && !found && layer_count() > n) { layer = n; layer_texel = texel(n, here, at); found = colored(result); }
     LAYER(7u) LAYER(6u) LAYER(5u) LAYER(4u) LAYER(3u) LAYER(2u) LAYER(1u) LAYER(0u)
     if (!found) discard;
     colored(result);

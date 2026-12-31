@@ -25,6 +25,9 @@ const uint32_t kCopyVertex[] = {
 const uint32_t kCopyFragment[] = {
 #include "gx_copy.frag.inc"
 };
+const uint32_t kCopyDisplay[] = {
+#include "gx_copy_display.frag.inc"
+};
 const uint32_t kCopyCompute[] = {
 #include "gx_copy.comp.inc"
 };
@@ -231,9 +234,10 @@ struct GxRenderer::Tables {
 GxRenderer::GxRenderer() {
     copy_vertex_ = create_module(kCopyVertex, sizeof kCopyVertex);
     copy_fragment_ = create_module(kCopyFragment, sizeof kCopyFragment);
+    copy_display_ = create_module(kCopyDisplay, sizeof kCopyDisplay);
     copy_compute_ = create_module(kCopyCompute, sizeof kCopyCompute);
     clear_fragment_ = create_module(kClearFragment, sizeof kClearFragment);
-    if (!copy_vertex_ || !copy_fragment_ || !copy_compute_ || !clear_fragment_)
+    if (!copy_vertex_ || !copy_fragment_ || !copy_display_ || !copy_compute_ || !clear_fragment_)
         fatal("the driver does not take the shaders of the graphics chip");
     pictures_ = redraw::Pictures::open(config::pictures_file());
     if (pictures_ && !(pictures_->packing() == redraw::Packing::BC7 ? R.features.textureCompressionBC : R.features.textureCompressionASTC_LDR)) {
@@ -277,6 +281,8 @@ GxRenderer::GxRenderer() {
     FixedState copy{copy_vertex_, copy_fragment_, copy_layout_, copy_pass_};
     copy.blend.colorWriteMask = 15;
     copy_pipeline_ = make_pipeline(copy);
+    copy.fragment = copy_display_;
+    display_pipeline_ = make_pipeline(copy);
     VkComputePipelineCreateInfo bytes{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
     bytes.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
     bytes.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -289,7 +295,7 @@ GxRenderer::GxRenderer() {
     clear_color_ = make_pipeline(clear);
     clear.blend.colorWriteMask = 8;
     clear_alpha_ = make_pipeline(clear);
-    if (!copy_pipeline_ || !clear_color_ || !clear_alpha_) fatal("the driver does not take the shaders of the copies");
+    if (!copy_pipeline_ || !display_pipeline_ || !clear_color_ || !clear_alpha_) fatal("the driver does not take the shaders of the copies");
 
     make_image(white_.image, kColor, 1, 1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     prepare(white_.image, Use::COPY_DST);
@@ -326,7 +332,7 @@ GxRenderer::~GxRenderer() {
     vkDestroyFramebuffer(R.device, picture_framebuffer_, nullptr);
     if (vertices_) vmaDestroyBuffer(R.vma, vertices_, vertices_memory_);
     pipelines_.reset();
-    for (VkPipeline p : {copy_pipeline_, bytes_pipeline_, clear_color_, clear_alpha_}) vkDestroyPipeline(R.device, p, nullptr);
+    for (VkPipeline p : {copy_pipeline_, display_pipeline_, bytes_pipeline_, clear_color_, clear_alpha_}) vkDestroyPipeline(R.device, p, nullptr);
     for (VkSampler s : samplers_) vkDestroySampler(R.device, s, nullptr);
     for (auto& a : passes_)
         for (auto& b : a)
@@ -334,7 +340,7 @@ GxRenderer::~GxRenderer() {
     vkDestroyRenderPass(R.device, copy_pass_, nullptr);
     for (VkPipelineLayout l : {layout_, copy_layout_}) vkDestroyPipelineLayout(R.device, l, nullptr);
     for (VkDescriptorSetLayout l : {state_layout_, texture_layout_, copy_set_layout_}) vkDestroyDescriptorSetLayout(R.device, l, nullptr);
-    for (VkShaderModule m : {copy_vertex_, copy_fragment_, copy_compute_, clear_fragment_}) vkDestroyShaderModule(R.device, m, nullptr);
+    for (VkShaderModule m : {copy_vertex_, copy_fragment_, copy_display_, copy_compute_, clear_fragment_}) vkDestroyShaderModule(R.device, m, nullptr);
 }
 
 void GxRenderer::create_passes() {
@@ -620,7 +626,8 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     // the clear or the copy between two draws keeps them apart
     for (uint32_t n = 0, copy = 0; options_.join_layers && n < f.draws.size();) {
         while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
-        uint32_t count = gx::same_layers(f, pipelines, cached, n, copy < f.copies.size() ? f.copies[copy].draws : uint32_t(f.draws.size()));
+        const gx::Layers same = gx::same_layers(f, pipelines, cached, n, copy < f.copies.size() ? f.copies[copy].draws : uint32_t(f.draws.size()));
+        uint32_t count = same.count;
         const gx::Pipeline& p = pipelines[f.draws[n].pipeline];
         if (!can_be_seen(f.views[f.draws[n].view]) || culls_all(p)) count = 1;
         auto sharp_layer = [&](uint32_t draw) {
@@ -630,7 +637,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         // a layer with large holes costs less on its own
         for (uint32_t i = 0; count > 1 && i < count; ++i)
             if (parts_of_layer(f, f.draws[n + i], p) || sharp_layer(n + i) != sharp_layer(n)) count = std::max(i, 1u);
-        if (count > 1) joins_.push_back({n, count, gx::textures_of_layers(f, n, count)});
+        if (count > 1) joins_.push_back({n, count, gx::Layers{count, same.moved}.number(), gx::textures_of_layers(f, n, count)});
         n += count;
     }
     // every state of the frame, before the first one is waited for
@@ -644,14 +651,14 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     for (uint32_t n = 0; waits && n < f.draws.size(); ++n) {
         if (join != joins_.end() && join->first == n) {
             const uint32_t number = f.draws[n].pipeline;
-            pipelines_->expect(number, pipelines[number], join->textures, has_six_bits(pipelines[number]), options_.shaders, join->count);
+            pipelines_->expect(number, pipelines[number], join->textures, has_six_bits(pipelines[number]), options_.shaders, join->number);
             n += join++->count - 1;
         } else expect(n);
     }
     for (const Join& j : joins_) {
         const gx::Pipeline& p = pipelines[f.draws[j.first].pipeline];
         bool general;
-        if (const VkPipeline ready = pipelines_->find(f.draws[j.first].pipeline, p, j.textures, has_six_bits(p), options_.shaders, general, j.count))
+        if (const VkPipeline ready = pipelines_->find(f.draws[j.first].pipeline, p, j.textures, has_six_bits(p), options_.shaders, general, j.number))
             t.layers.push_back({j.first, j.count, ready, texture_set(j.textures)});
         else
             for (uint32_t i = 0; waits && i < j.count; ++i) expect(j.first + i);
@@ -713,9 +720,11 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             // all have textures of one size; the shader finds them and the colours by the number of the layer
             const int slot = std::countr_zero(f.textures[d.textures].used);
             const std::array<uint32_t, 4> use = {c.textures[slot][0], c.textures[slot][1], c.textures[slot][2], c.textures[slot][3]};
+            std::copy_n(c.texture_steps[slot], 4, c.texture_steps[0]);
             for (uint32_t i = 0; i < layers->count; ++i) {
                 std::memcpy(c.textures[i], use.data(), sizeof use);
                 c.state[offsetof(gx::State, second_rows) / 4 + i] = f.states[f.draws[n + i].state].material[0];
+                c.state[offsetof(gx::State, coord_rows) / 4 + i] = f.states[f.draws[n + i].state].coord_rows[0];
             }
             ++layers;
         }
@@ -1035,7 +1044,8 @@ void GxRenderer::copy_picture(const gx::CopyShape& s, const gx::Copy& c, uint32_
     vkCmdBeginRenderPass(cmd, &i, VK_SUBPASS_CONTENTS_INLINE);
     R.pass = copy_pass_;
     prof_pass_begin(to.width, to.height, &to.format, 1, VK_FORMAT_UNDEFINED, 0);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, copy_pipeline_);
+    const bool simple = kind == kDisplay && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] <= 64;
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, simple ? display_pipeline_ : copy_pipeline_);
     const VkViewport all{0, 0, float(to.width), float(to.height), 0, 1};
     vkCmdSetViewport(cmd, 0, 1, &all);
     vkCmdSetScissor(cmd, 0, 1, &i.renderArea);

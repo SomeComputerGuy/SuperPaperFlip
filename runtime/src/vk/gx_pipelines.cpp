@@ -37,6 +37,9 @@ const uint32_t kVertex[] = {
 const uint32_t kVertexSmall[] = {
 #include "gx_fast_small.vert.inc"
 };
+const uint32_t kVertexLayers[] = {
+#include "gx_fast_layers.vert.inc"
+};
 const uint32_t kVertexLarge[] = {
 #include "gx_fast.vert.inc"
 };
@@ -149,7 +152,7 @@ bool lists_on() {
 bool sane(const GxPipelines::Key& k) {
     using Key = GxPipelines::Key;
     const Pipeline& p = k.state;
-    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && !(k.options & ~(Key::kSixBits | Key::kRoundsDepth | 15 * Key::kLayers));
+    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && !(k.options & ~(Key::kSixBits | Key::kRoundsDepth | 31 * Key::kLayers));
 }
 
 // what the driver says about the program that it made: instructions, registers, memory for what does not fit in them
@@ -210,7 +213,7 @@ struct Source {
     Code code;
 };
 constexpr Source kSources[] = {
-    {"VertexSmall", kVertexSmall}, {"VertexLarge", kVertexLarge}, {"Small", kSmall}, {"SmallAll", kSmallAll}, {"SmallDepth", kSmallDepth},
+    {"VertexSmall", kVertexSmall}, {"VertexLayers", kVertexLayers}, {"VertexLarge", kVertexLarge}, {"Small", kSmall}, {"SmallAll", kSmallAll}, {"SmallDepth", kSmallDepth},
     {"SmallEarly", kSmallEarly}, {"Large4", kLarge4}, {"Large4Early", kLarge4Early}, {"Large4Depth", kLarge4Depth}, {"Large8", kLarge8},
     {"Large8Early", kLarge8Early}, {"Large8Depth", kLarge8Depth}, {"Large16", kLarge16}, {"Large16Early", kLarge16Early},
     {"Large16Depth", kLarge16Depth}, {"Layers", kLayers}, {"Stub", kStub},
@@ -232,7 +235,7 @@ std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
         const Code large[3][3] = {{kLarge4, kLarge4Early, kLarge4Depth}, {kLarge8, kLarge8Early, kLarge8Depth}, {kLarge16, kLarge16Early, kLarge16Depth}};
         fragment = large[p.stages <= 4 ? 0 : p.stages <= 8 ? 1 : 2][kind == kPlain ? 0 : kind == kEarly ? 1 : 2];
     }
-    if (key.options / Key::kLayers) fragment = kLayers;
+    if (key.options / Key::kLayers) vertex = kVertexLayers, fragment = kLayers;
     if (key.options & Key::kStub) {
         vertex = kVertexSmall;
         fragment = kStub;
@@ -258,11 +261,12 @@ GxPipelines::Key read_part(const GxPipelines::Key& key, bool vertex) {
         p.normalize = from.normalize;
         std::ranges::copy(from.color_control, p.color_control);
         std::ranges::copy(from.alpha_control, p.alpha_control);
+        if (key.options & 16 * Key::kLayers) part.options = key.options & 31 * Key::kLayers;
         return part;
     }
     const Pipeline none = p;
     part = key;
-    part.options &= Key::kSixBits | 15 * Key::kLayers;
+    part.options &= Key::kSixBits | 31 * Key::kLayers;
     p.layout = none.layout;
     p.topology = none.topology;
     p.colors = p.cull = p.depth = 0;
@@ -327,7 +331,7 @@ Words unnumbered(const Words& shader) {
 // app brings those of the known states along: few are different, and they hold nothing of the game.
 class ShippedShaders {
 public:
-    static constexpr uint64_t kSource = uint64_t(SUPERPAPERFLIP_SHADER_SOURCE) + 3;  // + another number when the layout of this or shader_id() changes
+    static constexpr uint64_t kSource = uint64_t(SUPERPAPERFLIP_SHADER_SOURCE) + 4;  // + another number when the layout of this or shader_id() changes
     struct Head {
         uint64_t source;
         uint32_t ids, shaders;

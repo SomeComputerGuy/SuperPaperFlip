@@ -172,14 +172,14 @@ private:
 
     VkDescriptorSetLayout state_layout_ = VK_NULL_HANDLE, texture_layout_ = VK_NULL_HANDLE, copy_set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE, copy_layout_ = VK_NULL_HANDLE;
-    VkShaderModule copy_vertex_ = VK_NULL_HANDLE, copy_fragment_ = VK_NULL_HANDLE, copy_compute_ = VK_NULL_HANDLE, clear_fragment_ = VK_NULL_HANDLE;
+    VkShaderModule copy_vertex_ = VK_NULL_HANDLE, copy_fragment_ = VK_NULL_HANDLE, copy_display_ = VK_NULL_HANDLE, copy_compute_ = VK_NULL_HANDLE, clear_fragment_ = VK_NULL_HANDLE;
     std::unique_ptr<GxPipelines> pipelines_;
-    VkPipeline copy_pipeline_ = VK_NULL_HANDLE, bytes_pipeline_ = VK_NULL_HANDLE;
+    VkPipeline copy_pipeline_ = VK_NULL_HANDLE, display_pipeline_ = VK_NULL_HANDLE, bytes_pipeline_ = VK_NULL_HANDLE;
     VkPipeline clear_color_ = VK_NULL_HANDLE, clear_alpha_ = VK_NULL_HANDLE;  // one of the two only
     uint64_t copies_ = 0, waits_ = 0;
     std::vector<gx::ScreenPart> parts_;
     struct Join {
-        uint32_t first, count;
+        uint32_t first, count, number;  // see gx::Layers
         gx::TextureSet textures;
     };
     std::vector<Join> joins_;  // layers that are drawn as one, of this frame
