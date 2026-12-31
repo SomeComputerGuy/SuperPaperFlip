@@ -1127,8 +1127,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (on == (away != null)) return;
         holdGame(on);
         if (!on) {
-            ((ViewGroup) away.getParent()).removeView(away);
-            away = null;
+            final View was = away;
+            away = null;  // first: the touch that ends it is cancelled by removeView() and comes here again
+            ((ViewGroup) was.getParent()).removeView(was);
             return;
         }
         final Dialog top = openDialogs.isEmpty() ? null : openDialogs.get(openDialogs.size() - 1);
