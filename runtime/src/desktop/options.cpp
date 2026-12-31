@@ -14,6 +14,7 @@
 #include "../system/sound_mixer.h"
 #include "../vk/vk_record.h"
 #include "../vk/vk_window.h"
+#include "lossless.h"
 #include "menu_audio.h"
 #include "profiles.h"
 #include "settings_file.h"
@@ -31,7 +32,7 @@ std::optional<int> whole(const std::string& s) {
 }
 
 // Safe mode: the player's settings stay as they are, but these are not used.
-const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"tv_aspect", 0}, {"vsync", 0}, {"redrawn", 0}, {"auto_state", 0}, {"leave_state", 0},
+const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"tv_aspect", 0}, {"frame_rate", 60}, {"between", 0}, {"vsync", 0}, {"redrawn", 0}, {"auto_state", 0}, {"leave_state", 0},
                                            {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"hold_again", 0},
                                            {"cheats", 0}, {"hard", 0}, {"no_warning", 0}, {"hud_away", 0}, {"free_walk", 0}, {"other_enemies", 0}, {"health_bars", 0},
                                            {"sound_texts", 0}, {"smaa", 0}, {"fsr", 0}, {"paper_shadows", 0}, {"old_tv", 0}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100}};
@@ -42,6 +43,7 @@ void apply(const std::string& name) {
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
     if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
+    else if (name == "frame_rate" || name == "between" || name.starts_with("fg_")) lossless::apply();
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0)), menu_audio::set_boost(number(name, 0));
     else if (name == "volume") audio::set_volume(number(name, 100)), menu_audio::set_volume(number(name, 100));
     else if (name == "music_volume") console::set_music_volume(number(name, 100)), menu_audio::set_music_volume(number(name, 100));

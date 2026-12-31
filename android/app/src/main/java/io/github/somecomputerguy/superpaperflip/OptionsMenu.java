@@ -788,12 +788,64 @@ final class OptionsMenu extends Dialog {
                 a.prefs.edit().putInt("tv_aspect", MenuRules.ASPECTS[i]).apply();
                 a.applyAspect();
             });
+        frameRate();
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, this::qualityPage);
         pageRow(R.string.opt_page_looks, R.string.opt_page_looks_hint, this::looksPage);
         pageRow(R.string.opt_perf, a.tv ? R.string.opt_perf_hint_tv : R.string.opt_perf_hint, onOff(a.prefs.getBoolean("perf_hud", false)), this::perfPage);
         screens();
         group(R.string.opt_group_more);
         pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : Native.vsyncMatters() ? R.string.opt_page_advanced_hint : R.string.opt_page_advanced_hint_no_vsync, this::advancedPage);
+    }
+
+    private void frameRate() {
+        final int[] rates = a.lossless.rates();
+        final int now = MenuRules.at(rates, a.lossless.rate(rates));
+        if (rates.length > 1) {
+            String[] names = new String[rates.length];
+            for (int i = 0; i < names.length; i++) names[i] = Lossless.name(a, rates[i]);
+            choice(R.string.opt_frame_rate, R.string.opt_frame_rate_hint, names, now, 0, i -> a.lossless.choose(rates[i], this::showAgain));
+        }
+        indentNext = rates.length > 1;
+        final int most = Math.round(FrameRate.fastest(a.lossless.display()));
+        final boolean fits = FrameRate.values(true, a.lossless.display()).length > 1;
+        OptionRow r = rowText(a.getString(R.string.fg_title), !fits ? a.getString(R.string.fg_needs_display, most) : a.getString(dllHint()));
+        submenu(r, fits ? a.lossless.state() : "", () -> openPage(this::losslessPage));
+        if (!fits) dimLast();
+    }
+
+    private int dllHint() { return !a.lossless.there() ? R.string.fg_not_installed : a.lossless.tested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint; }
+
+    private void losslessPage() {
+        pageTitle(R.string.fg_title);
+        if (!a.lossless.there()) {
+            note(a.getString(R.string.fg_about));
+            submenu(row(R.string.opt_fg_choose_dll, R.string.fg_not_installed), () -> a.lossless.pick(this::showAgain));
+            return;
+        }
+        final boolean live = FrameRate.lossless(a.lossless.rate());
+        final String error = Native.frameGenError();
+        if (live && !error.isEmpty()) note(a.getString(R.string.fg_error, error));
+        if (!live) note(a.getString(R.string.fg_needs_rate));
+        choice(R.string.opt_fg_network, R.string.opt_fg_network_hint, new String[] {a.getString(R.string.fg_performance), a.getString(R.string.fg_quality)}, a.prefs.getBoolean("fg_quality", false) ? 1 : 0, 0, i -> {
+            a.prefs.edit().putBoolean("fg_quality", i == 1).apply();
+            a.lossless.apply();
+        });
+        if (!live) dimLast();
+        String[] flows = new String[Lossless.FLOWS.length];
+        for (int i = 0; i < flows.length; i++) flows[i] = Lossless.FLOWS[i] + "%";
+        choice(R.string.opt_fg_flow, R.string.opt_fg_flow_hint, flows, MenuRules.at(Lossless.FLOWS, a.lossless.flow()), MenuRules.at(Lossless.FLOWS, 50), i -> {
+            a.prefs.edit().putInt("fg_flow", Lossless.FLOWS[i]).apply();
+            a.lossless.apply();
+        });
+        if (!live) dimLast();
+        toggle(R.string.opt_fg_ui, R.string.opt_fg_ui_hint, "fg_ui_detection", true);
+        if (!live) dimLast();
+        submenu(row(R.string.opt_fg_choose_dll, dllHint()), () -> a.lossless.pick(this::showAgain));
+        deleteRow(R.string.opt_fg_remove_dll, 0, R.string.delete_save_go, () -> new GameDialog(getContext()).title(R.string.opt_fg_remove_dll).message(R.string.opt_fg_remove_confirm)
+                .button(R.string.opt_cancel, null).button(R.string.opt_fg_remove_dll, () -> {
+                    a.lossless.remove();
+                    fill();
+                }).destructive().show());
     }
 
     private String onOff(boolean on) { return a.getString(on ? R.string.opt_on : R.string.opt_off); }
@@ -889,6 +941,7 @@ final class OptionsMenu extends Dialog {
         pageTitle(R.string.opt_page_advanced);
         if (GpuDrivers.supported()) pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, a.driverLabel(), this::driverPage);
         if (Native.vsyncMatters()) toggle(R.string.opt_vsync, R.string.opt_vsync_hint, "vsync", false);
+        if (Native.vsyncMatters() && FrameRate.times(a.lossless.rate()) > 1) dimLast();
         toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, "record_thread", true);
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, "detailed_log", false);
         group(R.string.opt_group_delete);
@@ -1107,7 +1160,7 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", "both_below", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", "both_below", "fg_ui_detection", Updater.AUTO, Updater.PRE);
 
     private void setNumber(String key, int value) {
         a.prefs.edit().putInt(key, value).apply();
@@ -1121,6 +1174,7 @@ final class OptionsMenu extends Dialog {
         else if (key.equals("face_down")) a.watchFaceDown();
         else if (key.equals("perf_hud")) a.applyPerf();
         else if (key.equals("both_below")) a.tvChanged();
+        else if (key.equals("fg_ui_detection")) a.lossless.apply();
         else if (key.equals("rumble")) {
             a.rumble().enabled = on;
             if (on) a.rumble().confirm();

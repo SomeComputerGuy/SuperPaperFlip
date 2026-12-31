@@ -91,6 +91,37 @@
     <string name="res_original">Origineel %1$s</string>
     <string name="opt_aspect">Beeldverhouding</string>
     <string name="opt_aspect_hint">Origineel: 16:9 met zwarte balken. Meer tonen: meer van de omgeving in plaats van de balken, op schermen die niet 16:9 zijn. Uitrekken: vult het scherm, maar alles lijkt breder of hoger. Bijsnijden: vult het scherm, maar de randen vallen weg.</string>
+    <string name="opt_frame_rate">Framerate</string>
+    <string name="opt_frame_rate_hint">Native: het spel tekent elk beeld zelf. Lossless (je Lossless.dll): tussenbeelden worden berekend</string>
+    <string name="fps_native">Native %1$d</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="fg_title">Framegeneratie (Lossless Scaling)</string>
+    <string name="fg_not_installed">Niet geïnstalleerd</string>
+    <string name="fg_about">Voegt extra frames toe tussen de frames van het spel voor vloeiendere beweging, met Lossless Scaling. Hiervoor is Lossless.dll uit je eigen Lossless Scaling nodig (op Steam: steamapps/common/Lossless Scaling). Kopieer het bestand naar dit apparaat en selecteer het hier. Framegeneratie voegt ongeveer één frame vertraging toe.</string>
+    <string name="fg_dll_tested_hint">Geïnstalleerd: een geteste versie</string>
+    <string name="fg_dll_untested_hint">Geïnstalleerd: een niet-geteste versie (frames kunnen er verkeerd uitzien)</string>
+    <string name="fg_error">Framegeneratie werkt niet: %1$s</string>
+    <string name="fg_not_working">werkt niet</string>
+    <string name="fg_needs_rate">Deze instellingen werken als bij Framerate een Lossless-rate is gekozen.</string>
+    <string name="fg_needs_display">Je scherm toont tot %1$d fps. Framegeneratie heeft een scherm van 120 Hz of meer nodig.</string>
+    <string name="fg_performance">Prestaties</string>
+    <string name="fg_quality">Kwaliteit</string>
+    <string name="opt_fg_network">Modus</string>
+    <string name="opt_fg_network_hint">Kwaliteit oogt vloeiender en is zwaarder</string>
+    <string name="opt_fg_flow">Bewegingsdetail</string>
+    <string name="opt_fg_flow_hint">Detail van het volgen van beweging. Lager is sneller.</string>
+    <string name="opt_fg_ui">UI-detectie</string>
+    <string name="opt_fg_ui_hint">Houdt menu\'s en tekst scherp</string>
+    <string name="opt_fg_choose_dll">Lossless.dll selecteren</string>
+    <string name="opt_fg_remove_dll">Lossless.dll verwijderen</string>
+    <string name="opt_fg_remove_confirm">Lossless.dll uit de app verwijderen? Framegeneratie blijft uit tot je hem opnieuw selecteert.</string>
+    <string name="fg_bad_dll">Dit bestand kan niet worden gebruikt: %1$s</string>
+    <string name="fg_dll_ok">Lossless.dll is klaar en framegeneratie staat aan.</string>
+    <string name="fg_dll_untested">Lossless.dll is geïnstalleerd en framegeneratie staat aan, maar deze versie is niet met de app getest: gegenereerde frames kunnen er verkeerd uitzien. Zo ja, selecteer een andere Lossless.dll. De README van de app noemt de geteste versie.</string>
+    <string name="fg_risk_title">Framegeneratie op deze GPU</string>
+    <string name="fg_risk_text">Op deze GPU (%1$s) kan framegeneratie de GPU laten hangen. Het spel kan crashen, en in zeldzame gevallen kan het hele apparaat bevriezen of herstarten.</string>
+    <string name="fg_risk_accept">Toch aanzetten</string>
+    <string name="fg_risk_keep_off">Uit houden</string>
     <string-array name="aspect_modes">
         <item>Origineel</item>
         <item>Meer tonen</item>

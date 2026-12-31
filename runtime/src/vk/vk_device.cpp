@@ -2705,6 +2705,10 @@ bool create_composite(uint32_t w, uint32_t h) {
 struct FgRequest {
     bool on = false;
     fg::Config cfg;
+    bool same(const FgRequest& o) const {
+        const fg::Config &a = cfg, &b = o.cfg;
+        return on == o.on && (!on || (a.dll == b.dll && a.performance == b.performance && a.flowScale == b.flowScale && a.multiplier == b.multiplier && a.uiDetection == b.uiDetection));
+    }
 };
 std::mutex g_fg_req_mutex;
 bool g_fg_req_pending = false;
@@ -2953,14 +2957,16 @@ void set_drc_window(ANativeWindow* w) {
 }
 
 void request_frame_generation(bool on, const char* dll, bool quality, float flowScale, int multiplier, bool uiDetection) {
+    FgRequest r;
+    r.on = on && dll && *dll;
+    r.cfg.dll = dll ? dll : "";
+    r.cfg.performance = !quality;
+    r.cfg.flowScale = flowScale;
+    r.cfg.multiplier = multiplier;
+    r.cfg.uiDetection = uiDetection;
     std::lock_guard<std::mutex> lk(g_fg_req_mutex);
-    g_fg_req = FgRequest{};
-    g_fg_req.on = on && dll && *dll;
-    g_fg_req.cfg.dll = dll ? dll : "";
-    g_fg_req.cfg.performance = !quality;
-    g_fg_req.cfg.flowScale = flowScale;
-    g_fg_req.cfg.multiplier = multiplier;
-    g_fg_req.cfg.uiDetection = uiDetection;
+    if (r.same(g_fg_req)) return;  // the network would be made again
+    g_fg_req = r;
     g_fg_req_pending = true;
 }
 
@@ -2999,7 +3005,8 @@ void init() {
         if (const char* e = getenv("SUPERPAPERFLIP_LSFG_FLOW_SCALE")) c.flowScale = (float)atof(e);
         if (const char* e = getenv("SUPERPAPERFLIP_LSFG_MULTIPLIER")) c.multiplier = atoi(e);
         if (const char* e = getenv("SUPERPAPERFLIP_LSFG_UI_DETECTION")) c.uiDetection = atoi(e) != 0;
-        fg::load(c);
+        g_fg_req.on = fg::load(c);
+        g_fg_req.cfg = c;
     }
 }
 

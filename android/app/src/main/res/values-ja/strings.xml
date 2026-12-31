@@ -91,6 +91,37 @@
     <string name="res_original">オリジナル（%1$s）</string>
     <string name="opt_aspect">画面比率</string>
     <string name="opt_aspect_hint">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9以外の画面で、黒帯の部分にもゲーム画面を映します。「引き伸ばし」は画面いっぱいに引き伸ばしますが、映像が横や縦に伸びて見えます。「トリミング」は画面いっぱいに映しますが、端が切れます。</string>
+    <string name="opt_frame_rate">フレームレート</string>
+    <string name="opt_frame_rate_hint">「ネイティブ」はゲームが全フレームを描きます。「Lossless」（Lossless.dll）は間のフレームを計算して補います。</string>
+    <string name="fps_native">ネイティブ %1$d</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="fg_title">フレーム生成（Lossless Scaling）</string>
+    <string name="fg_not_installed">未インストール</string>
+    <string name="fg_about">Lossless Scalingを使い、ゲームのフレームの間に映像を補って動きをなめらかにします。お持ちのLossless ScalingのLossless.dll（Steamのsteamapps/common/Lossless Scaling内）を端末にコピーして選んでください。1フレームほどおくれが出ます。</string>
+    <string name="fg_dll_tested_hint">インストール済み（動作確認済み）</string>
+    <string name="fg_dll_untested_hint">インストール済み（未確認・映像が乱れることがあります）</string>
+    <string name="fg_error">フレーム生成が動作しません：%1$s</string>
+    <string name="fg_not_working">動作していません</string>
+    <string name="fg_needs_rate">フレームレートで「Lossless」を選んでいるときに有効になります。</string>
+    <string name="fg_needs_display">この画面で表示できるのは%1$d fpsまでです。フレーム生成には120 Hz以上の画面が必要です。</string>
+    <string name="fg_performance">パフォーマンス</string>
+    <string name="fg_quality">画質優先</string>
+    <string name="opt_fg_network">モード</string>
+    <string name="opt_fg_network_hint">「画質優先」はなめらかですが負荷も高めです。</string>
+    <string name="opt_fg_flow">動きの精度</string>
+    <string name="opt_fg_flow_hint">動きを読み取る細かさです。低いほど軽く動きます。</string>
+    <string name="opt_fg_ui">UI検出</string>
+    <string name="opt_fg_ui_hint">メニューや文字をくっきり保ちます。</string>
+    <string name="opt_fg_choose_dll">Lossless.dllを選ぶ</string>
+    <string name="opt_fg_remove_dll">Lossless.dllを削除</string>
+    <string name="opt_fg_remove_confirm">アプリからLossless.dllを削除しますか？もう一度選ぶまで、フレーム生成はオフになります。</string>
+    <string name="fg_bad_dll">このファイルは使えません：%1$s</string>
+    <string name="fg_dll_ok">Lossless.dllの準備が整い、フレーム生成がオンになりました。</string>
+    <string name="fg_dll_untested">Lossless.dllを導入しフレーム生成をオンにしましたが、このバージョンは動作未確認のため映像が乱れることがあります。問題があれば別のLossless.dllを選んでください。確認済みバージョンはREADMEに記載があります。</string>
+    <string name="fg_risk_title">このGPUでのフレーム生成</string>
+    <string name="fg_risk_text">このGPU（%1$s）ではフレーム生成によりGPUが止まることがあります。ゲームの強制終了や、まれに端末のフリーズ・再起動が起きる恐れがあります。</string>
+    <string name="fg_risk_accept">それでもオンにする</string>
+    <string name="fg_risk_keep_off">オフのままにする</string>
     <string-array name="aspect_modes">
         <item>オリジナル</item>
         <item>視野拡大</item>

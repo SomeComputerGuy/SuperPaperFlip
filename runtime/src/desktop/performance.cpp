@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../vk/vk_window.h"
+#include "lossless.h"
 #include "options.h"
 #include "power.h"
 #include "rows.h"
@@ -150,6 +151,7 @@ std::string line() {
         if (!s.empty()) out.push_back("Bat" + s);
     }
     if (on & kSettings) {
+        if (const std::string rate = lossless::name(); !rate.empty()) out.push_back(rate);
         if (options::number("smaa", 0)) out.push_back("SMAA");
         if (options::number("fsr", 0)) out.push_back("FSR 1");
         if (options::number("paper_shadows", 0)) out.push_back("Paper shadows");

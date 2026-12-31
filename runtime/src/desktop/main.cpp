@@ -37,6 +37,7 @@
 #include "crash_page.h"
 #include "desktop.h"
 #include "last_session.h"
+#include "lossless.h"
 #include "menu.h"
 #include "menu_audio.h"
 #include "options.h"
@@ -242,6 +243,7 @@ int run(int argc, char** argv) {
     options::load(settings_file);
     use_texts(options::word("language"));
     updater::use(data.string());
+    lossless::use(data.string());
     profiles::first_start();
     const bool tidied = tidy(cache);
     fs::create_directories(cache / "shaders", e);

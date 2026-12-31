@@ -94,6 +94,37 @@
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Aspect ratio</string>
     <string name="opt_aspect_hint">Original: 16:9 with black bars. Expand: more of the scene instead of the bars, on screens that are not 16:9. Stretch: fills the screen, but everything looks wider or taller. Crop: fills the screen, but cuts off the edges.</string>
+    <string name="opt_frame_rate">Frame rate</string>
+    <string name="opt_frame_rate_hint">Native: the game draws every picture itself. Lossless (your Lossless.dll): pictures are calculated in between</string>
+    <string name="fps_native">Native %1$d</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="fg_title">Frame generation (Lossless Scaling)</string>
+    <string name="fg_not_installed">Not installed</string>
+    <string name="fg_about">Adds extra frames between the game\'s own frames for smoother motion, using Lossless Scaling. It needs Lossless.dll from your own copy of Lossless Scaling (on Steam: steamapps/common/Lossless Scaling). Copy the file to this device and select it here. Frame generation adds about one frame of delay.</string>
+    <string name="fg_dll_tested_hint">Installed: a tested version</string>
+    <string name="fg_dll_untested_hint">Installed: an untested version (frames may look wrong)</string>
+    <string name="fg_error">Frame generation isn\'t working: %1$s</string>
+    <string name="fg_not_working">not working</string>
+    <string name="fg_needs_rate">These settings apply when Frame rate is set to a Lossless rate.</string>
+    <string name="fg_needs_display">Your display shows up to %1$d fps. Frame generation needs one with 120 Hz or more.</string>
+    <string name="fg_performance">Performance</string>
+    <string name="fg_quality">Quality</string>
+    <string name="opt_fg_network">Mode</string>
+    <string name="opt_fg_network_hint">Quality looks smoother and is more demanding</string>
+    <string name="opt_fg_flow">Motion detail</string>
+    <string name="opt_fg_flow_hint">Detail of the motion tracking. Lower is faster.</string>
+    <string name="opt_fg_ui">UI detection</string>
+    <string name="opt_fg_ui_hint">Keeps menus and text sharp</string>
+    <string name="opt_fg_choose_dll">Select Lossless.dll</string>
+    <string name="opt_fg_remove_dll">Remove Lossless.dll</string>
+    <string name="opt_fg_remove_confirm">Remove Lossless.dll from the app? Frame generation stays off until you select it again.</string>
+    <string name="fg_bad_dll">This file can\'t be used: %1$s</string>
+    <string name="fg_dll_ok">Lossless.dll is ready and frame generation is on.</string>
+    <string name="fg_dll_untested">Lossless.dll is installed and frame generation is on, but this version hasn\'t been tested with the app: generated frames may look wrong. If they do, select another Lossless.dll. The app\'s README names the tested version.</string>
+    <string name="fg_risk_title">Frame generation on this GPU</string>
+    <string name="fg_risk_text">On this GPU (%1$s), frame generation can make the GPU hang. The game may crash, and in rare cases the whole device may freeze or restart.</string>
+    <string name="fg_risk_accept">Turn on anyway</string>
+    <string name="fg_risk_keep_off">Keep it off</string>
     <string-array name="aspect_modes">
         <item>Original</item>
         <item>Expand</item>

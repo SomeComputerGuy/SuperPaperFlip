@@ -42,6 +42,8 @@
 #include "../system/mods.h"
 #include "../system/scenes.h"
 #include "../system/sound_mixer.h"
+#include "../vk/lsfg.h"
+#include "../vk/native_window.h"
 #include "../vk/vk_record.h"
 #include "../vk/vk_window.h"
 
@@ -588,6 +590,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "memory_left") states::set_memory_left(value);
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
+    else if (n == "display_hz") gfx::native_window::g_display_rate = value;
     else if (n == "volume") audio::set_volume(value);
     else if (n == "music_volume") console::set_music_volume(value);
     else if (n == "effects_volume") console::set_effects_volume(value);
@@ -608,6 +611,21 @@ JNI_FN(jfloatArray, perfStats)(JNIEnv* env, jclass) {
 }
 JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }
 
+JNI_FN(jstring, checkFrameGenDll)(JNIEnv* env, jclass, jstring path) {
+    const std::string error = gfx::fg::check_dll(jstr(env, path));
+    return error.empty() ? nullptr : env->NewStringUTF(error.c_str());
+}
+JNI_FN(jboolean, frameGenDllTested)(JNIEnv* env, jclass, jstring path) {
+    bool tested = false;
+    return gfx::fg::check_dll(jstr(env, path), &tested).empty() && tested;
+}
+JNI_FN(jstring, frameGenError)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::fg::last_error().c_str()); }
+JNI_FN(jboolean, frameGenRiskyGpu)(JNIEnv*, jclass) { return gfx::fg::risky_gpu(); }
+JNI_FN(void, setFrameGenRiskAccepted)(JNIEnv*, jclass, jboolean on) { gfx::fg::set_risk_accepted(on); }
+JNI_FN(void, applyFrameGen)(JNIEnv* env, jclass, jboolean on, jstring dll, jboolean quality, jfloat flow, jint times, jboolean keepsTexts) {
+    gfx::request_frame_generation(on, jstr(env, dll).c_str(), quality, flow, times, keepsTexts);
+}
+
 // The game stops for good; a save that is being written is finished.
 JNI_FN(void, stop)(JNIEnv*, jclass) {
     if (g_started) g_game->stop();
@@ -624,6 +642,7 @@ JNI_FN(jstring, reportInfo)(JNIEnv* env, jclass) {
 }
 
 JNI_FN(jstring, gpuDriver)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::driver_info()); }
+JNI_FN(jstring, gpuName)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::gpu_name()); }
 JNI_FN(jboolean, gpuDriverFailed)(JNIEnv*, jclass) { return gfx::driver_fallback(); }
 
 // ---- what the player does; the tables of input/layout.h say what it means

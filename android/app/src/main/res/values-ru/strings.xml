@@ -91,6 +91,37 @@
     <string name="res_original">Исходное %1$s</string>
     <string name="opt_aspect">Соотношение сторон</string>
     <string name="opt_aspect_hint">Оригинал: 16:9 с чёрными полосами. Показать больше: вместо полос видно больше, если экран не 16:9. Растянуть: на весь экран, но всё выглядит шире или выше. Обрезать: на весь экран, но края не видны.</string>
+    <string name="opt_frame_rate">Частота кадров</string>
+    <string name="opt_frame_rate_hint">Нативно: игра сама рисует каждый кадр. Lossless (ваш Lossless.dll): промежуточные кадры вычисляются</string>
+    <string name="fps_native">Нативно %1$d</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="fg_title">Генерация кадров (Lossless Scaling)</string>
+    <string name="fg_not_installed">Не установлен</string>
+    <string name="fg_about">Добавляет кадры между кадрами игры для более плавного движения — с помощью Lossless Scaling. Нужен Lossless.dll из вашей копии Lossless Scaling (в Steam: steamapps/common/Lossless Scaling). Скопируйте файл на это устройство и выберите его здесь. Генерация кадров добавляет задержку примерно в один кадр.</string>
+    <string name="fg_dll_tested_hint">Установлена: проверенная версия</string>
+    <string name="fg_dll_untested_hint">Установлена: непроверенная версия (кадры могут выглядеть неправильно)</string>
+    <string name="fg_error">Генерация кадров не работает: %1$s</string>
+    <string name="fg_not_working">не работает</string>
+    <string name="fg_needs_rate">Эти настройки действуют, когда в «Частота кадров» выбрана частота Lossless.</string>
+    <string name="fg_needs_display">Ваш экран показывает до %1$d fps. Для генерации кадров нужен экран с частотой 120 Гц или выше.</string>
+    <string name="fg_performance">Производительность</string>
+    <string name="fg_quality">Качество</string>
+    <string name="opt_fg_network">Режим</string>
+    <string name="opt_fg_network_hint">Качество плавнее, но тяжелее</string>
+    <string name="opt_fg_flow">Детализация движения</string>
+    <string name="opt_fg_flow_hint">Точность отслеживания движения. Ниже — быстрее.</string>
+    <string name="opt_fg_ui">Распознавание интерфейса</string>
+    <string name="opt_fg_ui_hint">Сохраняет меню и текст чёткими</string>
+    <string name="opt_fg_choose_dll">Выбрать Lossless.dll</string>
+    <string name="opt_fg_remove_dll">Удалить Lossless.dll</string>
+    <string name="opt_fg_remove_confirm">Удалить Lossless.dll из приложения? Генерация кадров будет выключена, пока вы не выберете его снова.</string>
+    <string name="fg_bad_dll">Этот файл нельзя использовать: %1$s</string>
+    <string name="fg_dll_ok">Lossless.dll готов, генерация кадров включена.</string>
+    <string name="fg_dll_untested">Lossless.dll установлен и генерация кадров включена, но эта версия не проверялась с приложением: сгенерированные кадры могут выглядеть неправильно. Если так — выберите другой Lossless.dll. Проверенная версия названа в README приложения.</string>
+    <string name="fg_risk_title">Генерация кадров на этом GPU</string>
+    <string name="fg_risk_text">На этом GPU (%1$s) генерация кадров может подвесить GPU. Игра может упасть, а в редких случаях всё устройство зависнет или перезагрузится.</string>
+    <string name="fg_risk_accept">Всё равно включить</string>
+    <string name="fg_risk_keep_off">Оставить выключенной</string>
     <string-array name="aspect_modes">
         <item>Оригинал</item>
         <item>Показать больше</item>

@@ -91,6 +91,37 @@
     <string name="res_original">Originale %1$s</string>
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_hint">Originale: 16:9 con bande nere. Espandi: una parte più ampia della scena al posto delle bande, sugli schermi che non sono 16:9. Allunga: riempie lo schermo, ma tutto appare più largo o più alto. Ritaglia: riempie lo schermo, ma i bordi vengono tagliati.</string>
+    <string name="opt_frame_rate">Frequenza dei fotogrammi</string>
+    <string name="opt_frame_rate_hint">Nativo: il gioco disegna ogni fotogramma. Lossless (la tua Lossless.dll): i fotogrammi intermedi vengono calcolati</string>
+    <string name="fps_native">Nativo %1$d</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="fg_title">Generazione di fotogrammi (Lossless Scaling)</string>
+    <string name="fg_not_installed">Non installato</string>
+    <string name="fg_about">Aggiunge fotogrammi extra tra i fotogrammi del gioco per un movimento più fluido, con Lossless Scaling. Serve Lossless.dll dalla tua copia di Lossless Scaling (su Steam: steamapps/common/Lossless Scaling). Copia il file su questo dispositivo e selezionalo qui. La generazione di fotogrammi aggiunge circa un fotogramma di ritardo.</string>
+    <string name="fg_dll_tested_hint">Installata: una versione testata</string>
+    <string name="fg_dll_untested_hint">Installata: una versione non testata (i fotogrammi possono apparire sbagliati)</string>
+    <string name="fg_error">La generazione di fotogrammi non funziona: %1$s</string>
+    <string name="fg_not_working">non funziona</string>
+    <string name="fg_needs_rate">Queste impostazioni valgono quando la frequenza dei fotogrammi è su un valore Lossless.</string>
+    <string name="fg_needs_display">Il tuo schermo mostra fino a %1$d fps. La generazione di fotogrammi richiede uno schermo da 120 Hz o più.</string>
+    <string name="fg_performance">Prestazioni</string>
+    <string name="fg_quality">Qualità</string>
+    <string name="opt_fg_network">Modalità</string>
+    <string name="opt_fg_network_hint">Qualità è più fluida e più impegnativa</string>
+    <string name="opt_fg_flow">Dettaglio del movimento</string>
+    <string name="opt_fg_flow_hint">Dettaglio del tracciamento del movimento. Più basso è più veloce.</string>
+    <string name="opt_fg_ui">Rilevamento dell\'interfaccia</string>
+    <string name="opt_fg_ui_hint">Mantiene nitidi menu e testo</string>
+    <string name="opt_fg_choose_dll">Scegli Lossless.dll</string>
+    <string name="opt_fg_remove_dll">Rimuovi Lossless.dll</string>
+    <string name="opt_fg_remove_confirm">Rimuovere Lossless.dll dall\'app? La generazione di fotogrammi resta disattivata finché non la selezioni di nuovo.</string>
+    <string name="fg_bad_dll">Questo file non si può usare: %1$s</string>
+    <string name="fg_dll_ok">Lossless.dll è pronta e la generazione di fotogrammi è attiva.</string>
+    <string name="fg_dll_untested">Lossless.dll è installata e la generazione di fotogrammi è attiva, ma questa versione non è stata testata con l\'app: i fotogrammi generati potrebbero apparire sbagliati. In tal caso seleziona un\'altra Lossless.dll. Il README dell\'app indica la versione testata.</string>
+    <string name="fg_risk_title">Generazione di fotogrammi su questa GPU</string>
+    <string name="fg_risk_text">Su questa GPU (%1$s) la generazione di fotogrammi può bloccare la GPU. Il gioco può chiudersi e, in rari casi, l\'intero dispositivo può bloccarsi o riavviarsi.</string>
+    <string name="fg_risk_accept">Attiva comunque</string>
+    <string name="fg_risk_keep_off">Lascia disattivata</string>
     <string-array name="aspect_modes">
         <item>Originale</item>
         <item>Espandi</item>
