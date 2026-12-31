@@ -42,7 +42,6 @@
 | Higher resolution than on the Wii | Now |
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | Choose the resolution, up to 4K | Now, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
-| HD texture packs | Planned |
 | Your own Adreno driver package | Now, not tried yet |
 | Profiles for each device | Now, for the Raspberry Pi 4 and the Orange Pi 5; more are planned |
 | Performance overlay | Planned |
@@ -78,7 +77,6 @@
 | Instant text | Now, tried on Linux |
 | “Cancel” answers No | Now, tried on Linux |
 | Intro Skip | Now, tried on Linux |
-| Mods that replace game files | Planned |
 | Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, tried on Linux |
 
 ## Saves
