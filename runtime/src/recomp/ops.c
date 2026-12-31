@@ -191,14 +191,15 @@ __attribute__((noinline)) PPC_PRESERVE(preserve_all) static void psq_store_far(u
     c.gqr[0] = gqr;
     psq_store_l(&c, p0, p1, ea, w, 0);
 }
+/* GQR0 always says floats (ppc_gqr0). */
 INLINE void psq_ld_at(Cpu* c, int fd, const uint8_t* p, uint32_t ea, int w, int i) {
-    int far = !__builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1);
+    int far = i != 0 && !__builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1);
     if (!w) { FV(fd) = far ? WIDE(psq_load_far(c->gqr[i], ea, 0)) : psq_get(p); return; }
     c->f[fd].ps0 = far ? psq_load_far(c->gqr[i], ea, 1)[0] : ppc_lfs_value(ld32p(p));
     c->f[fd].ps1 = 1.0;
 }
 INLINE void psq_st_at(Cpu* c, int fs, uint8_t* p, uint32_t ea, int w, int i) {
-    if (!__builtin_expect((c->gqr[i] & 7) < 4, 1)) psq_store_far(c->gqr[i], c->f[fs].ps0, c->f[fs].ps1, ea, w);
+    if (i != 0 && !__builtin_expect((c->gqr[i] & 7) < 4, 1)) psq_store_far(c->gqr[i], c->f[fs].ps0, c->f[fs].ps1, ea, w);
     else if (w) st32p(p, psq_bits(c->f[fs].ps0));
     else psq_put(p, FV(fs));
 }
@@ -229,7 +230,7 @@ __attribute__((noinline)) PPC_PRESERVE(preserve_all) static uint32_t quantized(u
 /* a pair where it is no memory: `put` takes each number and its size */
 #define PAIR_TO(fs, w, i, put) do { \
     uint32_t gqr = c->gqr[i]; \
-    if (__builtin_expect((gqr & 7) < 4, 1)) { put(psq_bits(F0(fs)), 4); if (!(w)) put(psq_bits(F1(fs)), 4); } \
+    if ((i) == 0 || __builtin_expect((gqr & 7) < 4, 1)) { put(psq_bits(F0(fs)), 4); if (!(w)) put(psq_bits(F1(fs)), 4); } \
     else if (gqr & 1) { put(quantized(gqr, F0(fs)), 2); if (!(w)) put(quantized(gqr, F1(fs)), 2); } \
     else { put(quantized(gqr, F0(fs)), 1); if (!(w)) put(quantized(gqr, F1(fs)), 1); } \
 } while (0)
@@ -436,7 +437,7 @@ OP(mtspr) {
     if (spr == 8) c->lr = v;
     else if (spr == 9) c->ctr = v;
     else if (spr == 1) ppc_mtxer(c, v);
-    else if (spr >= 912 && spr <= 919) c->gqr[spr - 912] = v;
+    else if (spr >= 912 && spr <= 919) c->gqr[spr - 912] = spr == 912 ? ppc_gqr0(v) : v;
     else ppc_mtspr(c, spr, v, addr);
 }
 OP(mfmsr) { UNUSED; c->r[D] = c->msr; }
