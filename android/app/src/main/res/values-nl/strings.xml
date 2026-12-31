@@ -164,7 +164,7 @@
     <string name="opt_enlarging_hint">Hoe een beeld dat kleiner is dan het scherm wordt vergroot. FSR 1 toont randen en fijne lijnen scherper, ook die van tellers en teksten, maar vraagt meer van de grafische chip. Geen verschil als de resolutie bij het scherm past.</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
     <string name="opt_page_looks">Kleuren en scherpte</string>
-    <string name="opt_page_looks_hint">Verscherpen, verzadiging, helderheid, contrast, gamma</string>
+    <string name="opt_page_looks_hint">Verscherpen, verzadiging, helderheid, contrast, gamma, kleurenblindheid</string>
     <string name="opt_sharpening">Verscherpen</string>
     <string name="opt_sharpening_hint">Toont fijne lijnen duidelijker. Tellers, teksten en menu\'s blijven zoals ze zijn.</string>
     <string name="opt_saturation">Verzadiging</string>
@@ -180,7 +180,7 @@
     <string name="opt_paper_shadows">Papierschaduwen</string>
     <string name="opt_paper_shadows_hint">Alles in een level werpt een zachte schaduw op wat erachter ligt, zoals uitgeknipt papier.</string>
     <string name="opt_colours_apart">Voor kleurenblinden</string>
-    <string name="opt_colours_apart_hint">Kleuren die voor jou op elkaar lijken, worden uit elkaar gehaald.</string>
+    <string name="opt_colours_apart_hint">Kleuren die voor jou op elkaar lijken, worden uit elkaar gehaald. Tellers, teksten en menu\'s blijven zoals ze zijn.</string>
     <string name="weak_red">Zwak in rood</string>
     <string name="weak_green">Zwak in groen</string>
     <string name="weak_blue">Zwak in blauw</string>

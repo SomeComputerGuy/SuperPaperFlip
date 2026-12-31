@@ -376,7 +376,7 @@ Switch them on and off while you play. Back up your save first.
 - **Too slow?** Choose a lower resolution there, or let the game measure what your device can hold: stand in a busy place, then **Graphics > Find the best settings** (about a minute).
 - **Enlarging:** on the same page as the resolution, how a picture smaller than your display is made larger.
 - **Edge smoothing, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
-- **Colors and sharpness:** on their own page under **Graphics**. Counters, texts and menus stay as they are.
+- **Colors and sharpness:** on their own page under **Graphics**, with a filter for color-blind players. Counters, texts and menus stay as they are.
 
 **Already set up for you**
 

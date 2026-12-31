@@ -164,7 +164,7 @@
     <string name="opt_enlarging_hint">Как увеличивается изображение, которое меньше экрана. FSR 1 показывает края и тонкие линии чётче, в том числе у счётчиков и текстов, но сильнее нагружает графический чип. Если разрешение подходит экрану, разницы нет.</string>
     <string name="opt_page_quality">Качество изображения</string>
     <string name="opt_page_looks">Цвета и резкость</string>
-    <string name="opt_page_looks_hint">Резкость, насыщенность, яркость, контраст, гамма</string>
+    <string name="opt_page_looks_hint">Резкость, насыщенность, яркость, контраст, гамма, дальтонизм</string>
     <string name="opt_sharpening">Резкость</string>
     <string name="opt_sharpening_hint">Тонкие линии видны чётче. Счётчики, тексты и меню не меняются.</string>
     <string name="opt_saturation">Насыщенность</string>
@@ -180,7 +180,7 @@
     <string name="opt_paper_shadows">Бумажные тени</string>
     <string name="opt_paper_shadows_hint">Всё на уровне отбрасывает мягкую тень на то, что позади, как вырезанная бумага.</string>
     <string name="opt_colours_apart">Для дальтоников</string>
-    <string name="opt_colours_apart_hint">Цвета, которые вы путаете, легче различить.</string>
+    <string name="opt_colours_apart_hint">Цвета, которые вы путаете, легче различить. Счётчики, тексты и меню не меняются.</string>
     <string name="weak_red">Трудно различать красный</string>
     <string name="weak_green">Трудно различать зелёный</string>
     <string name="weak_blue">Трудно различать синий</string>

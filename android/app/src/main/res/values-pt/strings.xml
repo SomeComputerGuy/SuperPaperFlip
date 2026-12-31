@@ -164,7 +164,7 @@
     <string name="opt_enlarging_hint">Como é ampliada uma imagem mais pequena do que o ecrã. O FSR 1 mostra mais nítidos os contornos e as linhas finas, também os de contadores e textos, mas exige mais do chip gráfico. Não há diferença se a resolução for a do ecrã.</string>
     <string name="opt_page_quality">Qualidade da imagem</string>
     <string name="opt_page_looks">Cores e nitidez</string>
-    <string name="opt_page_looks_hint">Nitidez, saturação, brilho, contraste, gama</string>
+    <string name="opt_page_looks_hint">Nitidez, saturação, brilho, contraste, gama, daltonismo</string>
     <string name="opt_sharpening">Nitidez</string>
     <string name="opt_sharpening_hint">Mostra melhor as linhas finas. Contadores, textos e menus não mudam.</string>
     <string name="opt_saturation">Saturação</string>
@@ -180,7 +180,7 @@
     <string name="opt_paper_shadows">Sombras de papel</string>
     <string name="opt_paper_shadows_hint">Tudo o que está num nível projeta uma sombra suave sobre o que está atrás, como papel recortado.</string>
     <string name="opt_colours_apart">Para daltónicos</string>
-    <string name="opt_colours_apart_hint">As cores que confundes distinguem-se melhor.</string>
+    <string name="opt_colours_apart_hint">As cores que confundes distinguem-se melhor. Contadores, textos e menus não mudam.</string>
     <string name="weak_red">Dificuldade com o vermelho</string>
     <string name="weak_green">Dificuldade com o verde</string>
     <string name="weak_blue">Dificuldade com o azul</string>

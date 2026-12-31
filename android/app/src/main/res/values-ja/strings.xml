@@ -164,7 +164,7 @@
     <string name="opt_enlarging_hint">ディスプレイより小さい画面を拡大する方法です。FSR 1は輪郭や細い線を、数字や文字も含めてくっきり見せますが、GPUの負担は増えます。解像度がディスプレイに合っていれば違いはありません。</string>
     <string name="opt_page_quality">画質</string>
     <string name="opt_page_looks">色とくっきり感</string>
-    <string name="opt_page_looks_hint">くっきり、色の濃さ、明るさ、コントラスト、ガンマ</string>
+    <string name="opt_page_looks_hint">くっきり、色の濃さ、明るさ、コントラスト、ガンマ、色覚サポート</string>
     <string name="opt_sharpening">くっきり</string>
     <string name="opt_sharpening_hint">細い線をはっきり見せます。数字や文字、メニューは変わりません。</string>
     <string name="opt_saturation">色の濃さ</string>
@@ -180,7 +180,7 @@
     <string name="opt_paper_shadows">紙の影</string>
     <string name="opt_paper_shadows_hint">ステージにあるものすべてが、切り抜いた紙のように、後ろのものへやわらかい影を落とします。</string>
     <string name="opt_colours_apart">色覚サポート</string>
-    <string name="opt_colours_apart_hint">見分けにくい色を区別しやすくします。</string>
+    <string name="opt_colours_apart_hint">見分けにくい色を区別しやすくします。数字や文字、メニューは変わりません。</string>
     <string name="weak_red">赤が見えにくい</string>
     <string name="weak_green">緑が見えにくい</string>
     <string name="weak_blue">青が見えにくい</string>

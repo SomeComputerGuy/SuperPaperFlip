@@ -167,7 +167,7 @@
     <string name="opt_enlarging_hint">How a picture smaller than your display is made larger. FSR 1 shows edges and fine lines sharper, also those of counters and texts, but takes more of the graphics chip. No difference if the resolution fits the display.</string>
     <string name="opt_page_quality">Picture quality</string>
     <string name="opt_page_looks">Colors and sharpness</string>
-    <string name="opt_page_looks_hint">Sharpening, saturation, brightness, contrast, gamma</string>
+    <string name="opt_page_looks_hint">Sharpening, saturation, brightness, contrast, gamma, color blindness</string>
     <string name="opt_sharpening">Sharpening</string>
     <string name="opt_sharpening_hint">Draws fine lines more clearly. Counters, texts and menus stay as they are.</string>
     <string name="opt_saturation">Saturation</string>
@@ -183,7 +183,7 @@
     <string name="opt_paper_shadows">Paper shadows</string>
     <string name="opt_paper_shadows_hint">Everything in a level casts a soft shadow on what is behind it, like cut-out paper.</string>
     <string name="opt_colours_apart">For color-blind players</string>
-    <string name="opt_colours_apart_hint">Colors that look alike to you are moved apart.</string>
+    <string name="opt_colours_apart_hint">Colors that look alike to you are moved apart. Counters, texts and menus stay as they are.</string>
     <string name="weak_red">Weak in red</string>
     <string name="weak_green">Weak in green</string>
     <string name="weak_blue">Weak in blue</string>

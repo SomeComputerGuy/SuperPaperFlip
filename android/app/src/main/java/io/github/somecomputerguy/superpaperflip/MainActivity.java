@@ -1052,6 +1052,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (!playing || !Native.gameShown() || isFinishing() || isDestroyed()) return;
+        if (slowHint.shown() && slowHintNamesButton) {
+            followSlowHint();
+            return;
+        }
         if (optionsOnce.shown()) optionsOnce.done();
         showMenu(new OptionsMenu(this));
     }
@@ -1276,7 +1280,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private final Hint slowHint = new Hint(Gravity.BOTTOM);
-    private boolean slow;
+    private boolean slow, slowHintNamesButton;
 
     /** "Find the best settings" for a few seconds while the game is too slow: what opens the settings, or a tap, starts it */
     private void showSlowHint(int state) {
@@ -1284,11 +1288,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (now == slow) return;
         slow = now;
         if (!now) slowHint.hide();
-        else if (inPlay() && prefs.getBoolean("slow_hint", true)) placeSlowHint();
+        else if (inPlay() && !SafeStart.on && prefs.getBoolean("slow_hint", true)) placeSlowHint();
     }
 
     private void placeSlowHint() {
         final String button = touching() ? "" : pads.optionsInUse(this);
+        slowHintNamesButton = !button.isEmpty();
         slowHint.show(overGame(), getString(R.string.slow_hint, button.isEmpty() ? getString(R.string.slow_hint_tap) : button, getString(R.string.opt_best)), touch.taken(), this::followSlowHint);
     }
 

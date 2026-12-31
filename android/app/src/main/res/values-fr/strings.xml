@@ -164,7 +164,7 @@
     <string name="opt_enlarging_hint">Comment une image plus petite que l\'écran est agrandie. FSR 1 rend plus nets les contours et les traits fins, aussi ceux des compteurs et des textes, mais fait plus travailler la puce graphique. Aucune différence si la résolution correspond à l\'écran.</string>
     <string name="opt_page_quality">Qualité d\'image</string>
     <string name="opt_page_looks">Couleurs et netteté</string>
-    <string name="opt_page_looks_hint">Netteté, saturation, luminosité, contraste, gamma</string>
+    <string name="opt_page_looks_hint">Netteté, saturation, luminosité, contraste, gamma, daltonisme</string>
     <string name="opt_sharpening">Netteté</string>
     <string name="opt_sharpening_hint">Fait mieux ressortir les traits fins. Compteurs, textes et menus ne changent pas.</string>
     <string name="opt_saturation">Saturation</string>
@@ -180,7 +180,7 @@
     <string name="opt_paper_shadows">Ombres de papier</string>
     <string name="opt_paper_shadows_hint">Tout ce qui se trouve dans un niveau projette une ombre douce sur ce qui est derrière, comme du papier découpé.</string>
     <string name="opt_colours_apart">Pour les daltoniens</string>
-    <string name="opt_colours_apart_hint">Les couleurs que vous confondez se distinguent mieux.</string>
+    <string name="opt_colours_apart_hint">Les couleurs que vous confondez se distinguent mieux. Compteurs, textes et menus ne changent pas.</string>
     <string name="weak_red">Rouge difficile à voir</string>
     <string name="weak_green">Vert difficile à voir</string>
     <string name="weak_blue">Bleu difficile à voir</string>

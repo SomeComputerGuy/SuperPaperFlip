@@ -164,7 +164,7 @@
     <string name="opt_enlarging_hint">Wie ein Bild vergrößert wird, das kleiner ist als der Bildschirm. FSR 1 zeigt Kanten und feine Linien schärfer, auch die von Anzeigen und Texten, belastet den Grafikchip aber mehr. Kein Unterschied, wenn die Auflösung zum Bildschirm passt.</string>
     <string name="opt_page_quality">Bildqualität</string>
     <string name="opt_page_looks">Farben und Schärfe</string>
-    <string name="opt_page_looks_hint">Schärfen, Sättigung, Helligkeit, Kontrast, Gamma</string>
+    <string name="opt_page_looks_hint">Schärfen, Sättigung, Helligkeit, Kontrast, Gamma, Farbenblindheit</string>
     <string name="opt_sharpening">Schärfen</string>
     <string name="opt_sharpening_hint">Zeigt feine Linien deutlicher. Anzeigen, Texte und Menüs bleiben, wie sie sind.</string>
     <string name="opt_saturation">Sättigung</string>
@@ -180,7 +180,7 @@
     <string name="opt_paper_shadows">Papierschatten</string>
     <string name="opt_paper_shadows_hint">Alles in einem Level wirft einen weichen Schatten auf das, was dahinter liegt, wie ausgeschnittenes Papier.</string>
     <string name="opt_colours_apart">Für Farbenblinde</string>
-    <string name="opt_colours_apart_hint">Farben, die für dich gleich aussehen, werden unterscheidbar.</string>
+    <string name="opt_colours_apart_hint">Farben, die für dich gleich aussehen, werden unterscheidbar. Anzeigen, Texte und Menüs bleiben, wie sie sind.</string>
     <string name="weak_red">Rotschwäche</string>
     <string name="weak_green">Grünschwäche</string>
     <string name="weak_blue">Blauschwäche</string>
