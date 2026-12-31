@@ -243,22 +243,33 @@ INLINE void psq_st_pipe(Cpu* c, int fs, int w, int i) {
     PAIR_TO(fs, w, i, TO_PIPE);
 }
 
-/* memory at an address that is no hardware register: anything else faults, and the crash report says so */
+/* memory at an address that is no hardware register: anything else faults, and the crash report says so. The offset is
+ * added in 64 bits: several accesses from one register then share its place in our memory, with the offsets in the
+ * instructions. The window has a guard at both ends (guest_memory.cpp) that is larger than any offset. */
+static inline uint8_t* place(uint64_t ea) { return PPC_MEM_BASE + ea; }
+static inline uint16_t load16_at(const uint8_t* p) { uint16_t v; memcpy(&v, p, 2); return __builtin_bswap16(v); }
+static inline uint64_t load64_at(const uint8_t* p) { uint64_t v; memcpy(&v, p, 8); return __builtin_bswap64(v); }
+static inline void store16_at(uint8_t* p, uint16_t v) { v = __builtin_bswap16(v); memcpy(p, &v, 2); }
+static inline void store64_at(uint8_t* p, uint64_t v) { v = __builtin_bswap64(v); memcpy(p, &v, 8); }
+#define ADDRESS uint64_t
+#define OFFSET(from, by) ((uint64_t)(from) + (uint64_t)(int64_t)(int32_t)(by))
 #define MEMORY_OP(name) OP(name)
-#define LD8(ea) ld8(ea)
-#define LD16(ea) ld16(ea)
-#define LD32(ea) ld32(ea)
-#define LD64(ea) ld64(ea)
-#define PSQ_LD(fd, ea, w, i) psq_ld(c, fd, ea, w, i)
-#define ST8(ea, v) st8(ea, v)
-#define ST16(ea, v) st16(ea, v)
-#define ST32(ea, v) st32(ea, v)
-#define ST64(ea, v) st64(ea, v)
-#define PSQ_ST(fs, ea, w, i) psq_st(c, fs, ea, w, i)
+#define LD8(ea) (*place(ea))
+#define LD16(ea) load16_at(place(ea))
+#define LD32(ea) ld32p(place(ea))
+#define LD64(ea) load64_at(place(ea))
+#define PSQ_LD(fd, ea, w, i) psq_ld_at(c, fd, place(ea), (uint32_t)(ea), w, i)
+#define ST8(ea, v) (*place(ea) = (v))
+#define ST16(ea, v) store16_at(place(ea), v)
+#define ST32(ea, v) st32p(place(ea), v)
+#define ST64(ea, v) store64_at(place(ea), v)
+#define PSQ_ST(fs, ea, w, i) psq_st_at(c, fs, place(ea), (uint32_t)(ea), w, i)
 #include "ops_memory.h"
 
 /* any address: for known registers, functions that compute the addresses of registers, and the interpreter. A pair is
  * never loaded from a register. */
+#define ADDRESS uint32_t
+#define OFFSET(from, by) ((from) + (by))
 #define MEMORY_OP(name) OP(name##_checked)
 #define LD8(ea) load(c, ea, 1)
 #define LD16(ea) load(c, ea, 2)
@@ -274,6 +285,8 @@ INLINE void psq_st_pipe(Cpu* c, int fs, int w, int i) {
 
 /* stores that surely go to the pipe: collected in g_ppc_pipe. pipe_room comes first: it makes room for `w` bytes. */
 OP(pipe_room) { UNUSED; if (__builtin_expect(c->pipe > PPC_PIPE_SIZE - w, 0)) c->pipe = ppc_pipe_flush(c->pipe); }
+#define ADDRESS uint32_t
+#define OFFSET(from, by) ((from) + (by))
 #define MEMORY_OP(name) OP(name##_pipe)
 #define ST8(ea, v) ((void)(ea), pipe(c, v, 1))
 #define ST16(ea, v) ((void)(ea), pipe(c, v, 2))
