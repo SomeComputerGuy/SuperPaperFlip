@@ -29,6 +29,7 @@ void log_ring_write(int fd, void (*out)(int, const char*, size_t));
 namespace config {
 extern std::string game_dir;   // the player's copy of the game
 extern std::string save_dir;   // host directory for save data
+extern std::string states_dir;  // for save states
 extern std::string cache_dir;  // host directory for shader caches ("" = platform default)
 extern std::string code_dir;   // the compiled game code
 inline std::string pictures_file() { return code_dir + "-pictures"; }  // redraw/pictures.h

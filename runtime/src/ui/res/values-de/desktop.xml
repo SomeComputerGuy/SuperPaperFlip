@@ -22,4 +22,9 @@
     <string name="update_launcher">RecompLauncher hält SuperPaperFlip aktuell.</string>
     <string name="pc_no_chooser">Die Dateiauswahl konnte nicht geöffnet werden.</string>
     <string name="pc_import_more">Einzelne Dateien gehen auch: die Spielstände des Spiels (wiimario00 bis wiimario03), data.bin von einer Wii oder slot1–5.state und .png von Speicherständen. Wähle sie zusammen.</string>
+    <string name="folder_open">Ordner öffnen</string>
+    <string name="folder_no_chooser">Die Ordnerauswahl deines Systems konnte nicht geöffnet werden.</string>
+    <string name="folder_not_opened">Der Ordner konnte nicht geöffnet werden. Öffne ihn in deinem Dateimanager.</string>
+    <string name="portable_on">Portabler Modus: Alles liegt im Ordner „portable“ neben dem Programm.\n%1$s</string>
+    <string name="portable_read_only">SuperPaperFlip kann nicht in seinen portablen Ordner schreiben:\n%1$s\n\nMach den Ordner beschreibbar oder benenne ihn um, um die Standardordner zu benutzen.</string>
 </resources>

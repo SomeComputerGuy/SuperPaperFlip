@@ -89,7 +89,7 @@ public:
         std::string error;
         if (!console::prepare(start, error)) fatal("the game can't be started: %s", error.c_str());
         const auto room = map_.find("mapName");
-        states::open(config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states", std::stoull(program_.sha256.substr(0, 16), nullptr, 16), room == map_.end() ? 0 : room->second);
+        states::open(config::states_dir, std::stoull(program_.sha256.substr(0, 16), nullptr, 16), room == map_.end() ? 0 : room->second);
     }
 
     void run() override {

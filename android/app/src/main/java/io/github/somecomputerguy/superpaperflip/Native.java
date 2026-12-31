@@ -6,7 +6,8 @@ import android.view.Surface;
 final class Native {
     private Native() {}
 
-    static native void init(String workDir, String saveDir, String cacheDir, String codeDir);
+    static native void init(String workDir, String saveDir, String statesDir, String cacheDir, String codeDir);
+    static native void useFolders(String saveDir, String statesDir);  // before the game starts
     static native void setCrashInfo(String section, String text);
     static native String buildCommit();
     static native String licenses();
@@ -25,6 +26,24 @@ final class Native {
     static native String[] checkGame(String path);  // "1" if it is whole, "1" with checksums, "1" when stopped, the damaged part
     static native int checked();                    // of 100
     static native void stopCheck();
+
+    // folders of the player's own (runtime/src/folders.h): `file` is the list of them, `base` the app's folder
+    static native void foldersStart(String file, String base);
+    static native int folderFit(String file, String base, int kind, String to);
+    static native boolean folderUse(String file, String base, int kind, String to);
+    static native boolean folderCopyLater(String file, String base, int kind, String to);
+    static native long[] folderCopyNow(String file, String base);  // the result, bytes needed, bytes free
+    static native long[] folderProgress();                         // bytes done, of
+    static native void folderStop();
+    static native String[] foldersOld(String file, String base);   // kind, "+" if newer, path
+    static native boolean folderDropOld(String file, String base, int kind, String at);
+    static native boolean folderEmpty(String file, String base, int kind);
+    static native boolean folderRemoveStates(String file, String base);
+    static native String folderBase(int kind, String chosen);
+    static native boolean folderHolds(int kind, String at);
+    static native long folderSize(int kind, String at);
+    static native long folderChanged(int kind, String at);         // seconds since 1970
+    static native boolean folderWrite(String at, byte[] contents);
 
     // backups (runtime/src/backup.h); parts: 1 the game's save, 2 the save states. Errors are names of texts, "" is none.
     static native boolean finishRestore();

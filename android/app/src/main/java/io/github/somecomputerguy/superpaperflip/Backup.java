@@ -32,7 +32,7 @@ final class Backup {
     private static final String TAG = "superpaperflip";
     // not of use on another device, or not the player's
     private static final Set<String> STAYS = Set.of(MainActivity.GAME, MainActivity.GAME_NAME, "crash_seen_ms", "exit_seen_ms", "crash_shared", "phone_gl_version", "gpu_driver",
-            "start_skip", "start_trying", Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED);
+            "start_skip", "start_trying", MainActivity.DELETE_SAVE, MainActivity.REMOVE_STATES, Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED);
     private static final Map<String, Integer> TEXTS = Map.ofEntries(Map.entry("files_not_written", R.string.files_not_written), Map.entry("backup_unreadable", R.string.backup_unreadable),
             Map.entry("backup_damaged", R.string.backup_damaged), Map.entry("backup_nothing_files", R.string.backup_nothing_files),
             Map.entry("backup_nothing_folder", R.string.backup_nothing_folder), Map.entry("backup_wii_key", R.string.backup_wii_key),
@@ -131,7 +131,9 @@ final class Backup {
 
     // ---- the settings, each with its type
 
-    private static Properties settings(SharedPreferences prefs) {
+    static boolean stays(String key) { return STAYS.contains(key); }
+
+    static Properties settings(SharedPreferences prefs) {
         Properties p = new Properties();
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
             final Object v = e.getValue();
@@ -149,6 +151,10 @@ final class Backup {
             Log.w(TAG, "settings", e);
             return false;
         }
+        return use(p, prefs);
+    }
+
+    static boolean use(Properties p, SharedPreferences prefs) {
         final Map<String, ?> now = prefs.getAll();
         SharedPreferences.Editor to = prefs.edit();
         for (String k : now.keySet()) if (!STAYS.contains(k)) to.remove(k);

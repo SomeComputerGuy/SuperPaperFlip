@@ -22,4 +22,9 @@
     <string name="update_launcher">SuperPaperFlipのアップデートはRecompLauncherが行います。</string>
     <string name="pc_no_chooser">ファイルの選択画面を開けませんでした。</string>
     <string name="pc_import_more">ゲームのセーブファイル（wiimario00～wiimario03）、Wiiのdata.bin、途中セーブ（slot1–5.stateと.png）のファイルも使えます。まとめて選んでください。</string>
+    <string name="folder_open">フォルダを開く</string>
+    <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>
+    <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>
+    <string name="portable_on">ポータブルモード：すべてプログラムのとなりの「portable」フォルダに保存されます。\n%1$s</string>
+    <string name="portable_read_only">ポータブルフォルダに書き込めません：\n%1$s\n\nフォルダを書き込み可能にするか、名前を変えると標準のフォルダを使います。</string>
 </resources>

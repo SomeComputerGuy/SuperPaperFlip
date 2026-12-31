@@ -132,11 +132,22 @@ bool has_desktop_files() {
 }
 #endif
 
+using folders::Kind;
+
+void use_folders() {
+    std::error_code e;
+    for (const Kind kind : {Kind::Save, Kind::States})
+        if (!places::all().custom(kind)) fs::create_directories(places::all().at(kind), e);
+    config::save_dir = places::all().at(Kind::Save).generic_string();
+    config::states_dir = places::all().at(Kind::States).generic_string();
+    backup::use(config::save_dir, config::states_dir, "settings.txt");
+}
+
 // What the options left to be done before the game runs. false: some files are still there.
-bool tidy(const fs::path& data, const fs::path& cache) {
-    bool done = true;
-    const std::pair<const char*, fs::path> all[] = {{"delete_save", data / "save"}, {"forget_shaders", cache / "shaders"},
-                                                    {"remove_game", data / "states"}, {"remove_game", cache / "code"}, {"remove_game", cache / "code-pictures"}, {"remove_game", cache / "shaders"}};
+bool tidy(const fs::path& cache) {
+    bool done = !options::number("delete_save", 0) || places::all().empty(Kind::Save);
+    if (options::number("remove_game", 0)) done &= places::all().remove_states();
+    const std::pair<const char*, fs::path> all[] = {{"forget_shaders", cache / "shaders"}, {"remove_game", cache / "code"}, {"remove_game", cache / "code-pictures"}, {"remove_game", cache / "shaders"}};
     for (const auto& [option, folder] : all) {
         if (!options::number(option, 0)) continue;
         std::error_code e;
@@ -223,16 +234,26 @@ int run(int argc, char** argv) {
     if (std::ifstream letters(cache / "shaders" / "pages" / "lettering.ttf", std::ios::binary); letters) ui::use_game_font({std::istreambuf_iterator<char>(letters), {}});
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
+    places::load(data, {cache, state});
+    if (!a.prepare && !places::reachable(stage, a.windows)) leave();
+    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    const std::string settings_file = places::all().at(Kind::Settings).string();
+    options::load(settings_file);
+    use_texts(options::word("language"));
     updater::use(data.string());
     profiles::first_start();
-    const bool tidied = tidy(data, cache);
+    const bool tidied = tidy(cache);
     fs::create_directories(cache / "shaders", e);
     fs::create_directories(code, e);
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
-    backup::use((data / "save").generic_string(), (data / "states").generic_string(), "settings.txt");
+    use_folders();
     const bool restored = backup::finish();
+    // before the copy: it has the restored save
+    if (!a.prepare && !places::change(stage, a.windows)) leave();
+    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    use_folders();
+    if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) options::load(settings);
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
-    config::save_dir = (data / "save").generic_string();
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
     std::string path = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();

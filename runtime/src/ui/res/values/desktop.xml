@@ -22,4 +22,9 @@
     <string name="update_launcher">RecompLauncher keeps SuperPaperFlip up to date.</string>
     <string name="pc_no_chooser">The file chooser could not be opened.</string>
     <string name="pc_import_more">Single files work too: the game\'s own save files (wiimario00 to wiimario03), data.bin from a Wii, or slot1–5.state and .png of save states. Choose them together.</string>
+    <string name="folder_open">Open folder</string>
+    <string name="folder_no_chooser">The folder chooser of your system could not be opened.</string>
+    <string name="folder_not_opened">The folder could not be opened. Open it in your file manager.</string>
+    <string name="portable_on">Portable mode: everything is kept in the folder “portable” beside the program.\n%1$s</string>
+    <string name="portable_read_only">SuperPaperFlip can\'t write to its portable folder:\n%1$s\n\nMake the folder writable, or rename it to use the standard folders.</string>
 </resources>

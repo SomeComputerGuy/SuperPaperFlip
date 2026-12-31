@@ -98,7 +98,7 @@
 | Saves from Dolphin | Now, not tried on a device yet |
 | Saves from a Wii (`data.bin`) | Now, with the player's own key file; not tried with a real one yet |
 | Saves, save states and crash logs in Android's Files app | Now, not tried on a device yet |
-| Your own folders | Planned |
+| Your own folders for saves, save states and settings, also on a card or another drive | Now; the copying is tried on Linux, the pages are not tried yet |
 | Safe mode: the plain game for one start, without mods, cheats and picture settings | Now, not tried on a device yet |
 | "Reset picture" after a crash | Now, not tried on a device yet |
 | Checks the game file for damage | Now, not tried with a real game yet; an unpacked game and images without checksums are only read |

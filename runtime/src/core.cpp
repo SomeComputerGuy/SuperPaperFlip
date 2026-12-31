@@ -21,6 +21,7 @@
 namespace config {
 std::string game_dir = "game";
 std::string save_dir = "save";
+std::string states_dir = "states";
 std::string cache_dir;
 std::string code_dir;
 std::string language;

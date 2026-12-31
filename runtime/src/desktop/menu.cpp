@@ -21,6 +21,7 @@
 #include "desktop.h"
 #include "file_check.h"
 #include "files_menu.h"
+#include "folders_menu.h"
 #include "last_session.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
@@ -317,6 +318,7 @@ std::vector<Row> game() {
             });
         }});
     }
+    rows.push_back(folders_menu::row());
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
     if (options::is_plain()) rows.push_back(safe_mode());

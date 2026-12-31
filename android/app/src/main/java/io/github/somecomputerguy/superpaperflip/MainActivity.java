@@ -68,7 +68,8 @@ import java.util.function.Consumer;
 
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
-    static final int ALLOW_FILES = 2;
+    static final int ALLOW_FILES = 2, ALLOW_FOLDERS = 8, PICK_FOLDER = 9;
+    static final String DELETE_SAVE = "delete_save", REMOVE_STATES = "remove_states";  // for the next start
     private static final String TAG = "superpaperflip";
     static final String GAME = "game", GAME_NAME = "game_name";
     private static final long SAVE_WAIT_MS = 15000;
@@ -123,15 +124,52 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void load() {
         if (loaded) return;
         loaded = true;
+        Folders.readSettings(this);
         setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
         CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
         // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
         apart = BuildConfig.DEBUG && getIntent().getBooleanExtra("prepare_apart", false);
         loadLibrary(this, apart);
         SafeStart.on = SafeStart.asked(getIntent());
-        notPlaced = !Native.finishRestore();
+        startFolders();
         CrashLogs.updateInfo(this, prefs);
         applySettings();
+    }
+
+    /** What the last run left to be done with the player's files. Not while one of the folders is not there: checkAndStart() asks then. */
+    private void startFolders() {
+        Folders.start(this);
+        if (!Folders.missing(CrashLogs.work(this)).isEmpty()) return;
+        boolean done = !prefs.getBoolean(DELETE_SAVE, false) || Folders.emptySave(this);
+        done &= !prefs.getBoolean(REMOVE_STATES, false) || Folders.removeStates(this);
+        if (!done) Log.w(TAG, "some files could not be deleted");
+        if (prefs.contains(DELETE_SAVE) || prefs.contains(REMOVE_STATES)) prefs.edit().remove(DELETE_SAVE).remove(REMOVE_STATES).commit();
+        placeFolders();
+        notPlaced = !Native.finishRestore();
+        Folders.watchSettings(this);
+    }
+
+    /** One of the player's own that is gone is not made again: it may be on a card that is not there. */
+    void placeFolders() {
+        for (int kind : new int[] {Folders.SAVE, Folders.STATES})
+            if (!Folders.custom(kind) && !Folders.at(CrashLogs.work(this), kind).isDirectory() && !Folders.at(CrashLogs.work(this), kind).mkdirs()) Log.w(TAG, "no folder for " + kind);
+        Native.useFolders(Folders.save(this).getAbsolutePath(), Folders.states(this).getAbsolutePath());
+    }
+
+    final FolderPage folderPage = new FolderPage(this);
+    Runnable folderMenu = () -> {};
+
+    void showFoldersMissing(List<Integer> missing) {
+        Log.i(TAG, "folders not there: " + missing + ", allowed " + Folders.allowed());
+        LinearLayout box = card();
+        TextView t = cardText("");
+        t.setText(folderPage.missingText(missing));
+        box.addView(t);
+        box.addView(cardButton(R.string.opt_quit, v -> quitApp(), false));
+        box.addView(cardButton(R.string.folder_usual, v -> folderPage.askStandard(missing), false));
+        if (Folders.allowed()) box.addView(cardButton(R.string.folder_try_again, v -> folderPage.tryAgain(), true));
+        else box.addView(cardButton(R.string.folder_allow, v -> folderPage.askAccess(), true));
+        setContentView(bannerScreen(box, null));
     }
 
     /** For this process: the one with the pages and the game, or the one of PrepareService. */
@@ -149,12 +187,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             setenv("SUPERPAPERFLIP_REDRAW_HOOK_DIR", GpuDrivers.hookDir(c).getAbsolutePath() + "/");
         }
         System.loadLibrary("superpaperflip");
+        Folders.loadOnce(c);
         File work = CrashLogs.work(c);
         // not in the cache folder: Android empties that when storage runs low, and preparing the code again takes minutes
         File code = new File(c.getNoBackupFilesDir(), "code"), before = new File(c.getCacheDir(), "code");
         if (!code.exists() && before.exists() && !before.renameTo(code)) Log.w(TAG, "the prepared code stays behind");
         if (apart) code = new File(c.getCacheDir(), "code-apart");
-        Native.init(work.getAbsolutePath(), new File(work, "save").getAbsolutePath(), new File(c.getCacheDir(), "shaders").getAbsolutePath(),
+        Native.init(work.getAbsolutePath(), Folders.save(c).getAbsolutePath(), Folders.states(c).getAbsolutePath(), new File(c.getCacheDir(), "shaders").getAbsolutePath(),
                 code.getAbsolutePath());
     }
 
@@ -205,6 +244,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (WorkService.Work.takeFinished(this) || WorkService.Work.waits()) return;
+        List<Integer> missing = Folders.missing(CrashLogs.work(this));
+        if (!missing.isEmpty()) {
+            showFoldersMissing(missing);
+            return;
+        }
+        if (Folders.copyWaits() >= 0) {
+            folderPage.copy(Folders.copyWaits());
+            return;
+        }
         if (!opened) {
             String game = prefs.getString(GAME, "");
             if (game.isEmpty()) showSetup(null);
@@ -365,6 +413,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             stopDialog = null;
         }
         if (kind == WorkService.Work.UPDATE) updater.finished(err, cancelled);
+        else if (kind == WorkService.Work.COPY) folderPage.copied(err);
         else if (kind == WorkService.Work.OPEN) {
             opened = err == null;
             if (opened) checkAndStart();
@@ -428,8 +477,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** whether this device has a file chooser for other apps (many TVs do not) */
-    boolean hasPicker() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+    boolean hasPicker() { return opens(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")); }
+
+    boolean hasTreePicker() { return opens(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)); }
+
+    private boolean opens(Intent i) {
         return i.resolveActivity(getPackageManager()) != null && !stub(this, i);
     }
 
@@ -442,6 +494,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (backup.back(request, result == RESULT_OK, data)) return;
+        if (request == ALLOW_FOLDERS || request == PICK_FOLDER) {
+            folderPage.back(request == PICK_FOLDER, data == null ? null : data.getData());
+            return;
+        }
         if (request == CHOOSE_DRIVER) {
             if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
             else driverChosen();
@@ -812,18 +868,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** How far the work of WorkService.Work is, also when the app is opened again while it runs. */
     void showWorkScreen(int kind) {
-        boolean compile = kind == WorkService.Work.COMPILE, update = kind == WorkService.Work.UPDATE;
+        boolean compile = kind == WorkService.Work.COMPILE, update = kind == WorkService.Work.UPDATE, copy = kind == WorkService.Work.COPY;
         LinearLayout box = card();
         TextView detail = cardText("");
-        box.addView(statusLine(cardText(update ? updater.runningTitle() : getString(compile ? R.string.compile_running : opened || !prefs.contains(GAME) ? R.string.check_running : R.string.game_starting)), detail));
+        box.addView(statusLine(cardText(update ? updater.runningTitle() : getString(copy ? R.string.folder_copying : compile ? R.string.compile_running : opened || !prefs.contains(GAME) ? R.string.check_running : R.string.game_starting)), detail));
         if (update) box.addView(cardText(updater.runningText()));
         ArtProgressBar bar = new ArtProgressBar(this);
         bar.setMax(10000);
-        workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : update ? cardButton(R.string.update_play, v -> stopWork(), false) : null;
+        workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : update ? cardButton(R.string.update_play, v -> stopWork(), false)
+                : copy ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : null;
         View screen = bannerScreen(box, workFooter(bar, workCancel));
         if (compile) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(PrepareService.Job.draws() ? R.string.pictures_info : R.string.compile_info)), false);
         if (update) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.update_info)), false);
-        if ((compile || update) && WorkService.Work.stopping()) showStopping();
+        if (copy) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.folder_copy_info)), false);
+        if ((compile || update || copy) && WorkService.Work.stopping()) showStopping();
         final TextView words = (TextView) ((ViewGroup) box.getChildAt(0)).getChildAt(0);
         setupMusic(screen);
         setContentView(screen);
@@ -834,7 +892,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
             @Override
             public void run() {
-                if (!compile && !update || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (!compile && !update && !copy || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (copy) {
+                    bar.setProgress(WorkService.copied());
+                    detail.setText(getString(R.string.work_detail, WorkService.percent(WorkService.copied()), WorkService.Work.elapsedSeconds() / 60, WorkService.Work.elapsedSeconds() % 60));
+                    handler.postDelayed(this, 500);
+                    return;
+                }
                 if (update) {
                     long[] p = Updater.progress();
                     bar.setProgress((int) (p[0] * 10000 / p[1]));
@@ -870,6 +934,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void stopWork() {
         WorkService.Work.markCancelled();
         if (WorkService.Work.running() == WorkService.Work.UPDATE) Updater.stop(this);
+        else if (WorkService.Work.running() == WorkService.Work.COPY) Native.folderStop();
         else PrepareService.Job.stop();
         showStopping();
     }
@@ -892,12 +957,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void askStopWork() {
-        if (PrepareService.Job.draws()) {
+        final boolean copy = WorkService.Work.running() == WorkService.Work.COPY;
+        if (!copy && PrepareService.Job.draws()) {
             stopWork();
             return;
         }
         if (stopDialog != null && stopDialog.isShowing() || WorkService.Work.running() == 0) return;
-        stopDialog = new GameDialog(this).title(R.string.compile_stop_title).message(R.string.compile_stop_text)
+        stopDialog = new GameDialog(this).title(copy ? R.string.folder_stop_title : R.string.compile_stop_title).message(copy ? R.string.folder_stop_text : R.string.compile_stop_text)
                 .button(R.string.work_keep_going, null)
                 .button(R.string.work_stop, this::stopWork).destructive();
         stopDialog.show();
@@ -1264,15 +1330,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void askRemoveGame() {
         final File code = new File(getNoBackupFilesDir(), "code");
         new GameDialog(this).title(R.string.remove_game_title).message(R.string.remove_game_text).button(R.string.opt_cancel, null).button(R.string.remove_game_go, () -> {
-            prefs.edit().remove(GAME).remove(GAME_NAME).commit();
-            restart(new File[] {code, new File(code.getPath() + "-pictures"), new File(getCacheDir(), "shaders"), new File(CrashLogs.work(this), "states")}, true, false);
+            prefs.edit().remove(GAME).remove(GAME_NAME).putBoolean(REMOVE_STATES, true).commit();
+            restart(new File[] {code, new File(code.getPath() + "-pictures"), new File(getCacheDir(), "shaders")}, true, false);
         }).destructive().show();
     }
 
     void askClearShaders() { askRestart(R.string.opt_shaders, R.string.clear_shaders_text, R.string.clear_shaders_restart, () -> {}, new File(getCacheDir(), "shaders"), false); }
 
     void askDeleteSave() {
-        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> {}, new File(CrashLogs.work(this), "save"), true);
+        askRestart(R.string.delete_save_title, R.string.delete_save_text, R.string.delete_save_go, () -> prefs.edit().putBoolean(DELETE_SAVE, true).commit(), null, true);
     }
 
     void askOtherGame() {

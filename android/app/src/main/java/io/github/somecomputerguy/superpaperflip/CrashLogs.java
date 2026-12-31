@@ -498,7 +498,7 @@ final class CrashLogs {
             addLog(w, android.os.Process.myPid());
             w.flush();
             out.closeEntry();
-            if (saves) addSaves(out, new File(work(c), "save"), "save/");
+            if (saves) addSaves(out, Folders.save(c), "save/");
             return zip;
         } catch (java.io.IOException e) {
             android.util.Log.w("superpaperflip", "game log: " + e);

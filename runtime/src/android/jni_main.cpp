@@ -117,6 +117,12 @@ jobjectArray found(JNIEnv* env, const backup::Found& f) {
     return words(env, {f.error, f.parts.save ? "1" : "", list(f.slots), f.parts.settings ? "1" : "", list(f.damaged), f.other});
 }
 
+void use_folders(const std::string& save, const std::string& states) {
+    config::save_dir = save;
+    config::states_dir = states;
+    backup::use(save, states, "settings.properties");
+}
+
 // width, height, then the points as Android's colours
 jintArray points(JNIEnv* env, const art::Picture& p) {
     std::vector<jint> all{p.w, p.h};
@@ -130,14 +136,15 @@ jintArray points(JNIEnv* env, const art::Picture& p) {
 
 #define JNI_FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_io_github_somecomputerguy_superpaperflip_Native_##name
 
+JNI_FN(void, useFolders)(JNIEnv* env, jclass, jstring saveDir, jstring statesDir) { use_folders(jstr(env, saveDir), jstr(env, statesDir)); }
+
 // the app's folders, and crash logs from here on ("captures" in the work folder)
-JNI_FN(void, init)(JNIEnv* env, jclass, jstring workDir, jstring saveDir, jstring cacheDir, jstring codeDir) {
-    config::save_dir = jstr(env, saveDir);
+JNI_FN(void, init)(JNIEnv* env, jclass, jstring workDir, jstring saveDir, jstring statesDir, jstring cacheDir, jstring codeDir) {
+    use_folders(jstr(env, saveDir), jstr(env, statesDir));
     config::cache_dir = jstr(env, cacheDir);
     config::code_dir = jstr(env, codeDir);
-    for (const std::string& d : {config::save_dir, config::cache_dir, config::code_dir}) mkdir(d.c_str(), 0777);
+    for (const std::string& d : {config::cache_dir, config::code_dir}) mkdir(d.c_str(), 0777);
     if (chdir(jstr(env, workDir).c_str()) != 0) LOG("[boot] cannot use the work folder");
-    backup::use(config::save_dir, config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states", "settings.properties");
     install_crash_handler();
 #ifdef __aarch64__
     if (getenv("SUPERPAPERFLIP_REDRAW_DRIVER_DIR"))

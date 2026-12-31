@@ -1053,6 +1053,7 @@ final class OptionsMenu extends Dialog {
         note(a.getString(R.string.game_in_use, a.gameVersion()));
         submenu(row(R.string.opt_check_game, R.string.opt_check_game_hint), () -> GameCheck.ask(a, () -> {}));
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
+        pageRow(R.string.folders_title, R.string.folders_hint, foldersPage);
         if (BuildConfig.UPDATES) {
             group(R.string.opt_group_updates);
             toggle(R.string.opt_auto_update, R.string.opt_auto_update_hint, Updater.AUTO, false);
@@ -1090,6 +1091,25 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_import, R.string.opt_import_hint, this::restorePage);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
+    }
+
+    private final Runnable foldersPage = this::fillFolders;
+
+    private void fillFolders() {
+        pageTitle(R.string.folders_title);
+        a.folderMenu = () -> { if (isShowing() && filledPage == foldersPage) fill(); };
+        for (int i = 0; i < FolderPage.LABELS.length; i++) {
+            final int kind = i;
+            submenu(rowText(a.getString(FolderPage.LABELS[kind]), a.folderPage.place(kind)), () -> a.folderPage.show(kind));
+        }
+        final java.util.List<Object[]> old = Folders.old(a);
+        if (!old.isEmpty()) group(R.string.folder_old);
+        for (Object[] o : old) {
+            final int kind = (int) o[0];
+            final java.io.File at = (java.io.File) o[1];
+            if ((boolean) o[2]) submenu(rowText(a.getString(FolderPage.LABELS[kind]), a.getString(R.string.folder_newer_files, a.folderPage.shown(at))), () -> a.folderPage.changeTo(kind, at));
+            else deleteRow(rowText(a.getString(FolderPage.LABELS[kind]), a.folderPage.shown(at)), a.getString(FolderPage.LABELS[kind]), R.string.delete_save_go, () -> a.folderPage.deleteOld(kind, at));
+        }
     }
 
     private void restorePage() {
