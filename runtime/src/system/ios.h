@@ -52,6 +52,10 @@ void clear();
 bool keep_on_device(const std::string& folder, const std::string& where, std::string& err);
 void changed(const std::string& path);    // was written to
 int32_t closed(const std::string& path);  // nobody writes to it any more; 0 or an error
+// A change to the player's save files reaches the device on a thread of its own.
+uint32_t changes();   // how many there were
+bool on_its_way();
+bool settle();  // waits for it; false: the device has not taken it, and all is as before
 void add(const std::string& path, std::vector<uint8_t> contents);  // with its folders
 void add_folder(const std::string& path);
 std::vector<uint8_t>* find(const std::string& path);  // a file

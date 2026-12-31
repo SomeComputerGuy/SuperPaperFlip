@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstring>
+#include <functional>
+#include <future>
 #include <map>
 #include <set>
 
 #include "../gx/hash.h"
 #include "../runtime.h"
 #include "ios.h"
+#include "save_file.h"
 #include "saves.h"
 
 namespace console::nand {
@@ -18,6 +22,10 @@ std::set<std::string> g_folders;
 std::string g_saves, g_save_folder;  // the folder that is kept on the device, and where
 std::atomic<uint32_t> g_not_kept{0};  // times that the device did not take a file of it
 std::set<std::string> g_changed;     // files in it that were written to and not closed yet
+std::map<std::string, std::vector<uint8_t>> g_files_before;  // what comes back when the device does not take the change
+std::set<std::string> g_folders_before;
+std::future<bool> g_device;  // the change is on its way
+uint32_t g_changes = 0;
 
 std::string path_at(uint32_t address) { return {(const char*)ppc_ptr(address), strnlen((const char*)ppc_ptr(address), 64)}; }
 bool exists(const std::string& path) { return g_files.count(path) || g_folders.count(path); }
@@ -30,10 +38,14 @@ bool inside(const std::string& path, const std::string& folder) { return folder 
 // The device gets a file of the save folder when it is complete: put there under its name, or closed after a change.
 // The empty file that the game makes before it saves for the first time is not complete.
 bool saved(const std::string& path) { return !g_saves.empty() && folder_of(path) == g_saves; }
-bool keep(const std::string& path, const std::vector<uint8_t>& contents) {
-    if (!saved(path) || saves::write(g_save_folder, path.substr(g_saves.size() + 1), contents)) return true;
-    g_not_kept++;
-    return false;
+std::string on_device(const std::string& path) { return path.substr(g_saves.size() + 1); }
+
+// Slow storage can take a second: the game goes on meanwhile, and its request is answered afterwards (ios.cpp). Before the change to g_files.
+void change_device(std::function<bool()> change) {
+    settle();
+    g_files_before = g_files, g_folders_before = g_folders;
+    g_changes++;
+    g_device = std::async(std::launch::async, std::move(change));
 }
 
 int32_t rename(const std::string& from, const std::string& to) {
@@ -51,8 +63,12 @@ int32_t rename(const std::string& from, const std::string& to) {
         g_folders = std::move(folders);
         return 0;
     }
-    if (!keep(to, g_files[from])) return kBroken;
-    if (saved(from)) saves::remove(g_save_folder, from.substr(g_saves.size() + 1));
+    if (saved(to) || saved(from))
+        change_device([where = g_save_folder, contents = g_files[from], new_name = saved(to) ? on_device(to) : "", old_name = saved(from) ? on_device(from) : ""] {
+            if (!new_name.empty() && !saves::write(where, new_name, contents)) return false;
+            if (!old_name.empty()) saves::remove(where, old_name);
+            return true;
+        });
     g_files[to] = std::move(g_files[from]);
     g_files.erase(from);
     return 0;
@@ -60,8 +76,11 @@ int32_t rename(const std::string& from, const std::string& to) {
 
 int32_t remove(const std::string& path) {
     if (!exists(path) || path == "/") return kMissing;
+    std::vector<std::string> names;
     for (const auto& [file, data] : g_files)
-        if (saved(file) && (file == path || inside(file, path)) && !saves::remove(g_save_folder, file.substr(g_saves.size() + 1))) return kBroken;
+        if (saved(file) && (file == path || inside(file, path))) names.push_back(on_device(file));
+    if (!names.empty())
+        change_device([where = g_save_folder, names] { return std::all_of(names.begin(), names.end(), [&](const std::string& name) { return saves::remove(where, name); }); });
     std::erase_if(g_files, [&](const auto& f) { return f.first == path || inside(f.first, path); });
     std::erase_if(g_folders, [&](const std::string& f) { return f == path || inside(f, path); });
     return 0;
@@ -69,13 +88,30 @@ int32_t remove(const std::string& path) {
 
 }  // namespace
 
-void clear() { g_files.clear(), g_folders = {"/"}, g_changed.clear(), g_saves.clear(), g_save_folder.clear(); }
+uint32_t changes() { return g_changes; }
+
+bool on_its_way() { return g_device.valid() && g_device.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
+
+bool settle() {
+    if (!g_device.valid() || g_device.get()) return true;
+    g_files = std::move(g_files_before), g_folders = std::move(g_folders_before);
+    g_not_kept++;
+    return false;
+}
+
+void clear() { settle(), g_files.clear(), g_folders = {"/"}, g_changed.clear(), g_saves.clear(), g_save_folder.clear(); }
 
 bool keep_on_device(const std::string& folder, const std::string& where, std::string& err) {
     std::map<std::string, std::vector<uint8_t>> files;
     if (!saves::read(where, files, err)) return false;
     add_folder(folder);
-    for (auto& [name, contents] : files) g_files[folder + "/" + name] = std::move(contents);
+    for (auto& [name, contents] : files) {
+        if (save_file::is_one(name) && save_file::look(contents).state == save_file::State::Damaged) {
+            LOG("[saves] %s is damaged", name.c_str());
+            contents = save_file::damaged();
+        }
+        g_files[folder + "/" + name] = std::move(contents);
+    }
     g_saves = folder, g_save_folder = where;
     return true;
 }
@@ -141,6 +177,7 @@ bool files_fit(const std::vector<uint8_t>& from) {
 }
 
 void load_files(const std::vector<uint8_t>& from) {
+    settle();
     std::set<std::string> folders;
     std::map<std::string, std::vector<uint8_t>> files;
     if (!read_files(from, folders, files)) return;
@@ -151,8 +188,10 @@ void load_files(const std::vector<uint8_t>& from) {
 }
 
 int32_t closed(const std::string& path) {
+    settle();
     if (!g_changed.erase(path) || !g_files.count(path)) return 0;
-    return keep(path, g_files[path]) ? 0 : kBroken;
+    change_device([where = g_save_folder, name = on_device(path), contents = g_files[path]] { return saves::write(where, name, contents); });
+    return 0;
 }
 
 void add_folder(const std::string& path) {
@@ -177,6 +216,7 @@ std::vector<std::string> names() {
 }
 
 int32_t control(uint32_t command, uint32_t in, uint32_t out, uint32_t out_size) {
+    settle();
     switch (command) {
     case 3: case 9: {  // makes a folder, a file: owner and group come before the path
         const std::string path = path_at(in + 6);

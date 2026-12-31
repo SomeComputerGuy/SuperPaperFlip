@@ -25,39 +25,12 @@ namespace {
 constexpr const char *kNew = ".new", *kFolder = "/backups/";
 std::mutex g_one;  // at a time: all calls use the same names for unfinished files
 
-bool read_file(const std::string& path, std::vector<uint8_t>& to) {
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f) return false;
-    to.clear();
-    uint8_t part[16384];
-    for (size_t n; (n = fread(part, 1, sizeof part, f)) > 0;) to.insert(to.end(), part, part + n);
-    const bool ok = !ferror(f);
-    fclose(f);
-    return ok;
-}
-
 // until the device has it, not only the system
 bool finish(FILE* f) {
 #ifdef _WIN32
     return fflush(f) == 0 && _commit(_fileno(f)) == 0;
 #else
     return fflush(f) == 0 && fsync(fileno(f)) == 0;
-#endif
-}
-
-// The new name of a file lasts only when its folder is written, too. Windows has no such step; some storage of
-// Android devices cannot do it, which is no failure.
-bool write_folder([[maybe_unused]] const std::string& folder) {
-#ifndef _WIN32
-    const int fd = open(folder.c_str(), O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return errno != EIO;
-    int rc;
-    while ((rc = fsync(fd)) != 0 && errno == EINTR) {}
-    const bool ok = rc == 0 || (errno != EIO && errno != ENOSPC && errno != EDQUOT);
-    close(fd);
-    return ok;
-#else
-    return true;
 #endif
 }
 
@@ -80,13 +53,6 @@ There there(const std::string& path) {
     std::error_code e;
     const bool yes = fs::exists(path, e);
     return e ? There::Unknown : yes ? There::Yes : There::No;
-}
-
-// under another name first, then in one step in place of the old file
-bool replace(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents) {
-    const std::string path = folder + name, part = path + kNew;
-    FILE* f = fopen(part.c_str(), "wb");
-    return put_in_place(f, f && fwrite(contents.data(), 1, contents.size(), f) == contents.size(), part, path);
 }
 
 // the numbers of the backups of a file, in order
@@ -115,7 +81,9 @@ bool back_up(const std::string& folder, const std::string& name) {
     if (old.empty() || !read_file(base + std::to_string(old.back()), last) || last != now) {
         if (fs::create_directories(folder + kFolder, e) && !write_folder(folder)) return false;
         old.push_back(old.empty() ? 1 : old.back() + 1);
-        if (!replace(folder + kFolder, name + "." + std::to_string(old.back()), now)) return false;
+        const std::string copy = base + std::to_string(old.back());
+        if (!write_file(copy, now)) return false;
+        if (const auto time = fs::last_write_time(folder + "/" + name, e); !e) fs::last_write_time(copy, time, e);  // when the player saved
     }
     for (size_t i = 0; i + kBackups < old.size(); i++) unlink((base + std::to_string(old[i])).c_str());
     return true;
@@ -131,6 +99,39 @@ void remove_parts(const std::string& folder) {
 }
 
 }  // namespace
+
+bool read_file(const std::string& path, std::vector<uint8_t>& to) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    to.clear();
+    uint8_t part[16384];
+    for (size_t n; (n = fread(part, 1, sizeof part, f)) > 0;) to.insert(to.end(), part, part + n);
+    const bool ok = !ferror(f);
+    fclose(f);
+    return ok;
+}
+
+// The new name of a file lasts only when its folder is written, too. Windows has no such step; some storage of
+// Android devices cannot do it, which is no failure.
+bool write_folder([[maybe_unused]] const std::string& folder) {
+#ifndef _WIN32
+    const int fd = open(folder.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return errno != EIO;
+    int rc;
+    while ((rc = fsync(fd)) != 0 && errno == EINTR) {}
+    const bool ok = rc == 0 || (errno != EIO && errno != ENOSPC && errno != EDQUOT);
+    close(fd);
+    return ok;
+#else
+    return true;
+#endif
+}
+
+bool write_file(const std::string& path, const std::vector<uint8_t>& contents) {
+    const std::string part = path + kNew;
+    FILE* f = fopen(part.c_str(), "wb");
+    return put_in_place(f, f && fwrite(contents.data(), 1, contents.size(), f) == contents.size(), part, path);
+}
 
 bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path) {
     bool ok = f && written && finish(f);
@@ -160,7 +161,7 @@ bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>
 
 bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents) {
     const std::lock_guard lock(g_one);
-    if (back_up(folder, name) && replace(folder + "/", name, contents)) return true;
+    if (back_up(folder, name) && write_file(folder + "/" + name, contents)) return true;
     LOG("[saves] %s could not be written to %s", name.c_str(), folder.c_str());
     return false;
 }

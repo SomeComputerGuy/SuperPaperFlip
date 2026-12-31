@@ -10,6 +10,7 @@
 
 #include "runtime.h"
 #include "system/ios.h"
+#include "system/save_file.h"
 #include "system/saves.h"
 #include "system_test.h"
 
@@ -65,14 +66,15 @@ void save_tests(const std::string& folder) {
     check(nand::keep_on_device("/title/data", folder, err) && nand::find("/title/data/slot"), "the console has the save files " + err);
     const auto move = [&](const char* from, const char* to) {
         memset(ppc_ptr(kPaths), 0, 128), strcpy((char*)ppc_ptr(kPaths), from), strcpy((char*)ppc_ptr(kPaths + 64), to);
-        return nand::control(8, kPaths, 0, 0);
+        const int32_t result = nand::control(8, kPaths, 0, 0);
+        return nand::settle() ? result : nand::kBroken;
     };
     nand::add("/title/data/slot2", {});
     nand::add("/tmp/slot2", Bytes(50, 7));
     check(!fs::exists(folder + "/slot2") && move("/tmp/slot2", "/title/data/slot2") == 0 && read(folder + "/slot2") == Bytes(50, 7) && nand::find("/title/data/slot2")->size() == 50,
           "a save file moves from the console to the device");
     *nand::find("/title/data/slot2") = Bytes(50, 8), nand::changed("/title/data/slot2");
-    check(nand::closed("/title/data/slot2") == 0 && read(folder + "/slot2") == Bytes(50, 8), "a save file that was written to is on the device when it is closed");
+    check(nand::closed("/title/data/slot2") == 0 && nand::settle() && read(folder + "/slot2") == Bytes(50, 8), "a save file that was written to is on the device when it is closed");
 
     // a folder where the new file should go: the write fails, and nothing else changes
     fs::create_directories(folder + "/slot.new/in the way");
@@ -83,5 +85,27 @@ void save_tests(const std::string& folder) {
     check(nand::not_kept() == told + 1, "so is the player");
     fs::remove_all(folder + "/slot.new");
     check(move("/tmp/slot", "/title/data/slot") == 0 && read(folder + "/slot") == Bytes(9, 9), "it can be written again afterwards");
+    nand::clear();
+
+    // files that the game would take for a game of level 0
+    const Bytes unused = save_file::unused();
+    const auto with = [](Bytes s, size_t at, uint8_t value) {
+        s[1] = 0, s[at] = value;
+        uint32_t sum = 4 * 0xFF;
+        for (size_t i = 0; i < 0x25B0; i++) sum += s[i];
+        for (int i = 0; i < 4; i++) s[0x25B0 + i] = (uint8_t)(sum >> (24 - 8 * i)), s[0x25B4 + i] = (uint8_t)~s[0x25B0 + i];
+        return s;
+    };
+    const Bytes used = with(unused, 0x1B17, 12), foreign = with(used, 0x1B70, 0x70);
+    const save_file::Look look = save_file::look(used);
+    check(save_file::look(unused).state == save_file::State::Unused && look.state == save_file::State::Used && look.level == 12 && look.sound, "the sums of a save file");
+    check(save_file::look(foreign).state == save_file::State::Used && !save_file::look(foreign).sound, "an item that the game does not know");
+    check(save_file::look({}).state == save_file::State::Damaged && save_file::look(Bytes(save_file::kSize)).state == save_file::State::Damaged, "an empty file and one of zeros are damaged");
+    const auto game_sum = [](const Bytes& s) { uint32_t n = 0; for (const uint8_t b : s) n += b; return n; };
+    const auto kept_sum = [](const Bytes& s) { return (uint32_t)s[0x25B0] << 24 | (uint32_t)s[0x25B1] << 16 | (uint32_t)s[0x25B2] << 8 | s[0x25B3]; };
+    check(game_sum(used) == kept_sum(used) && game_sum(save_file::damaged()) != kept_sum(save_file::damaged()), "the game sees the difference itself");
+    saves::write(folder, "wiimario00", used), saves::write(folder, "wiimario01", {}), saves::write(folder, "wiimario02", Bytes(save_file::kSize));
+    check(nand::keep_on_device("/title/data", folder, err) && *nand::find("/title/data/wiimario00") == used && *nand::find("/title/data/wiimario01") == save_file::damaged() &&
+              *nand::find("/title/data/wiimario02") == save_file::damaged() && read(folder + "/wiimario01").empty(), "the game gets a damaged file as one that it calls so, and the device keeps it");
     nand::clear();
 }
