@@ -12,6 +12,7 @@
 #include "gx/wide.h"
 #include "gx/empty_cells.h"
 #include "gx/frame.h"
+#include "gx/word_pool.h"
 #include "gx_pipelines.h"
 #include "redraw/pictures.h"
 #include "vk.h"
@@ -196,7 +197,10 @@ private:
 
     VkBuffer vertices_ = VK_NULL_HANDLE;  // a copy of the cached vertices
     VmaAllocation vertices_memory_ = nullptr;
+    uint8_t* vertices_mapped_ = nullptr;  // null: they are copied there by the graphics chip
     size_t vertex_words_ = 0;
+    uint64_t vertex_frame_ = 0;
+    const std::shared_ptr<uint64_t> vertex_frame_done_ = std::make_shared<uint64_t>(0);  // the last one that the chip has finished
     std::vector<Texture> textures_;  // by number
     std::vector<uint32_t> old_textures_;  // of the last frame: they go when the next one begins
     std::map<uint64_t, Sharp> sharp_;  // by the hash of the original

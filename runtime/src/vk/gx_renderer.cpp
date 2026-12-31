@@ -397,6 +397,9 @@ void GxRenderer::create_passes() {
 // ---------------------------------------------------------------- what a frame brings
 
 void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& cached) {
+    ++vertex_frame_;
+    if (vertices_mapped_ && vertex_frame_ - *vertex_frame_done_ > gx::WordPool::kKeep) end_pass(), wait_idle();  // the chip may still read what is written now
+    on_complete([done = vertex_frame_done_, before = vertex_frame_ - 1] { *done = before; });
     std::vector<VkBufferCopy> regions;
     VkDeviceSize size = 0;
     auto add = [&](uint32_t first, uint32_t count) {
@@ -411,13 +414,28 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
         i.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         VmaAllocationCreateInfo a{};
         a.usage = VMA_MEMORY_USAGE_AUTO;
-        VK_CHECK(vmaCreateBuffer(R.vma, &i, &a, &vertices_, &vertices_memory_, nullptr));
+        // where the graphics chip has no memory of its own, they are written where it reads them
+        const bool shared = R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU || R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+        if (shared) {
+            a.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+            a.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        }
+        VmaAllocationInfo info{};
+        if (!shared || vmaCreateBuffer(R.vma, &i, &a, &vertices_, &vertices_memory_, &info) != VK_SUCCESS) {
+            a.flags = 0, a.requiredFlags = 0, info = {};
+            VK_CHECK(vmaCreateBuffer(R.vma, &i, &a, &vertices_, &vertices_memory_, nullptr));
+        }
+        vertices_mapped_ = static_cast<uint8_t*>(info.pMappedData);
         if (!cached.empty()) add(0, uint32_t(cached.size()));
     } else {
         for (const gx::Words& w : f.new_vertices)
             if (w.count) add(w.first, w.count);
     }
     if (regions.empty()) return;
+    if (vertices_mapped_) {
+        for (const VkBufferCopy& r : regions) write_upload(vertices_mapped_ + r.dstOffset, cached.data() + r.dstOffset / 4, r.size);
+        return;
+    }
     const Upload u = upload_alloc(size);
     for (const VkBufferCopy& r : regions) write_upload(u.ptr + r.srcOffset, cached.data() + r.dstOffset / 4, r.size);
     for (VkBufferCopy& r : regions) r.srcOffset += u.offset;
