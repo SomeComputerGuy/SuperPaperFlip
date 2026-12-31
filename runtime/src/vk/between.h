@@ -1,5 +1,5 @@
 // "Interpolated": pictures between the game's own, made from the last two. A small picture of how far each object moves is
-// drawn for the moment wanted (gx/moves.h, a half to a quarter of the size, without the game's shaders), then the finished
+// drawn for the moment wanted (gx/moves.h, a third to an eighth of the size, without the game's shaders), then the finished
 // scene is moved along it in one step. The game's own pictures and the game itself are not touched.
 #pragma once
 #include <cstdint>

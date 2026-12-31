@@ -5,7 +5,9 @@
 #include <chrono>
 #include <cstddef>
 #include <cstring>
+#include <initializer_list>
 #include <map>
+#include <utility>
 
 #include "gx_pipelines.h"
 #include "platform.h"
@@ -28,7 +30,7 @@ const uint32_t kBetweenFragment[] = {
 };
 
 constexpr int kMostTimes = 4;
-constexpr uint32_t kLines = 540;  // that the picture of the movement has at most
+constexpr uint32_t kLines = 270;  // that the picture of the movement has at most
 constexpr VkFormat kMotion = VK_FORMAT_R16G16B16A16_SINT, kColor = VK_FORMAT_R8G8B8A8_UNORM;
 
 struct MotionDraw {  // as in motion.vert
@@ -120,10 +122,10 @@ bool create() {
     i.attachmentCount = 1, sub.pDepthStencilAttachment = nullptr;
     VK_CHECK(vkCreateRenderPass(R.device, &i, nullptr, &g_gpu.color));
 
-    VkDescriptorSetLayoutBinding b[6]{};
-    for (uint32_t n = 0; n < 6; ++n) b[n] = {n, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    VkDescriptorSetLayoutBinding b[4]{};
+    for (uint32_t n = 0; n < 4; ++n) b[n] = {n, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo l{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    l.bindingCount = 6, l.pBindings = b;
+    l.bindingCount = 4, l.pBindings = b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &l, nullptr, &g_gpu.pictures));
     for (uint32_t n = 0; n < 2; ++n) b[n] = {n, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr};
     l.bindingCount = 2;
@@ -146,10 +148,10 @@ bool create() {
 
 VkPipeline pipeline_for(const gx::Pipeline& p, int slot, VkDescriptorSetLayout textures) {
     if (!g_gpu.motion_layout) {
-        const VkDescriptorSetLayout sets[2] = {g_gpu.things, textures};
+        const VkDescriptorSetLayout sets[3] = {g_gpu.things, textures, g_gpu.pictures};
         const VkPushConstantRange draw{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(MotionDraw)};
         VkPipelineLayoutCreateInfo i{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-        i.setLayoutCount = 2, i.pSetLayouts = sets, i.pushConstantRangeCount = 1, i.pPushConstantRanges = &draw;
+        i.setLayoutCount = 3, i.pSetLayouts = sets, i.pushConstantRangeCount = 1, i.pPushConstantRanges = &draw;
         VK_CHECK(vkCreatePipelineLayout(R.device, &i, nullptr, &g_gpu.motion_layout));
     }
     const auto [at, fresh] = g_gpu.draws.try_emplace(uint32_t(p.depth) | uint32_t(p.cull) << 8 | uint32_t(slot + 1) << 16, VK_NULL_HANDLE);
@@ -206,10 +208,28 @@ void begin(const Target& t, VkRenderPass pass, bool depth) {
     vkCmdSetScissor(command_buffer(), 0, 1, &i.renderArea);
 }
 
+VkDescriptorSet pictures(std::initializer_list<std::pair<Image*, VkSampler>> all) {
+    const VkDescriptorSet set = alloc_descriptor_set(g_gpu.pictures);
+    VkDescriptorImageInfo images[4];
+    VkWriteDescriptorSet w[4];
+    uint32_t n = 0;
+    for (const auto& [image, sampler] : all) {
+        prepare(*image, Use::SAMPLED);
+        images[n] = {sampler, whole_view(*image), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        w[n] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, n, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &images[n], nullptr, nullptr};
+        ++n;
+    }
+    vkUpdateDescriptorSets(R.device, n, w, 0, nullptr);
+    return set;
+}
+
 void draw_motion(Target& to, float time) {
+    Image &before = g_pictures.objects[g_pictures.now ^ 1].image, &now = time < 1 ? g_pictures.objects[g_pictures.now].image : before;
+    const VkDescriptorSet objects = pictures({{&now, g_gpu.exact}, {&before, g_gpu.exact}});
     const ProfName name("movement");
     begin(to, g_gpu.motion, true);
     const VkCommandBuffer cmd = command_buffer();
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_gpu.motion_layout, 2, 1, &objects, 0, nullptr);
     vkCmdBindIndexBuffer(cmd, g_indices, g_indices_at, VK_INDEX_TYPE_UINT32);
     VkPipeline bound = VK_NULL_HANDLE;
     VkDescriptorSet textures = VK_NULL_HANDLE;
@@ -313,16 +333,10 @@ Screen& make(int place, int n, float time, Screen& whole) {
     make_target(to, kColor, g_pictures.size, VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     frame_for(to, g_gpu.color);
     Image &scene = g_pictures.scenes[g_pictures.now].image, &before = g_pictures.scenes[g_pictures.now ^ 1].image;
-    for (Image* i : {&scene, &before, &whole.img}) prepare(*i, Use::SAMPLED);
+    const VkDescriptorSet set = pictures({{&g_pictures.motion.image, g_gpu.exact}, {&scene, R.linearClamp}, {&before, R.linearClamp}, {&whole.img, R.linearClamp}});
     const ProfName name("picture in between");
     begin(to, g_gpu.color, false);
     const VkCommandBuffer cmd = command_buffer();
-    const auto of = [](Image& i, VkSampler s) { return VkDescriptorImageInfo{s, whole_view(i), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}; };
-    const VkDescriptorImageInfo images[6] = {of(g_pictures.motion.image, g_gpu.exact), of(g_pictures.objects[g_pictures.now].image, g_gpu.exact), of(g_pictures.objects[g_pictures.now ^ 1].image, g_gpu.exact), of(scene, R.linearClamp), of(before, R.linearClamp), of(whole.img, R.linearClamp)};
-    const VkDescriptorSet set = alloc_descriptor_set(g_gpu.pictures);
-    VkWriteDescriptorSet w[6];
-    for (uint32_t k = 0; k < 6; ++k) w[k] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, k, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &images[k], nullptr, nullptr};
-    vkUpdateDescriptorSets(R.device, 6, w, 0, nullptr);
     const Step step{{whole.part.offset.x, whole.part.offset.y}, {int(g_pictures.size.width), int(g_pictures.size.height)}, time, int(g_pictures.cell), g_covered};
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_gpu.step);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_gpu.layout, 0, 1, &set, 0, nullptr);
