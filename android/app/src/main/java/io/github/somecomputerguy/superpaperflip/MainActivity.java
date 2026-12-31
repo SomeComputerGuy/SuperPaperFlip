@@ -164,6 +164,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     final FolderPage folderPage = new FolderPage(this);
     Runnable folderMenu = () -> {};
 
+    /** Not started before: what is played now would be lost when the next start completes or undoes the restore. */
+    private void showRestoreNotEnded() {
+        LinearLayout box = card();
+        box.addView(cardText(getText(Backup.text(notPlaced))));
+        box.addView(cardButton(R.string.opt_quit, v -> quitApp(), false));
+        box.addView(cardButton(R.string.folder_try_again, v -> restartFresh(), true));
+        setContentView(bannerScreen(box, null));
+    }
+
     void showFoldersMissing(List<Integer> missing) {
         Log.i(TAG, "folders not there: " + missing + ", allowed " + Folders.allowed());
         LinearLayout box = card();
@@ -262,6 +271,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (Folders.copyWaits() >= 0) {
             folderPage.copy(Folders.copyWaits());
+            return;
+        }
+        if (notPlaced.equals("restore_not_ended")) {
+            showRestoreNotEnded();
             return;
         }
         if (!opened) {

@@ -186,6 +186,17 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
     return 1;
 }
 
+bool try_again(Stage& stage, const windows::Options& options, const char* title, const std::string& problem) {
+    if (!stage.is_open() && !stage.open(options)) return false;
+    ui::Dialog q;
+    q.title = ui::text(title);
+    q.text = ui::text(problem);
+    q.buttons = {{ui::text("opt_quit"), ui::Button::Cancel}, {ui::text("folder_try_again"), ui::Button::Main}};
+    q.first = 1;
+    q.cancel = -1;
+    return stage.ask(std::move(q)) == 1;
+}
+
 }  // namespace
 
 int run(int argc, char** argv) {
@@ -253,7 +264,12 @@ int run(int argc, char** argv) {
     fs::create_directories(code, e);
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
     use_folders();
-    const std::string not_restored = backup::finish();
+    std::string not_restored = backup::finish();
+    // not started before: what is played now would be lost when the next start completes or undoes the restore
+    while (not_restored == "restore_not_ended") {
+        if (!try_again(stage, a.windows, "backup_title", not_restored)) leave();
+        not_restored = backup::finish();
+    }
     backup::remove_unfinished(places::unfinished_backup().string());
     fs::remove(cache / "shaders" / "settings.txt", e);  // of a backup that was cut short
     if (options::number("wii_controllers", 0)) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, "1");
