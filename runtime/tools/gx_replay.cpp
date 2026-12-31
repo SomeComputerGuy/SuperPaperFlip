@@ -44,7 +44,7 @@ uint32_t g_largest_index = 0xFFFFFFFF;
                "  --capture <from> <to> <size>  the game's processor copies these bytes (addresses, hexadecimal) after a copy to <from>\n"
                "                     instead of the bytes that the recording has at <to>\n"
                "  --shaders <which>  general: only those for all states; fast: only those made for one state, waits until they\n"
-               "                     are built; stub: these with only one texture, for times; game (default): as in the game, the general ones until the fast ones are ready\n"
+               "                     are built; stub: these with only one texture, for times; exact: every step rounded as on the console; game (default): as in the game, the general ones until the fast ones are ready\n"
                "  --build-each <n>   draws nothing: builds the fast pipelines of the recording one after the other, from the nth on,\n"
                "                     and prints each before it is built, so that the last line tells where a driver fails\n"
                "  --write-shaders <file>  only that: the finished shaders of all known states, see tools/shaders/known.sh\n"
@@ -297,8 +297,8 @@ int main(int argc, char** argv) {
         else if (a == "--shaders") {
             const std::string which = next();
             using enum gfx::GxPipelines::Shaders;
-            if (which != "general" && which != "fast" && which != "game" && which != "stub") usage();
-            options.shaders = which == "general" ? General : which == "fast" ? Fast : which == "stub" ? Stub : Game;
+            if (which != "general" && which != "fast" && which != "game" && which != "stub" && which != "exact") usage();
+            options.shaders = which == "general" ? General : which == "fast" ? Fast : which == "stub" ? Stub : which == "exact" ? Exact : Game;
         }
         else if (a == "--depth") {
             const std::string form = next();

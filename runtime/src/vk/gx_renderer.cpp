@@ -712,8 +712,8 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             std::memcpy(c.tev_constants[i], constant, sizeof constant);
             for (int k = 0; k < 4; ++k) {
                 const int low = int(color[k]) & 255, low_constant = int(constant[k]) & 255;
-                c.low_colors[i][k] = float(low), c.color_weights[i][k] = float(low + (low >> 7)) / 256;
-                c.low_constants[i][k] = float(low_constant), c.constant_weights[i][k] = float(low_constant + (low_constant >> 7)) / 256;
+                c.low_colors[i][k] = float(low) / 255, c.color_weights[i][k] = float(low + (low >> 7)) / 256;
+                c.low_constants[i][k] = float(low_constant) / 255, c.constant_weights[i][k] = float(low_constant + (low_constant >> 7)) / 256;
             }
         }
         if (layers != t.layers.end() && layers->first == n) {

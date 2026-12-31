@@ -58,7 +58,8 @@ vec4 read_plain_texture(uint n, vec2 at) {
 // `at` in whole steps
 vec4 plain_texel(uint n, vec2 at, vec2 size) {
     // nearest: not on the border of two texels
-    return floor(read_plain_texture(n, (at + (texture_kind(n) == 1u ? 0.0 : 0.5)) * size) * 255.0 + 0.5);
+    vec4 v = read_plain_texture(n, (at + (texture_kind(n) == 1u ? 0.0 : 0.5)) * size);
+    return is_short_way() ? v : floor(v * 255.0 + 0.5);
 }
 #endif
 
@@ -83,7 +84,7 @@ vec2 coordinate(uint n) {
 // all have one size
 vec2 layer_place(uint n) {
     vec3 steps = draw.texture_steps[0].xyz;
-    return (trunc(coordinate(n) * steps.x) + (texture_kind(n) == 1u ? 0.0 : 0.5)) * steps.yz;
+    return (trunc(in_steps(0u) ? coords[n].xy : coordinate(n) * steps.x) + (texture_kind(n) == 1u ? 0.0 : 0.5)) * steps.yz;
 }
 #endif
 
@@ -121,7 +122,8 @@ vec4 texel(uint n, vec2 at, vec2 from) {
     }
     // nearest: not on the border of two texels
     vec2 p = (at + (linear ? 0.0 : 0.5)) * uintBitsToFloat(use.zw);
-    return floor(read_texture(n, p, level) * 255.0 + 0.5);
+    vec4 v = read_texture(n, p, level);
+    return is_short_way() ? v : floor(v * 255.0 + 0.5);
 }
 
 // ---- TEV
@@ -307,6 +309,30 @@ vec2 moved_place(uint move, ivec2 here, out int bump) {
 }
 #endif
 
+#ifdef FAST
+// The short way (is_short_way()): `low` and `weight` are those that a draw begins with, or what a stage has written.
+vec3 short_color(uint n, bool as_mix) {
+    if (n < 8u) return as_mix ? ((n & 1u) == 0u ? get_weight(n >> 1).rgb : get_weight(n >> 1).aaa) : (n & 1u) == 0u ? get_low(n >> 1).rgb : get_low(n >> 1).aaa;
+    return n == 13u ? vec3(as_mix ? 129.0 / 256.0 : 128.0 / 255.0) : n == 12u ? vec3(1.0) : n == 14u ? (as_mix ? konst_weight.rgb : low_konst.rgb) : color_input(n);
+}
+float short_alpha(uint n, bool as_mix) {
+    if (n < 4u) return as_mix ? get_weight(n).a : get_low(n).a;
+    return n == 6u ? (as_mix ? konst_weight.a : low_konst.a) : alpha_input(n);
+}
+// as calculate()
+vec4 short_combine(vec4 a, vec4 b, vec4 w, vec4 d, uint control, uint only, uint within) {
+    uint how = control >> 4 & 3u, add = control & 3u;
+    float scale = how == 1u ? 2.0 : how == 2u ? 4.0 : how == 3u ? 0.5 : 1.0;
+    vec4 m = only == 1u ? a : only == 2u ? b : only == 3u ? b * w : a + (b - a) * w;
+    vec4 v = (control & 4u) != 0u ? d - m : d + m;
+    if (add != 0u) v += add == 1u ? 128.0 / 255.0 : -128.0 / 255.0;
+    if (scale != 1.0) v *= scale;
+    bool plain = (control & 7u) == 0u && within != 0u, once = how == 0u || how == 3u;
+    if ((control & 8u) == 0u) return plain && once ? v : clamp(v, -1024.0 / 255.0, 1023.0 / 255.0);
+    return !plain ? clamp(v, 0.0, 1.0) : once && within == 2u ? v : min(v, 1.0);
+}
+#endif
+
 // `from`: texture, coordinate, colour; `cc` and `ac`: the inputs; `move`: indirect textures; `k`: constants
 void stage(uint from, uint cc, uint ac, uint move, uint k) {
     int bump = 0;
@@ -318,7 +344,8 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
 #endif
         // a coordinate that does not exist is the first one
         uint n = bits(from, 3, 3);
-        vec2 at = coordinate(n < coord_count() ? n : 0u), here = trunc(at * 128.0);
+        if (n >= coord_count()) n = 0u;
+        vec2 at = coordinate(n), here = trunc(at * 128.0);
 #ifndef SMALL
         if (move != 0u) here = moved_place(move, ivec2(here), bump);
         last_at = here;
@@ -330,7 +357,7 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
             uint t = bits(from, 0, 3);
             if (coord_count() == 0u) raw = vec4(0.0);
 #ifdef FAST
-            else if (texture_kind(t) != 0u && move == 0u) raw = plain_texel(t, trunc(at * draw.texture_steps[t].x), draw.texture_steps[t].yz);
+            else if (texture_kind(t) != 0u && move == 0u) raw = plain_texel(t, trunc(in_steps(n) ? at : at * draw.texture_steps[t].x), draw.texture_steps[t].yz);
 #endif
             else raw = texel(t, here, at);
 #endif
@@ -345,9 +372,11 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
     if (channel < 2u) {  // from 0 to 255 at the corners, but it can arrive a little beside that
 #ifdef LAYERS
         uint c = state_word(kSecondRows + int(layer));
-        raster = swapped(vec4(c >> 24, c >> 16 & 255u, c >> 8 & 255u, c & 255u), bits(ac, 0, 2));
+        if (is_short_way()) raster = swapped(unpackUnorm4x8(c).wzyx, bits(ac, 0, 2));
+        else raster = swapped(vec4(c >> 24, c >> 16 & 255u, c >> 8 & 255u, c & 255u), bits(ac, 0, 2));
 #else
-        raster = swapped(floor((channel == 0u ? colors[0] : colors[1]) + 1.0 / 32.0), bits(ac, 0, 2));
+        vec4 c = channel == 0u ? colors[0] : colors[1];
+        raster = swapped(is_short_way() ? c : floor(c + 1.0 / 32.0), bits(ac, 0, 2));
 #endif
     } else {
         raster = vec4(channel == 5u ? bump : channel == 6u ? bump | bump >> 5 : 0);
@@ -355,9 +384,18 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
     konst = vec4(constant_color(k & 31u, draw.tev_constants), constant_alpha(bits(k, 5, 5), draw.tev_constants));
 #ifdef FAST
     low_konst = vec4(constant_color(k & 31u, draw.low_constants), constant_alpha(bits(k, 5, 5), draw.low_constants));
+    if (!is_short_way()) {
+        if ((k & 31u) >= 12u) low_konst.rgb = floor(low_konst.rgb * 255.0 + 0.5);
+        if (bits(k, 5, 5) >= 16u) low_konst.a = floor(low_konst.a * 255.0 + 0.5);
+    }
     konst_weight = as_weight(low_konst);
     if ((k & 31u) >= 12u) konst_weight.rgb = constant_color(k & 31u, draw.constant_weights);
     if (bits(k, 5, 5) >= 16u) konst_weight.a = constant_alpha(bits(k, 5, 5), draw.constant_weights);
+    if (is_short_way()) {
+        konst /= 255.0;
+        if ((k & 31u) < 12u) low_konst.rgb /= 255.0;
+        if (bits(k, 5, 5) < 16u) low_konst.a /= 255.0;
+    }
 #endif
 
     uint ca = bits(cc, 12, 4), cb = bits(cc, 8, 4), cm = bits(cc, 4, 4), aa = bits(ac, 13, 3), ab = bits(ac, 10, 3), am = bits(ac, 7, 3);
@@ -373,13 +411,25 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
 #endif
     vec3 rgb = calculate(a, b, m, w, d, cc >> 16, only_color, color_within).rgb;
     float alpha = calculate(a, b, m, w, d, ac >> 16, only_alpha, alpha_within).a;
+#ifdef FAST
+    if (is_short_way()) {
+        a = vec4(short_color(ca, false), short_alpha(aa, false)), b = vec4(short_color(cb, false), short_alpha(ab, false));
+        w = vec4(short_color(cm, true), short_alpha(am, true)), d = vec4(color_input(cd), alpha_input(ad));
+        if (cd == 12u) d.rgb = vec3(1.0);
+        if (cd == 13u) d.rgb = vec3(128.0 / 255.0);
+        if (only_color == 0u && ca == 15u) only_color = 3u;
+        if (only_alpha == 0u && aa == 7u) only_alpha = 3u;
+        rgb = short_combine(a, b, w, d, cc >> 16, only_color, color_within).rgb;
+        alpha = short_combine(a, b, w, d, ac >> 16, only_alpha, alpha_within).a;
+    }
+#endif
     uint to_color = bits(cc, 22, 2), to_alpha = bits(ac, 22, 2);
     put(to_color, rgb, to_alpha, alpha);
 #ifdef FAST
     vec4 low = vec4(rgb, alpha), all = low_eight_bits(low);
     if (bits(cc, 19, 1) == 0u) low.rgb = all.rgb;
     if (bits(ac, 19, 1) == 0u) low.a = all.a;
-    vec4 weight = as_weight(low);
+    vec4 weight = is_short_way() ? low : as_weight(low);
     switch (to_color) {
     case 0u: low0.rgb = low.rgb, weight0.rgb = weight.rgb; break;
     case 1u: low1.rgb = low.rgb, weight1.rgb = weight.rgb; break;
@@ -440,6 +490,11 @@ bool colored(out vec4 result) {
     low1 = draw.low_colors[1], weight1 = draw.color_weights[1];
     low2 = draw.low_colors[2], weight2 = draw.color_weights[2];
     low3 = draw.low_colors[3], weight3 = draw.color_weights[3];
+    if (is_short_way()) {
+        reg0 /= 255.0, reg1 /= 255.0, reg2 /= 255.0, reg3 /= 255.0;
+    } else {
+        low0 = floor(low0 * 255.0 + 0.5), low1 = floor(low1 * 255.0 + 0.5), low2 = floor(low2 * 255.0 + 0.5), low3 = floor(low3 * 255.0 + 0.5);
+    }
     short_colors = 0u;
 #endif
     tex = raw = vec4(0.0);
@@ -507,7 +562,8 @@ bool colored(out vec4 result) {
 #else
     uint reference = state_word(kAlpha);
     uint test = alpha_test(), both = test >> 6;
-    bool first = passes(int(result.a), int(reference & 255u), test & 7u), second = passes(int(result.a), int(reference >> 8 & 255u), test >> 3 & 7u);
+    int value = is_short_way() ? int(result.a * 255.0 + 0.5) : int(result.a);
+    bool first = passes(value, int(reference & 255u), test & 7u), second = passes(value, int(reference >> 8 & 255u), test >> 3 & 7u);
     return both == 0u ? first && second : both == 1u ? first || second : both == 2u ? first != second : first == second;
 #endif
 }
@@ -526,14 +582,14 @@ void main() {
         vec4 read[8], seen = vec4(0.0);
         uint which = 0u;
 #define READ(n) if (layer_count() > n) read[n] = read_plain_texture(n, layer_place(n));
-#define CHOOSE(n) if (layer_count() > n) { layer = n; layer_texel = floor(read[n] * 255.0 + 0.5); if (colored(result)) found = true, which = n, seen = read[n]; }
+#define CHOOSE(n) if (layer_count() > n) { layer = n; layer_texel = is_short_way() ? read[n] : floor(read[n] * 255.0 + 0.5); if (colored(result)) found = true, which = n, seen = read[n]; }
         READ(0u) READ(1u) READ(2u) READ(3u) READ(4u) READ(5u) READ(6u) READ(7u)
         CHOOSE(0u) CHOOSE(1u) CHOOSE(2u) CHOOSE(3u) CHOOSE(4u) CHOOSE(5u) CHOOSE(6u) CHOOSE(7u)
         layer = which;
-        layer_texel = floor(seen * 255.0 + 0.5);
+        layer_texel = is_short_way() ? seen : floor(seen * 255.0 + 0.5);
     }
     vec2 at = coordinate(0u), here = trunc(at * 128.0);
-#define LAYER(n) if (!layers_moved() && !found && layer_count() > n) { layer = n; layer_texel = texel(n, here, at); found = colored(result); }
+#define LAYER(n) if (!layers_moved() && !found && layer_count() > n) { layer = n; layer_texel = in_steps(0u) ? plain_texel(n, trunc(at), draw.texture_steps[0].yz) : texel(n, here, at); found = colored(result); }
     LAYER(7u) LAYER(6u) LAYER(5u) LAYER(4u) LAYER(3u) LAYER(2u) LAYER(1u) LAYER(0u)
     if (!found) discard;
     colored(result);
@@ -560,9 +616,19 @@ void main() {
 
     if (fog_mode() != 0u) {
         float f = floor(fog_amount(depth) * 256.0);
-        result.rgb = floor((result.rgb * (256.0 - f) + draw.fog_color.rgb * f) / 256.0);
+        if (is_short_way()) result.rgb = mix(result.rgb, draw.fog_color.rgb / 255.0, f / 256.0);
+        else result.rgb = floor((result.rgb * (256.0 - f) + draw.fog_color.rgb * f) / 256.0);
     }
 
+    if (is_short_way() && !(six_bits() && (blend_mode() & 1u) == 0u)) {
+#ifndef ONE_ALPHA
+        blend_out = result.aaaa;
+        if (destination_alpha()) result.a = float(state_word(kAlpha) >> 16 & 255u) / 255.0;
+#endif
+        color_out = result;
+        return;
+    }
+    if (is_short_way()) result = floor(result * 255.0 + 0.5);
 #ifndef ONE_ALPHA
     blend_out = vec4(result.a / 255.0);
     if (destination_alpha()) result.a = float(state_word(kAlpha) >> 16 & 255u);

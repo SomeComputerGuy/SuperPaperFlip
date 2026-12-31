@@ -9,7 +9,7 @@ layout(std430, set = 0, binding = 1) readonly buffer Vertices { uint words[]; } 
 layout(std430, set = 0, binding = 2) readonly buffer Tables { uint words[]; } tables;
 layout(std430, set = 0, binding = 3) readonly buffer Fours { uvec4 fours[]; } same_tables;
 
-layout(location = 0) out vec4 colors[2];  // 0 to 255
+layout(location = 0) out vec4 colors[2];  // 0 to 255 (is_short_way(): to 1)
 layout(location = 2) out vec3 coords[kCoords];  // in texels: s, t, and what they are divided by
 invariant gl_Position;
 
@@ -241,12 +241,20 @@ void main() {
     vec2 layer_scale = vec2(bits(state_word(kCoordScale), 0, 16), bits(state_word(kCoordScale + 1), 0, 16)) + 1.0;
 #define LAYER(i) coords[i] = layers_moved() && layer_count() > uint(i) ? vec3(regular_coord(v, 0, i).xy * layer_scale, 1.0) : vec3(0.0);
     LAYER(1) LAYER(2) LAYER(3) LAYER(4) LAYER(5) LAYER(6) LAYER(7)
+    if (in_steps(0u)) {
+        for (int i = 0; i < 8; ++i) coords[i].xy *= draw.texture_steps[0].x;
+    }
 #elif defined FAST
     COORD(0) COORD(1)
 #ifndef SMALL
     COORD(2) COORD(3) COORD(4) COORD(5) COORD(6) COORD(7)
 #endif
+#ifdef FAST
+    if (in_steps(0u)) coords[0].xy *= draw.texture_steps[stepped_texture(0u)].x;
+    if (in_steps(1u)) coords[1].xy *= draw.texture_steps[stepped_texture(1u)].x;
+#endif
 #else
     for (int i = 0; i < 8; ++i) COORD(i)
 #endif
+    if (is_short_way()) colors[0] /= 255.0, colors[1] /= 255.0;
 }

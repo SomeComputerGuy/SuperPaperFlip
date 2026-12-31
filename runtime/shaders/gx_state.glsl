@@ -21,7 +21,7 @@ layout(std140, set = 0, binding = 0) uniform DrawCall {
     uvec4 fog[3];        // gx::Fog; the first and the last parameter as floats
     vec4 fog_color;
     uvec4 indirect[3];   // gx::Indirect
-    vec4 low_colors[4], low_constants[4];        // the low eight bits of tev_colors and tev_constants
+    vec4 low_colors[4], low_constants[4];        // the low eight bits of tev_colors and tev_constants, as fractions from 0 to 1
     vec4 color_weights[4], constant_weights[4];  // the same as weights in a mix, 0 to 1 in steps of 1/256
     vec4 texture_steps[8];  // of each texture: steps that a texel has for its coordinate, 1 / width and 1 / height in these
 } draw;
@@ -44,7 +44,14 @@ uint texture_kind(uint n) { return bits(k85, int(n) * 2, 2); }
 bool six_bits() { return (k86 & 1u) != 0u; }
 uint layer_count() { return bits(k86, 4, 4); }
 bool layers_moved() { return (k86 & 256u) != 0u; }  // each has its own coordinate, with the rows of its number
+// The colours are fractions from 0 to 1 and only the last one is rounded: gfx::GxPipelines::short_options() says where that is
+// the same picture but for the last bit of a colour.
+bool is_short_way() { return (k86 & 512u) != 0u; }
+// The corners have this coordinate in the steps of the one texture that is read with it.
+bool in_steps(uint n) { return n < 2u && (k86 >> 10 + 4 * int(n) & 8u) != 0u; }
+uint stepped_texture(uint n) { return k86 >> 10 + 4 * int(n) & 7u; }
 #else
+bool is_short_way() { return false; }
 #define WORD_AT(n) draw.pipeline[(n) >> 2][(n) & 3]
 #define WORD(n) WORD_AT(n)
 uint texture_kind(uint n) { return 0u; }

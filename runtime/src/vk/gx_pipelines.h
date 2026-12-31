@@ -74,7 +74,7 @@ private:
 
 class GxPipelines {
 public:
-    enum class Shaders { Game, General, Fast, Stub };  // the last three for tests. Fast waits until each is built, Stub as well: only one texture
+    enum class Shaders { Game, General, Fast, Stub, Exact };  // the others for tests. Fast waits until each is built, so do Stub (only one texture) and Exact (without the short way)
 
     // What a fast pipeline is made for, only numbers: the words that gx_state.glsl gets as constants, in this order.
     struct Key {
@@ -82,6 +82,7 @@ public:
         uint32_t textures;  // two bits each: 0 anything, 1 linear and 2 nearest, both without smaller levels
         uint32_t options;
         static constexpr uint32_t kSixBits = 1, kStub = 2, kRoundsDepth = 4, kLayers = 16;  // times gx::Layers::number()
+        static constexpr uint32_t kShort = 1 << 9, kInSteps = 1 << 10, kExact = 1 << 20;    // see short_options()
     };
     static constexpr uint32_t kWords = sizeof(Key) / 4;
 
@@ -113,6 +114,9 @@ public:
     // this the general pipelines draw at first.
     void build_known(const std::function<void(float)>& progress = {});
 
+    // The options of a state whose colours can be worked out as fractions from 0 to 1, without rounding in between (is_short_way()
+    // in gx_state.glsl), which takes a third of the instructions; else 0. A colour then differs by 1 of 255 at most, sometimes 2.
+    static uint32_t short_options(const Key& key);
     static Key key_of(const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits);
     // The shaders of the known states, finished, for the app to bring along (tools/shaders/known.sh). Needs no graphics chip.
     static bool write_known(const char* path);
