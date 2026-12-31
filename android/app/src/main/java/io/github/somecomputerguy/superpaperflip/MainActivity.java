@@ -69,9 +69,9 @@ import java.util.function.Consumer;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2, ALLOW_FOLDERS = 8, PICK_FOLDER = 9;
     private static final String TAG = "superpaperflip";
-    static final String GAME = "game", GAME_NAME = "game_name";
+    static final String GAME = "game", GAME_NAME = "game_name", ACCEPTED = "game_accepted";
     private static final long SAVE_WAIT_MS = 15000;
-    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, "crash_seen_ms", "exit_seen_ms");
+    private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, ACCEPTED, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, CHOOSE_DRIVER = 4, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
@@ -345,11 +345,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void restartFresh() { restart(null, false); }
 
+    private static volatile Uri tried;  // the file opened last
+
+    /** A changed copy of the game that fits: whether to play it is for the player to say. */
+    private void askChanged(String text) {
+        new GameDialog(this).title(R.string.game_changed_title).message(text).cancelable(false).button(R.string.opt_cancel, null)
+                .button(R.string.load_anyway, () -> {
+                    prefs.edit().putString(ACCEPTED, Native.changedGame()).commit();
+                    open(tried);
+                }).destructive().show();
+    }
+
     private void open(Uri file) {
         Context app = getApplicationContext();
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (WorkService.Work.start(this, WorkService.Work.OPEN, () -> {
             SharedPreferences p = app.getSharedPreferences("settings", MODE_PRIVATE);
+            tried = file;
+            Native.acceptGame(p.getString(ACCEPTED, ""));
             int why = openGame(app, file, language);
             if (why == 0) {
                 ready = Native.isPrepared();
@@ -380,6 +393,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             switch (why) {
                 case "game_wrong": return R.string.game_wrong;
                 case "game_unknown": return R.string.game_unknown;
+                case "game_changed": return R.string.game_changed;
                 default: return R.string.game_unreadable;
             }
         } catch (FileNotFoundException | SecurityException e) {
@@ -399,7 +413,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         askNotifications();
         Context app = getApplicationContext();
-        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", redrawn() ? 1 : 0) != 0, apart);
+        Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), prefs.getString(ACCEPTED, ""), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", redrawn() ? 1 : 0) != 0, apart);
         if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> {
             String err = PrepareService.Job.run(app, what);
             ready = Native.isPrepared();  // also if it ended at the pictures
@@ -436,7 +450,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (opened) checkAndStart();
             else {
                 String[] why = err.split(" ", 2);  // the text, and the file's name
-                showSetup(getString(Integer.parseInt(why[0]), why[1]));
+                final String text = getString(Integer.parseInt(why[0]), why[1]);
+                showSetup(text);
+                if (Integer.parseInt(why[0]) == R.string.game_changed && tried != null) askChanged(text);
             }
         } else if (err == null) {
             complete = true;

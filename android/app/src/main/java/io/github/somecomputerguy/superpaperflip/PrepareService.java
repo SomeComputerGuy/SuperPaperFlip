@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 public final class PrepareService extends Service {
     private static final int START = 1, ASK = 2, STOP = 3;  // from the app
     private static final int STATE = 4, END = 5;            // the answers
-    private static final String GAME = "game", IMAGE = "image", INFO = "info", APART = "apart", REDRAWN = "redrawn", SINCE = "since", PID = "pid", ERROR = "error", DRAWS = "draws";
+    private static final String GAME = "game", IMAGE = "image", INFO = "info", APART = "apart", ACCEPTED = "accepted", REDRAWN = "redrawn", SINCE = "since", PID = "pid", ERROR = "error", DRAWS = "draws";
 
     // ---- the app's side
 
@@ -58,9 +58,10 @@ public final class PrepareService extends Service {
             this.what = what;
         }
 
-        /** `image`: the opened copy, if that is another file than `game`; `info`: for a crash log. */
-        static Bundle of(Uri game, String image, String info, boolean redrawn, boolean apart) {
+        /** `image`: the opened copy, if that is another file than `game`; `accepted`: a changed program that the player wants; `info`: for a crash log. */
+        static Bundle of(Uri game, String image, String accepted, String info, boolean redrawn, boolean apart) {
             Bundle b = new Bundle();
+            b.putString(ACCEPTED, accepted);
             b.putParcelable(GAME, game);
             b.putString(IMAGE, image);
             b.putString(INFO, info);
@@ -277,6 +278,7 @@ public final class PrepareService extends Service {
         Native.setCrashInfo("app", what.getString(INFO));
         loaded = true;
         Native.setOption("redrawn", what.getBoolean(REDRAWN) ? 1 : 0);
+        Native.acceptGame(what.getString(ACCEPTED));
         String image = what.getString(IMAGE);
         if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != 0 : Native.openGame(image, "") != null) return "the game cannot be read";
         return stopping ? "" : Native.prepare();

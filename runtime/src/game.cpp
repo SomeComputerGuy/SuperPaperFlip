@@ -24,6 +24,7 @@ namespace game {
 namespace {
 
 constexpr bool kOwnOptions = true;
+std::string g_changed, g_accepted;
 
 // The console's clock shows the local time, counted from 2000.
 uint32_t seconds_now() {
@@ -120,7 +121,10 @@ private:
         if (!disc_->file("/main.dol", main) || !disc_->file("rel/relF.bin", packed)) return error = "it has no program", why = "game_wrong", false;
         if (!wii::load_program(main, packed, program_, error) || !wii::unpack_lz(packed, module, error) ||
             !wii::link_module(std::move(module), guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module_, error)) return false;
-        if (!console::map_of(program_.sha256, map_)) return error = "unknown program " + program_.sha256, why = "game_unknown", false;
+        const bool known = console::map_of(program_.sha256, map_);
+        if (!known && !find_map()) return error = "unknown program " + program_.sha256, why = "game_unknown", false;
+        if (!known && program_.sha256 != g_accepted) return error = "changed program " + (g_changed = program_.sha256), why = "game_changed", false;
+        if (!known) LOG("[game] a changed program, opened because the player said so: %s", program_.sha256.c_str());
         static recomp::CodePatch changes;
         changes = console::changes(map_, kOwnOptions);
         recomp::set_code_patch(&changes);
@@ -129,6 +133,19 @@ private:
         if (!mods::find_sites(program_, map_, source_.sites, error) || !hud::find(program_, map_, hud_, error)) return false;
         source_.load = [main = std::move(main), packed = std::move(packed)](recomp::Program& p, std::string& err) { return wii::load_program(main, packed, p, err) && p.discover(err); };
         return true;
+    }
+
+    // The known version that a changed program was made from.
+    bool find_map() {
+        std::vector<recomp::Site> sites;
+        std::string error;
+        for (console::Map& map : console::all_maps()) {
+            hud::Addresses at{};
+            if (!console::fits(program_, map) || !mods::find_sites(program_, map, sites, error) || !hud::find(program_, map, at, error)) continue;
+            map_ = std::move(map);
+            return true;
+        }
+        return false;
     }
 
     // The European disc has five languages, the others one.
@@ -154,6 +171,9 @@ private:
 }  // namespace
 
 std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file) { return PaperGame::open(path, why, file); }
+
+std::string changed() { return g_changed; }
+void accept(const std::string& program) { g_accepted = program; }
 
 void boot(Game& game) {
     std::string error;

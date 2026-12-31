@@ -24,6 +24,7 @@
 | Korea | Now |
 | RVZ, WBFS, ISO, WIA, CISO, GCZ and NFS | Now |
 | Disc images inside archives | Now |
+| “Load anyway” for a copy whose program was changed but still fits a known version | Now, not tried with such a copy yet |
 
 ## Screens
 

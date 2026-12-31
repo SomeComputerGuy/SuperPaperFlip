@@ -217,7 +217,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
 - **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
 - **Frame rate:** 60 fps, also with a European disc
-- **Your disc image:** read directly, in all common formats
+- **Your disc image:** read directly, in all common formats; a changed copy of the game can be loaded anyway, after a warning
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
 - **Saves:** backups in one file, the last ten saves to go back to (with level and play time), and saves from Dolphin or a Wii (new, still being tested)

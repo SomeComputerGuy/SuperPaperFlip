@@ -13,6 +13,9 @@ final class Native {
     static native String licenses();
 
     static native String openGame(String path, String language);
+    // after openGame() said "game_changed": the number of the changed program; openGame() opens it after acceptGame() with that
+    static native String changedGame();
+    static native void acceptGame(String program);
     static native String gameVersion();
     static native String unpackedGame();
     static native boolean isPrepared();

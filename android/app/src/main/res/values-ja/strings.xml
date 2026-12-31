@@ -36,6 +36,9 @@
     <string name="game_unreadable">このファイルからゲームを読み込めません。壊れているか、不完全か、ディスクイメージではない可能性があります。</string>
     <string name="game_gone">「%1$s」が見つかりません。移動または削除されたか、USBメモリなどが接続されていません。もう一度ゲームを選んでください。</string>
     <string name="game_unknown">SuperPaperFlipはこのバージョンのゲームに対応していません。</string>
+    <string name="game_changed_title">このゲームのコピーは改造されています</string>
+    <string name="game_changed">「%1$s」は『スーパーペーパーマリオ』ですが、プログラムが元のものと違います。改造か破損が考えられます。\n\n動くかもしれませんが、途中で止まったり、強制終了したり、セーブデータが壊れたりすることがあります。先にバックアップを作ってください。</string>
+    <string name="load_anyway">それでも読み込む</string>
     <string name="work_channel">ゲームの準備</string>
     <string name="work_compiling">ゲームコードを準備中</string>
     <string name="check_running">ゲームファイルを確認しています…</string>

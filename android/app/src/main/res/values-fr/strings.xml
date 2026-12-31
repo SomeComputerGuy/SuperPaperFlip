@@ -36,6 +36,9 @@
     <string name="game_unreadable">Impossible de lire le jeu dans ce fichier. Il est peut-être endommagé ou incomplet, ou n\'est pas une image de disque.</string>
     <string name="game_gone">« %1$s » est introuvable. Le fichier a été déplacé ou supprimé, ou son support n\'est pas connecté. Veuillez choisir à nouveau votre jeu.</string>
     <string name="game_unknown">SuperPaperFlip ne connaît pas cette version du jeu.</string>
+    <string name="game_changed_title">Cette copie du jeu a été modifiée</string>
+    <string name="game_changed">« %1$s » est bien Super Paper Mario, mais son programme n\'est pas l\'original. Cela peut venir d\'un mod ou d\'un défaut.\n\nIl marchera peut-être. Il peut aussi planter, se bloquer quelque part ou abîmer vos sauvegardes. Faites-en d\'abord une copie.</string>
+    <string name="load_anyway">Charger quand même</string>
     <string name="work_channel">Installation du jeu</string>
     <string name="work_compiling">Préparation du code du jeu</string>
     <string name="check_running">Vérification des fichiers du jeu...</string>
