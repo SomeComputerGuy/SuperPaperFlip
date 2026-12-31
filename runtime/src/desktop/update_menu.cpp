@@ -53,7 +53,7 @@ std::vector<Row> rows() {
     if (!updater::offered()) return {};
     return {heading("opt_group_updates"), toggle("opt_auto_update", "opt_auto_update_hint", updater::kAuto, false),
             {.kind = Row::Open, .label = text("opt_check_updates"), .hint = text("opt_check_updates_hint", {build::version()}), .act = [](int) { check(); }},
-            toggle("opt_update_pre", "opt_update_pre_hint", updater::kPre, updater::pre())};
+            toggle("opt_update_pre", "opt_update_pre_hint", updater::kPre, updater::usual_pre())};
 }
 
 void tick() {

@@ -274,7 +274,8 @@ update_load::Check Search::result() {
     return shared_->check;
 }
 
-bool pre() { return options::number(kPre, std::string(build::version()).find('-') != std::string::npos) != 0; }
+bool usual_pre() { return std::string(build::version()).find('-') != std::string::npos; }
+bool pre() { return options::number(kPre, usual_pre()) != 0; }
 
 void use(const std::string& data) {
     if (!kRelease) return;

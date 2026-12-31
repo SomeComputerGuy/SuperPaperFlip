@@ -89,7 +89,9 @@
 | Portable mode on a computer | Now |
 | Save states: five slots, and two that are filled at intervals | Now |
 | Continue where I left off | Now |
+| Delete one save state | Now |
 | A button that restarts the game | Now |
+| A dot on every changed option, and a button that resets the page | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
 | Backup and restore | Planned |
 | Saves from a Wii or Dolphin | Planned |

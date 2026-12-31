@@ -216,6 +216,26 @@ Slot slot(int slot) {
     return s;
 }
 
+bool remove(int slot) {
+    if (slot < 1 || slot > kAllSlots) return false;
+    {
+        const std::lock_guard lock(g_mutex);
+        if (g_folder.empty() || g_save || g_writing || g_loading) return false;
+        g_writing = true;  // nothing else touches the files meanwhile
+    }
+    std::error_code e, no_picture;
+    const bool gone = std::filesystem::remove(path_of(slot, ".state"), e);
+    if (gone) std::filesystem::remove(path_of(slot, ".png"), no_picture);
+    LOG("[states] slot %d: %s", slot, gone ? "deleted" : "could not be deleted");
+    {
+        const std::lock_guard lock(g_mutex);
+        g_writing = false;
+        g_changed.notify_all();
+    }
+    live::look_again();
+    return gone;
+}
+
 void save(int slot) {
     if (slot >= 1 && slot <= kSlots) want(slot, false);
 }

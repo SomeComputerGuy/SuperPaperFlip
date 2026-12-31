@@ -216,6 +216,11 @@
     <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
     <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung und Grafik, und die App startet neu. Spielstände und Spieldateien bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="reset_settings_go">Zurücksetzen</string>
+    <string name="opt_reset_page">Diese Seite zurücksetzen</string>
+    <string name="opt_reset_page_hint">Ein Punkt zeigt jede Option, die nicht auf dem Standard steht. Das setzt die auf dieser Seite zurück.</string>
+    <string name="reset_page_title">Diese Seite zurücksetzen?</string>
+    <string name="reset_page_text">Diese Optionen gehen auf den Standard zurück. Spielstände, Tastenbelegungen und Spieldateien bleiben.</string>
+    <string name="reset_page_none">Alle Optionen auf dieser Seite stehen auf dem Standard.</string>
     <string name="opt_saves">Speichern</string>
     <string name="opt_group_saving">Speichern</string>
     <string name="opt_page_states">Speicherstände</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">Speichern</string>
     <string name="opt_slot_load">Laden</string>
     <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
+    <string name="opt_delete_state">Einen Speicherstand löschen</string>
+    <string name="delete_state_title">Diesen Speicherstand löschen?</string>
+    <string name="delete_state_text">Das lässt sich nicht rückgängig machen. Dein Spielstand und die anderen Speicherstände bleiben.</string>
+    <string name="delete_state_failed">Der Speicherstand konnte nicht gelöscht werden. Versuche es gleich noch einmal.</string>
     <string name="away_touch">Zum Weiterspielen diesen Bildschirm berühren.</string>
     <string name="state_saving">Speicherstand wird angelegt...</string>
     <string name="state_saved">Speicherstand angelegt</string>

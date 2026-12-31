@@ -216,6 +216,11 @@
     <string name="reset_settings_title">Ripristinare tutte le impostazioni?</string>
     <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi e grafica, e l\'app si riavvia. Salvataggi e file del gioco restano. I progressi non salvati vanno persi.</string>
     <string name="reset_settings_go">Ripristina</string>
+    <string name="opt_reset_page">Ripristina questa pagina</string>
+    <string name="opt_reset_page_hint">Un punto indica ogni opzione che non ha il valore predefinito. Questo ripristina quelle di questa pagina.</string>
+    <string name="reset_page_title">Ripristinare questa pagina?</string>
+    <string name="reset_page_text">Queste opzioni tornano al valore predefinito. Salvataggi, disposizione dei pulsanti e file del gioco restano.</string>
+    <string name="reset_page_none">Tutte le opzioni di questa pagina hanno il valore predefinito.</string>
     <string name="opt_saves">Salvataggi</string>
     <string name="opt_group_saving">Salvataggio</string>
     <string name="opt_page_states">Stati</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">Salva</string>
     <string name="opt_slot_load">Carica</string>
     <string name="state_overwrite">Sostituire lo stato %1$d?</string>
+    <string name="opt_delete_state">Elimina uno stato</string>
+    <string name="delete_state_title">Eliminare questo stato?</string>
+    <string name="delete_state_text">Non si può annullare. Il tuo salvataggio del gioco e gli altri stati restano.</string>
+    <string name="delete_state_failed">Non è stato possibile eliminare lo stato. Riprova tra un momento.</string>
     <string name="away_touch">Tocca questo schermo per continuare.</string>
     <string name="state_saving">Salvataggio dello stato...</string>
     <string name="state_saved">Stato salvato</string>

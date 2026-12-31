@@ -216,6 +216,11 @@
     <string name="reset_settings_title">Repor todas as definições?</string>
     <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos e gráficos, e a aplicação reinicia. Os teus jogos guardados e os ficheiros do jogo ficam. O progresso não guardado perde-se.</string>
     <string name="reset_settings_go">Repor</string>
+    <string name="opt_reset_page">Repor esta página</string>
+    <string name="opt_reset_page_hint">Um ponto marca cada opção que não está no padrão. Isto repõe as desta página.</string>
+    <string name="reset_page_title">Repor esta página?</string>
+    <string name="reset_page_text">Estas opções voltam ao padrão. Os teus jogos guardados, a disposição dos botões e os ficheiros do jogo ficam.</string>
+    <string name="reset_page_none">Todas as opções desta página estão no padrão.</string>
     <string name="opt_saves">Guardados</string>
     <string name="opt_group_saving">Gravação</string>
     <string name="opt_page_states">Estados guardados</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">Guardar</string>
     <string name="opt_slot_load">Carregar</string>
     <string name="state_overwrite">Substituir o estado guardado %1$d?</string>
+    <string name="opt_delete_state">Apagar um estado guardado</string>
+    <string name="delete_state_title">Apagar este estado guardado?</string>
+    <string name="delete_state_text">Não pode ser desfeito. O teu jogo guardado e os outros estados guardados ficam.</string>
+    <string name="delete_state_failed">Não foi possível apagar o estado guardado. Tenta de novo daqui a pouco.</string>
     <string name="away_touch">Toca neste ecrã para continuar.</string>
     <string name="state_saving">A guardar o estado...</string>
     <string name="state_saved">Estado guardado</string>

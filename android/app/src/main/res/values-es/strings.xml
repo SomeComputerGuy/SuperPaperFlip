@@ -216,6 +216,11 @@
     <string name="reset_settings_title">¿Restablecer todos los ajustes?</string>
     <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles y los gráficos, y la app se reinicia. Se conservan tus partidas y los archivos del juego. Se pierde el progreso no guardado.</string>
     <string name="reset_settings_go">Restablecer</string>
+    <string name="opt_reset_page">Restablecer esta página</string>
+    <string name="opt_reset_page_hint">Un punto marca cada opción que no tiene su valor predeterminado. Esto restablece las de esta página.</string>
+    <string name="reset_page_title">¿Restablecer esta página?</string>
+    <string name="reset_page_text">Estas opciones vuelven a su valor predeterminado. Se conservan tus partidas, la disposición de los botones y los archivos del juego.</string>
+    <string name="reset_page_none">Todas las opciones de esta página tienen su valor predeterminado.</string>
     <string name="opt_saves">Partidas</string>
     <string name="opt_group_saving">Guardado</string>
     <string name="opt_page_states">Estados</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">Guardar</string>
     <string name="opt_slot_load">Cargar</string>
     <string name="state_overwrite">¿Sustituir el estado %1$d?</string>
+    <string name="opt_delete_state">Borrar un estado</string>
+    <string name="delete_state_title">¿Borrar este estado?</string>
+    <string name="delete_state_text">No se puede deshacer. Tu partida y los demás estados se quedan.</string>
+    <string name="delete_state_failed">No se ha podido borrar el estado. Inténtalo de nuevo en un momento.</string>
     <string name="away_touch">Toca esta pantalla para continuar.</string>
     <string name="state_saving">Guardando estado...</string>
     <string name="state_saved">Estado guardado</string>

@@ -44,10 +44,12 @@ import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
@@ -59,7 +61,6 @@ import java.util.function.IntConsumer;
 
 /** The options in the game: tabs above, a card with rows, below it "Quit" and "Back"; behind them the game's own cast (PageScene). */
 final class OptionsMenu extends Dialog {
-    private interface BoolSetter { void set(boolean on); }
 
     /** What the menu consists of: another tab needs only its line here. */
     private final class Tab {
@@ -78,7 +79,8 @@ final class OptionsMenu extends Dialog {
     private static final Random SIDES = new Random();
     private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
     private static final float CHOSEN_TEXT = 1.12f, CHOSEN_PLATE = 1.08f, CHOSEN_HEIGHT = 1.2f;
-    private static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 22, HEAD_SIZE_BIG = 24, ROW_GAP = 8, SECTION_GAP = 16, INDENT = 28;
+    static final float ROW_GAP = 8;
+    private static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 22, HEAD_SIZE_BIG = 24, SECTION_GAP = 16, INDENT = 28;
     private boolean indentNext;
     private static final int CARD_ALPHA = 0xF2, LOADING_MS = 500;
 
@@ -746,8 +748,10 @@ final class OptionsMenu extends Dialog {
         if (row != null && row.getHeight() > 0) anchorTop = row.getTop();
         rows.removeAllViews();
         values.clear();
+        resets = false;
         if (page != null) page.run();
         else tabs[tab].fill.run();
+        if (resets) resetRow();
         Lettering.on(rows);
         sizeValues();
         filledPage = page;
@@ -776,9 +780,9 @@ final class OptionsMenu extends Dialog {
             names[i] = lines == 0 ? a.getString(R.string.res_auto) + (a.automaticLines() == 0 ? "" : " (" + a.automaticLines() + "p)") : lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
             if (lines == saved) cur = i;
         }
-        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, i -> a.setLines(MenuRules.LINES[shown[i]]));
+        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[shown[i]]));
         if (a.aspectMatters())
-            choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), i -> {
+            choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), 0, i -> {
                 a.prefs.edit().putInt("tv_aspect", i).apply();
                 a.applyAspect();
             });
@@ -789,8 +793,8 @@ final class OptionsMenu extends Dialog {
     private void advancedPage() {
         pageTitle(R.string.opt_page_advanced);
         if (GpuDrivers.supported()) pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, this::driverPage);
-        if (Native.vsyncMatters()) toggle(R.string.opt_vsync, R.string.opt_vsync_hint, a.prefs.getBoolean("vsync", false), on -> set("vsync", on));
-        toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, a.prefs.getBoolean("detailed_log", false), on -> set("detailed_log", on));
+        if (Native.vsyncMatters()) toggle(R.string.opt_vsync, R.string.opt_vsync_hint, "vsync", false);
+        toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, "detailed_log", false);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);
     }
@@ -867,15 +871,15 @@ final class OptionsMenu extends Dialog {
 
     private void mods() {
         group(R.string.opt_group_mods);
-        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true), on -> set("skip_fade", on));
-        toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, a.prefs.getBoolean("intro_skip", false), on -> set("intro_skip", on));
-        toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, a.prefs.getBoolean("instant_text", false), on -> set("instant_text", on));
-        toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, a.prefs.getBoolean("one_is_no", false), on -> set("one_is_no", on));
-        toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, a.prefs.getBoolean("redrawn", true), on -> set("redrawn", on));
+        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, "skip_fade", true);
+        toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);
+        toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, "instant_text", false);
+        toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, "one_is_no", false);
+        toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
         group(R.string.opt_group_cheats);
         note(a.getString(R.string.cheats_backup));
         boolean cheats = a.prefs.getBoolean("cheats", false);
-        toggle(R.string.opt_cheats, 0, cheats, on -> set("cheats", on));
+        toggle(R.string.opt_cheats, 0, "cheats", false);
         if (cheats) {
             String[] times = {a.getString(R.string.opt_off), "×2", "×5", "×10"};
             int[] each = {1, 2, 5, 10};
@@ -899,7 +903,7 @@ final class OptionsMenu extends Dialog {
 
     private void cheat(int label, int hint, String key) {
         indentNext = true;
-        toggle(label, hint, a.prefs.getBoolean(key, false), on -> set(key, on));
+        toggle(label, hint, key, false);
     }
 
     /** One of several values, the first one is the game's own. */
@@ -907,10 +911,51 @@ final class OptionsMenu extends Dialog {
         indentNext = true;
         int now = a.prefs.getInt(key, values[0]), at = 0;
         for (int i = 0; i < values.length; i++) if (values[i] == now) at = i;
-        choice(label, hint, names, at, i -> {
+        choice(label, hint, names, at, 0, i -> {
             a.prefs.edit().putInt(key, values[i]).apply();
             Native.setOption(key, values[i]);
         });
+    }
+
+    // ---- the defaults
+
+    private boolean resets;  // the page has an option with one
+
+    private void usual(OptionRow r, int now, int usual, IntConsumer set) {
+        resets |= usual >= 0;
+        r.changed(usual < 0 || usual == now ? null : () -> set.accept(usual));
+    }
+
+    /** "Reset this page", before what is deleted */
+    private void resetRow() {
+        int n = rows.getChildCount(), at = n;
+        for (int i = 0; i < n; i++)
+            if (rows.getChildAt(i).getTag() == HEADING && a.getString(R.string.opt_group_delete).equals(firstText(rows.getChildAt(i)))) at = i;
+        deleteRow(R.string.opt_reset_page, R.string.opt_reset_page_hint, R.string.reset_settings_go, this::askResetPage);
+        View r = rows.getChildAt(n);
+        rows.removeViewAt(n);
+        rows.addView(r, at);
+    }
+
+    private void askResetPage() {
+        StringBuilder names = new StringBuilder();
+        List<Runnable> all = new ArrayList<>();
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            Runnable reset = rows.getChildAt(i) instanceof OptionRow ? ((OptionRow) rows.getChildAt(i)).reset() : null;
+            if (reset == null) continue;
+            all.add(reset);
+            names.append('\n').append(firstText(rows.getChildAt(i)));
+        }
+        if (all.isEmpty()) {
+            new GameDialog(getContext()).title(R.string.opt_reset_page).message(R.string.reset_page_none).button(R.string.opt_ok, null).show();
+            return;
+        }
+        new GameDialog(getContext()).title(R.string.reset_page_title).message(a.getString(R.string.reset_page_text) + "\n" + names)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.reset_settings_go, () -> {
+                    for (Runnable reset : all) reset.run();
+                    fill();
+                }).destructive().show();
     }
 
     private void set(String key, boolean on) {
@@ -924,13 +969,13 @@ final class OptionsMenu extends Dialog {
         if (a.tv) return;
         group(R.string.opt_group_touch);
         int mode = OnscreenControls.mode(a.prefs, false);
-        choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes), mode, i -> {
+        choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes), mode, OnscreenControls.UNTIL_TOUCHED, i -> {
             a.prefs.edit().putInt("onscreen_mode", i).apply();
             a.applyControlsLook();
         });
         String[] sizes = new String[OnscreenControls.SIZES.length];
         for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, OnscreenControls.SIZES[i]);
-        choice(R.string.opt_onscreen_size, R.string.opt_onscreen_size_hint, sizes, OnscreenControls.size(a.prefs), i -> {
+        choice(R.string.opt_onscreen_size, R.string.opt_onscreen_size_hint, sizes, OnscreenControls.size(a.prefs), OnscreenControls.SIZE_DEFAULT, i -> {
             a.prefs.edit().putInt("onscreen_size", i).apply();
             a.applyControlsLook();
         });
@@ -985,20 +1030,19 @@ final class OptionsMenu extends Dialog {
         volume();
         String[] boosts = new String[MenuRules.BOOST_MAX + 1];
         for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.opt_audio_boost_db, i);
-        choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), false, i -> {
+        choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), 0, false, i -> {
             a.prefs.edit().putInt("audio_boost_db", i).apply();
             a.applySound();
             rows.removeCallbacks(reloadSounds);
             rows.postDelayed(reloadSounds, 400);
         });
-        toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
-                on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
+        toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, "low_latency_audio", false);
         group(R.string.opt_group_text);
-        choice(R.string.opt_language, R.string.opt_language_hint, AppLanguage.NAMES, AppLanguage.now(a, a.prefs),
+        choice(R.string.opt_language, R.string.opt_language_hint, AppLanguage.NAMES, AppLanguage.now(a, a.prefs), -1,
                 i -> a.prefs.edit().putString("language", AppLanguage.LANGUAGES[i]).commit());
         String[] sizes = new String[AppDensity.TEXT_SIZES.length];
         for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, AppDensity.TEXT_SIZES[i]);
-        choice(R.string.opt_text_size, R.string.opt_text_size_hint, sizes, AppDensity.textSize(a.prefs), i -> {
+        choice(R.string.opt_text_size, R.string.opt_text_size_hint, sizes, AppDensity.textSize(a.prefs), AppDensity.TEXT_DEFAULT, i -> {
             a.prefs.edit().putInt("text_size", i).apply();
             scaleText();
         });
@@ -1006,9 +1050,9 @@ final class OptionsMenu extends Dialog {
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
         if (BuildConfig.UPDATES) {
             group(R.string.opt_group_updates);
-            toggle(R.string.opt_auto_update, R.string.opt_auto_update_hint, a.prefs.getBoolean(Updater.AUTO, false), on -> a.prefs.edit().putBoolean(Updater.AUTO, on).apply());
+            toggle(R.string.opt_auto_update, R.string.opt_auto_update_hint, Updater.AUTO, false);
             submenu(rowText(a.getString(R.string.opt_check_updates), a.getString(R.string.opt_check_updates_hint, Updater.OWN)), a.updater::ask);
-            toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.pre(a.prefs), on -> a.prefs.edit().putBoolean(Updater.PRE, on).apply());
+            toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.PRE, Updater.USUAL_PRE);
         }
         group(R.string.opt_group_trouble);
         submenu(rowText(a.getString(R.string.opt_restart), a.getString(R.string.opt_restart_hint)), a::askRestart);
@@ -1025,29 +1069,54 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_states, 0, this::statesPage);
         int minutes = a.prefs.getInt("auto_state", 0), cur = 0;
         for (int i = 0; i < AUTO_STATE_MINUTES.length; i++) if (AUTO_STATE_MINUTES[i] == minutes) cur = i;
-        choice(R.string.opt_auto_state, R.string.opt_auto_state_hint, a.getResources().getStringArray(R.array.auto_state_modes), cur, i -> {
+        choice(R.string.opt_auto_state, R.string.opt_auto_state_hint, a.getResources().getStringArray(R.array.auto_state_modes), cur, 0, i -> {
             a.prefs.edit().putInt("auto_state", AUTO_STATE_MINUTES[i]).apply();
             Native.setOption("auto_state", AUTO_STATE_MINUTES[i]);
         });
-        toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, a.prefs.getBoolean("leave_state", false), on -> a.prefs.edit().putBoolean("leave_state", on).apply());
+        toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, "leave_state", false);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
     }
 
     private void statesPage() {
         pageTitle(R.string.opt_page_states);
+        boolean any = false;
         for (int slot = 1; slot <= ALL_SLOTS; slot++) {
             String[] info = Native.stateInfo(slot);
+            any |= !info[0].isEmpty();
             if (slot <= OWN_SLOTS || !info[0].isEmpty()) stateRow(slot, info);
         }
+        if (any) pageRow(R.string.opt_delete_state, 0, this::deleteStatesPage);
+    }
+
+    private void deleteStatesPage() {
+        pageTitle(R.string.opt_delete_state);
+        boolean any = false;
+        for (int n = 1; n <= ALL_SLOTS; n++) {
+            final int slot = n;
+            String[] info = Native.stateInfo(slot);
+            if (info[0].isEmpty()) continue;
+            any = true;
+            String name = a.stateLabel(slot), about = about(info);
+            deleteRow(rowText(name, about), name, R.string.delete_save_go, () -> new GameDialog(getContext()).title(R.string.delete_state_title)
+                    .message(name + "\n" + about + "\n\n" + a.getString(R.string.delete_state_text)).button(R.string.opt_cancel, null)
+                    .button(R.string.delete_save_go, () -> {
+                        if (!Native.removeState(slot)) new GameDialog(getContext()).message(R.string.delete_state_failed).button(R.string.opt_ok, null).show();
+                        fill();
+                    }).destructive().show());
+        }
+        if (!any) note(a.getString(R.string.opt_slot_empty));
+    }
+
+    private String about(String[] info) {
+        if (!info[1].isEmpty()) return date(Long.parseLong(info[2])) + (info[3].isEmpty() ? "" : " · " + info[3]);
+        return info[0].isEmpty() ? a.getString(R.string.opt_slot_empty)
+                : a.getString(R.string.opt_slot_incompatible, date(new File(info[4].replace(".png", ".state")).lastModified() / 1000));
     }
 
     private void stateRow(int slot, String[] info) {
         final boolean used = !info[0].isEmpty(), loads = !info[1].isEmpty();
-        String about = a.getString(R.string.opt_slot_empty);
-        if (loads) about = info[3].isEmpty() ? date(Long.parseLong(info[2])) : date(Long.parseLong(info[2])) + " · " + info[3];
-        else if (used) about = a.getString(R.string.opt_slot_incompatible, date(new File(info[4].replace(".png", ".state")).lastModified() / 1000));
-        LinearLayout r = rowText(a.stateLabel(slot), about);
+        LinearLayout r = rowText(a.stateLabel(slot), about(info));
         r.setFocusable(false);
         r.setBackground(null);
         ImageView picture = new ImageView(getContext());
@@ -1172,10 +1241,10 @@ final class OptionsMenu extends Dialog {
         rows.addView(t, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private LinearLayout row(int label, int hint) { return rowText(a.getString(label), hint != 0 ? a.getString(hint) : null); }
+    private OptionRow row(int label, int hint) { return rowText(a.getString(label), hint != 0 ? a.getString(hint) : null); }
 
-    private LinearLayout rowText(String label, String hint) {
-        LinearLayout r = new OptionRow(getContext(), px(ROW_GAP));
+    private OptionRow rowText(String label, String hint) {
+        OptionRow r = new OptionRow(getContext(), px(ROW_GAP));
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(px(16), px(8), px(16), px(8));
         r.setMinimumHeight(px(58));
@@ -1220,14 +1289,15 @@ final class OptionsMenu extends Dialog {
         r.setTag(DISABLED);
     }
 
-    private void toggle(int label, int hint, boolean on, BoolSetter set) { toggle(row(label, hint), on, set); }
-
-    private void toggle(LinearLayout r, boolean on, BoolSetter set) {
+    private void toggle(int label, int hint, String key, boolean usual) {
+        boolean on = a.prefs.getBoolean(key, usual);
+        OptionRow r = row(label, hint);
+        usual(r, on ? 1 : 0, usual ? 1 : 0, to -> set(key, to != 0));
         TextView pill = valueButton(a.getString(on ? R.string.opt_on : R.string.opt_off), false, false);
         if (!on) pill.setAlpha(0.7f);
         values.put(pill, new String[] {a.getString(R.string.opt_on), a.getString(R.string.opt_off)});
         r.addView(pill, new LinearLayout.LayoutParams(-2, valueH()));
-        r.setOnClickListener(v -> change(r, () -> set.set(!on)));
+        r.setOnClickListener(v -> change(r, () -> set(key, !on)));
     }
 
     private void change(View row, Runnable set) {
@@ -1237,10 +1307,12 @@ final class OptionsMenu extends Dialog {
         fill();
     }
 
-    private void choice(int label, int hint, String[] all, int cur, IntConsumer set) { choice(row(label, hint), all, cur, true, set); }
+    private void choice(int label, int hint, String[] all, int cur, int usual, IntConsumer set) { choice(row(label, hint), all, cur, usual, true, set); }
 
-    private void choice(LinearLayout r, String[] all, int cur, boolean wrap, IntConsumer set) {
+    /** `usual`: the default, -1 without one */
+    private void choice(OptionRow r, String[] all, int cur, int usual, boolean wrap, IntConsumer set) {
         int idx = Math.max(0, Math.min(all.length - 1, cur));
+        usual(r, idx, usual, set);
         IntConsumer go = to -> { if (to != idx) change(r, () -> set.accept(to)); };
         TextView value = valueButton(all[idx], true, true);
         values.put(value, all);
@@ -1263,15 +1335,22 @@ final class OptionsMenu extends Dialog {
         });
     }
 
+    private static final int USUAL_VOLUME = 100;
+
+    private void setVolume(int to) {
+        a.prefs.edit().putInt("volume", to).apply();
+        a.applySound();
+    }
+
     private void volume() {
-        LinearLayout r = row(R.string.opt_volume, R.string.opt_volume_hint);
+        OptionRow r = row(R.string.opt_volume, R.string.opt_volume_hint);
         TextView value = valueButton(a.getString(R.string.opt_volume_percent, 100), false, false);
         GameUi.SliderPill pill = new GameUi.SliderPill(getContext());
         value.setBackground(pill);
         value.setShadowLayer(px(3), 0, px(1), 0xFF0B1A0B);
         value.setTextColor(Color.WHITE);
         values.put(value, new String[] {value.getText().toString()});
-        int[] now = {MenuRules.volume(a.prefs.getInt("volume", 100))};
+        int[] now = {MenuRules.volume(a.prefs.getInt("volume", USUAL_VOLUME))};
         Runnable show = () -> {
             value.setText(a.getString(R.string.opt_volume_percent, now[0]));
             pill.level(now[0]);
@@ -1280,11 +1359,15 @@ final class OptionsMenu extends Dialog {
         IntConsumer go = to -> {
             if (to == now[0]) return;
             now[0] = to;
-            a.prefs.edit().putInt("volume", to).apply();
-            a.applySound();
+            setVolume(to);
             show.run();
+            if ((to == USUAL_VOLUME) != (r.reset() == null)) {
+                usual(r, to, USUAL_VOLUME, this::setVolume);
+                r.invalidate();
+            }
             sound(MenuSounds.CURSOR);
         };
+        usual(r, now[0], USUAL_VOLUME, this::setVolume);
         r.addView(value, new LinearLayout.LayoutParams(-2, valueH()));
         value.setOnTouchListener(new View.OnTouchListener() {
             private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
@@ -1314,11 +1397,12 @@ final class OptionsMenu extends Dialog {
         });
     }
 
-    private void deleteRow(int label, int hint, int go, Runnable ask) {
-        LinearLayout r = row(label, hint);
+    private void deleteRow(int label, int hint, int go, Runnable ask) { deleteRow(row(label, hint), a.getString(label), go, ask); }
+
+    private void deleteRow(OptionRow r, String label, int go, Runnable ask) {
         TextView b = GameUi.redButton(valueButton(a.getString(go), false, false));
         look(b);
-        b.setContentDescription(a.getString(label));
+        b.setContentDescription(label);
         values.put(b, new String[] {b.getText().toString()});
         r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
         r.setTag(DELETE);

@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -40,6 +41,14 @@ void first_start() {
     if (device == kCustom || !options::empty()) return;
     for (const auto& [name, value] : kProfiles[device]) options::set(name, value);
     options::set("profile", device);
+}
+
+int usual(const char* option, int otherwise) {
+    const int profile = options::number("profile", kCustom);
+    if (profile > kCustom && profile < (int)std::size(kProfiles))
+        for (const auto& [name, value] : kProfiles[profile])
+            if (std::string_view(name) == option) return value;
+    return otherwise;
 }
 
 }  // namespace desktop::profiles

@@ -1,6 +1,8 @@
 package io.github.somecomputerguy.superpaperflip;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,11 +16,28 @@ final class OptionRow extends LinearLayout {
     private static final int BESIDE = 0, COLUMN = 1, BELOW = 2;
     private final int gap;
     private int form;
+    private Runnable reset;
 
     OptionRow(Context c, int gap) {
         super(c);
         this.gap = gap;
         setBaselineAligned(false);
+    }
+
+    private static final Paint DOT = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    static { DOT.setColor(0xFFD9480F); }
+
+    /** `reset`: puts the option back to its default; null: it is there. */
+    void changed(Runnable reset) { this.reset = reset; }
+
+    Runnable reset() { return isEnabled() ? reset : null; }
+
+    @Override
+    protected void dispatchDraw(Canvas c) {
+        super.dispatchDraw(c);
+        float unit = gap / OptionsMenu.ROW_GAP;
+        if (reset() != null) c.drawCircle(9.5f * unit, getHeight() / 2f, 4.5f * unit, DOT);
     }
 
     void reach(View button) {

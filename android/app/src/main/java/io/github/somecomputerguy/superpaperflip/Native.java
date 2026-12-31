@@ -61,6 +61,7 @@ final class Native {
     // save states: slots 1 to 5 are the player's, 6 and 7 the automatic ones, 8 the last session (runtime/src/states.h)
     static native void saveState(int slot);
     static native void loadState(int slot);
+    static native boolean removeState(int slot);
     static native String[] stateInfo(int slot);  // "1": used, "1": can be loaded, seconds since 1970, place, picture
     static native int savesNotWritten();         // how often a save file of the game could not be written
     static native int[] stateResult();           // number of the result, slot, one of MainActivity.STATE_RESULTS

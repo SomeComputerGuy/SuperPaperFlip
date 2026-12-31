@@ -23,6 +23,7 @@ struct Slot {
     uint64_t saves = 0, order = 0;          // console::StateInfo
 };
 Slot slot(int slot);
+bool remove(int slot);  // false: it is in use, or its file stays
 
 // ---- any thread; what came of it is the next last_result()
 void save(int slot);

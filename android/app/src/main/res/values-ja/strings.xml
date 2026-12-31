@@ -216,6 +216,11 @@
     <string name="reset_settings_title">すべての設定をリセットしますか？</string>
     <string name="reset_settings_text">操作とグラフィックを含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータとゲームファイルは残ります。セーブしていない進行状況は失われます。</string>
     <string name="reset_settings_go">リセット</string>
+    <string name="opt_reset_page">このページをリセット</string>
+    <string name="opt_reset_page_hint">初期値から変えた項目には点が付きます。このページの項目を初期値に戻します。</string>
+    <string name="reset_page_title">このページをリセットしますか？</string>
+    <string name="reset_page_text">次の項目を初期値に戻します。セーブデータ、ボタンの割り当て、ゲームファイルは残ります。</string>
+    <string name="reset_page_none">このページの項目はすべて初期値です。</string>
     <string name="opt_saves">セーブ</string>
     <string name="opt_group_saving">セーブ</string>
     <string name="opt_page_states">途中セーブ</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">セーブ</string>
     <string name="opt_slot_load">ロード</string>
     <string name="state_overwrite">途中セーブ %1$dを上書きしますか？</string>
+    <string name="opt_delete_state">途中セーブを削除</string>
+    <string name="delete_state_title">この途中セーブを削除しますか？</string>
+    <string name="delete_state_text">元には戻せません。ゲームのセーブデータとほかの途中セーブは残ります。</string>
+    <string name="delete_state_failed">途中セーブを削除できませんでした。少し待ってからもう一度お試しください。</string>
     <string name="away_touch">この画面をタッチすると続きます。</string>
     <string name="state_saving">途中セーブ中…</string>
     <string name="state_saved">途中セーブしました</string>

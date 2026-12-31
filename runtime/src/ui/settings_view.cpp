@@ -19,6 +19,8 @@ constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f,
 constexpr float kSide = 64, kEdge = 12, kHalf = 360, kTabTop = 8, kTab = 92, kFootGap = 10, kGap = 0.12f, kTabText = 0.46f, kBox = 468 / 1080.0f;
 constexpr float kCloser = 1.02f, kSwayX = 23, kSwayY = 17;  // the background is so much larger than the window, which it drifts through in so many seconds
 constexpr uint32_t kCard = 0xF2FFFFFF;
+constexpr Color kDotColour = 0xFFD9480F;
+constexpr float kDot = 9;
 constexpr int kSliderStep = 5;
 constexpr float kPi = 3.14159265f;
 
@@ -452,6 +454,7 @@ void SettingsView::draw_row(Canvas& c, const Row& r, const Place& at, bool focus
         }
         return y;
     };
+    if (r.changed()) c.round({b.x + px(5), b.cy() - px(kDot / 2), px(kDot), px(kDot)}, px(kDot / 2), kDotColour);
     if (r.kind == Row::Note) {
         text(r.label, kHintSize, kInk, b.x + px(12), b.y + px(4), b.w - px(24));
         return;

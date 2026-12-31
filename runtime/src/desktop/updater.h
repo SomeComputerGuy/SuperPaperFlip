@@ -7,7 +7,8 @@
 
 namespace desktop::updater {
 
-bool pre();  // someone who plays a test version is told about the next one, unless that is turned off
+bool pre();
+bool usual_pre();  // for this version  // someone who plays a test version is told about the next one, unless that is turned off
 inline constexpr const char *kAuto = "auto_update", *kPre = "update_pre", *kPage = "https://github.com/SomeComputerGuy/SuperPaperFlip/releases";
 
 void use(const std::string& data);

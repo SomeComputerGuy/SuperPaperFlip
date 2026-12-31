@@ -366,6 +366,7 @@ JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
 // save states: states.h
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { states::save(slot); }
 JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { states::load(slot); }
+JNI_FN(jboolean, removeState)(JNIEnv*, jclass, jint slot) { return states::remove(slot); }
 JNI_FN(jobjectArray, stateInfo)(JNIEnv* env, jclass, jint slot) {
     const states::Slot s = states::slot(slot);
     const std::string all[] = {s.used ? "1" : "", s.compatible ? "1" : "", std::to_string(s.created), s.place, s.picture};

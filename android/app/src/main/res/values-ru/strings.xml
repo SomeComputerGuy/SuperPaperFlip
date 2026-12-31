@@ -216,6 +216,11 @@
     <string name="reset_settings_title">Сбросить все настройки?</string>
     <string name="reset_settings_text">Все настройки, включая управление и графику, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения и файлы игры останутся. Несохранённый прогресс теряется.</string>
     <string name="reset_settings_go">Сбросить</string>
+    <string name="opt_reset_page">Сбросить эту страницу</string>
+    <string name="opt_reset_page_hint">Точкой отмечена каждая настройка, которая отличается от значения по умолчанию. Здесь можно вернуть настройки этой страницы.</string>
+    <string name="reset_page_title">Сбросить эту страницу?</string>
+    <string name="reset_page_text">Эти настройки вернутся к значениям по умолчанию. Сохранения, раскладки кнопок и файлы игры останутся.</string>
+    <string name="reset_page_none">Все настройки на этой странице имеют значения по умолчанию.</string>
     <string name="opt_saves">Сохранения</string>
     <string name="opt_group_saving">Сохранение</string>
     <string name="opt_page_states">Слоты сохранений</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">Сохранить</string>
     <string name="opt_slot_load">Загрузить</string>
     <string name="state_overwrite">Заменить слот %1$d?</string>
+    <string name="opt_delete_state">Удалить слот</string>
+    <string name="delete_state_title">Удалить этот слот?</string>
+    <string name="delete_state_text">Это нельзя отменить. Сохранение игры и другие слоты останутся.</string>
+    <string name="delete_state_failed">Не удалось удалить слот. Попробуйте ещё раз чуть позже.</string>
     <string name="away_touch">Коснитесь этого экрана, чтобы продолжить.</string>
     <string name="state_saving">Сохранение состояния...</string>
     <string name="state_saved">Состояние сохранено</string>

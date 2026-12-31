@@ -19,6 +19,8 @@ struct Row {
     bool wrap = true, enabled = true, indent = false;
     ImagePtr picture;
     bool first = true, second = true;  // of a slot: it has the first button, and the second one works
+    int usual = -1;  // what `at` is when the player has not changed it
+    bool changed() const { return usual >= 0 && enabled && at != usual; }
 };
 
 using Rows = std::function<std::vector<Row>()>;

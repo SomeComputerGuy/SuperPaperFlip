@@ -70,7 +70,9 @@ final class Updater {
     Updater(MainActivity a) { this.a = a; }
 
     /** Someone who plays a test version is told about the next one, unless that is turned off. */
-    static boolean pre(android.content.SharedPreferences prefs) { return prefs.getBoolean(PRE, OWN.contains("-")); }
+    static final boolean USUAL_PRE = OWN.contains("-");
+
+    static boolean pre(android.content.SharedPreferences prefs) { return prefs.getBoolean(PRE, USUAL_PRE); }
 
     static File file(Context c) { return new File(c.getCacheDir(), FILE); }
 

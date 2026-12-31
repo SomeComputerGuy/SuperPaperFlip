@@ -216,6 +216,11 @@
     <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>
     <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes et les graphismes, et l\'application redémarre. Vos sauvegardes et les fichiers du jeu sont conservés. La progression non sauvegardée est perdue.</string>
     <string name="reset_settings_go">Réinitialiser</string>
+    <string name="opt_reset_page">Réinitialiser cette page</string>
+    <string name="opt_reset_page_hint">Un point signale chaque option qui n\'est pas à sa valeur par défaut. Ceci remet celles de cette page.</string>
+    <string name="reset_page_title">Réinitialiser cette page ?</string>
+    <string name="reset_page_text">Ces options reviennent à leur valeur par défaut. Vos sauvegardes, la disposition des boutons et les fichiers du jeu sont conservés.</string>
+    <string name="reset_page_none">Toutes les options de cette page sont à leur valeur par défaut.</string>
     <string name="opt_saves">Sauvegardes</string>
     <string name="opt_group_saving">Sauvegarde</string>
     <string name="opt_page_states">États</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">Enregistrer</string>
     <string name="opt_slot_load">Charger</string>
     <string name="state_overwrite">Remplacer l\'état %1$d ?</string>
+    <string name="opt_delete_state">Supprimer un état</string>
+    <string name="delete_state_title">Supprimer cet état ?</string>
+    <string name="delete_state_text">C\'est définitif. Votre sauvegarde du jeu et les autres états restent.</string>
+    <string name="delete_state_failed">L\'état n\'a pas pu être supprimé. Réessayez dans un instant.</string>
     <string name="away_touch">Touchez cet écran pour continuer.</string>
     <string name="state_saving">Enregistrement de l\'état...</string>
     <string name="state_saved">État enregistré</string>

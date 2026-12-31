@@ -112,13 +112,14 @@ void save_state(int n) {
     states::save(n);
 }
 
-Row slot(int n) {
-    const states::Slot s = states::slot(n);
+std::string about_state(const states::Slot& s) {
     const std::string state = s.picture.substr(0, s.picture.find_last_of('.')) + ".state";
-    std::string about = text("opt_slot_empty");
-    if (s.compatible) about = date(SDL_SECONDS_TO_NS((SDL_Time)s.created)) + (s.place.empty() ? "" : " · " + s.place);
-    else if (s.used) about = text("opt_slot_incompatible", {date(changed(state))});
-    return {.kind = Row::Slot, .label = slot_name(n), .hint = about, .values = {text("opt_slot_save"), text("opt_slot_load")},
+    if (s.compatible) return date(SDL_SECONDS_TO_NS((SDL_Time)s.created)) + (s.place.empty() ? "" : " · " + s.place);
+    return s.used ? text("opt_slot_incompatible", {date(changed(state))}) : text("opt_slot_empty");
+}
+
+Row slot(int n, const states::Slot& s) {
+    return {.kind = Row::Slot, .label = slot_name(n), .hint = about_state(s), .values = {text("opt_slot_save"), text("opt_slot_load")},
             .act = [n, used = s.used](int load) {
                 if (load) {
                     states::load(n);
@@ -131,11 +132,47 @@ Row slot(int n) {
             .picture = s.used ? slot_picture(s.picture) : nullptr, .first = n <= states::kSlots, .second = s.compatible};
 }
 
+std::vector<Row> delete_states() {
+    std::vector<Row> rows = {title("opt_delete_state")};
+    for (int n = 1; n <= states::kAllSlots; n++) {
+        const states::Slot s = states::slot(n);
+        if (!s.used) continue;
+        rows.push_back({.kind = Row::Delete, .label = slot_name(n), .hint = about_state(s), .values = {text("delete_save_go")}, .act = [n, words = slot_name(n) + "\n" + about_state(s)](int) {
+            sure("delete_state_title", words + "\n\n" + text("delete_state_text"), "delete_save_go", [n] {
+                if (!states::remove(n)) tell_now(text("delete_state_failed"));
+                g_view.refill();
+            });
+        }});
+    }
+    if (rows.size() == 1) rows.push_back({.kind = Row::Note, .label = text("opt_slot_empty")});
+    return rows;
+}
+
 std::vector<Row> states_page() {
     std::vector<Row> rows = {title("opt_page_states")};
-    for (int n = 1; n <= states::kAllSlots; n++)
-        if (n <= states::kSlots || states::slot(n).used) rows.push_back(slot(n));
+    bool any = false;
+    for (int n = 1; n <= states::kAllSlots; n++) {
+        const states::Slot s = states::slot(n);
+        any |= s.used;
+        if (n <= states::kSlots || s.used) rows.push_back(slot(n, s));
+    }
+    if (any) rows.push_back(page("opt_delete_state", "", delete_states));
     return rows;
+}
+
+void reset_page(const ui::Rows& page) {
+    const std::vector<Row> rows = page();
+    for (const Row& r : rows)
+        if (r.changed()) r.act(r.usual);
+    g_view.refill();
+}
+
+void ask_reset(const ui::Rows& page) {
+    std::string names;
+    for (const Row& r : page())
+        if (r.changed()) names += "\n" + r.label;
+    if (names.empty()) return tell_now(text("reset_page_none"), "opt_reset_page");
+    sure("reset_page_title", text("reset_page_text") + "\n" + names, "reset_settings_go", [page] { reset_page(page); });
 }
 
 // `then` leaves a note among the options for the next start (main.cpp), which comes at once.
@@ -168,8 +205,10 @@ std::vector<Row> graphics() {
     const int saved = options::number("res_lines", 0);
     const std::vector<int> lines = resolutions(windows::picture_lines(), saved);
     Row resolution{.kind = Row::Choice, .label = text("opt_resolution"), .hint = text("opt_resolution_hint"), .act = [lines](int i) { options::set("res_lines", lines[i]); }};
+    const int usual = profiles::usual("res_lines", 0);
     for (const int n : lines) {
         if (n == saved) resolution.at = (int)resolution.values.size();
+        if (n == usual) resolution.usual = (int)resolution.values.size();
         const std::string name = std::to_string(n) + "p";
         resolution.values.push_back(n == 0 ? text("res_auto") : n == 480 ? text("res_original", {name}) : name);
     }
@@ -177,14 +216,14 @@ std::vector<Row> graphics() {
     if (g_shape.second) {
         const std::vector<std::string> modes = ui::text_list("aspect_modes");
         rows.push_back({.kind = Row::Choice, .label = text("opt_aspect"), .hint = text("opt_aspect_hint"), .values = modes, .at = std::clamp(options::number("tv_aspect", 0), 0, (int)modes.size() - 1),
-                        .act = [](int i) { options::set("tv_aspect", i); }});
+                        .act = [](int i) { options::set("tv_aspect", i); }, .usual = 0});
     }
 #ifdef __APPLE__
     const std::string key = text("pc_fullscreen_mac");
 #else
     const std::string key = "F11";
 #endif
-    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = key, .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }});
+    rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = key, .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
     rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
     return rows;
@@ -192,7 +231,7 @@ std::vector<Row> graphics() {
 
 Row volume() {
     const int at = std::clamp(options::number("volume", 100), 0, 100);
-    return {.kind = Row::Slider, .label = text("opt_volume"), .hint = text("opt_volume_hint"), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [](int to) { options::set("volume", to); }};
+    return {.kind = Row::Slider, .label = text("opt_volume"), .hint = text("opt_volume_hint"), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [](int to) { options::set("volume", to); }, .usual = 100};
 }
 
 Row language() {
@@ -231,13 +270,13 @@ std::vector<Row> game() {
     std::vector<Row> rows = {
         heading("opt_group_sound"), volume(),
         {.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts, .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts),
-         .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false},
+         .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false, .usual = 0},
         heading("opt_group_text"), language(),
         {.kind = Row::Choice, .label = text("opt_text_size"), .hint = text("opt_text_size_hint"), .values = sizes, .at = text_size(), .act = [](int i) {
              options::set("text_size", i);
              g_view.text_scale = (float)kTextSizes[i] / 100;
              g_view.refill();
-         }},
+         }, .usual = kUsualTextSize},
     };
     // The launcher gives its own copy of the game at every start.
     if (!places::by_launcher()) {
@@ -303,7 +342,7 @@ void show(bool bare) {
     pause(true);
     controls::hold(true);
     if (g_loading.valid()) g_background = g_loading.get();
-    g_view.tabs = {{text("opt_saves"), saves}, {text("opt_graphics"), graphics}, {text("opt_controls"), controls_menu::rows}, {text("opt_game"), game}, {text("opt_mods"), mods}};
+    g_view.tabs = {{text("opt_saves"), with_reset(saves)}, {text("opt_graphics"), with_reset(graphics)}, {text("opt_controls"), with_reset(controls_menu::rows)}, {text("opt_game"), with_reset(game)}, {text("opt_mods"), with_reset(mods)}};
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
     g_view.on_close = leave_menu;
@@ -445,6 +484,16 @@ void prepare(std::shared_ptr<disc::Partition> disc, art::Larger larger) {
 }
 
 void open() { g_wanted = !is_open(); }
+
+ui::Rows with_reset(ui::Rows page) {
+    return [page = std::move(page)] {
+        std::vector<Row> rows = page();
+        if (std::ranges::none_of(rows, [](const Row& r) { return r.usual >= 0; })) return rows;
+        const auto deletion = std::ranges::find_if(rows, [](const Row& r) { return r.kind == Row::Heading && r.label == text("opt_group_delete"); });
+        rows.insert(deletion, {.kind = Row::Delete, .label = text("opt_reset_page"), .hint = text("opt_reset_page_hint"), .values = {text("reset_settings_go")}, .act = [page](int) { ask_reset(page); }});
+        return rows;
+    };
+}
 
 void tell(const std::string& words) {
     g_pending = words;

@@ -216,6 +216,11 @@
     <string name="reset_settings_title">Alle instellingen herstellen?</string>
     <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing en graphics, en de app start opnieuw. Je opgeslagen spel en de gamebestanden blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="reset_settings_go">Herstellen</string>
+    <string name="opt_reset_page">Deze pagina herstellen</string>
+    <string name="opt_reset_page_hint">Een stip staat bij elke optie die niet op de standaard staat. Dit zet die op deze pagina terug.</string>
+    <string name="reset_page_title">Deze pagina herstellen?</string>
+    <string name="reset_page_text">Deze opties gaan terug naar de standaard. Je saves, knopindelingen en spelbestanden blijven.</string>
+    <string name="reset_page_none">Alle opties op deze pagina staan op de standaard.</string>
     <string name="opt_saves">Saves</string>
     <string name="opt_group_saving">Opslaan</string>
     <string name="opt_page_states">Save states</string>
@@ -230,6 +235,10 @@
     <string name="opt_slot_save">Opslaan</string>
     <string name="opt_slot_load">Laden</string>
     <string name="state_overwrite">Save state %1$d vervangen?</string>
+    <string name="opt_delete_state">Een save state verwijderen</string>
+    <string name="delete_state_title">Deze save state verwijderen?</string>
+    <string name="delete_state_text">Dit kan niet ongedaan worden gemaakt. Je spel-save en de andere save states blijven.</string>
+    <string name="delete_state_failed">De save state kon niet worden verwijderd. Probeer het zo nog eens.</string>
     <string name="away_touch">Raak dit scherm aan om verder te spelen.</string>
     <string name="state_saving">Save state opslaan...</string>
     <string name="state_saved">Save state opgeslagen</string>
