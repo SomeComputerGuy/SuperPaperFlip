@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "../audio_out.h"
+#include "../backup.h"
 #include "../best_settings.h"
 #include "../live.h"
 #include "../runtime.h"
@@ -217,11 +218,23 @@ Row to_title() {
             }, .enabled = (scenes::state() & scenes::kInRoom) != 0};
 }
 
+// The game itself begins it, in a file that holds no save.
+Row new_game() {
+    return {.kind = Row::Open, .label = text("opt_new_game"), .hint = text("opt_new_game_hint"), .act = [](int) {
+                const int free = backup::free_file();
+                if (!free) return tell_now(text("new_game_none"), "opt_new_game");
+                sure("opt_new_game", text("new_game_free", {std::to_string(free)}) + "\n\n" + text("restart_text"), "opt_title_go", [] {
+                    scenes::to_title();
+                    g_leaving = true;
+                });
+            }, .enabled = (scenes::state() & scenes::kInRoom) != 0};
+}
+
 std::vector<Row> saves() {
     std::vector<Row> rows = {heading("opt_group_saving"), page("opt_page_states", "", states_page), choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
                              toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false)};
     for (Row& r : files_menu::rows()) rows.push_back(std::move(r));
-    rows.insert(std::ranges::find(rows, text("opt_export"), &Row::label), to_title());
+    rows.insert(std::ranges::find(rows, text("opt_export"), &Row::label), {to_title(), new_game()});
     rows.push_back(heading("opt_group_delete"));
     rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { return places::all().order(folders::Kind::Save); }));
     return rows;

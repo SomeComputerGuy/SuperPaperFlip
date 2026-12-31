@@ -492,6 +492,10 @@
     <string name="opt_title">Retour à l\'écran titre</string>
     <string name="opt_title_hint">Quitte la partie en cours, par exemple pour en choisir une autre.</string>
     <string name="opt_title_go">À l\'écran titre</string>
+    <string name="opt_new_game">Commencer une nouvelle partie</string>
+    <string name="opt_new_game_hint">Cherche un fichier vide et va à l\'écran titre. Vos sauvegardes restent telles quelles.</string>
+    <string name="new_game_free">Le fichier %1$d est vide. Choisissez-le à l\'écran titre, et une nouvelle partie commence. Vos autres fichiers restent tels quels.</string>
+    <string name="new_game_none">Les quatre fichiers du jeu sont occupés, il n\'y a pas de place pour une nouvelle partie. À l\'écran titre, vous pouvez en effacer un. Faites d\'abord une copie de sauvegarde.</string>
     <string name="opt_restart">Redémarrer</string>
     <string name="opt_restart_hint">Ferme le jeu et le relance aussitôt.</string>
     <string name="restart_text">La progression non sauvegardée est perdue.</string>
@@ -727,6 +731,7 @@
     <string name="folders_hint">Où sont gardés vos sauvegardes, états et réglages</string>
     <string name="kept_save_whole">Sauvegarde entière d\'avant une restauration</string>
     <string name="kept_save_file">Fichier %1$d, niveau %2$d</string>
+    <string name="save_played">temps de jeu %s</string>
     <string name="backup_import_more">Des fichiers seuls conviennent aussi : ceux du jeu (wiimario00 à wiimario03), data.bin d\'une Wii, ou slot1–5.state et .png des états. Choisissez-les ensemble : appui long sur le premier, puis touchez les autres.</string>
     <string name="backup_dolphin">Choisir un dossier de Dolphin</string>
     <string name="backup_dolphin_hint">Reprend votre sauvegarde de l\'émulateur Dolphin. Choisissez le dossier « Wii » de Dolphin, un dossier qui le contient ou celui de la sauvegarde.</string>

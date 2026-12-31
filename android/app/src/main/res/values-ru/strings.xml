@@ -492,6 +492,10 @@
     <string name="opt_title">Вернуться к титульному экрану</string>
     <string name="opt_title_hint">Выходит из текущей игры, например чтобы выбрать другое сохранение.</string>
     <string name="opt_title_go">К титулу</string>
+    <string name="opt_new_game">Начать новую игру</string>
+    <string name="opt_new_game_hint">Находит пустой файл и открывает титульный экран. Ваши сохранения не меняются.</string>
+    <string name="new_game_free">Файл %1$d пуст. Выберите его на титульном экране, и начнётся новая игра. Остальные файлы не меняются.</string>
+    <string name="new_game_none">Все четыре файла игры заняты, для новой игры нет места. На титульном экране можно удалить один из них. Сначала сделайте резервную копию.</string>
     <string name="opt_restart">Перезапустить</string>
     <string name="opt_restart_hint">Закрывает игру и сразу запускает её снова.</string>
     <string name="restart_text">Несохранённый прогресс теряется.</string>
@@ -727,6 +731,7 @@
     <string name="folders_hint">Где хранятся сохранения, слоты и настройки</string>
     <string name="kept_save_whole">Всё сохранение до восстановления</string>
     <string name="kept_save_file">Файл %1$d, уровень %2$d</string>
+    <string name="save_played">время игры %s</string>
     <string name="backup_import_more">Подойдут и отдельные файлы: сохранения самой игры (wiimario00–wiimario03), data.bin с Wii или slot1–5.state и .png слотов. Выбирайте их вместе: долгое нажатие на первый, затем коснитесь остальных.</string>
     <string name="backup_dolphin">Выбрать папку Dolphin</string>
     <string name="backup_dolphin_hint">Переносит ваше сохранение из эмулятора Dolphin. Выберите папку «Wii» из Dolphin, папку, в которой она лежит, или папку самого сохранения.</string>

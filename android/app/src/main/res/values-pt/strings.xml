@@ -492,6 +492,10 @@
     <string name="opt_title">Voltar ao ecrã de título</string>
     <string name="opt_title_hint">Sai do jogo em curso, por exemplo para escolher outro.</string>
     <string name="opt_title_go">Ir para o título</string>
+    <string name="opt_new_game">Começar um jogo novo</string>
+    <string name="opt_new_game_hint">Procura um ficheiro vazio e vai para o ecrã de título. Os teus jogos guardados ficam como estão.</string>
+    <string name="new_game_free">O ficheiro %1$d está vazio. Escolhe-o no ecrã de título e começa um jogo novo. Os outros ficheiros ficam como estão.</string>
+    <string name="new_game_none">Os quatro ficheiros do jogo estão ocupados e não há lugar para um jogo novo. No ecrã de título podes apagar um deles. Faz primeiro uma cópia de segurança.</string>
     <string name="opt_restart">Reiniciar</string>
     <string name="opt_restart_hint">Fecha o jogo e volta a abri-lo logo a seguir.</string>
     <string name="restart_text">O progresso não guardado perde-se.</string>
@@ -727,6 +731,7 @@
     <string name="folders_hint">Onde ficam os teus jogos guardados, estados e definições</string>
     <string name="kept_save_whole">Todo o jogo guardado de antes de uma reposição</string>
     <string name="kept_save_file">Ficheiro %1$d, nível %2$d</string>
+    <string name="save_played">tempo de jogo %s</string>
     <string name="backup_import_more">Também servem ficheiros soltos: os do próprio jogo (wiimario00 a wiimario03), data.bin de uma Wii, ou slot1–5.state e .png de estados guardados. Escolhe-os juntos: mantém premido o primeiro, depois toca nos outros.</string>
     <string name="backup_dolphin">Escolher uma pasta do Dolphin</string>
     <string name="backup_dolphin_hint">Traz o teu jogo guardado do emulador Dolphin. Escolhe a pasta “Wii” do Dolphin, uma pasta acima dela ou a pasta do jogo guardado.</string>

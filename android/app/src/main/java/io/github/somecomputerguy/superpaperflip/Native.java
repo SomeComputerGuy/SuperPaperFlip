@@ -60,7 +60,8 @@ final class Native {
     static native String[] backupRestore(int parts, String settings);  // the error, then why some save states stay out; `settings`: a file with those in use, if they are restored
     static native String backupSettle();  // makes it so
     static native void backupForget();
-    static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level"
+    static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level:minutes played"
+    static native int freeFile();  // 1 to 4, the first of the game's files without a save; 0: there is none
 
     // songs of the opened game, by number (runtime/src/setup_songs.h)
     static native int songAfter(int song);

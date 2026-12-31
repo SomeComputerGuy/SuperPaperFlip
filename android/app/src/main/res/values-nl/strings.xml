@@ -492,6 +492,10 @@
     <string name="opt_title">Terug naar het titelscherm</string>
     <string name="opt_title_hint">Verlaat het lopende spel, bijvoorbeeld om een ander opgeslagen spel te kiezen.</string>
     <string name="opt_title_go">Naar de titel</string>
+    <string name="opt_new_game">Een nieuw spel beginnen</string>
+    <string name="opt_new_game_hint">Zoekt een leeg bestand en gaat naar het titelscherm. Je opgeslagen spellen blijven zoals ze zijn.</string>
+    <string name="new_game_free">Bestand %1$d is leeg. Kies het op het titelscherm en er begint een nieuw spel. Je andere bestanden blijven zoals ze zijn.</string>
+    <string name="new_game_none">Alle vier de bestanden van het spel zijn in gebruik, dus er is geen plaats voor een nieuw spel. Op het titelscherm kun je er een wissen. Maak eerst een back-up.</string>
     <string name="opt_restart">Herstarten</string>
     <string name="opt_restart_hint">Sluit het spel en start het meteen weer.</string>
     <string name="restart_text">Niet-opgeslagen voortgang gaat verloren.</string>
@@ -727,6 +731,7 @@
     <string name="folders_hint">Waar je saves, save states en instellingen staan</string>
     <string name="kept_save_whole">Hele save van voor een herstel</string>
     <string name="kept_save_file">Bestand %1$d, level %2$d</string>
+    <string name="save_played">speeltijd %s</string>
     <string name="backup_import_more">Losse bestanden kan ook: die van het spel zelf (wiimario00 tot wiimario03), data.bin van een Wii, of slot1–5.state en .png van save states. Kies ze samen: houd de eerste lang ingedrukt, tik dan op de andere.</string>
     <string name="backup_dolphin">Een Dolphin-map kiezen</string>
     <string name="backup_dolphin_hint">Haalt je save uit de emulator Dolphin binnen. Kies de map “Wii” van Dolphin, een map daarboven of de map van de save.</string>

@@ -492,6 +492,10 @@
     <string name="opt_title">Zurück zum Titelbild</string>
     <string name="opt_title_hint">Verlässt das laufende Spiel, zum Beispiel um einen anderen Spielstand zu wählen.</string>
     <string name="opt_title_go">Zum Titelbild</string>
+    <string name="opt_new_game">Neues Spiel beginnen</string>
+    <string name="opt_new_game_hint">Sucht eine leere Datei und geht zum Titelbild. Deine Spielstände bleiben, wie sie sind.</string>
+    <string name="new_game_free">Datei %1$d ist leer. Wähle sie auf dem Titelbild, dann beginnt ein neues Spiel. Deine anderen Dateien bleiben, wie sie sind.</string>
+    <string name="new_game_none">Alle vier Dateien des Spiels sind belegt, für ein neues Spiel ist kein Platz. Auf dem Titelbild kannst du eine davon löschen. Mach vorher eine Sicherung.</string>
     <string name="opt_restart">Neu starten</string>
     <string name="opt_restart_hint">Beendet das Spiel und startet es sofort wieder.</string>
     <string name="restart_text">Ungespeicherter Fortschritt geht verloren.</string>
@@ -727,6 +731,7 @@
     <string name="folders_hint">Wo deine Spielstände, Speicherstände und Einstellungen liegen</string>
     <string name="kept_save_whole">Ganzer Spielstand von vor einer Wiederherstellung</string>
     <string name="kept_save_file">Datei %1$d, Level %2$d</string>
+    <string name="save_played">Spielzeit %s</string>
     <string name="backup_import_more">Einzelne Dateien gehen auch: die Spielstände des Spiels (wiimario00 bis wiimario03), data.bin von einer Wii oder slot1–5.state und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen.</string>
     <string name="backup_dolphin">Dolphin-Ordner auswählen</string>
     <string name="backup_dolphin_hint">Holt deinen Spielstand aus dem Emulator Dolphin. Wähle den Ordner „Wii“ von Dolphin, einen Ordner darüber oder den Ordner des Spielstands.</string>

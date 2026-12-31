@@ -902,6 +902,16 @@ std::vector<Kept> kept() {
     return all;
 }
 
+int free_file() {
+    if (g_game.empty()) return 0;
+    std::error_code e;
+    for (int i = 0; i < save_file::kFiles; i++) {
+        const fs::path file = fs::path(g_saves) / g_game / ("wiimario0" + std::to_string(i));
+        if (look_at(file).state == save_file::State::Unused || (!fs::exists(file, e) && !e)) return i + 1;
+    }
+    return 0;
+}
+
 std::string finish() {
     std::error_code e;
     drop(done());

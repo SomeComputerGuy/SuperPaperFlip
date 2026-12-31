@@ -1437,10 +1437,23 @@ final class OptionsMenu extends Dialog {
                     closeToGame();
                 }).destructive().show());
         if (!Native.inRoom()) dimLast();
+        submenu(row(R.string.opt_new_game, R.string.opt_new_game_hint), this::askNewGame);
+        if (!Native.inRoom()) dimLast();
         submenu(row(R.string.opt_export, R.string.opt_export_hint), a.backup::make);
         pageRow(R.string.opt_import, R.string.opt_import_hint, this::restorePage);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
+    }
+
+    /** The game itself begins it, in a file that holds no save. */
+    private void askNewGame() {
+        int free = Native.freeFile();
+        GameDialog d = new GameDialog(getContext()).title(R.string.opt_new_game);
+        if (free == 0) d.message(R.string.new_game_none).button(R.string.opt_ok, null).show();
+        else d.message(a.getString(R.string.new_game_free, free) + "\n\n" + a.getString(R.string.restart_text)).button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
+            Native.toTitle();
+            closeToGame();
+        }).destructive().show();
     }
 
     private final Runnable foldersPage = this::fillFolders;
@@ -1477,7 +1490,9 @@ final class OptionsMenu extends Dialog {
             StringBuilder what = new StringBuilder(kept[i + 2].isEmpty() ? "" : a.getString(R.string.kept_save_whole));
             for (String file : kept[i + 3].split(" ")) {
                 String[] f = file.split(":");
-                what.append(what.length() == 0 ? "" : "\n").append(a.getString(R.string.kept_save_file, Integer.parseInt(f[0]), Integer.parseInt(f[1])));
+                int minutes = Integer.parseInt(f[2]);
+                what.append(what.length() == 0 ? "" : "\n").append(a.getString(R.string.kept_save_file, Integer.parseInt(f[0]), Integer.parseInt(f[1])))
+                        .append(", ").append(a.getString(R.string.save_played, String.format(java.util.Locale.ROOT, "%d:%02d", minutes / 60, minutes % 60)));
             }
             submenu(rowText(when, what.toString()), () -> new GameDialog(getContext()).title(R.string.kept_save_title).message(what + "\n" + a.getString(R.string.kept_save_text, when))
                     .button(R.string.opt_cancel, null).button(R.string.kept_save_go, () -> a.backup.bringBack(id)).show());

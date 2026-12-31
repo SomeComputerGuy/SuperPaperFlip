@@ -495,6 +495,10 @@
     <string name="opt_title">Back to the title screen</string>
     <string name="opt_title_hint">Leaves the running game, for example to choose another save.</string>
     <string name="opt_title_go">To the title</string>
+    <string name="opt_new_game">Start a new game</string>
+    <string name="opt_new_game_hint">Looks for an empty file and goes to the title screen. Your saves stay as they are.</string>
+    <string name="new_game_free">File %1$d is empty. Choose it on the title screen, and a new game begins. Your other files stay as they are.</string>
+    <string name="new_game_none">All four files of the game are in use, so there is no room for a new game. On the title screen you can delete one of them. Make a backup first.</string>
     <string name="opt_restart">Restart</string>
     <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
     <string name="restart_text">Unsaved progress is lost.</string>
@@ -730,6 +734,7 @@
     <string name="folders_hint">Where your saves, save states and settings are kept</string>
     <string name="kept_save_whole">Whole save from before a restore</string>
     <string name="kept_save_file">File %1$d, level %2$d</string>
+    <string name="save_played">play time %s</string>
     <string name="backup_import_more">Single files work too: the game\'s own save files (wiimario00 to wiimario03), data.bin from a Wii, or slot1–5.state and .png of save states. Choose them together: long-press the first, then tap the others.</string>
     <string name="backup_dolphin">Choose a Dolphin folder</string>
     <string name="backup_dolphin_hint">Brings in your save from the Dolphin emulator. Choose Dolphin\'s folder “Wii”, a folder above it or the folder of the save.</string>

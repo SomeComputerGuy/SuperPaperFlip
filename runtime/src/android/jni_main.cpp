@@ -277,11 +277,13 @@ JNI_FN(jobjectArray, backupKept)(JNIEnv* env, jclass) {
     std::vector<std::string> all;
     for (const backup::Kept& k : backup::kept()) {
         std::string files;
-        for (const auto& f : k.files) files += (files.empty() ? "" : " ") + std::to_string(f.file) + ":" + std::to_string(f.look.level);
+        for (const auto& f : k.files) files += (files.empty() ? "" : " ") + std::to_string(f.file) + ":" + std::to_string(f.look.level) + ":" + std::to_string(f.look.minutes);
         all.insert(all.end(), {k.id, std::to_string(k.saved), k.whole ? "1" : "", files});
     }
     return words(env, all);
 }
+
+JNI_FN(jint, freeFile)(JNIEnv*, jclass) { return backup::free_file(); }
 
 // ---- the pages' music (setup_songs.h)
 

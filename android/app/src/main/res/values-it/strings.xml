@@ -492,6 +492,10 @@
     <string name="opt_title">Torna alla schermata del titolo</string>
     <string name="opt_title_hint">Lascia la partita in corso, per esempio per sceglierne un’altra.</string>
     <string name="opt_title_go">Al titolo</string>
+    <string name="opt_new_game">Inizia una nuova partita</string>
+    <string name="opt_new_game_hint">Cerca un file vuoto e va alla schermata del titolo. I tuoi salvataggi restano come sono.</string>
+    <string name="new_game_free">Il file %1$d è vuoto. Sceglilo nella schermata del titolo e inizia una nuova partita. Gli altri file restano come sono.</string>
+    <string name="new_game_none">Tutti e quattro i file del gioco sono occupati: non c\'è posto per una nuova partita. Nella schermata del titolo puoi cancellarne uno. Prima fai una copia di backup.</string>
     <string name="opt_restart">Riavvia</string>
     <string name="opt_restart_hint">Chiude il gioco e lo avvia subito di nuovo.</string>
     <string name="restart_text">I progressi non salvati vanno persi.</string>
@@ -727,6 +731,7 @@
     <string name="folders_hint">Dove sono conservati salvataggi, stati e impostazioni</string>
     <string name="kept_save_whole">Salvataggio intero di prima di un ripristino</string>
     <string name="kept_save_file">File %1$d, livello %2$d</string>
+    <string name="save_played">tempo di gioco %s</string>
     <string name="backup_import_more">Vanno bene anche file singoli: quelli del gioco (da wiimario00 a wiimario03), data.bin di una Wii o slot1–5.state e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri.</string>
     <string name="backup_dolphin">Scegli una cartella di Dolphin</string>
     <string name="backup_dolphin_hint">Porta qui il tuo salvataggio dall\'emulatore Dolphin. Scegli la cartella «Wii» di Dolphin, una che la contiene o quella del salvataggio.</string>
