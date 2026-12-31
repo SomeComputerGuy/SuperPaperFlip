@@ -425,8 +425,9 @@ void online() {
 #endif
     check("the system can load from the internet", web::available());
     const update_load::Check found = update_load::check("0.0.0-alpha", package, true, 0, stop);
-    if (found.seen == update::Found::Limited) return (void)printf("NOT TESTED: GitHub answers this address no more questions for now\n");
-    if (found.seen == update::Found::NoFile) return (void)printf("NOT TESTED: %s has no file for this system yet\n", found.release.version.c_str());
+    const char* const mark = getenv("GITHUB_ACTIONS") ? "::warning::" : "";  // GitHub shows it on the page of the run
+    if (found.seen == update::Found::Limited) return (void)printf("%sNOT TESTED: GitHub answers this address no more questions for now\n", mark);
+    if (found.seen == update::Found::NoFile) return (void)printf("%sNOT TESTED: %s has no file for this system yet\n", mark, found.release.version.c_str());
     check("a newer version is there", found.seen == update::Found::Newer);
     if (found.seen != update::Found::Newer) return;
 #ifdef __APPLE__

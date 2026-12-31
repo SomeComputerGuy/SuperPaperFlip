@@ -236,7 +236,15 @@ bool can_replace(const Program& p) {
     if (!fs::exists(p.file, e)) return false;
     if (fs::is_symlink(fs::symlink_status(at, e))) fs::remove(at, e);
     fs::create_directory(at, e);
-    const bool ok = fs::is_directory(at, e) && folders::writable(at);
+    bool ok = fs::is_directory(at, e) && folders::writable(at);
+#ifdef __APPLE__
+    if (ok) {  // a USB drive's file system may not be able to do what swap() does
+        const fs::path one = at / "1", two = at / "2";
+        fs::create_directory(one, e), fs::create_directory(two, e);
+        ok = renamex_np(one.c_str(), two.c_str(), RENAME_SWAP) == 0;
+        fs::remove(one, e), fs::remove(two, e);
+    }
+#endif
     if (fs::is_empty(at, e)) fs::remove(at, e);
     return ok;
 }

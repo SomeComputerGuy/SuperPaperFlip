@@ -29,7 +29,7 @@ using update_install::Kind;
 using update::Found;
 using update_load::kName;
 
-constexpr const char *kWait = "update_wait", *kFailed = "update_failed", *kSkipped = "update_skip", *kLooked = "SUPERPAPERFLIP_LOOKED";
+constexpr const char *kWait = "update_wait", *kSkipped = "update_skip", *kLooked = "SUPERPAPERFLIP_LOOKED";
 constexpr Uint64 kQuick = 700, kLongest = 2000;
 constexpr uint64_t kSpare = 50ull << 20;
 #ifdef SUPERPAPERFLIP_UPDATES
@@ -89,7 +89,7 @@ std::string skip_list() {
     return list.starts_with(own + " ") ? list : own;
 }
 
-bool skipped(const update::Release& r) { return r.version == options::word(kFailed) || (skip_list() + " ").find(" " + r.version + " ") != std::string::npos; }
+bool skipped(const update::Release& r) { return (skip_list() + " ").find(" " + r.version + " ") != std::string::npos; }
 
 int64_t waits_until() { return atoll(options::word(kWait).c_str()); }
 
@@ -213,10 +213,7 @@ Next install(Stage& stage, const update::Release& r) {
             const uint64_t needs = (needed(r) + (1 << 20) - 1) >> 20, has = free_space() >> 20;
             answer = problem(text("space_title"), text("space_text", {std::to_string(needs), std::to_string(has), std::to_string(std::max<uint64_t>(1, needs - std::min(needs, has)))}));
         } else if (outcome == Outcome::Lost) answer = problem(heading, text("update_lost"));
-        else {
-            options::set(kFailed, r.version);
-            answer = problem(heading, outcome == Outcome::Damaged ? text("update_bad") : text("update_failed", {build::version()}) + "\n\n" + text("pc_update_page", {kPage}), outcome != Outcome::Damaged);
-        }
+        else answer = problem(heading, (outcome == Outcome::Damaged ? text("update_bad") : text("update_failed", {build::version()})) + "\n\n" + text("pc_update_page", {kPage}), true);
         if (answer != Answer::Right) return after(answer);
     }
 }
@@ -247,12 +244,12 @@ struct Search::Shared {
 };
 
 Search::Search(bool pre) : shared_(std::make_shared<Shared>()) {
-    std::thread([s = shared_, pre, package = package(), wait = waits_until(), failed = options::word(kFailed)] {
+    std::thread([s = shared_, pre, package = package(), wait = waits_until()] {
         platform::set_thread_name("update");
         s->check = update_load::check(build::version(), package, pre, wait, s->stop);
         const std::lock_guard lock(s->mutex);
         s->finished = true;
-        if (s->alone && s->check.seen == Found::Newer && s->check.release.version != failed) keep(s->check.release);
+        if (s->alone && s->check.seen == Found::Newer) keep(s->check.release);
     }).detach();
 }
 
@@ -331,10 +328,7 @@ Next at_start(Stage& stage) {
     if (answered && found.seen == Found::Nothing) return later();
     if (answered ? found.seen != Found::Newer || skipped(found.release) : !usable) return Next::Play;
     const update::Release& r = found.release;
-    if (!can_install()) {
-        if (!places::from_hidden_copy()) options::set(kFailed, r.version);  // on a Mac the player can move the app and update it then
-        return after(ask(stage, title(r) + "\n\n" + about(r), "opt_later", nullptr, &r));
-    }
+    if (!can_install()) return after(ask(stage, title(r) + "\n\n" + about(r), "opt_later", nullptr, &r));
     const Answer answer = ask(stage, title(r) + "\n\n" + about(r), "opt_later", "update_go", &r);
     if (answer != Answer::Right) return after(answer);
     return install(stage, r);
