@@ -50,6 +50,49 @@ namespace {
 
 int32_t sext(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
 
+// whether the instruction can change that general register
+bool may_write(uint32_t w, uint32_t reg) {
+    if (decode(w).kind == Kind::Unhandled) return true;
+    const uint32_t op = w >> 26, rd = (w >> 21) & 31, ra = (w >> 16) & 31;
+    switch (op) {
+    case 4: {
+        const uint32_t xo6 = (w >> 1) & 63;
+        return (xo6 == 38 || xo6 == 39) && ra == reg;
+    }
+    case 7: case 8: case 12: case 13: case 14: case 15:
+    case 32: case 34: case 40: case 42:
+        return rd == reg;
+    case 33: case 35: case 41: case 43:
+        return rd == reg || ra == reg;
+    case 46:
+        return reg >= rd;
+    case 20: case 21: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+    case 37: case 39: case 45: case 49: case 51: case 53: case 55: case 57: case 61:
+        return ra == reg;
+    case 31: {
+        const uint32_t xo = (w >> 1) & 1023;
+        if (xo == 533 || xo == 597) return true;
+        switch (xo) {
+        case 0: case 4: case 32: case 54: case 86: case 144: case 150: case 151: case 215: case 246:
+        case 278: case 407: case 467: case 470: case 512: case 535:
+        case 598: case 599: case 662: case 663: case 725: case 727:
+        case 854: case 918: case 982: case 983: case 1014:
+            return false;
+        case 24: case 26: case 28: case 60: case 124: case 183: case 247: case 284:
+        case 316: case 412: case 439: case 444: case 476: case 536: case 567:
+        case 631: case 695: case 759: case 792: case 824: case 922: case 954:
+            return ra == reg;
+        case 55: case 119: case 311: case 375:
+            return rd == reg || ra == reg;
+        default:
+            return rd == reg;
+        }
+    }
+    default:
+        return false;
+    }
+}
+
 // the name of guest code at `a`
 std::string sym(uint32_t a) {
     char b[9];
@@ -125,12 +168,20 @@ private:
         }
         return true;
     }
+    // the start-up code sets r2 and r13; thread switches, longjmp and the debugger's code load them
+    bool writes(uint32_t reg) const {
+        for (uint32_t a = cur; a < end; a += 4)
+            if (!P.dataWords.count(a) && may_write(P.word(a), reg)) return true;
+        return false;
+    }
     // the function's code into F; fastTo: F only checks the entry flag and goes to that copy when it is
     // set (which has the slow path), instead of the slow path itself
     void emit_function(llvm::Function* fn, llvm::Function* fastTo) {
         F = fn;
         const uint32_t start = cur;
         if (start >= P.caveLo && start < P.caveHi) F->addFnAttr("superpaperflip-noeabi");
+        for (auto [r, value] : {std::pair{2u, P.sda2}, std::pair{13u, P.sda}})
+            if (value && !writes(r)) F->addFnAttr("superpaperflip-r" + std::to_string(r), std::to_string(value));
         c = F->getArg(0);
         auto* entry = llvm::BasicBlock::Create(C, "entry", F);  // first: the function's entry block
         collect_labels();

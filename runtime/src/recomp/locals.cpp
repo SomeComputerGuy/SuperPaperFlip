@@ -143,6 +143,9 @@ public:
         for (size_t i = 0; i < slots.size(); i++)
             for (uint32_t b = slots[i].off; b < slots[i].off + slots[i].size; b++) byteSlot[b] = (int)i;
         noEabi = f.hasFnAttribute("superpaperflip-noeabi") || opt.preserve;
+        for (uint32_t r : {2u, 13u})
+            if (const llvm::Attribute a = f.getFnAttribute("superpaperflip-r" + std::to_string(r)); a.isStringAttribute())
+                known[(uint32_t)(offsetof(Cpu, r) + 4 * r)] = (uint32_t)strtoul(a.getValueAsString().str().c_str(), nullptr, 10);
         for (size_t i = 0; i < slots.size(); i++) (slots[i].keepAtReturn || noEabi ? keepAtReturn : scratch).set(i);
         // the CR bits (but bit 6, the vararg float flag) and XER: not read by an EABI callee (writeback)
         auto mark = [&](uint32_t off) {
@@ -197,6 +200,7 @@ private:
     const llvm::DataLayout& DL;
     std::vector<int> byteSlot;
     Slots keepAtReturn, scratch, pairs;
+    std::map<uint32_t, uint32_t> known;            // offsets of registers that always hold the same value there
     std::map<llvm::Instruction*, Effect> effects;  // accesses to the copy
     std::set<llvm::CallBase*> calls;               // sync points: calls that get the Cpu
     std::map<llvm::CallBase*, Slots> dirtyAt, liveAfter;
@@ -426,6 +430,10 @@ private:
         for (size_t i = 0; i < slots.size(); i++) {
             if (!which.test(i)) continue;
             const Slot& s = slots[i];
+            if (const auto k = known.find(s.off); toCopy && k != known.end()) {
+                B.CreateStore(B.getInt32(k->second), at(B, A, s.off));
+                continue;
+            }
             llvm::Value* from = at(B, toCopy ? c : (llvm::Value*)A, s.off);
             llvm::Value* to = at(B, toCopy ? (llvm::Value*)A : c, s.off);
             if (pairs.test(i) && (s.off - offsetof(Cpu, f)) % 16 == 0 && which.test(i + 1)) {
