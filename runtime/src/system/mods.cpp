@@ -496,6 +496,11 @@ std::vector<Item> items() {
     }
     return all;
 }
+std::string where() {
+    if (!(scenes::state() & scenes::kInRoom)) return "";
+    const char* const room = (const char*)ppc_ptr(g_room);
+    return std::string(room, strnlen(room, 16)) + ", story " + std::to_string((int32_t)ld32(g_story));
+}
 bool give_item(uint32_t number) {
     const std::lock_guard<std::mutex> lock(g_waiting_mutex);
     size_t room = 0;

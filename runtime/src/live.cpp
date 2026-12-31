@@ -11,6 +11,7 @@
 #include <string>
 #include <thread>
 
+#include "crash_info.h"
 #include "guest_map.h"
 #include "gx/pipe.h"
 #include "gx/regs.h"
@@ -187,6 +188,15 @@ void tell() {
     if (g_news.exchange(now) != now) g_news.notify_all();
 }
 
+// a crash log says where the player was
+void note_room() {
+    static std::string last;
+    std::string now = mods::where();
+    if (now.empty() || now == last) return;
+    LOG("[live] room %s", now.c_str());
+    crash_info::set("room", last = std::move(now));
+}
+
 void retrace(uint32_t fields) {
     static Clock::time_point went_on = Clock::now();
     const auto came = Clock::now();
@@ -205,6 +215,7 @@ void retrace(uint32_t fields) {
     }
     rest();
     scenes::after_field();
+    note_room();
     tell();
     pace();
     went_on = Clock::now();
