@@ -304,7 +304,11 @@
     <string name="menu_button_settings">Settings</string>
     <string name="opt_group_sound">Sound</string>
     <string name="opt_volume">Volume</string>
-    <string name="opt_volume_hint">Music, effects and everything else.</string>
+    <string name="opt_volume_hint">Everything the game plays.</string>
+    <string name="opt_music_volume">Music</string>
+    <string name="opt_music_volume_hint">The game\'s music, also in these pages.</string>
+    <string name="opt_effects_volume">Effects</string>
+    <string name="opt_effects_volume_hint">Steps, hits and everything else.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Volume boost</string>
     <string name="opt_audio_boost_hint">Makes the game louder. Loud moments are held back so they don\'t crackle.</string>

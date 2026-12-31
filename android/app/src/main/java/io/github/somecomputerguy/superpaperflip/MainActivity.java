@@ -175,7 +175,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         int volume = MenuRules.volume(prefs.getInt("volume", 100)), db = MenuRules.boost(prefs.getInt("audio_boost_db", 0));
         Native.setOption("volume", volume);
         Native.setOption("audio_boost_db", db);
-        MenuMusic.volume = MenuRules.volumeGain(volume);
+        int music = MenuRules.volume(prefs.getInt("music_volume", 100));
+        Native.setOption("music_volume", music);
+        Native.setOption("effects_volume", MenuRules.volume(prefs.getInt("effects_volume", 100)));
+        MenuMusic.volume = MenuRules.volumeGain(volume) * MenuRules.volumeGain(music);
         MenuMusic.gain = MenuRules.boostGain(db);
     }
 

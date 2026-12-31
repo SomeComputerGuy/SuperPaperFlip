@@ -1308,7 +1308,9 @@ final class OptionsMenu extends Dialog {
 
     private void game() {
         group(R.string.opt_group_sound);
-        volume();
+        volume(R.string.opt_volume, R.string.opt_volume_hint, "volume");
+        volume(R.string.opt_music_volume, R.string.opt_music_volume_hint, "music_volume");
+        volume(R.string.opt_effects_volume, R.string.opt_effects_volume_hint, "effects_volume");
         String[] boosts = new String[MenuRules.BOOST_MAX + 1];
         for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.opt_audio_boost_db, i);
         choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), 0, false, i -> {
@@ -1628,20 +1630,19 @@ final class OptionsMenu extends Dialog {
 
     private static final int USUAL_VOLUME = 100;
 
-    private void setVolume(int to) {
-        a.prefs.edit().putInt("volume", to).apply();
-        a.applySound();
-    }
-
-    private void volume() {
-        OptionRow r = row(R.string.opt_volume, R.string.opt_volume_hint);
+    private void volume(int label, int hint, String name) {
+        IntConsumer set = to -> {
+            a.prefs.edit().putInt(name, to).apply();
+            a.applySound();
+        };
+        OptionRow r = row(label, hint);
         TextView value = valueButton(a.getString(R.string.opt_volume_percent, 100), false, false);
         GameUi.SliderPill pill = new GameUi.SliderPill(getContext());
         value.setBackground(pill);
         value.setShadowLayer(px(3), 0, px(1), 0xFF0B1A0B);
         value.setTextColor(Color.WHITE);
         values.put(value, new String[] {value.getText().toString()});
-        int[] now = {MenuRules.volume(a.prefs.getInt("volume", USUAL_VOLUME))};
+        int[] now = {MenuRules.volume(a.prefs.getInt(name, USUAL_VOLUME))};
         Runnable show = () -> {
             value.setText(a.getString(R.string.opt_volume_percent, now[0]));
             pill.level(now[0]);
@@ -1650,15 +1651,15 @@ final class OptionsMenu extends Dialog {
         IntConsumer go = to -> {
             if (to == now[0]) return;
             now[0] = to;
-            setVolume(to);
+            set.accept(to);
             show.run();
             if ((to == USUAL_VOLUME) != (r.reset() == null)) {
-                usual(r, to, USUAL_VOLUME, this::setVolume);
+                usual(r, to, USUAL_VOLUME, set);
                 r.invalidate();
             }
             sound(MenuSounds.CURSOR);
         };
-        usual(r, now[0], USUAL_VOLUME, this::setVolume);
+        usual(r, now[0], USUAL_VOLUME, set);
         r.addView(value, new LinearLayout.LayoutParams(-2, valueH()));
         value.setOnTouchListener(new View.OnTouchListener() {
             private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();

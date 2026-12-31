@@ -127,5 +127,5 @@
 | The game's music and sound effects | Now |
 | A button that turns the settings' music off | Now |
 | Volume | Now, on computers not tried yet |
-| Separate volumes for music and effects | Planned |
-| Sounds of the Wii Remote's speaker | Planned |
+| Separate volumes for music and effects | Now, not tried on a device yet |
+| Sounds of the Wii Remote's speaker | Now, from the same speakers as everything else |

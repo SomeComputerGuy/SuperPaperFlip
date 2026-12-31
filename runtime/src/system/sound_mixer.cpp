@@ -8,6 +8,7 @@
 #include "sound_mixer.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -218,6 +219,13 @@ void add(int32_t* sum, const int16_t* samples, uint32_t count, Volume& volume, b
     volume.now = (uint16_t)(start + count * change);
 }
 
+std::atomic<int32_t> g_music{0x8000}, g_effects{0x8000};  // 0x8000: as in the game
+
+int32_t gain(int percent) {
+    const int32_t part = std::clamp(percent, 0, 100);
+    return part * part * 0x8000 / 10000;  // as audio::set_volume()
+}
+
 void mix_voice(Voice& v, Sums& sums) {
     if (v.runs != 1) return;
     const auto weights = kWeights[std::min<uint16_t>(v.weights, 2)];
@@ -230,6 +238,9 @@ void mix_voice(Voice& v, Sums& sums) {
         s = clamp16((int32_t)s * v.volume >> 15);
         v.volume += v.volume_change;
     }
+    // the game reads its music from the disc while it plays, and has all other sounds in its memory
+    if (const int32_t own = v.stream == 1 ? g_music : g_effects; own != 0x8000)
+        for (int16_t& s : samples) s = (int16_t)(s * own >> 15);
     if (v.low_pass.on) filter(samples, kFrames, v.low_pass);
     if (v.biquad.on) filter(samples, kFrames, v.biquad);
 
@@ -338,6 +349,9 @@ void output(const Sums& sums, uint32_t surround, uint32_t sides, const Ramp& vol
 }
 
 }  // namespace
+
+void set_music_volume(int percent) { g_music = gain(percent); }
+void set_effects_volume(int percent) { g_effects = gain(percent); }
 
 void mixer_start(MixerState& s) { s = {0x8000, {0x8000, 0x8000, 0x8000}, 0}; }
 

@@ -260,9 +260,9 @@ std::vector<Row> graphics() {
     return rows;
 }
 
-Row volume() {
-    const int at = std::clamp(options::number("volume", 100), 0, 100);
-    return {.kind = Row::Slider, .label = text("opt_volume"), .hint = text("opt_volume_hint"), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [](int to) { options::set("volume", to); }, .usual = 100};
+Row volume(const std::string& name) {
+    const int at = std::clamp(options::number(name, 100), 0, 100);
+    return {.kind = Row::Slider, .label = text("opt_" + name), .hint = text("opt_" + name + "_hint"), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [name](int to) { options::set(name, to); }, .usual = 100};
 }
 
 Row language() {
@@ -311,7 +311,7 @@ std::vector<Row> game() {
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
     for (const int s : kTextSizes) sizes.push_back(text("opt_volume_percent", {std::to_string(s)}));
     std::vector<Row> rows = {
-        heading("opt_group_sound"), volume(),
+        heading("opt_group_sound"), volume("volume"), volume("music_volume"), volume("effects_volume"),
         {.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts, .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts),
          .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false, .usual = 0},
         heading("opt_group_text"), language(),

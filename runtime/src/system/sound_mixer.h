@@ -15,6 +15,9 @@ struct MixerState {  // from one list to the next
 void mixer_start(MixerState& s);
 // Is it the program that mix() stands for? All discs of the game have it.
 bool is_known_mixer(uint32_t address, uint32_t size);
+// Of what the player hears, 0 to 100. Any thread.
+void set_music_volume(int percent);
+void set_effects_volume(int percent);
 // `list`: its address, and its size in bytes.
 void mix(MixerState& s, uint32_t list, uint32_t size);
 

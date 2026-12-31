@@ -301,7 +301,11 @@
     <string name="menu_button_settings">Impostazioni</string>
     <string name="opt_group_sound">Audio</string>
     <string name="opt_volume">Volume</string>
-    <string name="opt_volume_hint">Musica, effetti e tutto il resto.</string>
+    <string name="opt_volume_hint">Tutti i suoni del gioco.</string>
+    <string name="opt_music_volume">Musica</string>
+    <string name="opt_music_volume_hint">La musica del gioco, anche in queste pagine.</string>
+    <string name="opt_effects_volume">Effetti</string>
+    <string name="opt_effects_volume_hint">Passi, colpi e tutto il resto.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Amplificazione del volume</string>
     <string name="opt_audio_boost_hint">Alza il volume del gioco. I momenti più forti vengono limitati per evitare crepitii.</string>

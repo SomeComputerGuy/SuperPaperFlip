@@ -45,6 +45,17 @@ void voices() {
     same = (int16_t)ld16(kOut + 4 * 3 + 2) == 99 * 300 - 9000;
     for (int i = 4; i < 96; i++) same &= ld32(kOut + 4 * i) == 0;
     check(same && ld16(kVoice + 0x10) == 0 && ld32(kVoice + 0x7A) == first, "at its end it stops, and its place is that of the loop");
+    const auto left = [&](bool music) {  // of the first sample but one, -8700
+        put16(kVoice + 0x10, {1, music}), put16(kVoice + 0x7A, {first >> 16, first & 0xFFFF});
+        mix(s, kList, 26);
+        return (int16_t)ld16(kOut + 4 + 2);
+    };
+    set_effects_volume(50);
+    const bool effects = left(false) == -2175 && left(true) == -8700;
+    set_effects_volume(100), set_music_volume(0);
+    const bool music = left(false) == -8700 && left(true) == 0;
+    set_music_volume(100);
+    check(effects && music && left(true) == -8700, "the music and all other sounds have a volume of their own");
 }
 
 // The game brings a portion each 1/60 s; the device takes 480 at a time and is 0.1 % too fast.

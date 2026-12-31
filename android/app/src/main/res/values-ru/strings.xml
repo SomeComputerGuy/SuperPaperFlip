@@ -301,7 +301,11 @@
     <string name="menu_button_settings">Настройки</string>
     <string name="opt_group_sound">Звук</string>
     <string name="opt_volume">Громкость</string>
-    <string name="opt_volume_hint">Музыка, эффекты и всё остальное.</string>
+    <string name="opt_volume_hint">Все звуки игры.</string>
+    <string name="opt_music_volume">Музыка</string>
+    <string name="opt_music_volume_hint">Музыка игры, в том числе на этих страницах.</string>
+    <string name="opt_effects_volume">Эффекты</string>
+    <string name="opt_effects_volume_hint">Шаги, удары и всё остальное.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Усиление громкости</string>
     <string name="opt_audio_boost_hint">Делает игру громче. Громкие моменты сглаживаются, чтобы звук не трещал.</string>

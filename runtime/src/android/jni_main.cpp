@@ -36,6 +36,7 @@
 #include "../system/captions.h"
 #include "../system/mods.h"
 #include "../system/scenes.h"
+#include "../system/sound_mixer.h"
 #include "../vk/vk_window.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
@@ -430,6 +431,8 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);
+    else if (n == "music_volume") console::set_music_volume(value);
+    else if (n == "effects_volume") console::set_effects_volume(value);
     else if (n == "muted") audio::set_muted(value != 0);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);

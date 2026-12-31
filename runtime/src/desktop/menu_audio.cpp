@@ -26,7 +26,7 @@ constexpr int kFade = 400, kEnd = 3000, kFrames = 1024;
 constexpr size_t kStreams = 4, kWavHeader = 44, kWavRate = 24;
 constexpr float kCeiling = 31000, kRelease = 2.1e-4f;  // as in audio_queue.cpp
 
-std::atomic<float> g_boost{1}, g_volume{1};
+std::atomic<float> g_boost{1}, g_volume{1}, g_music_volume{1};
 std::atomic<bool> g_muted{false};
 
 float loudness() { return g_muted ? 0 : g_volume.load(); }
@@ -109,7 +109,7 @@ private:
                 m.waiting_.erase(m.waiting_.begin(), m.waiting_.begin() + n * 2);
             }
             if (n == 0) return;
-            const float boost = g_boost, volume = loudness();
+            const float boost = g_boost, volume = loudness() * g_music_volume;
             for (int i = 0; i < n; i++) {
                 if (m.leaves_) m.left_ = std::max(0.0f, m.left_ - 1000.0f / ((float)kFade * (float)m.rate_));
                 const float peak = std::max(std::abs((float)pairs[i * 2]), std::abs((float)pairs[i * 2 + 1])) * boost;
@@ -219,10 +219,12 @@ void toggle_menu_music() {
 
 void set_boost(int db) { g_boost = std::pow(10.0f, (float)std::clamp(db, 0, 15) / 20); }
 
-void set_volume(int percent) {
+float gain(int percent) {
     const float part = (float)std::clamp(percent, 0, 100) / 100;
-    g_volume = part * part;
+    return part * part;
 }
+void set_volume(int percent) { g_volume = gain(percent); }
+void set_music_volume(int percent) { g_music_volume = gain(percent); }
 
 void set_muted(bool on) { g_muted = on; }
 
