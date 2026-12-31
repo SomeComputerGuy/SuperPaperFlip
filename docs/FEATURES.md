@@ -84,6 +84,7 @@
 | Dead zones of the sticks | Now, not tried yet |
 | Shortcuts for save states, sound and more | Now, not tried yet |
 | Guide for a new controller, and a notice when it is gone | Now, not tried yet |
+| Wii Remotes and Wii U Pro Controllers by Bluetooth on Windows and Mac, as a setting; Linux knows them by itself | Now, not tried with a real one yet |
 | Set up a controller that the computer does not know, by pressing its buttons one after another | Now, not tried with a real one yet |
 | Layout editor and flexible style for the touch controls | Now, not tried yet |
 | Rumble | Now, not tried yet |
@@ -124,7 +125,7 @@
 | A damaged save file is shown as damaged, not as a game of level 0 | Now |
 | The picture goes on while a slow drive takes a save | Now, not tried on such a drive yet |
 | Backup and restore of saves, save states and settings in one file | Now, not tried on a device yet |
-| Earlier saves: the last ten of each file with level and play time, and the whole save from before a restore | Now, not tried on a device yet |
+| Earlier saves: the last ten of each file with level and play time, every one with over an hour more play than the one after it, and the whole save from before a restore | Now, not tried on a device yet |
 | Saves from Dolphin | Now, not tried on a device yet |
 | Saves from a Wii (`data.bin`) | Now, with the player's own key file; not tried with a real one yet |
 | Saves, save states and crash logs in Android's Files app | Now, not tried on a device yet |
