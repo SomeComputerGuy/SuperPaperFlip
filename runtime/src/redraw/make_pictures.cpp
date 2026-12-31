@@ -116,8 +116,8 @@ struct Job {
     uint64_t bytes;  // of memory, taken from Room
     std::vector<std::vector<uint32_t>> smaller;  // levels, from the disc
     const Way* way = nullptr;                    // it is made without the network (rebuilt.h)
-    std::optional<Drawing> next_to_it;           // what that needs besides
-    std::vector<uint32_t> icon;                  // made from a larger picture (heads.h)
+    std::optional<Drawing> next_to_it = {};      // what that needs besides
+    std::vector<uint32_t> icon = {};             // made from a larger picture (heads.h)
     bool ready() const { return way || !icon.empty(); }  // needs neither the chip nor the network
 };
 
@@ -465,7 +465,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     continue;
                 }
                 const int beside = p.repeat_s && !way ? kRepeated : 0, above = p.repeat_t && !way ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way, {}};
+                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way};
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
