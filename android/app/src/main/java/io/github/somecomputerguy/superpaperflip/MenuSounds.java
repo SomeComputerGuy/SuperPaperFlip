@@ -74,7 +74,7 @@ final class MenuSounds {
     }
 
     static void play(MainActivity a, int sound) {
-        float v = MenuRules.volumeGain(a.prefs.getInt("volume", 100));
+        float v = MainActivity.muted() ? 0 : MenuRules.volumeGain(a.prefs.getInt("volume", 100));
         PLAY.execute(() -> {
             synchronized (MenuSounds.class) {
                 if (pool != null && ids[sound] != 0) pool.play(ids[sound], v, v, 1, 0, 1);

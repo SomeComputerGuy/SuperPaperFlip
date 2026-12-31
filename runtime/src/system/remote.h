@@ -28,6 +28,9 @@ extern input::Remote (*g_player)(uint64_t time);
 // The Remote's motor goes on or off. nullptr: nobody feels it.
 extern void (*g_on_motor)(bool on);
 
+// How the left stick was held in the game's last step, for walking in every direction (mods.h).
+extern float g_stick[2];
+
 void remote_start();
 
 struct RemoteFunction { const char* name; PpcFunc run; };

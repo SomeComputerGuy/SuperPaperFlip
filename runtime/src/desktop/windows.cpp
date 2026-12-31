@@ -16,6 +16,7 @@
 
 #include "../runtime.h"
 #include "../vk/native_window.h"
+#include "../vk/vk.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
 #include "options.h"
@@ -251,6 +252,17 @@ void take_back() {
 float refresh_rate() {
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay());
     return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
+}
+
+SDL_Window* game() { return g_game.sdl; }
+
+SDL_Renderer* renderer(SDL_Window* window) {
+    const SDL_PropertiesID p = SDL_CreateProperties();
+    SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
+    if (gfx::native_window::mailbox_never_tears()) SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_VULKAN_INSTANCE_POINTER, gfx::R.instance);
+    SDL_Renderer* r = SDL_CreateRendererWithProperties(p);
+    SDL_DestroyProperties(p);
+    return r;
 }
 
 void look_for_cover() {

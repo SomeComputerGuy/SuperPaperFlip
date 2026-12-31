@@ -12,7 +12,7 @@ namespace {
 
 using Values = SettingsFile::Values;
 
-constexpr const char* kOwn[] = {"game", "profile", "start_crash_seen", "start_skip", "start_trying", "delete_save", "forget_shaders", "remove_game", "safe_start", "auto_update", "update_wait", "update_skip"};
+constexpr const char* kOwn[] = {"game", "profile", "start_crash_seen", "start_skip", "start_trying", "start_running", "start_failed", "delete_save", "forget_shaders", "remove_game", "safe_start", "auto_update", "update_wait", "update_skip"};
 constexpr const char* kOrders[] = {"delete_save", "forget_shaders", "remove_game", "safe_start"};
 
 template <size_t N>

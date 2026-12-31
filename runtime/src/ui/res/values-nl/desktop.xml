@@ -8,6 +8,11 @@
     <string name="pc_slow_graphics">SuperPaperFlip kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start SuperPaperFlip opnieuw.</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van SuperPaperFlip opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s</string>
+    <string name="crash_safe_mode">Veilige modus</string>
+    <string name="crash_safe_text">“Veilige modus” start deze ene keer het gewone spel: originele resolutie, geen opnieuw getekende beelden, geen spelwijzigingen en geen cheats. Je eigen instellingen komen bij de volgende start terug.</string>
+    <string name="crash_reset">Beeld herstellen</string>
+    <string name="crash_reset_text">“Beeld herstellen” zet de resolutie, de beeldverhouding en VSync blijvend terug op hun beginwaarden. Je opgeslagen spel en alle andere instellingen blijven.</string>
+    <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>
     <string name="portable_hidden">Wordt een map “portable” naast SuperPaperFlip niet gebruikt? Stop, verplaats alleen SuperPaperFlip in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>
     <string name="pc_update_folder">Deze kopie van SuperPaperFlip kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
     <string name="pc_update_move">macOS start de app vanuit een verborgen kopie, dus kan hij zichzelf nog niet bijwerken.\n\nSluit de app, verplaats SuperPaperFlip.app in de Finder naar de map Programma\'s en open hem daar. Dan biedt hij de update opnieuw aan.</string>
@@ -17,6 +22,8 @@
     <string name="pc_update_ask_text">Wil je dat SuperPaperFlip bij elke start op GitHub naar een nieuwe versie zoekt? Er wordt pas iets geïnstalleerd nadat je toestemming geeft.\n\nEr wordt niets over jou of je spel verstuurd.</string>
     <string name="pc_fullscreen">Volledig scherm</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_keys_note">Kies een actie en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee; zou iets zonder toets blijven, dan wordt het je eerst gevraagd. Esc opent altijd de instellingen, %1$s het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
+    <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
     <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
     <string name="pc_update_curl">Om naar updates te zoeken heeft SuperPaperFlip de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher houdt SuperPaperFlip up-to-date.</string>
@@ -24,7 +31,6 @@
     <string name="pc_import_more">Losse bestanden kan ook: die van het spel zelf (wiimario00 tot wiimario03), data.bin van een Wii, of slot1–5.state en .png van save states. Kies ze samen.</string>
     <string name="folder_open">Map openen</string>
     <string name="folder_no_chooser">De mapkiezer van je systeem kon niet worden geopend.</string>
-    <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>
     <string name="portable_on">Draagbare modus: alles staat in de map “portable” naast het programma.\n%1$s</string>
     <string name="portable_read_only">SuperPaperFlip kan niet naar zijn draagbare map schrijven:\n%1$s\n\nMaak de map beschrijfbaar, of hernoem hem om de standaardmappen te gebruiken.</string>
     <string name="pc_backup_there">Er is al een bestand met deze naam:\n%1$s\n\nVervangen?</string>

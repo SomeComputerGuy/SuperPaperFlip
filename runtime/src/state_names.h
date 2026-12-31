@@ -1,4 +1,4 @@
-// The names of the files in the folder of the save states: slot1 to slot5, auto1 and auto2, last; each with a picture.
+// The names of the files in the folder of the save states: slot1 to slot5, auto1 and auto2, last, quick, before; each with a picture.
 #pragma once
 #include <initializer_list>
 #include <string>
@@ -8,7 +8,7 @@
 namespace states {
 
 inline std::string file_name(int slot, const char* kind) {
-    return (slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot)) + kind;
+    return (slot == kBeforeSlot ? "before" : slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot)) + kind;
 }
 
 // beside "slot1.state" and "slot1.png": one that is still written, and the one from before while a restore is not at its end

@@ -33,6 +33,7 @@ constexpr int kTries = 30;               // to save, one at each retrace: the ga
 constexpr double kAgain = 15;            // seconds of play after an automatic state that could not be taken
 constexpr int kMemoryLeft = 96;          // MB
 constexpr auto kLeave = std::chrono::seconds(1);
+constexpr auto kKeptLately = std::chrono::seconds(10);  // loading again at once does not replace the moment before
 
 std::string g_folder;
 std::atomic<uint64_t> g_game{0};
@@ -44,6 +45,7 @@ int g_save = 0;       // the slot that is wanted
 bool g_quiet = false;  // the player has not asked for it: only success counts
 int g_tries = 0;
 int g_loading = 0;                            // the slot that is read or waits to be loaded
+int g_keeping = 0;                            // the slot that is loaded when the moment before it is saved
 std::unique_ptr<console::StateFile> g_ready;  // read and checked
 bool g_hold = false, g_holds = false;
 uint64_t g_order = 0;
@@ -131,7 +133,7 @@ void take(Cpu* c, uint32_t function, int slot, bool quiet) {
         finish = console::write_state_file(path_of(slot, ".state"), g_game, {(uint64_t)time(nullptr), room_now(), console::nand::saves_key(), ++g_order}, state);
         LOG("[states] slot %d: taken, the game stood still for %.0f ms", slot, ms_since(began));
     } else LOG("[states] slot %d: not taken: %s", slot, why.c_str());
-    if (slot > kSlots && slot != kLastSlot) g_played = 0, g_due = finish ? 0 : kAgain;
+    if (slot > kSlots && slot < kLastSlot) g_played = 0, g_due = finish ? 0 : kAgain;
     {
         const std::lock_guard lock(g_mutex);
         if (g_save == slot) g_save = 0;
@@ -164,7 +166,7 @@ bool can_load() {
 
 bool busy() {
     const std::lock_guard lock(g_mutex);
-    return g_save || g_writing || g_loading;
+    return g_save || g_writing || g_loading || g_keeping;
 }
 
 void want(int slot, bool quiet) {
@@ -226,7 +228,7 @@ bool remove(int slot) {
     if (slot < 1 || slot > kAllSlots) return false;
     {
         const std::lock_guard lock(g_mutex);
-        if (g_folder.empty() || g_save || g_writing || g_loading) return false;
+        if (g_folder.empty() || g_save || g_writing || g_loading || g_keeping) return false;
         g_writing = true;  // nothing else touches the files meanwhile
     }
     std::error_code e, no_picture;
@@ -243,17 +245,44 @@ bool remove(int slot) {
 }
 
 void save(int slot) {
-    if (slot >= 1 && slot <= kSlots) want(slot, false);
+    if ((slot >= 1 && slot <= kSlots) || slot == kQuickSlot) want(slot, false);
+}
+
+// The moment that load() leaves behind. False: it could not be saved.
+static bool keep_moment() {
+    static Clock::time_point last{};  // the player's shortcut: never two at a time (g_keeping)
+    const Slot before = slot(kBeforeSlot);
+    if (before.compatible && last != Clock::time_point{} && Clock::now() - last < kKeptLately) return true;
+    const auto wait = [] {
+        std::unique_lock lock(g_mutex);
+        g_changed.wait(lock, [] { return !g_save && !g_writing; });
+    };
+    wait();
+    want(kBeforeSlot, true);
+    wait();
+    if (slot(kBeforeSlot).order == before.order) return false;
+    last = Clock::now();
+    return true;
 }
 
 void load(int slot) {
     if (slot < 1 || slot > kAllSlots) return;
+    bool keep = slot == kQuickSlot;
     {
         const std::lock_guard lock(g_mutex);
-        if (g_loading) return;
-        g_loading = slot;
+        if (g_loading || g_keeping) return;
+        keep &= !g_hold;  // at the start nothing has been played yet, and the moment kept last time stays
+        (keep ? g_keeping : g_loading) = slot;
     }
-    std::thread([slot] {
+    std::thread([slot, keep] {
+        if (keep) {
+            const bool kept = keep_moment();
+            const std::lock_guard lock(g_mutex);
+            g_keeping = 0;
+            if (!kept) return tell(Result::NotLoaded, slot);
+            if (g_loading) return;
+            g_loading = slot;
+        }
         {
             std::unique_lock lock(g_mutex);  // it may be the slot that is saved
             g_changed.wait(lock, [] { return !g_save && !g_writing; });
@@ -301,7 +330,7 @@ int newest() {
     const uint64_t saves = console::nand::saves_key();
     int best = 0;
     uint64_t order = 0;
-    for (int n = 1; n <= kAllSlots; n++)
+    for (int n = 1; n < kBeforeSlot; n++)
         if (const Slot s = slot(n); s.compatible && s.saves == saves && (!best || s.order > order)) best = n, order = s.order;
     return best;
 }

@@ -40,6 +40,7 @@
 #include "menu.h"
 #include "menu_audio.h"
 #include "options.h"
+#include "overlay.h"
 #include "places.h"
 #include "profiles.h"
 #include "stage.h"
@@ -264,7 +265,11 @@ int run(int argc, char** argv) {
     install_crash_handler();
     crash_info::set("app", "SuperPaperFlip " + std::string(build::version()) + " (" + build::commit() + ")");
     if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
-    if (!a.prepare && !tell_of_crash(stage, a.windows, (state / "captures").string(), path.empty() ? options::word("game") : path)) leave();
+    if (!a.prepare) {
+        const AfterCrash next = ask_after_crash(stage, a.windows, (state / "captures").string(), path.empty() ? options::word("game") : path);
+        if (next == AfterCrash::Leave) leave();
+        if (next == AfterCrash::Safe) options::be_plain();
+    }
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
     backup::play(game->version().substr(0, 4));
@@ -281,6 +286,7 @@ int run(int argc, char** argv) {
     if (const auto found = windows::graphics(software); found == windows::Graphics::None || (found == windows::Graphics::Software && !any))
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
     const auto updated = [&] {
+        if (options::is_plain()) return false;  // it would start again, and as usual
         const updater::Next next = updater::at_start(stage);
         if (next == updater::Next::Quit) leave();
         return next == updater::Next::Restart;
@@ -315,6 +321,7 @@ int run(int argc, char** argv) {
     if (!tidied) menu::tell(ui::text("pc_not_deleted"));
     if (!not_restored.empty()) menu::tell(ui::text(not_restored));
     last_session::prepare();
+    start_begins();
     pthread_detach(platform::deep_thread([&] {
         platform::set_thread_name("boot");
         game::boot(*game);
@@ -333,7 +340,9 @@ int run(int argc, char** argv) {
             while (SDL_PollEvent(&event));
         }
         windows::tick();
+        controls::tick();
         last_session::tick();
+        start_goes_on(windows::shown());
         const bool wanted = controls::options_wanted();
         if (!windows::shown()) {
             if (gfx::game_shown()) {
@@ -343,8 +352,12 @@ int run(int argc, char** argv) {
         } else if (stage.is_open()) {
             if (gfx::frames_finished() >= covered) stage.close();
         } else {
-            if (wanted) menu::open();
+            if (wanted) {
+                overlay::settings_opened();
+                menu::open();
+            }
             wish = menu::tick();
+            overlay::tick();
             windows::look_for_cover();
             updater::clean_up();
         }
@@ -352,10 +365,14 @@ int run(int argc, char** argv) {
     if (!windows::shown()) {
         // The game is starting and cannot be stopped yet, but it may be drawing: its window and Vulkan have to last as long as the process.
         LOG("[exit] closed while the game was starting");
+        start_over();
         last_session::closed_at_start();
         end_process(0);
     }
     menu::close(false);
+    overlay::hide();
+    controls::end();
+    start_over();
     last_session::leave();
     windows::keep_answering([&] { finish_writing(*game); });
     std::thread([] {

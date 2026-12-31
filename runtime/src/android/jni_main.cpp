@@ -36,7 +36,9 @@
 #include "../states.h"
 #include "../setup_songs.h"
 #include "../system/ios.h"
+#include "../system/captions.h"
 #include "../system/mods.h"
+#include "../system/scenes.h"
 #include "../vk/vk_window.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
@@ -498,8 +500,32 @@ JNI_FN(jint, newestState)(JNIEnv*, jclass) { return states::newest(); }
 JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leave(); }
 // the game writes a file now
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
+JNI_FN(jboolean, inRoom)(JNIEnv*, jclass) { return (scenes::state() & scenes::kInRoom) != 0; }
+JNI_FN(void, toTitle)(JNIEnv*, jclass) { scenes::to_title(); }
+// bits of live::news()
+JNI_FN(jint, waitForNews)(JNIEnv*, jclass, jint known) { return (jint)live::wait_for_news((uint32_t)known); }
 // ---- the player's settings; the running game takes them on at once
 
+JNI_FN(jobjectArray, items)(JNIEnv* env, jclass) {
+    const std::vector<mods::Item> all = mods::items();
+    jobjectArray out = env->NewObjectArray((jsize)all.size() * 3, env->FindClass("java/lang/String"), nullptr);
+    jsize at = 0;
+    for (const mods::Item& i : all)
+        for (const std::string& s : {std::to_string(i.number), i.name, std::to_string(i.held)}) {
+            jstring t = env->NewStringUTF(s.c_str());
+            env->SetObjectArrayElement(out, at++, t);
+            env->DeleteLocalRef(t);
+        }
+    return out;
+}
+// each: < or > or -, the side it comes from, and its name in the app's texts
+JNI_FN(jobjectArray, soundTexts)(JNIEnv* env, jclass) {
+    const std::vector<captions::Caption> all = captions::now();
+    jobjectArray out = env->NewObjectArray((jsize)all.size(), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; i < all.size(); i++) env->SetObjectArrayElement(out, (jsize)i, env->NewStringUTF((std::string(1, "<->"[all[i].side + 1]) + all[i].text).c_str()));
+    return out;
+}
+JNI_FN(jboolean, giveItem)(JNIEnv*, jclass, jint number) { return mods::give_item((uint32_t)number); }
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     const std::string n = jstr(env, name);
     if (n == "lines") live::set_lines(value);
@@ -509,6 +535,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);
+    else if (n == "muted") audio::set_muted(value != 0);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);
     else if (!mods::set_option(n, value)) LOG("[settings] there is no %s", n.c_str());
@@ -535,7 +562,9 @@ JNI_FN(jboolean, gpuDriverFailed)(JNIEnv*, jclass) { return gfx::driver_fallback
 
 // ---- what the player does; the tables of input/layout.h say what it means
 
-JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jboolean oneStick) { live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry, oneStick != 0}); }
+JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jboolean oneStick, jboolean keys) {
+    live::controls().pad({(uint32_t)buttons, lx, ly, rx, ry, oneStick != 0, keys != 0});
+}
 JNI_FN(void, setButtonMarks)(JNIEnv* env, jclass, jstring two, jstring one, jstring flip, jint brand) {
     redraw::buttons::use({jstr(env, two), jstr(env, one), jstr(env, flip), redraw::buttons::Brand(brand)});
 }

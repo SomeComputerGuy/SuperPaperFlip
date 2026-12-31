@@ -29,7 +29,7 @@ uint32_t be32(const uint8_t* p) { return be16(p) << 16 | be16(p + 2); }
 Parser::Size Parser::command_size(const uint8_t* p, size_t have) {
     const uint8_t op = p[0];
     switch (op) {
-    case kNop: case kMetrics: case kInvalidateVertices: return {1, true};
+    case kNop: case kMetrics: case kInvalidateVertices: case kKeepRegisters: case kRestoreRegisters: return {1, true};
     case kLoadBp: case kLoadXfIndexed: case kLoadXfIndexed + 8: case kLoadXfIndexed + 16: case kLoadXfIndexed + 24: return {5, true};
     case kLoadCp: return {6, true};
     case kCallList: return {9, true};
@@ -107,6 +107,11 @@ void Parser::carry_out(const uint8_t* p) {
     switch (op) {
     case kNop: case kMetrics: return;
     case kInvalidateVertices: output_.vertex_cache_invalidated(); return;
+    case kKeepRegisters: kept_ = registers_, added_ = true; return;
+    case kRestoreRegisters:
+        if (added_) registers_.load(kept_);
+        added_ = false;
+        return;
     case kLoadBp: {
         ++counts_.bp;
         const uint32_t value = registers_.write_bp(p[1], be32(p + 1) & 0xFFFFFF);
@@ -150,6 +155,7 @@ void Parser::carry_out(const uint8_t* p) {
     d.vertices = p + 3;
     d.list = list_;
     d.list_offset = list_ ? uint32_t(p - list_->data) : 0;
+    d.added = added_;
     ++counts_.draws;
     counts_.vertices += d.count;
     output_.draw(registers_, d);

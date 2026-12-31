@@ -129,7 +129,7 @@ You can also [build it yourself](docs/BUILD.md).
 <details>
 <summary><b>4. Pick your game and play</b></summary>
 
-- **Pick the file:** choose your disc image.
+- **Pick the file:** choose your disc image. On a computer you can also drop it on the window.
 - **First-time setup:** the app prepares the game for your device.
   - On the Shield TV Pro this took between 12 and 22 minutes in our tests.
   - You can stop it and go on later.
@@ -264,6 +264,23 @@ This is the current button layout. It may still change.
 | The options | Start | Options or Start |
 | Point | Right stick | Right stick |
 
+- **Scenes run faster** while you hold the button that flips. Nothing is left out, and a question waits for your answer.
+- **Text runs on** while you hold 1 and 2 together.
+- A new controller is greeted with a guide: choose whether the letters or the places of its buttons count, and try every button.
+- **Controls** in the options also has the dead zones of the sticks, the strength of the rumble, holding a button instead of tapping it, and shortcuts for save states, sound, the next character or Pixl without the Quick Menu, and more.
+
+</details>
+
+<details>
+<summary><b>Touch</b></summary>
+
+- The buttons on the screen have the names of the Wii Remote's. A finger beside them points at the picture.
+- **Flexible style:** a stick appears where your thumb lands on the left half of the screen.
+- **Edit on-screen layout:** move each button, make it larger or smaller, hide it, or make it more see-through.
+- **Face down = pause**, in the **Game** options: lay the device on its face, and the game stands still.
+
+These are new and have not been tried on a device yet.
+
 </details>
 
 <details>
@@ -283,6 +300,7 @@ This is the current button layout. It may still change.
 | Esc | The options |
 | F11 or Alt+Enter | Full screen |
 
+- Every key can be changed, also to a mouse button or the wheel: **Controls** in the options.
 - Hold the left mouse button to point.
 - Letters are for a US keyboard. On other keyboards, the keys in the same places work.
 
@@ -297,7 +315,17 @@ This is the current button layout. It may still change.
 - **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **“Cancel” answers No** (off from the start): in questions with Yes and No, the button for “Cancel” chooses No; on the Wii it does nothing there
+- **Walk freely in 3D:** the left stick moves you in every direction, not only in eight
+- **No low HP warning:** the warning sound stays off
+- **HUD slides away:** the bar with HP, points and coins leaves the screen while nothing in it changes
+- **Enemy HP bars:** a bar under each enemy shows how much HP it has left
+- **Sounds as text:** doors, enemies, explosions and warnings appear as text, with the side they come from
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
+
+**Challenges** (**Mods**)
+
+- **Harder game:** you lose twice the HP, and defeated enemies give half the points
+- **Other enemies:** in the levels, every room has other enemies than usual, different at each visit; bosses stay
 
 **Cheats** (**Mods > Enable cheats**, off from the start)
 
@@ -317,6 +345,13 @@ Switch them on and off while you play. Back up your save first.
 - **No bad effects:** poison, slowness, reversed controls and the like
 - **No countdown** in the Pit of 100 Trials
 - **9999 arcade tokens**
+- **Full healing:** everything that heals fills all your HP
+- **No darkness in 7-2**
+- **Always stylish:** every jump on an enemy ends in a stylish move, without shaking
+- **Missed items come back:** an attack item that finds no enemy goes back into the bag
+- **Pit key from the last enemy:** in the Pit of 100 Trials, the last enemy of each floor has the key
+- **Once, at the press of a button:** all cards, all treasure maps, highest attack and HP, all characters, all Pixls
+- **Give me an item:** a list of all items, by their names in the game; choose one and it is in your bag
 
 </details>
 
@@ -379,6 +414,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - Projects that bring it to more systems: [New-Super-Paper-Bros-Android-Port](https://github.com/kasugaAyumu67/New-Super-Paper-Bros-Android-Port) by kasugaAyumu67 for Android and [spm-nx](https://github.com/Eladerino/spm-nx) (GPL-3.0) by Eladerino for the Switch.
 - [OpenSPM](https://github.com/Mooshi3/openspm) (MIT) by Mooshi3: another recompilation, with very good notes on the game's files.
 - [spm-decomp](https://github.com/SeekyCt/spm-decomp) (CC0), [spm-headers](https://github.com/SeekyCt/spm-headers) and [spm-docs](https://github.com/SeekyCt/spm-docs) by SeekyCt, and [spm-us0](https://github.com/floow5060/spm-us0) (CC0) by floow5060: the names and the meaning of the game's functions.
+- [Super Paper Mario Level Editor/Randomizer](https://github.com/skawo/Super-Paper-Mario-Level-Editor-Randomizer) (MIT) by skawo: which enemies and rooms can be changed without harm, for "Other enemies".
 - [Super-Paper-Mario-Patch](https://github.com/Wii-Patches/Super-Paper-Mario-Patch) (MIT) by Wii-Patches: Classic and GameCube controllers in the original game, a model for our buttons.
 
 **Libraries:**

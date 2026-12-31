@@ -104,5 +104,17 @@ final class MenuRules {
         return around(w / 2, h - gap - size / 2, size * wide, size);
     }
 
+    /** The same at one of six places: the top's left, middle and right, then the bottom's. It moves on from a corner while it covers a button. */
+    static float[] place(int place, float w, float h, float wide, float high, java.util.function.Predicate<float[]> covers) {
+        final float gap = high * 0.15f, y = place < 3 ? gap + high / 2 : h - gap - high / 2;
+        final float from = place % 3 == 0 ? gap + wide / 2 : place % 3 == 2 ? w - gap - wide / 2 : w / 2;
+        for (float x = from; Math.abs(x - from) <= Math.abs(w / 2 - from); x += Math.signum(w / 2 - from) * high / 4) {
+            final float[] box = around(x, y, wide, high);
+            if (!covers.test(box)) return box;
+            if (from == w / 2) break;
+        }
+        return around(from, y, wide, high);
+    }
+
     private static float[] around(float x, float y, float w, float h) { return new float[] {x - w / 2, y - h / 2, x + w / 2, y + h / 2}; }
 }

@@ -12,8 +12,9 @@ final class SafeStart {
     static boolean on;
 
     private static final Map<String, Integer> PLAIN = Map.of("lines", 480, "tv_aspect", 0, "vsync", 0, "redrawn", 0, "auto_state", 0, "leave_state", 0);
-    static final String[] SWITCHES = {"skip_fade", "intro_skip", "instant_text", "one_is_no", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep",
-            "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens"};
+    static final String[] SWITCHES = {"skip_fade", "intro_skip", "instant_text", "one_is_no", "hold_again", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike",
+            "cheat_keep", "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens", "cheat_heal", "cheat_light", "cheat_stylish", "cheat_pit_key",
+            "cheat_missed", "hard", "no_warning", "hud_away", "free_walk", "other_enemies", "health_bars", "sound_texts"};
     static final String[] NUMBERS = {"cheat_pickup", "cheat_xp", "cheat_speed"};
 
     /** The entry is not in the list of apps; from the recent apps the game starts as usual. */

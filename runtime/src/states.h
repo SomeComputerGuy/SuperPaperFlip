@@ -10,7 +10,9 @@
 namespace states {
 
 constexpr int kSlots = 5, kAutoSlots = 2;     // 1 to 5, the player's; 6 and 7, saved from time to time
-constexpr int kLastSlot = 8, kAllSlots = 8;   // where the last session ended
+constexpr int kLastSlot = 8;                  // where the last session ended
+constexpr int kQuickSlot = 9, kBeforeSlot = 10;  // written by the player's shortcut; the moment before the shortcut loaded
+constexpr int kAllSlots = 10;
 
 // Before the game runs. `room`: the address of its name for the room, 0: not known.
 void open(const std::string& folder, uint64_t game, uint32_t room);
@@ -29,7 +31,7 @@ bool remove(int slot);  // false: it is in use, or its file stays
 
 // ---- any thread; what came of it is the next last_result()
 void save(int slot);
-void load(int slot);
+void load(int slot);  // kQuickSlot: first saves the moment before into kBeforeSlot, and does not load if that fails
 enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded };
 struct Last {
     Result result = Result::None;

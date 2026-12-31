@@ -44,7 +44,7 @@ bool GraphicsThread::run() {
 
 void GraphicsThread::draw(const Registers& r, const Draw& d) {
     take_written();
-    box_.draw(r, d);
+    if (!d.added) box_.draw(r, d);
     builder_.draw(r, d);
 }
 

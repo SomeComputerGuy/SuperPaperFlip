@@ -30,7 +30,8 @@ std::optional<int> whole(const std::string& s) {
 
 // Safe mode: the player's settings stay as they are, but these are not used.
 const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"tv_aspect", 0}, {"vsync", 0}, {"redrawn", 0}, {"auto_state", 0}, {"leave_state", 0},
-                                           {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"cheats", 0}};
+                                           {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"hold_again", 0},
+                                           {"cheats", 0}, {"hard", 0}, {"no_warning", 0}, {"hud_away", 0}, {"free_walk", 0}, {"other_enemies", 0}, {"health_bars", 0}, {"sound_texts", 0}};
 bool g_plain = false;
 
 void apply(const std::string& name) {

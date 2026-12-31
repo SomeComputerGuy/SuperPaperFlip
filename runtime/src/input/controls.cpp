@@ -11,15 +11,12 @@ namespace input {
 namespace {
 
 constexpr float kTicksPerSecond = 60'750'000;
-constexpr float kStickIsPressed = 0.5f;    // each direction alone, so that a stick pushed up a little askew is only "up"
-constexpr float kStickMoves = 0.15f;
+constexpr float kStickIsPressed = 0.41f;   // half way with the usual dead zone; each direction alone, so that a stick pushed up a little askew is only "up"
 constexpr float kPointerSpeed = 2.0f;      // of the right stick: once across the picture in a second
 constexpr float kPointerTurn = 1 / 20.0f;  // turning by 20 degrees: half the picture
 constexpr uint64_t kPointerStays = uint64_t(2 * kTicksPerSecond);  // after the right stick is let go, so that its thumb can press a button
 constexpr float kMostTilt = 0.8f;          // of the left stick, about 45 degrees
 constexpr float kShakeStarts = 1.2f, kShakeEnds = 0.5f;  // g, beside gravity
-
-float stick(float v) { return std::fabs(v) < kStickMoves ? 0 : (v - std::copysign(kStickMoves, v)) / (1 - kStickMoves); }
 
 }  // namespace
 
@@ -51,7 +48,7 @@ void Controls::pad(const Pad& state) {
     const std::lock_guard<std::mutex> lock(mutex_);
     const uint32_t fresh = state.buttons & ~pad_.buttons;
     pressed_ |= fresh;
-    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) turn_pointer(state.one_stick && !motion_->turns);
+    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) turn_pointer(state.keys || (state.one_stick && !motion_->turns));
     pad_ = state;
 }
 
@@ -97,15 +94,16 @@ Remote Controls::read(uint64_t time) {
     Remote r;
     r.buttons = keys_ | keys_pressed_, r.shake = key_shake_ || key_shaken_;
     for (uint32_t i = 0, held = pad_.buttons | pressed_; i < kPadButtons; i++)
-        if (held >> i & 1) r.buttons |= mapping_.of[i].buttons, r.shake |= mapping_.of[i].shake;
+        if (held >> i & 1) r.buttons |= mapping_.of[i].buttons, r.shake |= mapping_.of[i].shake, r.fast |= mapping_.of[i].fast;
     if (std::fabs(pad_.lx) >= kStickIsPressed) r.buttons |= pad_.lx < 0 ? kLeft : kRight;
     if (std::fabs(pad_.ly) >= kStickIsPressed) r.buttons |= pad_.ly < 0 ? kUp : kDown;
+    if (std::fabs(pad_.lx) >= kStickIsPressed || std::fabs(pad_.ly) >= kStickIsPressed) r.stick_x = pad_.lx, r.stick_y = pad_.ly;
     // a directional pad cannot be pressed on two opposite sides
     if ((r.buttons & (kLeft | kRight)) == (kLeft | kRight)) r.buttons &= ~(kLeft | kRight);
     if ((r.buttons & (kUp | kDown)) == (kUp | kDown)) r.buttons &= ~(kUp | kDown);
 
     // The game takes pointing for an action, so it is only told while the player does it.
-    float dx = stick(pad_.rx), dy = stick(pad_.ry);
+    float dx = pad_.rx, dy = pad_.ry;
     if (pointer_on_ && steered_) {
         if (dx == 0) dx = r.buttons & kLeft ? -1.0f : r.buttons & kRight ? 1.0f : 0.0f;
         if (dy == 0) dy = r.buttons & kUp ? -1.0f : r.buttons & kDown ? 1.0f : 0.0f;
@@ -127,7 +125,7 @@ Remote Controls::read(uint64_t time) {
         motion_->sensors.GetGravity(x, y, z);
         if (const float size = std::sqrt(x * x + y * y + z * z); size > 0) r.acceleration[0] = -z / size, r.acceleration[1] = y / size, r.acceleration[2] = x / size;
         r.shake |= motion_->shaking || motion_->shaken;
-    } else if (const float lean = stick(pad_.lx) * kMostTilt; lean != 0) {
+    } else if (const float lean = pad_.lx * kMostTilt; lean != 0) {
         r.acceleration[1] = -std::sqrt(1 - lean * lean), r.acceleration[2] = lean;
     }
     pressed_ = keys_pressed_ = 0, key_shaken_ = false, touch_seen_ = true;

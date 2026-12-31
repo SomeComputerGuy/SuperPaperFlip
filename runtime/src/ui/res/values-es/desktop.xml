@@ -8,6 +8,11 @@
     <string name="pc_slow_graphics">SuperPaperFlip no puede usar tu tarjeta gráfica. Solo se encontraron gráficos por software, que son lentos (%1$s).\n\nInstala o actualiza el controlador de tu tarjeta gráfica. Si está actualizado, comprueba que tu cuenta de usuario puede usar la tarjeta gráfica y vuelve a iniciar SuperPaperFlip.</string>
     <string name="compile_info">Estamos preparando el juego para tu ordenador. Puede tardar varios minutos y algunas versiones nuevas de SuperPaperFlip lo necesitan de nuevo.\n\nMientras tanto, puedes usar otros programas. Si se interrumpe, seguirá donde se quedó.</string>
     <string name="pc_crash_text">Se guardó un registro del fallo. Adjúntalo si informas del problema en GitHub:\n%1$s</string>
+    <string name="crash_safe_mode">Modo seguro</string>
+    <string name="crash_safe_text">«Modo seguro» inicia el juego tal cual solo esta vez: resolución original, sin imágenes redibujadas, sin cambios en el juego y sin trucos. Tus ajustes vuelven en el siguiente inicio.</string>
+    <string name="crash_reset">Restablecer imagen</string>
+    <string name="crash_reset_text">«Restablecer imagen» devuelve la resolución, el formato de imagen y VSync a sus valores iniciales de forma permanente. Tu partida y los demás ajustes se mantienen.</string>
+    <string name="folder_not_opened">No se pudo abrir la carpeta. Ábrela en tu gestor de archivos.</string>
     <string name="portable_hidden">¿No se usa una carpeta «portable» junto a SuperPaperFlip? Sal, mueve solo SuperPaperFlip a otra carpeta con el Finder, pon allí «portable» a su lado y vuelve a abrirlo.</string>
     <string name="pc_update_folder">Esta copia de SuperPaperFlip no puede sustituir sus propios archivos aquí:\n%1$s\n\nPuedes descargar la nueva versión desde GitHub:\n%2$s</string>
     <string name="pc_update_move">macOS ejecuta la app desde una copia oculta, así que todavía no puede actualizarse.\n\nCiérrala, mueve SuperPaperFlip.app a la carpeta Aplicaciones en el Finder y ábrela allí. Volverá a ofrecerte la actualización.</string>
@@ -17,6 +22,8 @@
     <string name="pc_update_ask_text">¿Quieres que SuperPaperFlip busque una nueva versión en GitHub en cada inicio? Te preguntará antes de instalarla.\n\nNo se envía nada sobre ti ni sobre tu juego.</string>
     <string name="pc_fullscreen">Pantalla completa</string>
     <string name="pc_fullscreen_mac">Opción+Retorno</string>
+    <string name="pc_keys_note">Elige una acción y pulsa la tecla que quieras para ella. Si esa tecla ya se usa, las dos se intercambian; si algo se quedara sin tecla, se te pregunta antes. Esc abre siempre los ajustes y %1$s la pantalla completa. En los ajustes funcionan siempre las flechas, Intro y Esc, y también las teclas elegidas aquí.</string>
+    <string name="pc_rumble_hint">En el último mando que has usado</string>
     <string name="pc_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>
     <string name="pc_update_curl">Para buscar actualizaciones, SuperPaperFlip necesita la biblioteca del sistema libcurl, y no se ha encontrado. Instálala o descarga las nuevas versiones desde GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher mantiene SuperPaperFlip al día.</string>
@@ -24,7 +31,6 @@
     <string name="pc_import_more">También valen archivos sueltos: los del propio juego (wiimario00 a wiimario03), data.bin de una Wii, o slot1–5.state y .png de los estados. Elígelos juntos.</string>
     <string name="folder_open">Abrir carpeta</string>
     <string name="folder_no_chooser">No se pudo abrir el selector de carpetas del sistema.</string>
-    <string name="folder_not_opened">No se pudo abrir la carpeta. Ábrela en tu gestor de archivos.</string>
     <string name="portable_on">Modo portátil: todo se guarda en la carpeta «portable» junto al programa.\n%1$s</string>
     <string name="portable_read_only">SuperPaperFlip no puede escribir en su carpeta portátil:\n%1$s\n\nPermite la escritura en la carpeta o cámbiale el nombre para usar las carpetas estándar.</string>
     <string name="pc_backup_there">Ya hay un archivo con este nombre:\n%1$s\n\n¿Reemplazarlo?</string>

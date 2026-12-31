@@ -153,6 +153,12 @@ void SettingsView::ask(Dialog question, std::function<void(int)> answer) {
     dialog_.open(question_);
 }
 
+void SettingsView::say(Dialog message) {
+    if (!asking_) return;
+    if (message.buttons.size() != question_.buttons.size()) dialog_.open(message);
+    question_ = std::move(message);
+}
+
 void SettingsView::press(const Row& pressed, int sub, int way) {
     const Row r = pressed;
     if (!r.enabled) return;
@@ -382,7 +388,7 @@ float SettingsView::row_height(const Row& r, float width) const {
         return (float)wrap(font(kGame, t), t, sp(size), room).size() * sp(size) * kLine;
     };
     if (r.kind == Row::Heading || r.kind == Row::Title) return sp(r.kind == Row::Title ? kHeadBig : kHeadSize) * kLine + px(12);
-    if (r.kind == Row::Note) return tall(r.label, kHintSize, width - px(24)) + px(18);
+    if (r.kind == Row::Note) return px(r.art_height) + tall(r.label, kHintSize, width - px(24)) + px(18);
     const float buttons = r.kind == Row::Slot ? 2 * value_width_ + px(10) + px(kPictureWide + 16) : r.kind == Row::Open && r.values.empty() ? px(kValue) * kOpen : value_width_;
     const float room = width - px(32) - px(12) - buttons;
     return std::max({px(kLeastRow), r.kind == Row::Slot ? px(kPictureTall + 16) : 0, tall(r.label, kTitleSize, room) + tall(r.hint, kHintSize, room) + px(16)});
@@ -456,7 +462,8 @@ void SettingsView::draw_row(Canvas& c, const Row& r, const Place& at, bool focus
     };
     if (r.changed()) c.round({b.x + px(5), b.cy() - px(kDot / 2), px(kDot), px(kDot)}, px(kDot / 2), kDotColour);
     if (r.kind == Row::Note) {
-        text(r.label, kHintSize, kInk, b.x + px(12), b.y + px(4), b.w - px(24));
+        if (r.art) r.art(c, {b.x, b.y, b.w, px(r.art_height)});
+        text(r.label, kHintSize, kInk, b.x + px(12), b.y + px(4 + r.art_height), b.w - px(24));
         return;
     }
     float x = b.x + px(16);

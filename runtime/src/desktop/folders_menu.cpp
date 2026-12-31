@@ -74,7 +74,7 @@ void open_folder(Kind kind) {
         snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
         address += out;
     }
-    if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened"));
+    if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened") + "\n\n" + path);
 }
 
 void show(Kind kind) {

@@ -15,6 +15,7 @@
 namespace console {
 
 input::Remote (*g_player)(uint64_t time) = nullptr;
+float g_stick[2];
 void (*g_on_motor)(bool on) = nullptr;
 
 namespace {
@@ -92,6 +93,7 @@ void read(Cpu* c) {
     const uint32_t samples = (uint32_t)std::clamp<uint64_t>(sample - s.sampled, 1, 16);
     s.sampled = sample;
     const input::Remote remote = g_player ? g_player(time) : input::Remote();
+    g_stick[0] = remote.stick_x, g_stick[1] = remote.stick_y;
     float push = 0;
     if (remote.shake && (!s.shake_held || !shaking(sample, push))) s.shaken = sample + 1;  // again and again while it is held
     s.shake_held = remote.shake;

@@ -16,12 +16,14 @@ enum Button : uint32_t {
 
 struct Remote {
     uint32_t buttons = 0;
+    bool fast = false;                // the button that makes a scene run faster: none of the Remote's (system/scenes.h)
     bool pointing = false;            // at the picture
     float x = 0, y = 0;               // where: -1 to 1 from its left to its right and from its top to its bottom
     bool shake = false;               // it is shaken, at least once and as long as this stays
     // What its sensor feels, in g: towards the player's right hand (z), away from the buttons (y), and the third
     // direction (x). Lying flat with the buttons up: 0, -1, 0. Turned like a steering wheel, z changes.
     float acceleration[3] = {0, -1, 0};
+    float stick_x = 0, stick_y = 0;   // the left stick, -1 to 1, to the right and down, where it presses the directional pad (mods.h)
     bool operator==(const Remote&) const = default;
 };
 

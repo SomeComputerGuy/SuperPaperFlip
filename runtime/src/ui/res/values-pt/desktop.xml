@@ -8,6 +8,11 @@
     <string name="pc_slow_graphics">O SuperPaperFlip não consegue usar a tua placa gráfica. Só foram encontrados gráficos por software, que são lentos (%1$s).\n\nInstala ou atualiza o driver da tua placa gráfica. Se estiver atualizado, verifica se a tua conta de utilizador pode usar a placa gráfica e inicia o SuperPaperFlip de novo.</string>
     <string name="compile_info">O jogo está a ser preparado para o teu computador. Pode demorar vários minutos, e algumas versões novas do SuperPaperFlip obrigam a repetir.\n\nEntretanto, podes usar outros programas. Se for interrompido, continua onde ficou.</string>
     <string name="pc_crash_text">Foi guardado um registo de falha. Se relatares o problema no GitHub, anexa-o:\n%1$s</string>
+    <string name="crash_safe_mode">Modo seguro</string>
+    <string name="crash_safe_text">“Modo seguro” inicia o jogo original só desta vez: resolução original, sem imagens redesenhadas, sem alterações ao jogo e sem batotas. As tuas definições voltam no próximo arranque.</string>
+    <string name="crash_reset">Repor imagem</string>
+    <string name="crash_reset_text">“Repor imagem” volta a pôr de vez a resolução, o formato da imagem e o VSync nos valores iniciais. O teu jogo guardado e todas as outras definições ficam.</string>
+    <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>
     <string name="portable_hidden">Uma pasta “portable” ao lado do SuperPaperFlip não é usada? Sai, move só o SuperPaperFlip para outra pasta no Finder, põe “portable” ao lado dele e volta a abri-lo.</string>
     <string name="pc_update_folder">Esta cópia do SuperPaperFlip não consegue substituir os seus próprios ficheiros aqui:\n%1$s\n\nPodes transferir a nova versão do GitHub:\n%2$s</string>
     <string name="pc_update_move">O macOS executa a aplicação a partir de uma cópia escondida, por isso ainda não se pode atualizar.\n\nFecha-a, move SuperPaperFlip.app para a pasta Aplicações no Finder e abre-a aí. Ela volta a oferecer a atualização.</string>
@@ -17,6 +22,8 @@
     <string name="pc_update_ask_text">Queres que o SuperPaperFlip procure uma nova versão no GitHub em cada arranque? Pergunta-te antes de a instalar.\n\nNada sobre ti ou o teu jogo é enviado.</string>
     <string name="pc_fullscreen">Ecrã inteiro</string>
     <string name="pc_fullscreen_mac">Opção+Return</string>
+    <string name="pc_keys_note">Escolhe uma ação e prime a tecla para ela. Se essa tecla já estiver em uso, as duas trocam; se algo ficasse sem tecla, és avisado antes. Esc abre sempre as definições, %1$s o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
+    <string name="pc_rumble_hint">No último comando que usaste</string>
     <string name="pc_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
     <string name="pc_update_curl">Para procurar atualizações, o SuperPaperFlip precisa da biblioteca de sistema libcurl, que não foi encontrada. Instala-a ou transfere as novas versões do GitHub:\n%1$s</string>
     <string name="update_launcher">O RecompLauncher mantém o SuperPaperFlip atualizado.</string>
@@ -24,7 +31,6 @@
     <string name="pc_import_more">Também servem ficheiros soltos: os do próprio jogo (wiimario00 a wiimario03), data.bin de uma Wii, ou slot1–5.state e .png de estados guardados. Escolhe-os juntos.</string>
     <string name="folder_open">Abrir pasta</string>
     <string name="folder_no_chooser">Não foi possível abrir o seletor de pastas do sistema.</string>
-    <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>
     <string name="portable_on">Modo portátil: tudo é guardado na pasta “portable” ao lado do programa.\n%1$s</string>
     <string name="portable_read_only">O SuperPaperFlip não consegue escrever na sua pasta portátil:\n%1$s\n\nPermite a escrita na pasta ou muda-lhe o nome para usar as pastas padrão.</string>
     <string name="pc_backup_there">Já existe um ficheiro com este nome:\n%1$s\n\nSubstituir?</string>

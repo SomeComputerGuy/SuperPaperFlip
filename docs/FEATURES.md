@@ -65,9 +65,15 @@
 | Motion sensors | Now, not tried yet |
 | Button pictures that match your controller | Now, in texts and on the title screen |
 | Change any button | Now |
-| Layout editor for the touch controls | Planned |
-| Rumble | Planned |
-| Fast-forward cutscenes | Planned |
+| Keys and mouse buttons to choose, also on Android | Now, not tried yet |
+| Dead zones of the sticks | Now, not tried yet |
+| Shortcuts for save states, sound and more | Now, not tried yet |
+| Guide for a new controller, and a notice when it is gone | Now, not tried yet |
+| Layout editor and flexible style for the touch controls | Now, not tried yet |
+| Rumble | Now, not tried yet |
+| Scenes and text run faster while a button is held | Now, tried in tests |
+| Holding a button instead of tapping it | Now, not tried yet |
+| Pause when the device lies face down | Now, not tried yet |
 
 ## Mods and cheats
 
@@ -78,6 +84,11 @@
 | “Cancel” answers No | Now, tried on Linux |
 | Intro Skip | Now, tried on Linux |
 | Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, tried on Linux |
+| Harder game, other enemies, HP bars under enemies | Now, tried on Linux |
+| Walking freely in 3D, a HUD that slides away, sounds as text, no warning sound at low HP | Now, tried on Linux |
+| Full healing, light in 7-2, always stylish moves, missed items come back, the Pit's key from the last enemy | Now, tried on Linux |
+| All cards, maps, characters and Pixls at once, and any item | Now, tried on Linux |
+| Next character or Pixl with a button | Now, not tried yet |
 
 ## Saves
 
@@ -89,6 +100,7 @@
 | Continue where I left off | Now |
 | Delete one save state | Now |
 | A button that restarts the game | Now |
+| Back to the title screen | Now, tried in tests |
 | A dot on every changed option, and a button that resets the page | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
 | A damaged save file is shown as damaged, not as a game of level 0 | Now |

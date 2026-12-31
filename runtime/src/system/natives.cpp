@@ -9,6 +9,7 @@
 #include "../hardware.h"
 #include "../runtime.h"
 #include "devices.h"
+#include "mods.h"
 #include "remote.h"
 #include "threads.h"
 #include "trace.h"
@@ -72,7 +73,7 @@ void cache_dropped(Cpu* c) {
 }
 
 // The game's own functions. A state may have been saved in one, before it was ours: the thread then goes on in it, as in any other (threads.h).
-PpcFunc g_own_copy = nullptr, g_own_compare = nullptr, g_own_find = nullptr;
+PpcFunc g_own_copy = nullptr, g_own_compare = nullptr, g_own_find = nullptr, g_own_quick_menu = nullptr;
 bool goes_on(Cpu* c, PpcFunc own) {
     if (!calls_again()) return false;
     if (!own) fatal("this state was saved inside a function that only the compiled game has");  // headless --interpret
@@ -125,10 +126,18 @@ void find_shape(Cpu* c) {
     }
 }
 
+// charPixlItemWinOpen: the quick menu, which stays closed when the player has chosen without it
+void quick_menu(Cpu* c) {
+    if (goes_on(c, g_own_quick_menu) || mods::switching()) return;
+    if (!g_own_quick_menu) fatal("the quick menu needs the compiled game");  // headless --interpret
+    g_own_quick_menu(c);
+}
+
 const struct { const char* name; PpcFunc run; PpcFunc* own = nullptr; } kNatives[] = {
     {"SelectThread", select_thread}, {"OSLoadContext", load_context}, {"OSLink", link_module},
     {"DCFlushRange", cache_written}, {"DCFlushRangeNoSync", cache_written}, {"DCInvalidateRange", cache_dropped}, {"memcpy", copy_memory, &g_own_copy},
     {"strcmp", compare_texts, &g_own_compare}, {"hitNameToPtr", find_shape, &g_own_find},
+    {"charPixlItemWinOpen", quick_menu, &g_own_quick_menu},
     {"RealMode", does_nothing},  // sets up the address translation
     {"OSPanic", panic}, {"__assert2", panic}, {"OSFatal", fatal_message}};
 
@@ -166,7 +175,7 @@ bool find_addresses(const Map& map, Addresses& a, std::string& err) {
         if (it == map.end()) return err = std::string("the program's map has no ") + w.name, false;
         *w.to = it->second;
     }
-    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode", "DCFlushRange", "DCInvalidateRange", "memcpy", "strcmp", "hitNameToPtr", "mapWork"})
+    for (const char* name : {"SelectThread", "OSLoadContext", "OSLink", "RealMode", "DCFlushRange", "DCInvalidateRange", "memcpy", "strcmp", "hitNameToPtr", "mapWork", "charPixlItemWinOpen"})
         if (!map.count(name)) return err = std::string("the program's map has no ") + name, false;
     return true;
 }
