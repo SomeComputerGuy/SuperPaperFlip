@@ -576,10 +576,10 @@ void GxRenderer::retire(Texture& t) {
     t = {};
 }
 
-// after the frame's draws: they may still use them
-void GxRenderer::drop_textures(const gx::Frame& f) {
-    for (uint32_t n : f.old_textures)
+void GxRenderer::drop_textures() {
+    for (uint32_t n : old_textures_)
         if (n < textures_.size()) retire(textures_[n]);
+    old_textures_.clear();
 }
 
 VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
@@ -904,19 +904,18 @@ void GxRenderer::show() {
     vkCmdCopyImage(command_buffer(), R.tv.img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, color_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(parts.size()), parts.data());
 }
 
+void GxRenderer::drop_other() {
+    if (!other_.image) return;
+    std::erase_if(framebuffers_, [&](Framebuffer& f) {
+        if (f.color != other_.image) return false;
+        retire_framebuffer(f.framebuffer);
+        return true;
+    });
+    retire_image(other_);
+    other_ = {};
+}
+
 void GxRenderer::change_scene(const gx::Frame& f, uint32_t draws) {
-    if (!looks::over_scene()) {
-        if (other_.image) {
-            std::erase_if(framebuffers_, [&](Framebuffer& f) {
-                if (f.color != other_.image) return false;
-                retire_framebuffer(f.framebuffer);
-                return true;
-            });
-            retire_image(other_);
-            other_ = {};
-        }
-        return;
-    }
     // the level is what most is drawn in
     std::vector<uint32_t> times(f.views.size());
     for (uint32_t n = 0; n < draws; ++n) times[f.draws[n].view]++;
@@ -1228,10 +1227,68 @@ const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
 }
 
 void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options, bool wanted) {
+    drop_textures();
+    old_textures_ = f.old_textures;
     resize(options);
-    cached_ = &cached;
     take_vertices(f, cached);
     take_textures(f);
+    draw_frame(f, pipelines, cached, wanted);
+}
+
+void GxRenderer::draw_again(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options) {
+    resize(options);
+    draw_frame(f, pipelines, cached, true);
+}
+
+void GxRenderer::exchange_kept() {
+    std::swap(options_, kept_.options);
+    std::swap(color_, kept_.color);
+    std::swap(depth_, kept_.depth);
+    std::swap(picture_, kept_.picture);
+    std::swap(other_, kept_.other);
+    std::swap(framebuffers_, kept_.framebuffers);
+    std::swap(changed_, kept_.changed);
+    std::swap(picture_framebuffer_, kept_.picture_framebuffer);
+    std::swap(shown_memory_, kept_.shown_memory);
+    std::swap(shown_, kept_.shown);
+    std::swap(clear_, kept_.clear);
+    std::swap(last_plane_, kept_.last_plane);
+}
+
+void GxRenderer::keep(const gx::Frame& f) {
+    end_pass();
+    kept_ = {};
+    exchange_kept();
+    last_plane_ = kept_.last_plane;
+    for (const gx::Copy& c : f.copies)
+        if (c.texture != gx::Copies::kNone && !kept_.copies.contains(c.texture)) kept_.copies[c.texture] = std::exchange(textures_[c.texture], {});
+}
+
+void GxRenderer::bring_back() {
+    end_pass();
+    exchange_kept();
+    for (Image* i : {&kept_.color, &kept_.depth, &kept_.picture, &kept_.other})
+        if (i->image) retire_image(*i);
+    for (Framebuffer& f : kept_.framebuffers) retire_framebuffer(f.framebuffer);
+    retire_framebuffer(kept_.picture_framebuffer);
+    for (auto& [n, t] : kept_.copies) {
+        retire(textures_[n]);
+        textures_[n] = t;
+    }
+    kept_ = {};
+}
+
+uint64_t GxRenderer::sized_bytes() const {
+    uint64_t points = 0;
+    for (const Image* i : {&color_, &depth_, &picture_, &other_})
+        if (i->image) points += uint64_t(i->width) * i->height;
+    for (const Texture& t : textures_)
+        if (t.framebuffer) points += uint64_t(t.image.width) * t.image.height;
+    return points * 4;
+}
+
+void GxRenderer::draw_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, bool wanted) {
+    cached_ = &cached;
     take_sharp();
     take_buttons();
     prepare_copies(f);
@@ -1264,7 +1321,6 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
         }
         if (all && k.rect.contains(used) && k.rect.contains(clear_.rect)) {
             clear_ = k;
-            drop_textures(f);
             return;
         }
     }
@@ -1274,21 +1330,22 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
     pipelines_->next_frame();
     const Tables tables = upload_tables(f, pipelines, cached);
     uint32_t from = 0;
+    const bool looks = looks::over_scene();
+    if (!looks) drop_other();
     for (size_t n = 0; n <= f.copies.size(); ++n) {
         const gx::Copy* c = n < f.copies.size() ? &f.copies[n] : nullptr;
+        if (c && c->scene && !(looks && wanted)) continue;
         const uint32_t to = c ? c->draws : uint32_t(f.draws.size());
         const Clear next = c ? clear_of(*c) : Clear{};
         const bool reads_depth = c && c->texture != gx::Copies::kNone && gx::CopyShape(*c).depth;
         if (from < to || (c && !clear_.rect.empty())) draw_calls(f, pipelines, tables, from, to, reads_depth ? Clear{} : next);
         from = to;
         if (!c) break;
-        if (c->scene) {
-            if (wanted) change_scene(f, c->draws);
-        } else if (c->to_display()) copy_to_display(*c);
+        if (c->scene) change_scene(f, c->draws);
+        else if (c->to_display()) copy_to_display(*c);
         else copy_to_texture(*c);
         if (!next.rect.empty()) clear_ = next;
     }
-    drop_textures(f);
 }
 
 }  // namespace gfx

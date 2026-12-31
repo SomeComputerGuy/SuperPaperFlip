@@ -47,6 +47,9 @@ public:
     // until the frames up to there are handed to the graphics chip
     void wait_until_drawn(uint64_t position);
 
+    // The last picture once more, in run_there(). False: there is none, or it came in parts.
+    bool draw_again(const std::function<void(const Frame&, const FrameBuilder&)>& draw) const;
+
     void run_there(std::function<void()> wish);  // on the graphics thread, which has read all that was sent; waits for it
 
     // For save states, while the game stands still. A state is only possible between two pictures, else false; afterwards
@@ -87,6 +90,7 @@ private:
     Parser parser_;
     Frame waiting_;             // finished, to be drawn after the reports
     bool has_waiting_ = false;
+    bool in_one_ = false;       // it is a whole picture; it stays after it was drawn, until the next one
 
     // game thread only
     uint8_t last_byte_ = 0;     // of the line before

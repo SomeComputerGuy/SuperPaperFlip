@@ -49,6 +49,7 @@
 #include <atomic>
 #include <random>
 
+#include "best_settings.h"
 #include "live.h"
 #include "states.h"
 #include "vk/vk_window.h"
@@ -94,6 +95,10 @@ namespace {
           "  --slot <n>                 another one than slot 1 for that; 9 is the player's shortcut\n"
           "  --size <w> <h>             of the pictures, default 608 480\n"
           "  --paced                    not faster than the console\n"
+          "  --set <name=value>         res_lines or one of the looks (looks.h)\n"
+          "  --best <n> <what>          pauses at field n and looks for the best settings there; what: all; or in the middle of it\n"
+          "                             stop, go (the game goes on), load (the state of --slots) or close (the app ends)\n"
+          "  --best-saves               and saves in the slot when it is over, before the game goes on\n"
           "  --shaders <which>          general or fast, only these (gx_replay)\n"
           "  --delay <ms>               the graphics thread waits up to so long before it goes on, at random\n"
 #endif
@@ -338,6 +343,55 @@ void go_on() {
     if (states::last_result().result != states::Result::Loaded) states::hold_start(false);
 }
 
+struct {
+    uint32_t field = 0;
+    std::string what;
+    bool saves = false;  // a state, right after it
+    best_settings::Values now{{"res_lines", 0}, {"paper_shadows", 0}, {"smaa", 0}, {"fsr", 0}};
+} g_best;
+
+void find_best(uint32_t fields) {
+    if (!g_best.field || fields != g_best.field) return;
+    g_best.field = 0;
+    live::pause(true);
+    std::thread([] {
+        const auto wait = [](int ms, const std::function<bool()>& done) {
+            for (int i = 0; i < ms && !done(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            return done();
+        };
+        const auto state = [] { return (int)best_settings::report().state; };
+        const auto ended = [&] { return state() != (int)best_settings::State::Running; };
+        if (!wait(5000, live::stands_still) || !best_settings::start(g_best.now)) fatal("best: the game does not stand still");
+        const auto began = std::chrono::steady_clock::now();
+        const auto say = [&](const char* what) { printf("best: %s after %.0f ms, state %d\n", what, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(), state()); };
+        if (g_best.what == "all") {
+            wait(200000, ended);
+            const best_settings::Report r = best_settings::report();
+            say("over");
+            for (const auto& [name, value] : r.values) printf("best: %s %d\n", name.c_str(), value);
+        } else {
+            wait(200000, [&] { return ended() || best_settings::report().percent > 21; });  // other settings than the player's
+            say(ended() ? "ALREADY OVER" : "in the middle");
+            if (g_best.what == "close") {
+                live::stop();
+                say("closed");
+                fflush(stdout);
+                _Exit(0);
+            }
+            if (g_best.what == "stop") best_settings::cancel();
+            if (g_best.what == "go") live::pause(false);
+            if (g_best.what == "load") states::load(g_slots.slot);
+            wait(5000, ended);
+            say("ended");
+        }
+        if (g_best.saves) {
+            states::save(g_slots.slot);
+            wait_for("all written", [] { return !states::working(); });
+        }
+        live::pause(false);
+    }).detach();
+}
+
 bool g_pause_saves = false;
 std::atomic<uint32_t> g_fields{0};
 
@@ -377,6 +431,7 @@ void retrace(uint32_t fields) {
 #ifdef HEADLESS_DRAWS
     use_slots(fields);
     pause_saves(fields);
+    find_best(fields);
 #endif
     set_options(fields);
     if (g_title_at && fields == g_title_at) scenes::to_title();
@@ -546,6 +601,15 @@ int run(int argc, char** argv) {
         else if (option == "--size") g_live.options.width = whole<int>(next()), g_live.options.height = whole<int>(next());
         else if (option == "--slots") g_slots.folder = next(), g_slots.save = whole<uint32_t>(next()), g_slots.load = whole<uint32_t>(next());
         else if (option == "--slot") g_slots.slot = whole<int>(next());
+        else if (option == "--best") g_best.field = whole<uint32_t>(next()), g_best.what = next();
+        else if (option == "--best-saves") g_best.saves = true;
+        else if (option == "--set") {
+            const std::string given = next(), name = given.substr(0, given.find('='));
+            const int value = whole<int>(given.substr(std::min(name.size() + 1, given.size())));
+            if (name == "res_lines") live::set_lines(value);
+            else if (!live::set_look(name, value)) usage();
+            if (g_best.now.contains(name)) g_best.now[name] = value;
+        }
         else if (option == "--pause-saves") g_pause_saves = true;
         else if (option == "--paced") g_live.options.fields = -1;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;

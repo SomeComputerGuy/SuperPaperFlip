@@ -24,6 +24,7 @@ GraphicsThread::GraphicsThread(const Memory& memory, Host host)
     : memory_(memory), host_(std::move(host)), box_(with(memory, &flushed_)),
       builder_(with(memory, &flushed_), [this](Frame& f) {
           draw_waiting();
+          in_one_ = f.complete() && (waiting_.complete() || waiting_.copies.empty());
           std::swap(f, waiting_);
           has_waiting_ = true;
       }),
@@ -82,6 +83,12 @@ void GraphicsThread::draw_waiting() {
     if (!has_waiting_) return;
     has_waiting_ = false;
     host_.draw(waiting_, builder_);
+}
+
+bool GraphicsThread::draw_again(const std::function<void(const Frame&, const FrameBuilder&)>& draw) const {
+    if (has_waiting_ || !in_one_) return false;
+    draw(waiting_, builder_);
+    return true;
 }
 
 void GraphicsThread::write_copy(const Copies::Made& c) {
@@ -194,6 +201,7 @@ void GraphicsThread::load_state(const State& from, const std::function<void()>& 
     run_there([&] {
         builder_.leave_memory();
         draw_waiting();
+        in_one_ = false;
         {
             const std::lock_guard<std::mutex> lock(mutex_);
             written_.clear(), written_bytes_ = 0;
