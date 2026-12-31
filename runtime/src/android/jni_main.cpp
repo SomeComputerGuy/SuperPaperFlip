@@ -442,9 +442,9 @@ JNI_FN(void, setTouchButtons)(JNIEnv*, jclass, jint held) {
 JNI_FN(void, setPointer)(JNIEnv*, jclass, jboolean down, jfloat x, jfloat y) { live::point(down, x, y); }
 JNI_FN(void, setMotion)(JNIEnv* env, jclass, jfloatArray turning, jfloatArray acceleration, jfloat seconds) {
     float t[3], a[3];
-    env->GetFloatArrayRegion(turning, 0, 3, t);
+    if (turning) env->GetFloatArrayRegion(turning, 0, 3, t);
     env->GetFloatArrayRegion(acceleration, 0, 3, a);
-    if (!env->ExceptionCheck()) live::controls().motion(t, a, seconds);
+    if (!env->ExceptionCheck()) live::controls().motion(turning ? t : nullptr, a, seconds);
 }
 JNI_FN(void, noMotion)(JNIEnv*, jclass) { live::controls().no_motion(); }
 

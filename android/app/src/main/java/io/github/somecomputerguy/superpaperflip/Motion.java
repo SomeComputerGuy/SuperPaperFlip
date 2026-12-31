@@ -17,7 +17,7 @@ final class Motion implements SensorEventListener {
 
     private final Context context;
     private SensorManager from;
-    private boolean ofController;
+    private boolean ofController, turns;  // turns: there is a gyroscope
     private final float[] turning = new float[3], felt = {0, 1, 0};
     private long time;
 
@@ -25,25 +25,30 @@ final class Motion implements SensorEventListener {
 
     void start() {
         stop();
+        if (!listen(true)) listen(false);  // the acceleration alone is enough for shaking
+    }
+
+    private boolean listen(boolean gyroToo) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             for (int id : InputDevice.getDeviceIds()) {
                 final InputDevice d = InputDevice.getDevice(id);
-                if (Pads.isPad(d) && listen(d.getSensorManager())) {
+                if (Pads.isPad(d) && listen(d.getSensorManager(), gyroToo)) {
                     ofController = true;
-                    return;
+                    return true;
                 }
             }
         }
         ofController = false;
-        listen(context.getSystemService(SensorManager.class));
+        return listen(context.getSystemService(SensorManager.class), gyroToo);
     }
 
-    private boolean listen(SensorManager m) {
+    private boolean listen(SensorManager m, boolean gyroToo) {
         final Sensor gyro = m.getDefaultSensor(Sensor.TYPE_GYROSCOPE), acceleration = m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-        if (gyro == null || acceleration == null) return false;
+        if (acceleration == null || (gyroToo && gyro == null)) return false;
         from = m;
+        turns = gyro != null;
         m.registerListener(this, acceleration, EVERY);
-        m.registerListener(this, gyro, EVERY);
+        if (turns) m.registerListener(this, gyro, EVERY);
         return true;
     }
 
@@ -61,8 +66,8 @@ final class Motion implements SensorEventListener {
         place(e.values, to);
         final float unit = gyro ? (float) (180 / Math.PI) : 1 / SensorManager.GRAVITY_EARTH;
         for (int i = 0; i < 3; i++) to[i] *= unit;
-        if (!gyro) return;
-        if (time != 0 && e.timestamp > time) Native.setMotion(turning, felt, Math.min((e.timestamp - time) / 1e9f, LONGEST));
+        if (gyro != turns) return;
+        if (time != 0 && e.timestamp > time) Native.setMotion(turns ? turning : null, felt, Math.min((e.timestamp - time) / 1e9f, LONGEST));
         time = e.timestamp;
     }
 

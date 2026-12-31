@@ -46,7 +46,8 @@ public:
     void keys(uint32_t buttons, bool shake, bool point = false);  // the Remote's buttons that keys or buttons on the screen hold down
     void touch(bool down, float x, float y);      // finger or mouse, as Remote::x and y
     // The controller's sensors: turning in degrees a second and acceleration in g, to the right, up and towards the
-    // player; lying flat it feels 0, 1, 0. `seconds` since the report before
+    // player; lying flat it feels 0, 1, 0. `seconds` since the report before.
+    // turning: nullptr without a gyroscope
     void motion(const float turning[3], const float acceleration[3], float seconds);
     void no_motion();                             // the controller is gone or has no sensors
 

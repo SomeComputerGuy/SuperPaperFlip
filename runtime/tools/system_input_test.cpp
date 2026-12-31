@@ -133,6 +133,28 @@ void controls() {
     for (int i = 0; i < 25; i++) c.motion(left_up, up, 0.004f);
     r = step();
     check(r.pointing && r.x < x - 0.1f && r.y < y - 0.1f, "turning the controller moves the pointer " + std::to_string(r.x - x) + " " + std::to_string(r.y - y));
+    c.no_motion(), press_left(), step();
+
+    // a phone without a gyroscope: held level, tipped by 45 degrees in 0.3 s, shaken
+    for (int i = 0; i < 250; i++) c.motion(nullptr, up, 0.004f);
+    bool calm = !step().shake;
+    for (int i = 1; i <= 250; i++) {
+        const float angle = (float)std::min(i, 75) / 75 * 45 / 57.29578f, felt[3] = {0, std::cos(angle), std::sin(angle)};
+        c.motion(nullptr, felt, 0.004f);
+        if (i % 4 == 0) calm &= !step().shake;
+    }
+    check(calm, "tipping it is no shake");
+    for (int i = 0; i < 50; i++) {
+        const float push = i / 10 % 2 ? -2.0f : 2.0f, felt[3] = {push, 0.7f, 0.7f};
+        c.motion(nullptr, felt, 0.004f);
+    }
+    check(step().shake, "a phone without a gyroscope shakes the Remote");
+    for (int i = 0; i < 250; i++) c.motion(nullptr, up, 0.004f);
+    step();
+    check(!step().shake, "and stops");
+    pad = {}, pad.one_stick = true, press_left(), pad.buttons = kPadRight, c.pad(pad), step();
+    r = step();
+    check(r.pointing && !(r.buttons & kRight), "the directions move the pointer, since it can't");
 }
 
 input::Remote g_held;

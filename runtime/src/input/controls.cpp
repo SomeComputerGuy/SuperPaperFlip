@@ -25,7 +25,7 @@ float stick(float v) { return std::fabs(v) < kStickMoves ? 0 : (v - std::copysig
 
 struct Controls::Motion {
     GamepadMotion sensors;
-    bool there = false;
+    bool there = false, turns = false;     // turns: there is a gyroscope
     bool shaking = false, shaken = false;  // now, and since the last read
     float x = 0, y = 0;                    // the pointer's way since the last read
 };
@@ -51,7 +51,7 @@ void Controls::pad(const Pad& state) {
     const std::lock_guard<std::mutex> lock(mutex_);
     const uint32_t fresh = state.buttons & ~pad_.buttons;
     pressed_ |= fresh;
-    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) turn_pointer(state.one_stick && !motion_->there);
+    for (uint32_t i = 0; i < kPadButtons; i++) if (fresh >> i & 1 && mapping_.of[i].point) turn_pointer(state.one_stick && !motion_->turns);
     pad_ = state;
 }
 
@@ -71,7 +71,9 @@ void Controls::touch(bool down, float x, float y) {
 void Controls::motion(const float turning[3], const float acceleration[3], float seconds) {
     const std::lock_guard<std::mutex> lock(mutex_);
     Motion& m = *motion_;
-    m.there = true;
+    constexpr float kNone[3] = {};
+    m.there = true, m.turns = turning;
+    if (!turning) turning = kNone;
     m.sensors.ProcessMotion(turning[0], turning[1], turning[2], acceleration[0], acceleration[1], acceleration[2], seconds);
     float x, y, z;
     m.sensors.GetProcessedAcceleration(x, y, z);

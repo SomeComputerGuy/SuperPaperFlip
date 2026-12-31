@@ -87,6 +87,7 @@ final class Native {
     static native void setPad(int buttons, float lx, float ly, float rx, float ry, boolean oneStick);
     static native void setTouchButtons(int held);
     static native void setPointer(boolean down, float x, float y);
+    /** turning: null without a gyroscope */
     static native void setMotion(float[] turning, float[] acceleration, float seconds);
     static native void noMotion();
     static native float[] touchPlaces();
