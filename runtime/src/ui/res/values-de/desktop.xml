@@ -8,6 +8,8 @@
     <string name="pc_crash_text">Ein Absturzprotokoll wurde gespeichert. Bitte hänge es an, wenn du das Problem auf GitHub meldest:\n%1$s</string>
     <string name="portable_hidden">Wird ein Ordner „portable“ neben SuperPaperFlip nicht benutzt? Beende das Spiel, bewege SuperPaperFlip allein im Finder in einen anderen Ordner, lege „portable“ dort daneben und starte es neu.</string>
     <string name="pc_update_folder">Diese Kopie von SuperPaperFlip kann ihre eigenen Dateien hier nicht ersetzen:\n%1$s\n\nDu kannst die neue Version von GitHub herunterladen:\n%2$s</string>
+    <string name="pc_update_move">macOS startet die App aus einer versteckten Kopie. So kann sie sich noch nicht aktualisieren.\n\nBeende sie, bewege SuperPaperFlip.app im Finder in den Ordner „Programme“ und öffne sie dort. Dann bietet sie das Update wieder an.</string>
+    <string name="pc_update_info">Die neue Version kommt von der GitHub-Seite des Projekts. Vor dem Installieren prüft SuperPaperFlip, ob die Datei vollständig ist und mit der dort veröffentlichten übereinstimmt.</string>
     <string name="pc_update_page">Du kannst die neue Version von GitHub herunterladen:\n%1$s</string>
     <string name="pc_update_open">Seite öffnen</string>
     <string name="pc_update_ask_text">Soll SuperPaperFlip bei jedem Start auf GitHub nach einer neuen Version suchen? Vor dem Installieren wirst du gefragt.\n\nÜber dich und dein Spiel wird nichts gesendet.</string>

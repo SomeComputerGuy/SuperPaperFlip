@@ -8,6 +8,8 @@
     <string name="pc_crash_text">A crash log was saved. Please attach it if you report the problem on GitHub:\n%1$s</string>
     <string name="portable_hidden">Is a folder “portable” beside SuperPaperFlip not used? Quit, move SuperPaperFlip by itself to another folder in Finder, put “portable” beside it there and start it again.</string>
     <string name="pc_update_folder">This copy of SuperPaperFlip can\'t replace its own files here:\n%1$s\n\nYou can download the new version from GitHub:\n%2$s</string>
+    <string name="pc_update_move">macOS runs the app from a hidden copy, so it can\'t update itself yet.\n\nClose it, move SuperPaperFlip.app to the Applications folder in Finder, and open it there. It will offer the update again.</string>
+    <string name="pc_update_info">The new version comes from the project\'s page on GitHub. Before it is installed, SuperPaperFlip checks that the file is complete and is the one published there.</string>
     <string name="pc_update_page">You can download the new version from GitHub:\n%1$s</string>
     <string name="pc_update_open">Open page</string>
     <string name="pc_update_ask_text">Should SuperPaperFlip check GitHub for a new version at every start? It always asks before installing it.\n\nNothing about you or your game is sent.</string>

@@ -8,6 +8,25 @@
 
 namespace desktop::update_load {
 
+// what the files of this system are called in a release, before the version
+#if defined(__aarch64__)
+#define SUPERPAPERFLIP_CPU "aarch64"
+#else
+#define SUPERPAPERFLIP_CPU "x86_64"
+#endif
+#if defined(_WIN32)
+inline constexpr const char* kName = "superpaperflip-windows-" SUPERPAPERFLIP_CPU;
+#elif defined(__APPLE__)
+#if defined(__aarch64__)
+inline constexpr const char* kName = "superpaperflip-macos-arm64";
+#else
+inline constexpr const char* kName = "superpaperflip-macos-x86_64";
+#endif
+#else
+inline constexpr const char* kName = "superpaperflip-linux-" SUPERPAPERFLIP_CPU;
+#endif
+#undef SUPERPAPERFLIP_CPU
+
 struct Check {
     update::Found seen = update::Found::Unreadable;
     int64_t again = 0;

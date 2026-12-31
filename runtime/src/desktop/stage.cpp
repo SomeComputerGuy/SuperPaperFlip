@@ -303,6 +303,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             page.stopping = true;
             job.cancel();
         } else if (!asking && pressed == 0 && !page.stopping && (!job.stop.empty() || (job.optional && job.optional()))) {
+            if (!job.stop.empty()) result = Work::Cancelled;
             page.buttons[0].text = ui::text("compile_stopping");
             page.stopping = true;
             job.cancel();

@@ -8,6 +8,8 @@
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s</string>
     <string name="portable_hidden">Wordt een map “portable” naast SuperPaperFlip niet gebruikt? Stop, verplaats alleen SuperPaperFlip in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>
     <string name="pc_update_folder">Deze kopie van SuperPaperFlip kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
+    <string name="pc_update_move">macOS start de app vanuit een verborgen kopie, dus kan hij zichzelf nog niet bijwerken.\n\nSluit de app, verplaats SuperPaperFlip.app in de Finder naar de map Programma\'s en open hem daar. Dan biedt hij de update opnieuw aan.</string>
+    <string name="pc_update_info">De nieuwe versie komt van de GitHub-pagina van het project. Voor het installeren controleert SuperPaperFlip of het bestand compleet is en hetzelfde is als het bestand dat daar staat.</string>
     <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="pc_update_open">Pagina openen</string>
     <string name="pc_update_ask_text">Wil je dat SuperPaperFlip bij elke start op GitHub naar een nieuwe versie zoekt? Er wordt pas iets geïnstalleerd nadat je toestemming geeft.\n\nEr wordt niets over jou of je spel verstuurd.</string>

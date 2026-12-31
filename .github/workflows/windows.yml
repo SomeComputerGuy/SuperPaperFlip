@@ -133,7 +133,7 @@ jobs:
           build/windows/recomp_test.exe build/recomp-test
           build/windows/loader_test.exe build/loader-test
           build/windows/system_test.exe build/system-test
-          build/windows/update_test.exe build/update-test
+          build/windows/update_test.exe build/update-test online
           build/windows/gx_test.exe
           build/windows/redraw_test.exe build/redraw-none without-chip
           # Mesa's Vulkan driver without a graphics chip

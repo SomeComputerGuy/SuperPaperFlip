@@ -24,6 +24,8 @@
 #endif
 
 #include "desktop/update_install.h"
+#include "desktop/update_load.h"
+#include "desktop/web.h"
 #include "platform.h"
 #include "recomp_table.h"
 
@@ -387,14 +389,75 @@ void images() {
 
 #endif
 
+std::string release(const std::string& tag, bool pre, bool draft, const std::string& notes, const std::string& file) {
+    const auto yes = [](bool b) { return std::string(b ? "true" : "false"); };
+    return R"({"tag_name":")" + tag + R"(","draft":)" + yes(draft) + R"(,"prerelease":)" + yes(pre) + R"(,"body":")" + notes + R"(","assets":[{"name":")" + file +
+           R"(","state":"uploaded","size":5,"digest":"sha256:)" + std::string(64, 'a') + R"(","browser_download_url":"https://github.com/x"}]})";
+}
+
+void answers() {
+    using update::Found, update::newer;
+    check("versions in their order", newer("0.0.2-alpha", "0.0.1-alpha") && newer("0.0.2", "0.0.2-alpha") && newer("0.0.10", "0.0.9") && newer("0.1.0-alpha", "0.0.9") &&
+                                         newer("1.0.0-beta", "1.0.0-alpha") && !newer("0.0.2-alpha", "0.0.2") && !newer("0.0.2-alpha", "0.0.2-alpha") && !newer("nightly", "0.0.1"));
+    const update::Package package{"test", ".zip", "abc"};
+    update::Release r;
+    const std::string notes = R"(**Alpha**\n\n**New since v0.0.1**\n\n- One\n\n**Fixed**\n\n- Two\n\n**Which file**\n\n| a | b |\n<!-- test code abc -->)";
+    const std::string alpha = release("v0.0.3-alpha", true, false, notes, "test-v0.0.3-alpha.zip"), older = release("v0.0.2", false, false, "", "test-v0.0.2.zip"),
+                      draft = release("v0.0.4", false, true, "", "test-v0.0.4.zip"), other = release("v0.0.5", false, false, "", "other-v0.0.5.zip");
+    const std::string all = "[" + draft + "," + alpha + "," + older + "]";
+    check("the newest one with alphas", find(all, "0.0.1", package, true, r) == Found::Newer && r.version == "0.0.3-alpha" && r.size == 5 && !r.prepares);
+    check("only what is new is shown: " + r.notes, r.notes == "New since v0.0.1\n\n- One\n\nFixed\n\n- Two");
+    check("the newest one without alphas", find(all, "0.0.1", package, false, r) == Found::Newer && r.version == "0.0.2" && r.prepares);
+    check("nothing newer", find(all, "0.0.3-alpha", package, true, r) == Found::Nothing);
+    check("no file for this system", find("[" + other + "]", "0.0.1", package, true, r) == Found::NoFile && r.version == "0.0.5");
+    check("not an answer", find("<html>", "0.0.1", package, true, r) == Found::Unreadable);
+}
+
+// The newest release on GitHub: found, loaded and put in the place of this program.
+void online() {
+    using namespace desktop;
+    std::atomic<bool> stop{false};
+    std::atomic<uint64_t> done{0};
+#ifdef __linux__
+    const update::Package package{update_load::kName, ".tar.gz", ""};
+#else
+    const update::Package package{update_load::kName, ".zip", ""};
+#endif
+    check("the system can load from the internet", web::available());
+    const update_load::Check found = update_load::check("0.0.0-alpha", package, true, 0, stop);
+    if (found.seen == update::Found::Limited) return (void)printf("NOT TESTED: GitHub answers this address no more questions for now\n");
+    if (found.seen == update::Found::NoFile) return (void)printf("NOT TESTED: %s has no file for this system yet\n", found.release.version.c_str());
+    check("a newer version is there", found.seen == update::Found::Newer);
+    if (found.seen != update::Found::Newer) return;
+#ifdef __APPLE__
+    const fs::path app = g_work / "online/SuperPaperFlip.app", program = app / "Contents/MacOS/superpaperflip";
+    make_bundle(app, g_self);
+    const Program p{Kind::Bundle, app};
+#else
+    const fs::path program = g_work / "online" / kProgram;
+    write(program, g_self, true);
+    const Program p{Kind::Folder, program};
+#endif
+    check("its place", can_replace(p) && take(p));
+    check("loaded", update_load::load(found.release, download(p), done, stop) == update_load::Result::Done && done == found.release.size && update_load::holds(download(p), found.release));
+    const Update u{package.name, "0.0.0-alpha", found.release.version};
+    check("unpacked", unpack(p, u) == Unpacked::Done);
+    check("in its place", swap(p, u) && read(program) != g_self && fs::file_size(program) > 1 << 20);
+    leave(p);
+    printf("%s loaded and installed\n", found.release.version.c_str());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc > 3) return child(argc, argv);
-    if (argc != 2) return 2;
+    const bool internet = argc == 3 && !strcmp(argv[2], "online");
+    if (argc != 2 && !internet) return 2;
     g_work = fs::absolute(argv[1]);
     g_self = read(platform::program_file());
     wipe(g_work);
+    answers();
+    if (internet) online();
 #ifdef __APPLE__
     bundles();
 #else

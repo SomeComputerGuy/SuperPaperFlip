@@ -88,7 +88,7 @@ jobs:
           build/macos/recomp_test build/recomp-test
           build/macos/loader_test build/loader-test
           build/macos/system_test build/system-test
-          build/macos/update_test build/update-test
+          build/macos/update_test build/update-test online
           build/macos/gx_test
           # The graphics chip of these machines is not a real one. Metal ends the program when MoltenVK asks it for argument buffers, and
           # on Apple silicon its driver (AppleParavirtGPUMetalIOGPUFamily) crashes when a picture is filled from memory.

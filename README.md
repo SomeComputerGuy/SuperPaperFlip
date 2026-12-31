@@ -75,6 +75,8 @@ Download it from the [releases page](https://github.com/SomeComputerGuy/SuperPap
 
 The Mac files take longer to build and are added to a release later.
 
+At its first start, SuperPaperFlip asks whether it may look for new versions on that page. If you say yes, it looks at every start, and always asks before it installs one.
+
 Use Obtainium? The **Add to Obtainium** button at the top of this page adds SuperPaperFlip to it, with alpha versions included.
 
 | System | Needs |
@@ -147,8 +149,8 @@ You can also [build it yourself](docs/BUILD.md).
 **Playing from a USB drive** (Windows, Linux and Mac):
 - Make an empty folder called `portable` next to the program.
 - Everything is kept in there from then on (what you already have isn't moved for you).
-- When you update, move the folder next to the new program.
-- **Mac tip:** if macOS ignores it, move `SuperPaperFlip.app` on its own to another folder in Finder, put `portable` next to it and start it again. Do this after every update, too.
+- When you download a new version yourself, move the folder next to the new program.
+- **Mac tip:** if macOS ignores it, move `SuperPaperFlip.app` on its own to another folder in Finder, put `portable` next to it and start it again. Do this after every version that you download yourself, too.
 
 </details>
 

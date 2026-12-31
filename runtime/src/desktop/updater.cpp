@@ -27,6 +27,7 @@ using ui::Button;
 using ui::text;
 using update_install::Kind;
 using update::Found;
+using update_load::kName;
 
 constexpr const char *kWait = "update_wait", *kFailed = "update_failed", *kSkipped = "update_skip", *kLooked = "SUPERPAPERFLIP_LOOKED";
 constexpr Uint64 kQuick = 700, kLongest = 2000;
@@ -35,22 +36,6 @@ constexpr uint64_t kSpare = 50ull << 20;
 constexpr bool kRelease = true;
 #else
 constexpr bool kRelease = false;
-#endif
-#if defined(__aarch64__)
-#define CPU "aarch64"
-#else
-#define CPU "x86_64"
-#endif
-#if defined(_WIN32)
-constexpr const char* kName = "superpaperflip-windows-" CPU;
-#elif defined(__APPLE__)
-#if defined(__aarch64__)
-constexpr const char* kName = "superpaperflip-macos-arm64";
-#else
-constexpr const char* kName = "superpaperflip-macos-x86_64";
-#endif
-#else
-constexpr const char* kName = "superpaperflip-linux-" CPU;
 #endif
 
 fs::path g_note;
@@ -200,7 +185,7 @@ Next install(Stage& stage, const update::Release& r) {
             page.status = text("update_running", {r.version});
             page.words = text("update_closes") + "\n" + text("update_states");
             Stage::Job job;
-            job.info = text("update_info");
+            job.info = text("pc_update_info");
             job.stop = text("update_play");
             job.progress = [&] { return (float)((double)done / (double)r.size); };
             job.detail = [&] { return installing ? text("update_installing") : text("extract_detail_short", {std::to_string(done >> 20), megabytes(r.size)}); };
@@ -319,7 +304,7 @@ std::string title(const update::Release& r) { return text("update_new_title", {r
 
 std::string about(const update::Release& r) {
     return text("update_new_text", {build::version(), megabytes(r.size)}) + (r.prepares ? "\n\n" + text("update_maybe_whole") : "") +
-           "\n\n" + (can_install() ? text("update_states") : text("pc_update_folder", {fs::path(g_program.file.parent_path()).make_preferred().string(), kPage}));
+           "\n\n" + (can_install() ? text("update_states") : places::from_hidden_copy() ? text("pc_update_move") : text("pc_update_folder", {fs::path(g_program.file.parent_path()).make_preferred().string(), kPage}));
 }
 
 Next at_start(Stage& stage) {
@@ -344,7 +329,7 @@ Next at_start(Stage& stage) {
     if (answered ? found.seen != Found::Newer || skipped(found.release) : !usable) return Next::Play;
     const update::Release& r = found.release;
     if (!can_install()) {
-        options::set(kFailed, r.version);
+        if (!places::from_hidden_copy()) options::set(kFailed, r.version);  // on a Mac the player can move the app and update it then
         return after(ask(stage, title(r) + "\n\n" + about(r), "opt_later", nullptr, &r));
     }
     const Answer answer = ask(stage, title(r) + "\n\n" + about(r), "opt_later", "update_go", &r);

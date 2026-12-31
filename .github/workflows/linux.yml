@@ -120,7 +120,7 @@ jobs:
           build/linux/recomp_test build/recomp-test
           build/linux/loader_test build/loader-test
           build/linux/system_test build/system-test
-          build/linux/update_test build/update-test
+          build/linux/update_test build/update-test online
           build/linux/gx_test
           build/linux/redraw_test build/redraw-test
           for depth in 24 24s float; do build/linux/gx_picture_test $depth; done

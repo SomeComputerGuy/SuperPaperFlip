@@ -8,6 +8,8 @@
     <string name="pc_crash_text">Un journal de plantage a été enregistré. Joignez-le si vous signalez le problème sur GitHub :\n%1$s</string>
     <string name="portable_hidden">Un dossier « portable » à côté de SuperPaperFlip n\'est pas utilisé ? Quittez, déplacez SuperPaperFlip seul dans un autre dossier avec le Finder, placez-y « portable » à côté, puis relancez-le.</string>
     <string name="pc_update_folder">Cette copie de SuperPaperFlip ne peut pas remplacer ses propres fichiers ici :\n%1$s\n\nVous pouvez télécharger la nouvelle version sur GitHub :\n%2$s</string>
+    <string name="pc_update_move">macOS lance l\'application depuis une copie cachée : elle ne peut pas encore se mettre à jour.\n\nFermez-la, déplacez SuperPaperFlip.app dans le dossier Applications avec le Finder et ouvrez-la à cet endroit. Elle proposera de nouveau la mise à jour.</string>
+    <string name="pc_update_info">La nouvelle version vient de la page du projet sur GitHub. Avant de l\'installer, SuperPaperFlip vérifie que le fichier est complet et correspond à celui publié sur cette page.</string>
     <string name="pc_update_page">Vous pouvez télécharger la nouvelle version sur GitHub :\n%1$s</string>
     <string name="pc_update_open">Ouvrir la page</string>
     <string name="pc_update_ask_text">SuperPaperFlip doit-il chercher une nouvelle version sur GitHub à chaque démarrage ? Il vous demandera confirmation avant de l\'installer.\n\nRien sur vous ni sur votre jeu n\'est envoyé.</string>

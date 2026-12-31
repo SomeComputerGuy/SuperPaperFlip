@@ -8,6 +8,8 @@
     <string name="pc_crash_text">È stato salvato un registro dell\'arresto anomalo. Allegalo se segnali il problema su GitHub:\n%1$s</string>
     <string name="portable_hidden">Una cartella «portable» accanto a SuperPaperFlip non viene usata? Esci, sposta solo SuperPaperFlip in un\'altra cartella con il Finder, metti lì accanto «portable» e riavvialo.</string>
     <string name="pc_update_folder">Questa copia di SuperPaperFlip non può sostituire i propri file qui:\n%1$s\n\nPuoi scaricare la nuova versione da GitHub:\n%2$s</string>
+    <string name="pc_update_move">macOS avvia l\'app da una copia nascosta, quindi non può ancora aggiornarsi.\n\nChiudila, sposta SuperPaperFlip.app nella cartella Applicazioni dal Finder e aprila da lì. Ti proporrà di nuovo l\'aggiornamento.</string>
+    <string name="pc_update_info">La nuova versione proviene dalla pagina del progetto su GitHub. Prima di installarla, SuperPaperFlip controlla che il file sia completo e uguale a quello pubblicato lì.</string>
     <string name="pc_update_page">Puoi scaricare la nuova versione da GitHub:\n%1$s</string>
     <string name="pc_update_open">Apri pagina</string>
     <string name="pc_update_ask_text">Vuoi che SuperPaperFlip cerchi una nuova versione su GitHub a ogni avvio? Ti chiederà conferma prima di installarla.\n\nNon viene inviato nulla su di te o sul tuo gioco.</string>

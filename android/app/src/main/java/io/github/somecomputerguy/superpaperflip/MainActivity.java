@@ -219,7 +219,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             gpuLossSeen = true;
             if (offerDriverAfterLoss(this::checkAndStart)) return;
         }
-        if (!PrepareService.Job.goesOn(this) && updater.atStart(getIntent().getBooleanExtra(RestartActivity.EXTRA_RESTARTED, false))) return;
+        if (!PrepareService.Job.goesOn(this) && updater.atStart(RestartActivity.justNow(getIntent()))) return;
         if (!complete || PrepareService.Job.goesOn(this)) {
             runCompile();
             return;

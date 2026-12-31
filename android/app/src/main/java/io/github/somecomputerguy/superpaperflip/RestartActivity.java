@@ -44,12 +44,17 @@ public final class RestartActivity extends Activity {
             runOnUiThread(() -> {
                 Intent i = new Intent(this, MainActivity.class);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                i.putExtra(EXTRA_RESTARTED, true);
+                i.putExtra(EXTRA_RESTARTED, System.currentTimeMillis());
                 startActivity(i);
                 finish();
                 Process.killProcess(Process.myPid());
             });
         }).start();
+    }
+
+    // Android keeps this Intent and starts the app with it again later, from the recent apps. So it holds when the restart was.
+    static boolean justNow(Intent i) {
+        return Math.abs(System.currentTimeMillis() - i.getLongExtra(EXTRA_RESTARTED, 0)) < 60_000;
     }
 
     private static void empty(File folder, boolean all) {

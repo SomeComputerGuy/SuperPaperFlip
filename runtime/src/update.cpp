@@ -62,17 +62,21 @@ int compare_pre(const std::string& a, const std::string& b) {
 std::string without_v(const std::string& tag) { return !tag.empty() && tag[0] == 'v' ? tag.substr(1) : ""; }
 
 std::string news(const std::string& notes) {
+    size_t from = std::string::npos;
     for (size_t at = 0; at < notes.size();) {
         const size_t end = std::min(notes.find('\n', at), notes.size()), word = notes.find_first_not_of("#* ", at);
         if (word < end && (notes[at] == '#' || !notes.compare(at, 2, "**"))) {
             std::string head = notes.substr(word, end - word);
+            bool tells = false;
             for (char& c : head) c = (char)tolower((unsigned char)c);
             for (const std::string w : {"new", "what's new", "what\xE2\x80\x99s new", "added", "changed", "changes", "improved", "fixed", "fixes"})
-                if (head.starts_with(w) && !isalpha((unsigned char)head[w.size()])) return notes.substr(at);
+                tells |= head.starts_with(w) && !isalpha((unsigned char)head[w.size()]);
+            if (tells && from == std::string::npos) from = at;
+            if (!tells && from != std::string::npos && notes[at] == notes[from]) return notes.substr(from, at - from);
         }
         at = end + 1;
     }
-    return notes;
+    return from == std::string::npos ? notes : notes.substr(from);
 }
 
 std::string plain(const std::string& notes) {

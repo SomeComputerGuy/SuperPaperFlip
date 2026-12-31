@@ -8,6 +8,8 @@
     <string name="pc_crash_text">Журнал сбоя сохранён. Приложите его, если сообщите о проблеме на GitHub:\n%1$s</string>
     <string name="portable_hidden">Папка «portable» рядом с SuperPaperFlip не используется? Выйдите, переместите в Finder только SuperPaperFlip в другую папку, положите рядом «portable» и запустите снова.</string>
     <string name="pc_update_folder">Эта копия SuperPaperFlip не может заменить свои файлы здесь:\n%1$s\n\nНовую версию можно скачать на GitHub:\n%2$s</string>
+    <string name="pc_update_move">macOS запускает приложение из скрытой копии, поэтому оно пока не может обновиться.\n\nЗакройте его, переместите SuperPaperFlip.app в папку «Программы» в Finder и откройте оттуда. Приложение снова предложит обновление.</string>
+    <string name="pc_update_info">Новая версия загружается со страницы проекта на GitHub. Перед установкой SuperPaperFlip проверяет, что файл полный и совпадает с опубликованным на этой странице.</string>
     <string name="pc_update_page">Новую версию можно скачать на GitHub:\n%1$s</string>
     <string name="pc_update_open">Открыть страницу</string>
     <string name="pc_update_ask_text">Искать новую версию SuperPaperFlip на GitHub при каждом запуске? Перед установкой приложение спросит разрешение.\n\nНикакие данные о вас и вашей игре не отправляются.</string>
