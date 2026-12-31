@@ -216,7 +216,6 @@ void perf_hint_frame() {
     }
     const int64_t target = 13000000;
     const bool changed = std::exchange(g_adpf.targetNs, target) != target;
-    if (g_adpf.session && g_hint_changed && !g_adpf.setThreads) g_adpf.closeSession(std::exchange(g_adpf.session, nullptr));
     if (!g_adpf.session) {
         APerformanceHintManager* m = g_adpf.getManager();
         g_adpf.session = m ? g_adpf.createSession(m, g_hint_tids.data(), g_hint_tids.size(), g_adpf.targetNs) : nullptr;
@@ -236,8 +235,15 @@ void perf_hint_frame() {
         return;
     }
     if (changed) g_adpf.setTarget(g_adpf.session, target);
-    if (g_hint_changed) g_adpf.setThreads(g_adpf.session, g_hint_tids.data(), g_hint_tids.size());
-    g_hint_changed = false;
+    // Refused if one of the threads has just ended: the session stays as it is, and the next frame asks again.
+    if (g_hint_changed && g_adpf.setThreads) {
+        g_hint_changed = g_adpf.setThreads(g_adpf.session, g_hint_tids.data(), g_hint_tids.size()) != 0;
+    } else if (g_hint_changed) {
+        if (APerformanceHintSession* next = g_adpf.createSession(g_adpf.getManager(), g_hint_tids.data(), g_hint_tids.size(), target)) {
+            g_adpf.closeSession(std::exchange(g_adpf.session, next));
+            g_hint_changed = false;
+        }
+    }
     if (busiest > 0) g_adpf.reportActual(g_adpf.session, busiest);
     static int64_t sum = 0, n = 0;
     if (!detailed_log()) return;
