@@ -83,6 +83,8 @@ set(LIC_PARTS
   "Rounded M+ (the kanji of the game's letters, in runtime/src/vk/kanji.inc, Copyright 2016 The Rounded M+ Project Authors)|OFL-1.1|${CMAKE_SOURCE_DIR}/licenses/LICENSE-mplus.txt"
   "GamepadMotionHelpers (a controller's sensors)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/GamepadMotionHelpers/LICENSE"
   "Paper Cut (the music of the preparing page)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/paper-cut/LICENSE"
+  "SMAA (edge smoothing)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/smaa/LICENSE.txt"
+  "AMD FidelityFX Super Resolution 1|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fsr1/LICENSE.txt"
   "Cemu (the reciprocal estimate tables, in runtime/src/espresso_fp.c)|MPL-2.0 (text below)|"
   ${SDL_LICENSE}
   "Zstandard (zstd: archives, disc images, save states)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"

@@ -790,7 +790,64 @@ final class OptionsMenu extends Dialog {
                 a.applyAspect();
             });
         group(R.string.opt_group_more);
+        pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, this::qualityPage);
+        pageRow(R.string.opt_page_looks, R.string.opt_page_looks_hint, this::looksPage);
+        pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off), this::perfPage);
         pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, this::advancedPage);
+    }
+
+    private void perfPage() {
+        pageTitle(R.string.opt_perf);
+        final boolean shown = a.prefs.getBoolean("perf_hud", false);
+        toggle(R.string.perf_show, a.tv ? 0 : R.string.perf_drag, "perf_hud", false);
+        if (!shown) return;
+        final int[] bits = {PerfLine.FPS, PerfLine.FRAME, PerfLine.CPU, PerfLine.GPU, PerfLine.TEMP_CPU, PerfLine.TEMP_GPU, PerfLine.TEMP_BAT, PerfLine.BATTERY, PerfLine.POWER, PerfLine.SETTINGS};
+        final int[] names = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu, R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_battery, R.string.perf_watts, R.string.perf_settings};
+        final boolean battery = !a.tv && PerfStats.hasBattery(a);
+        final int now = a.prefs.getInt("perf_items", PerfLine.USUAL);
+        final String[] onOff = {a.getString(R.string.opt_off), a.getString(R.string.opt_on)};
+        for (int i = 0; i < bits.length; i++) {
+            final int bit = bits[i];
+            if (!battery && (bit & (PerfLine.TEMP_BAT | PerfLine.BATTERY | PerfLine.POWER)) != 0) continue;
+            choice(names[i], 0, onOff, (now & bit) != 0 ? 1 : 0, (PerfLine.USUAL & bit) != 0 ? 1 : 0, on -> {
+                a.prefs.edit().putInt("perf_items", on != 0 ? now | bit : now & ~bit).apply();
+                a.applyPerf();
+            });
+        }
+        if (!a.tv) submenu(row(R.string.opt_perf_reset, 0), () -> {
+            PerfView.forgetPlace(a.prefs);
+            a.applyPerf();
+        });
+    }
+
+    private void qualityPage() {
+        pageTitle(R.string.opt_page_quality);
+        String[] strengths = {a.getString(R.string.opt_off), a.getString(R.string.look_light), a.getString(R.string.look_strong)};
+        choice(R.string.opt_edge_smoothing, R.string.opt_edge_smoothing_hint, new String[] {a.getString(R.string.opt_off), "SMAA"}, a.prefs.getInt("smaa", 0), 0, i -> setNumber("smaa", i));
+        choice(R.string.opt_enlarging, R.string.opt_enlarging_hint, new String[] {a.getString(R.string.opt_enlarging_usual), "FSR 1"}, a.prefs.getInt("fsr", 0), 0, i -> setNumber("fsr", i));
+        choice(R.string.opt_paper_shadows, R.string.opt_paper_shadows_hint, strengths, a.prefs.getInt("paper_shadows", 0), 0, i -> setNumber("paper_shadows", i));
+        choice(R.string.opt_old_tv, R.string.opt_old_tv_hint, strengths, a.prefs.getInt("old_tv", 0), 0, i -> setNumber("old_tv", i));
+    }
+
+    private void looksPage() {
+        pageTitle(R.string.opt_page_looks);
+        int[] around = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130};
+        look(R.string.opt_sharpening, R.string.opt_sharpening_hint, "sharpening", new int[] {0, 25, 50, 75, 100}, 0);
+        look(R.string.opt_saturation, R.string.opt_saturation_hint, "saturation", new int[] {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200}, 100);
+        look(R.string.opt_brightness, R.string.opt_brightness_hint, "brightness", around, 100);
+        look(R.string.opt_contrast, R.string.opt_contrast_hint, "contrast", around, 100);
+        look(R.string.opt_gamma, R.string.opt_gamma_hint, "gamma", around, 100);
+    }
+
+    private void look(int label, int hint, String key, int[] percents, int usual) {
+        String[] names = new String[percents.length];
+        int now = a.prefs.getInt(key, usual), at = 0, usualAt = 0;
+        for (int i = 0; i < percents.length; i++) {
+            names[i] = key.equals("sharpening") && percents[i] == 0 ? a.getString(R.string.opt_off) : percents[i] + "%";
+            if (percents[i] == now) at = i;
+            if (percents[i] == usual) usualAt = i;
+        }
+        choice(label, hint, names, at, usualAt, i -> setNumber(key, percents[i]));
     }
 
     private void advancedPage() {
@@ -1002,13 +1059,19 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", Updater.AUTO, Updater.PRE);
+
+    private void setNumber(String key, int value) {
+        a.prefs.edit().putInt(key, value).apply();
+        Native.setOption(key, value);
+    }
 
     private void set(String key, boolean on) {
         a.prefs.edit().putBoolean(key, on).apply();
         if (!OF_THE_APP.contains(key)) Native.setOption(key, on ? 1 : 0);
         else if (key.equals("touch_buzz") || key.equals("stick_follows")) a.applyControlsLook();
         else if (key.equals("face_down")) a.watchFaceDown();
+        else if (key.equals("perf_hud")) a.applyPerf();
         else if (key.equals("rumble")) {
             a.rumble().enabled = on;
             if (on) a.rumble().confirm();

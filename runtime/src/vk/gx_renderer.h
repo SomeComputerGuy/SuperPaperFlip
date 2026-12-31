@@ -133,6 +133,7 @@ private:
     // a copy into a picture with the size of `to`
     void copy_picture(const gx::CopyShape& shape, const gx::Copy& copy, uint32_t kind, Image& to, VkFramebuffer framebuffer);
     void copy_to_display(const gx::Copy& copy);
+    void change_scene(const gx::Frame& frame, uint32_t draws);  // the player's settings for the scene, see looks.h
     void copy_to_texture(const gx::Copy& copy);
     Rect scissor(const gx::View& view) const;
     bool can_be_seen(const gx::View& view) const;
@@ -143,7 +144,7 @@ private:
     VkSampler sampler(uint32_t mode, uint32_t larger = 0);
 
     Options options_;
-    Image color_, depth_, picture_;
+    Image color_, depth_, picture_, other_;  // other_: what color_ was before change_scene, and is again after the next one
     struct Framebuffer {
         VkImage color;
         VkFramebuffer framebuffer;

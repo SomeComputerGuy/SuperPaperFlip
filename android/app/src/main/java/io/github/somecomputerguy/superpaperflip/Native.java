@@ -79,6 +79,7 @@ final class Native {
     static native String[] items();
     static native String[] soundTexts();
     static native boolean giveItem(int number);
+    static native float[] perfStats();  // fps, ms, longest ms, pictures shown per second, 0, frames and seconds since the start, width, height
     static native boolean vsyncMatters();
     static native void stop();
     static native String reportInfo();

@@ -11,6 +11,7 @@
 #include "gx/same_layers.h"
 #include "redraw/buttons.h"
 #include "letters.h"
+#include "looks.h"
 #include "shapes.h"
 #include "runtime.h"
 #include "vk_window.h"
@@ -328,6 +329,7 @@ GxRenderer::~GxRenderer() {
     drop(color_);
     drop(depth_);
     drop(picture_);
+    drop(other_);
     for (const Framebuffer& f : framebuffers_) vkDestroyFramebuffer(R.device, f.framebuffer, nullptr);
     vkDestroyFramebuffer(R.device, picture_framebuffer_, nullptr);
     if (vertices_) vmaDestroyBuffer(R.vma, vertices_, vertices_memory_);
@@ -823,6 +825,8 @@ void GxRenderer::resize(const Options& o) {
     options_ = o;
     if (same) return;
     end_pass();
+    if (other_.image) retire_image(other_);
+    other_ = {};
     for (Framebuffer& f : framebuffers_) retire_framebuffer(f.framebuffer);
     framebuffers_.clear();
     changed_ = {};
@@ -877,6 +881,8 @@ void GxRenderer::show() {
             retire_framebuffer(f.framebuffer);
             return true;
         });
+        if (other_.image) retire_image(other_);
+        other_ = {};
         make_color();
     }
     // what the next draws do not clear goes on as it was
@@ -896,6 +902,39 @@ void GxRenderer::show() {
     prepare(R.tv.img, Use::COPY_SRC);
     prepare(color_, Use::COPY_DST);
     vkCmdCopyImage(command_buffer(), R.tv.img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, color_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(parts.size()), parts.data());
+}
+
+void GxRenderer::change_scene(const gx::Frame& f, uint32_t draws) {
+    if (!looks::over_scene()) {
+        if (other_.image) {
+            std::erase_if(framebuffers_, [&](Framebuffer& f) {
+                if (f.color != other_.image) return false;
+                retire_framebuffer(f.framebuffer);
+                return true;
+            });
+            retire_image(other_);
+            other_ = {};
+        }
+        return;
+    }
+    // the level is what most is drawn in
+    std::vector<uint32_t> times(f.views.size());
+    for (uint32_t n = 0; n < draws; ++n) times[f.draws[n].view]++;
+    looks::Distance distance;
+    if (draws) {
+        const gx::View& v = f.views[std::ranges::max_element(times) - times.begin()];
+        float port[6], see[6];
+        std::memcpy(port, v.viewport, sizeof port), std::memcpy(see, v.projection, sizeof see);
+        distance.steps = depth_picture().steps;
+        distance.flat = v.projection[6] != 0;
+        if (distance.flat) distance.a = 16777215 - port[5] - port[2] * see[5], distance.b = port[2] * see[4] == 0 ? 0 : -1 / (port[2] * see[4]);
+        else distance.a = 16777215 - port[5] + port[2] * see[4], distance.b = port[2] * see[5];
+    }
+    end_pass();
+    if (!other_.image)
+        make_image(other_, kColor, color_.width, color_.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    if (looks::scene(color_, other_, depth_, distance) && std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) == framebuffers_.end())
+        framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, color_.width, color_.height), {color_.width, color_.height}});
 }
 
 void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
@@ -1215,9 +1254,9 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
         k.depth_value = depth_picture().at(float(c.clear_depth));
         return k;
     };
-    if (!wanted && f.copies.size() == 1) {
-        const Clear k = clear_of(f.copies[0]);
-        const bool all = f.copies[0].to_display() && k.color && k.alpha && k.depth;
+    if (!wanted && !f.copies.empty() && std::ranges::count(f.copies, false, &gx::Copy::scene) == 1) {
+        const Clear k = clear_of(f.copies.back());
+        const bool all = f.copies.back().to_display() && k.color && k.alpha && k.depth;
         Rect used{0, 0, 0, 0};
         for (const gx::View& v : f.views) {
             const Rect r = scissor(v);
@@ -1243,7 +1282,9 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
         if (from < to || (c && !clear_.rect.empty())) draw_calls(f, pipelines, tables, from, to, reads_depth ? Clear{} : next);
         from = to;
         if (!c) break;
-        if (c->to_display()) copy_to_display(*c);
+        if (c->scene) {
+            if (wanted) change_scene(f, c->draws);
+        } else if (c->to_display()) copy_to_display(*c);
         else copy_to_texture(*c);
         if (!next.rect.empty()) clear_ = next;
     }

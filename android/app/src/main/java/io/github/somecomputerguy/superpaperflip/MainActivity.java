@@ -164,7 +164,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (String name : new String[] {"skip_fade", "intro_skip", "instant_text", "one_is_no", "hold_again", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep",
                 "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens", "cheat_heal", "cheat_light", "cheat_stylish", "cheat_pit_key", "cheat_missed", "hard", "no_warning", "hud_away", "free_walk", "other_enemies", "health_bars", "sound_texts"})
             if (prefs.contains(name)) Native.setOption(name, prefs.getBoolean(name, false) ? 1 : 0);
-        for (String name : new String[] {"cheat_pickup", "cheat_xp", "cheat_speed"})
+        for (String name : new String[] {"cheat_pickup", "cheat_xp", "cheat_speed", "smaa", "fsr", "paper_shadows", "old_tv", "sharpening", "saturation", "brightness", "contrast", "gamma"})
             if (prefs.contains(name)) Native.setOption(name, prefs.getInt(name, 0));
         Native.setOption("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
@@ -1688,6 +1688,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         touch = new TouchView(this, this::handsChanged);
         all.addView(picture);
         all.addView(touch);
+        perf = null;
+        applyPerf();
         if (Native.gameShown()) {
             atFirstPicture();
             PageScene.close(PageScene.PAGES);
@@ -1707,6 +1709,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         handler.post(memoryCheck);
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver)).button(R.string.opt_ok, null).show();
+    }
+
+    private PerfView perf;
+
+    /** the performance line, as it is chosen */
+    void applyPerf() {
+        final boolean on = prefs.getBoolean("perf_hud", false);
+        if (perf != null && !on) {
+            if (perf.getParent() != null) ((ViewGroup) perf.getParent()).removeView(perf);
+            perf = null;
+        } else if (perf != null) perf.show();
+        else if (on && overGame() != null) overGame().addView(perf = new PerfView(this, prefs, this::perfSettings));
+    }
+
+    private java.util.List<String> perfSettings() {
+        final java.util.List<String> l = new java.util.ArrayList<>();
+        if (prefs.getInt("smaa", 0) != 0) l.add("SMAA");
+        if (prefs.getInt("fsr", 0) != 0) l.add("FSR 1");
+        if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");
+        if (prefs.getInt("old_tv", 0) != 0) l.add("Old TV");
+        if (prefs.getInt("sharpening", 0) != 0) l.add("Sharpened " + prefs.getInt("sharpening", 0) + "%");
+        if (!prefs.getBoolean("redrawn", true)) l.add("Game's own pictures");
+        final String driver = Native.gpuDriver();
+        if (!driver.isEmpty()) l.add(driver);
+        l.add("v" + CrashLogs.appVersion(this));
+        return l;
     }
 
     private void atFirstPicture() {

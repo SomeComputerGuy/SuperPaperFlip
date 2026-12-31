@@ -23,7 +23,8 @@ namespace {
 std::string g_file;
 std::map<std::string, std::string> g_values;
 const std::map<std::string, std::string> kPlain = {{"res_lines", "480"}, {"redrawn", "0"}, {"vsync", "0"}, {"tv_aspect", "0"}, {"leave_state", "0"}, {"cheats", "0"}, {"skip_fade", "0"},
-                                                   {"intro_skip", "0"}, {"instant_text", "0"}, {"one_is_no", "0"}, {"hold_again", "0"}};
+                                                   {"intro_skip", "0"}, {"instant_text", "0"}, {"one_is_no", "0"}, {"hold_again", "0"}, {"smaa", "0"}, {"fsr", "0"}, {"paper_shadows", "0"}, {"old_tv", "0"},
+                                                   {"sharpening", "0"}, {"saturation", "100"}, {"brightness", "100"}, {"contrast", "100"}, {"gamma", "100"}};
 std::map<std::string, std::string> g_plain;  // in the place of the player's, until one is changed
 bool g_is_plain = false;
 
@@ -63,7 +64,7 @@ void apply(const std::string& name) {
     else if (name == "res_lines") live::set_lines(number(name, 0) > 0 ? std::clamp(number(name, 0), 240, 2160) : 0);
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
-    else if (const auto n = whole(word(name, ""))) mods::set_option(name, *n);
+    else if (const auto n = whole(word(name, "")); n && !live::set_look(name, *n)) mods::set_option(name, *n);
 }
 
 }  // namespace

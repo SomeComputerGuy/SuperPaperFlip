@@ -19,6 +19,7 @@
 #include "recomp_table.h"
 #include "redraw/buttons.h"
 #include "runtime.h"
+#include "vk/looks.h"
 #include "vk/gx_renderer.h"
 #include "vk/vk_window.h"
 #include "without_window.h"
@@ -40,6 +41,7 @@ uint32_t g_largest_index = 0xFFFFFFFF;
                "  --six-bits         colours of 6 bits with dithering, as in the console's picture memory\n"
                "  --place <x>        where in a pixel a triangle is looked at, default 7/12; 0.495 is that of Dolphin's software renderer\n"
                "  --loops <n>        plays the recording n times and keeps the last (default 2: the first frame needs the one before)\n"
+               "  --look <name> <n>  one of the player's settings for the picture, as smaa 1\n"
                "  --bytes <folder>   the bytes that each copy to a texture has in the game's memory: <folder>/<number of the picture>_<address>.bin\n"
                "  --capture <from> <to> <size>  the game's processor copies these bytes (addresses, hexadecimal) after a copy to <from>\n"
                "                     instead of the bytes that the recording has at <to>\n"
@@ -305,6 +307,10 @@ int main(int argc, char** argv) {
             using enum gfx::DepthForm;
             if (form != "24" && form != "24s" && form != "float") usage();
             gfx::choose_depth(form == "24" ? Bits24 : form == "24s" ? Bits24Stencil : Float);
+        }
+        else if (a == "--look") {  // as in the settings: smaa 1
+            const std::string name = next();
+            if (!gfx::looks::set(name, std::atoi(next()))) usage();
         }
         else if (a == "--bytes") processor.bytes = next();
         else if (a == "--capture") {

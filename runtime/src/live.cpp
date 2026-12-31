@@ -21,9 +21,11 @@
 #include "states.h"
 #include "system/devices.h"
 #include "system/machine.h"
+#include "system/mods.h"
 #include "system/scenes.h"
 #include "system/state.h"
 #include "system/threads.h"
+#include "vk/looks.h"
 #include "vk/vk.h"
 #include "vk/vk_window.h"
 
@@ -286,6 +288,11 @@ void point(bool down, float x, float y) {
 
 void set_lines(int lines) { g_lines = lines; }
 void set_redrawn(bool on) { g_redrawn = on; }
+bool set_look(const std::string& name, int value) {
+    if (!gfx::looks::set(name, value)) return false;
+    mods::set_option("scene_end", gfx::looks::over_scene());
+    return true;
+}
 
 bool saving() { return g_saving; }
 

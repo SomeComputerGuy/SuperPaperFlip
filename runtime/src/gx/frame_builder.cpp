@@ -157,6 +157,15 @@ void FrameBuilder::action(const Registers& r, uint8_t reg, uint32_t value, uint6
     end_frame();
 }
 
+void FrameBuilder::scene_drawn() {
+    Copy c{};
+    c.draws = uint32_t(frame_.draws.size());
+    c.texture = Copies::kNone;
+    c.scene = true;
+    frame_.copies.push_back(c);
+    joined_ = false;
+}
+
 void FrameBuilder::leave_memory() {
     end_frame();  // whatever it has: the textures it knows are needed or given back
     copies_.drop_all(frame_.old_textures);

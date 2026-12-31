@@ -20,12 +20,15 @@
 #include "menu.h"
 #include "once_hint.h"
 #include "options.h"
+#include "performance.h"
 #include "sdl_painter.h"
 
 namespace desktop::overlay {
 namespace {
 
 constexpr float kSize = 1 / 18.0f, kAt = 0.89f;  // speech bubbles are at the top
+constexpr float kFigures = 1 / 40.0f, kFiguresAt = 0.01f;
+constexpr Uint64 kFiguresEvery = 1000;
 constexpr float kSoundSize = 1 / 26.0f, kSoundsEnd = 0.87f;
 constexpr ui::Color kBack = 0xA0000000, kEdge = 0xFF000000;
 constexpr Uint64 kSaid = 2000, kHint = 8000;
@@ -46,8 +49,8 @@ public:
         window_ = nullptr;
         words_.clear();
     }
-    // Lines under each other, that big beside the window; `ends`: the note ends at that height, else it starts at kAt.
-    void show(SDL_Window* over, const std::string& words, float of_window = kSize, float ends = 0) {
+    // Lines under each other, that big beside the window; `ends`: the note ends at that height, else it starts at `starts`.
+    void show(SDL_Window* over, const std::string& words, float of_window = kSize, float ends = 0, float starts = kAt, ui::Face face = ui::kGame) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(over, &w, &h);
         const float density = SDL_GetWindowPixelDensity(over);
@@ -56,13 +59,13 @@ public:
         for (const char32_t c : ui::wide(words)) c == U'\n' ? lines.emplace_back() : lines.back() += c;
         const auto widest = [&](float size) {
             float all = 0;
-            for (const std::u32string& l : lines) all = std::max(all, ui::font(ui::kGame, l).width(l, size));
+            for (const std::u32string& l : lines) all = std::max(all, ui::font(face, l).width(l, size));
             return all;
         };
         float size = (float)std::min(w, h) * of_window;
         size *= std::min(1.0f, (float)w * 0.97f / (widest(size) + size));
         const int wide = (int)std::ceil((widest(size) + size) / density), high = (int)std::ceil(size * (0.2f + 1.3f * (float)lines.size()) / density);
-        const int x = (int)((float)w / density - (float)wide) / 2, y = (int)((float)h * (ends > 0 ? ends : kAt) / density) - (ends > 0 ? high : 0);
+        const int x = (int)((float)w / density - (float)wide) / 2, y = (int)((float)h * (ends > 0 ? ends : starts) / density) - (ends > 0 ? high : 0);
         if (!window_) {
             window_ = SDL_CreatePopupWindow(over, x, y, wide, high, SDL_WINDOW_TOOLTIP | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY | kGraphics);
             renderer_ = window_ ? windows::renderer(window_) : nullptr;
@@ -82,7 +85,7 @@ public:
         canvas_.begin((float)pw, (float)ph);
         canvas_.round({0, 0, (float)pw, (float)ph}, size * 0.375f, kBack);
         for (size_t i = 0; i < lines.size(); i++) {
-            const ui::Font& font = ui::font(ui::kGame, lines[i]);
+            const ui::Font& font = ui::font(face, lines[i]);
             font.draw(canvas_, lines[i], ((float)pw - font.width(lines[i], size)) / 2, (float)ph / 2 + size * 1.3f * ((float)i - (float)lines.size() / 2) + (size * 1.3f - font.height(size)) / 2, size, ui::kWhite, kEdge, 0);
         }
         painter_->paint(canvas_);
@@ -97,7 +100,8 @@ private:
     int w_ = 0, h_ = 0;
 };
 
-Bubble g_note, g_sounds;
+Bubble g_note, g_sounds, g_figures;
+Uint64 g_figures_next = 0;
 Uint64 g_until = 0;
 std::string g_said;
 OnceHint g_settings_hint(kHint);
@@ -130,6 +134,12 @@ void tick() {
 #endif
     if (const std::string words = sounds(); !words.empty()) g_sounds.show(windows::game(), words, kSoundSize, kSoundsEnd);
     else g_sounds.hide();
+    if (!performance::shown()) g_figures.hide(), g_figures_next = 0;
+    else if (const Uint64 now = SDL_GetTicks(); now >= g_figures_next) {
+        g_figures_next = now + kFiguresEvery;
+        if (const std::string line = performance::line(); line.empty()) g_figures.hide();
+        else g_figures.show(windows::game(), line, kFigures, 0, kFiguresAt, ui::kPlain);
+    }
     const bool says = !menu::is_open() && SDL_GetTicks() < g_until;
     bool hints = false;
     if (!options::number("options_hint", 0)) {
@@ -149,6 +159,9 @@ void tick() {
 void hide() {
     g_note.hide();
     g_sounds.hide();
+    g_figures.hide();
+    g_figures_next = 0;
+    performance::restart();
     g_until = 0;
 }
 

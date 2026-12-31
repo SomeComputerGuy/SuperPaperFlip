@@ -214,6 +214,8 @@ You can also [build it yourself](docs/BUILD.md).
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display
+- **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
+- **Your own look:** colours, sharpness, paper shadows, and the lines of an old television; all off from the start
 - **Frame rate:** 60 fps, also with a European disc
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
@@ -361,6 +363,8 @@ Switch them on and off while you play. Back up your save first.
 - The game runs at 60 fps, as on the Wii, also with a European disc.
 - **Resolution:** under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
 - **Too slow?** Choose a lower resolution there.
+- **Edge smoothing, enlarging, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
+- **Colours and sharpness:** on their own page under **Graphics**. Counters, texts and menus stay as they are.
 
 **Already set up for you**
 
@@ -418,7 +422,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - [Super-Paper-Mario-Patch](https://github.com/Wii-Patches/Super-Paper-Mario-Patch) (MIT) by Wii-Patches: Classic and GameCube controllers in the original game, a model for our buttons.
 
 **Libraries:**
-- **In `runtime/third_party/`:** [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and [GamepadMotionHelpers](https://github.com/JibbSmart/GamepadMotionHelpers) (MIT)
+- **In `runtime/third_party/`:** [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause), [GamepadMotionHelpers](https://github.com/JibbSmart/GamepadMotionHelpers) (MIT), [SMAA](https://github.com/iryoku/smaa) (MIT) and [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT)
 - **Downloaded by the build:** glslang, SPIRV-Tools, SPIRV-Headers, Vulkan Memory Allocator, volk, libarchive, XZ Utils, bzip2, stb_truetype, Basis Universal (Apache-2.0) and LLVM
 - **Also for Android:** libadrenotools (BSD-2-Clause)
 - **Also for computers:** SDL (Zlib)

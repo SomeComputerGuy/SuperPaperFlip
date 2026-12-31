@@ -433,7 +433,14 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "muted") audio::set_muted(value != 0);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);
-    else if (!mods::set_option(n, value)) LOG("[settings] there is no %s", n.c_str());
+    else if (!live::set_look(n, value) && !mods::set_option(n, value)) LOG("[settings] there is no %s", n.c_str());
+}
+JNI_FN(jfloatArray, perfStats)(JNIEnv* env, jclass) {
+    float n[gfx::kPerfStats];
+    gfx::perf_stats(n);
+    jfloatArray out = env->NewFloatArray(gfx::kPerfStats);
+    if (out) env->SetFloatArrayRegion(out, 0, gfx::kPerfStats, n);
+    return out;
 }
 JNI_FN(jboolean, vsyncMatters)(JNIEnv*, jclass) { return gfx::vsync_matters(); }
 

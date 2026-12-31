@@ -144,6 +144,7 @@ struct Copy {
     uint32_t blend_mode, depth_mode;  // which parts are cleared: those that draws may change
     uint32_t control;
     uint32_t texture;  // the number of the texture that it makes, Copies::kNone: none
+    bool scene = false;  // no copy: the scene is drawn here (kSceneDrawn)
     bool to_display() const { return control >> 14 & 1; }
 };
 

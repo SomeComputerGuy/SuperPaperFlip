@@ -31,7 +31,7 @@ void save_caches();
 
 // performance overlay: {game fps, game frame time avg ms, worst ms, presented fps, frame generation GPU ms}
 // over the last second, {game frames so far, their seconds} (any thread)
-constexpr int kPerfStats = 7;
+constexpr int kPerfStats = 9;
 void perf_stats(float out[kPerfStats]);
 // the running GPU driver's name and version ("" before the renderer started)
 const char* driver_info();

@@ -42,9 +42,12 @@
 | Higher resolution than on the Wii | Now |
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | Choose the resolution, up to 4K | Now, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
+| Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |
+| Sharpness, colours, brightness, contrast, gamma | Now, not tried on a device yet |
+| Paper shadows, old television | Now, not tried on a device yet |
 | Your own Adreno driver package | Now, not tried yet |
 | Profiles for each device | Now, for the Raspberry Pi 4 and the Orange Pi 5; more are planned |
-| Performance overlay | Planned |
+| Performance overlay | Now, not tried on a device yet |
 
 ## Frame rate
 

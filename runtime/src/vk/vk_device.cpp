@@ -27,6 +27,7 @@
 #include "native_window.h"
 #include "first_picture.h"
 #include "fg_pace.h"
+#include "looks.h"
 #include "lsfg.h"
 #include "deep_thread.h"
 #include "platform.h"
@@ -1426,6 +1427,8 @@ VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_p
 
 template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) { return create_module(spv, sizeof spv); }
 
+constexpr int kPresentNumbers = 20;  // the push constants of present.frag
+
 void create_present_objects() {
     g_present_vs = make_module(kPresentVS);
     g_present_fs = make_module(kPresentFS);
@@ -1435,7 +1438,7 @@ void create_present_objects() {
     dl.bindingCount = 1;
     dl.pBindings = &b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g_present_dsl));
-    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 64};
+    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * kPresentNumbers};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1;
     pl.pSetLayouts = &g_present_dsl;
@@ -1814,7 +1817,7 @@ bool raspberry_pi4() { return R.props.vendorID == 0x14E4 && R.props.deviceID == 
 // So the window's picture is as large as the game's there, with the same bars beside it.
 VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window) {
     const VkExtent2D game = R.tv.part.extent;
-    if (!raspberry_pi4() || !native_window::window_system_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
+    if (!raspberry_pi4() || looks::enlarges() || looks::television() > 0 || !native_window::window_system_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
     float at[4];
     fit({}, kPictureShape, at, window, g_tv_aspect);
     const auto with_bars = [](uint32_t size, float share) { return uint32_t(int(size) + 2 * int(std::lround(size * (1 / share - 1) / 2))); };
@@ -1883,9 +1886,27 @@ TrimRect quad_pixels(float shape, const ScreenRect& r, VkExtent2D ext, int mode,
 
 constexpr float kUpscaleSharpness = 0.5f;
 
-void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen& scr, float shape, const ScreenRect& r, VkExtent2D ext, int mode = 0, int turn = 0) {
+// The picture to draw instead of `scr`, before the pass that draws it: enlarged by FSR 1, if it is drawn larger than it is
+Screen& enlarged(Screen& scr, float shape, const ScreenRect& r, VkExtent2D ext, int mode, int place) {
+    static Screen large[looks::kPlaces];
+    if (!looks::enlarges() || !scr.img.image || scr.srgb) return scr;
+    float at[4];
+    fit(r, shape, at, ext, mode);
+    const float w = at[2] * (float)ext.width, h = at[3] * (float)ext.height, most = (float)R.props.limits.maxImageDimension2D;
+    if (w < (float)scr.part.extent.width * 1.05f || h < (float)scr.part.extent.height * 1.05f || w > most || h > most) return scr;
+    const VkExtent2D size{(uint32_t)std::lround(w), (uint32_t)std::lround(h)};
+    const looks::Enlarged made = looks::enlarge(scr.img, scr.part, size.width, size.height, place);
+    if (!made.img) return scr;
+    Screen& to = large[place];
+    to.img = *made.img;
+    to.img.view = made.view;
+    to.part = {{0, 0}, size};
+    return to;
+}
+
+void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen& scr, float shape, const ScreenRect& r, VkExtent2D ext, int mode = 0, int turn = 0, bool game = false) {
     if (!scr.img.image) return;
-    float pc[16] = {};
+    float pc[kPresentNumbers] = {};
     fit(r, shape, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
@@ -1903,6 +1924,11 @@ void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen&
     pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
     pc[12] = (float)scr.part.offset.x, pc[13] = (float)scr.part.offset.y;
     pc[14] = (float)scr.part.extent.width, pc[15] = (float)scr.part.extent.height;
+    if (game && looks::television() > 0) {
+        pc[16] = looks::television();
+        pc[18] = pc[2] * (float)ext.width, pc[19] = pc[3] * (float)ext.height;
+        pc[17] = std::min(240.0f, std::floor(pc[19] / 3));
+    }
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     VkDescriptorImageInfo ii{R.linearClamp, whole_view(scr.img), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
@@ -1913,7 +1939,7 @@ void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen&
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
     const bool enlarged = std::max(pc[14] / (pc[2] * ext.width), pc[15] / (pc[3] * ext.height)) < 0.95f;  // as in present.frag
     const bool sharpened = enlarged && !raspberry_pi4();  // the sampler alone enlarges too, softer and four times faster
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sharpened || scr.srgb ? pipelines.full : pipelines.copy());
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sharpened || scr.srgb || pc[16] > 0 ? pipelines.full : pipelines.copy());
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
@@ -1989,11 +2015,12 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
     if (page) page->prepare();
+    const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
+    Screen& game = page ? R.tv : enlarged(R.tv, picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode, 0);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
-    const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
     const bool secondDrawn = g_drc_visible && R.drc.img.image;
     const TrimRect secondPx = secondDrawn ? quad_pixels(own_shape(R.drc), g_drc_rect, g_sc.extent, 0, false) : TrimRect{};
     const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image && !(secondDrawn && trim_covers({secondPx}, quad_pixels(picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode, true)));
@@ -2016,7 +2043,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
     else if (const PresentPipelines& pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
-        if (tvDrawn) draw_screen(cmd, pipe, R.tv, picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode);
+        if (tvDrawn) draw_screen(cmd, pipe, game, picture_shape(g_sc), g_tv_rect, g_sc.extent, tvMode, 0, true);
         if (secondDrawn) draw_screen(cmd, pipe, R.drc, own_shape(R.drc), g_drc_rect, g_sc.extent);
     }
     vkCmdEndRenderPass(cmd);
@@ -2345,7 +2372,7 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (VkPipeline pipe = (noClear ? g_sc.pipelineNoClear : g_sc.pipeline).copy()) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[16] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height};  // the whole window; already display encoded
+    float pc[kPresentNumbers] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
@@ -2783,6 +2810,7 @@ bool present_frame_fg() {
     const bool covered = g_comp.pipeline && trim_covers(drawnPx, {0, 0, (int)w, (int)h});
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    Screen& game = enlarged(R.tv, kPictureShape, tvRect, {w, h}, tvMode, 1);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
@@ -2802,7 +2830,7 @@ bool present_frame_fg() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (g_comp.pipeline) {
-        if (tvDrawn) draw_screen(cmd, g_comp.pipeline, R.tv, kPictureShape, tvRect, {w, h}, tvMode);
+        if (tvDrawn) draw_screen(cmd, g_comp.pipeline, game, kPictureShape, tvRect, {w, h}, tvMode, 0, true);
         if (secondDrawn) draw_screen(cmd, g_comp.pipeline, R.drc, own_shape(R.drc), drcRect, {w, h});
     }
     vkCmdEndRenderPass(cmd);
@@ -3350,6 +3378,8 @@ static void perf_frame() {
         g_perf[1] = (float)(sumMs / frames);
         g_perf[2] = (float)maxMs;
         g_perf[3] = (float)((p - presents0) / el);
+        g_perf[7] = (float)R.tv.part.extent.width;
+        g_perf[8] = (float)R.tv.part.extent.height;
         g_perf[4] = fg::loaded() ? fg::gpu_ms() : 0.0f;
         if (platform::detailed_log()) LOG("[perf] game %.1f fps, frame %.1f ms, max %.1f, late %d", g_perf[0], g_perf[1], g_perf[2], late);
         late = 0;
@@ -3510,6 +3540,7 @@ void swap() {
     if (sync_gpu) wait_idle();
     end_pass();
     R.frame++;
+    looks::next_frame();
     // an installed GPU driver ran the game for a few seconds: its start marker goes (MainActivity
     // switches back to the system driver if it finds one); not if the system driver runs instead
     if (R.frame == 120 && !g_driver_fallback)

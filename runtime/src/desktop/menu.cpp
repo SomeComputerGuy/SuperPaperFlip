@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "performance.h"
 
 #include <algorithm>
 #include <cctype>
@@ -10,6 +11,7 @@
 #include <future>
 #include <map>
 #include <optional>
+#include <span>
 #include <utility>
 
 #include "../audio_out.h"
@@ -206,6 +208,31 @@ std::vector<Row> advanced() {
     return rows;
 }
 
+std::vector<Row> quality() {
+    static constexpr int kSteps[] = {0, 1, 2};
+    static constexpr int kTwo[] = {0, 1};
+    const std::vector<std::string> strengths = {text("opt_off"), text("look_light"), text("look_strong")};
+    return {title("opt_page_quality"), choice("opt_edge_smoothing", "opt_edge_smoothing_hint", "smaa", kTwo, {text("opt_off"), "SMAA"}, 0),
+            choice("opt_enlarging", "opt_enlarging_hint", "fsr", kTwo, {text("opt_enlarging_usual"), "FSR 1"}, 0),
+            choice("opt_paper_shadows", "opt_paper_shadows_hint", "paper_shadows", kSteps, strengths, 0), choice("opt_old_tv", "opt_old_tv_hint", "old_tv", kSteps, strengths, 0)};
+}
+
+std::vector<Row> looks() {
+    static constexpr int kSharp[] = {0, 25, 50, 75, 100};
+    static constexpr int kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200};
+    static constexpr int kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130};
+    const auto percent = [](std::span<const int> values) {
+        std::vector<std::string> names;
+        for (const int v : values) names.push_back(std::to_string(v) + "%");
+        return names;
+    };
+    std::vector<std::string> sharp = percent(kSharp);
+    sharp[0] = text("opt_off");
+    return {title("opt_page_looks"), choice("opt_sharpening", "opt_sharpening_hint", "sharpening", kSharp, sharp, 0), choice("opt_saturation", "opt_saturation_hint", "saturation", kSaturations, percent(kSaturations), 100),
+            choice("opt_brightness", "opt_brightness_hint", "brightness", kAround, percent(kAround), 100), choice("opt_contrast", "opt_contrast_hint", "contrast", kAround, percent(kAround), 100),
+            choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100)};
+}
+
 std::vector<Row> graphics() {
     g_shape = {windows::fullscreen(), windows::other_shape()};
     const int saved = options::number("res_lines", 0);
@@ -226,6 +253,9 @@ std::vector<Row> graphics() {
     }
     rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
     rows.push_back(heading("opt_group_more"));
+    rows.push_back(page("opt_page_quality", text("opt_page_quality_hint"), quality));
+    rows.push_back(page("opt_page_looks", text("opt_page_looks_hint"), looks));
+    rows.push_back(performance::row());
     rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
     return rows;
 }

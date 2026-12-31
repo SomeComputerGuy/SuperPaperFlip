@@ -26,6 +26,7 @@ public:
 
     void draw(const Registers& r, const Draw& d) override;
     void action(const Registers& r, uint8_t reg, uint32_t value, uint64_t position) override;
+    void scene_drawn() override;
 
     // The game has written there: it cleaned the processor's cache over these bytes.
     void memory_written(uint32_t address, uint32_t size) {

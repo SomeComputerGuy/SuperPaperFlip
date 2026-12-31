@@ -18,6 +18,8 @@ enum class Primitive : uint8_t { Quads, Quads2, Triangles, Strip, Fan, Lines, Li
 // Two commands the chip does not have, for what is drawn into the game's picture in addition: the registers as they are now
 // are kept, and they are as they were.
 constexpr uint8_t kKeepRegisters = 0x50, kRestoreRegisters = 0x58;
+// and a third one: the scene is drawn, the counters and texts over it follow
+constexpr uint8_t kSceneDrawn = 0x70;
 
 struct List {
     uint32_t address;  // as in the stream
@@ -47,6 +49,7 @@ public:
     virtual void list_begin(const Registers&, const List&) {}
     virtual void list_end(const Registers&, const List&) {}
     virtual void vertex_cache_invalidated() {}
+    virtual void scene_drawn() {}
 
     // Not empty: what was wrong with the last draw or action. The parser stops there and names the place.
     const std::string& failure() const { return failure_; }
