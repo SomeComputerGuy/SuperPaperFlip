@@ -113,6 +113,7 @@ an2_dark func 81831AAC
 marioStylish func 80129700
 npcDropItem func 801DC28C
 npcs data 805D7988
+pixlCanChange func 80142D74
 charPixlItemWinOpen func 801911D8
 itemNoEffect func 80026C10
 marioUpdateKeyData func 8014C7A8

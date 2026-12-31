@@ -21,6 +21,7 @@
 #include "states.h"
 #include "system/devices.h"
 #include "system/machine.h"
+#include "system/mods.h"
 #include "system/scenes.h"
 #include "system/state.h"
 #include "system/threads.h"
@@ -226,6 +227,7 @@ bool graphics_fit(const std::vector<uint8_t>& part) {
 void load_graphics(const std::vector<uint8_t>& part, void (*memory)()) {
     if (g_options.loaded) g_options.loaded();
     scenes::stop();
+    mods::state_loaded();
     FixedState fixed;
     memcpy((void*)&fixed, part.data(), sizeof fixed);
     const auto palettes = part.begin() + sizeof fixed;

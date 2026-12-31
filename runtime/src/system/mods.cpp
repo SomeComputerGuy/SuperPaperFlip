@@ -13,6 +13,7 @@
 
 #include "../guest_map.h"
 #include "../hardware.h"
+#include "../runtime.h"
 #include "captions.h"
 #include "clock.h"
 #include "health_bars.h"
@@ -34,7 +35,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
     {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}, {"health_bars", &bars}, {"sound_texts", &sound_texts}};
 
-uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras, g_items, g_message_place;  // where the program has them
+uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras, g_items, g_message_place, g_can_change;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
@@ -179,16 +180,25 @@ uint32_t g_coins = 0;  // at the end of the step before
 // A room is open: what is given stays in the player's game. On the title screen the last one's is still there, too.
 bool in_game() { return scenes::state() & scenes::kInRoom; }
 
+void forget_gifts() {
+    gifts = 0;
+    const std::lock_guard<std::mutex> lock(g_waiting_mutex);
+    g_waiting.clear(), g_any_waiting = false;
+}
+
+uint32_t g_next = 0;  // the character or Pixl that shall come now, during one call of pausewinUpdate
 constexpr int kPatience = 15;  // steps
 std::atomic<int> g_waited{0};  // how long the wish for another character is there
 
 void every_step(Cpu* c) {  // after the game's scripts, before the number of coins on the screen moves
+    g_next = 0;
     if (wish && ++g_waited > kPatience) wish = 0;
-    if (in_game()) fill_bag(c);
+    if (!in_game() && (gifts || g_any_waiting)) forget_gifts();
+    fill_bag(c);
     if (cheat(coins)) st32(g_pouch + 0x1C, kMostCoins);
     g_coins = ld32(g_pouch + 0x1C);
     if (cheat(tokens)) st32(g_pouch + 0x688, 9999);
-    if (gifts.load(std::memory_order_relaxed) && in_game()) give(gifts.exchange(0));
+    if (gifts.load(std::memory_order_relaxed)) give(gifts.exchange(0));
 }
 void picked_coins(Cpu* c) { c->r[3] *= times(pickup, 1); }
 void enemy_points(Cpu* c) {
@@ -285,11 +295,10 @@ uint32_t other_kind(std::span<const Kind> kinds, uint32_t number, uint32_t hp, u
     return fitting[chance % count];
 }
 void enemy_comes(Cpu* c) {
-    static char room[32];
-    static uint32_t visit = 0;
+    static uint32_t visits = ~0u, visit = 0;
+    if (!on(other_enemies)) return;
+    if (visits != scenes::rooms_entered()) visits = scenes::rooms_entered(), visit = (uint32_t)console::now(c) + visits * 0x9E3779B1u;
     const char* now = (const char*)ppc_ptr(g_room);
-    if (!on(other_enemies)) return void(room[0] = 0);
-    if (strncmp(room, now, sizeof room - 1)) strncpy(room, now, sizeof room - 1), visit = (uint32_t)console::now(c);
     for (const char* none : kNoOthers) if (!strcmp(now, none)) return;
     for (const auto& chapter : kChapters) {
         if (strncmp(now, chapter.rooms, 2) || !isdigit((unsigned char)now[2])) continue;
@@ -326,7 +335,6 @@ void left_item(Cpu* c) {
 // ---- another character or Pixl, by the game's own way without its menu
 
 constexpr uint32_t kFirst = 216, kPixl = 221, kLast = 231;  // characters, then Pixls; 220 is Tippi
-uint32_t g_next = 0;                                         // it shall come now
 
 // The one in the bag that `want` means and that can be chosen, or 0
 uint32_t wanted(uint32_t want) {
@@ -343,13 +351,21 @@ uint32_t wanted(uint32_t want) {
     }
     return 0;
 }
+// The game's own answer, which its menu asks for: not while the one that is out can't be seen, for example.
+bool pixl_can_change(Cpu* c) {
+    const Cpu before = *c;
+    g_ppc_text_table[(g_can_change - guestmap::kTextBase) / 4](c);
+    const bool can = c->r[3];
+    *c = before;
+    return can;
+}
 void quick_buttons(Cpu* c) {  // "Were 1 and 2 pressed?" Then the game sees if the player may change now and pauses.
     g_next = 0;
     const uint32_t want = wish.load(std::memory_order_relaxed);
     if (!want) return;
     const uint32_t next = wanted(want);
     if (!next) return void(wish = 0);
-    if (next >= kPixl && ld32(g_player + 4) & 0x10002) return;  // as the menu refuses it
+    if (next >= kPixl && !pixl_can_change(c)) return;
     g_next = next, c->r[3] = 1;
 }
 // The menu was opened, or was not for `g_next`: r4 is the next step of the game's quick menu, r3 its data.
@@ -433,7 +449,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (!good(offset)) return err = std::string("the program is not as expected in ") + s.function, false;
         sites.push_back({at + offset, other && s.run_other ? s.run_other : s.run});
     }
-    if (!find("msgSearch", at)) return false;
+    if (!find("msgSearch", at) || !find("pixlCanChange", g_can_change)) return false;
     if (word(at + 0x18) >> 16 != 0x83ED) return err = "the program is not as expected in msgSearch", false;  // lwz r31, ..(r13)
     g_message_place = word(at + 0x18) & 0xFFFF;
     if (!find("hudMain", at)) return false;
@@ -444,6 +460,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
 }
 
 bool switching() { return g_next; }
+void state_loaded() { forget_gifts(), wish = 0; }
 
 std::vector<Item> items() {
     std::vector<Item> all;

@@ -25,6 +25,7 @@ enum : uint32_t { kHint = 1, kFast = 2, kInRoom = 4 };
 // any thread. kHint: a scene has been running for a while, and the player may not know of the button; kInRoom: to_title() works
 uint32_t state();
 inline bool fast() { return state() & kFast; }
+uint32_t rooms_entered();  // counts them, also the same one again (game's thread)
 void to_title();     // any thread: as after "Game Over", the game leaves the room and shows its title
 void stop();         // until the button is pressed again
 

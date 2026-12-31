@@ -44,6 +44,7 @@ bool give_item(uint32_t number);  // in the game's next step; false: the bag is 
 // "switch" is a wish of the player: another character or Pixl without the quick menu. The game takes it when that menu could
 // open, or it ends after a quarter of a second.
 enum Switch { kNextCharacter = 1, kNextPixl = 2 };  // or the number of one, 216 to 231
+void state_loaded();  // what the player asked for before is not for this game
 bool switching();  // the quick menu opens for it (game thread)
 
 }  // namespace mods

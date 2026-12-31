@@ -23,7 +23,8 @@ std::atomic<bool> g_hold{false}, g_stop{false}, g_title{false};
 std::atomic<uint32_t> g_state{0};
 bool g_offered = false, g_held = false, g_again = false;
 int g_asked = 0, g_lasts = 0, g_held_steps = 0;
-uint32_t g_steps = 0;
+uint32_t g_steps = 0, g_rooms = 0;
+bool g_changes = false;
 Clock::time_point g_since;
 
 bool runs() { return g_state.load(std::memory_order_relaxed) & kFast; }
@@ -59,6 +60,7 @@ void after_field() {
     if (!g_at.player) return;
     leave_for_title(ld32(g_at.now), ld32(g_at.now + 4));
     const uint32_t now = ld32(g_at.now), next = ld32(g_at.now + 4);
+    if (const bool changes = now == kChangesMap; changes != g_changes) g_changes = changes, g_rooms += changes;
     const bool plays = now == kPlaying && next == kPlaying, between = !plays && (now == kPlaying || now == kChangesMap) && (next == kPlaying || next == kChangesMap);
     const bool scene = plays && (int8_t)ld8(g_at.player + kStandsStill) > 0;
     if (g_asked) g_asked--;
@@ -72,6 +74,7 @@ void after_field() {
 }
 
 uint32_t state() { return g_state.load(std::memory_order_relaxed); }
+uint32_t rooms_entered() { return g_rooms; }
 void to_title() { g_title = true; }
 void stop() { g_stop = true, g_state = 0; }
 void set_hold(bool on) { g_hold = on; }
