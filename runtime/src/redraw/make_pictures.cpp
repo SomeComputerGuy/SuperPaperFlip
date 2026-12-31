@@ -450,7 +450,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
             for (uint32_t i = 0; i < art::pictures(tpl) && !stopped(); i++, n++) {
                 progress = unsigned(9999 * (read + size * n / count) / std::max<uint64_t>(all, 1));
                 art::Picture p;
-                if (!art::picture(tpl, i, p)) continue;
+                if (!art::picture(tpl, i, p) || shown_for(p.texture) != p.texture) continue;
                 const auto [known, first] = seen.try_emplace(p.texture, p.smaller.size());
                 if (!first && known->second >= p.smaller.size()) continue;
                 known->second = p.smaller.size();

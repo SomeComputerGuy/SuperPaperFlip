@@ -25,6 +25,10 @@ namespace redraw {
 constexpr uint32_t kVersion = 7;  // of the file. When pictures are drawn in another way, only those are drawn again: see changed.h
 constexpr uint32_t kLevels = 3;  // of each drawing; the last one is as large as the original. Smaller ones that the disc has follow as they are
 
+// The picture that is redrawn and shown for this one. On every disc the starry sky of 19 rooms of chapters 4-1 to 4-3 is put
+// together wrongly, with a break through its middle; the first room of 4-1 has the same sky whole.
+constexpr uint64_t shown_for(uint64_t texture) { return texture == 0x05B2D0F39E9DB43E ? 0x1D881E5F97CA2DF1 : texture; }
+
 // The file: a head, then one record after the other, a picture or a note about the work. It only grows, so what was made before the
 // app was closed stays; a picture that is drawn again counts instead of the one before, see tidy(). Beside it lies a list of the
 // records, so that a start does not have to look at each: it is written now and then, only what was added after it is looked at.

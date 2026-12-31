@@ -486,9 +486,10 @@ void GxRenderer::take_textures(const gx::Frame& f) {
 }
 
 bool GxRenderer::take_drawing(const gx::NewTexture& t, const uint32_t* texels, Texture& to) {
-    const std::optional<redraw::Pictures::Entry> e = pictures_ ? pictures_->find(t.name.texture) : std::nullopt;
+    const uint64_t name = redraw::shown_for(t.name.texture);
+    const std::optional<redraw::Pictures::Entry> e = pictures_ ? pictures_->find(name) : std::nullopt;
     if (!e || e->w != t.width || e->h != t.height || e->smaller + 1 < t.levels) return false;
-    Sharp& l = sharp_[t.name.texture];
+    Sharp& l = sharp_[name];
     if (!l.width) {
         l.drawing = true;
         l.steps = redraw::kLevels - 1;
