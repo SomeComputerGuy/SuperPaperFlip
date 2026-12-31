@@ -380,10 +380,13 @@ std::string free_name() {
     return free;
 }
 
+// The drive has the new name before it loses the old one, and both changes before the next move: without a journal (FAT) it keeps
+// them in any order, and what two names lead to would be deleted with one of them.
 bool move(const fs::path& from, const fs::path& to) {
     std::error_code e;
-    fs::create_directories(to.parent_path(), e);
-    return !e && saves::rename_over(from.string(), to.string());
+    const fs::path in = to.parent_path(), out = from.parent_path();
+    const bool made = fs::create_directories(in, e);
+    return !e && (!made || saves::write_folder(in.parent_path())) && saves::rename_over(from.string(), to.string()) && saves::write_folder(in) && (in == out || saves::write_folder(out));
 }
 
 // It waits at `next`, or it is in use: then what was there is at `before`. Neither: something else has taken it away.

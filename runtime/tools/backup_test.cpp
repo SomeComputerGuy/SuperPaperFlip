@@ -366,6 +366,10 @@ static void not_whole() {
     bool all = true;
     for (const char* name : {"R8PE/wiimario00", "R8PE/wiimario01", "R8PE/wiimario02", "R8PE/wiimario03", "R8PE/banner.bin", "R8PE"}) all &= g_flushed.contains(fs::weakly_canonical(g_at / "save/restoring/save" / name).string());
     check(all, "the device has the restored files before they take their place");
+    g_flushed.clear();
+    const fs::path at = fs::weakly_canonical(g_at / "save");
+    check(finish() && std::ranges::any_of(g_flushed, [&](const std::string& f) { return f.starts_with((at / "before-").string()); }) && g_flushed.contains((at / "restored/save").string()) && g_flushed.contains(at.string()),
+          "and each folder that a save leaves or comes to");
 #endif
     prepare(), put(waits / "wiimario00", {});
     refused("a restored file that is empty is not used");
