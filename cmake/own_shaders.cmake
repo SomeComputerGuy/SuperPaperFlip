@@ -29,7 +29,7 @@ function(own_shader source)
   set(SPV_INCS ${SPV_INCS} ${out} PARENT_SCOPE)
 endfunction()
 foreach(sh present.vert present.frag present_plain.frag page.vert page.frag gx.vert gx.frag gx_copy.vert gx_copy.frag gx_copy_display.frag gx_copy.comp gx_clear.frag
-    cover.vert colours.frag paper.frag smaa_edge.vert smaa_edge.frag smaa_weight.vert smaa_weight.frag smaa_blend.vert smaa_blend.frag fsr_easu.frag fsr_rcas.frag)
+    cover.vert colours.frag paper.frag smaa_edge.vert smaa_edge.frag smaa_weight.vert smaa_weight.frag smaa_blend.vert smaa_blend.frag fsr_easu.frag fsr_rcas.frag motion.vert motion.frag between.frag)
   own_shader(${sh})
 endforeach()
 own_shader(gx.frag gx_early.frag EARLY)

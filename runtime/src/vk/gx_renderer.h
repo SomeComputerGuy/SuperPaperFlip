@@ -114,7 +114,7 @@ private:
     struct Tables;
 
     void create_passes();
-    void draw_frame(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, bool wanted);
+    void draw_frame(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, bool wanted, bool again = false);
     void take_vertices(const gx::Frame& frame, const std::vector<uint32_t>& cached);
     void take_textures(const gx::Frame& frame);
     void drop_textures();
@@ -143,6 +143,9 @@ private:
     // a copy into a picture with the size of `to`
     void copy_picture(const gx::CopyShape& shape, const gx::Copy& copy, uint32_t kind, Image& to, VkFramebuffer framebuffer);
     void copy_to_display(const gx::Copy& copy);
+    bool copies_as_it_is(const gx::Copy& copy) const;  // the display copy needs no picture of its own
+    void keep_scene(const gx::Copy& copy);  // for the pictures in between, see between.h
+    void take_moves(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Tables& tables);
     void drop_other();
     void change_scene(const gx::Frame& frame, uint32_t draws);  // the player's settings for the scene, see looks.h
     void copy_to_texture(const gx::Copy& copy);
@@ -171,6 +174,7 @@ private:
     bool shown_memory_ = false;
     VkRect2D shown_{};
     Clear clear_;
+    bool whole_before_ = true;  // the frame before ended a picture
     std::array<float, 3> last_plane_{};  // where the last triangle had its depth
 
     struct Kept {
