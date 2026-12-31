@@ -30,7 +30,7 @@ void runs_fine() {
 }  // namespace
 
 void prepare() {
-    if (!options::number("leave_state", 0)) return;
+    if (!options::in_use("leave_state", 0)) return;
     g_waiting = true;
     states::hold_start(true);
 }
@@ -67,7 +67,7 @@ void tick() {
 void leave() {
     if (std::exchange(g_left, true)) return;
     closed_at_start();
-    if (options::number("leave_state", 0)) states::save_on_leave();
+    if (options::in_use("leave_state", 0)) states::save_on_leave();
 }
 
 void stay() { g_left = false; }

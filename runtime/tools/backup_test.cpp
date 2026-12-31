@@ -1,4 +1,5 @@
 // Backups, restores, interrupted ones, and saves from a Wii or Dolphin: backup_test NEW_FOLDER
+#include <cstddef>
 #include <fcntl.h>
 #include <unistd.h>
 

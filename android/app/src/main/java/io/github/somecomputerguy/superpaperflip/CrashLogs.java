@@ -66,22 +66,23 @@ final class CrashLogs {
         return out;
     }
 
-    static boolean offerNew(Activity a, SharedPreferences prefs, boolean inFront, Runnable then) {
+    static boolean offerNew(Activity a, SharedPreferences prefs, boolean inFront, Runnable then, Runnable safe, Runnable reset) {
         List<File> logs = list(a, prefs);
         if (logs.isEmpty()) return false;
         File newest = logs.get(0);
         if (!inFront && newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
         prefs.edit().putLong("crash_seen_ms", newest.lastModified()).apply();
-        showOffer(a, prefs, newest, then);
+        showOffer(a, prefs, newest, then, safe, reset);
         return true;
     }
 
-    private static void showOffer(Activity a, SharedPreferences prefs, File log, Runnable then) {
+    private static void showOffer(Activity a, SharedPreferences prefs, File log, Runnable then, Runnable safe, Runnable reset) {
         boolean tv = MainActivity.isTv(a);
-        Runnable again = () -> showOffer(a, prefs, log, then);
-        GameDialog d = new GameDialog(a).title(R.string.crash_title).message(tv ? R.string.crash_info : R.string.crash_text_report).cancelable(false).centred();
+        Runnable again = () -> showOffer(a, prefs, log, then, safe, reset);
+        GameDialog d = new GameDialog(a).title(R.string.crash_title).message(a.getString(tv ? R.string.crash_info : R.string.crash_text_report) + "\n\n" + a.getString(R.string.crash_reset_text)).cancelable(false).centred();
         if (!tv) d.info(() -> details(a, R.string.crash_info));
-        d.button(R.string.crash_start_game, then).primary()
+        d.button(R.string.crash_start_game, then).primary().button(R.string.crash_safe_mode, safe).button(R.string.crash_reset, reset)
+                .button(R.string.opt_check_game, () -> GameCheck.ask((MainActivity) a, again))
                 .button(tv ? R.string.crash_save : R.string.crash_share, () -> share(a, prefs, List.of(log), then, again));
         if (!tv) d.button(R.string.crash_github, () -> reportOnGitHub(a, prefs, () -> read(log), false, again, then));
         d.button(R.string.opt_quit, ((MainActivity) a)::quitApp).destructive().show();
@@ -555,6 +556,7 @@ final class CrashLogs {
             set.append(' ').append(e.getKey()).append('=').append(v);
         }
         s.append(set);
+        if (SafeStart.on) s.append("\nsafe mode: yes, the game changes and picture settings above are not in use");
         return s.toString();
     }
 

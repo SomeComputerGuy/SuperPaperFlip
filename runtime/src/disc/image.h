@@ -2,6 +2,7 @@
 // split, encrypted or not, with or without the update partition.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -37,5 +38,13 @@ private:
 // becomes the image found there. They stay for the next time the same archive is opened, also by another process while
 // this one uses them, and go when another file is opened. "": without unpacking.
 std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err);
+
+// Reads all of the game, from an image or an unpacked disc. An image has a checksum for each 1024 bytes, unless it was made without.
+struct Checked {
+    bool whole = false, sums = false, stopped = false;
+    std::string part;  // the first file that is damaged; "" and not whole: the image cannot be opened
+};
+using GoesOn = std::function<bool(uint64_t done, uint64_t all)>;
+Checked check(std::string path, const std::string& work, const GoesOn& goes_on);  // `work` as for open_any()
 
 }  // namespace disc

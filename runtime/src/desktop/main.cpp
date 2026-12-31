@@ -133,16 +133,18 @@ bool has_desktop_files() {
 #endif
 
 // What the options left to be done before the game runs. false: some files are still there.
-bool tidy(const fs::path& save, const fs::path& shaders) {
+bool tidy(const fs::path& data, const fs::path& cache) {
     bool done = true;
-    for (const auto& [option, folder] : {std::pair{"delete_save", save}, {"forget_shaders", shaders}}) {
+    const std::pair<const char*, fs::path> all[] = {{"delete_save", data / "save"}, {"forget_shaders", cache / "shaders"},
+                                                    {"remove_game", data / "states"}, {"remove_game", cache / "code"}, {"remove_game", cache / "code-pictures"}, {"remove_game", cache / "shaders"}};
+    for (const auto& [option, folder] : all) {
         if (!options::number(option, 0)) continue;
         std::error_code e;
         fs::remove_all(folder, e);
         done &= !e;
-        fs::create_directories(folder, e);
-        options::set(option, 0);
     }
+    for (const char* option : {"delete_save", "forget_shaders", "remove_game"})
+        if (options::number(option, 0)) options::set(option, 0);
     return done;
 }
 
@@ -223,7 +225,10 @@ int run(int argc, char** argv) {
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
     updater::use(data.string());
     profiles::first_start();
-    const bool tidied = tidy(data / "save", cache / "shaders");
+    const bool tidied = tidy(data, cache);
+    fs::create_directories(cache / "shaders", e);
+    fs::create_directories(code, e);
+    if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
     backup::use((data / "save").generic_string(), (data / "states").generic_string(), "settings.txt");
     const bool restored = backup::finish();
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
@@ -236,7 +241,7 @@ int run(int argc, char** argv) {
     install_crash_handler();
     crash_info::set("app", "SuperPaperFlip " + std::string(build::version()) + " (" + build::commit() + ")");
     if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
-    if (!a.prepare && !tell_of_crash(stage, a.windows, (state / "captures").string())) leave();
+    if (!a.prepare && !tell_of_crash(stage, a.windows, (state / "captures").string(), path.empty() ? options::word("game") : path)) leave();
     const std::unique_ptr<game::Game> game = setup(stage, path);
     if (!game) leave();
     backup::play(game->version().substr(0, 4));
@@ -283,7 +288,7 @@ int run(int argc, char** argv) {
     stage.show(starting());
     options::apply_all();
     controls::init();
-    menu::prepare(game->disc(), larger ? larger : redrawn());
+    menu::prepare(*game, larger ? larger : redrawn());
     if (!tidied) menu::tell(ui::text("pc_not_deleted"));
     if (!restored) menu::tell(ui::text("backup_not_placed"));
     last_session::prepare();

@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -21,6 +22,7 @@
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
+#include "../disc/image.h"
 #include "../game.h"
 #include "../input/layout.h"
 #include "../live.h"
@@ -52,6 +54,8 @@ std::string jstr(JNIEnv* env, jstring s) {
 
 std::unique_ptr<game::Game> g_game;  // the player's copy; there is one game in a process
 bool g_started = false;
+std::atomic<bool> g_stop_check{false};
+std::atomic<int> g_checked{0};
 
 std::mutex g_disc_mutex;
 std::shared_ptr<disc::Partition> g_disc;  // the same copy, for the thread that plays the pages' music
@@ -193,6 +197,18 @@ JNI_FN(jint, prepared)(JNIEnv*, jclass) { return (jint)preparing::done(); }  // 
 JNI_FN(jboolean, drawsPictures)(JNIEnv*, jclass) { return preparing::draws(); }  // that is what it is at
 JNI_FN(void, tryPicturesAgain)(JNIEnv*, jclass) { preparing::try_pictures_again(); }  // the next prepare() does
 JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { preparing::cancel(); }
+
+JNI_FN(jobjectArray, checkGame)(JNIEnv* env, jclass, jstring path) {
+    g_stop_check = false;
+    g_checked = 0;
+    const disc::Checked c = disc::check(jstr(env, path), config::cache_dir + "/disc", [](uint64_t done, uint64_t all) {
+        g_checked = (int)(done * 100 / std::max<uint64_t>(all, 1));
+        return !g_stop_check;
+    });
+    return words(env, {c.whole ? "1" : "", c.sums ? "1" : "", c.stopped ? "1" : "", c.part});
+}
+JNI_FN(jint, checked)(JNIEnv*, jclass) { return g_checked; }
+JNI_FN(void, stopCheck)(JNIEnv*, jclass) { g_stop_check = true; }
 
 // ---- backups (backup.h)
 

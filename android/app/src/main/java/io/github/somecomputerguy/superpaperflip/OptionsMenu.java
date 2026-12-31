@@ -913,7 +913,7 @@ final class OptionsMenu extends Dialog {
         for (int i = 0; i < values.length; i++) if (values[i] == now) at = i;
         choice(label, hint, names, at, 0, i -> {
             a.prefs.edit().putInt(key, values[i]).apply();
-            Native.setOption(key, values[i]);
+            SafeStart.option(key, values[i]);
         });
     }
 
@@ -963,7 +963,7 @@ final class OptionsMenu extends Dialog {
 
     private void set(String key, boolean on) {
         a.prefs.edit().putBoolean(key, on).apply();
-        if (!OF_THE_APP.contains(key)) Native.setOption(key, on ? 1 : 0);
+        if (!OF_THE_APP.contains(key)) SafeStart.option(key, on ? 1 : 0);
     }
 
     private void controls() {
@@ -1050,6 +1050,8 @@ final class OptionsMenu extends Dialog {
             scaleText();
         });
         group(R.string.opt_group_files);
+        note(a.getString(R.string.game_in_use, a.gameVersion()));
+        submenu(row(R.string.opt_check_game, R.string.opt_check_game_hint), () -> GameCheck.ask(a, () -> {}));
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
         if (BuildConfig.UPDATES) {
             group(R.string.opt_group_updates);
@@ -1058,8 +1060,14 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.PRE, Updater.USUAL_PRE);
         }
         group(R.string.opt_group_trouble);
-        submenu(rowText(a.getString(R.string.opt_restart), a.getString(R.string.opt_restart_hint)), a::askRestart);
+        if (SafeStart.on) submenu(row(R.string.opt_normal_restart, R.string.opt_normal_restart_hint), a::askSwitchSafe);
+        else {
+            submenu(row(R.string.opt_restart, R.string.opt_restart_hint), a::askRestart);
+            submenu(row(R.string.opt_safe_restart, R.string.opt_safe_restart_hint), a::askSwitchSafe);
+        }
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
+        group(R.string.opt_group_delete);
+        deleteRow(R.string.opt_remove_game, R.string.opt_remove_game_hint, R.string.remove_game_go, a::askRemoveGame);
     }
 
     // ---- saves
@@ -1074,7 +1082,7 @@ final class OptionsMenu extends Dialog {
         for (int i = 0; i < AUTO_STATE_MINUTES.length; i++) if (AUTO_STATE_MINUTES[i] == minutes) cur = i;
         choice(R.string.opt_auto_state, R.string.opt_auto_state_hint, a.getResources().getStringArray(R.array.auto_state_modes), cur, 0, i -> {
             a.prefs.edit().putInt("auto_state", AUTO_STATE_MINUTES[i]).apply();
-            Native.setOption("auto_state", AUTO_STATE_MINUTES[i]);
+            SafeStart.option("auto_state", AUTO_STATE_MINUTES[i]);
         });
         toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, "leave_state", false);
         pageRow(R.string.opt_kept_saves, R.string.opt_kept_saves_hint, this::keptPage);

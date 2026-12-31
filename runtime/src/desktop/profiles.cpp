@@ -51,4 +51,10 @@ int usual(const char* option, int otherwise) {
     return otherwise;
 }
 
+void reset_picture() {
+    for (const char* name : {"res_lines", "tv_aspect", "vsync"}) options::forget(name);
+    for (const auto& [name, value] : kProfiles[this_device()])
+        if (std::string_view(name) == "res_lines") options::set(name, value);
+}
+
 }  // namespace desktop::profiles

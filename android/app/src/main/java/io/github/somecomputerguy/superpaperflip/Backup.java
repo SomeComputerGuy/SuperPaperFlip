@@ -259,7 +259,7 @@ final class Backup {
         states = !f.slots.isEmpty();
         settings = f.settings;
         String about = "";
-        if (f.save && !f.other.isEmpty()) about += a.getString(R.string.backup_other_region, region(f.other), region(Native.gameVersion())) + "\n\n";
+        if (f.save && !f.other.isEmpty()) about += a.getString(R.string.backup_other_region, a.region(f.other), a.region(Native.gameVersion())) + "\n\n";
         if (!f.damaged.isEmpty()) about += a.getString(R.string.backup_file_damaged, f.damaged) + "\n\n";
         if (f.save || f.settings) about += a.getString(R.string.backup_import_note);
         GameDialog d = new GameDialog(a).title(R.string.backup_import_title);
@@ -270,16 +270,6 @@ final class Backup {
         d.button(R.string.opt_cancel, Native::backupForget).button(R.string.backup_import_go, this::restore).needsToggle();
         d.setOnCancelListener(x -> Native.backupForget());
         d.show();
-    }
-
-    private String region(String game) {
-        switch (game.length() > 3 ? game.charAt(3) : 0) {
-            case 'E': return a.getString(R.string.region_usa);
-            case 'P': return a.getString(R.string.region_eur);
-            case 'J': return a.getString(R.string.region_jpn);
-            case 'K': return a.getString(R.string.region_kor);
-            default: return game;
-        }
     }
 
     void bringBack(String id) {

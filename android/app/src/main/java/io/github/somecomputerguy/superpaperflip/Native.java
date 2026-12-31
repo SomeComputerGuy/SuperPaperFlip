@@ -22,6 +22,10 @@ final class Native {
     static native int prepared();
     static native void cancelPreparing();
 
+    static native String[] checkGame(String path);  // "1" if it is whole, "1" with checksums, "1" when stopped, the damaged part
+    static native int checked();                    // of 100
+    static native void stopCheck();
+
     // backups (runtime/src/backup.h); parts: 1 the game's save, 2 the save states. Errors are names of texts, "" is none.
     static native boolean finishRestore();
     static native int backupThere();

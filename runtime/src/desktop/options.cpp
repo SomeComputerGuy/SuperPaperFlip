@@ -55,7 +55,7 @@ Values read(const std::string& file) {
 
 // the place of the player's copy, and what this program notes for itself
 bool stays(const std::string& name) {
-    for (const char* own : {"game", "profile", "start_crash_seen", "start_skip", "start_trying", "delete_save", "forget_shaders", updater::kAuto, updater::kWait, updater::kSkipped})
+    for (const char* own : {"game", "profile", "start_crash_seen", "start_skip", "start_trying", "delete_save", "forget_shaders", "remove_game", "safe_start", updater::kAuto, updater::kWait, updater::kSkipped})
         if (name == own) return true;
     return false;
 }
@@ -67,7 +67,13 @@ std::optional<int> whole(const std::string& s) {
     return r.ec == std::errc() && r.ptr == end ? std::optional(n) : std::nullopt;
 }
 
+// Safe mode: the player's settings stay as they are, but these are not used.
+const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"tv_aspect", 0}, {"vsync", 0}, {"redrawn", 0}, {"auto_state", 0}, {"leave_state", 0},
+                                           {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"cheats", 0}};
+bool g_plain = false;
+
 void apply(const std::string& name) {
+    const auto number = [](const std::string& n, int usual) { return in_use(n, usual); };
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
     if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
@@ -77,7 +83,7 @@ void apply(const std::string& name) {
     else if (name == "res_lines") live::set_lines(number(name, 0) > 0 ? std::clamp(number(name, 0), 240, 2160) : 0);
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
-    else if (const auto n = whole(word(name, ""))) mods::set_option(name, *n);
+    else if (const auto n = whole(word(name, "")); n || (g_plain && kPlain.contains(name))) mods::set_option(name, number(name, n.value_or(0)));
 }
 
 }  // namespace
@@ -93,6 +99,18 @@ bool empty() { return g_values.empty(); }
 int number(const std::string& name, int otherwise) {
     const auto it = g_values.find(name);
     return it == g_values.end() ? otherwise : whole(it->second).value_or(otherwise);
+}
+
+int in_use(const std::string& name, int otherwise) {
+    const auto it = kPlain.find(name);
+    return g_plain && it != kPlain.end() ? it->second : number(name, otherwise);
+}
+
+void be_plain() { g_plain = true; }
+bool is_plain() { return g_plain; }
+
+void forget(const std::string& name) {
+    if (g_values.erase(name)) save();
 }
 
 std::string word(const std::string& name, const std::string& otherwise) {
@@ -134,6 +152,7 @@ bool take(const std::string& file) {
 
 void apply_all() {
     for (const auto& [name, value] : g_values) apply(name);
+    if (g_plain) for (const auto& [name, value] : kPlain) apply(name);
 }
 
 }  // namespace desktop::options

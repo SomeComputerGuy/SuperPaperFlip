@@ -19,6 +19,7 @@
 #include "controls.h"
 #include "controls_menu.h"
 #include "desktop.h"
+#include "file_check.h"
 #include "files_menu.h"
 #include "last_session.h"
 #include "menu_audio.h"
@@ -31,6 +32,16 @@
 namespace desktop::menu {
 
 ui::SettingsView g_view;
+
+std::string region(const std::string& game) {
+    switch (game.size() > 3 ? game[3] : 0) {
+    case 'E': return text("region_usa");
+    case 'P': return text("region_eur");
+    case 'J': return text("region_jpn");
+    case 'K': return text("region_kor");
+    default: return game;
+    }
+}
 
 std::string date(SDL_Time time) {
     SDL_DateTime t;
@@ -60,6 +71,7 @@ constexpr struct {
 } kLanguages[] = {{"en", "English"}, {"fr", "Français"}, {"de", "Deutsch"}, {"it", "Italiano"}, {"es", "Español"}, {"nl", "Nederlands"}, {"pt", "Português"}, {"ru", "Русский"}, {"ja", "日本語"}};
 
 std::shared_ptr<disc::Partition> g_disc;
+std::string g_file, g_version;  // of the player's copy
 art::Larger g_larger;
 std::future<ui::ImagePtr> g_loading;
 ui::ImagePtr g_background;
@@ -250,7 +262,7 @@ Row language() {
 int text_size() { return std::clamp(options::number("text_size", kUsualTextSize), 0, (int)std::size(kTextSizes) - 1); }
 
 void restart_from_here() {
-    if (!options::number("leave_state", 0)) return want(Wish::Restart);
+    if (!options::in_use("leave_state", 0)) return want(Wish::Restart);
     ask_titled(text("opt_restart"), text("quit_saving"), {}, nullptr);
     g_place = states::slot(states::kLastSlot).order;
     windows::keep_answering(last_session::leave);
@@ -264,6 +276,18 @@ void watch_place() {
         if (i == 1) want(Wish::Restart);
         else last_session::stay();
     });
+}
+
+Row safe_mode() {
+    const bool on = options::is_plain();
+    return {.kind = Row::Open, .label = text(on ? "opt_normal_restart" : "opt_safe_restart"), .hint = text(on ? "opt_normal_restart_hint" : "opt_safe_restart_hint"), .act = [on](int) {
+                ask(on ? "opt_normal_restart" : "crash_safe_mode", text(on ? "opt_normal_restart_hint" : "opt_safe_restart_hint") + "\n\n" + text("restart_text"),
+                    {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [on](int i) {
+                        if (i != 1) return;
+                        if (!on) options::set("safe_start", 1);
+                        want(Wish::Restart);
+                    });
+            }};
 }
 
 std::vector<Row> game() {
@@ -281,9 +305,11 @@ std::vector<Row> game() {
              g_view.refill();
          }, .usual = kUsualTextSize},
     };
+    rows.push_back(heading("opt_group_files"));
+    rows.push_back({.kind = Row::Note, .label = text("game_in_use", {game_version()})});
+    rows.push_back({.kind = Row::Open, .label = text("opt_check_game"), .hint = text("opt_check_game_hint"), .act = [](int) { file_check::start(g_file); }});
     // The launcher gives its own copy of the game at every start.
     if (!places::by_launcher()) {
-        rows.push_back(heading("opt_group_files"));
         rows.push_back({.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
             sure("opt_other_game", text("other_game_text"), "res_restart_now", [] {
                 options::set("game", "");
@@ -293,13 +319,22 @@ std::vector<Row> game() {
     }
     for (Row& r : update_menu::rows()) rows.push_back(std::move(r));
     rows.push_back(heading("opt_group_trouble"));
-    rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
-        ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
+    if (options::is_plain()) rows.push_back(safe_mode());
+    else rows.push_back({.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
+        ask("opt_restart", text("opt_restart_hint") + (options::in_use("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
             {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
                 if (i == 1) restart_from_here();
             });
     }});
+    if (!options::is_plain()) rows.push_back(safe_mode());
     rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", options::clear));
+    if (!places::by_launcher()) {
+        rows.push_back(heading("opt_group_delete"));
+        rows.push_back(restarting("opt_remove_game", "opt_remove_game_hint", "remove_game_go", "remove_game_title", "remove_game_text", "remove_game_go", [] {
+            options::set("remove_game", 1);
+            options::set("game", "");
+        }));
+    }
     return rows;
 }
 
@@ -479,8 +514,10 @@ void watch_saves() {
 
 }  // namespace
 
-void prepare(std::shared_ptr<disc::Partition> disc, art::Larger larger) {
-    g_disc = std::move(disc);
+void prepare(const game::Game& game, art::Larger larger) {
+    g_disc = game.disc();
+    g_file = game.source().path;
+    g_version = game.version();
     g_larger = std::move(larger);
     menu_audio::prepare(g_disc);
     g_loading = std::async(std::launch::async, [] { return ui::jpeg("menu_background.jpg"); });
@@ -508,6 +545,8 @@ bool is_open() { return g_window != nullptr; }
 void want(Wish wish) { g_wish = wish; }
 
 SDL_Window* window() { return g_window; }
+
+std::string game_version() { return g_version.empty() ? "" : region(g_version) + " (" + g_version + ")"; }
 
 void event(const SDL_Event& e) {
     if (controls_menu::takes(e)) return;
@@ -562,6 +601,7 @@ Wish tick() {
     controls_menu::tick();
     update_menu::tick();
     files_menu::tick();
+    file_check::tick();
     if (!g_pending.empty() && !g_view.asking()) {
         g_wanted = false;
         tell_now(std::exchange(g_pending, ""));
@@ -600,6 +640,7 @@ void close(bool back_to_game) {
     controls_menu::reset();
     update_menu::reset();
     files_menu::reset();
+    file_check::reset();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
     menu_audio::music(false);

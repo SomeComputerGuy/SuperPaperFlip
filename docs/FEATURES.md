@@ -98,7 +98,11 @@
 | Saves from Dolphin | Now, not tried on a device yet |
 | Saves from a Wii (`data.bin`) | Now, with the player's own key file; not tried with a real one yet |
 | Your own folders | Planned |
-| Safe mode | Planned |
+| Safe mode: the plain game for one start, without mods, cheats and picture settings | Now, not tried on a device yet |
+| "Reset picture" after a crash | Now, not tried on a device yet |
+| Checks the game file for damage | Now, not tried with a real game yet; an unpacked game and images without checksums are only read |
+| Shows which version of the game is in use | Now, not tried on a device yet |
+| Removes everything that was made from the game | Now, not tried on a device yet |
 
 ## Updates
 

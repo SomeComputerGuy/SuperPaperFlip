@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The folder with the save files: what stays there when a write fails or the program ends in the middle of it.
+#include <cstddef>
 #include <atomic>
 #include <cstring>
 #include <filesystem>

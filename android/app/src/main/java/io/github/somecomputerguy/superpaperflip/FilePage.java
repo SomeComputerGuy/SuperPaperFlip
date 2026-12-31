@@ -64,7 +64,7 @@ final class FilePage {
     }
 
     /** whether the app's own folder has something to choose; files can always be saved there */
-    private boolean ownHasAny() { return endings == null || a.importedGames().length > 0; }
+    private boolean ownHasAny() { return endings == null || a.imported(endings).length > 0; }
 
     private boolean openAccess() {
         return openAccess(a, MainActivity.ALLOW_FILES, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);

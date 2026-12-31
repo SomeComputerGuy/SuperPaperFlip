@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "wii_save.h"
 
+#include <cstddef>
 #include <cstring>
 
 namespace console::wii_save {

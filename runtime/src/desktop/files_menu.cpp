@@ -25,7 +25,6 @@ const std::vector<SDL_DialogFileFilter> kZip = {{"SuperPaperFlip .zip", "zip"}},
 
 std::future<std::function<void()>> g_job;
 Parts g_parts, g_has;
-std::string g_game;  // of the save that is being restored, if it is from another version
 
 void part(ui::Dialog& d, const std::string& label, bool Parts::*which) {
     if (g_has.*which) d.toggles.push_back({label, g_parts.*which, [which](bool on) { g_parts.*which = on; }});
@@ -107,16 +106,6 @@ void put_back() {
             ask("backup_title", said + "\n" + text("backup_restarts"), {{text("res_restart_now"), ui::Button::Main}}, [](int) { want(Wish::Restart); });
         };
     });
-}
-
-std::string region(const std::string& game) {
-    switch (game.size() > 3 ? game[3] : 0) {
-    case 'E': return text("region_usa");
-    case 'P': return text("region_eur");
-    case 'J': return text("region_jpn");
-    case 'K': return text("region_kor");
-    default: return game;
-    }
 }
 
 std::string numbers(const std::vector<int>& of) {

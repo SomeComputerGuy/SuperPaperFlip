@@ -6,5 +6,6 @@ namespace desktop::profiles {
 void first_start();
 // what an option is when the player has not changed it
 int usual(const char* option, int otherwise);
+void reset_picture();  // what a slow or faulty graphics chip may not take goes back to its start
 
 }  // namespace desktop::profiles

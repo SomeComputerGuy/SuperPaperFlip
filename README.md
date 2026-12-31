@@ -218,13 +218,13 @@ You can also [build it yourself](docs/BUILD.md).
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
+- **Saves:** backups in one file, the last ten saves to go back to, and saves from Dolphin or a Wii (new, still being tested)
 - **Adreno drivers:** the Turnip graphics driver is built in; you can also use the one of your device or install another
 
 **Planned**
 
 - **Frame rate:** up to 120 fps, at up to 4K if your device can keep up
 - **Two screens:** a map and the HUD on the lower one
-- **Saves:** backups, and saves from a Wii or Dolphin
 - **Mods:** HD textures, and your own mods
 - **Rumble**
 

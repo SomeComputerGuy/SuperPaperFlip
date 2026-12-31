@@ -4,7 +4,9 @@
 
 #include "../build_info.h"
 #include "../ui/texts.h"
+#include "file_check.h"
 #include "options.h"
+#include "profiles.h"
 
 namespace desktop {
 namespace {
@@ -26,21 +28,28 @@ std::string newest_log(const std::string& folder) {
 
 }  // namespace
 
-bool tell_of_crash(Stage& stage, const windows::Options& options, const std::string& logs) {
+bool tell_of_crash(Stage& stage, const windows::Options& options, const std::string& logs, const std::string& game) {
     const std::string log = newest_log(logs);
     if (log.empty() || (!stage.is_open() && !stage.open(options))) return true;
     ui::Dialog question;
     question.title = ui::text("crash_title");
-    question.text = ui::text("pc_crash_text", {log});
-    question.buttons = {{ui::text("compile_continue"), ui::Button::Main}, {ui::text("crash_github"), ui::Button::Normal}, {ui::text("opt_quit"), ui::Button::Red}};
+    question.text = ui::text("pc_crash_text", {log}) + "\n\n" + ui::text("crash_reset_text");
+    question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode")}, {ui::text("crash_reset")}, {ui::text("opt_check_game")}, {ui::text("crash_github")}, {ui::text("opt_quit"), ui::Button::Red}};
     question.cancel = 0;
     for (;;) {
         const int chosen = stage.ask(question);
-        if (chosen == Stage::kClosed || chosen == 2) return false;
+        if (chosen == Stage::kClosed || chosen == 5) return false;
         if (chosen == 0) return true;
+        if (chosen == 1) return options::be_plain(), true;
+        if (chosen == 2) return profiles::reset_picture(), true;
+        if (chosen == 3) {
+            if (!file_check::ask(stage, game)) return false;
+            question.first = 3;
+            continue;
+        }
         const std::string address = "https://github.com/SomeComputerGuy/superpaperflip/issues/new?title=Crash%20on%20" + std::string(SDL_GetPlatform()) + "%20(" + build::version() + ")";
         SDL_OpenURL(address.c_str());
-        question.first = 1;
+        question.first = 4;
     }
 }
 
