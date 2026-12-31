@@ -13,7 +13,9 @@
 #include <optional>
 #include <span>
 #include <type_traits>
+#include <unordered_map>
 #include <unordered_set>
+#include <vector>
 #include <utility>
 
 #include <unistd.h>
@@ -186,32 +188,41 @@ void log_statistics(VkPipeline pipeline, const char* what) {
 
 using Words = std::vector<uint32_t>;
 
-// Lets the graphics chip work out the colours of pixels in 16-bit floats, which many do twice as fast: everything that comes from a texture
-// or from the colour of a corner. Only for the short way, where all of it lies between -4 and 4. Texture coordinates and depth stay as they are.
+// Lets the graphics chip work out the colours of pixels in 16-bit floats, which many do twice as fast: everything that comes from a
+// texture or from the colour of a corner. Only for the short way, where all of it lies between -4 and 4. Texture coordinates, depth
+// and what decides whether a pixel is drawn stay as they are.
 void relax_colours(Words& shader) {
     struct Reader {
-        std::unordered_set<uint32_t> floats, inputs, colours;  // types; the variables with the colours of the corners, and pointers into them; values
+        std::unordered_set<uint32_t> floats, inputs, textures, colours;  // types; variables and pointers into them; values
+        std::unordered_map<uint32_t, std::vector<uint32_t>> from;        // what a value is made of
+        std::vector<uint32_t> exact;
     } reader;
     const auto read = [](void* user, const spv_parsed_instruction_t* in) -> spv_result_t {
         Reader& r = *(Reader*)user;
         const uint32_t* w = in->words;
-        const auto any = [&](const std::unordered_set<uint32_t>& of) {
-            for (uint32_t i = 0; i < in->num_operands; ++i)
-                if (in->operands[i].type == SPV_OPERAND_TYPE_ID && of.contains(w[in->operands[i].offset])) return true;
-            return false;
-        };
+        std::vector<uint32_t> used;
+        for (uint32_t i = 0; i < in->num_operands; ++i)
+            if (in->operands[i].type == SPV_OPERAND_TYPE_ID) used.push_back(w[in->operands[i].offset]);
+        const bool colour = std::ranges::any_of(used, [&](uint32_t id) { return r.colours.contains(id); });
         switch (in->opcode) {
         case 15: return w[1] == 4 ? SPV_SUCCESS : SPV_REQUESTED_TERMINATION;             // OpEntryPoint: only pixels
         case 22: r.floats.insert(w[1]); break;                                           // OpTypeFloat
         case 23: if (r.floats.contains(w[2])) r.floats.insert(w[1]); break;              // OpTypeVector
         case 71: if (w[2] == 30 && w[3] == 0) r.inputs.insert(w[1]); break;              // OpDecorate Location 0, and
-        case 59: if (w[3] != 1) r.inputs.erase(w[2]); break;                             // OpVariable: not an output
+        case 59:                                                                         // OpVariable
+            if (w[3] != 1) r.inputs.erase(w[2]);  // an output
+            if (w[3] == 0) r.textures.insert(w[2]);
+            break;
         case 65: case 66: if (r.inputs.contains(w[3])) r.inputs.insert(w[2]); break;     // OpAccessChain
         case 61: if (r.inputs.contains(w[3])) r.colours.insert(w[2]); break;             // OpLoad
-        case 87: case 88: r.colours.insert(w[2]); break;                                 // OpImageSample...Lod
+        case 87: case 88: r.colours.insert(w[2]), r.from[w[2]]; break;                   // OpImageSample...Lod
         case 12: case 79: case 80: case 81: case 82: case 83: case 127: case 129: case 131: case 133: case 136: case 142: case 169: case 245:
             // OpExtInst, vectors put together and taken apart, a copy, sums and products, OpSelect, OpPhi
-            if (r.floats.contains(in->type_id) && any(r.colours)) r.colours.insert(in->result_id);
+            if (r.floats.contains(in->type_id) && colour) r.colours.insert(in->result_id);
+            r.from[in->result_id] = std::move(used);
+            break;
+        default:
+            if (in->opcode >= 180 && in->opcode <= 191) r.exact.insert(r.exact.end(), used.begin(), used.end());  // OpFOrdEqual to OpFUnordGreaterThanEqual
         }
         return SPV_SUCCESS;
     };
@@ -219,6 +230,18 @@ void relax_colours(Words& shader) {
     const bool good = spvBinaryParse(context, &reader, shader.data(), shader.size(), nullptr, read, nullptr) == SPV_SUCCESS;
     spvContextDestroy(context);
     if (!good) return;
+    bool textures = true;
+    while (!reader.exact.empty()) {
+        const uint32_t v = reader.exact.back();
+        reader.exact.pop_back();
+        const auto from = reader.from.find(v);
+        if (from == reader.from.end()) continue;
+        textures &= !from->second.empty();
+        reader.colours.erase(v);
+        reader.exact.insert(reader.exact.end(), from->second.begin(), from->second.end());
+        reader.from.erase(from);
+    }
+    if (textures) reader.colours.insert(reader.textures.begin(), reader.textures.end());
     std::vector<uint32_t> values(reader.colours.begin(), reader.colours.end());
     std::ranges::sort(values);
     size_t at = 5;  // the first decoration

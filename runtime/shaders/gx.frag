@@ -9,7 +9,7 @@
 // KEEPS_ALL: the alpha test lets everything pass. ONE_ALPHA: what is blended with is what is written.
 // MOST (with FAST, without SMALL): of 16 stages only the first 4 or 8, or all; a state is made quickly from a small shader.
 // LAYERS (with SMALL): several draws in one, see gx/same_layers.h. Layer n has the texture n and its colour in the place
-// of the second matrix n, which such a draw does not have. They have one coordinate, or each its own.
+// of texture_use[n + 1], the last one in texture_steps[7]: all have the filter and size of the first. They have one coordinate, or each its own.
 // STUB: only the first texture, to measure what the rest costs.
 #include "gx_state.glsl"
 #ifdef EARLY
@@ -371,9 +371,8 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
     uint channel = bits(from, 7, 3);
     if (channel < 2u) {  // from 0 to 255 at the corners, but it can arrive a little beside that
 #ifdef LAYERS
-        uint c = state_word(kSecondRows + int(layer));
-        if (is_short_way()) raster = swapped(unpackUnorm4x8(c).wzyx, bits(ac, 0, 2));
-        else raster = swapped(vec4(c >> 24, c >> 16 & 255u, c >> 8 & 255u, c & 255u), bits(ac, 0, 2));
+        vec4 c = layer < 7u ? uintBitsToFloat(draw.texture_use[layer + 1u]) : draw.texture_steps[7];
+        raster = swapped(is_short_way() ? c : floor(c * 255.0 + 0.5), bits(ac, 0, 2));
 #else
         vec4 c = channel == 0u ? colors[0] : colors[1];
         raster = swapped(is_short_way() ? c : floor(c + 1.0 / 32.0), bits(ac, 0, 2));
@@ -447,9 +446,33 @@ void stage(uint from, uint cc, uint ac, uint move, uint k) {
 }
 
 bool passes(int value, int reference, uint how) {
-    if (how == 7u) return true;
-    return (how & 1u) != 0u && value < reference || (how & 2u) != 0u && value == reference || (how & 4u) != 0u && value > reference;
+    switch (how) {
+    case 0u: return false;
+    case 1u: return value < reference;
+    case 2u: return value == reference;
+    case 3u: return value <= reference;
+    case 4u: return value > reference;
+    case 5u: return value != reference;
+    case 6u: return value >= reference;
+    default: return true;
+    }
 }
+#ifdef FAST
+// the same for the short way: with fractions of 1, not rounded
+bool passes_short(float value, float reference, uint how) {
+    const float half_step = 0.5 / 255.0;
+    switch (how) {
+    case 0u: return false;
+    case 1u: return value < reference - half_step;
+    case 2u: return value >= reference - half_step && value < reference + half_step;
+    case 3u: return value < reference + half_step;
+    case 4u: return value >= reference + half_step;
+    case 5u: return value < reference - half_step || value >= reference + half_step;
+    case 6u: return value >= reference - half_step;
+    default: return true;
+    }
+}
+#endif
 
 float fog_amount(int depth) {
     float a = uintBitsToFloat(fog_word(6)), c = uintBitsToFloat(fog_word(9)), z;
@@ -562,8 +585,13 @@ bool colored(out vec4 result) {
 #else
     uint reference = state_word(kAlpha);
     uint test = alpha_test(), both = test >> 6;
-    int value = is_short_way() ? int(result.a * 255.0 + 0.5) : int(result.a);
-    bool first = passes(value, int(reference & 255u), test & 7u), second = passes(value, int(reference >> 8 & 255u), test >> 3 & 7u);
+    bool first = passes(int(result.a), int(reference & 255u), test & 7u), second = passes(int(result.a), int(reference >> 8 & 255u), test >> 3 & 7u);
+#ifdef FAST
+    if (is_short_way()) {
+        first = passes_short(result.a, float(reference & 255u) / 255.0, test & 7u);
+        second = passes_short(result.a, float(reference >> 8 & 255u) / 255.0, test >> 3 & 7u);
+    }
+#endif
     return both == 0u ? first && second : both == 1u ? first || second : both == 2u ? first != second : first == second;
 #endif
 }

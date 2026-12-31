@@ -719,11 +719,13 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         if (layers != t.layers.end() && layers->first == n) {
             // all have textures of one size; the shader finds them and the colours by the number of the layer
             const int slot = std::countr_zero(f.textures[d.textures].used);
-            const std::array<uint32_t, 4> use = {c.textures[slot][0], c.textures[slot][1], c.textures[slot][2], c.textures[slot][3]};
+            std::copy_n(c.textures[slot], 4, c.textures[0]);
             std::copy_n(c.texture_steps[slot], 4, c.texture_steps[0]);
             for (uint32_t i = 0; i < layers->count; ++i) {
-                std::memcpy(c.textures[i], use.data(), sizeof use);
-                c.state[offsetof(gx::State, second_rows) / 4 + i] = f.states[f.draws[n + i].state].material[0];
+                const uint32_t material = f.states[f.draws[n + i].state].material[0];
+                float color[4];
+                for (unsigned k = 0; k < 4; ++k) color[k] = float(material >> (24 - 8 * k) & 255) / 255;
+                std::memcpy(i < 7 ? static_cast<void*>(c.textures[i + 1]) : c.texture_steps[7], color, sizeof color);
                 c.state[offsetof(gx::State, coord_rows) / 4 + i] = f.states[f.draws[n + i].state].coord_rows[0];
             }
             ++layers;
