@@ -75,7 +75,7 @@ final class OptionsMenu extends Dialog {
         }
     }
 
-    private final Tab[] tabs = {new Tab(R.string.opt_saves, this::saves), new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game), new Tab(R.string.opt_mods, this::mods)};
+    private final Tab[] tabs = {new Tab(R.string.opt_saves, this::saves), new Tab(R.string.opt_graphics, this::graphics), new Tab(R.string.opt_group_sound, this::sound), new Tab(R.string.opt_controls, this::controls), new Tab(R.string.opt_game, this::game), new Tab(R.string.opt_mods, this::mods)};
 
     private static final Random SIDES = new Random();
     private static final Object HEADING = new Object(), TITLE = new Object(), DISABLED = new Object(), DELETE = new Object();
@@ -376,7 +376,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void sizeTabs() {
-        float avail = pageArea.width() - (tabs.length - 1) * tabH * 0.12f - musicRoom.getLayoutParams().width - infoRoom.getLayoutParams().width, margin = tabH * 0.3f;
+        float avail = pageArea.width() - (tabs.length - 1) * tabH * 0.12f - musicRoom.getLayoutParams().width - infoRoom.getLayoutParams().width, margin = tabH * 0.2f, footMargin = tabH * 0.3f;
         float[] w = new float[tabs.length];
         for (int i = 0; i < tabs.length; i++) w[i] = wide(tabs[i].view);
         float cell = MenuRules.tabCell(w, avail, margin, tabH * 0.46f, CHOSEN_TEXT, CHOSEN_PLATE);
@@ -393,7 +393,7 @@ final class OptionsMenu extends Dialog {
         for (TextView f : feet) {
             f.setTextSize(TypedValue.COMPLEX_UNIT_PX, cell);
             ViewGroup.LayoutParams lp = f.getLayoutParams();
-            lp.width = Math.round(wide(f) * cell + 2 * margin);
+            lp.width = Math.round(wide(f) * cell + 2 * footMargin);
             f.setLayoutParams(lp);
         }
     }
@@ -774,34 +774,54 @@ final class OptionsMenu extends Dialog {
 
     private void graphics() {
         group(R.string.opt_group_picture);
-        int saved = a.prefs.getInt("res_lines", 0);
-        String[] names = new String[MenuRules.LINES.length];
-        int cur = 0;
-        for (int i = 0; i < names.length; i++) {
-            int lines = MenuRules.LINES[i];
-            names[i] = lines == 0 ? a.getString(R.string.res_auto) + (a.automaticLines() == 0 ? "" : " (" + a.automaticLines() + "p)") : lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
-            if (lines == saved) cur = i;
-        }
-        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
+        pageRow(R.string.opt_page_res, R.string.opt_page_res_hint, linesName(a.prefs.getInt("res_lines", 0)), this::resolutionPage);
         if (a.aspectMatters())
             choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), MenuRules.at(MenuRules.ASPECTS, a.prefs.getInt("tv_aspect", 0)), 0, i -> {
                 a.prefs.edit().putInt("tv_aspect", MenuRules.ASPECTS[i]).apply();
                 a.applyAspect();
             });
+        pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, this::qualityPage);
+        pageRow(R.string.opt_page_looks, R.string.opt_page_looks_hint, this::looksPage);
+        pageRow(R.string.opt_perf, a.tv ? R.string.opt_perf_hint_tv : R.string.opt_perf_hint, onOff(a.prefs.getBoolean("perf_hud", false)), this::perfPage);
+        screens();
+        group(R.string.opt_group_more);
+        pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : Native.vsyncMatters() ? R.string.opt_page_advanced_hint : R.string.opt_page_advanced_hint_no_vsync, this::advancedPage);
+    }
+
+    private String onOff(boolean on) { return a.getString(on ? R.string.opt_on : R.string.opt_off); }
+
+    private String linesName(int lines) {
+        if (lines == 0) return a.getString(R.string.res_auto) + (a.automaticLines() == 0 ? "" : " (" + a.automaticLines() + "p)");
+        return lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
+    }
+
+    private void resolutionPage() {
+        pageTitle(R.string.opt_page_res);
+        int saved = a.prefs.getInt("res_lines", 0);
+        String[] names = new String[MenuRules.LINES.length];
+        int cur = 0;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = linesName(MenuRules.LINES[i]);
+            if (MenuRules.LINES[i] == saved) cur = i;
+        }
+        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
+        choice(R.string.opt_enlarging, R.string.opt_enlarging_hint, new String[] {a.getString(R.string.opt_enlarging_usual), "FSR 1"}, a.prefs.getInt("fsr", 0), 0, i -> setNumber("fsr", i));
+    }
+
+    /** What is on which screen; without a row the group is not there either. */
+    private void screens() {
+        boolean turns = !MainActivity.isTv(a);
+        if (!a.bothOffered() && !a.tvConnected() && !a.hasSecondScreen() && !turns) return;
+        group(R.string.opt_page_screen);
+        if (a.bothOffered()) toggle(R.string.opt_both, R.string.opt_both_hint, "both_below", false);
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), Displays.IN_HAND, i -> a.setTvRole(i));
-        if (!MainActivity.isTv(a))
+        if (a.hasSecondScreen()) toggle(R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
+        if (turns)
             choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes), a.orientation(a.prefs.getInt("screen_orientation", -1)), a.orientation(-1), i -> {
                 a.prefs.edit().putInt("screen_orientation", i).apply();
                 a.applyOrientation();
             });
-        if (a.hasSecondScreen()) toggle(R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
-        if (a.bothOffered()) toggle(R.string.opt_both, R.string.opt_both_hint, "both_below", false);
-        group(R.string.opt_group_more);
-        pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, this::qualityPage);
-        pageRow(R.string.opt_page_looks, R.string.opt_page_looks_hint, this::looksPage);
-        pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off), this::perfPage);
-        pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, this::advancedPage);
     }
 
     private void perfPage() {
@@ -832,7 +852,6 @@ final class OptionsMenu extends Dialog {
         pageTitle(R.string.opt_page_quality);
         String[] strengths = {a.getString(R.string.opt_off), a.getString(R.string.look_light), a.getString(R.string.look_strong)};
         choice(R.string.opt_edge_smoothing, R.string.opt_edge_smoothing_hint, new String[] {a.getString(R.string.opt_off), "SMAA"}, a.prefs.getInt("smaa", 0), 0, i -> setNumber("smaa", i));
-        choice(R.string.opt_enlarging, R.string.opt_enlarging_hint, new String[] {a.getString(R.string.opt_enlarging_usual), "FSR 1"}, a.prefs.getInt("fsr", 0), 0, i -> setNumber("fsr", i));
         choice(R.string.opt_paper_shadows, R.string.opt_paper_shadows_hint, strengths, a.prefs.getInt("paper_shadows", 0), 0, i -> setNumber("paper_shadows", i));
         choice(R.string.opt_old_tv, R.string.opt_old_tv_hint, strengths, a.prefs.getInt("old_tv", 0), 0, i -> setNumber("old_tv", i));
     }
@@ -860,7 +879,7 @@ final class OptionsMenu extends Dialog {
 
     private void advancedPage() {
         pageTitle(R.string.opt_page_advanced);
-        if (GpuDrivers.supported()) pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, this::driverPage);
+        if (GpuDrivers.supported()) pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, a.driverLabel(), this::driverPage);
         if (Native.vsyncMatters()) toggle(R.string.opt_vsync, R.string.opt_vsync_hint, "vsync", false);
         toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, "record_thread", true);
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, "detailed_log", false);
@@ -939,55 +958,64 @@ final class OptionsMenu extends Dialog {
     }
 
     private void mods() {
-        group(R.string.opt_group_mods);
-        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, "skip_fade", true);
-        toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);
+        group(R.string.opt_group_modifiers);
+        pageRow(R.string.opt_group_challenge, 0, onOff(a.prefs.getBoolean("hard", false) || a.prefs.getBoolean("other_enemies", false)), this::challengesPage);
+        pageRow(R.string.opt_group_cheats, 0, onOff(a.prefs.getBoolean("cheats", false)), this::cheatsPage);
+        group(R.string.opt_group_playing);
+        toggle(R.string.opt_free_walk, R.string.opt_free_walk_hint, "free_walk", false);
+        toggle(R.string.opt_health_bars, R.string.opt_health_bars_hint, "health_bars", false);
+        toggle(R.string.opt_hud_away, R.string.opt_hud_away_hint, "hud_away", false);
+        toggle(R.string.opt_no_warning, R.string.opt_no_warning_hint, "no_warning", false);
+        toggle(R.string.opt_sound_texts, R.string.opt_sound_texts_hint, "sound_texts", false);
+        group(R.string.opt_group_speech);
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, "instant_text", false);
         toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, "one_is_no", false);
-        toggle(R.string.opt_free_walk, R.string.opt_free_walk_hint, "free_walk", false);
-        toggle(R.string.opt_no_warning, R.string.opt_no_warning_hint, "no_warning", false);
-        toggle(R.string.opt_hud_away, R.string.opt_hud_away_hint, "hud_away", false);
-        toggle(R.string.opt_health_bars, R.string.opt_health_bars_hint, "health_bars", false);
-        toggle(R.string.opt_sound_texts, R.string.opt_sound_texts_hint, "sound_texts", false);
+        group(R.string.opt_group_start);
+        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, "skip_fade", true);
+        toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);
+        group(R.string.opt_group_picture);
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);
-        group(R.string.opt_group_challenge);
+    }
+
+    private void challengesPage() {
+        pageTitle(R.string.opt_group_challenge);
         toggle(R.string.opt_hard, R.string.opt_hard_hint, "hard", false);
         toggle(R.string.opt_other_enemies, R.string.opt_other_enemies_hint, "other_enemies", false);
-        group(R.string.opt_group_cheats);
+    }
+
+    private void cheatsPage() {
+        pageTitle(R.string.opt_group_cheats);
         note(a.getString(R.string.cheats_backup));
-        boolean cheats = a.prefs.getBoolean("cheats", false);
         toggle(R.string.opt_cheats, 0, "cheats", false);
-        if (cheats) {
-            String[] times = {a.getString(R.string.opt_off), "×2", "×5", "×10"};
-            int[] each = {1, 2, 5, 10};
-            cheat(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, "cheat_hp");
-            cheat(R.string.opt_cheat_heal, R.string.opt_cheat_heal_hint, "cheat_heal");
-            cheat(R.string.opt_cheat_hits, R.string.opt_cheat_hits_hint, "cheat_hits");
-            cheat(R.string.opt_cheat_flip, R.string.opt_cheat_flip_hint, "cheat_flip");
-            cheat(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, "cheat_strike");
-            cheat(R.string.opt_cheat_keep, R.string.opt_cheat_keep_hint, "cheat_keep");
-            cheat(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, "cheat_coins");
-            cheat(R.string.opt_cheat_pickup, R.string.opt_cheat_pickup_hint, "cheat_pickup", times, each);
-            cheat(R.string.opt_cheat_xp, R.string.opt_cheat_xp_hint, "cheat_xp", times, each);
-            cheat(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, "cheat_shop");
-            cheat(R.string.opt_cheat_speed, R.string.opt_cheat_speed_hint, "cheat_speed",
-                    new String[] {a.getString(R.string.opt_off), "×1.5", "×2"}, new int[] {100, 150, 200});
-            cheat(R.string.opt_cheat_moon, R.string.opt_cheat_moon_hint, "cheat_moon");
-            cheat(R.string.opt_cheat_status, R.string.opt_cheat_status_hint, "cheat_status");
-            cheat(R.string.opt_cheat_clock, R.string.opt_cheat_clock_hint, "cheat_clock");
-            cheat(R.string.opt_cheat_tokens, R.string.opt_cheat_tokens_hint, "cheat_tokens");
-            cheat(R.string.opt_cheat_light, R.string.opt_cheat_light_hint, "cheat_light");
-            cheat(R.string.opt_cheat_stylish, R.string.opt_cheat_stylish_hint, "cheat_stylish");
-            cheat(R.string.opt_cheat_pit_key, R.string.opt_cheat_pit_key_hint, "cheat_pit_key");
-            cheat(R.string.opt_cheat_missed, R.string.opt_cheat_missed_hint, "cheat_missed");
-            gift(R.string.opt_give_cards, R.string.opt_give_cards_hint, 1);
-            gift(R.string.opt_give_maps, R.string.opt_give_maps_hint, 2);
-            gift(R.string.opt_give_strength, R.string.opt_give_strength_hint, 4);
-            gift(R.string.opt_give_characters, R.string.opt_give_characters_hint, 8);
-            gift(R.string.opt_give_pixls, R.string.opt_give_pixls_hint, 16);
-            indentNext = true;
-            pageRow(R.string.opt_give_item, R.string.opt_give_item_hint, this::itemsPage);
-        }
+        if (!a.prefs.getBoolean("cheats", false)) return;
+        String[] times = {a.getString(R.string.opt_off), "×2", "×5", "×10"};
+        int[] each = {1, 2, 5, 10};
+        cheat(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, "cheat_strike");
+        cheat(R.string.opt_cheat_hits, R.string.opt_cheat_hits_hint, "cheat_hits");
+        cheat(R.string.opt_cheat_stylish, R.string.opt_cheat_stylish_hint, "cheat_stylish");
+        cheat(R.string.opt_cheat_xp, R.string.opt_cheat_xp_hint, "cheat_xp", times, each);
+        cheat(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, "cheat_hp");
+        cheat(R.string.opt_cheat_heal, R.string.opt_cheat_heal_hint, "cheat_heal");
+        cheat(R.string.opt_cheat_status, R.string.opt_cheat_status_hint, "cheat_status");
+        cheat(R.string.opt_cheat_keep, R.string.opt_cheat_keep_hint, "cheat_keep");
+        cheat(R.string.opt_cheat_missed, R.string.opt_cheat_missed_hint, "cheat_missed");
+        cheat(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, "cheat_shop");
+        cheat(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, "cheat_coins");
+        cheat(R.string.opt_cheat_pickup, R.string.opt_cheat_pickup_hint, "cheat_pickup", times, each);
+        cheat(R.string.opt_cheat_tokens, R.string.opt_cheat_tokens_hint, "cheat_tokens");
+        cheat(R.string.opt_cheat_flip, R.string.opt_cheat_flip_hint, "cheat_flip");
+        cheat(R.string.opt_cheat_speed, R.string.opt_cheat_speed_hint, "cheat_speed", new String[] {a.getString(R.string.opt_off), "×1.5", "×2"}, new int[] {100, 150, 200});
+        cheat(R.string.opt_cheat_moon, R.string.opt_cheat_moon_hint, "cheat_moon");
+        cheat(R.string.opt_cheat_clock, R.string.opt_cheat_clock_hint, "cheat_clock");
+        cheat(R.string.opt_cheat_pit_key, R.string.opt_cheat_pit_key_hint, "cheat_pit_key");
+        cheat(R.string.opt_cheat_light, R.string.opt_cheat_light_hint, "cheat_light");
+        gift(R.string.opt_give_cards, R.string.opt_give_cards_hint, 1);
+        gift(R.string.opt_give_maps, R.string.opt_give_maps_hint, 2);
+        gift(R.string.opt_give_strength, R.string.opt_give_strength_hint, 4);
+        gift(R.string.opt_give_characters, R.string.opt_give_characters_hint, 8);
+        gift(R.string.opt_give_pixls, R.string.opt_give_pixls_hint, 16);
+        indentNext = true;
+        pageRow(R.string.opt_give_item, R.string.opt_give_item_hint, this::itemsPage);
     }
 
     private void itemsPage() {
@@ -1094,11 +1122,14 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, this::controllerPage);
-        rumbleRows();
         toggle(R.string.opt_hold_again, R.string.opt_hold_again_hint, "hold_again", false);
+        rumbleRows();
+        if (!a.tv) touch();
         group(R.string.opt_group_keys);
         pageRow(R.string.opt_keys, R.string.opt_keys_hint, usualOrNot(a.pads().keys().map.isUsual()), this::keysPage);
-        if (a.tv) return;
+    }
+
+    private void touch() {
         group(R.string.opt_group_touch);
         int mode = OnscreenControls.mode(a.prefs, false);
         choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes), mode, OnscreenControls.UNTIL_TOUCHED, i -> {
@@ -1111,27 +1142,29 @@ final class OptionsMenu extends Dialog {
             a.applyControlsLook();
         });
         if (never) dimLast();
-        submenu(row(R.string.opt_controls_edit, R.string.opt_controls_edit_hint), () -> {
-            a.editControls();
-            dismiss();
-        });
-        if (never) dimLast();
-        String[] sizes = new String[OnscreenControls.SIZES.length];
-        for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, OnscreenControls.SIZES[i]);
-        choice(R.string.opt_onscreen_size, R.string.opt_onscreen_size_hint, sizes, OnscreenControls.size(a.prefs), OnscreenControls.SIZE_DEFAULT, i -> {
-            a.prefs.edit().putInt("onscreen_size", i).apply();
-            a.applyControlsLook();
-        });
-        if (never) dimLast();
-        toggle(R.string.opt_touch_buzz, R.string.opt_touch_buzz_hint, "touch_buzz", false);
-        if (never) dimLast();
-        toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, "stick_follows", true);
+        pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, this::touchPage);
         if (never) dimLast();
         choice(R.string.opt_menu_place, R.string.opt_menu_place_hint, a.getResources().getStringArray(R.array.menu_places), OnscreenControls.menuPlace(a.prefs), 0, i -> {
             a.prefs.edit().putInt("menu_place", i).apply();
             a.applyControlsLook();
         });
         if (never) dimLast();
+    }
+
+    private void touchPage() {
+        pageTitle(R.string.opt_page_touch);
+        submenu(row(R.string.opt_controls_edit, R.string.opt_controls_edit_hint), () -> {
+            a.editControls();
+            dismiss();
+        });
+        String[] sizes = new String[OnscreenControls.SIZES.length];
+        for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, OnscreenControls.SIZES[i]);
+        choice(R.string.opt_onscreen_size, R.string.opt_onscreen_size_hint, sizes, OnscreenControls.size(a.prefs), OnscreenControls.SIZE_DEFAULT, i -> {
+            a.prefs.edit().putInt("onscreen_size", i).apply();
+            a.applyControlsLook();
+        });
+        if (a.rumble().deviceVibrates()) toggle(R.string.opt_touch_buzz, R.string.opt_touch_buzz_hint, "touch_buzz", false);
+        toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, "stick_follows", true);
     }
 
     private void rumbleRows() {
@@ -1316,8 +1349,8 @@ final class OptionsMenu extends Dialog {
         MenuSounds.prepare(a);
     }
 
-    private void game() {
-        group(R.string.opt_group_sound);
+    private void sound() {
+        group(R.string.opt_group_volume);
         volume(R.string.opt_volume, R.string.opt_volume_hint, "volume");
         volume(R.string.opt_music_volume, R.string.opt_music_volume_hint, "music_volume");
         volume(R.string.opt_effects_volume, R.string.opt_effects_volume_hint, "effects_volume");
@@ -1329,8 +1362,12 @@ final class OptionsMenu extends Dialog {
             rows.removeCallbacks(reloadSounds);
             rows.postDelayed(reloadSounds, 400);
         });
+        group(R.string.opt_group_speakers);
         toggle(R.string.opt_mono, R.string.opt_mono_hint, "mono", false);
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, "low_latency_audio", false);
+    }
+
+    private void game() {
         group(R.string.opt_group_text);
         choice(R.string.opt_language, R.string.opt_language_hint, AppLanguage.NAMES, AppLanguage.now(a, a.prefs), -1,
                 i -> a.prefs.edit().putString("language", AppLanguage.LANGUAGES[i]).commit());
@@ -1356,12 +1393,6 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.PRE, Updater.USUAL_PRE);
         }
         group(R.string.opt_group_trouble);
-        submenu(row(R.string.opt_title, R.string.opt_title_hint), () -> new GameDialog(getContext()).title(R.string.opt_title).message(R.string.restart_text)
-                .button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
-                    Native.toTitle();
-                    closeToGame();
-                }).destructive().show());
-        if (!Native.inRoom()) dimLast();
         if (SafeStart.on) submenu(row(R.string.opt_normal_restart, R.string.opt_normal_restart_hint), a::askSwitchSafe);
         else {
             submenu(row(R.string.opt_restart, R.string.opt_restart_hint), a::askRestart);
@@ -1388,6 +1419,12 @@ final class OptionsMenu extends Dialog {
         });
         toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, "leave_state", false);
         pageRow(R.string.opt_kept_saves, R.string.opt_kept_saves_hint, this::keptPage);
+        submenu(row(R.string.opt_title, R.string.opt_title_hint), () -> new GameDialog(getContext()).title(R.string.opt_title).message(R.string.restart_text)
+                .button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
+                    Native.toTitle();
+                    closeToGame();
+                }).destructive().show());
+        if (!Native.inRoom()) dimLast();
         submenu(row(R.string.opt_export, R.string.opt_export_hint), a.backup::make);
         pageRow(R.string.opt_import, R.string.opt_import_hint, this::restorePage);
         group(R.string.opt_group_delete);
@@ -1779,7 +1816,7 @@ final class OptionsMenu extends Dialog {
     private void submenu(LinearLayout r, String value, Runnable open) {
         subRows.add(r);
         TextView b = valueButton(value, false, true);
-        if (!value.isEmpty()) values.put(b, new String[] {a.getString(R.string.opt_buttons_default), a.getString(R.string.opt_buttons_custom)});
+        if (!value.isEmpty()) values.put(b, new String[] {value, a.getString(R.string.opt_buttons_default), a.getString(R.string.opt_buttons_custom)});
         r.addView(b, new LinearLayout.LayoutParams(value.isEmpty() ? Math.round(valueH() * 1.6f) : -2, valueH()));
         r.setOnClickListener(x -> {
             sound(MenuSounds.DECIDE);

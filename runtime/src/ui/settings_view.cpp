@@ -508,7 +508,7 @@ void SettingsView::draw_tabs(Canvas& c, Rect page, float tall, float start, floa
         names.push_back(wide(t.name));
         w.push_back(font(kGame, names.back()).width(names.back(), 1));
     }
-    const float margin = tall * 0.3f, gap = tall * kGap, avail = end - start - (float)(n - 1) * gap;
+    const float margin = tall * 0.2f, gap = tall * kGap, avail = end - start - (float)(n - 1) * gap;
     cell_ = tall * kTabText;
     for (int chosen = 0; chosen < n; chosen++) {
         float sum = 0, margins = 0;

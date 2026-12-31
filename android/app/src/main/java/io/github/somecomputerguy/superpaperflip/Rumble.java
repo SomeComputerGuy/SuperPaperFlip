@@ -54,6 +54,9 @@ final class Rumble {
 
     boolean canVibrate() { return vibrator() != null; }
 
+    /** this device itself has a motor, whatever the controller has */
+    boolean deviceVibrates() { return deviceVibrator(context) != null; }
+
     void test() { buzz(TEST_MS); }
 
     void confirm() { buzz(CONFIRM_MS); }

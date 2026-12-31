@@ -83,6 +83,8 @@
     <string name="opt_controls">Управление</string>
     <string name="opt_game">Игра</string>
     <string name="opt_group_picture">Изображение</string>
+    <string name="opt_page_res">Разрешение</string>
+    <string name="opt_page_res_hint">Разрешение рендера, увеличение</string>
     <string name="opt_resolution">Разрешение рендера</string>
     <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
     <string name="res_auto">Авто</string>
@@ -96,8 +98,10 @@
         <item>Обрезать</item>
     </string-array>
     <string name="opt_group_more">Ещё</string>
+    <string name="opt_page_screen">Экраны</string>
     <string name="opt_page_advanced">Дополнительно</string>
     <string name="opt_page_advanced_hint">VSync, многопоточная отрисовка, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint_no_vsync">Многопоточная отрисовка, журнал, кэш шейдеров</string>
     <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, многопоточная отрисовка, журнал, кэш шейдеров</string>
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых. Применяется после перезапуска.</string>
@@ -143,7 +147,7 @@
     <string name="opt_contrast_hint">Разница между светлым и тёмным.</string>
     <string name="opt_gamma">Гамма</string>
     <string name="opt_gamma_hint">Больше 100 %: тёмные места светлее, белое и чёрное не меняются.</string>
-    <string name="opt_page_quality_hint">Сглаживание краёв, увеличение, бумажные тени, старый телевизор</string>
+    <string name="opt_page_quality_hint">Сглаживание краёв, бумажные тени, старый телевизор</string>
     <string name="opt_edge_smoothing_hint">SMAA находит края на изображении и сглаживает их. Счётчики, тексты и меню остаются как есть. Сильнее нагружает графический чип и полезнее всего при низком разрешении.</string>
     <string name="opt_paper_shadows">Бумажные тени</string>
     <string name="opt_paper_shadows_hint">Всё на уровне отбрасывает мягкую тень на то, что позади, как вырезанная бумага.</string>
@@ -152,7 +156,8 @@
     <string name="look_light">Слабо</string>
     <string name="look_strong">Сильно</string>
     <string name="opt_perf">Оверлей производительности</string>
-    <string name="opt_perf_hint">Частота кадров, нагрузка, температуры, батарея</string>
+    <string name="opt_perf_hint">Частота кадров, время кадра, нагрузка, температуры, батарея, текущие настройки, положение</string>
+    <string name="opt_perf_hint_tv">Частота кадров, время кадра, нагрузка, температуры, текущие настройки</string>
     <string name="opt_perf_reset">Сбросить его положение</string>
     <string name="perf_show">Показывать оверлей</string>
     <string name="perf_fps">Частота кадров</string>
@@ -171,7 +176,7 @@
     <string name="opt_group_delete">Удаление данных</string>
     <string name="opt_shaders">Удалить кэш шейдеров</string>
     <string name="opt_shaders_hint">Перезапускает игру. Пока кэш не соберётся заново, сцены грузятся дольше и могут подтормаживать.</string>
-    <string name="clear_shaders_text">Игра перезапустится без кэша шейдеров, как при первом запуске: первый вход в каждую сцену идёт дольше и может подтормаживать. Сохранения игры и настройки остаются. Несохранённый прогресс теряется.</string>
+    <string name="clear_shaders_text">Игра перезапустится без кэша шейдеров, как при первом запуске: первый вход в каждую сцену идёт дольше и может подтормаживать. Сохранения игры, слоты сохранений и настройки остаются. Несохранённый прогресс теряется.</string>
     <string name="clear_shaders_restart">Удалить и перезапустить</string>
     <string name="opt_group_controller">Геймпад</string>
     <string name="opt_buttons">Кнопки геймпада</string>
@@ -220,7 +225,7 @@
         <item>Указать вправо</item>
     </string-array>
     <string name="opt_page_controller">Настройка кнопок</string>
-    <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её</string>
+    <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её; стики</string>
     <string name="opt_rumble">Вибрация</string>
     <string name="opt_rumble_hint">На геймпаде или на этом устройстве, когда играете касанием или геймпад не умеет вибрировать</string>
     <string name="opt_rumble_strength">Сила вибрации</string>
@@ -284,6 +289,8 @@
     <string name="cs_done">Готово</string>
     <string name="cs_nothing">ничего</string>
     <string name="opt_group_touch">Сенсорный экран</string>
+    <string name="opt_page_touch">Раскладка кнопок на экране</string>
+    <string name="opt_page_touch_hint">Перемещение, размер и скрытие кнопок; крестовина; вибрация при касании</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад».</string>
     <string-array name="onscreen_modes">
@@ -328,6 +335,8 @@
     <string name="edit_layout_flexible">Гибкая раскладка: стик появляется там, где встаёт ваш палец</string>
     <string name="menu_button_settings">Настройки</string>
     <string name="opt_group_sound">Звук</string>
+    <string name="opt_group_volume">Громкость</string>
+    <string name="opt_group_speakers">Колонки</string>
     <string name="opt_volume">Громкость</string>
     <string name="opt_volume_hint">Все звуки игры.</string>
     <string name="opt_music_volume">Музыка</string>
@@ -343,7 +352,9 @@
     <string name="opt_low_latency_audio">Звук с малой задержкой</string>
     <string name="opt_low_latency_audio_hint">Уменьшает задержку звука, но на некоторых устройствах может трещать. Вступает в силу после перезапуска.</string>
     <string name="opt_mods">Моды</string>
-    <string name="opt_group_mods">Изменения игры</string>
+    <string name="opt_group_modifiers">Испытания и читы</string>
+    <string name="opt_group_speech">Разговоры</string>
+    <string name="opt_group_start">Начало игры</string>
     <string name="opt_skip_fade">Пропускать плавное появление заставки</string>
     <string name="opt_skip_fade_hint">Экраны с предупреждениями в начале и их плавная смена не показываются. Вступает в силу после перезапуска.</string>
     <string name="opt_intro_skip">Пропускать вступление</string>
@@ -451,9 +462,9 @@
     <string name="restart_text">Несохранённый прогресс теряется.</string>
     <string name="place_not_saved">Не удалось сохранить место, где вы остановились. Достаточно ли свободного места?</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
-    <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения и файлы игры остаются.</string>
+    <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения игры, слоты сохранений и файлы игры остаются.</string>
     <string name="reset_settings_title">Сбросить все настройки?</string>
-    <string name="reset_settings_text">Все настройки, включая управление и графику, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения и файлы игры останутся. Несохранённый прогресс теряется.</string>
+    <string name="reset_settings_text">Все настройки, включая управление, графику и экраны, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения игры, слоты сохранений и файлы игры останутся. Несохранённый прогресс теряется.</string>
     <string name="reset_settings_go">Сбросить</string>
     <string name="opt_reset_page">Сбросить эту страницу</string>
     <string name="opt_reset_page_hint">Точкой отмечена каждая настройка, которая отличается от значения по умолчанию. Здесь можно вернуть настройки этой страницы.</string>
@@ -499,9 +510,9 @@
         <item>Каждые 10 мин</item>
     </string-array>
     <string name="opt_delete_save">Удалить сохранение</string>
-    <string name="opt_delete_save_hint">Удаляет сохранения игры (ваш прогресс). Настройки и файлы игры остаются.</string>
+    <string name="opt_delete_save_hint">Удаляет сохранения игры (ваш прогресс). Слоты сохранений, настройки и файлы игры остаются.</string>
     <string name="delete_save_title">Удалить сохранение</string>
-    <string name="delete_save_text">Будут удалены все сохранения игры (ваш прогресс). Это нельзя отменить.\n\nОстаются: настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
+    <string name="delete_save_text">Будут удалены все сохранения игры (ваш прогресс). Это нельзя отменить.\n\nОстаются: слоты сохранений, настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
     <string name="delete_save_go">Удалить</string>
     <string name="quit_confirm">Выйти из игры сейчас?</string>
     <string name="gpu_driver_about">На устройствах с GPU Adreno игра может использовать другой графический драйвер, а не системный. С приложением поставляется драйвер Turnip, на GPU Adreno он используется по умолчанию. Здесь можно переключиться на системный драйвер или установить свой пакет драйвера: .zip в формате AdrenoTools, как в других эмуляторах. Новый драйвер применяется после перезапуска. Если игра с ним не запускается, следующий запуск вернётся к системному драйверу.</string>

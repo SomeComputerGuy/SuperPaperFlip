@@ -83,6 +83,8 @@
     <string name="opt_controls">Commandes</string>
     <string name="opt_game">Jeu</string>
     <string name="opt_group_picture">Image</string>
+    <string name="opt_page_res">Résolution</string>
+    <string name="opt_page_res_hint">Résolution de rendu, agrandissement</string>
     <string name="opt_resolution">Résolution de rendu</string>
     <string name="opt_resolution_hint">Automatique s\'adapte à l\'écran. Plus haut est plus net et plus exigeant.</string>
     <string name="res_auto">Automatique</string>
@@ -96,8 +98,10 @@
         <item>Recadrer</item>
     </string-array>
     <string name="opt_group_more">Plus</string>
+    <string name="opt_page_screen">Écrans</string>
     <string name="opt_page_advanced">Avancé</string>
     <string name="opt_page_advanced_hint">VSync, rendu multithread, journal, cache des shaders</string>
+    <string name="opt_page_advanced_hint_no_vsync">Rendu multithread, journal, cache des shaders</string>
     <string name="opt_page_advanced_hint_driver">Pilote GPU, VSync, rendu multithread, journal, cache des shaders</string>
     <string name="opt_record_thread">Rendu multithread</string>
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns. S\'applique après un redémarrage.</string>
@@ -143,7 +147,7 @@
     <string name="opt_contrast_hint">La différence entre clair et foncé.</string>
     <string name="opt_gamma">Gamma</string>
     <string name="opt_gamma_hint">Plus de 100 % : les zones sombres s\'éclaircissent ; le blanc et le noir ne changent pas.</string>
-    <string name="opt_page_quality_hint">Lissage des contours, agrandissement, ombres de papier, vieux téléviseur</string>
+    <string name="opt_page_quality_hint">Lissage des contours, ombres de papier, vieux téléviseur</string>
     <string name="opt_edge_smoothing_hint">SMAA repère les contours de l’image et les lisse. Les compteurs, les textes et les menus ne changent pas. Sollicite davantage la puce graphique et aide surtout à basse résolution.</string>
     <string name="opt_paper_shadows">Ombres de papier</string>
     <string name="opt_paper_shadows_hint">Tout ce qui se trouve dans un niveau projette une ombre douce sur ce qui est derrière, comme du papier découpé.</string>
@@ -152,7 +156,8 @@
     <string name="look_light">Léger</string>
     <string name="look_strong">Fort</string>
     <string name="opt_perf">Superposition des performances</string>
-    <string name="opt_perf_hint">Fréquence d\'images, charge, températures, batterie</string>
+    <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés, position</string>
+    <string name="opt_perf_hint_tv">Fréquence d\'images, temps par image, charge, températures, réglages utilisés</string>
     <string name="opt_perf_reset">Réinitialiser sa position</string>
     <string name="perf_show">Afficher la superposition</string>
     <string name="perf_fps">Fréquence d\'images</string>
@@ -171,7 +176,7 @@
     <string name="opt_group_delete">Supprimer des données</string>
     <string name="opt_shaders">Supprimer le cache des shaders</string>
     <string name="opt_shaders_hint">Redémarre le jeu. Les scènes chargent plus lentement et peuvent saccader jusqu\'à ce que le cache soit reconstruit.</string>
-    <string name="clear_shaders_text">Le jeu redémarre sans son cache de shaders, comme au premier démarrage : la première visite de chaque scène charge plus lentement et peut saccader. Les sauvegardes du jeu et les réglages restent. La progression non sauvegardée est perdue.</string>
+    <string name="clear_shaders_text">Le jeu redémarre sans son cache de shaders, comme au premier démarrage : la première visite de chaque scène charge plus lentement et peut saccader. Les sauvegardes du jeu, les états et les réglages restent. La progression non sauvegardée est perdue.</string>
     <string name="clear_shaders_restart">Supprimer et redémarrer</string>
     <string name="opt_group_controller">Manette</string>
     <string name="opt_buttons">Boutons de la manette</string>
@@ -220,7 +225,7 @@
         <item>Pointer à droite</item>
     </string-array>
     <string name="opt_page_controller">Configurer les boutons</string>
-    <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer</string>
+    <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer ; sticks</string>
     <string name="opt_rumble">Vibrations</string>
     <string name="opt_rumble_hint">Sur la manette, ou sur cet appareil quand vous jouez au toucher ou que la manette ne peut pas vibrer</string>
     <string name="opt_rumble_strength">Force des vibrations</string>
@@ -284,6 +289,8 @@
     <string name="cs_done">Terminé</string>
     <string name="cs_nothing">rien</string>
     <string name="opt_group_touch">Écran tactile</string>
+    <string name="opt_page_touch">Disposition des commandes à l\'écran</string>
+    <string name="opt_page_touch_hint">Déplacer, redimensionner ou masquer des boutons ; croix ; vibration au toucher</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
     <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour.</string>
     <string-array name="onscreen_modes">
@@ -328,6 +335,8 @@
     <string name="edit_layout_flexible">Disposition flexible : le stick apparaît là où se pose le pouce</string>
     <string name="menu_button_settings">Réglages</string>
     <string name="opt_group_sound">Son</string>
+    <string name="opt_group_volume">Volume</string>
+    <string name="opt_group_speakers">Enceintes</string>
     <string name="opt_volume">Volume</string>
     <string name="opt_volume_hint">Tout ce que le jeu fait entendre.</string>
     <string name="opt_music_volume">Musique</string>
@@ -343,7 +352,9 @@
     <string name="opt_low_latency_audio">Audio à faible latence</string>
     <string name="opt_low_latency_audio_hint">Réduit le délai du son, mais peut grésiller sur certains appareils. Pris en compte après un redémarrage.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_group_mods">Modifications du jeu</string>
+    <string name="opt_group_modifiers">Défis et triches</string>
+    <string name="opt_group_speech">Dialogues</string>
+    <string name="opt_group_start">Début du jeu</string>
     <string name="opt_skip_fade">Passer le fondu d\'ouverture</string>
     <string name="opt_skip_fade_hint">Les écrans de sécurité du début et leurs fondus ne s\'affichent pas. Pris en compte après un redémarrage.</string>
     <string name="opt_intro_skip">Passer l\'intro</string>
@@ -451,9 +462,9 @@
     <string name="restart_text">La progression non sauvegardée est perdue.</string>
     <string name="place_not_saved">L\'endroit où vous en êtes n\'a pas pu être enregistré. Reste-t-il assez d\'espace libre ?</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
-    <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'application. Vos sauvegardes et les fichiers du jeu sont conservés.</string>
+    <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'application. Vos sauvegardes, états de sauvegarde et fichiers du jeu sont conservés.</string>
     <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>
-    <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes et les graphismes, et l\'application redémarre. Vos sauvegardes et les fichiers du jeu sont conservés. La progression non sauvegardée est perdue.</string>
+    <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les écrans, et l\'application redémarre. Vos sauvegardes, états de sauvegarde et fichiers du jeu sont conservés. La progression non sauvegardée est perdue.</string>
     <string name="reset_settings_go">Réinitialiser</string>
     <string name="opt_reset_page">Réinitialiser cette page</string>
     <string name="opt_reset_page_hint">Un point signale chaque option qui n\'est pas à sa valeur par défaut. Ceci remet celles de cette page.</string>
@@ -499,9 +510,9 @@
         <item>Toutes les 10 min</item>
     </string-array>
     <string name="opt_delete_save">Supprimer la partie</string>
-    <string name="opt_delete_save_hint">Supprime vos sauvegardes du jeu (votre progression). Les réglages et les fichiers du jeu restent.</string>
+    <string name="opt_delete_save_hint">Supprime vos sauvegardes du jeu (votre progression). Les états, les réglages et les fichiers du jeu restent.</string>
     <string name="delete_save_title">Supprimer la partie</string>
-    <string name="delete_save_text">Cela supprime toutes vos sauvegardes du jeu (votre progression). C\'est définitif.\n\nRestent : les réglages et les fichiers du jeu.\n\nLe jeu redémarre sans sauvegarde.</string>
+    <string name="delete_save_text">Cela supprime toutes vos sauvegardes du jeu (votre progression). C\'est définitif.\n\nRestent : les états, les réglages et les fichiers du jeu.\n\nLe jeu redémarre sans sauvegarde.</string>
     <string name="delete_save_go">Supprimer</string>
     <string name="quit_confirm">Quitter le jeu maintenant ?</string>
     <string name="gpu_driver_about">Sur les appareils avec un GPU Adreno, le jeu peut utiliser un autre pilote graphique que celui du système. Un pilote Turnip est fourni avec l\'application et utilisé par défaut sur les GPU Adreno. Ici, vous pouvez passer au pilote du système ou installer votre propre paquet de pilote : un .zip au format AdrenoTools, comme en utilisent d\'autres émulateurs. Un nouveau pilote s\'applique après un redémarrage. Si le jeu ne démarre pas avec lui, le démarrage suivant revient au pilote du système.</string>
