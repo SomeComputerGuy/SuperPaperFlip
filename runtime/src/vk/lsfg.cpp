@@ -296,11 +296,11 @@ struct Net {
 };
 Net g;
 
-Tex* new_tex(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags extra = 0) {
+Tex* new_tex(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags extra = 0, bool storage = true) {
     auto t = std::make_unique<Tex>();
+    const VkImageUsageFlags usage = (storage ? VK_IMAGE_USAGE_STORAGE_BIT : 0) | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | extra;
     if (!create_image(t->img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, fmt, std::max(w, 1u), std::max(h, 1u), 1, 1, 1,
-                      VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | extra, false,
-                      false, false))
+                      usage, false, false, false))
         fatal("frame generation: out of memory");
     t->view = make_view(t->img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     g.texs.push_back(std::move(t));
@@ -385,7 +385,7 @@ bool create_pipelines() {
     VkResult made;
     {
         compile_journal::Scope journal(compile_journal::kPipeline, ids[0]);
-        made = vkCreateComputePipelines(R.device, R.pipelineCache, (uint32_t)cis.size(), cis.data(), nullptr, pipes.data());
+        made = create_compute_pipelines((uint32_t)cis.size(), cis.data(), pipes.data());
     }
     for (auto m : mods) vkDestroyShaderModule(R.device, m, nullptr);
     if (made != VK_SUCCESS) {
@@ -645,16 +645,24 @@ void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const
     auto has = [](const std::vector<const Tex*>& v, const Tex* t) { return std::find(v.begin(), v.end(), t) != v.end(); };
     VkPipeline bound = VK_NULL_HANDLE;
     for (const Pass& p : passes) {
-        bool dep = false;
-        for (auto* t : p.ins) dep |= has(written, t);
-        for (auto* t : p.outs) dep |= has(written, t) || has(read, t);
-        if (dep) {
-            VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-            mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
-            mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0,
-                                 nullptr);
-            written.clear();
+        bool raw = false, war = false;
+        for (auto* t : p.ins) raw |= has(written, t);
+        for (auto* t : p.outs) {
+            raw |= has(written, t);
+            war |= has(read, t);
+        }
+        if (raw || war) {
+            if (raw) {
+                VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+                mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+                mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0,
+                                     nullptr);
+                written.clear();
+            } else {
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 0,
+                                     nullptr);
+            }
             read.clear();
         }
         const Pipe& pp = g_pipes[p.shader];
@@ -756,7 +764,7 @@ bool resize(uint32_t w, uint32_t h) {
     g.levels = h * g.fs > 512 ? 7 : 6;
     g.v = g_cfg.performance ? &kPerf : &kQuality;
     g.dummy = new_tex(1, 1, VK_FORMAT_R8G8B8A8_UNORM);
-    for (auto& f : g.frames) f = new_tex(w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    for (auto& f : g.frames) f = new_tex(w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false);
     for (uint32_t i = 0; i < 7; i++) {
         LevelDims d = dims(i);
         g.luma[i] = new_tex(d.lw, d.lh, VK_FORMAT_R8_UNORM);
