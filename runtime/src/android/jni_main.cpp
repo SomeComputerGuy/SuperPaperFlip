@@ -348,6 +348,7 @@ JNI_FN(jintArray, closeScene)(JNIEnv* env, jclass, jint at) {
 
 JNI_FN(void, start)(JNIEnv*, jclass) {
     if (std::exchange(g_started, true)) return;
+    watch_driver();
     pthread_detach(platform::deep_thread([] {
         platform::set_thread_name("boot");
         game::boot(*g_game);

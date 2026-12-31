@@ -94,8 +94,8 @@
     </string-array>
     <string name="opt_group_more">Mais</string>
     <string name="opt_page_advanced">Avançado</string>
-    <string name="opt_page_advanced_hint">VSync, registo, cache de shaders</string>
-    <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, registo, cache de shaders</string>
+    <string name="opt_page_advanced_hint">VSync, renderização multithread, registo, cache de shaders</string>
+    <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, renderização multithread, registo, cache de shaders</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos. Vale depois de reiniciar.</string>
     <string name="opt_orientation">Orientação da tela</string>

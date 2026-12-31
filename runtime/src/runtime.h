@@ -37,4 +37,7 @@ extern std::string language;   // of the app, two letters: that of the game if i
 }
 
 // ---- crash logs (main.cpp) ----
+#ifdef __ANDROID__
+void watch_driver();  // once the player's GPU driver is chosen: a crash of the game alone must not cost it
+#endif
 void install_crash_handler();  // logs go to "captures" in the current folder

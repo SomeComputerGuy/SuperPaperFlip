@@ -1316,7 +1316,7 @@ static bool open_device() {
     pi.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     pi.queueFamilyIndex = R.queueFamily;
     VK_CHECK(vkCreateCommandPool(R.device, &pi, nullptr, &R.cmdPool));
-    LOG("[vk] command recording: %s", rec::enabled() ? "record thread" : "direct (SUPERPAPERFLIP_RECORD_THREAD=0)");
+    LOG("[vk] command recording: %s", rec::enabled() ? "record thread" : "direct");
 
     load_pipeline_cache();
     // an installed driver: note its pipeline cache in its folder, so removing the driver removes it too (GpuDrivers.java)

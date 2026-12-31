@@ -169,7 +169,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (prefs.contains(name)) Native.setOption(name, prefs.getInt(name, 0));
         Native.setOption("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
-        Native.setOption("mono", prefs.getBoolean("mono", false) ? 1 : 0);  // for the start of the game
+        Native.setOption("mono", prefs.getBoolean("mono", false) ? 1 : 0);
         Native.setOption("record_thread", prefs.getBoolean("record_thread", true) ? 1 : 0);
         applySound();
     }

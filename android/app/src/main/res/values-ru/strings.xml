@@ -94,8 +94,8 @@
     </string-array>
     <string name="opt_group_more">Ещё</string>
     <string name="opt_page_advanced">Дополнительно</string>
-    <string name="opt_page_advanced_hint">VSync, журнал, кэш шейдеров</string>
-    <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint">VSync, многопоточная отрисовка, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, многопоточная отрисовка, журнал, кэш шейдеров</string>
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых. Применяется после перезапуска.</string>
     <string name="opt_orientation">Ориентация экрана</string>

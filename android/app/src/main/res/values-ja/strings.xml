@@ -94,8 +94,8 @@
     </string-array>
     <string name="opt_group_more">その他</string>
     <string name="opt_page_advanced">詳細</string>
-    <string name="opt_page_advanced_hint">VSync、ログ、シェーダーキャッシュ</string>
-    <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint">VSync、マルチスレッド描画、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、マルチスレッド描画、ログ、シェーダーキャッシュ</string>
     <string name="opt_record_thread">マルチスレッド描画</string>
     <string name="opt_record_thread_hint">描画処理を2つ目のCPUコアに分担します。多くの端末で速くなりますが、一部では遅くなることがあります。再起動後に反映されます。</string>
     <string name="opt_orientation">画面の向き</string>

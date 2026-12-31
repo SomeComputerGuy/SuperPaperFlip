@@ -24,6 +24,7 @@
 namespace gfx {
 const char* driver_info();  // vk/vk_window.h
 const char* gpu_name();
+bool driver_fallback();
 }  // namespace gfx
 
 #include "platform.h"
@@ -60,8 +61,20 @@ static bool in_driver(uintptr_t at) {
     return has(g_driver_folder) || has(g_hook_folder) || has("libvulkan.so");
 }
 
-static void keep_driver(uintptr_t pc) {
-    if (!*g_driver_probe) return;
+void watch_driver() {
+    const auto take = [](char (&to)[512], const char* name, bool end) {
+        std::string s = getenv(name) ? getenv(name) : "";
+        while (end && s.ends_with('/')) s.pop_back();
+        // Android has two names for the app's folder, so only the last two parts count
+        if (const size_t last = s.rfind('/'); end && last != s.npos && last) s = s.substr(s.rfind('/', last - 1) + 1) + "/";
+        snprintf(to, sizeof to, "%s", s.c_str());
+    };
+    take(g_driver_folder, "SUPERPAPERFLIP_GPU_DRIVER_DIR", true), take(g_hook_folder, "SUPERPAPERFLIP_GPU_HOOK_DIR", true), take(g_driver_probe, "SUPERPAPERFLIP_GPU_DRIVER_PROBE", false);
+}
+
+static void keep_driver(int sig, uintptr_t pc) {
+    // an abort may be our own check of what the driver answered
+    if (!*g_driver_probe || sig == SIGABRT || gfx::driver_fallback()) return;
     void* frames[64];
     const int count = platform::backtrace_of(frames, 64);
     uint32_t function, offset;
@@ -190,7 +203,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 #endif
     crash_report(sig, si->si_addr, pc);
 #ifdef __ANDROID__
-    keep_driver(pc);
+    keep_driver(sig, pc);
     // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
     // the faulting instruction
     sigaction(sig, &g_prev_action[sig], nullptr);
@@ -255,10 +268,6 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
 void install_crash_handler() {
     clock_gettime(CLOCK_MONOTONIC, &g_boot_time);
     crash_info::capture_env();
-#ifdef __ANDROID__
-    const auto take = [](char (&to)[512], const char* name) { if (const char* v = getenv(name)) snprintf(to, sizeof to, "%s", v); };
-    take(g_driver_probe, "SUPERPAPERFLIP_GPU_DRIVER_PROBE"), take(g_driver_folder, "SUPERPAPERFLIP_GPU_DRIVER_DIR"), take(g_hook_folder, "SUPERPAPERFLIP_GPU_HOOK_DIR");
-#endif
     if (const char* v = getenv("SUPERPAPERFLIP_APP_VERSION")) {
         std::string s;
         for (const char* p = v; *p && s.size() < 16; p++)

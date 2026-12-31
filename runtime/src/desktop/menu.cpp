@@ -42,7 +42,7 @@ namespace {
 
 using Button = ui::Button;
 
-constexpr int kLines[] = {0, 480, 720, 1080, 1440, 2160};  // the console's own are 480; 0: as many as the window has
+constexpr int kLines[] = {0, 240, 360, 480, 720, 1080, 1440, 2160};  // the console's own are 480; 0: as many as the window has
 constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500, kSavingLeast = 700, kSavingMost = 30000;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kTimes[] = {1, 2, 5, 10}, kSpeeds[] = {100, 150, 200}, kTextSizes[] = {85, 100, 115, 130};

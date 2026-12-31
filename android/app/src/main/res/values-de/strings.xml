@@ -94,8 +94,8 @@
     </string-array>
     <string name="opt_group_more">Mehr</string>
     <string name="opt_page_advanced">Erweitert</string>
-    <string name="opt_page_advanced_hint">VSync, Protokoll, Shader-Cache</string>
-    <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Protokoll, Shader-Cache</string>
+    <string name="opt_page_advanced_hint">VSync, Multithread-Rendering, Protokoll, Shader-Cache</string>
+    <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Multithread-Rendering, Protokoll, Shader-Cache</string>
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer. Gilt nach einem Neustart.</string>
     <string name="opt_orientation">Bildschirmausrichtung</string>

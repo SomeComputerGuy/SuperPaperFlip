@@ -94,8 +94,8 @@
     </string-array>
     <string name="opt_group_more">Meer</string>
     <string name="opt_page_advanced">Geavanceerd</string>
-    <string name="opt_page_advanced_hint">VSync, logboek, shadercache</string>
-    <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, logboek, shadercache</string>
+    <string name="opt_page_advanced_hint">VSync, multithreaded renderen, logboek, shadercache</string>
+    <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, multithreaded renderen, logboek, shadercache</string>
     <string name="opt_record_thread">Multithreaded renderen</string>
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar. Geldt na opnieuw starten.</string>
     <string name="opt_orientation">Schermstand</string>
