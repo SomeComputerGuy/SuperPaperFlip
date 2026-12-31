@@ -23,6 +23,7 @@ constexpr struct { PadButton button; Action action; } kPadLayout[] = {
     {kTriggerRight, {.shake = true}},
     {kPadUp, {kUp}}, {kPadDown, {kDown}}, {kPadLeft, {kLeft}}, {kPadRight, {kRight}},
     {kSelect, {kMinus}},
+    {kFastForward, {.fast = true}},
 };
 
 // The buttons on a touch screen. Places and sizes in heights of the screen: to the middle, from the left side (or, below 0,

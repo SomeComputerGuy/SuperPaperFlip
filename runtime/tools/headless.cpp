@@ -38,6 +38,7 @@
 #include "runtime.h"
 #include "system/devices.h"
 #include "system/mods.h"
+#include "system/scenes.h"
 #include "system/state.h"
 #include "system/state_file.h"
 #include "system/system.h"
@@ -371,6 +372,10 @@ void retrace(uint32_t fields) {
     pause_saves(fields);
 #endif
     set_options(fields);
+#ifndef HEADLESS_DRAWS  // there live.cpp does it
+    scenes::after_field();
+#endif
+    if (static bool fast = false; scenes::fast() != fast) printf("field %u: the scene runs %s\n", fields, (fast = !fast) ? "faster" : "as usual");
     for (Watched& w : g_watched) {
         if (w.each) {
             if (fields % w.each == 0) printf("field %u: %s %.1f %.1f %.1f\n", fields, w.name.c_str(), ldf32(w.address), ldf32(w.address + 4), ldf32(w.address + 8));
@@ -401,7 +406,7 @@ input::Remote player(uint64_t time) {
     input::Remote remote = g_input.at(time);
     if (g_press_every && ++g_readings % g_press_every < 3) remote.buttons |= input::kTwo;
     if (g_input_log) g_input_log->add(time, remote);
-    return remote;
+    return scenes::read(remote);
 }
 
 class Reports : public gx::Output {

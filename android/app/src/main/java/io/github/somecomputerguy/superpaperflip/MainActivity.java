@@ -105,7 +105,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
-        pads = new Pads(prefs, this::openOptions, this::shortcut);
+        pads = new Pads(prefs, this::openOptions, this::shortcut, this::handsChanged);
         getWindow().setDecorFitsSystemWindows(false);
         load();
         pads.show();
@@ -159,7 +159,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyAspect();
         if (prefs.contains("vsync")) Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         Native.setOption("redrawn", prefs.getBoolean("redrawn", true) ? 1 : 0);
-        for (String name : new String[] {"skip_fade", "intro_skip", "instant_text", "one_is_no", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep",
+        for (String name : new String[] {"skip_fade", "intro_skip", "instant_text", "one_is_no", "hold_again", "cheats", "cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep",
                 "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens"})
             if (prefs.contains(name)) Native.setOption(name, prefs.getBoolean(name, false) ? 1 : 0);
         for (String name : new String[] {"cheat_pickup", "cheat_xp", "cheat_speed"})
@@ -954,7 +954,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void pauseGame() {
-        if (playing) Native.setPaused(!resumed || menusPausing > 0);
+        if (!playing) return;
+        Native.setPaused(!resumed || menusPausing > 0);
+        showNews();
     }
 
     // ---- another app has the buttons: on a second screen it does while this one is still shown
@@ -1066,6 +1068,74 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 else then.accept(done ? r : null);
             }
         }, 100);
+    }
+
+    // ---- what the game wants to show beside its picture
+
+    private static int news;
+    private Rumble rumble;
+    private final Hint fastHint = new Hint(Gravity.BOTTOM);  // speech bubbles are at the top
+    private int fastShown;
+    private String fastButton;
+
+    private static void listen() {
+        final Thread t = new Thread(() -> {
+            for (int known = 0; ; ) {
+                final int now = known = Native.waitForNews(known);
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    news = now;
+                    if (instance != null) instance.showNews();
+                });
+            }
+        }, "news");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    Rumble rumble() {
+        if (rumble == null) {
+            rumble = new Rumble(this);
+            rumble.enabled = prefs.getBoolean("rumble", true);
+            rumble.strength(rumbleStrength());
+        }
+        return rumble;
+    }
+
+    int rumbleStrength() { return MenuRules.pick(prefs.getInt("rumble_strength", Rumble.NORMAL), 3, Rumble.NORMAL); }
+
+    private FrameLayout overGame() { return touch != null && touch.getParent() instanceof FrameLayout ? (FrameLayout) touch.getParent() : null; }
+
+    private void showNews() {
+        if (!playing || isDestroyed()) return;
+        final boolean here = resumed && menusPausing == 0;
+        rumble().run(here && (news & Native.RUMBLES) != 0);
+        showFastScene(here ? news : 0);
+    }
+
+    private void showFastScene(int state) {
+        final int now = state & Native.SCENE_FAST | (prefs.getBoolean("fast_scene_used", false) ? 0 : state & Native.SCENE_HINT);
+        final String button = (now & Native.SCENE_HINT) == 0 ? "" : fastButton();
+        if (now == fastShown && button.equals(fastButton)) return;
+        fastShown = now;
+        fastButton = button;
+        final boolean fast = (now & Native.SCENE_FAST) != 0;
+        if (fast) prefs.edit().putBoolean("fast_scene_used", true).apply();
+        fastHint.show(overGame(), fast ? getString(R.string.fast_scene_on) : button.isEmpty() ? null : getString(R.string.fast_scene_hint, button));
+    }
+
+    private String fastButton() {
+        if (touch != null && touch.shown()) return "A";
+        for (int f : new int[] {InputMapper.FAST, InputMapper.FLIP_TOO, InputMapper.FLIP}) {
+            final String name = pads.inUse(this, f);
+            if (!name.isEmpty()) return name;
+        }
+        return "";
+    }
+
+    private void handsChanged() {
+        if (!playing || touch == null) return;
+        rumble().setController(touch.shown() ? null : pads.inUse());
+        showNews();
     }
 
     // ---- shortcuts
@@ -1462,7 +1532,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         picture.getHolder().addCallback(this);
         surface = picture.getHolder();
         sizeSurface();
-        touch = new TouchView(this);
+        touch = new TouchView(this, this::handsChanged);
         all.addView(picture);
         all.addView(touch);
         if (Native.gameShown()) {
@@ -1479,6 +1549,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         begun = true;
         if (first && leaveState()) goOnWhereLeft();
         Native.start();
+        if (first) listen();
         handler.post(memoryCheck);
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver)).button(R.string.opt_ok, null).show();

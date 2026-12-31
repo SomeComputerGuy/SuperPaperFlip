@@ -94,7 +94,7 @@ Remote Controls::read(uint64_t time) {
     Remote r;
     r.buttons = keys_ | keys_pressed_, r.shake = key_shake_ || key_shaken_;
     for (uint32_t i = 0, held = pad_.buttons | pressed_; i < kPadButtons; i++)
-        if (held >> i & 1) r.buttons |= mapping_.of[i].buttons, r.shake |= mapping_.of[i].shake;
+        if (held >> i & 1) r.buttons |= mapping_.of[i].buttons, r.shake |= mapping_.of[i].shake, r.fast |= mapping_.of[i].fast;
     if (std::fabs(pad_.lx) >= kStickIsPressed) r.buttons |= pad_.lx < 0 ? kLeft : kRight;
     if (std::fabs(pad_.ly) >= kStickIsPressed) r.buttons |= pad_.ly < 0 ? kUp : kDown;
     // a directional pad cannot be pressed on two opposite sides

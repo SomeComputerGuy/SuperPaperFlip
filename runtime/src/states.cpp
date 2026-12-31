@@ -247,11 +247,13 @@ static bool keep_moment() {
     static Clock::time_point last{};  // the player's shortcut: never two at a time (g_keeping)
     const Slot before = slot(kBeforeSlot);
     if (before.compatible && last != Clock::time_point{} && Clock::now() - last < kKeptLately) return true;
-    want(kBeforeSlot, true);
-    {
+    const auto wait = [] {
         std::unique_lock lock(g_mutex);
         g_changed.wait(lock, [] { return !g_save && !g_writing; });
-    }
+    };
+    wait();
+    want(kBeforeSlot, true);
+    wait();
     if (slot(kBeforeSlot).order == before.order) return false;
     last = Clock::now();
     return true;

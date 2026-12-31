@@ -97,7 +97,7 @@ void choose_key(int code) {
 std::string pad_note(const Pad& pad) { return pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n"; }
 
 void head(std::vector<Row>& rows, int function) {
-    if (function != pad_map::kSaveState) return;
+    if (function != pad_map::kFast) return;
     rows.push_back(heading("opt_group_shortcuts"));
     rows.push_back({.kind = Row::Note, .label = text("shortcuts_note")});
 }
@@ -289,8 +289,20 @@ std::vector<Row> controller_page() {
 
 std::vector<Row> rows() {
     g_page = {};
-    return {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page),
-            heading("opt_group_keys"), with_state(page("opt_keys", text("opt_keys_hint"), keys_page), controls::keys() == pad_map::usual_keys())};
+    std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
+    if (options::number("rumble", 1)) {
+        const auto test = [](int) { controls::test_rumble(); };
+        rows.push_back({.kind = Row::Choice, .label = text("opt_rumble_strength"), .values = {text("rumble_weak"), text("rumble_normal"), text("rumble_strong")}, .at = controls::rumble_strength(),
+                        .act = [test](int i) {
+                            options::set("rumble_strength", i);
+                            test(0);
+                        }, .wrap = false, .usual = 1});
+        if (controls::can_rumble()) rows.push_back({.kind = Row::Open, .label = text("opt_rumble_test"), .act = test});
+    }
+    rows.push_back(toggle("opt_hold_again", "opt_hold_again_hint", "hold_again", false));
+    rows.push_back(heading("opt_group_keys"));
+    rows.push_back(with_state(page("opt_keys", text("opt_keys_hint"), keys_page), controls::keys() == pad_map::usual_keys()));
+    return rows;
 }
 
 bool event(const SDL_Event& e) {

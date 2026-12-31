@@ -156,6 +156,15 @@
     </string-array>
     <string name="opt_page_controller">Set up buttons</string>
     <string name="opt_page_controller_hint">See and try what each button does, or change it</string>
+    <string name="opt_rumble">Rumble</string>
+    <string name="opt_rumble_hint">On the controller, or on this device when you play by touch or the controller can\'t rumble</string>
+    <string name="opt_rumble_strength">Rumble strength</string>
+    <string name="rumble_weak">Weak</string>
+    <string name="rumble_normal">Normal</string>
+    <string name="rumble_strong">Strong</string>
+    <string name="opt_rumble_test">Test rumble</string>
+    <string name="opt_hold_again">Hold instead of tapping quickly</string>
+    <string name="opt_hold_again_hint">While you hold the button that jumps or the one for the Pixl, it counts as pressed again and again. It never answers a question.</string>
     <string name="opt_sticks">Sticks</string>
     <string name="opt_sticks_hint">Dead zone and range, for worn sticks</string>
     <string name="sticks_note">Move a stick: the picture shows how far it is pushed and what the game gets. On this page the sticks do not move through the menu, the D-pad does.</string>
@@ -171,8 +180,11 @@
     <string name="act_save_state">Save a state</string>
     <string name="act_load_state">Load that state</string>
     <string name="act_mute">Sound off and on</string>
+    <string name="act_fast">Fast-forward (hold)</string>
     <string name="sound_off">Sound off</string>
     <string name="sound_on">Sound on</string>
+    <string name="fast_scene_hint">Hold %1$s to fast-forward</string>
+    <string name="fast_scene_on">Fast-forwarding</string>
     <string name="opt_group_keys">Keyboard and mouse</string>
     <string name="opt_keys">Keys and mouse buttons</string>
     <string name="opt_keys_hint">Which key or mouse button does what in the game</string>
@@ -206,6 +218,8 @@
     </string-array>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
+    <string name="opt_touch_buzz">Buzz at a touch</string>
+    <string name="opt_touch_buzz_hint">This device buzzes briefly when you press a button on the screen</string>
     <string name="menu_button_settings">Settings</string>
     <string name="opt_group_sound">Sound</string>
     <string name="opt_volume">Volume</string>

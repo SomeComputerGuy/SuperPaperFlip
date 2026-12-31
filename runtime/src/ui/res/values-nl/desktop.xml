@@ -18,6 +18,7 @@
     <string name="pc_fullscreen">Volledig scherm</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_keys_note">Kies een actie en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee; zou iets zonder toets blijven, dan wordt het je eerst gevraagd. Esc opent altijd de instellingen, %1$s het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
+    <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
     <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
     <string name="pc_update_curl">Om naar updates te zoeken heeft SuperPaperFlip de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher houdt SuperPaperFlip up-to-date.</string>

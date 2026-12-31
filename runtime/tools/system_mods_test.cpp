@@ -7,13 +7,15 @@
 
 #include "recomp/program.h"
 #include "runtime.h"
+#include "system/machine.h"
 #include "system/mods.h"
+#include "system/scenes.h"
 #include "system_test.h"
 
 namespace {
 
 constexpr uint32_t kCode = 0x80100000, kEach = 0x2000, kPouch = 0x80600000, kStory = 0x80601000, kEnemy = 0x80602000,
-                   kPlayer = 0x80604000;
+                   kPlayer = 0x80604000, kMario = 0x80608000, kSeq = 0x80609000;
 
 uint32_t at(const console::Map& map, const char* function, uint32_t offset) { return map.at(function) + offset; }
 
@@ -95,10 +97,76 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(jump(0x100, 2) && !jump(0, 2) && !jump(0x100, 8), "the player rises while the button is held");
 }
 
+void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
+    Cpu c = {};
+    input::Remote remote, given;
+    const auto pressed = [&](const char* function, uint32_t offset, uint32_t channel = 0) { return c.r[3] = 0, c.r[0] = channel, sites.at(at(map, function, offset))(&c), c.r[3]; };
+    const auto page = [&] { return pressed("msgMain", 0x390) || pressed("msgWindow_Main", 0x320) || pressed("msgWindow_Clear_Main", 0x168); };
+    const auto step = [&](int times = 1) {
+        int pages = 0;
+        for (int i = 0; i < times; i++) given = scenes::read(remote), console::machine.remote.held = given.buttons, scenes::after_field(), pages += page();
+        return pages;
+    };
+    const auto sequence = [](uint32_t now, uint32_t next) { st32(kSeq, now), st32(kSeq + 4, next); };
+    const auto held_by = [](uint8_t scripts) { st8(kMario + 0x35, scripts); };
+    const auto ask = [&](uint32_t before) {
+        st32(kCode + 0x40, before);
+        c.lr = kCode + 0x4C;
+        sites.at(at(map, "wpadGetButtonsHeldRepeat", 0))(&c);
+    };
+    sequence(2, 2), held_by(0);
+    remote.buttons = input::kA;
+    step(40);
+    check(!scenes::fast() && given.buttons == input::kA, "the button turns while the player moves");
+    held_by(1);
+    step(10);
+    check(!scenes::fast() && given.buttons == input::kA, "and shortly after, as turning holds him, too");
+    step(40);
+    check(scenes::fast() && !given.buttons, "in a scene it makes it faster and does not turn");
+    check(step(10) == 5, "the pages of its text turn");
+    ask(0x7C7D1B78), step();
+    check(scenes::fast(), "the player's own step is no question");
+    ask(0), step();
+    check(!scenes::fast() && !step(3), "a question waits for the player");
+    step(20);
+    check(scenes::fast(), "after the answer it goes on");
+    sequence(3, 2), held_by(0), step(5), sequence(2, 3), step(5), sequence(3, 3), step(5);
+    check(scenes::fast(), "also to the next room");
+    sequence(2, 2), step();
+    check(!scenes::fast() && !given.buttons, "the player moves again, and the held button does nothing");
+    held_by(1), step();
+    check(scenes::fast(), "until the next scene");
+    scenes::stop(), step(50);
+    check(!scenes::fast(), "a loaded state ends it");
+    remote.buttons = 0, step(), remote.fast = true, step(2);
+    check(scenes::fast() && !given.fast, "its own button works at once");
+    remote.fast = false, step(), held_by(0), step();
+
+    remote.buttons = input::kOne | input::kTwo;
+    check(step(20) == 10, "text runs while 1 and 2 are held");
+    remote.buttons = input::kTwo;
+    check(!step(20), "but not with one of them");
+    const auto again = [&](int times) {
+        int n = 0;
+        for (int i = 0; i < times; i++) step(), n += pressed("wpadGetButtonsPressed", 0x10) == input::kTwo;
+        return n;
+    };
+    check(!again(80), "a held button is pressed once");
+    mods::set_option("hold_again", 1);
+    remote.buttons = 0, step(), remote.buttons = input::kTwo;
+    check(!again(23) && again(80) == 10, "or again and again, if the player wants that");
+    check(!pressed("wpadGetButtonsPressed", 0x10, 0x840), "not on another Remote");
+    bool answered = false;
+    for (int i = 0; i < 40; i++) ask(0), answered |= again(1);
+    check(!answered, "a question gets no answer from it");
+    mods::set_option("hold_again", 0);
+    remote.buttons = 0, step(10);
+}
+
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"pouch", kPouch}, {"story", kStory}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"player", kMario}, {"nowSeq", kSeq}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};
@@ -138,6 +206,7 @@ void mods_tests() {
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     game_changes(map, sites);
     cheats(map, sites);
+    hands(map, sites);
     for (const char* name : {"cheats", "intro_skip", "instant_text", "one_is_no"}) mods::set_option(name, 0);
     mods::set_option("skip_fade", 1);
 }

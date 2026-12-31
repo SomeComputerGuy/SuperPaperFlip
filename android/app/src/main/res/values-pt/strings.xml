@@ -153,6 +153,15 @@
     </string-array>
     <string name="opt_page_controller">Configurar botões</string>
     <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o</string>
+    <string name="opt_rumble">Vibração</string>
+    <string name="opt_rumble_hint">No comando, ou neste dispositivo quando jogas ao toque ou o comando não consegue vibrar</string>
+    <string name="opt_rumble_strength">Força da vibração</string>
+    <string name="rumble_weak">Fraca</string>
+    <string name="rumble_normal">Normal</string>
+    <string name="rumble_strong">Forte</string>
+    <string name="opt_rumble_test">Testar vibração</string>
+    <string name="opt_hold_again">Manter em vez de premir depressa</string>
+    <string name="opt_hold_again_hint">Enquanto manténs premido o botão de saltar ou o do Pixl, conta como premido uma e outra vez. Nunca responde assim a uma pergunta.</string>
     <string name="opt_sticks">Sticks</string>
     <string name="opt_sticks_hint">Zona morta e curso, para sticks gastos</string>
     <string name="sticks_note">Mexe um stick: a imagem mostra quanto está inclinado e o que o jogo recebe. Nesta página os sticks não movem o menu, isso faz o botão direcional.</string>
@@ -168,8 +177,11 @@
     <string name="act_save_state">Guardar um estado</string>
     <string name="act_load_state">Carregar esse estado</string>
     <string name="act_mute">Desligar e ligar o som</string>
+    <string name="act_fast">Avanço rápido (manter)</string>
     <string name="sound_off">Som desligado</string>
     <string name="sound_on">Som ligado</string>
+    <string name="fast_scene_hint">Mantém %1$s premido para o avanço rápido</string>
+    <string name="fast_scene_on">Avanço rápido</string>
     <string name="opt_group_keys">Teclado e rato</string>
     <string name="opt_keys">Teclas e botões do rato</string>
     <string name="opt_keys_hint">O que faz cada tecla ou botão do rato no jogo</string>
@@ -203,6 +215,8 @@
     </string-array>
     <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
+    <string name="opt_touch_buzz">Vibrar ao tocar</string>
+    <string name="opt_touch_buzz_hint">Este dispositivo vibra por um instante quando carregas num botão no ecrã</string>
     <string name="menu_button_settings">Definições</string>
     <string name="opt_group_sound">Som</string>
     <string name="opt_volume">Volume</string>

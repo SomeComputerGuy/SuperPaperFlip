@@ -18,6 +18,7 @@
     <string name="pc_fullscreen">Ecrã inteiro</string>
     <string name="pc_fullscreen_mac">Opção+Return</string>
     <string name="pc_keys_note">Escolhe uma ação e prime a tecla para ela. Se essa tecla já estiver em uso, as duas trocam; se algo ficasse sem tecla, és avisado antes. Esc abre sempre as definições, %1$s o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
+    <string name="pc_rumble_hint">No último comando que usaste</string>
     <string name="pc_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
     <string name="pc_update_curl">Para procurar atualizações, o SuperPaperFlip precisa da biblioteca de sistema libcurl, que não foi encontrada. Instala-a ou transfere as novas versões do GitHub:\n%1$s</string>
     <string name="update_launcher">O RecompLauncher mantém o SuperPaperFlip atualizado.</string>

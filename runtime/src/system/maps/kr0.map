@@ -2,6 +2,8 @@ program 5989832e69984bd1ddd193985a5e713b3ce1669a564d104d9c89e1f53bfdbee4
 pouch data 80549310
 mapName data 8055CEF4
 story data 8055CFF0
+player data 80547D40
+nowSeq data 805D78B8
 RunQueue data 80570DF0
 IdleContext data 80570EF0
 mapWork data 805D77F0
@@ -52,6 +54,10 @@ msgReadTags func 8025300C
 strcmp func 80260804
 evt_choco_machine_get_bar func 818167EC
 msgMain func 80251ABC
+msgWindow_Main func 80255BF4
+msgWindow_Clear_Main func 80256400
+wpadGetButtonsPressed func 8022FF20
+wpadGetButtonsHeldRepeat func 8022FF34
 DecrementerExceptionCallback func 80271980
 DCInvalidateRange func 80272410
 DCFlushRange func 8027243C

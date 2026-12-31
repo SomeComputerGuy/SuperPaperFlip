@@ -153,6 +153,15 @@
     </string-array>
     <string name="opt_page_controller">Настройка кнопок</string>
     <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её</string>
+    <string name="opt_rumble">Вибрация</string>
+    <string name="opt_rumble_hint">На геймпаде или на этом устройстве, когда играете касанием или геймпад не умеет вибрировать</string>
+    <string name="opt_rumble_strength">Сила вибрации</string>
+    <string name="rumble_weak">Слабая</string>
+    <string name="rumble_normal">Обычная</string>
+    <string name="rumble_strong">Сильная</string>
+    <string name="opt_rumble_test">Проверить вибрацию</string>
+    <string name="opt_hold_again">Удерживать вместо частых нажатий</string>
+    <string name="opt_hold_again_hint">Пока вы удерживаете кнопку прыжка или кнопку пиксла, она считается нажатой снова и снова. На вопросы она так не отвечает.</string>
     <string name="opt_sticks">Стики</string>
     <string name="opt_sticks_hint">Мёртвая зона и ход, для изношенных стиков</string>
     <string name="sticks_note">Отклоните стик: на картинке видно, насколько он отклонён и что получает игра. На этой странице стики не двигают меню, выбирайте крестовиной.</string>
@@ -168,8 +177,11 @@
     <string name="act_save_state">Сохранить состояние</string>
     <string name="act_load_state">Загрузить это состояние</string>
     <string name="act_mute">Выключить и включить звук</string>
+    <string name="act_fast">Ускорение (удерживать)</string>
     <string name="sound_off">Звук выключен</string>
     <string name="sound_on">Звук включён</string>
+    <string name="fast_scene_hint">Удерживайте %1$s для перемотки</string>
+    <string name="fast_scene_on">Перемотка</string>
     <string name="opt_group_keys">Клавиатура и мышь</string>
     <string name="opt_keys">Клавиши и кнопки мыши</string>
     <string name="opt_keys_hint">Что делает каждая клавиша или кнопка мыши в игре</string>
@@ -203,6 +215,8 @@
     </string-array>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
+    <string name="opt_touch_buzz">Вибрация при касании</string>
+    <string name="opt_touch_buzz_hint">Устройство коротко вибрирует, когда вы нажимаете кнопку на экране</string>
     <string name="menu_button_settings">Настройки</string>
     <string name="opt_group_sound">Звук</string>
     <string name="opt_volume">Громкость</string>

@@ -962,16 +962,23 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", Updater.AUTO, Updater.PRE);
 
     private void set(String key, boolean on) {
         a.prefs.edit().putBoolean(key, on).apply();
         if (!OF_THE_APP.contains(key)) Native.setOption(key, on ? 1 : 0);
+        else if (key.equals("touch_buzz")) a.applyControlsLook();
+        else if (key.equals("rumble")) {
+            a.rumble().enabled = on;
+            if (on) a.rumble().confirm();
+        }
     }
 
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, this::controllerPage);
+        rumbleRows();
+        toggle(R.string.opt_hold_again, R.string.opt_hold_again_hint, "hold_again", false);
         group(R.string.opt_group_keys);
         pageRow(R.string.opt_keys, R.string.opt_keys_hint, usualOrNot(a.pads().keys().map.isUsual()), this::keysPage);
         if (a.tv) return;
@@ -988,6 +995,23 @@ final class OptionsMenu extends Dialog {
             a.applyControlsLook();
         });
         if (mode == OnscreenControls.NEVER) dimLast();
+        toggle(R.string.opt_touch_buzz, R.string.opt_touch_buzz_hint, "touch_buzz", false);
+        if (mode == OnscreenControls.NEVER) dimLast();
+    }
+
+    private void rumbleRows() {
+        Rumble rumble = a.rumble();
+        if (!rumble.canVibrate()) return;
+        toggle(R.string.opt_rumble, a.tv ? 0 : R.string.opt_rumble_hint, "rumble", true);
+        if (!a.prefs.getBoolean("rumble", true)) return;
+        if (rumble.adjustable())
+            choice(row(R.string.opt_rumble_strength, 0), new String[] {a.getString(R.string.rumble_weak), a.getString(R.string.rumble_normal), a.getString(R.string.rumble_strong)},
+                    a.rumbleStrength(), Rumble.NORMAL, false, i -> {
+                        a.prefs.edit().putInt("rumble_strength", i).apply();
+                        rumble.strength(i);
+                        rumble.confirm();
+                    });
+        submenu(row(R.string.opt_rumble_test, 0), rumble::test);
     }
 
     private boolean ofPad;  // the page is about the controller in use
@@ -1051,7 +1075,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void functionHead(int function) {
-        if (function != InputMapper.SAVE_STATE) return;
+        if (function != InputMapper.FAST) return;
         group(R.string.opt_group_shortcuts);
         note(a.getString(R.string.shortcuts_note));
     }

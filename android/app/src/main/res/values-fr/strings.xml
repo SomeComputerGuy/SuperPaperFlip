@@ -153,6 +153,15 @@
     </string-array>
     <string name="opt_page_controller">Configurer les boutons</string>
     <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer</string>
+    <string name="opt_rumble">Vibrations</string>
+    <string name="opt_rumble_hint">Sur la manette, ou sur cet appareil quand vous jouez au toucher ou que la manette ne peut pas vibrer</string>
+    <string name="opt_rumble_strength">Force des vibrations</string>
+    <string name="rumble_weak">Faible</string>
+    <string name="rumble_normal">Normale</string>
+    <string name="rumble_strong">Forte</string>
+    <string name="opt_rumble_test">Tester les vibrations</string>
+    <string name="opt_hold_again">Maintenir au lieu de marteler</string>
+    <string name="opt_hold_again_hint">Tant que vous maintenez le bouton de saut ou celui du Pixel, il compte comme pressé encore et encore. Il ne répond jamais ainsi à une question.</string>
     <string name="opt_sticks">Sticks</string>
     <string name="opt_sticks_hint">Zone morte et course, pour les sticks usés</string>
     <string name="sticks_note">Bougez un stick : l\'image montre son inclinaison et ce que le jeu reçoit. Sur cette page, les sticks ne déplacent pas le menu ; utilisez la croix directionnelle.</string>
@@ -168,8 +177,11 @@
     <string name="act_save_state">Enregistrer un état</string>
     <string name="act_load_state">Charger cet état</string>
     <string name="act_mute">Couper et remettre le son</string>
+    <string name="act_fast">Avance rapide (maintenir)</string>
     <string name="sound_off">Son coupé</string>
     <string name="sound_on">Son rétabli</string>
+    <string name="fast_scene_hint">Maintenez %1$s pour l\'avance rapide</string>
+    <string name="fast_scene_on">Avance rapide</string>
     <string name="opt_group_keys">Clavier et souris</string>
     <string name="opt_keys">Touches et boutons de la souris</string>
     <string name="opt_keys_hint">Ce que fait chaque touche ou bouton de la souris dans le jeu</string>
@@ -203,6 +215,8 @@
     </string-array>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
+    <string name="opt_touch_buzz">Vibrer au toucher</string>
+    <string name="opt_touch_buzz_hint">Cet appareil vibre brièvement quand vous appuyez sur un bouton à l\'écran</string>
     <string name="menu_button_settings">Réglages</string>
     <string name="opt_group_sound">Son</string>
     <string name="opt_volume">Volume</string>

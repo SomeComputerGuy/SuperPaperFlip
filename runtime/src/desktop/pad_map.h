@@ -12,11 +12,11 @@ namespace desktop::pad_map {
 
 enum Function {
     kJump, kPixl, kFlipToo, kQuick, kFlip, kShake, kShakeToo, kPointer, kOptions, kPlus, kOptionsToo, kUp, kDown, kLeft, kRight,
-    kPointUp, kPointDown, kPointLeft, kPointRight, kSaveState, kLoadState, kMute, kFullscreen, kFunctions
+    kPointUp, kPointDown, kPointLeft, kPointRight, kSaveState, kLoadState, kMute, kFullscreen, kFast, kFunctions
 };
 // as the options list them
 constexpr Function kOrder[kFunctions] = {kJump, kPixl, kFlip, kFlipToo, kQuick, kPointer, kShake, kShakeToo, kPlus, kOptions, kOptionsToo, kUp, kDown, kLeft, kRight,
-                                         kPointUp, kPointDown, kPointLeft, kPointRight, kSaveState, kLoadState, kMute, kFullscreen};
+                                         kPointUp, kPointDown, kPointLeft, kPointRight, kFast, kSaveState, kLoadState, kMute, kFullscreen};
 // buttons beside those of SDL_GamepadButton
 constexpr int kNone = -1, kLeftTrigger = 100, kRightTrigger = 101;
 // keys beside those of SDL_Scancode: kMouse + SDL's number of the button

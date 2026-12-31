@@ -16,6 +16,7 @@ enum Button : uint32_t {
 
 struct Remote {
     uint32_t buttons = 0;
+    bool fast = false;                // the button that makes a scene run faster: none of the Remote's (system/scenes.h)
     bool pointing = false;            // at the picture
     float x = 0, y = 0;               // where: -1 to 1 from its left to its right and from its top to its bottom
     bool shake = false;               // it is shaken, at least once and as long as this stays

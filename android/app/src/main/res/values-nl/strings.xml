@@ -153,6 +153,15 @@
     </string-array>
     <string name="opt_page_controller">Knoppen instellen</string>
     <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen</string>
+    <string name="opt_rumble">Trilfunctie</string>
+    <string name="opt_rumble_hint">Op de controller, of op dit apparaat als je met aanraking speelt of de controller niet kan trillen</string>
+    <string name="opt_rumble_strength">Sterkte van de trilling</string>
+    <string name="rumble_weak">Zwak</string>
+    <string name="rumble_normal">Normaal</string>
+    <string name="rumble_strong">Sterk</string>
+    <string name="opt_rumble_test">Trilfunctie testen</string>
+    <string name="opt_hold_again">Vasthouden in plaats van snel drukken</string>
+    <string name="opt_hold_again_hint">Zolang je de knop voor springen of die voor de Pixl vasthoudt, telt hij steeds opnieuw als ingedrukt. Een vraag beantwoordt hij zo nooit.</string>
     <string name="opt_sticks">Sticks</string>
     <string name="opt_sticks_hint">Dode zone en bereik, voor versleten sticks</string>
     <string name="sticks_note">Beweeg een stick: de afbeelding toont hoe ver hij is geduwd en wat het spel krijgt. Op deze pagina bewegen de sticks niet door het menu, dat doet de richtingsknop.</string>
@@ -168,8 +177,11 @@
     <string name="act_save_state">Save state maken</string>
     <string name="act_load_state">Die save state laden</string>
     <string name="act_mute">Geluid uit en aan</string>
+    <string name="act_fast">Vooruitspoelen (vasthouden)</string>
     <string name="sound_off">Geluid uit</string>
     <string name="sound_on">Geluid aan</string>
+    <string name="fast_scene_hint">Houd %1$s ingedrukt om vooruit te spoelen</string>
+    <string name="fast_scene_on">Vooruitspoelen</string>
     <string name="opt_group_keys">Toetsenbord en muis</string>
     <string name="opt_keys">Toetsen en muisknoppen</string>
     <string name="opt_keys_hint">Wat elke toets of muisknop in het spel doet</string>
@@ -203,6 +215,8 @@
     </string-array>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
+    <string name="opt_touch_buzz">Trillen bij aanraken</string>
+    <string name="opt_touch_buzz_hint">Dit apparaat trilt kort als je op een knop op het scherm drukt</string>
     <string name="menu_button_settings">Instellingen</string>
     <string name="opt_group_sound">Geluid</string>
     <string name="opt_volume">Volume</string>

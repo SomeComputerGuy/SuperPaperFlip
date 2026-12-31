@@ -153,6 +153,15 @@
     </string-array>
     <string name="opt_page_controller">Configura tasti</string>
     <string name="opt_page_controller_hint">Vedi e prova cosa fa ogni tasto, o cambialo</string>
+    <string name="opt_rumble">Vibrazione</string>
+    <string name="opt_rumble_hint">Sul controller, o su questo dispositivo quando giochi con il touch o il controller non può vibrare</string>
+    <string name="opt_rumble_strength">Intensità della vibrazione</string>
+    <string name="rumble_weak">Debole</string>
+    <string name="rumble_normal">Normale</string>
+    <string name="rumble_strong">Forte</string>
+    <string name="opt_rumble_test">Prova vibrazione</string>
+    <string name="opt_hold_again">Tieni premuto invece di premere in fretta</string>
+    <string name="opt_hold_again_hint">Finché tieni premuto il tasto per saltare o quello del Pixl, vale come premuto più volte. Così non risponde mai a una domanda.</string>
     <string name="opt_sticks">Stick</string>
     <string name="opt_sticks_hint">Zona morta e corsa, per stick consumati</string>
     <string name="sticks_note">Muovi uno stick: l\'immagine mostra quanto è inclinato e che cosa riceve il gioco. In questa pagina gli stick non muovono il menu, lo fa la croce direzionale.</string>
@@ -168,8 +177,11 @@
     <string name="act_save_state">Salva uno stato</string>
     <string name="act_load_state">Carica quello stato</string>
     <string name="act_mute">Audio spento e acceso</string>
+    <string name="act_fast">Avanti veloce (tieni premuto)</string>
     <string name="sound_off">Audio spento</string>
     <string name="sound_on">Audio acceso</string>
+    <string name="fast_scene_hint">Tieni premuto %1$s per l\'avanti veloce</string>
+    <string name="fast_scene_on">Avanti veloce</string>
     <string name="opt_group_keys">Tastiera e mouse</string>
     <string name="opt_keys">Tasti e pulsanti del mouse</string>
     <string name="opt_keys_hint">Che cosa fa ogni tasto o pulsante del mouse nel gioco</string>
@@ -203,6 +215,8 @@
     </string-array>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
+    <string name="opt_touch_buzz">Vibra al tocco</string>
+    <string name="opt_touch_buzz_hint">Questo dispositivo vibra per un attimo quando premi un pulsante sullo schermo</string>
     <string name="menu_button_settings">Impostazioni</string>
     <string name="opt_group_sound">Audio</string>
     <string name="opt_volume">Volume</string>

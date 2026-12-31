@@ -13,7 +13,8 @@ namespace {
 constexpr int kLentBase = -2;  // written in the place of a lent button: this minus the button
 constexpr int kFirstFunctions = 15;  // before the others could be chosen
 constexpr uint32_t kBits[kFunctions] = {input::kEast, input::kSouth, input::kShoulderRight, input::kWest, input::kNorth, input::kTriggerLeft, input::kTriggerRight, input::kShoulderLeft,
-                                        0, input::kSelect, 0, input::kPadUp, input::kPadDown, input::kPadLeft, input::kPadRight};
+                                        0, input::kSelect, 0, input::kPadUp, input::kPadDown, input::kPadLeft, input::kPadRight,
+                                        0, 0, 0, 0, 0, 0, 0, 0, input::kFastForward};
 constexpr struct { Function function; int key; } kMoreKeys[] = {
     {kJump, SDL_SCANCODE_K}, {kPlus, SDL_SCANCODE_KP_ENTER}, {kPlus, SDL_SCANCODE_BACKSPACE},
     {kUp, SDL_SCANCODE_W}, {kDown, SDL_SCANCODE_S}, {kLeft, SDL_SCANCODE_A}, {kRight, SDL_SCANCODE_D}};
@@ -103,7 +104,7 @@ int Map::loses(int f, int to, const Map& usual) const {
 }
 
 uint32_t bits(int function) { return function == kNone ? 0 : kBits[function]; }
-bool of_the_app(int function) { return function >= kSaveState || function == kOptions || function == kOptionsToo; }
+bool of_the_app(int function) { return (function >= kSaveState && function <= kFullscreen) || function == kOptions || function == kOptionsToo; }
 
 Map usual_keys() {
     return with({{kJump, SDL_SCANCODE_SPACE}, {kPixl, SDL_SCANCODE_J}, {kFlipToo, SDL_SCANCODE_I}, {kQuick, SDL_SCANCODE_L}, {kFlip, SDL_SCANCODE_F}, {kShake, SDL_SCANCODE_R}, {kPointer, SDL_SCANCODE_Q},

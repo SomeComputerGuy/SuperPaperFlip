@@ -9,9 +9,13 @@
 #include <cmath>
 #include <memory>
 
+#include "../live.h"
 #include "../ui/font.h"
+#include "../ui/texts.h"
+#include "controls.h"
 #include "desktop.h"
 #include "menu.h"
+#include "options.h"
 #include "sdl_painter.h"
 
 namespace desktop::overlay {
@@ -83,6 +87,12 @@ Bubble g_note;
 Uint64 g_until = 0;
 std::string g_said;
 
+std::string fast_button() {
+    for (const int f : {pad_map::kFast, pad_map::kFlipToo, pad_map::kFlip})
+        if (const std::string name = controls::in_use(f, ""); !name.empty()) return name;
+    return "";
+}
+
 }  // namespace
 
 void tick() {
@@ -91,7 +101,12 @@ void tick() {
     static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
     if (wine) return;
 #endif
+    const uint32_t news = menu::is_open() ? 0 : live::news();
+    const bool used = options::number("fast_scene_used", 0);
+    if (news & live::kSceneFast && !used) options::set("fast_scene_used", 1);
     if (!menu::is_open() && SDL_GetTicks() < g_until) g_note.show(windows::game(), g_said);
+    else if (news & live::kSceneFast) g_note.show(windows::game(), ui::text("fast_scene_on"));
+    else if (const std::string button = news & live::kSceneHint && !used ? fast_button() : ""; !button.empty()) g_note.show(windows::game(), ui::text("fast_scene_hint", {button}));
     else g_note.hide();
 }
 

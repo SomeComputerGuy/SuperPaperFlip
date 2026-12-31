@@ -18,6 +18,7 @@
     <string name="pc_fullscreen">Полноэкранный режим</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_keys_note">Выберите действие, затем нажмите клавишу для него. Если клавиша уже занята, они меняются местами; если что-то останется без клавиши, сначала будет вопрос. Esc всегда открывает настройки, %1$s — полный экран. В настройках всегда работают стрелки, Enter и Esc, а также выбранные здесь клавиши.</string>
+    <string name="pc_rumble_hint">На геймпаде, который использовался последним</string>
     <string name="pc_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
     <string name="pc_update_curl">Для поиска обновлений SuperPaperFlip нужна системная библиотека libcurl, но она не найдена. Установите её или скачивайте новые версии с GitHub:\n%1$s</string>
     <string name="update_launcher">SuperPaperFlip обновляется через RecompLauncher.</string>

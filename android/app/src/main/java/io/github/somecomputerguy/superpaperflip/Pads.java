@@ -73,13 +73,16 @@ final class Pads {
     private final SharedPreferences prefs;
     private final Runnable options;
     private final IntConsumer shortcut;
+    private final Runnable changed;
     private int last = NOBODY;  // the controller used last
 
-    /** `options` hears when the button for them is pressed, `shortcut` which of the app's own functions */
-    Pads(SharedPreferences prefs, Runnable options, IntConsumer shortcut) {
+    /** `options` hears when the button for them is pressed, `shortcut` which of the app's own functions, `changed`
+     *  that another controller, or the keyboard, is used or does other things */
+    Pads(SharedPreferences prefs, Runnable options, IntConsumer shortcut, Runnable changed) {
         this.prefs = prefs;
         this.options = options;
         this.shortcut = shortcut;
+        this.changed = changed;
         keys = new KeyMap(prefs);
     }
 
@@ -112,6 +115,9 @@ final class Pads {
 
     KeyMap keys() { return keys; }
 
+    /** the controller that the player uses now, null: the keyboard, or there is none */
+    InputDevice inUse() { return keysUsed || last == NOBODY ? null : device(); }
+
     /** what does it on the controller or the keyboard that is in use, as it stands in a sentence; "": nothing */
     String inUse(Context c, int function) {
         final InputMapper m = map();
@@ -131,6 +137,7 @@ final class Pads {
     void show() {
         if (device() == null || keysUsed) InputMapper.hide();
         else map().show();
+        changed.run();
     }
 
     private void used(int device) {
@@ -148,7 +155,7 @@ final class Pads {
 
     private static boolean opensOptions(int function) { return function == InputMapper.OPTIONS || function == InputMapper.OPTIONS_TOO; }
 
-    private static boolean ofTheApp(int function) { return function >= InputMapper.SAVE_STATE; }
+    private static boolean ofTheApp(int function) { return function >= InputMapper.SAVE_STATE && function <= InputMapper.MUTE; }
 
     /** Is it the button or key for the options, and was it pressed just now? It opens them and closes them. A trigger comes as a key and
      *  as an axis, one after the other when it is pulled slowly: that is one press. Hears every key, in the game and in the menus. */

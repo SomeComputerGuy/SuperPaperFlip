@@ -21,6 +21,7 @@
 #include "states.h"
 #include "system/devices.h"
 #include "system/machine.h"
+#include "system/scenes.h"
 #include "system/state.h"
 #include "system/threads.h"
 #include "vk/vk.h"
@@ -35,6 +36,8 @@ constexpr double kShape = gfx::kPictureShape;
 constexpr uint32_t kLongestSave = 900;               // fields that a pause waits for one
 constexpr uint32_t kSaveSteps = 10;                  // fields between the steps of a save
 constexpr auto kLongestStop = std::chrono::seconds(3);
+constexpr int kFaster = 8;                           // a scene, at most
+constexpr auto kFastPicture = std::chrono::milliseconds(50);  // then the time between two pictures that are shown
 
 Options g_options;
 std::unique_ptr<gx::GraphicsThread> g_graphics;
@@ -45,6 +48,7 @@ std::atomic<bool> g_drawn{false};  // there was a picture
 std::atomic<float> g_started{0};
 std::atomic<int> g_lines{0};
 std::atomic<bool> g_saving{false}, g_redrawn{true};
+std::atomic<uint32_t> g_news{0};
 
 std::mutex g_mutex;
 std::condition_variable g_changed;
@@ -94,8 +98,12 @@ void draw(const gx::Frame& frame, const gx::FrameBuilder& builder) {
     g_renderer->draw(frame, builder.pipelines(), builder.vertex_cache().words(), options);
     if (whole) {
         if (g_options.drawn) g_options.drawn(*g_renderer);
-        g_renderer->show();
-        gfx::swap();
+        static Clock::time_point shown{};
+        if (!scenes::fast() || began - shown >= kFastPicture) {
+            g_renderer->show();
+            gfx::swap();
+            shown = began;
+        }
         g_drawn = true;
     }
     const auto took = Clock::now() - began;
@@ -154,11 +162,16 @@ void rest() {
 void pace() {
     static Clock::time_point due{};
     if (!g_options.fields || !g_drawn) return;  // the start shows nothing
-    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / g_options.fields));
+    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / g_options.fields / (scenes::fast() ? kFaster : 1)));
     const auto now = Clock::now();
     due += field;
     if (now >= due + field) due = now;
     else std::this_thread::sleep_until(due);
+}
+
+void tell() {
+    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0);
+    if (g_news.exchange(now) != now) g_news.notify_all();
 }
 
 void retrace(uint32_t fields) {
@@ -178,6 +191,8 @@ void retrace(uint32_t fields) {
         }
     }
     rest();
+    scenes::after_field();
+    tell();
     pace();
     went_on = Clock::now();
 }
@@ -210,6 +225,7 @@ bool graphics_fit(const std::vector<uint8_t>& part) {
 
 void load_graphics(const std::vector<uint8_t>& part, void (*memory)()) {
     if (g_options.loaded) g_options.loaded();
+    scenes::stop();
     FixedState fixed;
     memcpy((void*)&fixed, part.data(), sizeof fixed);
     const auto palettes = part.begin() + sizeof fixed;
@@ -240,7 +256,7 @@ void connect(const Options& options) {
     console::g_cache_dropped = [](uint32_t address, uint32_t size) { g_graphics->will_read(address, size); };
     console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
-    console::g_player = [](uint64_t time) { return g_controls.read(time); };
+    console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
     if (options.fields) gfx::set_game_step((int64_t)(1e9 / options.fields));
 }
 
@@ -272,6 +288,13 @@ void set_lines(int lines) { g_lines = lines; }
 void set_redrawn(bool on) { g_redrawn = on; }
 
 bool saving() { return g_saving; }
+
+uint32_t news() { return g_news; }
+
+uint32_t wait_for_news(uint32_t known) {
+    g_news.wait(known);
+    return g_news;
+}
 
 void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);

@@ -18,6 +18,7 @@
     <string name="pc_fullscreen">Plein écran</string>
     <string name="pc_fullscreen_mac">Option+Retour</string>
     <string name="pc_keys_note">Choisissez une action, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées ; si l\'une devait rester sans touche, on vous le demande d\'abord. Échap ouvre toujours les réglages, %1$s le plein écran. Dans les réglages, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
+    <string name="pc_rumble_hint">Sur la dernière manette utilisée</string>
     <string name="pc_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
     <string name="pc_update_curl">Pour rechercher des mises à jour, SuperPaperFlip a besoin de la bibliothèque système libcurl, qui est introuvable. Installez-la ou téléchargez les nouvelles versions sur GitHub :\n%1$s</string>
     <string name="update_launcher">RecompLauncher garde SuperPaperFlip à jour.</string>

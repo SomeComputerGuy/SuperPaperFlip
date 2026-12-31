@@ -393,6 +393,8 @@ JNI_FN(jint, newestState)(JNIEnv*, jclass) { return states::newest(); }
 JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leave(); }
 // the game writes a file now
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
+// bits of live::news()
+JNI_FN(jint, waitForNews)(JNIEnv*, jclass, jint known) { return (jint)live::wait_for_news((uint32_t)known); }
 // ---- the player's settings; the running game takes them on at once
 
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {

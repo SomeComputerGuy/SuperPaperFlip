@@ -22,10 +22,12 @@ final class TouchView extends FrameLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int held, pointing = NOBODY;
     private final boolean touchable;
-    private boolean shown;
+    private boolean shown, buzz;
+    private final Rumble rumble;
     private int mode;
     private float size;
     private final View menu;
+    private final Runnable changed;
 
     /** The button that opens the options; what the picture has beside its ring lies outside the button's height. */
     private static final class MenuButton extends View {
@@ -57,8 +59,11 @@ final class TouchView extends FrameLayout {
         }
     }
 
-    TouchView(MainActivity a) {
+    /** `changed`: they are shown or hidden */
+    TouchView(MainActivity a, Runnable changed) {
         super(a);
+        rumble = a.rumble();
+        this.changed = changed;
         setWillNotDraw(false);
         touchable = a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         paint.setTextAlign(Paint.Align.CENTER);
@@ -72,6 +77,7 @@ final class TouchView extends FrameLayout {
     /** what the options say of them */
     void look(SharedPreferences p, boolean tv) {
         mode = OnscreenControls.mode(p, tv);
+        buzz = p.getBoolean("touch_buzz", false);
         size = OnscreenControls.SIZES[OnscreenControls.size(p)] / 100f;
         shown = !(touchable && mode != OnscreenControls.NEVER);
         show(!shown);
@@ -84,6 +90,7 @@ final class TouchView extends FrameLayout {
         on = touchable && mode != OnscreenControls.NEVER && (on || mode == OnscreenControls.ALWAYS);
         if (shown == on) return;
         shown = on;
+        changed.run();
         menu.setVisibility(on ? VISIBLE : GONE);
         invalidate();
     }
@@ -179,8 +186,11 @@ final class TouchView extends FrameLayout {
         hold(0);
     }
 
+    boolean shown() { return shown; }
+
     private void hold(int now) {
         if (now == held) return;
+        if ((now & ~held) != 0 && buzz) rumble.tap();
         held = now;
         Native.setTouchButtons(now);
         invalidate();

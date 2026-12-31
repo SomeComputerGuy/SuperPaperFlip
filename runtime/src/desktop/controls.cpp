@@ -26,6 +26,8 @@ constexpr int kTriggerDown = 16384;
 constexpr float kStickUsed = 0.5f, kStickLetGo = 0.4f;
 constexpr Uint64 kNotch = 50;
 constexpr size_t kNotches = 3;
+constexpr Uint16 kMotors[] = {0x4000, 0x9000, 0xFFFF};  // weak, normal, strong
+constexpr Uint32 kMotorRuns = 1000, kMotorAgain = 500, kTest = 600;
 constexpr float kStandardGravity = SDL_STANDARD_GRAVITY;
 
 constexpr const char *kButtons = "buttons", *kSticks = "sticks", *kKeys = "keys";
@@ -52,6 +54,8 @@ Uint64 g_notch_until = 0;
 SDL_JoystickID g_sensing = 0;  // the controller whose sensors are the Remote's
 float g_felt[3] = {0, 1, 0};
 Uint64 g_sensed = 0;           // nanoseconds
+SDL_Gamepad* g_motor = nullptr;  // that runs for the game
+Uint64 g_motor_until = 0;
 
 Open* find(SDL_JoystickID id) {
     const auto at = std::ranges::find_if(g_pads, [id](const Open& p) { return p.about.id == id; });
@@ -156,6 +160,7 @@ void pressed(SDL_JoystickID id, int button, bool down) {
 }
 
 void remove(SDL_JoystickID id) {
+    if (const Open* p = find(id); p && p->sdl == g_motor) g_motor = nullptr;
     std::erase_if(g_pads, [&](const Open& p) { return p.about.id == id && (SDL_CloseGamepad(p.sdl), true); });
     if (id == g_last) {
         g_last = g_pads.empty() ? 0 : g_pads.back().about.id;
@@ -187,6 +192,21 @@ void next_notch(Uint64 now) {
     } else mouse(code, true);
     g_notch_until = now + kNotch;
     send();
+}
+
+void motor(SDL_Gamepad* pad, bool on, Uint32 ms) {
+    const Uint16 strength = on ? kMotors[rumble_strength()] : 0;
+    SDL_RumbleGamepad(pad, strength, strength, ms);
+}
+
+void run_motor(bool on) {
+    const Open* p = on && !g_keys_used && options::number("rumble", 1) ? find(g_last) : nullptr;
+    SDL_Gamepad* const pad = p ? p->sdl : nullptr;
+    const Uint64 now = SDL_GetTicks();
+    if (g_motor && g_motor != pad) motor(std::exchange(g_motor, nullptr), false, 0);
+    if (!pad || (g_motor == pad && now < g_motor_until)) return;
+    motor(g_motor = pad, true, kMotorRuns);
+    g_motor_until = now + kMotorAgain;
 }
 
 void drop_mouse() {
@@ -268,7 +288,21 @@ void event(const SDL_Event& e) {
     }
 }
 
-void tick() { next_notch(SDL_GetTicks()); }
+void tick() {
+    next_notch(SDL_GetTicks());
+    run_motor(!g_held && live::news() & live::kRumbles);
+}
+
+int rumble_strength() { return std::clamp(options::number("rumble_strength", 1), 0, 2); }
+
+bool can_rumble() {
+    const Open* p = find(g_last);
+    return p && SDL_GetBooleanProperty(SDL_GetGamepadProperties(p->sdl), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+}
+
+void test_rumble() {
+    if (const Open* p = find(g_last)) motor(p->sdl, true, kTest);
+}
 
 bool options_wanted() { return std::exchange(g_options, false); }
 

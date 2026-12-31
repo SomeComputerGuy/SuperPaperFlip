@@ -153,6 +153,15 @@
     </string-array>
     <string name="opt_page_controller">ボタンの設定</string>
     <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます</string>
+    <string name="opt_rumble">振動</string>
+    <string name="opt_rumble_hint">コントローラーを振動させます。タッチ操作中や非対応コントローラーでは端末が振動します。</string>
+    <string name="opt_rumble_strength">振動の強さ</string>
+    <string name="rumble_weak">弱い</string>
+    <string name="rumble_normal">普通</string>
+    <string name="rumble_strong">強い</string>
+    <string name="opt_rumble_test">振動テスト</string>
+    <string name="opt_hold_again">連打の代わりに長押し</string>
+    <string name="opt_hold_again_hint">ジャンプのボタンかフェアリンのボタンを押している間、くり返し押したことになります。質問に答えることはありません。</string>
     <string name="opt_sticks">スティック</string>
     <string name="opt_sticks_hint">古くなったスティックのための遊びと範囲の調整</string>
     <string name="sticks_note">スティックを倒すと、倒した量とゲームに伝わる量が図に出ます。このページではスティックでメニューは動きません。十字ボタンで選んでください。</string>
@@ -168,8 +177,11 @@
     <string name="act_save_state">途中セーブする</string>
     <string name="act_load_state">その途中セーブを読み込む</string>
     <string name="act_mute">音のオフとオン</string>
+    <string name="act_fast">早送り（長押し）</string>
     <string name="sound_off">音オフ</string>
     <string name="sound_on">音オン</string>
+    <string name="fast_scene_hint">%1$sを押している間は早送り</string>
+    <string name="fast_scene_on">早送り中</string>
     <string name="opt_group_keys">キーボードとマウス</string>
     <string name="opt_keys">キーとマウスボタン</string>
     <string name="opt_keys_hint">各キーやマウスボタンの働き</string>
@@ -203,6 +215,8 @@
     </string-array>
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
+    <string name="opt_touch_buzz">タッチしたときに振動</string>
+    <string name="opt_touch_buzz_hint">画面のボタンを押すと、この端末が短く振動します</string>
     <string name="menu_button_settings">設定</string>
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_volume">音量</string>

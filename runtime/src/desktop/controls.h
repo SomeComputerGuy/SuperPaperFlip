@@ -37,6 +37,10 @@ void keep_keys(const pad_map::Map& map);
 int function_of_key(int code);  // with those that do it too
 int wheel_code(const SDL_MouseWheelEvent& wheel);
 
+int rumble_strength();  // 0 to 2
+bool can_rumble();      // the controller used last
+void test_rumble();
+
 // The name of the button or key that does it, on what the player uses now; `none` if nothing does.
 std::string in_use(int function, const char* none);
 

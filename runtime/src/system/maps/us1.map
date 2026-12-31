@@ -2,6 +2,8 @@ program 5ce053690f1d45bdbeb4e76c49935660e4f970ac3018a79804e59c0add4858fb
 pouch data 804D02A8
 mapName data 804E3E14
 story data 804E3F10
+player data 804CECD8
+nowSeq data 8056C938
 RunQueue data 805078B0
 IdleContext data 805079B0
 mapWork data 8056C870
@@ -12,6 +14,10 @@ RunQueueHint data 8056D40C
 RunQueueBits data 8056D410
 memcpy func 80004000
 msgMain func 8002F420
+msgWindow_Main func 80033138
+msgWindow_Clear_Main func 80033944
+wpadGetButtonsPressed func 802357A0
+wpadGetButtonsHeldRepeat func 802357B4
 msgReadTags func 80030B38
 select_disp func 8003D1B4
 hitNameToPtr func 8006F828

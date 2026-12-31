@@ -153,6 +153,15 @@
     </string-array>
     <string name="opt_page_controller">Tasten einrichten</string>
     <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern</string>
+    <string name="opt_rumble">Vibration</string>
+    <string name="opt_rumble_hint">Am Controller, oder an diesem Gerät, wenn du per Touch spielst oder der Controller nicht vibrieren kann</string>
+    <string name="opt_rumble_strength">Stärke der Vibration</string>
+    <string name="rumble_weak">Schwach</string>
+    <string name="rumble_normal">Normal</string>
+    <string name="rumble_strong">Stark</string>
+    <string name="opt_rumble_test">Vibration testen</string>
+    <string name="opt_hold_again">Halten statt schnell drücken</string>
+    <string name="opt_hold_again_hint">Solange du die Taste zum Springen oder die für das Pixl hältst, gilt sie immer wieder als gedrückt. Eine Frage beantwortet sie so nie.</string>
     <string name="opt_sticks">Sticks</string>
     <string name="opt_sticks_hint">Totzone und Weg, für abgenutzte Sticks</string>
     <string name="sticks_note">Bewege einen Stick: Das Bild zeigt, wie weit er gedrückt ist und was im Spiel ankommt. Auf dieser Seite bewegen die Sticks nicht das Menü, das macht das Steuerkreuz.</string>
@@ -168,8 +177,11 @@
     <string name="act_save_state">Speicherstand anlegen</string>
     <string name="act_load_state">Diesen Speicherstand laden</string>
     <string name="act_mute">Ton aus und an</string>
+    <string name="act_fast">Vorspulen (halten)</string>
     <string name="sound_off">Ton aus</string>
     <string name="sound_on">Ton an</string>
+    <string name="fast_scene_hint">%1$s halten zum Vorspulen</string>
+    <string name="fast_scene_on">Vorspulen</string>
     <string name="opt_group_keys">Tastatur und Maus</string>
     <string name="opt_keys">Tasten und Maustasten</string>
     <string name="opt_keys_hint">Welche Taste oder Maustaste was im Spiel macht</string>
@@ -203,6 +215,8 @@
     </string-array>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
+    <string name="opt_touch_buzz">Kurz vibrieren beim Tippen</string>
+    <string name="opt_touch_buzz_hint">Dieses Gerät vibriert kurz, wenn du eine Taste auf dem Bildschirm drückst</string>
     <string name="menu_button_settings">Einstellungen</string>
     <string name="opt_group_sound">Ton</string>
     <string name="opt_volume">Lautstärke</string>
