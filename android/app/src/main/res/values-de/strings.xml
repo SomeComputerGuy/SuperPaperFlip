@@ -259,6 +259,15 @@
     </string-array>
     <string name="opt_page_controller">Tasten einrichten</string>
     <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern; Sticks</string>
+    <string name="opt_button_pictures">Tastenbilder</string>
+    <string name="opt_button_pictures_hint">Die Tasten, die das Spiel in seinen Texten und auf dem Titelbild zeigt. Automatisch: die deines Controllers.</string>
+    <string-array name="button_pictures">
+        <item>Automatisch</item>
+        <item>Wii-Fernbedienung</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Vibration</string>
     <string name="opt_rumble_hint">Am Controller, oder an diesem Gerät, wenn du per Touch spielst oder der Controller nicht vibrieren kann</string>
     <string name="opt_rumble_strength">Stärke der Vibration</string>

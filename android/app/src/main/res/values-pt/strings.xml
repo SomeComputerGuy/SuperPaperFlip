@@ -259,6 +259,15 @@
     </string-array>
     <string name="opt_page_controller">Configurar botões</string>
     <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o; sticks</string>
+    <string name="opt_button_pictures">Imagens dos botões</string>
+    <string name="opt_button_pictures_hint">Os botões que o jogo mostra nos textos e no ecrã de título. Automático: os do comando que usas.</string>
+    <string-array name="button_pictures">
+        <item>Automático</item>
+        <item>Comando Wii</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Vibração</string>
     <string name="opt_rumble_hint">No comando, ou neste dispositivo quando jogas ao toque ou o comando não consegue vibrar</string>
     <string name="opt_rumble_strength">Força da vibração</string>

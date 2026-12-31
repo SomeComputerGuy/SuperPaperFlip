@@ -1134,6 +1134,10 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, this::controllerPage);
+        choice(R.string.opt_button_pictures, R.string.opt_button_pictures_hint, a.getResources().getStringArray(R.array.button_pictures), InputMapper.pictures(a.prefs), InputMapper.AUTOMATIC, i -> {
+            a.prefs.edit().putInt("button_pictures", i).apply();
+            a.pads().show();
+        });
         toggle(R.string.opt_hold_again, R.string.opt_hold_again_hint, "hold_again", false);
         rumbleRows();
         if (!a.tv) touch();

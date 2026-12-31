@@ -262,6 +262,15 @@
     </string-array>
     <string name="opt_page_controller">Set up buttons</string>
     <string name="opt_page_controller_hint">See and try what each button does, or change it; sticks</string>
+    <string name="opt_button_pictures">Button pictures</string>
+    <string name="opt_button_pictures_hint">The buttons the game shows in its texts and on the title screen. Automatic: those of the controller you use.</string>
+    <string-array name="button_pictures">
+        <item>Automatic</item>
+        <item>Wii Remote</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Rumble</string>
     <string name="opt_rumble_hint">On the controller, or on this device when you play by touch or the controller can\'t rumble</string>
     <string name="opt_rumble_strength">Rumble strength</string>

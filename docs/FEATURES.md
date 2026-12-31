@@ -74,6 +74,7 @@
 | Pointing with the right stick, a finger or the mouse | Now |
 | Motion sensors | Now, not tried yet |
 | Button pictures that match your controller | Now, in texts and on the title screen |
+| Choose the button pictures: Wii Remote, Xbox, PlayStation or Nintendo | Now, not tried yet |
 | Change any button | Now |
 | Keys and mouse buttons to choose, also on Android | Now, not tried yet |
 | Dead zones of the sticks | Now, not tried yet |

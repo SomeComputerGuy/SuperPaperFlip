@@ -73,16 +73,6 @@ Open* find(SDL_JoystickID id) {
 
 std::string setting(const char* name, const Pad& pad) { return pad.key.empty() ? name : std::string(name) + "@" + pad.key; }
 
-// The game's texts show the buttons of the controller used last. The keyboard, and a controller whose letters are not known: its own.
-void show_marks() {
-    const Open* p = g_keys_used ? nullptr : find(g_last);
-    if (!p || !p->about.known) return redraw::buttons::use({});
-    const auto shown = [&](int function) { return button_names::short_mark(p->about, p->map.code[function]); };
-    using Colours = redraw::buttons::Brand;
-    const bool xbox = p->about.type == SDL_GAMEPAD_TYPE_XBOX360 || p->about.type == SDL_GAMEPAD_TYPE_XBOXONE;
-    redraw::buttons::use({shown(pad_map::kJump), shown(pad_map::kPixl), shown(p->map.code[pad_map::kFlip] != pad_map::kNone ? pad_map::kFlip : pad_map::kFlipToo),
-                          xbox ? Colours::Xbox : button_names::is_sony(p->about) ? Colours::PlayStation : Colours::Plain});
-}
 
 void use(SDL_JoystickID id) {
     const bool same = !g_keys_used && g_last == id;
@@ -390,6 +380,20 @@ Map map(const Pad& pad) {
 Map map_of(SDL_JoystickID id) {
     const Open* p = find(id);
     return map(p ? p->about : Pad{});
+}
+
+// The game's texts show the buttons of the controller used last. The keyboard, and a controller whose letters are not known: its own.
+void show_marks() {
+    const int chosen = options::number("button_pictures", 0);
+    const Open* p = find(g_last);
+    if (chosen == 1 || (chosen < 1 && (g_keys_used || !p || !p->about.known))) return redraw::buttons::use({});
+    const Pad about = chosen < 1 ? p->about : button_names::like((button_names::Style)std::min(chosen - 2, 2));
+    const Map of = map(p ? p->about : Pad{});
+    const auto shown = [&](int function) { return button_names::short_mark(about, of.code[function]); };
+    using Colours = redraw::buttons::Brand;
+    const bool xbox = about.type == SDL_GAMEPAD_TYPE_XBOX360 || about.type == SDL_GAMEPAD_TYPE_XBOXONE;
+    redraw::buttons::use({shown(pad_map::kJump), shown(pad_map::kPixl), shown(of.code[pad_map::kFlip] != pad_map::kNone ? pad_map::kFlip : pad_map::kFlipToo),
+                          xbox ? Colours::Xbox : button_names::is_sony(about) ? Colours::PlayStation : Colours::Plain});
 }
 
 void keep(const Pad& pad, const Map& to) {

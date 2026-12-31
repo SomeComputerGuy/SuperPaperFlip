@@ -210,7 +210,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Controls:** play with a controller, by touch, or with keyboard and mouse
 - **Options:** a menu in the game for the resolution, the volume, the language and the buttons, which you can change
 - **Save states:** save and load at any moment in five slots, have one made at intervals, and go on right where you left off
-- **Button pictures:** the texts and the title screen show the buttons of your Nintendo, Xbox, PlayStation or NVIDIA controller
+- **Button pictures:** the texts and the title screen show the buttons of your Nintendo, Xbox, PlayStation or NVIDIA controller, or those you choose
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display

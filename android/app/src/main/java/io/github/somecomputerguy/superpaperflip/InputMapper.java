@@ -113,6 +113,25 @@ final class InputMapper {
 
     boolean sony() { return maker == SONY || maker == PS4 || maker == PS3; }
 
+    static final int AUTOMATIC = 0, GAMES_OWN = 1;  // the setting "button_pictures"; then these rows of MARKS
+    private static final int[] STYLES = {OTHER, SONY, NINTENDO};
+
+    static int pictures(SharedPreferences p) { return Math.max(0, Math.min(p.getInt("button_pictures", AUTOMATIC), GAMES_OWN + STYLES.length)); }
+
+    /** the buttons in the same places on another kind of controller */
+    void showAs(int pictures) {
+        final int style = STYLES[pictures - GAMES_OWN - 1];
+        final String[] marks = new String[3];
+        final int[] of = {map.code[JUMP], map.code[PIXL], map.code[map.code[FLIP] != 0 ? FLIP : FLIP_TOO]};
+        for (int i = 0; i < 3; i++) {
+            final int place = place(of[i]);
+            final int code = place < 0 ? of[i] : FACE[place == SOUTH ? 0 : place == EAST ? 1 : place == WEST ? 2 : 3];
+            marks[i] = "";
+            for (int m = 0; m < MARKED.length; m++) if (MARKED[m] == code) marks[i] = MARKS[style][m];
+        }
+        Native.setButtonMarks(marks[0], marks[1], marks[2], style == OTHER ? 1 : style == SONY ? 2 : 0);
+    }
+
     /** Has the game show this controller's buttons, or its own for one whose letters are not known. */
     void show() {
         if (known) Native.setButtonMarks(shortMark(map.code[JUMP]), shortMark(map.code[PIXL]), shortMark(map.code[map.code[FLIP] != 0 ? FLIP : FLIP_TOO]), maker == XBOX || maker == XBOX_360 ? 1 : sony() ? 2 : 0);

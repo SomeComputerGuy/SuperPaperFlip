@@ -259,6 +259,15 @@
     </string-array>
     <string name="opt_page_controller">Knoppen instellen</string>
     <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen; sticks</string>
+    <string name="opt_button_pictures">Knopafbeeldingen</string>
+    <string name="opt_button_pictures_hint">De knoppen die het spel in zijn teksten en op het titelscherm toont. Automatisch: die van je controller.</string>
+    <string-array name="button_pictures">
+        <item>Automatisch</item>
+        <item>Wii-afstandsbediening</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">Trilfunctie</string>
     <string name="opt_rumble_hint">Op de controller, of op dit apparaat als je met aanraking speelt of de controller niet kan trillen</string>
     <string name="opt_rumble_strength">Sterkte van de trilling</string>

@@ -46,6 +46,7 @@ void test_rumble();
 bool take_new(button_names::Pad& pad);
 bool take_lost();
 bool connected();
+void show_marks();  // the player chose other button pictures ("button_pictures": 0 those of the controller, 1 the game's own, then button_names::Style)
 void set_asked(const button_names::Pad& pad);  // the question about it is answered
 
 // The name of the button or key that does it, on what the player uses now; empty if nothing does.

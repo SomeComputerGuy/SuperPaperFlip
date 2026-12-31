@@ -271,6 +271,13 @@ Row with_state(Row row, bool usual) {
     return row;
 }
 
+Row button_pictures() {
+    static constexpr int kStyles[] = {0, 1, 2, 3, 4};
+    Row row = choice("opt_button_pictures", "opt_button_pictures_hint", "button_pictures", kStyles, ui::text_list("button_pictures"), 0);
+    row.act = [set = row.act](int i) { set(i), controls::show_marks(); };
+    return row;
+}
+
 std::vector<Row> controller_page() {
     const Pad& pad = page_for_last(false);
     return {title("opt_page_controller"),
@@ -287,7 +294,7 @@ std::vector<Row> controller_page() {
 
 std::vector<Row> rows() {
     g_page = {};
-    std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), toggle("opt_hold_again", "opt_hold_again_hint", "hold_again", false), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
+    std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), button_pictures(), toggle("opt_hold_again", "opt_hold_again_hint", "hold_again", false), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
     if (options::number("rumble", 1)) {
         const auto test = [](int) { controls::test_rumble(); };
         rows.push_back({.kind = Row::Choice, .label = text("opt_rumble_strength"), .values = {text("rumble_weak"), text("rumble_normal"), text("rumble_strong")}, .at = controls::rumble_strength(),

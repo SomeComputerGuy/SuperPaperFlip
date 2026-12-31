@@ -259,6 +259,15 @@
     </string-array>
     <string name="opt_page_controller">ボタンの設定</string>
     <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます。スティックの調整もここです</string>
+    <string name="opt_button_pictures">ボタンの絵</string>
+    <string name="opt_button_pictures_hint">ゲームの文章やタイトル画面に出るボタンの絵です。「自動」は使っているコントローラーに合わせます。</string>
+    <string-array name="button_pictures">
+        <item>自動</item>
+        <item>Wiiリモコン</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_rumble">振動</string>
     <string name="opt_rumble_hint">コントローラーを振動させます。タッチ操作中や非対応コントローラーでは端末が振動します。</string>
     <string name="opt_rumble_strength">振動の強さ</string>
