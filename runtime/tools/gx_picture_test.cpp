@@ -28,6 +28,7 @@ const RecompEntry* g_recomp_funcs = nullptr;
 unsigned g_recomp_func_count = 0;
 
 namespace {
+int g_short_way = 0;  // by how much a colour may differ because it is not rounded on the way
 
 using namespace gx;
 
@@ -194,7 +195,7 @@ void test_drawn_again(Console& c) {
 
 void check_color(const std::string& what, uint32_t is, uint32_t wanted, int tolerance = 0) {
     for (int shift = 0; shift < 32; shift += 8) {
-        if (std::abs(int(is >> shift & 255) - int(wanted >> shift & 255)) <= tolerance) continue;
+        if (std::abs(int(is >> shift & 255) - int(wanted >> shift & 255)) <= tolerance + g_short_way) continue;
         char text[40];
         std::snprintf(text, sizeof text, ": %08x instead of %08x", is, wanted);
         failed(what + text);
@@ -420,11 +421,13 @@ int main(int argc, char** argv) {
     const struct { const char* name; void (*run)(Console&); } tests[] = {
         {"depth compare", test_depth_compare}, {"same plane", test_same_plane}, {"dropped pixels", test_dropped_pixels}, {"depth read back", test_depth_read_back}, {"depth texture", test_depth_texture},
         {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}, {"drawn again", test_drawn_again}};
-    for (const bool fast : {false, true}) {
-        Console c(fast ? gfx::GxPipelines::Shaders::Fast : gfx::GxPipelines::Shaders::General);
+    using enum gfx::GxPipelines::Shaders;
+    for (const auto shaders : {General, Exact, Fast}) {
+        Console c(shaders);
+        g_short_way = shaders == Fast ? 1 : 0;
         for (const auto& t : tests) {
             t.run(c);
-            std::printf("depth %s, %s shaders, %s: ok\n", form.c_str(), fast ? "fast" : "general", t.name);
+            std::printf("depth %s, %s shaders, %s: ok\n", form.c_str(), shaders == General ? "general" : shaders == Exact ? "exact" : "fast", t.name);
             std::fflush(stdout);
         }
     }

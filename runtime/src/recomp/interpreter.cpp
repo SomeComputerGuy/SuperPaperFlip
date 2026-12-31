@@ -89,7 +89,7 @@ void call(Cpu* c, uint32_t to, uint32_t from) {
 
 void set_natives(const std::vector<Native>& natives) {
     g_natives.clear();
-    for (const Native& n : natives) g_natives[n.address] = n.run;
+    for (const Native& n : natives) if (!n.exact) g_natives[n.address] = n.run;
 }
 
 void set_sites(const std::vector<Site>& sites) {

@@ -336,6 +336,7 @@ GxRenderer::~GxRenderer() {
     drop(other_);
     for (const Framebuffer& f : framebuffers_) vkDestroyFramebuffer(R.device, f.framebuffer, nullptr);
     vkDestroyFramebuffer(R.device, picture_framebuffer_, nullptr);
+    vkDestroyFramebuffer(R.device, shown_framebuffer_, nullptr);
     if (vertices_) vmaDestroyBuffer(R.vma, vertices_, vertices_memory_);
     pipelines_.reset();
     for (VkPipeline p : {copy_pipeline_, display_pipeline_, bytes_pipeline_, clear_color_, clear_alpha_}) vkDestroyPipeline(R.device, p, nullptr);
@@ -397,7 +398,7 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
     VkDeviceSize size = 0;
     auto add = [&](uint32_t first, uint32_t count) {
         regions.push_back({size, VkDeviceSize(first) * 4, VkDeviceSize(count) * 4});
-        size += VkDeviceSize(count) * 4;
+        size += (VkDeviceSize(count) * 4 + 63) & ~VkDeviceSize(63);
     };
     if (cached.size() > vertex_words_ || !vertices_) {
         if (vertices_) on_complete([b = vertices_, m = vertices_memory_] { vmaDestroyBuffer(R.vma, b, m); });
@@ -415,7 +416,7 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
     }
     if (regions.empty()) return;
     const Upload u = upload_alloc(size);
-    for (const VkBufferCopy& r : regions) std::memcpy(u.ptr + r.srcOffset, cached.data() + r.dstOffset / 4, r.size);
+    for (const VkBufferCopy& r : regions) write_upload(u.ptr + r.srcOffset, cached.data() + r.dstOffset / 4, r.size);
     for (VkBufferCopy& r : regions) r.srcOffset += u.offset;
     end_pass();
     VkBufferMemoryBarrier b{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
@@ -642,7 +643,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     const uint32_t first[6] = {place(f.indices), place(f.vertices), place(f.objects), place(f.rows), place(more_rows), place(f.lights)};
     const Upload u = upload_alloc(VkDeviceSize(words) * 4);
     auto put = [&](const auto& v, uint32_t at) {
-        if (!v.empty()) std::memcpy(u.ptr + size_t(at) * 4, v.data(), v.size() * sizeof v[0]);
+        write_upload(u.ptr + size_t(at) * 4, v.data(), v.size() * sizeof v[0]);
     };
     put(f.indices, first[0]);
     put(f.vertices, first[1]);
@@ -705,13 +706,18 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     t.calls = calls.buf;
     t.first_call = uint32_t(calls.offset);
     auto layers = t.layers.begin();
+    // Most draws have the textures, the view or the state of the one before: only what is different is made again.
+    Call c{};
+    constexpr uint32_t kNone = ~0u;
+    uint32_t has_pipeline = kNone, has_textures = kNone, has_view = kNone, has_state = kNone;
     for (uint32_t n = 0; n < f.draws.size(); ++n) {
         const gx::DrawCall& d = f.draws[n];
         const gx::Pipeline& p = pipelines[d.pipeline];
         const gx::View& view = f.views[d.view];
-        Call c{};
-        std::memcpy(c.pipeline, &p, sizeof p);
-        for (int i = 0; i < 8; ++i) {
+        if (!can_be_seen(view) || culls_all(p)) continue;  // as draw_calls()
+        uint32_t joined = 0;  // the draws after it that it stands for
+        if (has_pipeline != d.pipeline) std::memcpy(c.pipeline, &p, sizeof p);
+        for (int i = 0; has_textures != d.textures && i < 8; ++i) {
             const gx::TextureUse& use = f.textures[d.textures].slot[i];
             const uint32_t larger = sharp_steps(f.textures[d.textures], uint32_t(i));
             c.textures[i][0] = (use.mode0 & 0xFFFFFF) | larger << 24;
@@ -723,15 +729,17 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             const float finer = larger ? 64 : 1;
             c.texture_steps[i][0] = 128 * finer, c.texture_steps[i][1] = width / finer, c.texture_steps[i][2] = height / finer;
         }
-        std::memcpy(c.projection, view.projection, 6 * 4);
-        c.projection[6] = float(view.projection[6]);
-        std::memcpy(c.screen, view.viewport, 2 * 4);
-        c.screen[2] = 1 / options_.scale_x;
-        c.screen[3] = 1 / options_.scale_y;
         const gx::Placement at = placed.empty() ? gx::Placement{} : placed[n];
-        c.screen[0] *= at.x.times, c.screen[1] *= at.y.times;
-        const Port port = port_of(view, options_, at);
-        std::memcpy(c.fit, port.fit, sizeof c.fit);
+        if (has_view != d.view || !placed.empty()) {
+            std::memcpy(c.projection, view.projection, 6 * 4);
+            c.projection[6] = float(view.projection[6]);
+            std::memcpy(c.screen, view.viewport, 2 * 4);
+            c.screen[2] = 1 / options_.scale_x;
+            c.screen[3] = 1 / options_.scale_y;
+            c.screen[0] *= at.x.times, c.screen[1] *= at.y.times;
+            const Port port = port_of(view, options_, at);
+            std::memcpy(c.fit, port.fit, sizeof c.fit);
+        }
         c.frozen_depth[3] = depth_picture().steps;
         if (p.flags & gx::Pipeline::kFlatDepth) {
             const std::array<float, 3> plane = last_plane(f, placed, pipelines, cached, n, last_plane_);
@@ -740,32 +748,38 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             c.frozen_depth[2] = plane[2];
         }
         const gx::State& state = f.states[d.state];
-        std::memcpy(c.state, &state, sizeof state);
-        for (size_t i = 0; i < at.coordinates.size(); ++i) c.state[offsetof(gx::State, coord_rows) / 4 + at.coordinates[i].number] = more_at + first_more[n] + 3 * uint32_t(i);
-        for (int i = 0; i < 4; ++i) {
-            const uint32_t *v = state.tev_colors + 2 * i, *k = state.tev_constants + 2 * i;
-            const float color[4] = {signed_part(v[0], 0), signed_part(v[1], 12), signed_part(v[1], 0), signed_part(v[0], 12)};
-            const float constant[4] = {signed_part(k[0], 0), signed_part(k[1], 12), signed_part(k[1], 0), signed_part(k[0], 12)};
-            std::memcpy(c.tev_colors[i], color, sizeof color);
-            std::memcpy(c.tev_constants[i], constant, sizeof constant);
-            for (int k = 0; k < 4; ++k) {
-                const int low = int(color[k]) & 255, low_constant = int(constant[k]) & 255;
-                c.low_colors[i][k] = float(low), c.color_weights[i][k] = float(low + (low >> 7)) / 256;
-                c.low_constants[i][k] = float(low_constant), c.constant_weights[i][k] = float(low_constant + (low_constant >> 7)) / 256;
+        if (has_state != d.state) {
+            std::memcpy(c.state, &state, sizeof state);
+            for (int i = 0; i < 4; ++i) {
+                const uint32_t *v = state.tev_colors + 2 * i, *k = state.tev_constants + 2 * i;
+                const float color[4] = {signed_part(v[0], 0), signed_part(v[1], 12), signed_part(v[1], 0), signed_part(v[0], 12)};
+                const float constant[4] = {signed_part(k[0], 0), signed_part(k[1], 12), signed_part(k[1], 0), signed_part(k[0], 12)};
+                std::memcpy(c.tev_colors[i], color, sizeof color);
+                std::memcpy(c.tev_constants[i], constant, sizeof constant);
+                for (int k = 0; k < 4; ++k) {
+                    const int low = int(color[k]) & 255, low_constant = int(constant[k]) & 255;
+                    c.low_colors[i][k] = float(low) / 255, c.color_weights[i][k] = float(low + (low >> 7)) / 256;
+                    c.low_constants[i][k] = float(low_constant) / 255, c.constant_weights[i][k] = float(low_constant + (low_constant >> 7)) / 256;
+                }
             }
         }
+        for (size_t i = 0; i < at.coordinates.size(); ++i) c.state[offsetof(gx::State, coord_rows) / 4 + at.coordinates[i].number] = more_at + first_more[n] + 3 * uint32_t(i);
+        has_pipeline = d.pipeline, has_textures = d.textures, has_view = d.view, has_state = at.coordinates.empty() ? d.state : kNone;
         if (layers != t.layers.end() && layers->first == n) {
             // all have textures of one size; the shader finds them and the colours by the number of the layer
             const int slot = std::countr_zero(f.textures[d.textures].used);
-            const std::array<uint32_t, 4> use = {c.textures[slot][0], c.textures[slot][1], c.textures[slot][2], c.textures[slot][3]};
+            std::copy_n(c.textures[slot], 4, c.textures[0]);
             std::copy_n(c.texture_steps[slot], 4, c.texture_steps[0]);
             for (uint32_t i = 0; i < layers->count; ++i) {
-                std::memcpy(c.textures[i], use.data(), sizeof use);
-                c.state[offsetof(gx::State, second_rows) / 4 + i] = f.states[f.draws[n + i].state].material[0];
+                const uint32_t material = f.states[f.draws[n + i].state].material[0];
+                float color[4];
+                for (unsigned k = 0; k < 4; ++k) color[k] = float(material >> (24 - 8 * k) & 255) / 255;
+                std::memcpy(i < 7 ? static_cast<void*>(c.textures[i + 1]) : c.texture_steps[7], color, sizeof color);
                 const bool goes_on = !placed.empty() && !placed[n + i].coordinates.empty();
                 c.state[offsetof(gx::State, coord_rows) / 4 + i] = goes_on ? more_at + first_more[n + i] : f.states[f.draws[n + i].state].coord_rows[0];
             }
-            ++layers;
+            joined = layers++->count - 1;
+            has_textures = has_state = kNone;  // the next one has its own again
         }
         if (p.fog) {
             const gx::Fog& fog = f.fogs[state.fog];
@@ -783,7 +797,8 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         c.first_index = d.first_index;
         c.first_object = d.first_object;
         c.options = options_.six_bits && (p.pixel_format & 7) == 1 ? GxPipelines::Key::kSixBits : 0;
-        std::memcpy(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
+        write_upload(calls.ptr + size_t(n) * t.call_size, &c, sizeof c);
+        n += joined;
     }
     last_plane_ = last_plane(f, placed, pipelines, cached, uint32_t(f.draws.size()), last_plane_);
 
@@ -916,9 +931,17 @@ VkFramebuffer GxRenderer::framebuffer(VkExtent2D size) {
 
 void GxRenderer::show() {
     R.tv.shape = kPictureShape * options_.wide.x / options_.wide.y;
-    if (!shown_memory_) return gfx::show(picture_, false, false, &shown_);
+    if (!shown_memory_) {
+        if (!picture_new_) return;  // the one that is shown stays
+        picture_new_ = false;
+        end_pass();
+        show_own(picture_, false, shown_);
+        std::swap(picture_framebuffer_, shown_framebuffer_);
+        return;
+    }
     if (!color_.image) return;
     end_pass();
+    retire_framebuffer(shown_framebuffer_);  // its picture is no longer the one that is shown
     const VkImage shown = color_.image;
     show_own(color_, false, shown_);
     if (std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) == framebuffers_.end()) {  // not one of ours: at first, and after another size
@@ -1051,6 +1074,13 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
     const VkCommandBuffer cmd = command_buffer();
     if (from < to) vkCmdBindIndexBuffer(cmd, t.buffer, t.indices, VK_INDEX_TYPE_UINT32);
     VkPipeline bound = VK_NULL_HANDLE;
+    VkDescriptorSet bound_textures = VK_NULL_HANDLE;
+    const auto bind_sets = [&](uint32_t n, VkDescriptorSet textures) {
+        const VkDescriptorSet sets[2] = {t.state[f.draws[n].vertices_in_frame], textures};
+        const uint32_t offset = t.first_call + n * t.call_size;
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, textures == bound_textures ? 1 : 2, sets, 1, &offset);
+        bound_textures = textures;
+    };
     uint32_t view = ~0u;
     bool visible = false;
     auto layers = std::find_if(t.layers.begin(), t.layers.end(), [from](const Tables::Layers& x) { return x.first >= from; });
@@ -1074,9 +1104,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         if (!visible || culls_all(p)) continue;
         if (layers != t.layers.end() && layers->first == n) {
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = layers->pipeline);
-            const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], layers->textures};
-            const uint32_t offset = t.first_call + n * t.call_size;
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);
+            bind_sets(n, layers->textures);
             vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
             ++R.drawCount;
             n += layers->count - 1;
@@ -1085,9 +1113,7 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         bool general;
         if (const VkPipeline now = pipelines_->find(d.pipeline, p, f.textures[d.textures], has_six_bits(p), options_.shaders, general); now != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = now);
         if (general && R.dynamicState) rec::CmdSetCullAndDepth(cmd, GxPipelines::cull_and_depth(p));
-        const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], t.textures[d.textures]};
-        const uint32_t offset = t.first_call + n * t.call_size;
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);
+        bind_sets(n, t.textures[d.textures]);
         if (triangles && parts_of_layer(f, n, p, t.placed)) {
             const VkRect2D s = scaled(scissor(f.views[view]));
             for (const gx::ScreenPart& a : parts_) {
@@ -1156,7 +1182,8 @@ void GxRenderer::copy_to_display(const gx::Copy& c) {
     shown_memory_ = !options_.copy_filter && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] == 64;
     shown_ = shown_memory_ ? part : VkRect2D{{0, 0}, size};
     if (shown_memory_) return;
-    if (!picture_.image || picture_.width != size.width || picture_.height != size.height) {
+    picture_new_ = true;
+    if (!picture_framebuffer_ || picture_.width != size.width || picture_.height != size.height) {
         end_pass();
         retire_framebuffer(picture_framebuffer_);
         if (picture_.image) retire_image(picture_);
@@ -1304,6 +1331,7 @@ void GxRenderer::exchange_kept() {
     std::swap(framebuffers_, kept_.framebuffers);
     std::swap(changed_, kept_.changed);
     std::swap(picture_framebuffer_, kept_.picture_framebuffer);
+    std::swap(picture_new_, kept_.picture_new);
     std::swap(shown_memory_, kept_.shown_memory);
     std::swap(shown_, kept_.shown);
     std::swap(clear_, kept_.clear);

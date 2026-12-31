@@ -13,6 +13,9 @@
 #include <optional>
 #include <span>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 #include <utility>
 
 #include <unistd.h>
@@ -152,7 +155,7 @@ bool lists_on() {
 bool sane(const GxPipelines::Key& k) {
     using Key = GxPipelines::Key;
     const Pipeline& p = k.state;
-    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && !(k.options & ~(Key::kSixBits | Key::kRoundsDepth | 31 * Key::kLayers));
+    return p.stages >= 1 && p.stages <= 16 && p.coords <= 8 && p.colors <= 2 && p.indirect_stages <= 4 && uint32_t(p.topology) <= 2 && p.cull <= 3 && k.textures < 0x10000 && !(k.options & ~(Key::kSixBits | Key::kRoundsDepth | 31 * Key::kLayers | Key::kShort | 255 * Key::kInSteps));
 }
 
 // what the driver says about the program that it made: instructions, registers, memory for what does not fit in them
@@ -185,6 +188,70 @@ void log_statistics(VkPipeline pipeline, const char* what) {
 
 using Words = std::vector<uint32_t>;
 
+// Lets the graphics chip work out the colours of pixels in 16-bit floats, which many do twice as fast: everything that comes from a
+// texture or from the colour of a corner. Only for the short way, where all of it lies between -4 and 4. Texture coordinates, depth
+// and what decides whether a pixel is drawn stay as they are.
+void relax_colours(Words& shader) {
+    struct Reader {
+        std::unordered_set<uint32_t> floats, inputs, textures, colours;  // types; variables and pointers into them; values
+        std::unordered_map<uint32_t, std::vector<uint32_t>> from;        // what a value is made of
+        std::vector<uint32_t> exact;
+    } reader;
+    const auto read = [](void* user, const spv_parsed_instruction_t* in) -> spv_result_t {
+        Reader& r = *(Reader*)user;
+        const uint32_t* w = in->words;
+        std::vector<uint32_t> used;
+        for (uint32_t i = 0; i < in->num_operands; ++i)
+            if (in->operands[i].type == SPV_OPERAND_TYPE_ID) used.push_back(w[in->operands[i].offset]);
+        const bool colour = std::ranges::any_of(used, [&](uint32_t id) { return r.colours.contains(id); });
+        switch (in->opcode) {
+        case 15: return w[1] == 4 ? SPV_SUCCESS : SPV_REQUESTED_TERMINATION;             // OpEntryPoint: only pixels
+        case 22: r.floats.insert(w[1]); break;                                           // OpTypeFloat
+        case 23: if (r.floats.contains(w[2])) r.floats.insert(w[1]); break;              // OpTypeVector
+        case 71: if (w[2] == 30 && w[3] == 0) r.inputs.insert(w[1]); break;              // OpDecorate Location 0, and
+        case 59:                                                                         // OpVariable
+            if (w[3] != 1) r.inputs.erase(w[2]);  // an output
+            if (w[3] == 0) r.textures.insert(w[2]);
+            break;
+        case 65: case 66: if (r.inputs.contains(w[3])) r.inputs.insert(w[2]); break;     // OpAccessChain
+        case 61: if (r.inputs.contains(w[3])) r.colours.insert(w[2]); break;             // OpLoad
+        case 87: case 88: r.colours.insert(w[2]), r.from[w[2]]; break;                   // OpImageSample...Lod
+        case 12: case 79: case 80: case 81: case 82: case 83: case 127: case 129: case 131: case 133: case 136: case 142: case 169: case 245:
+            // OpExtInst, vectors put together and taken apart, a copy, sums and products, OpSelect, OpPhi
+            if (r.floats.contains(in->type_id) && colour) r.colours.insert(in->result_id);
+            r.from[in->result_id] = std::move(used);
+            break;
+        default:
+            if (in->opcode >= 180 && in->opcode <= 191) r.exact.insert(r.exact.end(), used.begin(), used.end());  // OpFOrdEqual to OpFUnordGreaterThanEqual
+        }
+        return SPV_SUCCESS;
+    };
+    const spv_context context = spvContextCreate(SPV_ENV_VULKAN_1_1);
+    const bool good = spvBinaryParse(context, &reader, shader.data(), shader.size(), nullptr, read, nullptr) == SPV_SUCCESS;
+    spvContextDestroy(context);
+    if (!good) return;
+    bool textures = true;
+    while (!reader.exact.empty()) {
+        const uint32_t v = reader.exact.back();
+        reader.exact.pop_back();
+        const auto from = reader.from.find(v);
+        if (from == reader.from.end()) continue;
+        textures &= !from->second.empty();
+        reader.colours.erase(v);
+        reader.exact.insert(reader.exact.end(), from->second.begin(), from->second.end());
+        reader.from.erase(from);
+    }
+    if (textures) reader.colours.insert(reader.textures.begin(), reader.textures.end());
+    std::vector<uint32_t> values(reader.colours.begin(), reader.colours.end());
+    std::ranges::sort(values);
+    size_t at = 5;  // the first decoration
+    while (at < shader.size() && (shader[at] & 0xFFFF) != 71 && (shader[at] & 0xFFFF) != 72) at += shader[at] >> 16;
+    if (at >= shader.size()) return;
+    Words decorations;
+    for (const uint32_t v : values) decorations.insert(decorations.end(), {3u << 16 | 71, v, 0});  // OpDecorate RelaxedPrecision
+    shader.insert(shader.begin() + ptrdiff_t(at), decorations.begin(), decorations.end());
+}
+
 // The shader with the key's words as plain constants, and without everything that they switch off: Qualcomm's compiler
 // (E031.41.03.47) crashes over most states when it has to work out the constants itself. Empty if it cannot be done.
 Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
@@ -202,6 +269,7 @@ Words made_for(std::span<const uint32_t> shader, const GxPipelines::Key& key) {
     options.set_run_validator(false);
     Words made;
     if (!o.Run(shader.data(), shader.size(), &made, options)) made.clear();
+    if (key.options & GxPipelines::Key::kShort) relax_colours(made);
     return made;
 }
 
@@ -235,7 +303,7 @@ std::pair<Code, Code> shaders_for(const GxPipelines::Key& key) {
         const Code large[3][3] = {{kLarge4, kLarge4Early, kLarge4Depth}, {kLarge8, kLarge8Early, kLarge8Depth}, {kLarge16, kLarge16Early, kLarge16Depth}};
         fragment = large[p.stages <= 4 ? 0 : p.stages <= 8 ? 1 : 2][kind == kPlain ? 0 : kind == kEarly ? 1 : 2];
     }
-    if (key.options / Key::kLayers) vertex = kVertexLayers, fragment = kLayers;
+    if (key.options / Key::kLayers & 31) vertex = kVertexLayers, fragment = kLayers;
     if (key.options & Key::kStub) {
         vertex = kVertexSmall;
         fragment = kStub;
@@ -262,11 +330,12 @@ GxPipelines::Key read_part(const GxPipelines::Key& key, bool vertex) {
         std::ranges::copy(from.color_control, p.color_control);
         std::ranges::copy(from.alpha_control, p.alpha_control);
         if (key.options & 16 * Key::kLayers) part.options = key.options & 31 * Key::kLayers;
+        part.options |= key.options & (Key::kShort | 255 * Key::kInSteps);
         return part;
     }
     const Pipeline none = p;
     part = key;
-    part.options &= Key::kSixBits | 31 * Key::kLayers;
+    part.options &= Key::kSixBits | 31 * Key::kLayers | Key::kShort | 255 * Key::kInSteps;
     p.layout = none.layout;
     p.topology = none.topology;
     p.colors = p.cull = p.depth = 0;
@@ -388,6 +457,7 @@ bool GxPipelines::write_known(const char* path) {
     for (const auto& words : kKnown) {
         Key& key = keys.emplace_back();
         std::memcpy(static_cast<void*>(&key), words, sizeof key);
+        key.options |= short_options(key);
         if (!finer_as_float(key.state)) continue;
         Key rounds = key;
         rounds.options |= Key::kRoundsDepth;
@@ -722,7 +792,7 @@ void GxPipelines::work(bool until_empty) {
             std::vector<Key> keys;
             std::vector<const Fast*> order;
             for (const auto& [hash, f] : fast_)
-                if (!(f->key.options & Key::kStub)) order.push_back(f.get());
+                if (!(f->key.options & (Key::kStub | Key::kExact))) order.push_back(f.get());
             std::sort(order.begin(), order.end(), [](const Fast* a, const Fast* b) { return a->place < b->place; });
             for (const Fast* f : order)
                 if (keys.size() < kMostStates) keys.push_back(f->key);
@@ -811,6 +881,43 @@ bool GxPipelines::busy() {
     return !queue_.empty() || !general_queue_.empty() || building_ || !fresh_.empty();
 }
 
+uint32_t GxPipelines::short_options(const Key& key) {
+    const Pipeline& p = key.state;
+    if (key.options & (Key::kStub | Key::kExact) || p.indirect_stages || p.depth_texture >> 2) return 0;
+    // registers whose value may be used as one from 0 to 255: those that a draw begins with (their low bits come ready), and what is limited to that
+    uint32_t color = 15, alpha = 15, textures[2] = {};
+    for (uint32_t i = 0; i < p.stages; ++i) {
+        const uint32_t cc = p.color_in[i], ac = p.alpha_in[i];
+        if (p.indirect[i] || (cc >> 16 & 3) == 3 || (ac >> 16 & 3) == 3) return 0;
+        for (const uint32_t low : {12u, 8u, 4u})
+            if (const uint32_t n = cc >> low & 15; n < 8 && !((n & 1 ? alpha : color) >> (n >> 1) & 1)) return 0;
+        for (const uint32_t low : {13u, 10u, 7u})
+            if (const uint32_t n = ac >> low & 7; n < 4 && !(alpha >> n & 1)) return 0;
+        const uint32_t to_color = cc >> 22 & 3, to_alpha = ac >> 22 & 3;
+        color = (color & ~(1u << to_color)) | (cc >> 19 & 1) << to_color;
+        alpha = (alpha & ~(1u << to_alpha)) | (ac >> 19 & 1) << to_alpha;
+        if (i + 1u == p.stages && !(cc >> 19 & ac >> 19 & 1)) return 0;
+        if (!(p.order[i] >> 6 & 1)) continue;
+        uint32_t coord = p.order[i] >> 3 & 7;
+        if (coord >= p.coords) coord = 0;
+        if (coord < 2) textures[coord] |= 1u << (p.order[i] & 7);
+    }
+    const auto kind = [&](uint32_t texture) { return key.textures >> 2 * texture & 3; };
+    uint32_t options = Key::kShort;
+    if (const uint32_t layers = key.options / Key::kLayers & 15) {
+        for (uint32_t i = 0; i < layers; ++i)
+            if (!kind(i) || kind(i) != kind(0)) return options;
+        return options | 8 * Key::kInSteps;
+    }
+    for (uint32_t i = 0; i < 2 && i < p.coords; ++i) {
+        const uint32_t source = p.coord_source[i], from = source >> 4 & 7;
+        const bool divided = from ? from == 1 : p.vertex_flags & Pipeline::kSecondMatrices || source & 2;
+        const uint32_t texture = uint32_t(std::countr_zero(textures[i]));
+        if (std::has_single_bit(textures[i]) && kind(texture) && !divided) options |= (8 | texture) * Key::kInSteps << 4 * i;
+    }
+    return options;
+}
+
 GxPipelines::Key GxPipelines::key_of(const Pipeline& state, const gx::TextureSet& textures, bool six_bits) {
     Key key;
     std::memset(static_cast<void*>(&key), 0, sizeof key);
@@ -818,6 +925,7 @@ GxPipelines::Key GxPipelines::key_of(const Pipeline& state, const gx::TextureSet
     if (!six_bits) key.state.blend &= ~4;  // dithering
     key.textures = texture_kinds(textures);
     key.options = (six_bits ? Key::kSixBits : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0);
+    key.options |= short_options(key);
     return key;
 }
 
@@ -829,13 +937,14 @@ bool GxPipelines::try_fast(const Key& key, double& made_ms) const {
 
 GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, bool queue) {
     const uint32_t kinds = texture_kinds(textures);
-    const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0) | layers * Key::kLayers;
+    const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : shaders == Shaders::Exact ? Key::kExact : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0) | layers * Key::kLayers;
     if (number >= by_number_.size()) by_number_.resize(number + 1);
     std::vector<Used>& used = by_number_[number];
     auto u = std::find_if(used.begin(), used.end(), [&](const Used& x) { return x.textures == kinds && x.options == options; });
     if (u == used.end()) {
         Key key = key_of(state, textures, six_bits);
         key.options = options;
+        key.options |= short_options(key);
         used.push_back({kinds, options, &fast(key, true, queue)});
         u = used.end() - 1;
     }
@@ -971,6 +1080,8 @@ void GxPipelines::add_known(Key key) {
     if (!sane(key)) return;
     key.options &= ~Key::kRoundsDepth;  // the list may come from another graphics chip
     if (rounds_depth(key.state)) key.options |= Key::kRoundsDepth;
+    key.options &= Key::kSixBits | Key::kRoundsDepth | 31 * Key::kLayers;
+    key.options |= short_options(key);
     queue_general(key.state);
     fast(key, false);
 }

@@ -132,8 +132,20 @@ void GraphicsThread::after() {
 void GraphicsThread::commands(const uint8_t* data, size_t size) {
     if (!size) return;
     if (last_byte_ == kLoadBp && reports(data[0])) signals_until_ = sent_ - 1 + kLoadBpBytes;
-    for (const uint8_t *at = data, *end = data + size - 1; at < end && (at = static_cast<const uint8_t*>(std::memchr(at, kLoadBp, size_t(end - at)))); ++at)
-        if (reports(at[1])) signals_until_ = sent_ + uint64_t(at - data) + kLoadBpBytes;
+    const auto look = [&](size_t from, size_t to) {
+        for (size_t i = from; i < to; ++i)
+            if (data[i] == kLoadBp && reports(data[i + 1])) signals_until_ = sent_ + i + kLoadBpBytes;
+    };
+    size_t i = 0;
+    typedef uint8_t Bytes __attribute__((vector_size(16)));
+    typedef uint64_t Halves __attribute__((vector_size(16)));
+    for (; i + sizeof(Bytes) < size; i += sizeof(Bytes)) {
+        Bytes at, next;
+        std::memcpy(&at, data + i, sizeof at), std::memcpy(&next, data + i + 1, sizeof next);
+        const Halves found = (Halves)((at == kLoadBp) & ((next == uint8_t(bp::kDrawDone)) | (next == uint8_t(bp::kToken)) | (next == uint8_t(bp::kTokenInterrupt))));
+        if (found[0] | found[1]) look(i, i + sizeof(Bytes));
+    }
+    look(i, size - 1);
     last_byte_ = data[size - 1];
     ring_.write(data, size);
     sent_ += size;

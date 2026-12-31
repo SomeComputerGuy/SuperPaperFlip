@@ -8,6 +8,7 @@
 #include "../guest_map.h"
 #include "../hardware.h"
 #include "../runtime.h"
+#include "arithmetic.h"
 #include "devices.h"
 #include "mods.h"
 #include "remote.h"
@@ -186,10 +187,16 @@ std::vector<recomp::Native> find_natives(const Map& map) {
     for (const auto& [name, address] : map) {
         PpcFunc run = nullptr;
         PpcFunc* own = nullptr;
+        bool exact = false;
         for (const auto& n : kNatives) if (name == n.name) run = n.run, own = n.own;
         for (const auto& n : kRemoteFunctions) if (name == n.name) run = n.run;
+        for (const Arithmetic& n : arithmetic()) {
+            if (name != n.name) continue;
+            run = n.run, own = n.own, exact = true;
+            if (n.address) *n.address = address;
+        }
         if (!run && (name.starts_with("WPAD") || name.starts_with("KPAD"))) run = does_nothing;
-        if (run) found.push_back({address, run, own});
+        if (run) found.push_back({address, run, own, exact});
     }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.address < b.address; });
     return found;

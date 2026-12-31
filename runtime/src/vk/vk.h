@@ -128,10 +128,8 @@ void prepare(Image& img, Use use);
 void prepare_read(Image& img, VkPipelineStageFlags stages);
 void retire_image(const Image& old);  // destroyed once the GPU is done with it
 
-// The seam for the graphics layer: it hands over the frame's finished picture (and, if the game has
-// one, the picture for a second screen), then ends the frame with swap (vk_window.h).
-void show(Image& picture, bool second, bool srgb, const VkRect2D* part = nullptr);  // a copy of `part` of it, else all
-// Without a copy: the main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.
+// The seam for the graphics layer: it hands over the frame's finished picture, then ends the frame with swap (vk_window.h).
+// The main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.
 void show_own(Image& picture, bool srgb, const VkRect2D& part);
 void close_still_picture();  // in place of swap() for a picture of still_picture.h: nothing is shown or counted
 void drop_still_window();
@@ -156,6 +154,9 @@ void prof_frame();
 bool gpu_timestamps();  // the GPU can time command buffers
 
 Upload upload_alloc(VkDeviceSize size, VkDeviceSize align = 256);
+// Into memory of upload_alloc(). Its bytes are written once and in order: a copy whose last piece overlaps the one before,
+// as memcpy() makes it, waits about 10 us in the uncached memory of small chips.
+void write_upload(uint8_t* to, const void* data, size_t size);
 Upload upload(const void* data, VkDeviceSize size, VkDeviceSize align = 256);
 
 // ---- images

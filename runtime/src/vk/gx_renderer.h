@@ -55,7 +55,7 @@ public:
     void bring_back();
     uint64_t sized_bytes() const;  // of the pictures that follow the options' scale
 
-    void show();  // that picture, on the main screen; without a copy if it is the picture memory: that goes on in another image
+    void show();  // that picture, on the main screen, without a copy: the next one is made in another image
     Picture picture() { return {shown_memory_ ? color_ : picture_, shown_}; }
 
     // The bytes that the last copy to the texture `number` (gx::Copy::texture) has in the game's memory: rows of
@@ -165,7 +165,8 @@ private:
     VkFramebuffer framebuffer(VkExtent2D size);  // for color_ and depth_ from their upper left corner on
     std::vector<Framebuffer> framebuffers_;  // of the one or two images that color_ is in turn (show): the first one of each is as large as it
     Rect changed_{};                         // what may have changed in them since they were made
-    VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE;
+    VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE, shown_framebuffer_ = VK_NULL_HANDLE;  // of picture_, and of the one before, which is shown and comes back (show)
+    bool picture_new_ = false;       // since the last one that was shown
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept
     VkRenderPass copy_pass_ = VK_NULL_HANDLE;
     bool shown_memory_ = false;
@@ -179,6 +180,7 @@ private:
         std::vector<Framebuffer> framebuffers;
         Rect changed{};
         VkFramebuffer picture_framebuffer = VK_NULL_HANDLE;
+        bool picture_new = false;
         bool shown_memory = false;
         VkRect2D shown{};
         Clear clear;

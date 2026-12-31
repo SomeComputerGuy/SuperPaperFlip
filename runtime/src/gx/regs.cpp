@@ -2,6 +2,7 @@
 #include "gx/regs.h"
 
 #include <bit>
+#include <cstring>
 
 namespace gx {
 namespace {
@@ -68,7 +69,7 @@ constexpr int kColor[8] = {2, 3, 4, 2, 3, 4, 0, 0};
 
 }  // namespace
 
-uint32_t Registers::write_bp(uint8_t reg, uint32_t value) {
+uint32_t Registers::change_bp(uint8_t reg, uint32_t value) {
     value &= 0xFFFFFF;
     if (reg == bp::kMask) return bp_mask_ = value;
     value = (bp_[reg] & ~bp_mask_) | (value & bp_mask_);
@@ -101,6 +102,12 @@ void Registers::write_cp(uint8_t reg, uint32_t value) {
 }
 
 void Registers::write_xf(uint32_t address, const uint32_t* values, uint32_t count) {
+    // matrices and lights: all words of a command are in one group
+    if (address + count <= 0x680 && xf_group(address) == xf_group(address + count - 1)) {
+        if (!std::memcmp(&xf_[address], values, count * sizeof values[0])) return;
+        std::memcpy(&xf_[address], values, count * sizeof values[0]);
+        return changed(xf_group(address));
+    }
     Group last = Group::Count;
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t a = address + i;

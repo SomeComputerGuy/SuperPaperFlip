@@ -135,9 +135,24 @@ Upload upload_alloc(VkDeviceSize size, VkDeviceSize align) {
     return Upload{g_chunk_cur->buf, start, g_chunk_cur->ptr + start};
 }
 
+void write_upload(uint8_t* to, const void* data, size_t size) {
+    const uint8_t* from = static_cast<const uint8_t*>(data);
+    size_t at = size & ~size_t(63);
+    if (at) memcpy(to, from, at);
+    auto put = [&](auto piece) {
+        if (!(size & sizeof piece)) return;
+        memcpy(&piece, from + at, sizeof piece);
+        memcpy(to + at, &piece, sizeof piece);
+        at += sizeof piece;
+    };
+    struct Half { uint64_t v[4]; };
+    struct Quarter { uint64_t v[2]; };
+    put(Half{}), put(Quarter{}), put(uint64_t{}), put(uint32_t{}), put(uint16_t{}), put(uint8_t{});
+}
+
 Upload upload(const void* data, VkDeviceSize size, VkDeviceSize align) {
     Upload u = upload_alloc(size, align);
-    memcpy(u.ptr, data, size);
+    write_upload(u.ptr, data, size);
     return u;
 }
 
@@ -3007,29 +3022,6 @@ void retire_image(const Image& old) {
 
 void set_game_step(int64_t ns) { g_game_step = ns; }
 bool game_shown() { return g_first_picture.shown(frames_finished()); }
-
-void show(Image& from, bool second, bool srgb, const VkRect2D* part) {
-    if (!from.image) return;
-    const VkRect2D all{{0, 0}, {from.width, from.height}}, &r = part ? *part : all;
-    Screen& scr = second ? R.drc : R.tv;
-    scr.srgb = srgb;
-    const ProfName name(second ? "second picture" : "picture");
-    if (!scr.img.image || scr.img.width != r.extent.width || scr.img.height != r.extent.height || scr.img.format != from.format) {
-        if (scr.img.image) retire_image(scr.img);
-        scr.img = Image{};
-        constexpr VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, from.format, r.extent.width, r.extent.height, 1, 1, 1, usage, false, false, false)) return;
-    }
-    scr.part = {{0, 0}, r.extent};
-    prepare(from, Use::COPY_SRC);
-    prepare(scr.img, Use::COPY_DST);
-    VkImageCopy c{};
-    c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    c.srcOffset = {r.offset.x, r.offset.y, 0};
-    c.extent = {r.extent.width, r.extent.height, 1};
-    vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
-                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
-}
 
 void show_own(Image& from, bool srgb, const VkRect2D& part) {
     if (!from.image) return;
