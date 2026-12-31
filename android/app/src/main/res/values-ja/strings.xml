@@ -158,6 +158,8 @@
     <string name="opt_level_page">2画面目のステージ画面</string>
     <string name="opt_level_page_here">この端末のステージ画面</string>
     <string name="opt_level_page_hint">プレイ中に、今いる部屋とステージ全体のマップ、まだ見つけていないもの、HP、スコア、コインを表示します。タップしてキャラクターやフェアリンを交代したり、アイテムを使ったりできます。</string>
+    <string name="opt_page_boss_hp">ボスのHP</string>
+    <string name="opt_page_boss_hp_hint">一度こうげきを当てると、ステージ画面に表示します。HPを使わないボスには表示しません。</string>
     <string name="opt_page_spoilers">ステージ画面のひみつ</string>
     <string name="opt_page_spoilers_hint">ゲームが教えてくれないことを、マップにどこまで表示するか</string>
     <string-array name="page_spoilers">

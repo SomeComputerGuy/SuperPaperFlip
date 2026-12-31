@@ -158,6 +158,8 @@
     <string name="opt_level_page">Страница уровня на втором экране</string>
     <string name="opt_level_page_here">Страница уровня на этом устройстве</string>
     <string name="opt_level_page_hint">Во время игры показывает там карты комнаты и всего уровня с тем, что ещё не найдено, а также здоровье, очки и монеты. Нажимайте там, чтобы сменить персонажа или пиксла и использовать предметы.</string>
+    <string name="opt_page_boss_hp">Здоровье боссов</string>
+    <string name="opt_page_boss_hp_hint">На странице уровня, как только вы по ним попали. У некоторых боссов здоровья нет, для них полоски не будет.</string>
     <string name="opt_page_spoilers">Секреты на странице уровня</string>
     <string name="opt_page_spoilers_hint">Насколько карты раскрывают то, чего не показывает сама игра</string>
     <string-array name="page_spoilers">

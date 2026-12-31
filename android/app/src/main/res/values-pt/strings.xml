@@ -158,6 +158,8 @@
     <string name="opt_level_page">Página do nível no segundo ecrã</string>
     <string name="opt_level_page_here">Página do nível neste dispositivo</string>
     <string name="opt_level_page_hint">Mostra lá, enquanto jogas, mapas da sala e do nível inteiro com o que falta encontrar, e ainda PV, pontos e moedas. Toca lá para trocar de personagem e de Pixl e usar itens.</string>
+    <string name="opt_page_boss_hp">PV dos chefes</string>
+    <string name="opt_page_boss_hp_hint">Na página do nível, assim que os atingires. Alguns chefes não usam PV e não têm barra.</string>
     <string name="opt_page_spoilers">Segredos na página do nível</string>
     <string name="opt_page_spoilers_hint">Quanto os mapas revelam do que o jogo não mostra</string>
     <string-array name="page_spoilers">

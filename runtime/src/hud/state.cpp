@@ -113,6 +113,24 @@ void read_fades(const Part& all, State& s) {
     }
 }
 
+// Tribes whose own HP the game counts down in a fight, and their Catch Cards
+int32_t card_of(int32_t tribe) {
+    struct { int16_t first, last, card; } constexpr kBosses[] = {{270, 273, 453}, {286, 287, 454}, {289, 290, 454}, {292, 293, 454}, {295, 295, 466}, {296, 296, 467}, {300, 300, 468}, {305, 305, 470}, {309, 309, 472},
+        {315, 316, 458}, {318, 318, 464}, {319, 322, 465}, {324, 326, 361}, {327, 327, 469}, {330, 330, 461}, {331, 331, 460}, {332, 332, 462}, {333, 333, 459}};
+    for (const auto& b : kBosses)
+        if (tribe >= b.first && tribe <= b.last) return b.card;
+    return 0;
+}
+void read_bosses(const Part& people, State& s) {
+    constexpr uint32_t kEach = 0x748, kHidden = 0x20000;
+    size_t n = 0;
+    for (uint32_t i = 0; i < (uint32_t)std::clamp(people.word(4), 0, 1024) && n < std::size(s.bosses); i++) {
+        const Part e((uint32_t)people.word(8) + i * kEach, kEach);
+        const int32_t card = card_of(e.word(0x49C)), most = e.word(0x4EC), hp = e.word(0x4F0);
+        if (e.word(8) & 1 && card && !(e.word(0x46C) & kHidden) && hp > 0 && hp < most) s.bosses[n++] = {card, hp, most};
+    }
+}
+
 // The camera that the scripts keep for a show, such as a chapter's title
 bool stage(const Addresses& at) { return Part(ld32(at.cameras + 4 * 11), 4).word(0) & 0x4000; }
 
@@ -236,6 +254,7 @@ State read(const Addresses& at) {
 
     s.menu = behind(at.pause, 0x40).word(0x1C);
     if (s.menu == kPlusMenu) s.menu_page = behind(at.plus_menu, 0x88).word(0x84);
+    read_bosses(behind(at.people, 12), s);
     read_fades(behind(at.fades, 0x25C), s);
     s.moment = moment(at, s, behind(at.doors, 0x57C));
     return s;

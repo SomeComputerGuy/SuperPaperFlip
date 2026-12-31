@@ -158,6 +158,8 @@
     <string name="opt_level_page">Levelpagina op het tweede scherm</string>
     <string name="opt_level_page_here">Levelpagina op dit apparaat</string>
     <string name="opt_level_page_hint">Toont daar terwijl je speelt kaarten van de kamer en van het hele level met wat er nog te vinden is, en HP, punten en munten. Tik daar om van personage en Pixl te wisselen en items te gebruiken.</string>
+    <string name="opt_page_boss_hp">HP van bazen</string>
+    <string name="opt_page_boss_hp_hint">Op de levelpagina, zodra je ze hebt geraakt. Sommige bazen gebruiken geen HP en hebben geen balk.</string>
     <string name="opt_page_spoilers">Geheimen op de levelpagina</string>
     <string name="opt_page_spoilers_hint">Hoeveel de kaarten verklappen dat het spel zelf niet toont</string>
     <string-array name="page_spoilers">

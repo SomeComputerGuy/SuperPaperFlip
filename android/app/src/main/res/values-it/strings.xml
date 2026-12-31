@@ -158,6 +158,8 @@
     <string name="opt_level_page">Pagina del livello sul secondo schermo</string>
     <string name="opt_level_page_here">Pagina del livello su questo dispositivo</string>
     <string name="opt_level_page_hint">Mentre giochi, mostra lì le mappe della stanza e di tutto il livello con ciò che resta da trovare, oltre a PV, punti e monete. Tocca lì per cambiare personaggio e Pixl e usare oggetti.</string>
+    <string name="opt_page_boss_hp">PV dei boss</string>
+    <string name="opt_page_boss_hp_hint">Sulla pagina del livello, appena li hai colpiti. Alcuni boss non usano PV e non hanno una barra.</string>
     <string name="opt_page_spoilers">Segreti sulla pagina del livello</string>
     <string name="opt_page_spoilers_hint">Quanto le mappe rivelano di ciò che il gioco non mostra</string>
     <string-array name="page_spoilers">

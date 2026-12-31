@@ -195,6 +195,16 @@ void lists() {
     check(!n.has("next"), "after the story there is no advice");
 }
 
+void bosses() {
+    Shown t;
+    t.s.bosses[0] = {453, 12, 20}, t.run(2);
+    check(!t.says("12 / 20"), "the HP of a boss is an option");
+    t.page.choose({0, 0, true}), t.run(2);
+    check(t.says("12 / 20") && t.says("item 453"), "with its name");
+    t.s.bosses[0] = {}, t.run(2);
+    check(!t.says("item 453"), "and goes with it");
+}
+
 }  // namespace
 
 void hud_page_tests() {
@@ -205,4 +215,5 @@ void hud_page_tests() {
     maps();
     filters();
     lists();
+    bosses();
 }

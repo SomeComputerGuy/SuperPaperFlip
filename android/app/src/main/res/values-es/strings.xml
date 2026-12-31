@@ -158,6 +158,8 @@
     <string name="opt_level_page">Página de nivel en la segunda pantalla</string>
     <string name="opt_level_page_here">Página de nivel en este dispositivo</string>
     <string name="opt_level_page_hint">Muestra allí, mientras juegas, mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
+    <string name="opt_page_boss_hp">PC de los jefes</string>
+    <string name="opt_page_boss_hp_hint">En la página del nivel, en cuanto los golpees. Algunos jefes no usan PC y no tienen barra.</string>
     <string name="opt_page_spoilers">Secretos en la página del nivel</string>
     <string name="opt_page_spoilers_hint">Cuánto revelan los mapas de lo que el juego no muestra</string>
     <string-array name="page_spoilers">

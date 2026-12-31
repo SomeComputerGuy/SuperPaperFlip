@@ -222,6 +222,24 @@ struct LevelPage::Body {
         counter(1, Word::Score, std::to_string(f.score) + (f.next_score ? " / " + std::to_string(f.next_score) : ""), kScore, f.next_score ? (float)f.score / (float)f.next_score : 1);
         counter(2, Word::Coins, std::to_string(f.coins), 0, 0);
     }
+    // Returns how much of the height they took
+    float bosses(const Rect& r) {
+        const auto count = std::ranges::count_if(s.bosses, [](const auto& b) { return b.card != 0; });
+        if (!choices.boss_hp || !count) return 0;
+        const float w = (r.w - (float)(count - 1) * kGap) / (float)count, inside = 18;
+        for (int i = 0; i < count; i++) {
+            const auto& b = s.bosses[i];
+            const Rect at{r.x + (float)i * (w + kGap), r.y, w, kRowTall};
+            const std::string number = std::to_string(b.hp) + " / " + std::to_string(b.most_hp);
+            const float of_number = 24 * (float)number.size();
+            plate(at, colour, kPlate);
+            text(item_name(b.card), {at.x + inside, at.y + 14, w - 2 * inside - of_number - 10, 60}, 44, kLetters, -1);
+            text(number, {at.x + w - inside - of_number, at.y + 14, of_number, 60}, 44, kLetters, 1);
+            const Rect bar{at.x + inside, at.bottom() - 14, w - 2 * inside, 6};
+            plate(bar, colour, 0.35f, 1, 0), plate({bar.x, bar.y, bar.w * (float)b.hp / (float)b.most_hp, bar.h}, kHp, 0.8f, 1, 0);
+        }
+        return kRowTall + kGap;
+    }
     // ---- the maps
     Tones tones() const { return {mix(colour, 0, 0.2f), mix(colour, 0xFFFFFF, 0.5f), mix(colour, 0, 0.65f)}; }
     int floor() const { return !strncmp(plan.room, "dan_", 4) ? s.numbers[0] + 1 : 0; }  // of the two Pits: 1 to 200
@@ -459,7 +477,9 @@ struct LevelPage::Body {
         plate({0, 0, wide, tall}, colour, kGround, 1, 0);
         head(), counters();
         const float top = kEdge + kHeadTall + kGap + kRowTall + kGap, bottom = tall - kEdge - kButtonsTall - kGap;
-        const Rect map{kEdge, top, wide - 2 * kEdge, bottom - top};
+        const Rect all{kEdge, top, wide - 2 * kEdge, bottom - top};
+        const float of_bosses = bosses(all);
+        const Rect map{all.x, all.y + of_bosses, all.w, all.h - of_bosses};
         maps(map, live, seconds);
         row();
         list(map, seconds);

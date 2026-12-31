@@ -53,6 +53,9 @@ struct State {
     float covered;     // the same for one of any colour
     int32_t effect;    // a fade that is a moving picture and has no such number: 1 it covers the room, 2 it opens it; 0: none
 
+    // Bosses that have been hit, by the item number of their Catch Card. Who has a stand-in for its HP (1 or 99 at most) is not one of them.
+    struct Boss { int32_t card, hp, most_hp; } bosses[3];
+
     uint32_t flags[42];           // GSWF
     uint8_t numbers[512];         // GSW, from 1 on
 

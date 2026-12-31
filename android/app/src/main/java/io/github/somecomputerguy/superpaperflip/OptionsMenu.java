@@ -831,6 +831,7 @@ final class OptionsMenu extends Dialog {
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), Displays.IN_HAND, i -> a.setTvRole(i));
         if (a.hasSecondScreen()) toggle(a.tvConnected() && !a.otherScreen() ? R.string.opt_level_page_here : R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
+        if (a.levelPageShown()) toggle(R.string.opt_page_boss_hp, R.string.opt_page_boss_hp_hint, "page_boss_hp", false);
         if (a.levelPageShown()) choice(R.string.opt_page_spoilers, R.string.opt_page_spoilers_hint, a.getResources().getStringArray(R.array.page_spoilers), a.prefs.getInt("page_spoilers", 0), 0, i -> setNumber("page_spoilers", i));
         if (turns)
             choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes), a.orientation(a.prefs.getInt("screen_orientation", -1)), a.orientation(-1), i -> {

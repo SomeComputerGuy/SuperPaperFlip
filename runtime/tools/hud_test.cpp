@@ -49,6 +49,20 @@ struct Memory {
     Moment moment() const { return read(at).moment; }
 };
 
+void bosses() {
+    Memory m;
+    st32(m.at.people = m.block(4), m.block(12));
+    const uint32_t work = ld32(m.at.people), list = m.block(6 * 0x748);
+    st32(work + 4, 6), st32(work + 8, list);
+    const auto put = [&](uint32_t i, uint32_t flags, uint32_t tribe, int32_t most, int32_t hp) {
+        const uint32_t e = list + i * 0x748;
+        st32(e + 8, 1), st32(e + 0x46C, flags), st32(e + 0x49C, tribe), st32(e + 0x4EC, most), st32(e + 0x4F0, hp);
+    };
+    put(0, 0, 7, 10, 5), put(1, 0, 270, 20, 20), put(2, 0x20000, 286, 30, 10), put(3, 0, 313, 99, 50), put(4, 0, 318, 40, 33), put(5, 0, 318, 40, 0);
+    const State s = read(m.at);
+    check(s.bosses[0].card == 464 && s.bosses[0].hp == 33 && s.bosses[0].most_hp == 40 && !s.bosses[1].card, "only a boss that was hit, is there, and has HP of its own");
+}
+
 void counters() {
     Memory m;
     const auto bag = [&](uint32_t o, int32_t v) { st32(m.bag + o, v); };
@@ -405,6 +419,7 @@ void menus() {
 }  // namespace
 
 void hud_tests() {
+    bosses();
     counters();
     moments();
     fades();

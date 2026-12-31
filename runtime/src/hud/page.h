@@ -59,6 +59,7 @@ constexpr int kSpoilers = 3;
 struct Choices {
     int spoilers = 0;      // 0: what the game shows by itself. 1: also tasks, bosses and who joins, and that a room hides more. 2: all of it
     uint32_t hidden = 0;   // a bit for each art::Sign that is not shown
+    bool boss_hp = false;  // a bar for each boss that was hit
 };
 
 enum class Finger : uint8_t { Down, Moves, Up, Lost };

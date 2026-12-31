@@ -654,8 +654,9 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);
     else if (n == "level_page") g_screens.level_page = value != 0;
-    else if (n == "page_spoilers" || n == "page_filters") {
+    else if (n == "page_spoilers" || n == "page_filters" || n == "page_boss_hp") {
         if (n == "page_spoilers") g_second.choices.spoilers = std::clamp(value, 0, hud::kSpoilers - 1);
+        else if (n == "page_boss_hp") g_second.choices.boss_hp = value != 0;
         else g_second.choices.hidden = (uint32_t)value;
         if (g_second.page) g_second.page->choose(g_second.choices);
     }

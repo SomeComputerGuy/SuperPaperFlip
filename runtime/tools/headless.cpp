@@ -82,7 +82,7 @@ namespace {
           "  --without <name>           this function stays the game's own\n"
           "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
           "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h, hud/page.h): each change\n"
-          "  --touch <n>:<button>       at field n that button of its page is touched; pieces: all that is on the page is written; spoilers0 to 2: that option\n"
+          "  --touch <n>:<button>       at field n that button of its page is touched; pieces: all that is on the page is written; spoilers0 to 2: that option, and the HP of bosses\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
@@ -483,7 +483,7 @@ void follow_hud(uint32_t fields) {
     for (auto [i, end] = g_hud.touches.equal_range(fields); i != end; ++i) {
         float x = 0, y = 0;
         if (i->second == "pieces") { g_hud.pieces = true; continue; }
-        if (i->second.starts_with("spoilers")) { page.choose({i->second.back() - '0', 0}); continue; }
+        if (i->second.starts_with("spoilers")) { page.choose({i->second.back() - '0', 0, true}); continue; }
         if (!page.find(i->second, x, y)) { printf("field %u: touch %s: not there\n", fields, i->second.c_str()); continue; }
         page.touch(hud::Finger::Down, x, y);
         const hud::Order order = page.touch(hud::Finger::Up, x, y);
