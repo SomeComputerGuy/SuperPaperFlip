@@ -93,7 +93,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private SecondScreen second;
     private TvOutput onTv;
     private DarkCover dark;
-    private View inHand;  // in the place of the picture while that is on the TV
+    private FrameLayout pagePlace;  // the page of the second screen here: over all while the game is on the TV, or below the game
+    private boolean both;  // that
     private Surface ownSurface;
     private boolean resumed;
     boolean tv;
@@ -214,7 +215,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         SafeStart.option("mono", prefs.getBoolean("mono", false) ? 1 : 0);
         SafeStart.option("record_thread", prefs.getBoolean("record_thread", true) ? 1 : 0);
-        SafeStart.option("level_page", prefs.getBoolean("level_page", false) ? 1 : 0);
+        applyLevelPage();
         applySound();
     }
 
@@ -1035,7 +1036,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean inFront() { return resumed; }
     boolean menuIsOpen() { return menusOpen > 0; }
-    boolean hasSecondScreen() { return second.there(); }
+    boolean hasSecondScreen() { return second.there() || tvConnected() && tvRole() == Displays.IN_HAND; }
 
     /** The options open at once, whatever the game is doing, or close again. A save that it writes is finished behind them (live.cpp). */
     void onMenu() {
@@ -1836,6 +1837,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** whether the screen has another shape than the game's picture */
     boolean aspectMatters() {
+        if (both) return false;
         int w, h;
         if (pictureOnTv()) {
             final Display.Mode m = onTv.display().getMode();
@@ -1866,6 +1868,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** as it is chosen: while a menu of a device that was put down is open, Android shows that on the TV */
     private boolean pictureOnTv() { return tvConnected() && tvRole() != Displays.TV_COPY; }
 
+    /** an unfolded phone or a tablet without another screen has room for the game and a page below it */
+    boolean bothOffered() {
+        final Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
+        return !tv && !tvConnected() && !second.there() && AppDensity.large(this) && Displays.roomForBoth(r.width(), r.height());
+    }
+
+    void applyLevelPage() { SafeStart.option("level_page", both || prefs.getBoolean("level_page", false) ? 1 : 0); }
+
     private boolean allOnTv() { return onTv != null && onTv.surface() != null && tvRole() == Displays.PUT_DOWN; }
 
     void tvChanged() {
@@ -1885,9 +1895,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void lookAtTv() {
         if (!playing || touch == null) return;
-        final boolean there = onTv.surface() != null;
+        final boolean there = onTv.surface() != null, before = both;
+        both = !there && bothOffered() && SafeStart.used("both_below", prefs.getBoolean("both_below", false) ? 1 : 0) != 0;
         applyAspect();
-        inHand.setVisibility(there ? View.VISIBLE : View.GONE);
+        applyLevelPage();
+        pagePlace.setVisibility(there || both ? View.VISIBLE : View.GONE);
+        touch.picture(pagePlace, both);
+        if (both != before) pagePlace.getParent().requestLayout();
+        second.place(both || there && tvRole() == Displays.IN_HAND ? pagePlace : null);
         dark.cover(allOnTv());
         final FrameLayout over = overGame();
         if (perf != null && perf.getParent() != over && over != null) {
@@ -1904,21 +1919,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final String failedDriver = first ? applyDriver() : null;  // before anything draws
         playing = true;
         screenRoot = null;
-        final FrameLayout all = new FrameLayout(this);
         final SurfaceView picture = new SurfaceView(this);
+        final FrameLayout all = new FrameLayout(this) {
+            @Override
+            protected void onMeasure(int wide, int tall) {
+                final int w = MeasureSpec.getSize(wide), h = MeasureSpec.getSize(tall), game = both ? Displays.gameLines(w, h) : h;
+                picture.getLayoutParams().height = both ? game : -1;
+                pagePlace.getLayoutParams().height = both ? h - game : -1;
+                super.onMeasure(wide, tall);
+            }
+        };
         picture.getHolder().addCallback(this);
         surface = picture.getHolder();
         sizeSurface();
         touch = new TouchView(this, this::handsChanged);
-        final ImageView still = new ImageView(this);
-        if (Displays.other(this, getDisplay().getDisplayId(), false) == null) still.setImageResource(R.drawable.second_screen_wide);
-        still.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        still.setBackgroundColor(0xFF000000);
-        still.setVisibility(View.GONE);
-        inHand = still;
+        pagePlace = new FrameLayout(this);
+        pagePlace.setBackgroundColor(0xFF000000);
+        pagePlace.setVisibility(View.GONE);
         dark = new DarkCover(this);
-        all.addView(picture);
-        all.addView(inHand);
+        all.addView(picture, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP));
+        all.addView(pagePlace, new FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM));
         all.addView(touch);
         all.addView(dark);
         perf = null;
@@ -2121,7 +2141,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        applyAspect();
+        lookAtTv();
         if (AppDensity.dpi(this) != dpi) recreate();
     }
 

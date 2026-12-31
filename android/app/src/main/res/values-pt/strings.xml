@@ -119,6 +119,8 @@
     </string-array>
     <string name="opt_level_page">Página do nível no segundo ecrã</string>
     <string name="opt_level_page_hint">Mostra lá, enquanto jogas, um mapa da sala em que estás, com PV, pontos e moedas.</string>
+    <string name="opt_both">Página por baixo do jogo</string>
+    <string name="opt_both_hint">Em cima o jogo, por baixo um mapa da sala com PV, pontos e moedas.</string>
     <string name="page_hp">PV</string>
     <string name="page_score">Pontos</string>
     <string name="page_coins">Moedas</string>

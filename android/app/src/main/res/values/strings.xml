@@ -122,6 +122,8 @@
     </string-array>
     <string name="opt_level_page">Level page on the second screen</string>
     <string name="opt_level_page_hint">While you play, it shows a map of the room you are in, with HP, score and coins.</string>
+    <string name="opt_both">Page below the game</string>
+    <string name="opt_both_hint">The game above, below it a map of the room with HP, score and coins.</string>
     <string name="page_hp">HP</string>
     <string name="page_score">Score</string>
     <string name="page_coins">Coins</string>

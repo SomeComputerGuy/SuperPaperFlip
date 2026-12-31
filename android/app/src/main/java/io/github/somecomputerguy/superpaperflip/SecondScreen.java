@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -26,6 +27,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private final MainActivity activity;
     private final DisplayManager displays;
     private Picture picture;
+    private ViewGroup place;  // for the page in the app's own window, where there is no other screen
+    private FrameLayout inside;  // the page there
     private boolean wanted;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable again = this::update;
@@ -46,6 +49,13 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         update();
     }
 
+    /** null: only another screen shows the page */
+    void place(ViewGroup to) {
+        if (to == place) return;
+        place = to;
+        update();
+    }
+
     void hide() {
         if (!wanted) return;
         wanted = false;
@@ -57,7 +67,16 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         handler.removeCallbacks(again);
         first = -1;
         Display d = second();
-        if (page(d, 0) == Native.PAGE_NONE) d = null;
+        ViewGroup to = d == null ? place : null;
+        if (page(d != null || to != null, 0) == Native.PAGE_NONE) {
+            d = null;
+            to = null;
+        }
+        if (inside != null && inside.getParent() != to) {
+            ((ViewGroup) inside.getParent()).removeView(inside);
+            inside = null;
+        }
+        if (inside == null && to != null) to.addView(inside = page(activity, true));
         if (picture != null && (d == null || picture.getDisplay().getDisplayId() != d.getDisplayId())) {
             Picture old = picture;
             picture = null;
@@ -85,11 +104,11 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private final float[] look = new float[Native.SECOND_LOOK];
     private final int[] values = new int[Native.SECOND_VALUES];
 
-    private int page(Display d, float seconds) {
+    private int page(boolean there, float seconds) {
         int at = activity.getDisplay().getDisplayId();
         if (at != first) onTv = Displays.tv(activity.getDisplay());
         first = at;
-        return Native.secondPage(d != null, onTv, wanted, activity.menuIsOpen(), seconds, look, values);
+        return Native.secondPage(there, onTv, wanted, activity.menuIsOpen(), seconds, look, values);
     }
 
     boolean there() { return second() != null; }
@@ -109,6 +128,21 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         update();
     }
 
+    private FrameLayout page(Context c, boolean wide) {
+        FrameLayout all = new FrameLayout(c);
+        ImageView still = new ImageView(c);
+        still.setImageResource(wide ? R.drawable.second_screen_wide : R.drawable.second_screen);
+        still.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        all.addView(still);
+        LevelPage level = new LevelPage(c);
+        View dark = new View(c);
+        dark.setBackgroundColor(Color.BLACK);
+        all.addView(new Alive(c, still, level, dark));
+        all.addView(level);
+        all.addView(dark);
+        return all;
+    }
+
     private final class Picture extends Presentation {
         Picture(Context outer, Display d) { super(outer, d); }
 
@@ -118,19 +152,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             setCancelable(false);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             getWindow().setBackgroundDrawableResource(android.R.color.black);
-            FrameLayout all = new FrameLayout(getContext());
-            ImageView still = new ImageView(getContext());
             android.graphics.Rect size = getWindow().getWindowManager().getMaximumWindowMetrics().getBounds();
-            still.setImageResource(size.width() > WIDE * size.height() ? R.drawable.second_screen_wide : R.drawable.second_screen);
-            still.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            all.addView(still);
-            LevelPage level = new LevelPage(getContext());
-            View dark = new View(getContext());
-            dark.setBackgroundColor(Color.BLACK);
-            all.addView(new Alive(getContext(), getDisplay(), still, level, dark));
-            all.addView(level);
-            all.addView(dark);
-            setContentView(all);
+            setContentView(page(getContext(), size.width() > WIDE * size.height()));
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
             c.hide(WindowInsets.Type.systemBars());
@@ -139,15 +162,13 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     private final class Alive extends PageMotion.Pacer {
-        private final Display display;
         private final View still, dark;
         private final LevelPage level;
         private boolean there;
         private float last = PageMotion.seconds();
 
-        Alive(Context c, Display display, View still, LevelPage level, View dark) {
+        Alive(Context c, View still, LevelPage level, View dark) {
             super(c);
-            this.display = display;
             this.still = still;
             this.level = level;
             this.dark = dark;
@@ -157,7 +178,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         void move() {
             float now = PageMotion.seconds();
             float seconds = Math.min(now - last, LONGEST);
-            int page = page(display, seconds);
+            int page = page(true, seconds);
             last = now;
             if (page == Native.PAGE_NONE) {
                 handler.post(again);

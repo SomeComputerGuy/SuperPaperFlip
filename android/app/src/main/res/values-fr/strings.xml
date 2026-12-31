@@ -119,6 +119,8 @@
     </string-array>
     <string name="opt_level_page">Page du niveau sur le second écran</string>
     <string name="opt_level_page_hint">Y affiche pendant le jeu la carte de la salle où vous êtes, avec PC, points et pièces.</string>
+    <string name="opt_both">Page sous le jeu</string>
+    <string name="opt_both_hint">Le jeu en haut, en dessous la carte de la salle avec PC, points et pièces.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Points</string>
     <string name="page_coins">Pièces</string>

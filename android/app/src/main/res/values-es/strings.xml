@@ -119,6 +119,8 @@
     </string-array>
     <string name="opt_level_page">Página de nivel en la segunda pantalla</string>
     <string name="opt_level_page_hint">Muestra allí, mientras juegas, un mapa de la sala en la que estás, con PC, puntos y monedas.</string>
+    <string name="opt_both">Página debajo del juego</string>
+    <string name="opt_both_hint">Arriba el juego y debajo un mapa de la sala con PC, puntos y monedas.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Puntos</string>
     <string name="page_coins">Monedas</string>

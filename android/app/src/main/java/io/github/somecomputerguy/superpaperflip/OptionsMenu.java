@@ -796,6 +796,7 @@ final class OptionsMenu extends Dialog {
                 a.applyOrientation();
             });
         if (a.hasSecondScreen()) toggle(R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
+        if (a.bothOffered()) toggle(R.string.opt_both, R.string.opt_both_hint, "both_below", false);
         group(R.string.opt_group_more);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, this::qualityPage);
         pageRow(R.string.opt_page_looks, R.string.opt_page_looks_hint, this::looksPage);
@@ -1070,7 +1071,7 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", "both_below", Updater.AUTO, Updater.PRE);
 
     private void setNumber(String key, int value) {
         a.prefs.edit().putInt(key, value).apply();
@@ -1083,6 +1084,7 @@ final class OptionsMenu extends Dialog {
         else if (key.equals("touch_buzz") || key.equals("stick_follows")) a.applyControlsLook();
         else if (key.equals("face_down")) a.watchFaceDown();
         else if (key.equals("perf_hud")) a.applyPerf();
+        else if (key.equals("both_below")) a.tvChanged();
         else if (key.equals("rumble")) {
             a.rumble().enabled = on;
             if (on) a.rumble().confirm();
