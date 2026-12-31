@@ -155,6 +155,7 @@ final class GameDialog extends Dialog {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (MainActivity.instance != null) MainActivity.instance.pads().optionsPressed(e);
         int code = e.getKeyCode();
         if (capture == null || !(Pads.isPad(e.getDevice()) || KeyEvent.isGamepadButton(code))) return scrollWords(e) || super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;

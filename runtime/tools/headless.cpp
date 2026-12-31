@@ -78,7 +78,7 @@ namespace {
           "  --sound <file>             what the console plays, as WAV\n"
           "  --press <n>                holds 2 in 3 of n readings of the remote\n"
           "  --saves <folder>           keeps the save files there\n"
-          "  --own-options              as in an app whose settings take the place of the game's page of controls\n"
+          "  --own-options              with --changed: \"+\" is the app's own button, and \"-\" opens the game's menu\n"
           "  --record <file> <n> <m>    m pictures from picture n on, for gx_replay\n"
           "  --pictures <folder> <n,n>  the first picture after each of these fields: <folder>/<field>.dff\n"
 #ifdef HEADLESS_DRAWS
@@ -546,9 +546,12 @@ int run(int argc, char** argv) {
         fatal("%s", error.c_str());
     const std::string id = program.sha256;
     g_state.game = std::stoull(id.substr(0, 16), nullptr, 16);
-    const recomp::CodePatch changes = changed ? console::changes(names) : recomp::CodePatch();
+    const recomp::CodePatch changes = changed ? console::changes(names, start.settings.own_options) : recomp::CodePatch();
     if (changed) recomp::set_code_patch(&changes), program.change(changes);
     recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names), {}};
+    for (const std::string& w : without)
+        if (!names.contains(w) || std::ranges::none_of(source.natives, [&](const auto& n) { return n.address == names[w]; })) fatal("%s is no function of ours", w.c_str());
+    if (!state_at.empty() && !names.contains(state_at)) fatal("the map has no %s", state_at.c_str());
     std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
     if (!state_at.empty()) g_state.function = names.at(state_at);
     if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());

@@ -73,7 +73,12 @@ void cache_dropped(Cpu* c) {
 
 // The game's own functions. A state may have been saved in one, before it was ours: the thread then goes on in it, as in any other (threads.h).
 PpcFunc g_own_copy = nullptr, g_own_compare = nullptr, g_own_find = nullptr;
-bool goes_on(Cpu* c, PpcFunc own) { return own && calls_again() && (own(c), true); }
+bool goes_on(Cpu* c, PpcFunc own) {
+    if (!calls_again()) return false;
+    if (!own) fatal("this state was saved inside a function that only the compiled game has");  // headless --interpret
+    own(c);
+    return true;
+}
 
 // memcpy (to, from, size); the ranges may overlap. The game copies a picture that the graphics chip has made without
 // DCInvalidateRange: the doors of Flipside Tower while they open. A Wii has it in memory by then.
@@ -181,7 +186,7 @@ std::vector<recomp::Native> find_natives(const Map& map) {
     return found;
 }
 
-recomp::CodePatch changes(const Map& map) {
+recomp::CodePatch changes(const Map& map, bool own_options) {
     recomp::CodePatch patch;
     const auto title = map.find("seqTitleInitLayout");
     if (title == map.end()) return patch;
@@ -198,6 +203,18 @@ recomp::CodePatch changes(const Map& map) {
     write(title->second + 0x328, 0x81830014);  // lwz r12, 20(r3): the first pane in it, from its link at 4 on
     write(title->second + 0x32C, 0x93AC004C);  // stw r29, 76(r12): its height, at 80
     patch.key = "title screen 1";
+    if (!own_options) return patch;
+    // "-" opens and closes the menu of "+". It goes on being "-": on the blue stones of 1-3 a script waits for "-" and 1, and there the game
+    // does not open the page of "-".
+    const uint32_t opens = map.at("pausewinUpdate");
+    write(opens + 0xFC, 0x38600000);                               // li r3, 0: Piccolo in use does not stop "+" either
+    write(opens + 0x178, 0x48000028);                              // b +0x28: to where "+" opens its menu
+    write(map.at("pausewinGetOpenButtonMask"), 0x38601000);        // li r3, 0x1000
+    constexpr struct { const char* function; uint32_t offset; } kCloses[] = {
+        {"pluswinMain", 0x1C0}, {"pluswinKeyItemMain", 0x764}, {"pluswinChapterCtrlMain", 0xC8}, {"pluswinCardBgMain", 0x27C}, {"pluswinRecipesMain", 0x9C},
+        {"pluswinMapsMain", 0x268}, {"minigameRanking", 0x58}, {"minigameRanking", 0x350}, {"minigameRanking", 0xA3C}};
+    for (const auto& c : kCloses) write(map.at(c.function) + c.offset, 0x546004E7);  // rlwinm. r0, r3, 0, 19, 19: "-" for "+"
+    patch.key += ", menu on - 1";
     return patch;
 }
 

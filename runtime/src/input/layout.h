@@ -10,7 +10,8 @@ namespace input {
 // By place, the same on every controller: jump and "yes" on the right button, the Pixl's ability and "no" on the lower one,
 // as 2 and 1 lie beside each other on the Remote. The upper one turns, and so does the right
 // shoulder. Shaking lies on the triggers, away from the thumb that jumps. The left stick is the directional pad, the right stick
-// moves the pointer. The Remote's B is not here: the game's manual has no use for it.
+// moves the pointer. The Remote's B is not here: the game's manual has no use for it. On Android the app's options have the place of "+"
+// (console::Settings::own_options), and "-" opens the game's menu.
 constexpr struct { PadButton button; Action action; } kPadLayout[] = {
     {kEast, {kTwo}},
     {kSouth, {kOne}},
@@ -51,7 +52,7 @@ constexpr struct { const char* label; float x, y, radius; Action action; } kTouc
     {"A", -0.18f, 0.44f, 0.09f, {kA}},
     {"B", -0.18f, 0.66f, 0.07f, {kB}},
     {"\u2248", -0.38f, 0.56f, 0.07f, {.shake = true}},
-    {"+", -0.16f, 0.90f, 0.06f, {kPlus}},
+    {"\u2013", -0.16f, 0.90f, 0.06f, {kMinus}},
 };
 
 }  // namespace input

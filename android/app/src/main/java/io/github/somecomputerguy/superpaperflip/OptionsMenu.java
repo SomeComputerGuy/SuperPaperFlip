@@ -419,14 +419,8 @@ final class OptionsMenu extends Dialog {
                 if (!again) closeToGame();
                 return true;
             // (Android would make other keys of X and Y)
-            case KeyEvent.KEYCODE_BUTTON_MODE: return true;
-            case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y:
-                if (!again && a.pads().opensOptions(e)) closeToGame();
-                return true;
-            default:
-                if (!a.pads().opensOptions(e)) return super.onKeyDown(code, e);
-                if (!again) closeToGame();
-                return true;
+            case KeyEvent.KEYCODE_BUTTON_MODE: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: return true;
+            default: return super.onKeyDown(code, e);
         }
     }
 
@@ -435,10 +429,19 @@ final class OptionsMenu extends Dialog {
         return code == KeyEvent.KEYCODE_BUTTON_MODE || super.onKeyUp(code, e);  // Home / Guide only opens the settings, to pause the game
     }
 
+    private static boolean worksHere(int code) {
+        return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        final boolean options = a.pads().optionsPressed(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime()) || closing) return true;
         int code = e.getKeyCode();
+        if (options && !worksHere(code)) {
+            closeToGame();
+            return true;
+        }
         boolean dpad = e.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || padDx(code) != 0);
         View before = dpad ? getCurrentFocus() : null;
         if (before != null && e.getRepeatCount() == 0) {

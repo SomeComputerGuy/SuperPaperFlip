@@ -11,6 +11,7 @@
 #include "interrupts.h"
 #include "ios.h"
 #include "machine.h"
+#include "own_words.h"
 #include "threads.h"
 
 namespace console {
@@ -88,6 +89,7 @@ void load_state(const Bytes& state, void (*memory)()) {
         if (!read(state, p)) fatal("a state that does not fit is loaded");
         if (g_graphics_part.load) g_graphics_part.load(p.graphics, memory);
         else memory();
+        own_words::state_loaded();
         graphics_loaded();
         machine = *p.machine;
         hardware::pipe().set_state(p.pipe);

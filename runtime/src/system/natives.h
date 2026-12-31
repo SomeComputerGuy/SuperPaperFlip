@@ -23,7 +23,7 @@ bool find_addresses(const Map& map, Addresses& addresses, std::string& err);
 std::vector<recomp::Native> find_natives(const Map& map);
 
 // What we change in the program itself: the title screen fills the picture.
-recomp::CodePatch changes(const Map& map);
+recomp::CodePatch changes(const Map& map, bool own_options);  // Settings::own_options
 
 // The add-on module, linked for its place. The game loads it as well and wants to link it on its heap (OSLink).
 void set_module(wii::Module module);

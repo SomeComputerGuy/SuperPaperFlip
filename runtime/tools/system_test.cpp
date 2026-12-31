@@ -380,12 +380,25 @@ void searches() {
 }
 
 void own_words() {
-    const auto changed = [](const char* language, std::string text) { return console::own_words::change(language, text.data(), text.size()), text; };
+    const auto changed = [](std::string text) { return console::own_words::change_text(text.data(), text.size()), text; };
     const std::string before("sousa_01\0Menu\0sousa_02\0", 23), after("\0sousa_03\0Flip\0", 15);
-    check(changed("US", before + "Controls" + after) == before + "Settings" + after, "the word beside \"-\" is the app's");
-    check(changed("SP", before + "Controles" + after) == before + "Ajustes  " + after, "a shorter word keeps the length");
-    check(changed("US", before + "Other" + after) == before + "Other" + after, "an unknown word stays");
-    check(changed("US", before) == before, "a text that ends early stays");
+    check(changed(before + "Controls" + after) == before + "Settings" + after, "the word beside \"+\" is the app's");
+    check(changed(before + "Controles" + after) == before + "Ajustes  " + after, "a shorter word keeps the length");
+    check(changed(before + "Other" + after) == before + "Other" + after, "an unknown word stays");
+    check(changed(before) == before, "a text that ends early stays");
+    check(changed("Press <icon PAD_MINUS 0.67 28 0 2> and") == "Press <icon PAD_PLUS 0.670 28 0 2> and", "the sign in 1-3 asks for the button that is there");
+
+    const auto put = [](Bytes& b, size_t i, size_t v) { b[2 * i] = uint8_t(v >> 8), b[2 * i + 1] = uint8_t(v); };
+    constexpr size_t kPictures = 40;
+    Bytes file(2 * (kPictures + 1) + 12 * kPictures);
+    put(file, 0, kPictures);
+    for (size_t i = 0; i < kPictures; i++) put(file, i + 1, 2 * (kPictures + 1) + 12 * i);
+    Bytes other = file;
+    put(other, 14, 2 * (kPictures + 1) + 12 * 14), put(other, 15, 2 * (kPictures + 1) + 12 * 13);
+    check(console::own_words::change_pictures(file.data(), file.size()) && file == other, "\"+\" and \"-\" change places");
+    check(!console::own_words::change_pictures(file.data(), file.size()) && file == other, "and only once");
+    Bytes none(file.size());
+    check(!console::own_words::change_pictures(none.data(), none.size()), "another file stays");
 }
 
 int main(int argc, char** argv) {

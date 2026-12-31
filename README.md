@@ -245,8 +245,8 @@ This is the current button layout. It may still change.
 | ZL or ZR | Shake | Shake |
 | L | Point | Only without a right stick: pointer on or off, the left stick or the D-pad moves it |
 | Right stick | Point | Move the pointer; it stays for 2 seconds |
-| + | + | The game's menu |
-| − | − | Android: the settings, where every button can be changed. Computers: the game's page of controls |
+| + | + | Android: the settings, where every button can be changed. Computers: the game's menu |
+| − | − | Android: the game's menu. Computers: the game's page of controls |
 
 **Xbox and PlayStation:** the buttons follow their place on the controller, whatever is printed on them.
 

@@ -37,6 +37,14 @@ seq_logoMain func 80179140
 seqTitleInitLayout func 8017B4A0
 seq_loadMain func 8017C13C
 pausewinUpdate func 801855BC
+pausewinGetOpenButtonMask func 80184128
+pluswinMain func 80186744
+pluswinKeyItemMain func 80188A64
+pluswinChapterCtrlMain func 8018AA84
+pluswinCardBgMain func 8018D1F8
+pluswinRecipesMain func 80190444
+pluswinMapsMain func 80191D54
+minigameRanking func 8186188C
 hudMain func 801994E0
 __assert2 func 8019C54C
 OSPanic func 8019E33C

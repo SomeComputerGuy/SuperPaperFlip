@@ -15,19 +15,20 @@ final class InputMapper {
     static final int JUMP = 0, PIXL = 1, FLIP_TOO = 2, QUICK = 3, FLIP = 4, SHAKE = 5, SHAKE_TOO = 6, POINTER = 7, OPTIONS = 8, PLUS = 9, OPTIONS_TOO = 10,
             UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, FUNCTIONS = 15;
     private static final int[] DEFAULT = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X,
-            KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_SELECT,
-            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_START,
+            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT};
     // the four on the right, where the key codes say what is printed on them instead of where they are
     private static final int[] LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X};
-    // the bits of input::PadButton that do it (runtime/src/input/layout.h). The options take the place of the page that the game's "-" opens:
-    // it shows the Remote's buttons, and the game uses "-" for nothing else
-    private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 2, 1 << 3, 1 << 10, 1 << 11, 1 << 8, 0, 1 << 12, 0, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
+    // the bits of input::PadButton that do it (runtime/src/input/layout.h). PLUS is the game's menu, which its "+" opens. The page of the
+    // Remote's buttons that its "-" opens is left out
+    private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 2, 1 << 3, 1 << 10, 1 << 11, 1 << 8, 0, 1 << 13, 0, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
 
     // as the options list them
     static final int[] ORDER = {JUMP, PIXL, FLIP, FLIP_TOO, QUICK, POINTER, SHAKE, SHAKE_TOO, PLUS, OPTIONS, OPTIONS_TOO, UP, DOWN, LEFT, RIGHT};
 
     static final String SETTING = "buttons";
+    private static final String NOW = "2:";  // before a saved map; one without it is from when "+" opened the game's menu and "-" the options
 
     final int[] map = new int[FUNCTIONS];
     private final boolean letters, nintendo, sony, xbox, shield, rightStick;
@@ -88,17 +89,23 @@ final class InputMapper {
 
     private void load(String s) {
         preset();
-        String[] f = s.split(",");
+        final boolean older = !s.startsWith(NOW);
+        String[] f = (older ? s : s.substring(NOW.length())).split(",");
         if (f.length != FUNCTIONS) return;
         try {
             for (int i = 0; i < FUNCTIONS; i++) map[i] = Integer.parseInt(f[i].trim());
         } catch (NumberFormatException e) {
             preset();
+            return;
+        }
+        if (older && map[OPTIONS] == KeyEvent.KEYCODE_BUTTON_SELECT && map[PLUS] == KeyEvent.KEYCODE_BUTTON_START) {
+            map[OPTIONS] = DEFAULT[OPTIONS];
+            map[PLUS] = DEFAULT[PLUS];
         }
     }
 
     private void save(SharedPreferences p) {
-        StringBuilder b = new StringBuilder();
+        StringBuilder b = new StringBuilder(NOW);
         for (int i = 0; i < FUNCTIONS; i++) b.append(i == 0 ? "" : ",").append(map[i]);
         p.edit().putString(key, b.toString()).apply();
     }

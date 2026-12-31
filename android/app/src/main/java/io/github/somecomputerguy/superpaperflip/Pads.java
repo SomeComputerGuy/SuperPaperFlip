@@ -18,7 +18,7 @@ final class Pads {
         final Map<Integer, Integer> keys = new HashMap<>();  // the buttons held and what they do; a change of `map` does not let go of them
         int axes;            // the same button may come as a key, as an axis or as both
         float lx, ly, rx, ry;
-        boolean optionsAxis;  // an axis with the button for the options is held, in the game or in a menu
+        boolean optionsAxis, optionsKey;  // the button for the options is held as an axis, as a key, in the game or in a menu
     }
 
     private final Map<Integer, Pad> pads = new HashMap<>();
@@ -121,8 +121,22 @@ final class Pads {
         return f == InputMapper.OPTIONS || f == InputMapper.OPTIONS_TOO;
     }
 
-    /** Does this button open the options? Then it closes them, too. */
-    boolean opensOptions(KeyEvent e) { return isPad(e.getDevice()) && opensOptions(pad(e.getDeviceId()), e.getKeyCode()); }
+    /** Is it the button for the options, and was it pressed just now? It opens them and closes them. A trigger comes as a key and as an
+     *  axis, one after the other when it is pulled slowly: that is one press. Hears every key, in the game and in the menus. */
+    boolean optionsPressed(KeyEvent e) {
+        if (!isPad(e.getDevice())) return false;
+        final Pad p = pad(e.getDeviceId());
+        if (!opensOptions(p, e.getKeyCode())) return false;
+        p.optionsKey = e.getAction() == KeyEvent.ACTION_DOWN;
+        return p.optionsKey && e.getRepeatCount() == 0 && !p.optionsAxis;
+    }
+
+    /** the same for its axes */
+    private static boolean optionsPressed(Pad p, MotionEvent e) {
+        final boolean before = p.optionsAxis;
+        p.optionsAxis = optionsAxis(p, e);
+        return p.optionsAxis && !before && !p.optionsKey;
+    }
 
     private static boolean optionsAxis(Pad p, MotionEvent e) {
         for (int code : InputMapper.analogButtons(e)) if (opensOptions(p, code)) return true;
@@ -138,7 +152,7 @@ final class Pads {
         if (e.getAction() == KeyEvent.ACTION_UP) p.keys.remove(code);
         else if (e.getRepeatCount() == 0) p.keys.put(code, bits(p, code));
         send();
-        if (opensOptions(p, code) && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) options.run();
+        if (optionsPressed(e)) options.run();
         return true;
     }
 
@@ -156,9 +170,7 @@ final class Pads {
         p.axes = 0;
         for (int code : InputMapper.analogButtons(e)) p.axes |= bits(p, code);
         send();
-        final boolean before = p.optionsAxis;
-        p.optionsAxis = optionsAxis(p, e);
-        if (p.optionsAxis && !before) options.run();
+        if (optionsPressed(p, e)) options.run();
         return true;
     }
 
@@ -168,10 +180,7 @@ final class Pads {
      */
     boolean movedInMenu(MotionEvent e) {
         if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
-        final Pad p = pad(e.getDeviceId());
-        final boolean before = p.optionsAxis;
-        p.optionsAxis = optionsAxis(p, e);
-        return p.optionsAxis && !before;
+        return optionsPressed(pad(e.getDeviceId()), e);
     }
 
     void gone(int device) {

@@ -3,8 +3,8 @@
 
 #include <algorithm>
 #include <cstring>
-#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../guest_map.h"
@@ -14,42 +14,47 @@ namespace console::own_words {
 namespace {
 
 struct Word {
-    const char* language;  // the folder of its messages
     std::string_view old, own;
 };
 constexpr Word kWords[] = {
-    {"US", "Controls", "Settings"},
-    {"UK", "Controls", "Settings"},
-    {"GE", "Steuerung", "Optionen"},
-    {"FR", "Commandes", "R\xE9glages"},
-    {"SP", "Controles", "Ajustes"},
-    {"IT", "Comandi", "Opzioni"},
+    {"Controls", "Settings"},
+    {"Steuerung", "Optionen"},
+    {"Commandes", "R\xE9glages"},
+    {"Controles", "Ajustes"},
+    {"Comandi", "Opzioni"},
     // in the game's own encoding, with the reading above the characters
-    {"JP", "\x82\xBB\x82\xA4\x82\xB3<r>\x95\xFB\x96\x40<R\x82\xD9\x82\xA4\x82\xD9\x82\xA4>", "\x82\xB9\x82\xC1\x82\xC4\x82\xA2<r>\x89\xE6\x96\xCA<R\x82\xAA\x82\xDF\x82\xF1>"},
-    {"KR", "\uC870\uC791 \uBC29\uBC95", "\uC124\uC815"},
+    {"\x82\xBB\x82\xA4\x82\xB3<r>\x95\xFB\x96\x40<R\x82\xD9\x82\xA4\x82\xD9\x82\xA4>", "\x82\xB9\x82\xC1\x82\xC4\x82\xA2<r>\x89\xE6\x96\xCA<R\x82\xAA\x82\xDF\x82\xF1>"},
+    {"\uC870\uC791 \uBC29\uBC95", "\uC124\uC815"},
 };
 static_assert(std::ranges::all_of(kWords, [](const Word& w) { return w.own.size() <= w.old.size(); }));
 constexpr std::string_view kName("\0sousa_02\0", 10);
 
+// A sign in 1-3 asks for "-" and 1, as before; the picture of "-" is that of "+" now.
+constexpr std::string_view kSign = "<icon PAD_MINUS 0.67 ", kOwnSign = "<icon PAD_PLUS 0.670 ";
+static_assert(kSign.size() == kOwnSign.size());
+
+constexpr size_t kMinusPicture = 13, kPlusPicture = 14;
+
 struct File {
     uint64_t at;
     uint32_t size;
-    std::string language;
+    bool pictures;
 };
 std::vector<File> g_files;
+bool g_on = false;
 
 }  // namespace
 
 void start(bool on) {
+    g_on = on;
     g_files.clear();
     if (!on) return;
     const uint32_t table = ld32(guestmap::kTextBase + 0x38), count = ld32(table + 8), names = table + 12 * count;
-    const auto name = [&](uint32_t entry) { return (const char*)ppc_ptr(names + (ld32(entry) & 0xFFFFFF)); };
-    std::string folder;
     for (uint32_t i = 1; i < count; i++) {
         const uint32_t entry = table + 12 * i;
-        if (ld8(entry)) folder = name(entry);
-        else if (!std::strcmp(name(entry), "global.txt")) g_files.push_back({(uint64_t)ld32(entry + 4) << 2, ld32(entry + 8), folder});
+        const std::string_view name = (const char*)ppc_ptr(names + (ld32(entry) & 0xFFFFFF));
+        const bool pictures = name == "wicon.bin";
+        if (!ld8(entry) && (pictures || name == "global.txt" || name == "stg1.txt")) g_files.push_back({(uint64_t)ld32(entry + 4) << 2, ld32(entry + 8), pictures});
     }
 }
 
@@ -57,21 +62,45 @@ void loaded(uint64_t at, uint32_t size, uint32_t to) {
     for (const File& f : g_files) {
         if (at < f.at || at >= f.at + f.size || at + size < f.at + f.size) continue;
         // its last part; the game loads a file as one piece of memory
-        change(f.language.c_str(), (char*)ppc_ptr(to - (uint32_t)(at - f.at)), f.size);
+        void* const file = ppc_ptr(to - (uint32_t)(at - f.at));
+        if (f.pictures) change_pictures((uint8_t*)file, f.size);
+        else change_text((char*)file, f.size);
     }
 }
 
-void change(const char* language, char* text, size_t size) {
-    for (const Word& w : kWords) {
-        if (std::strcmp(w.language, language)) continue;
-        const size_t at = std::string_view(text, size).find(kName);
-        if (at == std::string_view::npos) return;
-        const size_t word = at + kName.size();
-        if (word + w.old.size() >= size || std::memcmp(text + word, w.old.data(), w.old.size()) || text[word + w.old.size()]) return;
-        std::memset(text + word, ' ', w.old.size());
-        std::memcpy(text + word, w.own.data(), w.own.size());
-        return;
+void state_loaded() {
+    if (!g_on) return;
+    for (const auto& [from, size] : {std::pair{guestmap::kTextBase, guestmap::kMem1Size}, {guestmap::kMem2Base, guestmap::kMem2Size}}) {
+        change_text((char*)ppc_ptr(from), size);
+        constexpr uint32_t kAligned = 32;  // as the disc is read
+        for (uint32_t at = 0; at < size; at += kAligned) change_pictures((uint8_t*)ppc_ptr(from + at), size - at);
     }
+}
+
+void change_text(char* text, size_t size) {
+    const std::string_view all(text, size);
+    if (const size_t at = all.find(kName); at != all.npos) {
+        const size_t word = at + kName.size();
+        for (const Word& w : kWords) {
+            if (word + w.old.size() >= size || all.substr(word, w.old.size()) != w.old || text[word + w.old.size()]) continue;
+            std::memset(text + word, ' ', w.old.size());
+            std::memcpy(text + word, w.own.data(), w.own.size());
+            break;
+        }
+    }
+    if (const size_t at = all.find(kSign); at != all.npos) std::memcpy(text + at, kOwnSign.data(), kOwnSign.size());
+}
+
+bool change_pictures(uint8_t* file, size_t size) {
+    constexpr size_t kDescription = 12;
+    const auto number = [&](size_t i) { return size_t(file[2 * i] << 8 | file[2 * i + 1]); };
+    if (size < 2 * (kPlusPicture + 2)) return false;
+    const size_t count = number(0), first = 2 * (count + 1);
+    if (count <= kPlusPicture || number(1) != first || number(kMinusPicture) != first + kDescription * (kMinusPicture - 1)) return false;
+    const size_t minus = first + kDescription * kMinusPicture;
+    if (number(kMinusPicture + 1) != minus || number(kPlusPicture + 1) != minus + kDescription) return false;
+    std::swap_ranges(file + 2 * (kMinusPicture + 1), file + 2 * (kMinusPicture + 2), file + 2 * (kPlusPicture + 1));
+    return true;
 }
 
 }  // namespace console::own_words

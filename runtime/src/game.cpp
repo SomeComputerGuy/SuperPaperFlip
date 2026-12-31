@@ -20,6 +20,12 @@
 namespace game {
 namespace {
 
+#ifdef __ANDROID__
+constexpr bool kOwnOptions = true;
+#else
+constexpr bool kOwnOptions = false;  // there are none in the game yet
+#endif
+
 // The console's clock shows the local time, counted from 2000.
 uint32_t seconds_now() {
     const time_t now = time(nullptr);
@@ -80,9 +86,7 @@ public:
         start.settings.save_folder = config::save_dir;
         start.settings.seconds = seconds_now();
         start.settings.language = language();
-#ifdef __ANDROID__
-        start.settings.own_options = true;
-#endif
+        start.settings.own_options = kOwnOptions;
         std::string error;
         if (!console::prepare(start, error)) fatal("the game can't be started: %s", error.c_str());
         const auto room = map_.find("mapName");
@@ -109,7 +113,7 @@ private:
             !wii::link_module(std::move(module), guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module_, error)) return false;
         if (!console::map_of(program_.sha256, map_)) return error = "unknown program " + program_.sha256, why = "game_unknown", false;
         static recomp::CodePatch changes;
-        changes = console::changes(map_);
+        changes = console::changes(map_, kOwnOptions);
         recomp::set_code_patch(&changes);
         program_.change(changes);
         source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
