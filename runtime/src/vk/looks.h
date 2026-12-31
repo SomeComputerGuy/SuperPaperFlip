@@ -26,7 +26,7 @@ struct Enlarged {
     VkImageView view = VK_NULL_HANDLE;
 };
 bool enlarges();  // FSR 1 is chosen
-constexpr int kPlaces = 2;  // the window; the picture that others are calculated from
+constexpr int kPlaces = 10;  // the window; the picture that others are calculated from; twice four with the pictures of between.h
 Enlarged enlarge(Image& from, const VkRect2D& part, uint32_t width, uint32_t height, int place);
 
 void next_frame();  // gives back what is not used any more
