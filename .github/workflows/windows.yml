@@ -129,11 +129,12 @@ jobs:
 
       - name: Self-test without a game
         run: |
-          ninja -C build/windows recomp_test gx_test loader_test system_test backup_test update_test menu_test redraw_test
+          ninja -C build/windows recomp_test gx_test loader_test system_test backup_test folders_test update_test menu_test redraw_test
           build/windows/recomp_test.exe build/recomp-test
           build/windows/loader_test.exe build/loader-test
           build/windows/system_test.exe build/system-test
           build/windows/backup_test.exe build/backup-test
+          build/windows/folders_test.exe build/folders-test
           build/windows/update_test.exe build/update-test online
           build/windows/menu_test.exe
           build/windows/gx_test.exe
