@@ -214,7 +214,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Pointer:** point with the right stick, a finger, the mouse or by moving the device
 - **Languages:** every language of your release (the European one has English, French, German, Spanish and Italian)
 - **Resolution:** sharper than on the Wii, depending on your display
-- **Frame rate:** 60 fps, also with a European disc, or 120 fps on a display that can show it
+- **Frame rate:** 60 fps, also with a European disc, or 120, 180 or 240 fps on a display that can show it
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
@@ -323,7 +323,7 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
-- **120 fps:** under **Graphics > Frame rate** in the options, if your display can show it. Movement is smoother, the game is as fast as before, and your device has more to do. Effects and menus still work 60 times a second and are drawn moving in between.
+- **120, 180 or 240 fps:** under **Graphics > Frame rate** in the options, as far as your display can show it; 180 only where every picture stands equally long. Movement is smoother, the game is as fast as before, and your device has more to do. Effects and menus still work 60 times a second and are drawn moving in between.
 - **Resolution:** under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
 - **Too slow?** Choose a lower resolution there.
 

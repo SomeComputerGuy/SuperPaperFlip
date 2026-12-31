@@ -36,7 +36,8 @@ void keep_answering(const std::function<void()>& change);
 bool event(const SDL_Event& e);
 void tick();
 float refresh_rate();
-bool shows(int fps);  // whether the display is fast enough
+std::vector<int> game_rates();  // pictures of the game a second that the display can show
+int game_rate(int wanted);      // the most of them up to the wanted one
 }  // namespace windows
 
 class Stage;

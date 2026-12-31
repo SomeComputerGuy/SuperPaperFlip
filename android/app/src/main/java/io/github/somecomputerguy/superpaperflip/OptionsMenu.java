@@ -781,11 +781,15 @@ final class OptionsMenu extends Dialog {
             if (lines == saved) cur = i;
         }
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[shown[i]]));
-        if (MenuRules.offers(120, a.displayHz()))
-            choice(R.string.opt_frame_rate, R.string.opt_frame_rate_hint, new String[] {"60 fps", "120 fps"}, a.prefs.getInt("frame_rate", 60) == 120 ? 1 : 0, 0, i -> {
-                a.prefs.edit().putInt("frame_rate", MenuRules.RATES[i]).apply();
+        int[] rates = a.frameRates();
+        if (rates.length > 1) {
+            String[] fps = new String[rates.length];
+            for (int i = 0; i < fps.length; i++) fps[i] = rates[i] + " fps";
+            choice(R.string.opt_frame_rate, R.string.opt_frame_rate_hint, fps, MenuRules.rateIndex(rates, a.prefs.getInt("frame_rate", 60)), 0, i -> {
+                a.prefs.edit().putInt("frame_rate", rates[i]).apply();
                 a.applyFrameRate();
             });
+        }
         if (a.aspectMatters())
             choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), 0, i -> {
                 a.prefs.edit().putInt("tv_aspect", i).apply();

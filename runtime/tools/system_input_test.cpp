@@ -189,7 +189,7 @@ void reports() {
     check(good && ld8(kReport + 0x5E) == 0, "the pointer is seen while it is used");
 
     // The game keeps the acceleration of its last steps and looks for a dip and a rise by 1 g after it.
-    for (int rate : {60, 120}) {
+    for (int rate : {60, 120, 180, 240}) {
         c = new_console((uint32_t)(kSecond / (uint32_t)rate)), remote_start();
         int shakes = 0, since = 100;
         std::vector<float> last;
@@ -206,7 +206,7 @@ void reports() {
         check(std::fabs(ldf32(kReport + 0x10) + 1) < 1e-3f, "the Remote lies still afterwards");
     }
     // The gauges of the action commands: all reports of a step, each time half of the sum so far, must go beyond 1 g on alternating sides.
-    for (int rate : {60, 120}) {
+    for (int rate : {60, 120, 180, 240}) {
         c = new_console((uint32_t)(kSecond / (uint32_t)rate)), remote_start(), g_held = {};
         const auto turns = [&](int steps, int axis) {
             int n = 0;

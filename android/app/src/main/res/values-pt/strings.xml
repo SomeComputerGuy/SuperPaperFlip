@@ -84,7 +84,7 @@
     <string name="opt_resolution">Resolução de renderização</string>
     <string name="opt_resolution_hint">Automática adapta-se ao ecrã. Mais alta é mais nítida e mais exigente.</string>
     <string name="opt_frame_rate">Taxa de fotogramas</string>
-    <string name="opt_frame_rate_hint">120 é mais fluida e mais exigente.</string>
+    <string name="opt_frame_rate_hint">Mais alta é mais fluida e mais exigente.</string>
     <string name="res_auto">Automática</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Proporção</string>

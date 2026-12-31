@@ -84,7 +84,7 @@
     <string name="opt_resolution">Разрешение рендера</string>
     <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
     <string name="opt_frame_rate">Частота кадров</string>
-    <string name="opt_frame_rate_hint">120 — плавнее, но тяжелее.</string>
+    <string name="opt_frame_rate_hint">Выше — плавнее, но тяжелее.</string>
     <string name="res_auto">Авто</string>
     <string name="res_original">Исходное %1$s</string>
     <string name="opt_aspect">Соотношение сторон</string>

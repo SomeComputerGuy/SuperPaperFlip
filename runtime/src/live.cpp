@@ -21,6 +21,7 @@
 #include "states.h"
 #include "system/devices.h"
 #include "system/machine.h"
+#include "system/rate.h"
 #include "system/state.h"
 #include "system/threads.h"
 #include "vk/vk.h"
@@ -124,11 +125,9 @@ bool file_open() {
     return false;
 }
 
-uint32_t steps_in_a_sixtieth() { return console::machine.video.field_ticks < console::kTicksPerSecond / 90 ? 2 : 1; }
-
 void rest() {
     static uint32_t quiet = kSaveSteps;
-    const uint32_t fields = kSaveSteps * steps_in_a_sixtieth(), longest = kLongestSave * steps_in_a_sixtieth();
+    const uint32_t fields = kSaveSteps * rate::parts(), longest = kLongestSave * rate::parts();
     quiet = file_open() ? 0 : std::min(quiet, 1000u) + 1;
     g_saving = g_drawn && quiet <= fields;
     std::unique_lock<std::mutex> lock(g_mutex);

@@ -30,9 +30,31 @@ final class MenuRules {
         return java.util.Arrays.copyOf(out, n);
     }
 
-    static final int[] RATES = {60, 120};  // pictures a second that the game can make
+    /** pictures of the game a second that a display with these rates can show; 180 only where each picture stands equally long */
+    static int[] rates(float[] display) {
+        float most = 0;
+        for (float hz : display) most = Math.max(most, hz);
+        int[] out = new int[4];
+        int n = 0;
+        for (int fps : new int[] {60, 120, 180, 240})
+            if (fps == 60 || (fps == 180 ? even(fps, display) : fps <= most * 1.1f)) out[n++] = fps;
+        return java.util.Arrays.copyOf(out, n);
+    }
 
-    static boolean offers(int fps, float displayHz) { return fps <= displayHz * 1.1f; }
+    static boolean even(int fps, float[] display) {
+        for (float hz : display) {
+            final int n = Math.round(hz / fps);
+            if (n > 0 && Math.abs(hz - n * fps) <= 0.02f * hz) return true;
+        }
+        return false;
+    }
+
+    /** the place of the most of these rates up to the wanted one */
+    static int rateIndex(int[] rates, int wanted) {
+        int best = 0;
+        for (int i = 0; i < rates.length; i++) if (rates[i] <= wanted) best = i;
+        return best;
+    }
 
     static int firstFocus(boolean[] focusable, boolean[] destructive) { return focusFrom(focusable, destructive, 0); }
 

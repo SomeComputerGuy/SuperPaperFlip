@@ -56,7 +56,7 @@ void apply(const std::string& name) {
     else if (name == "res_lines") live::set_lines(number(name, 0) > 0 ? std::clamp(number(name, 0), 240, 2160) : 0);
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
-    else if (name == "frame_rate") mods::set_option(name, windows::shows(120) ? number(name, 60) : 60);
+    else if (name == "frame_rate") mods::set_option(name, windows::game_rate(number(name, 60)));
     else if (const auto n = whole(word(name, ""))) mods::set_option(name, *n);
 }
 

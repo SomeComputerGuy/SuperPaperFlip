@@ -15,6 +15,7 @@
 #include <future>
 
 #include "../runtime.h"
+#include "../system/rate.h"
 #include "../vk/native_window.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
@@ -253,7 +254,19 @@ float refresh_rate() {
     return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
 }
 
-bool shows(int fps) { return fps <= refresh_rate() * 1.1f; }
+std::vector<int> game_rates() {
+    const float hz = refresh_rate();
+    std::vector<int> all = {60};
+    for (int fps : {120, 180, 240})
+        if (fps == 180 ? rate::even(fps, hz) : fps <= hz * 1.1f) all.push_back(fps);
+    return all;
+}
+int game_rate(int wanted) {
+    int best = 60;
+    for (int fps : game_rates())
+        if (fps <= wanted) best = fps;
+    return best;
+}
 
 void look_for_cover() {
 #ifdef __APPLE__

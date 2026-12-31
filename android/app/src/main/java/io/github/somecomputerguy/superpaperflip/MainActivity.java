@@ -1421,18 +1421,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // without its row in the options the choice changes nothing: it may have been made on the other side of a foldable
     void applyAspect() { Native.setOption("tv_aspect", aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
 
-    /** the most pictures a second that the screen shows with as many points as now */
-    float displayHz() {
+    /** pictures of the game a second that the screen can show with as many points as now */
+    int[] frameRates() {
         Display d = getDisplay();
-        Display.Mode now = d.getMode();
-        float hz = now.getRefreshRate();
-        for (Display.Mode m : d.getSupportedModes())
-            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()) hz = Math.max(hz, m.getRefreshRate());
-        return hz;
+        Display.Mode now = d.getMode(), all[] = d.getSupportedModes();
+        float[] hz = new float[all.length + 1];
+        hz[all.length] = now.getRefreshRate();
+        for (int i = 0; i < all.length; i++)
+            if (all[i].getPhysicalWidth() == now.getPhysicalWidth() && all[i].getPhysicalHeight() == now.getPhysicalHeight()) hz[i] = all[i].getRefreshRate();
+        return MenuRules.rates(hz);
     }
 
     // as for the aspect: another screen may not show what was chosen
-    void applyFrameRate() { Native.setOption("frame_rate", MenuRules.offers(120, displayHz()) ? prefs.getInt("frame_rate", 60) : 60); }
+    void applyFrameRate() {
+        int[] rates = frameRates();
+        Native.setOption("frame_rate", rates[MenuRules.rateIndex(rates, prefs.getInt("frame_rate", 60))]);
+    }
 
     // ---- the game
 

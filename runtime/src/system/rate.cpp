@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <iterator>
 #include <string_view>
@@ -17,30 +18,31 @@
 namespace rate {
 namespace {
 
-std::atomic<int> g_wanted{60};
+std::atomic<uint32_t> g_wanted{1};  // steps in a sixtieth
 
 // What has to be there again after a save state lies in the game's memory, in our part of it.
 constexpr uint32_t kState = guestmap::kModBase + 0x100;
+constexpr uint32_t kMostParts = 4;  // 240 steps a second
 enum : uint32_t {
-    kFast = kState,           // 120 steps a second
-    kHalf = kState + 0x04,    // this step is the second half of a sixtieth: only what follows time and what is changed runs in it
+    kParts = kState,          // steps in a sixtieth
+    kLater = kState + 0x04,   // this step's number in its sixtieth. In those after the first runs only what follows time and what is changed
     kPeriod = kState + 0x08,  // the sixtieth of the last step
     kInside = kState + 0x0C,  // the unit that runs whole now; 0: none
-    kScales = kState + 0x10,  // the length of the last two steps, in sixtieths
-    kDeltas = kState + 0x18,  // the same in ticks
-    kEdges = kState + 0x20,   // the buttons pressed and released, and the repeated ones, of the step before
-    kKept = kState + 0x30,    // what a unit finds changed, as it was: length of the step, ticks (2), buttons (3)
-    kButtons = kState + 0x48, // the buttons are changed
-    kRequests = kState + 0x4C,  // how many there are at kRequest
-    kMoved = kState + 0x50,     // the player's part of this step has been: the length is that of this one
-    kSecond = kState + 0x54,    // the step before this one was a second half
-    kNpcs = kState + 0x58,      // the characters' lengths of the step are those of a whole one
-    kChoices = kState + 0x60,   // what a whole step decided for its second half: the sixtieth, the choice
-    kBetween = kState + 0x80,   // a matrix
+    kScales = kState + 0x10,  // the length of the last steps, in sixtieths, the newest first (4)
+    kDeltas = kState + 0x20,  // the same in ticks (3)
+    kEdges = kState + 0x38,   // the buttons pressed and released, and the repeated ones, of the steps before (3 times 3)
+    kKept = kState + 0x5C,    // what a unit finds changed, as it was: length of the step, ticks (2), buttons (3)
+    kButtons = kState + 0x74,   // the buttons are changed
+    kRequests = kState + 0x78,  // how many there are at kRequest
+    kMoved = kState + 0x7C,     // the player's part of this step has been: the length is that of this one
+    kSince = kState + 0x80,     // in the first step of a sixtieth: how many there were since the last such one
+    kNpcs = kState + 0x84,      // how much longer the characters' lengths of the step are made; 0: they aren't
+    kChoices = kState + 0x88,   // what the first step of a sixtieth decided for the others: the sixtieth, the choice
+    kBetween = kState + 0xA0,   // a matrix
 };
 // What the whole units asked to be drawn in their last step: unit, camera, mode, distance, function, its argument, part of the picture
 constexpr uint32_t kRequest = guestmap::kModBase + 0x2000, kRequestSize = 0x20, kMostRequests = 0x800;
-constexpr uint32_t kNpcWay = kRequest + kMostRequests * kRequestSize;  // of each character: the sixtieth, its way in the second half of it
+constexpr uint32_t kNpcWay = kRequest + kMostRequests * kRequestSize;  // of each character: the sixtieth, its way in the later steps of it
 
 // ---- the game's memory. The game's global values: a pointer at `globals`
 struct Variables { uint32_t globals, scale, remotes, scissor, npcs, camera; } g_at;
@@ -51,8 +53,10 @@ constexpr uint32_t kRepeated = 0x80000000;                                      
 constexpr uint32_t kNpcSize = 0x748, kNpcSeconds = 0x444, kNpcTicks = 0x430;     // a character's own length of the step
 uint32_t globals() { return ld32(g_at.globals); }
 
-bool fast() { return ld32(kFast) != 0; }
-bool half() { return ld32(kHalf) != 0; }
+bool fast() { return ld32(kParts) > 1; }
+bool later() { return ld32(kLater) != 0; }
+// How many steps the first one of a sixtieth stands for in what runs only then
+uint32_t steps_since() { return ld32(kSince) + 1; }
 
 // The addresses that rate_places.inc lists for a use
 enum List : uint8_t { kNone, kScript60, kObject60, kPlace, kLists = kPlace + 4 };
@@ -60,7 +64,7 @@ constexpr uint32_t kPlaceAt[] = {0x08, 0x14, 0x18, 0x2A0};  // kPlace + i: a dra
 std::vector<uint32_t> g_lists[kLists];
 bool listed(List list, uint32_t address) { return std::ranges::binary_search(g_lists[list], address); }
 
-// ---- a unit that runs whole, in every second step: for it a step is a sixtieth, and the buttons of both halves count
+// ---- a unit that runs whole, in the first step of each sixtieth: for it a step is a sixtieth, and the buttons of all its steps count
 
 void add_buttons() {
     const uint32_t remotes = ld32(g_at.remotes);
@@ -68,7 +72,9 @@ void add_buttons() {
     st32(kButtons, 1);
     const uint32_t held = ld32(remotes + kHeld), pressed = ld32(remotes + kPressed), released = ld32(remotes + kReleased);
     st32(kKept + 12, held), st32(kKept + 16, pressed), st32(kKept + 20, released);
-    st32(remotes + kHeld, held | ld32(kEdges + 8)), st32(remotes + kPressed, pressed | ld32(kEdges)), st32(remotes + kReleased, released | ld32(kEdges + 4));
+    uint32_t edges[3] = {};
+    for (uint32_t i = 0; i < (ld32(kParts) - 1) * 3; i++) edges[i % 3] |= ld32(kEdges + i * 4);
+    st32(remotes + kHeld, held | edges[2]), st32(remotes + kPressed, pressed | edges[0]), st32(remotes + kReleased, released | edges[1]);
 }
 void take_buttons_back() {
     if (!ld32(kButtons)) return;
@@ -84,14 +90,13 @@ void leave();
 void enter(uint32_t unit) {
     if (ld32(kInside)) leave();
     st32(kInside, unit);
-    // Since the last whole step; before the player's part of a step the length is still that of the one before.
-    const bool second = ld32(kSecond);
-    const float scale = ldf32(g_at.scale);
-    stf32(kKept, scale);
-    if (second) stf32(g_at.scale, scale + ldf32(ld32(kMoved) ? kScales : kScales + 4));
-    const uint32_t g = globals();
-    st_ticks(kKept + 4, ld_ticks(g + kDelta));
-    if (second) st_ticks(g + kDelta, ld_ticks(g + kDelta) + ld_ticks(kDeltas));
+    // Since the last time it ran; before the player's part of a step the length is still that of the one before.
+    const uint32_t since = ld32(kSince), g = globals(), skipped = ld32(kMoved) ? 0 : 1;
+    float scale = ldf32(g_at.scale);
+    uint64_t ticks = ld_ticks(g + kDelta);
+    stf32(kKept, scale), st_ticks(kKept + 4, ticks);
+    for (uint32_t i = 0; i < since; i++) scale += ldf32(kScales + (i + skipped) * 4), ticks += ld_ticks(kDeltas + i * 8);
+    if (since) stf32(g_at.scale, scale), st_ticks(g + kDelta, ticks);
     st32(g + kPerSecond, 60);
     add_buttons();
 }
@@ -101,19 +106,21 @@ void leave() {
     stf32(g_at.scale, ldf32(kKept));
     const uint32_t g = globals();
     st_ticks(g + kDelta, ld_ticks(kKept + 4));
-    st32(g + kPerSecond, 120);
+    st32(g + kPerSecond, 60 * ld32(kParts));
     take_buttons_back();
 }
 
-// ---- What moves only in every second step is drawn moving 120 times a second all the same: in the step it moves halfway,
-// in the next one the rest. That is what whole units draw, and what stood, moved and stood in the steps before.
+// ---- What moves only once in a sixtieth is drawn moving in each of its steps all the same: in the step it moves a part of
+// the way, in the next ones the rest. That is what whole units draw, and what moved once in each of the last two sixtieths.
 // Only the picture: the game's own numbers stay, so this isn't in a save state.
 
 using Matrix = std::array<float, 12>;  // 3 rows of 4
 using Spot = std::array<float, 3>;
 template <size_t kN> struct Seen {  // in the last step
     std::array<float, kN> at{};
-    uint16_t moved[3] = {};  // which numbers did, in that step and in the two before
+    std::array<float, kN> back{};         // how far back each number is drawn
+    std::array<float, kN> way{};          // how far each went when it last moved, if it is drawn in between
+    std::array<uint8_t, kN> moved{};      // when each did: in that step (1), the one before (2), ..
 };
 struct Drawing {
     uint32_t step = 0, asked = 0;          // the last one it was drawn in; the last sixtieth in which a whole unit asked for it
@@ -168,13 +175,21 @@ bool is_same(const Matrix& a, const Matrix& b) {
     }
     return is_same(Spot{a[3], a[7], a[11]}, Spot{b[3], b[7], b[11]});
 }
-// Which of its numbers are to be drawn halfway from where they were
-template <size_t kN> uint32_t look(Seen<kN>& now, const Seen<kN>& before, bool whole_unit) {
-    now.moved[0] = 0xFFFF, now.moved[1] = before.moved[0], now.moved[2] = before.moved[1];
-    if (!is_same(before.at, now.at)) return 0;
-    now.moved[0] = 0;
-    for (size_t i = 0; i < kN; i++) now.moved[0] |= (std::fabs(now.at[i] - before.at[i]) > kLeast) << i;
-    return now.moved[0] & ~now.moved[1] & (whole_unit ? ~0u : now.moved[2] & ~before.moved[2]);
+// Which of its numbers are to be drawn between where they were and are. Whether there are any
+template <size_t kN> bool look(Seen<kN>& now, const Seen<kN>& before, bool whole_unit) {
+    if (!is_same(before.at, now.at)) return now.moved.fill(1), false;
+    const uint32_t parts = ld32(kParts), sixtieth = (1u << parts) - 1;
+    bool any = false;
+    for (size_t i = 0; i < kN; i++) {
+        const float way = now.at[i] - before.at[i];
+        const uint32_t moved = now.moved[i] = (uint8_t)(before.moved[i] << 1 | (std::fabs(way) > kLeast));
+        if (moved & 1) now.way[i] = (moved & sixtieth) == 1 && (whole_unit || (moved >> parts & sixtieth) == 1) ? way : 0;
+        else now.way[i] = before.way[i];
+        const uint32_t step = moved & sixtieth ? (uint32_t)std::countr_zero(moved) + 1 : parts;  // since it moved, with that one
+        now.back[i] = now.way[i] * (float)(parts - step) / (float)parts;
+        any |= now.back[i] != 0;
+    }
+    return any;
 }
 void look_at_place(Drawing& d, uint32_t function, uint32_t argument, bool follows) {
     d.back = {};
@@ -182,8 +197,7 @@ void look_at_place(Drawing& d, uint32_t function, uint32_t argument, bool follow
         if (!listed(List(kPlace + i), function)) continue;
         Seen<3> now;
         for (uint32_t k = 0; k < 3; k++) now.at[k] = ldf32(argument + kPlaceAt[i] + k * 4);
-        const uint32_t halfway = follows ? look(now, d.place, false) : 0;
-        for (uint32_t k = 0; k < 3; k++) d.back[k] = halfway >> k & 1 ? (now.at[k] - d.place.at[k]) / 2 : 0;
+        if (follows && look(now, d.place, false)) d.back = now.back;
         d.place = now;
         return;
     }
@@ -221,20 +235,18 @@ void matrix_loaded(Cpu* c) {  // r3
     const size_t i = d.now.size();
     Seen<12>& now = d.now.emplace_back();
     now.at = product(g_camera.back, m);
-    const uint32_t halfway = i < d.before.size() ? look(now, d.before[i], !half() && d.asked == ld32(kPeriod)) : 0;
+    const bool between = i < d.before.size() && look(now, d.before[i], !later() && d.asked == ld32(kPeriod));
     if (d.back != Spot{}) {
         const Matrix& v = g_camera.view;
         for (int r = 0; r < 12; r += 4) m[r + 3] -= v[r] * d.back[0] + v[r + 1] * d.back[1] + v[r + 2] * d.back[2];
         draw_with(c, m);
-    } else if (halfway) {
-        m = now.at;
-        for (int k = 0; k < 12; k++)
-            if (halfway >> k & 1) m[k] = (m[k] + d.before[i].at[k]) / 2;
+    } else if (between) {
+        for (int k = 0; k < 12; k++) m[k] = now.at[k] - now.back[k];
         draw_with(c, product(g_camera.view, m));
     }
 }
 
-// In the second half its drawing is asked for again.
+// In the later steps its drawing is asked for again.
 void repeat(Cpu* c, uint32_t unit) {
     const uint32_t n = ld32(kRequests);
     for (uint32_t i = 0; i < n; i++) {
@@ -253,7 +265,7 @@ void repeat(Cpu* c, uint32_t unit) {
 }
 void drawing_asked(Cpu* c) {
     const uint32_t unit = ld32(kInside), n = ld32(kRequests);
-    if (!unit || half() || n >= kMostRequests) return;
+    if (!unit || later() || n >= kMostRequests) return;
     const uint32_t r = kRequest + n * kRequestSize;
     st32(r, unit), st32(r + 4, c->r[3]), st32(r + 8, c->r[4]), stf32(r + 12, (float)c->f[1].ps0), st32(r + 16, c->r[5]), st32(r + 20, c->r[6]);
     st32(r + 24, ld32(g_at.scissor));
@@ -267,53 +279,63 @@ void forget(uint32_t from, uint32_t size) {  // a unit, or what it draws, is gon
 
 // ---- the steps
 
+void push(uint32_t list, uint32_t entries, uint32_t size) {  // makes room for a new first one
+    for (uint32_t at = list + entries * size - 4; at >= list + size; at -= 4) st32(at, ld32(at - size));
+}
 void begin_step(Cpu*) {
     leave(), take_buttons_back();
     g_drawing = nullptr, g_step++;
-    const uint32_t g = globals(), period = console::machine.video.fields / 2;
-    st32(kSecond, half()), st32(kMoved, 0);
-    st32(kHalf, fast() && period == ld32(kPeriod));
+    const uint32_t g = globals(), parts = std::max(ld32(kParts), 1u), period = console::machine.video.fields / parts;
+    const uint32_t before = ld32(kLater);
+    st32(kLater, fast() && period == ld32(kPeriod) ? before + 1 : 0);
+    st32(kSince, later() ? 0 : before), st32(kMoved, 0);
     st32(kPeriod, period);
-    if (const bool wanted = g_wanted.load(std::memory_order_relaxed) == 120; wanted != fast() && !half()) {
-        constexpr uint32_t kField = (uint32_t)(console::kTicksPerSecond * 1001 / 60'000);
-        st32(kFast, wanted);
-        st32(g + kPerSecond, wanted ? 120 : 60);
-        console::machine.video.field_ticks = wanted ? (kField + 1) / 2 : kField + 1;
-        stf32(kScales, 1), st_ticks(kDeltas, 0), st32(kEdges, 0), st32(kEdges + 4, 0), st32(kEdges + 8, 0);
+    if (const uint32_t wanted = g_wanted.load(std::memory_order_relaxed); wanted != parts && !later()) {
+        constexpr uint32_t kField = (uint32_t)(console::kTicksPerSecond * 1001 / 60'000) + 1;
+        for (uint32_t at = kScales; at < kKept; at += 4) st32(at, 0);
+        for (uint32_t i = 0; i < kMostParts; i++) stf32(kScales + i * 4, 1);
+        st32(kParts, wanted), st32(kSince, 0), st32(kPeriod, console::machine.video.fields / wanted);
+        st32(g + kPerSecond, 60 * wanted);
+        console::machine.video.field_ticks = kField / wanted;
+        g_drawings.clear();
     }
     if (!fast()) return;
-    if (!half()) {
+    if (!later()) {
         st32(kRequests, 0);
-        std::erase_if(g_drawings, [](const auto& d) { return g_step - d.second.step > 2; });
+        std::erase_if(g_drawings, [](const auto& d) { return g_step - d.second.step > kMostParts; });
     }
-    stf32(kScales + 4, ldf32(kScales)), stf32(kScales, ldf32(g_at.scale));
+    push(kScales, kMostParts, 4);
+    stf32(kScales, ldf32(g_at.scale));
     const uint32_t remotes = ld32(g_at.remotes);
+    push(kEdges, kMostParts - 1, 12);
     st32(kEdges, ld32(remotes + kPressed)), st32(kEdges + 4, ld32(remotes + kReleased)), st32(kEdges + 8, ld32(remotes + kHeld) & kRepeated);
 }
 void end_step() {
     leave();
-    if (fast()) st_ticks(kDeltas, ld_ticks(globals() + kDelta));
+    if (!fast()) return;
+    push(kDeltas, kMostParts - 1, 8);
+    st_ticks(kDeltas, ld_ticks(globals() + kDelta));
 }
-// The last part. The sound player counts by step, so it runs in whole ones, and all its fades and delays are in sixtieths.
+// The last part. The sound player counts by step, so it runs once in a sixtieth, and all its fades and delays are in sixtieths.
 void sounds(Cpu* c) {
     end_step();
-    if (half()) c->pc = 0;
+    if (later()) c->pc = 0;
 }
 
-// A part of the step, at its call: it runs at 120
+// A part of the step, at its call: it runs in each one
 void part(Cpu*) { leave(), take_buttons_back(); }
-// It runs whole.
+// It runs whole, once in a sixtieth.
 void part60(Cpu* c) {
     part(c);
     if (!fast()) return;
-    if (half()) repeat(c, c->pc), c->pc = 0;
+    if (later()) repeat(c, c->pc), c->pc = 0;
     else enter(c->pc);
 }
 void player(Cpu* c) {
     part(c);
     st32(kMoved, 1);
 }
-// The scripts: what they wait for may be a button of either half, as most look for it 60 times a second.
+// The scripts: what they wait for may be a button of any step of a sixtieth, as most look for it 60 times a second.
 void scripts(Cpu* c) {
     part(c);
     if (fast()) add_buttons();
@@ -322,31 +344,31 @@ void scripts(Cpu* c) {
 // Calls through a pointer (CTR). r3 is the unit.
 template <List kList, bool kWhole> void gate(Cpu* c) {
     if (!fast() || listed(kList, c->ctr) != kWhole) return;
-    if (half()) repeat(c, c->r[3]), c->r[3] = 0, c->pc = 0;
+    if (later()) repeat(c, c->r[3]), c->r[3] = 0, c->pc = 0;
     else enter(c->r[3]);
 }
-void npc_steps(bool longer) {
+void npc_steps(uint32_t times, bool longer) {
     const uint32_t npcs = ld32(g_at.npcs);
     if (!npcs) return;
     const uint32_t first = ld32(npcs + 8), n = ld32(npcs + 4);
     for (uint32_t npc = first; npc < first + n * kNpcSize; npc += kNpcSize) {
-        stf32(npc + kNpcSeconds, ldf32(npc + kNpcSeconds) * (longer ? 2 : 0.5f));
-        st_ticks(npc + kNpcTicks, longer ? ld_ticks(npc + kNpcTicks) << 1 : ld_ticks(npc + kNpcTicks) >> 1);
+        stf32(npc + kNpcSeconds, longer ? ldf32(npc + kNpcSeconds) * (float)times : ldf32(npc + kNpcSeconds) / (float)times);
+        st_ticks(npc + kNpcTicks, longer ? ld_ticks(npc + kNpcTicks) * times : ld_ticks(npc + kNpcTicks) / times);
     }
 }
-// A script's function that keeps its own count: it begins in any step and is called again in whole ones. In its script it
+// A script's function that keeps its own count: it begins in any step and is called again in the first ones of the sixtieths. In its script it
 // may move a character by that one's length of a step.
 void gate_script(Cpu* c, bool begins) {
     if (!fast() || !listed(kScript60, c->ctr)) return;
-    if (half() && !begins) return repeat(c, c->r[3]), c->r[3] = 0, c->pc = 0, void();
+    if (later() && !begins) return repeat(c, c->r[3]), c->r[3] = 0, c->pc = 0, void();
     enter(c->r[3]);
-    if (ld32(kSecond)) st32(kNpcs, 1), npc_steps(true);
+    if (const uint32_t n = steps_since(); n > 1) st32(kNpcs, n), npc_steps(n, true);
 }
 void script_begins(Cpu* c) { gate_script(c, true); }
 void script_again(Cpu* c) { gate_script(c, false); }
 void gate_end(Cpu* c) {
     if (!ld32(kInside)) return;
-    if (ld32(kNpcs)) st32(kNpcs, 0), npc_steps(false);
+    if (const uint32_t n = ld32(kNpcs)) st32(kNpcs, 0), npc_steps(n, false);
     const bool buttons = ld32(kButtons);
     leave();
     if (buttons) add_buttons();
@@ -366,74 +388,78 @@ void moved(Cpu* c) {
 
 // ---- single places
 
-void skip(Cpu* c) {  // left out in the second half, up to the place's other address
-    if (half()) c->pc = 0;
+void skip(Cpu* c) {  // left out in the later steps, up to the place's other address
+    if (later()) c->pc = 0;
 }
-template <int kF> void halve(Cpu* c) {  // what is added in each step
-    if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * 0.5);
+template <int kF> void divide(Cpu* c) {  // what is added in each step
+    if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 / ld32(kParts));
 }
+double part_of_share(double share) { return 1 - std::pow(std::max(0.0, 1 - share), 1.0 / ld32(kParts)); }
 template <int kF> void share(Cpu* c) {  // of a distance that is covered in each step
-    if (fast()) c->f[kF].ps0 = (float)(1 - std::sqrt(std::max(0.0, 1 - c->f[kF].ps0)));
+    if (fast()) c->f[kF].ps0 = (float)part_of_share(c->f[kF].ps0);
 }
 template <int kF> void root(Cpu* c) {  // what a value is multiplied by in each step
-    if (fast()) c->f[kF].ps0 = (float)std::sqrt(c->f[kF].ps0);
+    if (fast()) c->f[kF].ps0 = (float)std::pow(c->f[kF].ps0, 1.0 / ld32(kParts));
 }
-template <int kF> void twice(Cpu* c) {
-    if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * 2);
+template <int kF> void multiply(Cpu* c) {
+    if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * ld32(kParts));
 }
-template <int kR> void twice_steps(Cpu* c) {  // a number of steps
-    if (fast()) c->r[kR] *= 2;
+template <int kR> void multiply_steps(Cpu* c) {  // a number of steps
+    if (fast()) c->r[kR] *= ld32(kParts);
 }
-template <int kF> void quarter(Cpu* c) {  // what a speed per step grows by in each step
-    if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * 0.25);
+template <int kF> void divide_twice(Cpu* c) {  // what a speed per step grows by in each step
+    if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 / (ld32(kParts) * ld32(kParts)));
 }
-template <int kSum, int kF> void half_added(Cpu* c) {  // kSum + kF comes next
-    if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 - c->f[kF].ps0 * 0.5;
+template <int kSum, int kF> void part_added(Cpu* c) {  // kSum + kF comes next
+    if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 - c->f[kF].ps0 * (1 - 1.0 / ld32(kParts));
 }
-template <int kSum, int kF> void half_subtracted(Cpu* c) {  // kSum - kF comes next
-    if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 + c->f[kF].ps0 * 0.5;
+template <int kSum, int kF> void part_subtracted(Cpu* c) {  // kSum - kF comes next
+    if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 + c->f[kF].ps0 * (1 - 1.0 / ld32(kParts));
 }
 // An animation of the map counts its time in whole milliseconds and drops the rest each time: only once a sixtieth.
 void whole_milliseconds(Cpu* c) {
     const double ms = c->f[2].ps0 * (1000.0 / 60);
-    if (half()) c->f[1].ps0 = (float)(c->f[1].ps0 + (ms - std::floor(ms)) * (60.0 / 1000));
+    if (later()) c->f[1].ps0 = (float)(c->f[1].ps0 + (ms - std::floor(ms)) * (60.0 / 1000));
 }
-void line_step(Cpu* c) {  // in place of the game's 0.5
-    if (fast()) c->f[29].ps0 = 0.25, c->pc = 0;
+void line_part(Cpu* c) {  // in place of the game's 0.5
+    if (fast()) c->f[29].ps0 = 0.5 / ld32(kParts), c->pc = 0;
 }
 template <int kF, int kShare> void share_of(Cpu* c) {  // the distance itself, as its share is kept for others
-    if (const double part = c->f[kShare].ps0; fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * (1 - std::sqrt(std::max(0.0, 1 - part))) / part);
+    if (const double part = c->f[kShare].ps0; fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * part_of_share(part) / part);
 }
-template <int kTo, int kFrom> void held(Cpu* c) {  // a count that isn't changed in the second half
-    if (half()) c->r[kTo] = c->r[kFrom], c->pc = 0;
+template <int kTo, int kFrom> void held(Cpu* c) {  // a count that isn't changed in the later steps
+    if (later()) c->r[kTo] = c->r[kFrom], c->pc = 0;
 }
-// How many steps a button has been down, -1: it is up. For a comparison with one number a step between two sixtieths is none.
+// How many steps a button has been down, -1: it is up. For a comparison with one number only the steps on a full sixtieth count.
 template <int kR, bool kExact> void in_sixtieths(Cpu* c) {
     int32_t& n = (int32_t&)c->r[kR];
-    if (fast() && n > 0) n = kExact && n & 1 ? -1 : n / 2;
+    if (fast() && n > 0) n = kExact && n % (int32_t)ld32(kParts) ? -1 : n / (int32_t)ld32(kParts);
 }
-template <int kF> void round_by_half(Cpu* c) {  // made a whole number next: both halves together are what one step was
-    if (half()) c->f[kF].ps0 = std::ceil(c->f[kF].ps0);
+template <int kF> void round_by_part(Cpu* c) {  // cut to a whole number next: all steps of a sixtieth together are what one was
+    const double f = c->f[kF].ps0 + 1e-4;
+    if (fast()) c->f[kF].ps0 = std::floor(f * (ld32(kLater) + 1)) - std::floor(f * ld32(kLater));
 }
-template <int kF> void longer_if_two(Cpu* c) {  // the time since the last whole step
-    if (fast() && !half() && ld32(kSecond)) c->f[kF].ps0 = (float)(c->f[kF].ps0 * 2);
+template <int kF> void longer_if_more(Cpu* c) {  // the time since the last first step
+    if (fast() && !later()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * steps_since());
 }
-void keep_part_place(Cpu* c) {  // where a character's part was before the last two steps
-    if (fast() && !half() && ld32(kSecond)) c->pc = 0;
+void keep_part_place(Cpu* c) {  // where a character's part was after the first step of the last sixtieth
+    if (later() ? ld32(kLater) > 1 : ld32(kSince) > 0) c->pc = 0;
 }
 // The way a character (r26) went in this step, to choose its picture and side by. Those that are moved in whole steps
-// would stand in every second one, so a whole step looks at the way of both.
+// would stand in the others, so the first step of a sixtieth looks at the way since the last one.
 void npc_moved(Cpu* c) {
     if (!fast()) return;
     const uint32_t kept = kNpcWay + (c->r[26] - ld32(ld32(g_at.npcs) + 8)) / kNpcSize * 16, way = c->r[1] + 0x50, period = ld32(kPeriod);
-    if (half()) {
-        st32(kept, period), st32(kept + 4, ld32(way)), st32(kept + 8, ld32(way + 4)), st32(kept + 12, ld32(way + 8));
+    if (later()) {
+        const bool first = ld32(kept) != period;
+        st32(kept, period);
+        for (uint32_t i = 0; i < 12; i += 4) stf32(kept + 4 + i, ldf32(way + i) + (first ? 0 : ldf32(kept + 4 + i)));
         c->pc = 0;
     } else if (ld32(kept) == period - 1)
         for (uint32_t i = 0; i < 12; i += 4) stf32(way + i, ldf32(way + i) + ldf32(kept + 4 + i));
 }
-template <int kR> void half_steps(Cpu* c) {  // a number of steps for the scripts, whose steps are sixtieths
-    if (fast() && !ld32(kInside)) c->r[kR] /= 2;
+template <int kR> void divide_steps(Cpu* c) {  // a number of steps for the scripts, whose steps are sixtieths
+    if (fast() && !ld32(kInside)) c->r[kR] /= ld32(kParts);
 }
 template <int kR> void sixtieths(Cpu* c) {  // steps a second
     if (fast()) c->r[kR] = 60;
@@ -446,20 +472,20 @@ template <int kF> void step_length(Cpu* c) {  // in place of the game's 1
     if (fast()) c->f[kF].ps0 = ldf32(g_at.scale);
 }
 
-template <int kSlot, int kA, int kB> void keep_choice(Cpu* c) {  // whether A > B, for both halves
+template <int kSlot, int kA, int kB> void keep_choice(Cpu* c) {  // whether A > B, for all steps of a sixtieth
     if (!fast()) return;
     const uint32_t kept = kChoices + kSlot * 8, period = ld32(kPeriod);
     const double a = c->f[kA].ps0;
     double& b = c->f[kB].ps0;
-    if (half() && ld32(kept) == period) b = ld32(kept + 4) ? a - 1 : a + 1;
+    if (later() && ld32(kept) == period) b = ld32(kept + 4) ? a - 1 : a + 1;
     else st32(kept, period), st32(kept + 4, a > b);
 }
 // The frame counter stays one of sixtieths: its readers take their time from its bits.
 void count_retrace(Cpu* c) {
-    if (fast() && console::machine.video.fields & 1) c->pc = 0;
+    if (fast() && console::machine.video.fields % ld32(kParts)) c->pc = 0;
 }
 void shaken(Cpu* c) {  // the answer of the step before, whose samples it was
-    if (half()) c->r[3] = ld8(ld32(g_at.remotes) + 0x9DC0), c->pc = 0;
+    if (later()) c->r[3] = ld8(ld32(g_at.remotes) + 0x9DC0), c->pc = 0;
 }
 
 struct Place {
@@ -472,11 +498,12 @@ enum Variable : int32_t { kGlobals = 100, kScale, kRemotes, kScissor, kNpcWork, 
 
 }  // namespace
 
-void want(int steps) { g_wanted.store(steps, std::memory_order_relaxed); }
+void want(int steps) { g_wanted.store((uint32_t)std::clamp(steps / 60, 1, (int)kMostParts), std::memory_order_relaxed); }
+int parts() { return (int)std::max(ld32(kParts), 1u); }
 
 bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites, std::string& err) {
     const auto known = std::ranges::find_if(kPrograms, [&](const auto& p) { return p.hash == program.sha256; });
-    if (known == std::end(kPrograms)) return err = "the places for 120 steps a second are not known in this program", false;
+    if (known == std::end(kPrograms)) return err = "the places for more than 60 steps a second are not known in this program", false;
     const int disc = known->column;
     for (auto& list : g_lists) list.clear();
     uint32_t* const variables[] = {&g_at.globals, &g_at.scale, &g_at.remotes, &g_at.scissor, &g_at.npcs, &g_at.camera, &g_call.draw_request, &g_call.camera};

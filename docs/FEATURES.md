@@ -51,7 +51,7 @@
 | Feature | State |
 | --- | --- |
 | 60 fps, as on the Wii | Now |
-| 120 fps on a display that can show it | Now, not tried on a device yet; effects and menus still work 60 times a second and are drawn moving in between |
+| 120, 180 or 240 fps on a display that can show it | Now, not tried on a device yet; effects and menus still work 60 times a second and are drawn moving in between |
 
 ## Controls
 

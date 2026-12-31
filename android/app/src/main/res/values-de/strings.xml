@@ -84,7 +84,7 @@
     <string name="opt_resolution">Renderauflösung</string>
     <string name="opt_resolution_hint">Automatisch passt zum Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
     <string name="opt_frame_rate">Bildrate</string>
-    <string name="opt_frame_rate_hint">120 ist flüssiger und anspruchsvoller.</string>
+    <string name="opt_frame_rate_hint">Höher ist flüssiger und anspruchsvoller.</string>
     <string name="res_auto">Automatisch</string>
     <string name="res_original">Original %1$s</string>
     <string name="opt_aspect">Seitenverhältnis</string>
