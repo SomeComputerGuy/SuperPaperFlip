@@ -310,6 +310,7 @@ GxRenderer::GxRenderer() {
     vkCmdClearColorImage(command_buffer(), white_.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &white, 1, &all);
     prepare_read(white_.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     white_.view = view_of(white_.image);
+    white_.view_number = ++views_;
 }
 
 GxRenderer::~GxRenderer() {
@@ -347,6 +348,7 @@ GxRenderer::~GxRenderer() {
             for (VkRenderPass p : b) vkDestroyRenderPass(R.device, p, nullptr);
     vkDestroyRenderPass(R.device, copy_pass_, nullptr);
     for (VkPipelineLayout l : {layout_, copy_layout_}) vkDestroyPipelineLayout(R.device, l, nullptr);
+    for (VkDescriptorPool p : set_pools_) vkDestroyDescriptorPool(R.device, p, nullptr);
     for (VkDescriptorSetLayout l : {state_layout_, texture_layout_, copy_set_layout_}) vkDestroyDescriptorSetLayout(R.device, l, nullptr);
     for (VkShaderModule m : {copy_vertex_, copy_fragment_, copy_display_, copy_compute_, clear_fragment_}) vkDestroyShaderModule(R.device, m, nullptr);
 }
@@ -463,6 +465,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         vkCmdCopyBufferToImage(command_buffer(), u.buf, to.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, t.levels, regions.data());
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
+        to.view_number = ++views_;
         if (redraw::buttons::known(t.name.texture, t.width, t.height)) {
             to.button = &buttons_[t.name.texture];
             to.button->steps = redraw::kLevels - 1;
@@ -549,6 +552,7 @@ void GxRenderer::put_sharp(Sharp& l, const std::vector<uint8_t>& all) {
     prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
     l.view = l.format != VK_FORMAT_R8_UNORM ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
+    l.view_number = ++views_;
 }
 
 void GxRenderer::drop_sharp(Sharp& l) {
@@ -595,14 +599,37 @@ void GxRenderer::drop_textures() {
 
 VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
     VkDescriptorImageInfo images[8];
+    SetKey key;
     for (int i = 0; i < 8; ++i) {
         const bool used = s.used >> i & 1;
         const Texture& t = used ? textures_[s.slot[i].texture] : white_;
         const Sharp* l = sharp_of(t);
         constexpr uint32_t kSmooth = 1 << 4 | 1 << 7;  // larger and smaller
-        images[i] = {sampler(s.slot[i].mode0 | (l ? kSmooth : 0), l ? l->steps : 0), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        const uint32_t mode = (used ? s.slot[i].mode0 & 0xFF : 0) | (l ? kSmooth : 0), steps = l ? l->steps : 0;  // all that sampler() looks at
+        images[i] = {sampler(mode, steps), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        key[i] = uint64_t(l ? l->view_number : t.view_number) << 32 | steps << 8 | mode;
     }
-    const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
+    const auto [kept, added] = texture_sets_.try_emplace(key, KeptSet{});
+    kept->second.frame = frame_;
+    if (!added) return kept->second.set;
+    if (free_sets_->empty()) {
+        constexpr uint32_t kSets = 256;
+        const VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kSets * 8};
+        VkDescriptorPoolCreateInfo p{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+        p.maxSets = kSets;
+        p.poolSizeCount = 1;
+        p.pPoolSizes = &size;
+        VK_CHECK(vkCreateDescriptorPool(R.device, &p, nullptr, &set_pools_.emplace_back()));
+        const std::vector<VkDescriptorSetLayout> layouts(kSets, texture_layout_);
+        VkDescriptorSetAllocateInfo a{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        a.descriptorPool = set_pools_.back();
+        a.descriptorSetCount = kSets;
+        a.pSetLayouts = layouts.data();
+        free_sets_->resize(kSets);
+        VK_CHECK(vkAllocateDescriptorSets(R.device, &a, free_sets_->data()));
+    }
+    const VkDescriptorSet set = kept->second.set = free_sets_->back();
+    free_sets_->pop_back();
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     x.dstSet = set;
     x.descriptorCount = 8;
@@ -610,6 +637,18 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
     x.pImageInfo = images;
     vkUpdateDescriptorSets(R.device, 1, &x, 0, nullptr);
     return set;
+}
+
+void GxRenderer::drop_texture_sets() {
+    ++frame_;
+    if (frame_ % 64) return;
+    std::vector<VkDescriptorSet> old;
+    std::erase_if(texture_sets_, [&](const auto& s) {
+        if (frame_ - s.second.frame < 128) return false;
+        old.push_back(s.second.set);
+        return true;
+    });
+    if (!old.empty()) on_complete([free = free_sets_, old = std::move(old)] { free->insert(free->end(), old.begin(), old.end()); });
 }
 
 GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached) {
@@ -1215,6 +1254,7 @@ void GxRenderer::prepare_copies(const gx::Frame& f) {
         make_image(now.image, kColor, size.width, size.height, 1,
                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         now.view = view_of(now.image);
+        now.view_number = ++views_;
         now.framebuffer = make_framebuffer(copy_pass_, {attachment_view(now.image, 0)}, size.width, size.height);
         // The resolution has changed: draws before the copy still show what was copied last. A new one has nothing to show.
         prepare(now.image, Use::COPY_DST);
@@ -1315,6 +1355,7 @@ const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
 
 void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options, bool wanted) {
     drop_textures();
+    drop_texture_sets();
     old_textures_ = f.old_textures;
     resize(options);
     take_vertices(f, cached);

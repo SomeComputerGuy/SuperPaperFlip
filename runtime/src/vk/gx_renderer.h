@@ -6,6 +6,7 @@
 #include <future>
 #include <map>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "gx/wide.h"
@@ -77,6 +78,7 @@ private:
         VkFormat format{};
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        uint32_t view_number = 0;
         uint32_t users = 0;   // textures that have it
         bool drawing = false;  // of a figure: there are thousands, so it goes with its last user
         std::optional<redraw::Pictures::Entry> unread;  // it is read once such pictures are wanted
@@ -84,6 +86,7 @@ private:
     struct Texture {
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        uint32_t view_number = 0;
         // only for a copy of the picture memory
         VkFramebuffer framebuffer = VK_NULL_HANDLE;
         VkBuffer bytes = VK_NULL_HANDLE;
@@ -134,6 +137,7 @@ private:
     void resize(const Options& options);
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);
     VkDescriptorSet texture_set(const gx::TextureSet& textures);
+    void drop_texture_sets();
     // `next`: what is cleared after it
     bool parts_of_layer(const gx::Frame& frame, uint32_t draw, const gx::Pipeline& pipeline, const std::vector<gx::Placement>& placed);  // into parts_
     void draw_calls(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const Tables& tables, uint32_t from, uint32_t to, const Clear& next);
@@ -200,6 +204,26 @@ private:
     std::shared_ptr<const redraw::Pictures> pictures_;
     std::unique_ptr<redraw::Reader> reader_;
     Texture white_;                  // for those that a draw does not use
+
+    // Sets stay from frame to frame. A view's number is never given to another one, so a set of a view that is gone is
+    // never found again, and is written anew for others once nobody has used it for some time.
+    using SetKey = std::array<uint64_t, 8>;
+    struct SetHash {
+        size_t operator()(const SetKey& k) const {
+            uint64_t h = 0;
+            for (uint64_t v : k) h = (h ^ v) * 0x9E3779B97F4A7C15ull, h ^= h >> 32;
+            return size_t(h);
+        }
+    };
+    struct KeptSet {
+        VkDescriptorSet set;
+        uint64_t frame;  // of the last use
+    };
+    std::unordered_map<SetKey, KeptSet, SetHash> texture_sets_;
+    std::vector<VkDescriptorPool> set_pools_;
+    const std::shared_ptr<std::vector<VkDescriptorSet>> free_sets_ = std::make_shared<std::vector<VkDescriptorSet>>();
+    uint64_t frame_ = 0;
+    uint32_t views_ = 0;  // how many have a number
 
     VkDescriptorSetLayout state_layout_ = VK_NULL_HANDLE, texture_layout_ = VK_NULL_HANDLE, copy_set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE, copy_layout_ = VK_NULL_HANDLE;
