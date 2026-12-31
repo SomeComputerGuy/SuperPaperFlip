@@ -64,6 +64,8 @@ bool light_at_rim(uint64_t texture) {
     return texture == 0x19A494788B4E7F9E || texture == 0x8BAA508EC5DD84D0 || texture == 0x1EB1083DE2AF4D1F;
 }
 
+bool loses_lines(uint64_t texture) { return texture == 0xA6AF6FEA79DCA9E2; }  // map/an2_08, a wall of bricks
+
 Fine too_fine_for_shapes(uint64_t texture) {
     if (texture == 0xCDBA224115D77ECC || texture == 0xCC29AA3AFCD23EFE) return Fine::Other;  // wicon.tpl 330, a mask with a light on it, and 278, noodles
     // wicon.tpl 167 to 190: two sets of the counters' numbers, x and /
