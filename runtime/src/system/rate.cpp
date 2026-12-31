@@ -32,17 +32,20 @@ enum : uint32_t {
     kRequests = kState + 0x4C,  // how many there are at kRequest
     kMoved = kState + 0x50,     // the player's part of this step has been: the length is that of this one
     kSecond = kState + 0x54,    // the step before this one was a second half
+    kNpcs = kState + 0x58,      // the characters' lengths of the step are those of a whole one
     kChoices = kState + 0x60,   // what a whole step decided for its second half: the sixtieth, the choice
 };
 // What the whole units asked to be drawn in their last step: unit, camera, mode, distance, function, its argument, part of the picture
 constexpr uint32_t kRequest = guestmap::kModBase + 0x2000, kRequestSize = 0x20, kMostRequests = 0x800;
+constexpr uint32_t kNpcWay = kRequest + kMostRequests * kRequestSize;  // of each character: the sixtieth, its way in the second half of it
 
 // ---- the game's memory. The game's global values: a pointer at `globals`
-struct Variables { uint32_t globals, scale, remotes, scissor; } g_at;
+struct Variables { uint32_t globals, scale, remotes, scissor, npcs; } g_at;
 struct Functions { uint32_t draw_request; } g_call;
 enum : uint32_t { kPerSecond = 0x04, kDelta = 0x108 };                           // steps a second; ticks of the last step
 enum : uint32_t { kHeld = 0x6C, kPressed = 0x70, kReleased = 0x74 };             // of the first Remote
 constexpr uint32_t kRepeated = 0x80000000;                                       // in kHeld
+constexpr uint32_t kNpcSize = 0x748, kNpcSeconds = 0x444, kNpcTicks = 0x430;     // a character's own length of the step
 uint32_t globals() { return ld32(g_at.globals); }
 
 bool fast() { return ld32(kFast) != 0; }
@@ -123,9 +126,9 @@ void drawing_asked(Cpu* c) {
     st32(r + 24, ld32(g_at.scissor));
     st32(kRequests, n + 1);
 }
-void forget(uint32_t unit) {  // it is gone
+void forget(uint32_t from, uint32_t size) {  // a unit, or what it draws, is gone
     for (uint32_t i = 0, n = ld32(kRequests); i < n; i++)
-        if (const uint32_t r = kRequest + i * kRequestSize; ld32(r) == unit || ld32(r + 20) == unit) st32(r, 0);
+        if (const uint32_t r = kRequest + i * kRequestSize; ld32(r) - from < size || ld32(r + 20) - from < size) st32(r, 0);
 }
 
 // ---- the steps
@@ -179,18 +182,44 @@ template <List kList, bool kWhole> void gate(Cpu* c) {
     if (half()) repeat(c, c->r[3]), c->r[3] = 0, c->pc = 0;
     else enter(c->r[3]);
 }
-void gate_first(Cpu* c) {  // a script's function that keeps its own count begins, in any step
-    if (fast() && listed(kScript60, c->ctr)) enter(c->r[3]);
+void npc_steps(bool longer) {
+    const uint32_t npcs = ld32(g_at.npcs);
+    if (!npcs) return;
+    const uint32_t first = ld32(npcs + 8), n = ld32(npcs + 4);
+    for (uint32_t npc = first; npc < first + n * kNpcSize; npc += kNpcSize) {
+        stf32(npc + kNpcSeconds, ldf32(npc + kNpcSeconds) * (longer ? 2 : 0.5f));
+        st_ticks(npc + kNpcTicks, longer ? ld_ticks(npc + kNpcTicks) << 1 : ld_ticks(npc + kNpcTicks) >> 1);
+    }
 }
+// A script's function that keeps its own count: it begins in any step and is called again in whole ones. In its script it
+// may move a character by that one's length of a step.
+void gate_script(Cpu* c, bool begins) {
+    if (!fast() || !listed(kScript60, c->ctr)) return;
+    if (half() && !begins) return repeat(c, c->r[3]), c->r[3] = 0, c->pc = 0, void();
+    enter(c->r[3]);
+    if (ld32(kSecond)) st32(kNpcs, 1), npc_steps(true);
+}
+void script_begins(Cpu* c) { gate_script(c, true); }
+void script_again(Cpu* c) { gate_script(c, false); }
 void gate_end(Cpu* c) {
     if (!ld32(kInside)) return;
+    if (ld32(kNpcs)) st32(kNpcs, 0), npc_steps(false);
     const bool buttons = ld32(kButtons);
     leave();
     if (buttons) add_buttons();
 }
 void part_end(Cpu*) { leave(); }
-void deleted(Cpu* c) {
-    if (fast()) forget(c->r[3]);
+void deleted(Cpu* c) {  // an effect
+    if (fast() && c->r[3]) forget(c->r[3], 1);
+}
+void freed(Cpu* c) {
+    if (fast() && c->r[4]) forget(c->r[4], ld32(c->r[4] - 0x0C));
+}
+void freed_movable(Cpu* c) {
+    if (fast() && c->r[3]) forget(ld32(c->r[3]), std::max(ld32(c->r[3] + 4), 1u));
+}
+void moved(Cpu* c) {
+    if (fast()) forget(c->r[4], std::max(c->r[5], 1u));
 }
 
 // ---- single places
@@ -212,6 +241,41 @@ template <int kF> void twice(Cpu* c) {
 }
 template <int kR> void twice_steps(Cpu* c) {  // a number of steps
     if (fast()) c->r[kR] *= 2;
+}
+template <int kF> void quarter(Cpu* c) {  // what a speed per step grows by in each step
+    if (fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * 0.25);
+}
+template <int kSum, int kF> void half_added(Cpu* c) {  // kSum + kF comes next
+    if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 - c->f[kF].ps0 * 0.5;
+}
+template <int kF, int kShare> void share_of(Cpu* c) {  // the distance itself, as its share is kept for others
+    if (const double part = c->f[kShare].ps0; fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * (1 - std::sqrt(1 - part)) / part);
+}
+template <int kTo, int kFrom> void held(Cpu* c) {  // a count that isn't changed in the second half
+    if (half()) c->r[kTo] = c->r[kFrom], c->pc = 0;
+}
+template <int kF> void round_by_half(Cpu* c) {  // made a whole number next: both halves together are what one step was
+    if (half()) c->f[kF].ps0 = std::ceil(c->f[kF].ps0);
+}
+template <int kF> void longer_if_two(Cpu* c) {  // the time since the last whole step
+    if (fast() && !half() && ld32(kSecond)) c->f[kF].ps0 = (float)(c->f[kF].ps0 * 2);
+}
+void keep_part_place(Cpu* c) {  // where a character's part was before the last two steps
+    if (fast() && !half() && ld32(kSecond)) c->pc = 0;
+}
+// The way a character (r26) went in this step, to choose its picture and side by. Those that are moved in whole steps
+// would stand in every second one, so a whole step looks at the way of both.
+void npc_moved(Cpu* c) {
+    if (!fast()) return;
+    const uint32_t kept = kNpcWay + (c->r[26] - ld32(ld32(g_at.npcs) + 8)) / kNpcSize * 16, way = c->r[1] + 0x50, period = ld32(kPeriod);
+    if (half()) {
+        st32(kept, period), st32(kept + 4, ld32(way)), st32(kept + 8, ld32(way + 4)), st32(kept + 12, ld32(way + 8));
+        c->pc = 0;
+    } else if (ld32(kept) == period - 1)
+        for (uint32_t i = 0; i < 12; i += 4) stf32(way + i, ldf32(way + i) + ldf32(kept + 4 + i));
+}
+template <int kR> void half_steps(Cpu* c) {  // a number of steps for the scripts, whose steps are sixtieths
+    if (fast() && !ld32(kInside)) c->r[kR] /= 2;
 }
 template <int kF> void step_length(Cpu* c) {  // in place of the game's 1
     if (fast()) c->f[kF].ps0 = ldf32(g_at.scale);
@@ -238,7 +302,7 @@ struct Place {
     int32_t to;    // how far it may go on, 0: it doesn't; the number of the list or variable
     uint32_t at[7];
 };
-enum Variable : int32_t { kGlobals = 100, kScale, kRemotes, kScissor, kDrawRequest };
+enum Variable : int32_t { kGlobals = 100, kScale, kRemotes, kScissor, kNpcWork, kDrawRequest };
 #include "rate_places.inc"
 
 }  // namespace
@@ -250,7 +314,7 @@ bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites
     if (known == std::end(kPrograms)) return err = "the places for 120 steps a second are not known in this program", false;
     const auto disc = known - std::begin(kPrograms);
     for (auto& list : g_lists) list.clear();
-    uint32_t* const variables[] = {&g_at.globals, &g_at.scale, &g_at.remotes, &g_at.scissor, &g_call.draw_request};
+    uint32_t* const variables[] = {&g_at.globals, &g_at.scale, &g_at.remotes, &g_at.scissor, &g_at.npcs, &g_call.draw_request};
     for (const Place& p : kPlaces) {
         const uint32_t at = p.at[disc];
         if (!at) continue;
