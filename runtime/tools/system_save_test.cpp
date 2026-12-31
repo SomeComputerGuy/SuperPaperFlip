@@ -109,4 +109,18 @@ void save_tests(const std::string& folder) {
     check(nand::keep_on_device("/title/data", folder, err) && *nand::find("/title/data/wiimario00") == used && *nand::find("/title/data/wiimario01") == save_file::damaged() &&
               *nand::find("/title/data/wiimario02") == save_file::damaged() && read(folder + "/wiimario01").empty(), "the game gets a damaged file as one that it calls so, and the device keeps it");
     nand::clear();
+
+    const auto played = [&](uint32_t minutes, uint8_t level) {
+        Bytes s = used;
+        for (int i = 0; i < 4; i++) s[0x1C + i] = (uint8_t)(minutes * 3600 >> (24 - 8 * i));
+        return with(s, 0x1B17, level);
+    };
+    const std::string stays = folder + "/stays";
+    saves::read(stays, files, err);
+    check(save_file::look(played(600, 1)).minutes == 600, "the time played");
+    good = saves::write(stays, "wiimario00", played(600, 1)) && saves::write(stays, "wiimario00", played(610, 1)) && saves::write(stays, "wiimario00", unused);
+    for (int i = 1; i <= 14; i++) good &= saves::write(stays, "wiimario00", played(i, 2));
+    check(good && read(stays + "/backups/wiimario00.2.kept") == played(610, 1) && count(stays + "/backups") == saves::kBackups + 1, "a long game under a new one stays");
+    good = saves::write(stays, "wiimario00", played(100, 3)) && saves::remove(stays, "wiimario00");
+    check(good && count(stays + "/backups") == saves::kBackups + 2 && !fs::exists(stays + "/backups/wiimario00.2"), "so does one that is deleted");
 }

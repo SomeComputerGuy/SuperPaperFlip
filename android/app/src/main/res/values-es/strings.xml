@@ -752,7 +752,7 @@
     <string name="folder_uninstall">Android borra esto al desinstalar la app.</string>
     <string name="folder_settings_bad">Este archivo de ajustes no se puede leer. No ha cambiado nada.</string>
     <string name="folder_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>
-    <string name="opt_kept_saves_hint">Cada vez que guardas en el juego se conserva el archivo anterior: los diez últimos de cada uno. También toda tu partida de antes de una restauración. Aquí puedes recuperar una.</string>
+    <string name="opt_kept_saves_hint">Cada vez que guardas en el juego se conserva el archivo anterior: los diez últimos de cada uno. También toda tu partida de antes de una restauración. Una partida con más de una hora más de juego que la siguiente se queda siempre. Aquí puedes recuperar una.</string>
     <string name="folders_hint">Dónde se guardan tus partidas, estados y ajustes</string>
     <string name="kept_save_whole">Toda la partida de antes de una restauración o de una copia modificada</string>
     <string name="kept_save_file">Archivo %1$d, nivel %2$d</string>

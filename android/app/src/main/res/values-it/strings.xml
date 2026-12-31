@@ -752,7 +752,7 @@
     <string name="folder_uninstall">Android lo elimina quando l\'app viene disinstallata.</string>
     <string name="folder_settings_bad">Questo file delle impostazioni non si può leggere. Non è cambiato nulla.</string>
     <string name="folder_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
-    <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato il file precedente: gli ultimi dieci di ciascuno. Anche tutto il tuo salvataggio di prima di un ripristino. Qui puoi riprenderne uno.</string>
+    <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato il file precedente: gli ultimi dieci di ciascuno. Anche tutto il tuo salvataggio di prima di un ripristino. Un salvataggio con oltre un\'ora di gioco in più rispetto a quello successivo resta sempre. Qui puoi riprenderne uno.</string>
     <string name="folders_hint">Dove sono conservati salvataggi, stati e impostazioni</string>
     <string name="kept_save_whole">Salvataggio intero di prima di un ripristino o di una copia modificata</string>
     <string name="kept_save_file">File %1$d, livello %2$d</string>

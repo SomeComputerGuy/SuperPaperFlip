@@ -755,7 +755,7 @@
     <string name="folder_uninstall">Android deletes this when the app is uninstalled.</string>
     <string name="folder_settings_bad">This settings file can\'t be read. Nothing was changed.</string>
     <string name="folder_not_deleted">Some files could not be deleted. Try it again.</string>
-    <string name="opt_kept_saves_hint">Each time you save in the game, the file from before is kept, the last ten of each. So is your whole save from before a restore. Here you can bring one back.</string>
+    <string name="opt_kept_saves_hint">Each time you save in the game, the file from before is kept, the last ten of each. So is your whole save from before a restore. A save with over an hour more play than the one after it always stays. Here you can bring one back.</string>
     <string name="folders_hint">Where your saves, save states and settings are kept</string>
     <string name="kept_save_whole">Whole save from before a restore or a changed copy</string>
     <string name="kept_save_file">File %1$d, level %2$d</string>

@@ -752,7 +752,7 @@
     <string name="folder_uninstall">アプリをアンインストールすると、Androidがこれを削除します。</string>
     <string name="folder_settings_bad">この設定ファイルは読み込めません。何も変わっていません。</string>
     <string name="folder_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
-    <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のファイルを残します（それぞれ最新の10個）。復元する前のセーブデータ全体も残ります。ここから戻せます。</string>
+    <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のファイルを残します（それぞれ最新の10個）。復元する前のセーブデータ全体も残ります。次のデータよりプレイ時間が1時間以上長いデータは、ずっと残ります。ここから戻せます。</string>
     <string name="folders_hint">セーブデータ、途中セーブ、設定の保存場所</string>
     <string name="kept_save_whole">復元する前、または改造されたゲームを動かす前のセーブデータ全体</string>
     <string name="kept_save_file">ファイル%1$d、レベル%2$d</string>

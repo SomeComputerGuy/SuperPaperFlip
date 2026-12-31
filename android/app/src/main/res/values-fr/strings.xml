@@ -752,7 +752,7 @@
     <string name="folder_uninstall">Android supprime cela quand l\'application est désinstallée.</string>
     <string name="folder_settings_bad">Ce fichier de réglages est illisible. Rien n\'a changé.</string>
     <string name="folder_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
-    <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, le fichier précédent est gardé : les dix derniers de chacun. Toute votre sauvegarde d\'avant une restauration l\'est aussi. Vous pouvez en reprendre une ici.</string>
+    <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, le fichier précédent est gardé : les dix derniers de chacun. Toute votre sauvegarde d\'avant une restauration l\'est aussi. Une sauvegarde qui a plus d\'une heure de jeu de plus que la suivante reste toujours. Vous pouvez en reprendre une ici.</string>
     <string name="folders_hint">Où sont gardés vos sauvegardes, états et réglages</string>
     <string name="kept_save_whole">Sauvegarde entière d\'avant une restauration ou une copie modifiée</string>
     <string name="kept_save_file">Fichier %1$d, niveau %2$d</string>

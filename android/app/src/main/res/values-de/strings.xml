@@ -752,7 +752,7 @@
     <string name="folder_uninstall">Android löscht das, wenn die App deinstalliert wird.</string>
     <string name="folder_settings_bad">Diese Einstellungsdatei lässt sich nicht lesen. Es wurde nichts geändert.</string>
     <string name="folder_not_deleted">Einige Dateien konnten nicht gelöscht werden. Versuche es noch einmal.</string>
-    <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird die vorherige Datei aufbewahrt, von jeder die letzten zehn. Ebenso dein ganzer Spielstand von vor einer Wiederherstellung. Hier kannst du einen zurückholen.</string>
+    <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird die vorherige Datei aufbewahrt, von jeder die letzten zehn. Ebenso dein ganzer Spielstand von vor einer Wiederherstellung. Ein Spielstand mit über einer Stunde mehr Spielzeit als der danach bleibt immer. Hier kannst du einen zurückholen.</string>
     <string name="folders_hint">Wo deine Spielstände, Speicherstände und Einstellungen liegen</string>
     <string name="kept_save_whole">Ganzer Spielstand von vor einer Wiederherstellung oder einer geänderten Kopie</string>
     <string name="kept_save_file">Datei %1$d, Level %2$d</string>
