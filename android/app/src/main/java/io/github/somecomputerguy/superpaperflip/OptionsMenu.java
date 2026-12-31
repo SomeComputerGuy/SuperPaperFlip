@@ -999,7 +999,7 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, Updater.pre(a.prefs), on -> a.prefs.edit().putBoolean(Updater.PRE, on).apply());
         }
         group(R.string.opt_group_trouble);
-        submenu(R.string.opt_restart, R.string.opt_restart_hint, "", a::askRestart);
+        submenu(rowText(a.getString(R.string.opt_restart), a.getString(R.string.opt_restart_hint)), a::askRestart);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
     }
 
