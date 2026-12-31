@@ -314,26 +314,39 @@ private:
         if (isSlow || P.noted.hardware.count(cur)) ci->setIsNoInline();  // see call()
         B.CreateRetVoid();
     }
-    // an indirect call or jump to the address in pc: game code is looked up in g_ppc_text_table
-    // right here (one range check and load); anything else, or an address without a function, goes
-    // through ppc_dispatch (interpreter.cpp)
-    void dispatch(bool isTail) {
+    // an indirect call or jump to `pc`: game code is looked up in g_ppc_text_table right here (one
+    // range check and load); anything else, or an address without a function, goes through
+    // ppc_dispatch (interpreter.cpp), which reads the address from the Cpu
+    void dispatch(llvm::Value* pc, bool isTail) {
         llvm::Function* d = external("ppc_dispatch");
-        llvm::Value* off = B.CreateSub(load32(offsetof(Cpu, pc)), B.getInt32(guestmap::kTextBase));
+        llvm::Value* off = B.CreateSub(pc, B.getInt32(guestmap::kTextBase));
         llvm::Value* inText = B.CreateICmpULT(off, B.getInt32(guestmap::kTextSize));
         llvm::Value* idx = B.CreateSelect(inText, B.CreateLShr(off, 2), B.getInt32(0));
         llvm::GlobalVariable* table = M.getGlobalVariable("g_ppc_text_table");
         if (!table)
             table = new llvm::GlobalVariable(M, ptrTy, false, llvm::GlobalValue::ExternalLinkage, nullptr, "g_ppc_text_table");
-        llvm::Value* base = B.CreateLoad(ptrTy, table);
+        llvm::LoadInst* base = B.CreateLoad(ptrTy, table);
+        base->setMetadata(llvm::LLVMContext::MD_invariant_load, llvm::MDNode::get(C, {}));
         llvm::Value* fn = B.CreateLoad(ptrTy, B.CreateInBoundsGEP(ptrTy, base, B.CreateZExt(idx, B.getInt64Ty())));
         llvm::Value* found = B.CreateAnd(inText, B.CreateICmpNE(fn, llvm::ConstantPointerNull::get(ptrTy)));
-        llvm::Value* target = B.CreateSelect(found, fn, d);
-        llvm::CallInst* ci = B.CreateCall(fnTy, target, {c});
-        if (isTail) {
-            ci->setTailCallKind(llvm::CallInst::TCK_MustTail);
-            B.CreateRetVoid();
-        }
+        auto* fast = llvm::BasicBlock::Create(C, "", F);
+        auto* slow = llvm::BasicBlock::Create(C, "", F);
+        auto* after = isTail ? nullptr : llvm::BasicBlock::Create(C, "", F);
+        B.CreateCondBr(found, fast, slow, llvm::MDBuilder(C).createBranchWeights(1 << 20, 1));
+        const auto to = [&](llvm::BasicBlock* bb, llvm::Value* target) {
+            B.SetInsertPoint(bb);
+            if (target == d) store32(offsetof(Cpu, pc), pc);
+            llvm::CallInst* ci = B.CreateCall(fnTy, target, {c});
+            if (isTail) {
+                ci->setTailCallKind(llvm::CallInst::TCK_MustTail);
+                B.CreateRetVoid();
+            } else {
+                B.CreateBr(after);
+            }
+        };
+        to(fast, fn);
+        to(slow, d);
+        if (after) B.SetInsertPoint(after);
     }
     // the work of a jump or call, as the interpreter counts it (interpreter.cpp)
     void jump_work(uint32_t addr, uint32_t tgt) {
@@ -398,8 +411,7 @@ private:
             return;
         }
         if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
-        store32(offsetof(Cpu, pc), tgt);
-        dispatch(true);
+        dispatch(B.getInt32(tgt), true);
     }
     void call(uint32_t addr, uint32_t tgt) {
         auto ic = P.importCalls.find(addr);
@@ -414,8 +426,7 @@ private:
         if (tgt == addr + 4) {
             if ((P.word(addr) >> 26) == 18 && tgt == end) {
                 if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
-                store32(offsetof(Cpu, pc), tgt);
-                return dispatch(true);
+                return dispatch(B.getInt32(tgt), true);
             }
             return;
         }
@@ -425,8 +436,7 @@ private:
             if (P.noted.hardware.count(cur)) ci->setIsNoInline();
             return;
         }
-        store32(offsetof(Cpu, pc), tgt);
-        dispatch(false);
+        dispatch(B.getInt32(tgt), false);
     }
     void indirect_jump(uint32_t addr) {
         llvm::Value* ctr = load32(offsetof(Cpu, ctr));
@@ -445,8 +455,7 @@ private:
             B.CreateBr(fallback);
         }
         B.SetInsertPoint(fallback);
-        store32(offsetof(Cpu, pc), ctr);
-        dispatch(true);
+        dispatch(ctr, true);
     }
 
     // whether a conditional branch is taken (nullptr: always); it may count CTR down
@@ -557,8 +566,7 @@ private:
                     resume_point(a);
                     llvm::Value* t = load32(lr ? offsetof(Cpu, lr) : offsetof(Cpu, ctr));
                     store32(offsetof(Cpu, lr), a + 4);
-                    store32(offsetof(Cpu, pc), t);
-                    dispatch(false);
+                    dispatch(t, false);
                 } else if (lr) {
                     B.CreateRetVoid();
                 } else {
