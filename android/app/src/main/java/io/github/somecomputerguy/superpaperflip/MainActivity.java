@@ -1980,6 +1980,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final boolean there = onTv.surface() != null, before = both;
         both = !there && bothOffered() && SafeStart.used("both_below", prefs.getBoolean("both_below", false) ? 1 : 0) != 0;
         applyAspect();
+        SafeStart.option("lines", lines());  // Automatic may be another on this display
         applyLevelPage();
         pagePlace.setVisibility(there || both ? View.VISIBLE : View.GONE);
         if (both != before) pagePlace.getParent().requestLayout();
