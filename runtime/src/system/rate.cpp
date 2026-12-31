@@ -50,6 +50,7 @@ bool fast() { return ld32(kParts) != 0; }
 uint32_t g_picture_at = 0;                         // the retrace at which the last picture began
 uint64_t g_picture_start = 0, g_picture_away = 0;  // the work when it did, and what others had taken by then
 uint64_t g_due_away = 0;                           // the same at the retrace kDue
+float g_left = 0;                                 // left()
 uint32_t retraces() { return console::machine.video.fields - ld32(kFirst); }
 
 // The addresses that rate_places.inc lists for a use
@@ -219,6 +220,7 @@ void sort(Cpu* c) {  // a picture begins
     g_picture++, g_picture_at = retraces(), g_picture_start = console::work_done(c), g_picture_away = console::away();
     if (ld32(kStep) != g_step) g_step = ld32(kStep), g_drawings.clear(), g_cameras.clear();  // a save state
     const uint32_t parts = ld32(kParts), n = g_picture_at, due = again() ? ld32(kDue) : (n + parts - 1) / parts * parts;
+    g_left = n < due ? (float)(due - n) / (float)parts : 0;  // it may begin late
     if (n < due) go_ahead();
     if (again()) {  // sorted from the same order as before, or equal ones would change theirs
         for (uint32_t i = 0; i < ld32(kRequests); i++) st32(ld32(g_at.order) + i * 4, ld32(g_at.request) + i * 16);
@@ -320,12 +322,12 @@ template <int kSum, int kF> void unadded(Cpu* c) {  // kSum + kF comes next
 }
 
 struct Place {
-    PpcFunc run;   // nullptr: an address for a list or a variable
-    int32_t to;    // how far it may go on, 0: it doesn't; the number of the list or variable
-    uint32_t op;   // the first 6 bits of the instruction, 0: none
+    PpcFunc run;   // nullptr: an address for a list, a variable or a function
+    int32_t to;    // how far it may go on, 0: it doesn't; the number of the list, variable or function
+    uint32_t code, mask, to_code, to_mask;  // the instructions here and where it goes on; not in the mask: how far away something is
     uint32_t at[7];
 };
-enum Variable : int32_t { kGlobals = 100, kRequestCount, kRequest, kOrder, kCameraNumber, kSeed, kSeed2, kHud, kCamera, kPictureDone, kHudDrawing };
+enum Variable : int32_t { kGlobals = 100, kRequestCount, kRequest, kOrder, kCameraNumber, kSeed, kSeed2, kHud, kVariables, kCamera = kVariables, kPictureDone, kHudDrawing };  // up to kHud: at an instruction that uses it
 #include "rate_places.inc"
 
 }  // namespace
@@ -336,14 +338,22 @@ bool possible() { return g_possible.load(std::memory_order_relaxed); }
 int parts() { return (int)std::max(ld32(kParts), 1u); }
 bool of_the_game() { return retraces() % (uint32_t)parts() == 0; }
 bool again() { return ld32(kPart) != 0; }
-float left() { return fast() ? (float)(ld32(kParts) - 1 - ld32(kPart)) / (float)ld32(kParts) : 0; }
+float left() { return fast() ? g_left : 0; }
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     const auto drawing = std::ranges::find_if(kPlaces, [](const Place& p) { return p.to == kHudDrawing; });
     const auto its = map.find("hudDisp");
     const size_t disc = its == map.end() ? std::size(drawing->at) : (size_t)(std::ranges::find(drawing->at, its->second) - drawing->at);
     if (disc == std::size(drawing->at)) return err = "the places for more than 60 pictures a second are not known in this program", false;
-    g_possible = std::ranges::all_of(kPlaces, [&](const Place& p) { return !p.at[disc] || !p.op || (program.inText(p.at[disc]) && program.word(p.at[disc]) >> 26 == p.op); });
+    const auto word = [&](uint32_t at) { return program.inText(at) ? program.word(at) : 0; };
+    uint32_t small[2] = {};  // r2 and r13: set in the start-up code by lis and ori
+    for (uint32_t i = 0; i < 2; i++)
+        for (uint32_t at = program.entry, r = i ? 13 : 2; at < program.entry + 0x1000 && !small[i]; at += 4)
+            if (word(at) >> 16 == (0x3C00 | r << 5) && word(at + 4) >> 16 == (0x6000 | r << 5 | r)) small[i] = word(at) << 16 | (word(at + 4) & 0xFFFF);
+    g_possible = small[0] && small[1] && std::ranges::all_of(kPlaces, [&](const Place& p) {
+        const uint32_t at = p.at[disc];
+        return !at || ((word(at) & p.mask) == p.code && (!p.to_mask || (word(at + p.to) & p.to_mask) == p.to_code));
+    });
     if (!g_possible) return LOG("[rate] the program was changed where more than 60 pictures a second need it as it was"), true;
     for (auto& list : g_lists) list.clear();
     uint32_t* const variables[] = {&g_at.globals, &g_at.requests, &g_at.request, &g_at.order, &g_at.camera, &g_at.seeds[0], &g_at.seeds[1], &g_at.hud, &g_call.camera, &g_call.picture_done, &g_call.hud};
@@ -351,7 +361,8 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         const uint32_t at = p.at[disc];
         if (!at) continue;
         if (p.run) sites.push_back({at, p.run, p.to ? at + p.to : 0, p.run == begin_step ? 0 : kParts});
-        else if (p.to >= kGlobals) *variables[p.to - kGlobals] = at;
+        else if (p.to >= kVariables) *variables[p.to - kGlobals] = at;
+        else if (p.to >= kGlobals) *variables[p.to - kGlobals] = small[(word(at) >> 16 & 31) == 13] + (uint32_t)(int16_t)word(at);
         else g_lists[p.to].push_back(at);
     }
     for (auto& list : g_lists) std::ranges::sort(list);

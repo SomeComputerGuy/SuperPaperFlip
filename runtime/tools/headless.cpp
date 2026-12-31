@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "disc/image.h"
+#include "drawn_again.h"
 #include "fifo_writer.h"
 #include "gx/bounding_box.h"
 #include "guest_map.h"
@@ -83,6 +84,8 @@ namespace {
           "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
           "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h): each change\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
+          "  --drawn-again <file> <n>   with --interpret and --changed: what drawing a step once more (rate.h) changed in memory, and the\n"
+          "                             instructions that did; every n-th time also what none of them wrote (0: never)\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
           "  --sound <file>             what the console plays, as WAV\n"
@@ -236,6 +239,7 @@ struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud
         file.write((const char*)ppc_ptr(guestmap::kTextBase), guestmap::kTextSize);
         file.write((const char*)ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size);
     }
+    drawn_again::end();
     if (g_log) fclose(g_log);
     if (g_sound.file) end_sound();
     fflush(stdout);
@@ -601,7 +605,8 @@ int run(int argc, char** argv) {
     std::string code, error, folder = argv[1];
     bool interpret = false, changed = false;
     int language = -1;
-    std::string state_at;
+    std::string state_at, drawn_file;
+    uint32_t drawn_each = 0;
     std::vector<std::string> without;
     std::vector<Watched> watched;
     wii::Bytes text;
@@ -631,6 +636,7 @@ int run(int argc, char** argv) {
         else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
+        else if (option == "--drawn-again") drawn_file = next(), drawn_each = whole<uint32_t>(next());
         else if (option == "--items") g_list_items = true;
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
@@ -715,6 +721,7 @@ int run(int argc, char** argv) {
         recomp::Program complete;
         if (!source.load(complete, error)) fatal("%s", error.c_str());
         mark_functions(complete);
+        if (!drawn_file.empty()) drawn_again::begin(drawn_file.c_str(), drawn_each);
     } else {
         std::filesystem::create_directories(code);
         const std::string key = recomp::code_cache_key(source, code);
