@@ -97,7 +97,7 @@
     <string name="opt_page_advanced_hint">VSync, journal, cache des shaders</string>
     <string name="opt_page_advanced_hint_driver">Pilote GPU, VSync, journal, cache des shaders</string>
     <string name="opt_level_page">Page du niveau sur le second écran</string>
-    <string name="opt_level_page_hint">Y affiche PC, points et pièces pendant le jeu. Inachevé : les cartes et le tactile viendront plus tard.</string>
+    <string name="opt_level_page_hint">Y affiche pendant le jeu la carte de la salle où vous êtes, avec PC, points et pièces.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Points</string>
     <string name="page_coins">Pièces</string>

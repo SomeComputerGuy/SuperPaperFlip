@@ -97,7 +97,7 @@
     <string name="opt_page_advanced_hint">VSync, registo, cache de shaders</string>
     <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, registo, cache de shaders</string>
     <string name="opt_level_page">Página do nível no segundo ecrã</string>
-    <string name="opt_level_page_hint">Mostra lá PV, pontos e moedas enquanto jogas. Por acabar: os mapas e o toque vêm mais tarde.</string>
+    <string name="opt_level_page_hint">Mostra lá, enquanto jogas, um mapa da sala em que estás, com PV, pontos e moedas.</string>
     <string name="page_hp">PV</string>
     <string name="page_score">Pontos</string>
     <string name="page_coins">Moedas</string>

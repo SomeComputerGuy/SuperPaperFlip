@@ -97,7 +97,7 @@
     <string name="opt_page_advanced_hint">VSync, Protokoll, Shader-Cache</string>
     <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Protokoll, Shader-Cache</string>
     <string name="opt_level_page">Levelseite auf dem zweiten Bildschirm</string>
-    <string name="opt_level_page_hint">Zeigt dort beim Spielen KP, Punkte und Münzen. Noch nicht fertig: Karten und Berührung kommen später.</string>
+    <string name="opt_level_page_hint">Zeigt dort beim Spielen eine Karte des Raums, in dem du bist, dazu KP, Punkte und Münzen.</string>
     <string name="page_hp">KP</string>
     <string name="page_score">Punkte</string>
     <string name="page_coins">Münzen</string>

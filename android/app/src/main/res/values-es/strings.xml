@@ -97,7 +97,7 @@
     <string name="opt_page_advanced_hint">VSync, registro, caché de shaders</string>
     <string name="opt_page_advanced_hint_driver">Controlador de GPU, VSync, registro, caché de shaders</string>
     <string name="opt_level_page">Página de nivel en la segunda pantalla</string>
-    <string name="opt_level_page_hint">Muestra allí PC, puntos y monedas mientras juegas. Sin terminar: los mapas y el control táctil llegarán más adelante.</string>
+    <string name="opt_level_page_hint">Muestra allí, mientras juegas, un mapa de la sala en la que estás, con PC, puntos y monedas.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Puntos</string>
     <string name="page_coins">Monedas</string>

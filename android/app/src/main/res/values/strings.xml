@@ -100,7 +100,7 @@
     <string name="opt_page_advanced_hint">VSync, log, shader cache</string>
     <string name="opt_page_advanced_hint_driver">GPU driver, VSync, log, shader cache</string>
     <string name="opt_level_page">Level page on the second screen</string>
-    <string name="opt_level_page_hint">Shows HP, score and coins there while you play. Unfinished: maps and touch are still to come.</string>
+    <string name="opt_level_page_hint">While you play, it shows a map of the room you are in, with HP, score and coins.</string>
     <string name="page_hp">HP</string>
     <string name="page_score">Score</string>
     <string name="page_coins">Coins</string>
