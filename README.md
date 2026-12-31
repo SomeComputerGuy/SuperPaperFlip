@@ -7,6 +7,12 @@ Super Paper Mario, from your own Wii disc,<br>
 on Android, Windows, Linux and Mac.
 </p>
 
+<div align="center">
+
+[<img src="https://img.shields.io/github/v/release/SomeComputerGuy/SuperPaperFlip?include_prereleases&style=for-the-badge&label=Newest%20alpha" alt="Newest alpha" height="28">](https://github.com/SomeComputerGuy/SuperPaperFlip/releases) [<img src="https://img.shields.io/github/downloads/SomeComputerGuy/SuperPaperFlip/total?style=for-the-badge&label=Downloads" alt="Total downloads" height="28">](https://github.com/SomeComputerGuy/SuperPaperFlip/releases) [<img src="https://img.shields.io/badge/Obtainium-Add%20to%20Obtainium-blueviolet?style=for-the-badge&logo=android" alt="Add to Obtainium" height="28">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.somecomputerguy.superpaperflip%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSomeComputerGuy%2FSuperPaperFlip%22%2C%22author%22%3A%22SomeComputerGuy%22%2C%22name%22%3A%22SuperPaperFlip%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)
+
+</div>
+
 - **Native port:** runs the game's own code, translated on your device.
 - **Every release:** the game starts from all eight Wii discs (USA, Europe, Japan and Korea).
 
@@ -69,6 +75,8 @@ Download it from the [releases page](https://github.com/SomeComputerGuy/SuperPap
 
 The Mac files take longer to build and are added to a release later.
 
+Use Obtainium? The **Add to Obtainium** button at the top of this page adds SuperPaperFlip to it, with alpha versions included.
+
 | System | Needs |
 | --- | --- |
 | **Android** | Android 11 or newer, 64-bit ARM or x86-64 |
@@ -77,6 +85,8 @@ The Mac files take longer to build and are added to a release later.
 | **Mac** | macOS 13.3 or newer; Apple silicon or Intel |
 
 Every device also needs a graphics driver with Vulkan (on Android, Vulkan 1.1).
+
+**Linux:** both versions also come as .tar.gz. Unpack it and start `superpaperflip`.
 
 You can also [build it yourself](docs/BUILD.md).
 
@@ -98,7 +108,22 @@ You can also [build it yourself](docs/BUILD.md).
 </details>
 
 <details>
-<summary><b>3. Pick your game and play</b></summary>
+<summary><b>3. Start it</b></summary>
+
+- **Android:** install the APK and open it.
+  - **On a TV:** sideload the APK, for example with `adb install`.
+  - **TV controls:** you need a controller to play. The remote only works in the menus.
+- **Windows:** unpack the whole folder and start `SuperPaperFlip.exe`.
+  - If a blue warning pops up, choose **More info**, then **Run anyway**.
+- **Linux:** make the AppImage executable and start it.
+- **Mac:** unpack it and open `SuperPaperFlip`.
+  - macOS blocks it the first time, because the app is not notarized by Apple. Click **Done**.
+  - Then open **System Settings > Privacy & Security** and click **Open Anyway**.
+
+</details>
+
+<details>
+<summary><b>4. Pick your game and play</b></summary>
 
 - **Pick the file:** choose your disc image.
 - **First-time setup:** the app prepares the game for your device.
@@ -112,7 +137,7 @@ You can also [build it yourself](docs/BUILD.md).
 <details>
 <summary><b>Where your files are, and playing from a USB drive</b></summary>
 
-**Default folders:**
+**Default folders** (your save files are in `save`, save states in `states`):
 
 - **Android:** `Android/data/io.github.somecomputerguy.superpaperflip/files`
 - **Windows:** `%LOCALAPPDATA%\SuperPaperFlip\data`
@@ -122,6 +147,23 @@ You can also [build it yourself](docs/BUILD.md).
 **Playing from a USB drive** (Windows, Linux and Mac):
 - Make an empty folder called `portable` next to the program.
 - Everything is kept in there from then on (what you already have isn't moved for you).
+- When you update, move the folder next to the new program.
+
+</details>
+
+<details>
+<summary><b>Updating, and keeping your save safe</b></summary>
+
+1. Save in the game and close it.
+2. Copy the `save` folder somewhere safe. The list above says where it is. On Android, connect the device to a computer to reach it.
+3. Install the new version over the old one. On a computer, just start the new one.
+
+**After updating:**
+- Your game, your saves and your settings are still there.
+- If the new version changes how the game is translated, the first start prepares it again. This can take as long as the first time.
+- Pictures that a new version draws better are redrawn. You can play meanwhile and let it go on later.
+- Save states from an older version may not load, so save in the game, too.
+- Android won't let you go back to an older version without uninstalling, and that can delete your save.
 
 </details>
 
@@ -265,6 +307,22 @@ Switch them on and off while you play. Back up your save first.
 - **No bad effects:** poison, slowness, reversed controls and the like
 - **No countdown** in the Pit of 100 Trials
 - **9999 arcade tokens**
+
+</details>
+
+<details>
+<summary><b>Frame rate and graphics</b></summary>
+
+- The game runs at 60 fps, as on the Wii, also with a European disc.
+- **Resolution:** on Android under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen.
+- **Too slow?** Choose a lower resolution there.
+
+**Already set up for you**
+
+| Device | Resolution |
+| --- | --- |
+| **Raspberry Pi 4** (Linux) | 480p, with the game's own pictures |
+| **Orange Pi 5** (Linux) | 1440p |
 
 </details>
 
