@@ -13,6 +13,8 @@ void want(bool on) {
     if (g_wanted.exchange(on) != on && on) g_shown = 0;
 }
 
+double rate() { return native_window::display_rate(); }
+
 bool read(Clock& out) {
     out.at = g_shown;
     out.period = (int64_t)(1e9 / native_window::display_rate());

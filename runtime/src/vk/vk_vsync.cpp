@@ -108,7 +108,18 @@ void run() {
     }
 }
 
+void start() {
+    static std::once_flag once;
+    std::call_once(once, [] { std::thread(run).detach(); });
+}
+
 }  // namespace
+
+double rate() {
+    start();  // the system tells the rate at once, and again when it changes
+    std::lock_guard<std::mutex> lk(g_mutex);
+    return g_clock.period > 0 ? 1e9 / (double)g_clock.period : 0;
+}
 
 void want(bool on) {
     if (g_want.exchange(on) == on) return;
@@ -117,8 +128,7 @@ void want(bool on) {
         g_clock.at = 0;
         g_seen = false;
     }
-    static std::once_flag once;
-    if (on) std::call_once(once, [] { std::thread(run).detach(); });
+    if (on) start();
     if (ALooper* l = g_looper.load()) ALooper_wake(l);
 }
 
