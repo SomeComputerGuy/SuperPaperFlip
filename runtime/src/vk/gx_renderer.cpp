@@ -233,6 +233,7 @@ struct GxRenderer::Tables {
         VkDescriptorSet textures;
     };
     std::vector<Layers> layers;
+    std::vector<gx::Placement> placed;  // each draw call; empty: as the game says
 };
 
 GxRenderer::GxRenderer() {
@@ -607,8 +608,10 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
 GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached) {
     Tables t;
     if (f.draws.empty()) return t;
-    std::vector<gx::Placement> placed(options_.wide.on() ? f.draws.size() : 0);
+    std::vector<gx::Placement>& placed = t.placed;
+    placed.resize(options_.wide.on() ? f.draws.size() : 0);
     std::vector<gx::Row> more_rows;
+    std::vector<uint32_t> first_more(placed.size());  // of each draw
     for (size_t n = 0; n < placed.size(); ++n) {
         const gx::TextureSet& s = f.textures[f.draws[n].textures];
         gx::CopiedTextures copied;
@@ -620,6 +623,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             if (c.y <= 0 && c.y + c.source_height >= gx::kScreenHeight) copied.down |= 1u << i;
         }
         placed[n] = options_.wide.of(f, f.draws[n], pipelines[f.draws[n].pipeline], cached, copied);
+        first_more[n] = uint32_t(more_rows.size());
         for (const auto& c : placed[n].coordinates) {
             const gx::State& state = f.states[f.draws[n].state];
             more_rows.insert(more_rows.end(), c.rows.begin(), c.rows.end());
@@ -645,13 +649,13 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     put(f.rows, first[3]);
     put(more_rows, first[4]);
     put(f.lights, first[5]);
-    uint32_t more_at = (first[4] - first[3]) / 4;  // counted as the frame's own rows are
+    const uint32_t more_at = (first[4] - first[3]) / 4;  // counted as the frame's own rows are
     t.buffer = u.buf;
     t.indices = u.offset;
 
     joins_.clear();
     // the clear or the copy between two draws keeps them apart
-    for (uint32_t n = 0, copy = 0; options_.join_layers && !options_.wide.on() && n < f.draws.size();) {
+    for (uint32_t n = 0, copy = 0; options_.join_layers && n < f.draws.size();) {
         while (copy < f.copies.size() && f.copies[copy].draws <= n) ++copy;
         const gx::Layers same = gx::same_layers(f, pipelines, cached, n, copy < f.copies.size() ? f.copies[copy].draws : uint32_t(f.draws.size()));
         uint32_t count = same.count;
@@ -663,8 +667,11 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         };
         // a layer with large holes costs less on its own
         for (uint32_t i = 0; count > 1 && i < count; ++i)
-            if (parts_of_layer(f, f.draws[n + i], p) || sharp_layer(n + i) != sharp_layer(n)) count = std::max(i, 1u);
-        if (count > 1) joins_.push_back({n, count, gx::Layers{count, same.moved}.number(), gx::textures_of_layers(f, n, count)});
+            if (parts_of_layer(f, n + i, p, t.placed) || sharp_layer(n + i) != sharp_layer(n)) count = std::max(i, 1u);
+        bool moved = same.moved;
+        // their corners are the same, so they are placed the same way, but not all of the pictures may go on beyond the game's screen
+        for (uint32_t i = 1; i < count && !t.placed.empty(); ++i) moved |= t.placed[n + i].coordinates.empty() != t.placed[n].coordinates.empty();
+        if (count > 1) joins_.push_back({n, count, gx::Layers{count, moved}.number(), gx::textures_of_layers(f, n, count)});
         n += count;
     }
     // every state of the frame, before the first one is waited for
@@ -733,7 +740,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
         }
         const gx::State& state = f.states[d.state];
         std::memcpy(c.state, &state, sizeof state);
-        for (const auto& k : at.coordinates) c.state[offsetof(gx::State, coord_rows) / 4 + k.number] = more_at, more_at += 3;
+        for (size_t i = 0; i < at.coordinates.size(); ++i) c.state[offsetof(gx::State, coord_rows) / 4 + at.coordinates[i].number] = more_at + first_more[n] + 3 * uint32_t(i);
         for (int i = 0; i < 4; ++i) {
             const uint32_t *v = state.tev_colors + 2 * i, *k = state.tev_constants + 2 * i;
             const float color[4] = {signed_part(v[0], 0), signed_part(v[1], 12), signed_part(v[1], 0), signed_part(v[0], 12)};
@@ -754,7 +761,8 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             for (uint32_t i = 0; i < layers->count; ++i) {
                 std::memcpy(c.textures[i], use.data(), sizeof use);
                 c.state[offsetof(gx::State, second_rows) / 4 + i] = f.states[f.draws[n + i].state].material[0];
-                c.state[offsetof(gx::State, coord_rows) / 4 + i] = f.states[f.draws[n + i].state].coord_rows[0];
+                const bool goes_on = !placed.empty() && !placed[n + i].coordinates.empty();
+                c.state[offsetof(gx::State, coord_rows) / 4 + i] = goes_on ? more_at + first_more[n + i] : f.states[f.draws[n + i].state].coord_rows[0];
             }
             ++layers;
         }
@@ -828,6 +836,13 @@ bool GxRenderer::can_be_seen(const gx::View& v) const {
     float port[2];
     std::memcpy(port, v.viewport, sizeof port);
     return !scissor(v).empty() && port[0] != 0 && port[1] != 0;
+}
+
+VkRect2D GxRenderer::inside_of(const VkRect2D& all, const gx::ScreenPart& a) const {
+    const auto at = [](int v, float scale, int from, uint32_t size) { return std::clamp(int(std::lround(float(v) * scale)), from, from + int(size)); };
+    const int x0 = at(a.x0, options_.scale_x, all.offset.x, all.extent.width), x1 = at(a.x1, options_.scale_x, all.offset.x, all.extent.width);
+    const int y0 = at(a.y0, options_.scale_y, all.offset.y, all.extent.height), y1 = at(a.y1, options_.scale_y, all.offset.y, all.extent.height);
+    return {{x0, y0}, {uint32_t(x1 - x0), uint32_t(y1 - y0)}};
 }
 
 GxRenderer::Rect GxRenderer::scissor(const gx::View& v) const {
@@ -1009,14 +1024,19 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     clear_ = {};
 }
 
-bool GxRenderer::parts_of_layer(const gx::Frame& f, const gx::DrawCall& d, const gx::Pipeline& p) {
+bool GxRenderer::parts_of_layer(const gx::Frame& f, uint32_t draw, const gx::Pipeline& p, const std::vector<gx::Placement>& placed) {
+    const gx::DrawCall& d = f.draws[draw];
     const gx::TextureSet& s = f.textures[d.textures];
-    if (!options_.skip_empty || options_.wide.on() || d.index_count != 6 || !std::has_single_bit(s.used)) return false;
+    if (!options_.skip_empty || d.index_count != 6 || !std::has_single_bit(s.used)) return false;
     const uint32_t slot = uint32_t(std::countr_zero(s.used));
     const gx::EmptyCells& cells = textures_[s.slot[slot].texture].cells;
     if (!cells.width) return false;
     const Rect r = scissor(f.views[d.view]);
-    return gx::filled_parts(f, d, p, *cached_, cells, slot, {r.x0, r.y0, r.x1, r.y1}, parts_);
+    float left = float(r.x0), top = float(r.y0), right = float(r.x1), bottom = float(r.y1);
+    options_.wide.part(left, right, gx::kScreenWidth, options_.wide.x, false);
+    options_.wide.part(top, bottom, gx::kScreenHeight, options_.wide.y, false);
+    const gx::ScreenPart inside{int(std::floor(left)), int(std::floor(top)), int(std::ceil(right)), int(std::ceil(bottom))};
+    return gx::filled_parts(f, d, p, *cached_, cells, slot, placed.empty() ? gx::Placement{} : placed[draw], inside, parts_);
 }
 
 void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const Tables& t, uint32_t from, uint32_t to, const Clear& next) {
@@ -1067,13 +1087,14 @@ void GxRenderer::draw_calls(const gx::Frame& f, const std::vector<gx::Pipeline>&
         const VkDescriptorSet sets[2] = {t.state[d.vertices_in_frame], t.textures[d.textures]};
         const uint32_t offset = t.first_call + n * t.call_size;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 2, sets, 1, &offset);
-        if (triangles && parts_of_layer(f, d, p)) {
+        if (triangles && parts_of_layer(f, n, p, t.placed)) {
+            const VkRect2D s = scaled(scissor(f.views[view]));
             for (const gx::ScreenPart& a : parts_) {
-                const VkRect2D s = scaled({a.x0, a.y0, a.x1, a.y1});
-                vkCmdSetScissor(cmd, 0, 1, &s);
+                const VkRect2D part = inside_of(s, a);
+                if (!part.extent.width || !part.extent.height) continue;
+                vkCmdSetScissor(cmd, 0, 1, &part);
                 vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
             }
-            const VkRect2D s = scaled(scissor(f.views[view]));
             vkCmdSetScissor(cmd, 0, 1, &s);
         } else if (triangles) vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
         else vkCmdDraw(cmd, p.topology == gx::Topology::Lines ? d.index_count * 3 : d.index_count * 6, 1, 0, 0);

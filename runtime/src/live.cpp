@@ -75,7 +75,7 @@ gx::Memory memory() { return {ppc_ptr(guestmap::kTextBase), guestmap::kTextSize,
 // How much more than the game's picture is seen in an area of this size. The game's rooms have an end: not without limits.
 gx::Wide seen(double width, double height) {
     constexpr double kWidest = 2.4, kTallest = 4.0 / 3;
-    if (gfx::tv_aspect() != 3) return {};
+    if (gfx::tv_aspect() != 3 || std::abs(width - height * 16 / 9) <= width / 100) return {};
     const double more = std::clamp(width / height, kTallest, kWidest) / kShape;
     return {(float)std::max(more, 1.0), (float)std::max(1 / more, 1.0)};
 }

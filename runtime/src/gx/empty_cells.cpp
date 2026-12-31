@@ -110,8 +110,8 @@ bool empty_is_invisible(const Pipeline& p, const State& state, uint32_t slot) {
     return !writes_depth && (p.blend & 1) && !(p.blend >> 11 & 1) && bits(p.blend, 8, 3) == 4 && bits(p.blend, 5, 3) == 5 && !(p.flags & Pipeline::kDestinationAlpha);
 }
 
-bool filled_parts(const Frame& f, const DrawCall& d, const Pipeline& p, const std::vector<uint32_t>& cached, const EmptyCells& cells, uint32_t slot, const ScreenPart& inside,
-                  std::vector<ScreenPart>& parts) {
+bool filled_parts(const Frame& f, const DrawCall& d, const Pipeline& p, const std::vector<uint32_t>& cached, const EmptyCells& cells, uint32_t slot, const Placement& placed,
+                  const ScreenPart& inside, std::vector<ScreenPart>& parts) {
     parts.clear();
     if (!cells.width || d.index_count != 6 || p.flags & Pipeline::kFlatDepth || !empty_is_invisible(p, f.states[d.state], slot)) return false;
     // all stages that read it use one coordinate
@@ -127,10 +127,14 @@ bool filled_parts(const Frame& f, const DrawCall& d, const Pipeline& p, const st
     const uint32_t source = p.coord_source[coord], from = bits(source, 7, 5);
     if (bits(source, 4, 3) || (source & 2) || (from && (from < 5 || from > 12)) || (p.vertex_flags & Pipeline::kSecondMatrices)) return false;
 
+    const Row* moved = nullptr;
+    for (const Placement::Coordinate& k : placed.coordinates)
+        if (k.number == coord) moved = k.rows.data();
     Corner c[6];
     double w[6];
     for (uint32_t i = 0; i < 6; ++i) {
-        if (!corner(f, d, p, cached, f.indices[d.first_index + i], coord, c[i], w[i])) return false;
+        if (!corner(f, d, p, cached, f.indices[d.first_index + i], coord, c[i], w[i], moved)) return false;
+        c[i].x = c[i].x * placed.x.times + placed.x.plus, c[i].y = c[i].y * placed.y.times + placed.y.plus;
         if (std::fabs(w[i] - w[0]) > 1e-5 * w[0]) return false;  // seen at an angle
     }
     // from the screen to the texture: the same for both triangles

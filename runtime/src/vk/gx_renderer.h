@@ -127,7 +127,7 @@ private:
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);
     VkDescriptorSet texture_set(const gx::TextureSet& textures);
     // `next`: what is cleared after it
-    bool parts_of_layer(const gx::Frame& frame, const gx::DrawCall& draw, const gx::Pipeline& pipeline);  // into parts_
+    bool parts_of_layer(const gx::Frame& frame, uint32_t draw, const gx::Pipeline& pipeline, const std::vector<gx::Placement>& placed);  // into parts_
     void draw_calls(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const Tables& tables, uint32_t from, uint32_t to, const Clear& next);
     void begin_pass(const Rect& touched, const Clear& next);
     void prepare_copies(const gx::Frame& frame);  // the textures that its copies make
@@ -142,6 +142,7 @@ private:
     bool can_be_seen(const gx::View& view) const;
     bool has_six_bits(const gx::Pipeline& p) const;  // each colour of the picture
     VkRect2D scaled(const Rect& r, bool whole = false) const;  // whole: an edge of the screen is one only if the other one is, too
+    VkRect2D inside_of(const VkRect2D& all, const gx::ScreenPart& part) const;
     VkExtent2D memory_size() const;  // of color_ and depth_
     void make_color();
     VkSampler sampler(uint32_t mode, uint32_t larger = 0);

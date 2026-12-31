@@ -91,7 +91,15 @@ void every_pixel() {
         Layer l(from(-200, 200), from(-200, 200), from(100, 900), from(100, 700), from(-2, 2), from(-2, 2), turn * from(0.2, 2), from(0.2, 2), width, height, wrap);
         std::vector<ScreenPart> parts;
         const ScreenPart inside{int(random() % 100), int(random() % 100), 500 + int(random() % 140), 400 + int(random() % 128)};
-        if (!filled_parts(l.f, l.f.draws[0], l.p, {}, cells, 0, inside, parts)) {
+        // half of them somewhere else, and some with other rows for the texture, as in a picture that shows more than the game's
+        Placement placed;
+        float times = 1, plus = 0;
+        if (n % 2) placed.x = {from(0.7, 1), from(-20, 90)}, placed.y = {from(0.7, 1), from(-20, 70)};
+        if (n % 4 == 3) {
+            times = from(1, 1.4), plus = from(-0.5, 0.5);
+            placed.coordinates = {{0, {Row{word(times), 0, 0, word(plus)}, Row{0, word(times), 0, word(plus)}}}};
+        }
+        if (!filled_parts(l.f, l.f.draws[0], l.p, {}, cells, 0, placed, inside, parts)) {
             ++drawn;
             continue;
         }
@@ -107,9 +115,9 @@ void every_pixel() {
                 if (shown[size_t(y) * 640 + x]) continue;
                 // any place in the pixel, larger pictures have many
                 for (float at : {0.02f, 0.98f}) {
-                    const float px = x + at, py = y + at;
+                    const float px = (x + at - placed.x.plus) / placed.x.times, py = (y + at - placed.y.plus) / placed.y.times;
                     if (px < l.x || py < l.y || px > l.x + l.w || py > l.y + l.h) continue;
-                    const double s = (l.s + (px - l.x) / l.w * l.across) * width, t = (l.t + (py - l.y) / l.h * l.down) * height;
+                    const double s = ((l.s + (px - l.x) / l.w * l.across) * times + plus) * width, t = ((l.t + (py - l.y) / l.h * l.down) * times + plus) * height;
                     for (double ds : {-0.5, 0.5})
                         for (double dt : {-0.5, 0.5})
                             CHECK(!(texels[size_t(wrapped(int(std::floor(t + dt)), int(height), wrap)) * width + wrapped(int(std::floor(s + ds)), int(width), wrap)] >> 24));

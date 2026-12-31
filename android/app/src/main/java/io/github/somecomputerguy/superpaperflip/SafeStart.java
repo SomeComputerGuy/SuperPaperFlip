@@ -27,5 +27,14 @@ final class SafeStart {
 
     static int used(String name, int own) { return !on ? own : java.util.Arrays.asList(SWITCHES).contains(name) ? 0 : PLAIN.getOrDefault(name, own); }
 
+    /** The looks of the picture go back to their start, which is the plain picture, also in the game that this process begins. */
+    static void resetLooks(android.content.SharedPreferences.Editor e) {
+        for (String name : NUMBERS) {
+            if (!PLAIN.containsKey(name)) continue;
+            e.remove(name);
+            Native.setOption(name, PLAIN.get(name));
+        }
+    }
+
     static void option(String name, int own) { Native.setOption(name, used(name, own)); }
 }
