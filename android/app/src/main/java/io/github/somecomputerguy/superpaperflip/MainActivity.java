@@ -22,7 +22,6 @@ import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.FileUtils;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
@@ -54,12 +53,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -126,6 +121,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (loaded) return;
         loaded = true;
         Folders.readSettings(this);
+        Backup.inUse = prefs;
         setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
         CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
         // for tests of the page that shows the preparation: it works in a folder of its own, the prepared code stays
@@ -143,8 +139,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!Folders.missing(CrashLogs.work(this)).isEmpty()) return;
         notDeleted = !Folders.delete(this);
         placeFolders();
+        Folders.watchSettings(this);  // before a restore that gives them back
         notPlaced = Native.finishRestore();
-        Folders.watchSettings(this);
+        Backup.removeUnfinished(this);
     }
 
     /** One of the player's own that is gone is not made again: it may be on a card that is not there. */
@@ -486,7 +483,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == ALLOW_FILES && filePage != null) filePage.show();
+        if (request == ALLOW_FILES && filePage != null) filePage.allowed();
         if (request == Updater.ALLOW || request == Updater.INSTALL) {
             updater.back(request, result);
             return;
@@ -511,17 +508,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** A TV has no share menu: the files go into a folder the player chooses. */
-    void saveFiles(List<File> files, Runnable saved, Runnable cancelled) {
-        filePage = new FilePage(this, R.string.folder_choose, null, true, folder -> {
+    void saveFiles(List<File> files, boolean withSaves, Runnable saved, Runnable cancelled) {
+        filePage = new FilePage(this, R.string.folder_choose, null, !withSaves, folder -> {
             if (folder == null) {
                 cancelled.run();
                 return;
             }
             withProgress(R.string.folder_copying, () -> {
-                for (File f : files)
-                    try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(new File(folder, f.getName()))) {
-                        FileUtils.copy(in, out);
-                    }
+                for (File f : files) Backup.copyWhole(this, f, new File(folder, f.getName()));
                 return folder;
             }, there -> new GameDialog(this).title(R.string.backup_save_file)
                     .message(there != null ? getString(R.string.folder_now, filePage.shown(folder)) : getString(R.string.folder_not_written)).cancelable(false)
@@ -535,6 +529,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Without a file chooser: a file with one of these endings, or a folder when there are none. */
     void pickFile(int title, String[] endings, Consumer<File> then) {
         filePage = new FilePage(this, title, endings, true, f -> { if (f != null) then.accept(f); });
+        filePage.ask();
+    }
+
+    /** The same for a folder that stays when the app goes. */
+    void pickPlace(int title, Consumer<File> then) {
+        filePage = new FilePage(this, title, null, false, f -> { if (f != null) then.accept(f); });
         filePage.ask();
     }
 
@@ -1586,7 +1586,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.start();
         handler.post(memoryCheck);
         if (!notPlaced.isEmpty())
-            new GameDialog(this).title(R.string.backup_title).message(notPlaced.equals("backup_not_whole") ? R.string.backup_not_whole : R.string.backup_not_placed).button(R.string.opt_ok, null).show();
+            new GameDialog(this).title(R.string.backup_title).message(Backup.text(notPlaced)).button(R.string.opt_ok, null).show();
         notPlaced = "";
         if (notDeleted) new GameDialog(this).title(R.string.folder_old_title).message(R.string.folder_not_deleted).button(R.string.opt_ok, null).show();
         notDeleted = false;

@@ -23,6 +23,7 @@ using ui::Button;
 using ui::text;
 
 constexpr uint64_t kMegabyte = 1 << 20;
+fs::path g_data;
 constexpr auto kQuick = std::chrono::milliseconds(1000), kShown = std::chrono::milliseconds(1500);  // a page is shown for a longer copy, and then so long at least
 
 fs::path program_folder() {
@@ -104,7 +105,12 @@ std::string day(int64_t at) {
     return out;
 }
 
-void load(const fs::path& data, const std::vector<fs::path>& closed) { all().load(data / "folders", data, closed, !portable().empty()); }
+void load(const fs::path& data, const std::vector<fs::path>& closed) {
+    g_data = data;
+    all().load(data / "folders", data, closed, !portable().empty());
+}
+
+fs::path unfinished_backup() { return g_data / "backup-unfinished"; }
 
 bool lock() {
     for (const Kind kind : {Kind::Save, Kind::States}) {

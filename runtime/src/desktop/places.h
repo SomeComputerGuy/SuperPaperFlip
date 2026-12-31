@@ -15,6 +15,7 @@ bool from_hidden_copy();
 
 // The folders of the save files, the save states and the settings, which may be the player's own.
 folders::Places& all();
+std::filesystem::path unfinished_backup();  // names the one that is being written (backup.h)
 std::string shown(const std::filesystem::path& path);
 std::string label(folders::Kind kind);
 std::string day(int64_t at);

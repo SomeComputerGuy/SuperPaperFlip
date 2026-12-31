@@ -45,6 +45,8 @@
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android moet dit toestaan</string>
     <string name="files_allow_text">Om de bestanden op dit apparaat en op USB-schijven te tonen, heeft SuperPaperFlip toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.\n\nZonder toegang werkt alleen “Bestanden voor SuperPaperFlip”.</string>
+    <string name="files_allow_outside">Om op dit apparaat of op een USB-schijf op te slaan, heeft SuperPaperFlip toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.</string>
+    <string name="files_no_outside">Dit apparaat heeft geen instellingenpagina om dit toe te staan. SuperPaperFlip kan alleen in zijn eigen map opslaan, en die verwijdert Android samen met de app. Daarom is er niets opgeslagen.</string>
     <string name="folder_allow">Toestaan</string>
     <string name="tv_import_title">Bestanden voor SuperPaperFlip</string>
     <string name="tv_open_one">%1$s openen</string>
@@ -449,7 +451,7 @@
     <string name="backup_other_region">Deze save is van een andere versie van het spel (%1$s, de jouwe: %2$s).</string>
     <string name="backup_file_damaged">Bestand %1$s is beschadigd en wordt overgeslagen.</string>
     <string name="backup_states_other_app">Sommige save states zijn gemaakt met een andere versie van de app, kunnen niet worden geladen en zijn niet hersteld.</string>
-    <string name="backup_not_placed">De herstelde save kon niet op zijn plaats worden gezet. Je vorige save is er nog. Is er genoeg vrije ruimte?</string>
+    <string name="backup_not_placed">Wat je hebt hersteld, kon niet op zijn plaats worden gezet. Er is niets vervangen: alles is zoals het was. Is er genoeg vrije ruimte?</string>
     <string name="region_kor">Korea</string>
     <string name="opt_check_game">Spelbestand controleren</string>
     <string name="opt_check_game_hint">Leest het hele spel en toont of het beschadigd is. Dit kan een paar minuten duren; je kunt het stoppen.</string>
@@ -464,5 +466,8 @@
     <string name="opt_safe_restart_hint">Start deze ene keer het gewone spel: originele resolutie en beelden, geen spelwijzigingen en geen cheats. Bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="crash_reset_text">“Beeld herstellen” zet de resolutie en de andere beeldinstellingen voorgoed terug op hun beginwaarden. Je spel-save en alle andere instellingen blijven.</string>
     <string name="restore_unreadable">de save kan niet worden gelezen. Er is niets gewijzigd.</string>
-    <string name="backup_not_whole">De herstelde save was beschadigd toen hij op zijn plaats moest worden gezet en is niet gebruikt. Je vorige save is er nog. Herstel de back-up opnieuw.</string>
+    <string name="backup_not_whole">Wat je hebt hersteld, was beschadigd toen het op zijn plaats moest worden gezet. Er is niets vervangen: alles is zoals het was. Herstel de back-up opnieuw.</string>
+    <string name="backup_in_app">Deze map is van SuperPaperFlip. Als de app wordt verwijderd, kan een back-up hierin ook worden gewist. Daarom is er hier geen gemaakt. Kies een andere plek.</string>
+    <string name="backup_older_gone">De back-up kon niet helemaal worden geschreven, en de oudere back-up in dit bestand is weg. Je saves in de app zijn niet veranderd. Maak nu opnieuw een back-up op een andere plek.</string>
+    <string name="restore_not_ended">Het herstellen is niet klaar: een deel staat misschien al op zijn plaats. SuperPaperFlip maakt het bij de volgende start af of draait het terug. Zorg dat de schijf met je bestanden is aangesloten en vrije ruimte heeft.</string>
 </resources>

@@ -32,6 +32,7 @@ struct Copy {
     std::filesystem::path from, to;
     std::function<bool(uint64_t done, uint64_t total)> progress;
     std::string kept;  // where what was there before is now
+    std::filesystem::path aside;  // the name for that, empty: a new one
     uint64_t need = 0, free = 0;
 };
 Result copy(Copy& job);
@@ -70,6 +71,7 @@ public:
     std::filesystem::path at(Kind kind) const;
     std::filesystem::path in(Kind kind, const std::filesystem::path& base) const { return base / name(kind); }
     std::filesystem::path standard(Kind kind) const { return standard_ / name(kind); }
+    bool of_app(const std::filesystem::path& path) const;  // in one of the app's own folders: it can go with the app
     bool custom(Kind kind) const;
     bool missing(Kind kind) const;
     std::vector<Old> old() const;

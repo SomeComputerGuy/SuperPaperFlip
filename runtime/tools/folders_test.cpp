@@ -4,9 +4,13 @@
 #ifndef _WIN32
 #include <unistd.h>
 #endif
+#ifdef __linux__
+#include <sys/syscall.h>
+#endif
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -21,6 +25,15 @@ using namespace folders;
 const RecompEntry* g_recomp_funcs = nullptr;
 unsigned g_recomp_func_count = 0;
 void log_msg(const char* format, ...) { (void)format; }
+
+#ifdef __linux__
+static std::set<std::string> g_flushed;  // by their names at that time
+extern "C" int fsync(int file) {
+    std::error_code e;
+    g_flushed.insert(fs::path(fs::read_symlink("/proc/self/fd/" + std::to_string(file), e)).filename().string());
+    return (int)syscall(SYS_fsync, file);
+}
+#endif
 
 static int g_failed = 0;
 
@@ -104,6 +117,42 @@ static void deleting(const fs::path& at) {
     check(!gone && places(data).old().size() == 1 && places(data).carry_out() && fs::exists(mine), "without its card an old folder is not deleted, and stays in the list");
 }
 
+// a copy that ends between its two changes of names, and what is among the save states
+static void cut_short(const fs::path& at) {
+    const fs::path data = at / "data", card = at / "card", there = card / "save/R8PE/wiimario00", aside = card / "save-before-20260101-120000";
+    const auto start = [&] {
+        fs::remove_all(at);
+        put(data / "save/R8PE/wiimario00", "mine");
+        put(there, "theirs");
+        put(data / "folders", "part=save|" + (card / "save").generic_string() + "\naside=" + aside.generic_string() + "\n");
+        fs::rename(card / "save", aside);
+        put(card / "save-copying/R8PE/wiimario00", "mine");
+    };
+    start();
+    check(places(data).old().empty() && read(there) == "theirs" && !fs::exists(aside) && !fs::exists(card / "save-copying"), "what was in the folder before a copy that was cut short is back");
+    start();
+    fs::rename(card / "save-copying", card / "save");
+    const auto old = places(data).old();
+    check(read(there) == "mine" && old.size() == 1 && old[0].at == aside, "or known, when the copy has taken its place");
+    check(places(data).old().size() == 1 && read(data / "folders").find("aside=") == std::string::npos, "from then on");
+    start();
+    fs::rename(card, at / "away");
+    places(data);
+    fs::rename(at / "away", card);
+    check(places(data).old().empty() && read(there) == "theirs", "also when the card comes back later");
+
+    fs::remove_all(at);
+    for (const char* name : {"slot5.state", "auto1.state", "auto2.png", "last.state", "slot1.state.new", "slot2.new.png", "last.state.new", "slot3.state.old", "slot3.old.png", "slot6.state", "notes.txt"}) put(data / "states" / name, name);
+    fs::create_directories(card);
+    Copy copy;
+    check(places(data).run({Kind::States, true, card / "states"}, copy) == Result::Done && fs::exists(card / "states/slot5.state") && fs::exists(card / "states/auto1.state") && fs::exists(card / "states/auto2.png") &&
+              fs::exists(card / "states/last.state") && !fs::exists(card / "states/slot1.state.new"), "the automatic save states move with the others, unfinished ones do not");
+    check(places(data).drop_old(places(data).old().at(0)) && fs::exists(data / "states/notes.txt") && fs::exists(data / "states/slot6.state") && std::distance(fs::directory_iterator(data / "states"), {}) == 2, "all of them are deleted with the old folder");
+    Places all;
+    all.load(data / "folders", data, {at / "cache"});
+    check(all.of_app(data / "all.zip") && all.of_app(at / "cache/x/all.zip") && !all.of_app(card / "all.zip"), "the app's own folders are known: no place for a backup");
+}
+
 // the list of folders cannot be written
 static void full_device([[maybe_unused]] const fs::path& at) {
 #ifndef _WIN32
@@ -125,12 +174,21 @@ static void full_device([[maybe_unused]] const fs::path& at) {
 
 static void settings(const fs::path& at) {
     using desktop::SettingsFile;
+#ifdef __linux__
+    g_flushed.clear();
+#endif
     const auto is = [](const SettingsFile& s, const char* name, const char* value) { return s.find(name) && *s.find(name) == value; };
     const std::string own = (at / "data/this-computer").string(), usual = (at / "data/settings").string(), synced = (at / "synced/settings").string();
     put(usual, "volume=50\ngame=/here/game.iso\ndelete_save=1\nremove_game=1\n");
     SettingsFile s;
     s.use_own(own, usual), s.load(usual);
     check(is(s, "game", "/here/game.iso") && is(s, "volume", "50") && !s.find("remove_game") && read(usual) == "volume=50\n", "what is for this computer moves to a file of its own");
+#ifdef __linux__
+    check(g_flushed.contains("this-computer.new") && g_flushed.contains("settings.new"), "and the device has both before they take the place of the others");
+    g_flushed.clear();
+    s.set("game", "/here/game.iso");
+    check(g_flushed.contains("this-computer.new"), "also later");
+#endif
     put(synced, "volume=70\ngame=/there/game.iso\ndelete_save=1\nremove_game=1\n");
     s.load(synced);
     check(is(s, "volume", "70") && is(s, "game", "/here/game.iso") && !s.find("delete_save") && !s.find("remove_game"), "settings from another computer bring neither its game nor its orders");
@@ -224,6 +282,7 @@ int main(int argc, char** argv) {
     check(moved.at(Kind::States) == fs::path(at.string() + "-2") / "card/states", "so its folder can be moved");
     fs::rename(at.string() + "-2", at);
     deleting(at / "deleting");
+    cut_short(at / "cut short");
     full_device(at / "full");
     settings(at / "settings test");
     printf(g_failed ? "%d failed\n" : "all ok\n", g_failed);

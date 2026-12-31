@@ -45,6 +45,8 @@
     <string name="setup_details">詳細</string>
     <string name="folder_allow_title">Androidの許可が必要です</string>
     <string name="files_allow_text">この端末やUSBメモリのファイルを表示するには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。\n\n許可しない場合は、「SuperPaperFlip用のファイル」だけが使えます。</string>
+    <string name="files_allow_outside">この端末やUSBメモリに保存するには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。</string>
+    <string name="files_no_outside">この端末には、これを許可する設定画面がありません。SuperPaperFlipが保存できるのは自分のフォルダだけで、アプリを削除するとAndroidがそのフォルダも削除します。そのため、何も保存しませんでした。</string>
     <string name="folder_allow">許可する</string>
     <string name="tv_import_title">SuperPaperFlip用のファイル</string>
     <string name="tv_open_one">%1$sを開く</string>
@@ -449,7 +451,7 @@
     <string name="backup_other_region">これは、ゲームの別のバージョン（%1$s）のセーブデータです（お使いのゲーム：%2$s）。</string>
     <string name="backup_file_damaged">ファイル%1$sは壊れているため、復元しません。</string>
     <string name="backup_states_other_app">別のバージョンのアプリで作られた途中セーブは読み込めないため、スキップしました。</string>
-    <string name="backup_not_placed">復元したセーブデータに置き換えられませんでした。前のセーブデータはそのまま残っています。空き容量は足りていますか？</string>
+    <string name="backup_not_placed">復元したデータに置き換えられませんでした。何も置き換えられておらず、すべて前のままです。空き容量は足りていますか？</string>
     <string name="region_kor">韓国</string>
     <string name="opt_check_game">ゲームファイルを確認</string>
     <string name="opt_check_game_hint">ゲーム全体を読み込み、壊れていないか調べます。数分かかることがあります。途中で止められます。</string>
@@ -464,5 +466,8 @@
     <string name="opt_safe_restart_hint">今回だけ、手を加えていないゲームを起動します：元の解像度と画像、ゲームの変更とチートなし。次の起動でいつもの設定に戻ります。</string>
     <string name="crash_reset_text">「映像をリセット」を選ぶと、解像度などの映像設定が最初の値に戻り、そのまま保存されます。セーブデータとほかの設定は残ります。</string>
     <string name="restore_unreadable">セーブデータを読み込めません。何も変えていません。</string>
-    <string name="backup_not_whole">復元したセーブデータは、置き換えるときにこわれていたため使いませんでした。前のセーブデータはそのまま残っています。もう一度バックアップから復元してください。</string>
+    <string name="backup_not_whole">復元したデータは、置き換えるときにこわれていました。何も置き換えられておらず、すべて前のままです。もう一度バックアップから復元してください。</string>
+    <string name="backup_in_app">これはSuperPaperFlipのフォルダです。アプリを削除すると、ここに置いたバックアップも消えることがあるため、バックアップは作りませんでした。別の場所を選んでください。</string>
+    <string name="backup_older_gone">バックアップを最後まで書き込めず、このファイルにあった前のバックアップは失われました。アプリの中のセーブデータは変わっていません。今すぐ別の場所にもう一度バックアップしてください。</string>
+    <string name="restore_not_ended">復元はまだ終わっていません。一部はすでに置き換えられている可能性があります。次に起動したときに、SuperPaperFlipが復元を完了するか、元に戻します。ファイルのあるドライブが接続されていて、空き容量があることを確認してください。</string>
 </resources>

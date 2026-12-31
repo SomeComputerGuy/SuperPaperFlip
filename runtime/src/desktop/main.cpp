@@ -140,7 +140,7 @@ void use_folders() {
         if (!places::all().custom(kind)) fs::create_directories(places::all().at(kind), e);
     config::save_dir = places::all().at(Kind::Save).generic_string();
     config::states_dir = places::all().at(Kind::States).generic_string();
-    backup::use(config::save_dir, config::states_dir, "settings.txt");
+    backup::use(config::save_dir, config::states_dir, "settings.txt", options::take);
 }
 
 // What the options left to be done before the game runs. false: some files are still there.
@@ -248,6 +248,8 @@ int run(int argc, char** argv) {
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
     use_folders();
     const std::string not_restored = backup::finish();
+    backup::remove_unfinished(places::unfinished_backup().string());
+    fs::remove(cache / "shaders" / "settings.txt", e);  // of a backup that was cut short
     // before the copy: it has the restored save
     if (!a.prepare && !places::change(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));

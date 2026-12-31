@@ -375,7 +375,7 @@ final class CrashLogs {
     static void share(Activity a, SharedPreferences prefs, List<File> logs, Runnable then, Runnable cancelled) {
         if (logs.isEmpty()) return;
         if (MainActivity.isTv(a)) {
-            ((MainActivity) a).saveFiles(logs, then, cancelled);
+            ((MainActivity) a).saveFiles(logs, false, then, cancelled);
             return;
         }
         ArrayList<Uri> uris = new ArrayList<>();
@@ -452,7 +452,7 @@ final class CrashLogs {
                     return;
                 }
                 if (MainActivity.isTv(a)) {
-                    ((MainActivity) a).saveFiles(List.of(zip), () -> {}, () -> {});
+                    ((MainActivity) a).saveFiles(List.of(zip), saves, () -> {}, () -> {});
                     return;
                 }
                 Uri u = CrashLogProvider.uri(zip);

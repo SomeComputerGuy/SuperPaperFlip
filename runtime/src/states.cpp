@@ -18,6 +18,7 @@
 #include "live.h"
 #include "platform.h"
 #include "runtime.h"
+#include "state_names.h"
 #include "system/ios.h"
 #include "system/state.h"
 #include "system/threads.h"
@@ -32,7 +33,6 @@ constexpr int kTries = 30;               // to save, one at each retrace: the ga
 constexpr double kAgain = 15;            // seconds of play after an automatic state that could not be taken
 constexpr int kMemoryLeft = 96;          // MB
 constexpr auto kLeave = std::chrono::seconds(1);
-constexpr const char* kNewPicture = ".new.png";
 
 std::string g_folder;
 std::atomic<uint64_t> g_game{0};
@@ -57,8 +57,7 @@ double ms_since(Clock::time_point t) { return std::chrono::duration<double, std:
 
 std::string path_of(int slot, const char* kind) {
     const std::lock_guard lock(g_mutex);  // the menu may ask while the game is opened
-    const std::string name = slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
-    return g_folder + "/" + name + kind;
+    return g_folder + "/" + file_name(slot, kind);
 }
 
 // with g_mutex

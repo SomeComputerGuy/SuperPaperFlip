@@ -1,11 +1,15 @@
 package io.github.somecomputerguy.superpaperflip;
 
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -16,6 +20,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -29,7 +35,7 @@ import java.util.concurrent.Callable;
 /** Back up and Restore, and the saves from before: the dialogs and the settings. The files are read and written in runtime/src/backup.h. */
 final class Backup {
     static final int CREATE = 5, FILES = 6, FOLDER = 7;
-    private static final String TAG = "superpaperflip";
+    private static final String TAG = "superpaperflip", WHOLE = "backup.zip", SETTINGS_NOW = "settings.properties", DOLPHIN = "dolphin";  // the files are in the cache folder
     // not of use on another device, or not the player's
     private static final Set<String> STAYS = Set.of(MainActivity.GAME, MainActivity.GAME_NAME, "crash_seen_ms", "exit_seen_ms", "crash_shared", "phone_gl_version", "gpu_driver",
             "start_skip", "start_trying", Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED);
@@ -37,7 +43,11 @@ final class Backup {
             Map.entry("backup_damaged", R.string.backup_damaged), Map.entry("restore_unreadable", R.string.restore_unreadable), Map.entry("backup_nothing_files", R.string.backup_nothing_files),
             Map.entry("backup_nothing_folder", R.string.backup_nothing_folder), Map.entry("backup_wii_key", R.string.backup_wii_key),
             Map.entry("backup_wii_wrong_key", R.string.backup_wii_wrong_key), Map.entry("backup_states_other_app", R.string.backup_states_other_app),
-            Map.entry("backup_states_other_edition", R.string.backup_states_other_edition), Map.entry("backup_states_damaged", R.string.backup_states_damaged));
+            Map.entry("backup_states_other_edition", R.string.backup_states_other_edition), Map.entry("backup_states_damaged", R.string.backup_states_damaged),
+            Map.entry("backup_older_gone", R.string.backup_older_gone), Map.entry("backup_not_placed", R.string.backup_not_placed), Map.entry("backup_not_whole", R.string.backup_not_whole),
+            Map.entry("restore_not_ended", R.string.restore_not_ended));
+    // these are sentences of their own
+    private static final Set<String> SENTENCES = Set.of("backup_nothing_files", "backup_nothing_folder", "backup_wii_key", "backup_wii_wrong_key", "backup_older_gone", "restore_not_ended");
 
     private final MainActivity a;
     private boolean save, states, settings;  // what the file that is being chosen gets
@@ -67,7 +77,7 @@ final class Backup {
 
     private void pickNew() {
         if (pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, fileName()), CREATE)) return;
-        a.pickFile(R.string.folder_choose, null, folder -> {
+        a.pickPlace(R.string.folder_choose, folder -> {
             final String name = fileName();
             File to = new File(folder, name);
             for (int i = 2; to.exists(); i++) to = new File(folder, name.replace(".zip", "-" + i + ".zip"));
@@ -91,35 +101,134 @@ final class Backup {
         final boolean all = settings;
         a.withProgress(R.string.backup_exporting, () -> {
             File own = null;
-            String error = "files_not_written";
             try {
-                if (all) {
-                    own = new File(a.getCacheDir(), "settings.properties");
-                    try (OutputStream out = new FileOutputStream(own)) {
-                        settings(a.prefs).store(out, null);
-                    }
-                }
-                try (ParcelFileDescriptor f = "file".equals(to.getScheme())
-                        ? ParcelFileDescriptor.open(new File(to.getPath()), ParcelFileDescriptor.MODE_WRITE_ONLY | ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE)
-                        : a.getContentResolver().openFileDescriptor(to, "wt")) {
-                    if (f != null) error = Native.backupWrite(f.getFd(), parts, own == null ? null : own.getPath());
-                }
+                if (all) own = settingsNow();
+                return "file".equals(to.getScheme()) ? writeFile(new File(to.getPath()), parts, own) : writeDocument(to, parts, own);
             } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "backup", e);
-                error = "files_not_written";
+                return "files_not_written";
+            } finally {
+                delete(own);
             }
-            if (own != null && !own.delete()) Log.w(TAG, "not deleted: " + own);
-            if (!error.isEmpty()) remove(to);  // no half backup stays behind
-            return error;
         }, error -> {
-            if (error == null || !error.isEmpty()) failed(error);
+            if ("backup_in_app".equals(error))
+                new GameDialog(a).title(R.string.backup_title).message(R.string.backup_in_app).button(R.string.opt_cancel, null).button(R.string.backup_save_file, this::pickNew).show();
+            else if (error == null || !error.isEmpty()) failed(error);
             else tell(a.getString(R.string.backup_exported, MainActivity.fileName(a, to)));
         });
     }
 
-    private void remove(Uri file) {
+    private File settingsNow() throws IOException {
+        final File file = new File(a.getCacheDir(), SETTINGS_NOW);
+        try (OutputStream out = new FileOutputStream(file)) {
+            settings(a.prefs).store(out, null);
+        }
+        return file;
+    }
+
+    private String writeFile(File to, int parts, File own) {
+        return Folders.ofApp(a, to.getPath()) ? "backup_in_app" : Native.backupWriteTo(to.getPath(), parts, own == null ? null : own.getPath(), unfinished(a).getPath());
+    }
+
+    /** A document of another app can only be written where it is. So one that replaces an older backup is made whole before that is touched. */
+    private String writeDocument(Uri to, int parts, File own) throws IOException {
+        long before = -1;  // its size; -1: not known
+        boolean room = true;
+        String at = "";
+        final File whole = new File(a.getCacheDir(), WHOLE);
+        try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(to, "r")) {
+            if (f != null) {
+                before = f.getStatSize();
+                at = Os.readlink("/proc/self/fd/" + f.getFd());
+            }
+        } catch (IOException | RuntimeException | ErrnoException e) {
+            Log.w(TAG, "a document that cannot be read", e);
+        }
+        if ((a.getPackageName() + ".files").equals(to.getAuthority()) || Folders.ofApp(a, at)) {
+            if (before == 0) remove(to);  // Android has made it for this
+            return "backup_in_app";
+        }
+        if (before == 0) {
+            String error = "files_not_written";
+            try {
+                error = into(to, f -> Native.backupWrite(f.getFd(), parts, own == null ? null : own.getPath()));
+            } finally {
+                if (!error.isEmpty()) remove(to);  // no half backup stays behind
+            }
+            return error;
+        }
         try {
-            if ("file".equals(file.getScheme()) ? !new File(file.getPath()).delete() : !DocumentsContract.deleteDocument(a.getContentResolver(), file)) Log.w(TAG, "a part of a backup stays");
+            final String error;
+            try (ParcelFileDescriptor f = ParcelFileDescriptor.open(whole, ParcelFileDescriptor.MODE_WRITE_ONLY | ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE)) {
+                error = Native.backupWrite(f.getFd(), parts, own == null ? null : own.getPath());
+            }
+            if (!error.isEmpty()) return error;
+            try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(to, "r")) {
+                room = f == null || Native.backupHasRoom(f.getFd(), whole.length());
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "the free space is not known", e);
+            }
+            if (!room) return "files_not_written";
+            String copied = "backup_older_gone";
+            try (ParcelFileDescriptor from = ParcelFileDescriptor.open(whole, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                copied = into(to, f -> Native.backupCopyOver(from.getFd(), f.getFd()) ? "" : "backup_older_gone");
+            } catch (FileNotFoundException | SecurityException e) {  // not opened, so nothing has changed
+                Log.w(TAG, "backup", e);
+                return "files_not_written";
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "backup", e);
+            }
+            if (!copied.isEmpty()) remove(to);
+            return copied;
+        } finally {
+            delete(whole);
+        }
+    }
+
+    private interface Writing { String to(ParcelFileDescriptor file); }
+
+    private String into(Uri to, Writing write) throws IOException {
+        try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(to, "wt")) {
+            if (f == null) throw new FileNotFoundException(to.toString());
+            final String error = write.to(f);
+            if (f.canDetectErrors()) f.checkError();
+            return error;
+        }
+    }
+
+    private static File unfinished(Context c) { return new File(c.getNoBackupFilesDir(), "backup-unfinished"); }
+
+    private static void delete(File file) {
+        if (file != null && file.exists() && !file.delete()) Log.w(TAG, "not deleted: " + file);
+    }
+
+    /** What was there under this name stays until all of the new file is on the drive. */
+    static void copyWhole(Context c, File from, File to) throws IOException {
+        final File part = new File(to.getPath() + ".new");
+        Files.write(unfinished(c).toPath(), part.getPath().getBytes(StandardCharsets.UTF_8));
+        try {
+            try (FileInputStream in = new FileInputStream(from); FileOutputStream out = new FileOutputStream(part)) {
+                FileUtils.copy(in, out);
+                out.getFD().sync();
+            }
+            if (!part.renameTo(to)) throw new IOException("not renamed: " + part);
+        } finally {
+            delete(part);
+            if (!part.exists()) delete(unfinished(c));
+        }
+    }
+
+    /** At the start: what is left of a backup, or of a look at Dolphin's folder, that was cut short. */
+    static void removeUnfinished(Context c) {
+        Native.backupRemoveUnfinished(unfinished(c).getPath());
+        delete(new File(c.getCacheDir(), WHOLE));
+        delete(new File(c.getCacheDir(), SETTINGS_NOW));
+        SaveFolder.clear(new File(c.getCacheDir(), DOLPHIN));
+    }
+
+    private void remove(Uri document) {
+        try {
+            if (!DocumentsContract.deleteDocument(a.getContentResolver(), document)) Log.w(TAG, "a part of a backup stays");
         } catch (FileNotFoundException | RuntimeException e) {
             Log.w(TAG, "a part of a backup stays", e);
         }
@@ -128,10 +237,13 @@ final class Backup {
     private void tell(String text) { new GameDialog(a).title(R.string.backup_title).message(text).button(R.string.opt_ok, null).show(); }
 
     private void failed(String error) {
-        final Integer text = TEXTS.get(error == null ? "files_not_written" : error);
-        final String words = a.getString(text == null ? R.string.files_not_written : text);
-        // these are sentences of their own
-        tell(error != null && (error.startsWith("backup_nothing") || error.startsWith("backup_wii")) ? words : a.getString(R.string.backup_failed, words));
+        final String words = a.getString(text(error));
+        tell(error != null && SENTENCES.contains(error) ? words : a.getString(R.string.backup_failed, words));
+    }
+
+    static int text(String error) {
+        final Integer text = error == null ? null : TEXTS.get(error);
+        return text == null ? R.string.files_not_written : text;
     }
 
     // ---- the settings, each with its type
@@ -148,7 +260,11 @@ final class Backup {
         return p;
     }
 
-    private static boolean use(File file, SharedPreferences prefs) {
+    static SharedPreferences inUse;  // since the start of the app
+
+    static boolean takeSettings(File file) {
+        final SharedPreferences prefs = inUse;
+        if (prefs == null) return false;
         Properties p = new Properties();
         try (InputStream in = new FileInputStream(file)) {
             p.load(in);
@@ -156,7 +272,7 @@ final class Backup {
             Log.w(TAG, "settings", e);
             return false;
         }
-        return use(p, prefs);
+        return p.equals(settings(prefs)) || use(p, prefs);
     }
 
     static boolean use(Properties p, SharedPreferences prefs) {
@@ -231,7 +347,7 @@ final class Backup {
         else if (request == CREATE) write(one);
         else if (request == FILES) read(List.of(one));
         else look(() -> {
-            final File copy = new File(a.getCacheDir(), "dolphin");
+            final File copy = new File(a.getCacheDir(), DOLPHIN);
             SaveFolder.clear(copy);
             try {
                 SaveFolder.copy(a.getContentResolver(), one, copy);
@@ -306,10 +422,14 @@ final class Backup {
         final boolean restarts = save || settings, all = settings;
         final int parts = (save ? 1 : 0) | (states ? 2 : 0);
         a.withProgress(R.string.backup_importing, () -> {
-            String[] r = Native.backupRestore(parts);
-            if (r[0].isEmpty() && all && !use(new File(Native.backupSettings()), a.prefs)) r[0] = "files_not_written";
-            final String end = Native.backupSettle(r[0].isEmpty());
-            if (r[0].isEmpty()) r[0] = end;
+            final File own = all ? settingsNow() : null;
+            final String[] r;
+            try {
+                r = Native.backupRestore(parts, own == null ? null : own.getPath());
+            } finally {
+                delete(own);
+            }
+            if (r[0].isEmpty()) r[0] = Native.backupSettle();
             return r;
         }, r -> {
             if (r == null || !r[0].isEmpty()) {

@@ -45,6 +45,8 @@
     <string name="setup_details">Detalhes</string>
     <string name="folder_allow_title">O Android tem de permitir</string>
     <string name="files_allow_text">Para mostrar os ficheiros deste dispositivo e de unidades USB, o SuperPaperFlip precisa de acesso a todos os ficheiros. Ative-o nas definições do Android, que vão abrir, e volte.\n\nSem ele, só dá para usar “Ficheiros para o SuperPaperFlip”.</string>
+    <string name="files_allow_outside">Para guardar neste dispositivo ou numa unidade USB, o SuperPaperFlip precisa de acesso a todos os ficheiros. Ativa-o nas definições do Android, que vão abrir, e volta.</string>
+    <string name="files_no_outside">Este dispositivo não tem uma página de definições para o permitir. O SuperPaperFlip só pode guardar na sua própria pasta, que o Android apaga com a aplicação. Por isso, nada foi guardado.</string>
     <string name="folder_allow">Permitir</string>
     <string name="tv_import_title">Ficheiros para o SuperPaperFlip</string>
     <string name="tv_open_one">Abrir %1$s</string>
@@ -449,7 +451,7 @@
     <string name="backup_other_region">Este jogo guardado é de outra versão do jogo (%1$s; a tua: %2$s).</string>
     <string name="backup_file_damaged">O ficheiro %1$s está danificado e fica de fora.</string>
     <string name="backup_states_other_app">Alguns estados guardados são de outra versão da aplicação, não podem ser carregados e não foram repostos.</string>
-    <string name="backup_not_placed">Não foi possível pôr o jogo guardado reposto no lugar. O teu jogo guardado anterior ainda está lá. Há espaço livre suficiente?</string>
+    <string name="backup_not_placed">Não foi possível pôr no lugar o que repuseste. Nada foi substituído: está tudo como antes. Há espaço livre suficiente?</string>
     <string name="region_kor">Coreia</string>
     <string name="opt_check_game">Verificar o ficheiro do jogo</string>
     <string name="opt_check_game_hint">Lê todo o jogo e mostra se está danificado. Pode demorar alguns minutos; podes parar.</string>
@@ -464,5 +466,8 @@
     <string name="opt_safe_restart_hint">Inicia desta vez o jogo simples: resolução e imagens originais, sem alterações ao jogo nem truques. As tuas definições voltam no próximo arranque.</string>
     <string name="crash_reset_text">“Repor imagem” volta a pôr a resolução e as outras definições de imagem nos valores iniciais, de forma permanente. O teu jogo guardado e todas as outras definições ficam.</string>
     <string name="restore_unreadable">não foi possível ler o jogo guardado. Nada foi alterado.</string>
-    <string name="backup_not_whole">O jogo guardado reposto estava danificado ao ser posto no lugar e não foi usado. O teu jogo guardado anterior ainda está lá. Repõe a cópia outra vez.</string>
+    <string name="backup_not_whole">O que repuseste estava danificado ao ser posto no lugar. Nada foi substituído: está tudo como antes. Repõe a cópia outra vez.</string>
+    <string name="backup_in_app">Esta pasta é do SuperPaperFlip. Se a aplicação for removida, uma cópia guardada aqui também pode ser apagada, por isso não foi feita nenhuma. Escolhe outro lugar.</string>
+    <string name="backup_older_gone">Não foi possível escrever a cópia completa, e a cópia anterior neste ficheiro perdeu-se. Os teus jogos guardados na aplicação não mudaram. Faz agora outra cópia noutro lugar.</string>
+    <string name="restore_not_ended">A reposição não terminou: uma parte pode já estar no lugar. O SuperPaperFlip completa-a ou anula-a no próximo arranque. Verifica se a unidade com os teus ficheiros está ligada e tem espaço livre.</string>
 </resources>

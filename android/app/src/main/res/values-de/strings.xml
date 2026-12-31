@@ -45,6 +45,8 @@
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android muss das erlauben</string>
     <string name="files_allow_text">Um die Dateien auf diesem Gerät und auf USB-Laufwerken zu zeigen, braucht SuperPaperFlip Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.\n\nOhne ihn geht nur „Dateien für SuperPaperFlip“.</string>
+    <string name="files_allow_outside">Um auf diesem Gerät oder einem USB-Laufwerk zu speichern, braucht SuperPaperFlip Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.</string>
+    <string name="files_no_outside">Auf diesem Gerät gibt es keine Einstellungsseite, um das zu erlauben. SuperPaperFlip kann nur in seinem eigenen Ordner speichern, und den löscht Android mit der App. Deshalb wurde nichts gespeichert.</string>
     <string name="folder_allow">Erlauben</string>
     <string name="tv_import_title">Dateien für SuperPaperFlip</string>
     <string name="tv_open_one">%1$s öffnen</string>
@@ -449,7 +451,7 @@
     <string name="backup_other_region">Dieser Spielstand ist von einer anderen Version des Spiels (%1$s, deine: %2$s).</string>
     <string name="backup_file_damaged">Datei %1$s ist beschädigt und wird ausgelassen.</string>
     <string name="backup_states_other_app">Einige Speicherstände stammen aus einer anderen Version der App, können nicht geladen werden und wurden nicht wiederhergestellt.</string>
-    <string name="backup_not_placed">Der wiederhergestellte Spielstand konnte nicht übernommen werden. Dein vorheriger Spielstand ist noch da. Ist genug Speicher frei?</string>
+    <string name="backup_not_placed">Das Wiederhergestellte konnte nicht übernommen werden. Es wurde nichts ersetzt: Alles ist wie vorher. Ist genug Speicher frei?</string>
     <string name="region_kor">Korea</string>
     <string name="opt_check_game">Spieldatei prüfen</string>
     <string name="opt_check_game_hint">Liest das ganze Spiel und zeigt, ob es beschädigt ist. Das kann einige Minuten dauern; du kannst es abbrechen.</string>
@@ -464,5 +466,8 @@
     <string name="opt_safe_restart_hint">Startet dieses eine Mal das unveränderte Spiel: Originalauflösung, Originalbilder, keine Spieländerungen und keine Cheats. Beim nächsten Start gelten wieder deine Einstellungen.</string>
     <string name="crash_reset_text">„Bild zurücksetzen“ stellt die Auflösung und die anderen Bildeinstellungen dauerhaft auf ihre Anfangswerte zurück. Dein Spielstand und alle anderen Einstellungen bleiben.</string>
     <string name="restore_unreadable">der Spielstand kann nicht gelesen werden. Es wurde nichts geändert.</string>
-    <string name="backup_not_whole">Der wiederhergestellte Spielstand war beim Übernehmen beschädigt und wurde nicht verwendet. Dein vorheriger Spielstand ist noch da. Stelle die Sicherung noch einmal wieder her.</string>
+    <string name="backup_not_whole">Das Wiederhergestellte war beim Übernehmen beschädigt. Es wurde nichts ersetzt: Alles ist wie vorher. Stelle die Sicherung noch einmal wieder her.</string>
+    <string name="backup_in_app">Dieser Ordner gehört SuperPaperFlip. Wird die App entfernt, kann eine Sicherung darin mitgelöscht werden. Deshalb wurde hier keine erstellt. Wähle einen anderen Ort.</string>
+    <string name="backup_older_gone">Die Sicherung konnte nicht vollständig geschrieben werden, und die ältere Sicherung in dieser Datei ist weg. Deine Spielstände in der App sind unverändert. Erstelle jetzt noch einmal eine Sicherung an einem anderen Ort.</string>
+    <string name="restore_not_ended">Das Wiederherstellen ist nicht abgeschlossen: Ein Teil ist vielleicht schon übernommen. SuperPaperFlip schließt es beim nächsten Start ab oder macht es rückgängig. Achte darauf, dass das Laufwerk mit deinen Dateien angeschlossen ist und freien Platz hat.</string>
 </resources>

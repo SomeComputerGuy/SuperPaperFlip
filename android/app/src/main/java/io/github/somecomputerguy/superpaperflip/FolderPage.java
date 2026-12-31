@@ -98,7 +98,7 @@ final class FolderPage {
         } catch (android.content.ActivityNotFoundException e) {
             Log.w("superpaperflip", "no folder chooser", e);
         }
-        a.pickFile(R.string.folders_title, null, f -> back(true, Uri.fromFile(f)));
+        a.pickPlace(R.string.folders_title, f -> back(true, Uri.fromFile(f)));
     }
 
     void askAccess() {
@@ -146,7 +146,7 @@ final class FolderPage {
     private static boolean holds(int kind, File f) { return Native.folderHolds(kind, f.getPath()); }
 
     private boolean fits(int kind, File to) {
-        int fit = Folders.fit(a, kind, to);
+        int fit = !to.equals(standard(kind)) && Folders.ofApp(a, to.getPath()) ? Folders.INSIDE : Folders.fit(a, kind, to);
         if (fit == Folders.GOOD) return true;
         tell(fit == Folders.SAME ? a.getString(R.string.folder_same)
                 : a.getString(fit == Folders.INSIDE ? R.string.folder_inside : R.string.folder_read_only, shown(to.getParentFile())));
@@ -190,7 +190,7 @@ final class FolderPage {
     private void changeSettings(File to) {
         if (!fits(Folders.SETTINGS, to)) return;
         Runnable mine = () -> {
-            boolean ok = Folders.keepSettings(to) && Folders.write(a, to) && Folders.use(a, Folders.SETTINGS, to);
+            boolean ok = Folders.moveSettings(a, to);
             if (ok) Folders.load(a);
             else tell(R.string.folder_not_saved);
             a.folderMenu.run();

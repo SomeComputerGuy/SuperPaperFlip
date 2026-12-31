@@ -66,6 +66,19 @@ final class Folders {
 
     static File states(Context c) { return at(base(c), STATES); }
 
+    /** Android deletes these folders with the app, on every drive. */
+    static boolean ofApp(Context c, String path) {
+        String at = path;
+        try {
+            at = new File(path).getCanonicalPath();
+        } catch (IOException e) {
+            Log.w("superpaperflip", "a path", e);
+        }
+        final String own = java.util.regex.Pattern.quote(c.getPackageName());
+        for (String p : new String[] {path, at}) if ((p + "/").matches("(?i).*/(android/(data|media|obb)|data/data|data/user(_de)?/\\d+)/" + own + "/.*")) return true;
+        return (at + "/").startsWith(c.getDataDir().getPath() + "/");
+    }
+
     static boolean allowed() { return Environment.isExternalStorageManager(); }
 
     static List<Integer> missing(File base) {
@@ -148,11 +161,19 @@ final class Folders {
         return Native.folderWrite(f.getPath(), text.toString().getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    static boolean keepSettings(File f) {
-        if (!f.exists()) return true;
+    /** Settings at another place, with those that are there kept under another name. false: all is as before. */
+    static boolean moveSettings(Context c, File to) {
+        final File kept = to.exists() ? keepSettings(to) : null;
+        if (to.exists()) return false;
+        if (write(c, to) && use(c, SETTINGS, to)) return true;
+        if (to.exists() && !to.delete() || kept != null && !kept.renameTo(to)) Log.w("superpaperflip", "the settings from before are in " + kept);
+        return false;
+    }
+
+    private static File keepSettings(File f) {
         String day = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
         File to = new File(f.getParentFile(), "settings-before-" + day + ".properties");
-        return !to.exists() && f.renameTo(to);
+        return !to.exists() && f.renameTo(to) ? to : null;
     }
 
     private static Handler writer;

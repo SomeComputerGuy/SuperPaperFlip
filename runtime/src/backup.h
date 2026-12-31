@@ -1,9 +1,13 @@
 // Backups: one zip file with the game's save files, the save states and the settings, or the files themselves; and the save
 // files from before, which stay beside those of the game.
-// The game holds its save files in memory while it runs. So a restored save waits in a folder of its own, whole and checked, and
-// takes the place of the one there at the next start (finish).
+// A restore changes all that the player chose, or nothing. All of it is first put on the device beside what is in use, with a list
+// (in the folder "restoring" of the save files). One new name for that folder, "restored", makes it valid: from then on it is
+// carried on until it is done, also at the next start. What goes wrong then gives the folder its first name again, and all is put
+// back, also at the next start. The game holds its save files in memory while it runs: a restored save takes its place at the
+// next start, and until then the save states and settings from before are kept.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -11,8 +15,9 @@
 
 namespace backup {
 
-// `settings`: the name of the app's settings in the zip file
-void use(const std::string& saves, const std::string& states, const std::string& settings);
+// `settings`: the name of the app's settings in the zip file. `take`: replaces them by those in a file. When it returns false they
+// are those from before.
+void use(const std::string& saves, const std::string& states, const std::string& settings, std::function<bool(const std::string& file)> take);
 void play(const std::string& game);  // "R8PE", as the folder of its save files is called
 const std::string& playing();
 
@@ -26,6 +31,14 @@ uint64_t states_size();
 // Errors are names of texts (android/app/src/main/res/values/strings.xml), "" is none.
 // `file` is open for writing and stays open. `settings`: the file with them.
 std::string write(int file, const Parts& parts, const std::string& settings);
+// The same to a place in the file system: beside `file` first, which it replaces when it is whole. `note` names it meanwhile, for
+// remove_unfinished() at the next start.
+std::string write_to(const std::string& file, const Parts& parts, const std::string& settings, const std::string& note);
+void remove_unfinished(const std::string& note);
+// For a document that can only be written where it is: whether a backup of this size has room there in place of the present one
+// (true when the system does not say), and a whole backup copied over it.
+bool has_room(int file, uint64_t size);
+bool copy_over(int whole, int file);
 
 struct File {
     std::string name;
@@ -42,12 +55,12 @@ struct Found {
 Found read(const std::vector<File>& files);
 Found read_folder(const std::string& folder);  // of Dolphin, or of an SD card, or one above it
 Found read_kept(const std::string& id);
-std::string settings_file();  // those that were found
-// Restoring is all or nothing: restore() puts the files beside those in use, the caller takes over the settings, and settle()
-// ends it. good: the save states are in use from then on, the save comes at the next start. Otherwise all of it is withdrawn.
-// `refused`: the texts about the save states that stay out.
-std::string restore(const Parts& parts, std::vector<std::string>& refused);
-std::string settle(bool good);
+// restore() puts it beside what is in use, settle() makes it so: at once for the save states and settings, at the next start for
+// the save. After an error of either all is as it was, except after "restore_not_ended": then the next start completes it or puts
+// all back.
+// `refused`: the texts about the save states that stay out. `settings`: a file with the present ones, if they are restored.
+std::string restore(const Parts& parts, const std::string& settings, std::vector<std::string>& refused);
+std::string settle();
 void forget();
 
 struct Kept {
@@ -59,7 +72,7 @@ struct Kept {
 };
 std::vector<Kept> kept();  // the newest first
 
-// Before the game runs. After an error the save from before is still there.
+// Before the game runs: ends a restore, or puts back what one that failed has changed, and removes what is left of it.
 std::string finish();
 
 // The file for a backup when the player chose this name. asks: that file is there, and the system's window asked about another name.

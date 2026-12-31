@@ -1,4 +1,7 @@
 // Backups, restores, interrupted ones, and saves from a Wii or Dolphin: backup_test NEW_FOLDER
+#include <atomic>
+#include <cerrno>
+#include <chrono>
 #include <cstddef>
 #include <fcntl.h>
 #include <unistd.h>
@@ -10,8 +13,11 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <thread>
 #ifdef __linux__
+#include <dlfcn.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
 #endif
 
 #include "backup.h"
@@ -30,7 +36,8 @@ unsigned g_recomp_func_count = 0;
 void log_msg(const char* format, ...) { (void)format; }
 
 namespace states {
-bool working() { return false; }
+static std::atomic<bool> g_writes{false};
+bool working() { return g_writes; }
 std::string why_not(const std::string& file) {
     std::ifstream f(file);
     std::string word;
@@ -40,8 +47,26 @@ std::string why_not(const std::string& file) {
 }  // namespace states
 
 #ifdef __linux__
+// All changes of names, all deleting and all flushing: after `g_steps` of them the program ends, or they do not work any more, or one of them.
+enum class Then { Nothing, End, Fail, FailOnce };
+static Then g_then = Then::Nothing;
+static int g_steps = 0;
+static bool stops() {
+    if (g_then == Then::Nothing || g_steps-- > 0) return false;
+    if (g_then == Then::End) _exit(7);
+    if (g_then == Then::FailOnce) g_then = Then::Nothing;
+    errno = EIO;
+    return true;
+}
+template <typename F>
+static F real(const char* name) { return (F)dlsym(RTLD_NEXT, name); }
+extern "C" int rename(const char* from, const char* to) noexcept { return stops() ? -1 : real<int (*)(const char*, const char*)>("rename")(from, to); }
+extern "C" int remove(const char* path) noexcept { return stops() ? -1 : real<int (*)(const char*)>("remove")(path); }
+extern "C" int unlink(const char* path) noexcept { return stops() ? -1 : real<int (*)(const char*)>("unlink")(path); }
+extern "C" int unlinkat(int at, const char* path, int flags) noexcept { return stops() ? -1 : real<int (*)(int, const char*, int)>("unlinkat")(at, path, flags); }
 static std::set<std::string> g_flushed;  // by their names at that time
 extern "C" int fsync(int file) {
+    if (stops()) return -1;
     std::error_code e;
     g_flushed.insert(fs::read_symlink("/proc/self/fd/" + std::to_string(file), e).string());
     return (int)syscall(SYS_fsync, file);
@@ -107,9 +132,28 @@ static std::string write(const fs::path& to, const backup::Parts& parts) {
     return error;
 }
 
-static bool restore(const backup::Parts& parts) {
+static std::string settings() { return (g_at / "settings").string(); }
+
+static bool take_settings(const std::string& file) {
+    std::error_code e;
+    fs::copy_file(file, g_at / "settings.part", fs::copy_options::overwrite_existing, e);
+    if (!e) fs::rename(g_at / "settings.part", settings(), e);
+    return !e;
+}
+
+static std::string restored(const backup::Parts& parts) {
     std::vector<std::string> refused;
-    return backup::settle(backup::restore(parts, refused).empty()).empty();
+    const std::string error = backup::restore(parts, settings(), refused);
+    return error.empty() ? backup::settle() : error;
+}
+
+static bool restore(const backup::Parts& parts) { return restored(parts).empty(); }
+
+static std::set<std::string> names(const fs::path& folder) {
+    std::set<std::string> all;
+    std::error_code e;
+    for (fs::directory_iterator it(folder, e), end; !e && it != end; it.increment(e)) all.insert(it->path().filename().string());
+    return all;
 }
 
 static bool finish() { return backup::finish().empty(); }
@@ -130,16 +174,17 @@ static void whole_backup() {
     put(g_at / "states/slot1.state", words("changed")), put(g_at / "states/slot2.state", words("changed"));
     const backup::Found found = read_files({zip});
     check(found.error.empty() && found.parts.save && found.parts.states && found.parts.settings && found.slots == std::vector<int>{1, 2} && found.damaged.empty(), "all of it is found again");
-    check(levels() == Levels{6, 0, 7, 1} && read(backup::settings_file()) == words("volume=50"), "reading it changes nothing");
+    check(levels() == Levels{6, 0, 7, 1} && read(g_at / "save/restoring/settings") == words("volume=50"), "reading it changes nothing");
     std::vector<std::string> refused;
-    check(backup::restore({true, true, false}, refused).empty() && refused == std::vector<std::string>{"backup_states_other_app"}, "a save state of another version stays out");
-    check(read(g_at / "states/slot1.state") == words("changed") && backup::settle(true).empty() && std::distance(fs::directory_iterator(g_at / "states"), {}) == 4, "nothing changes before all of it is there");
+    check(backup::restore({true, true, false}, "", refused).empty() && refused == std::vector<std::string>{"backup_states_other_app"}, "a save state of another version stays out");
+    check(read(g_at / "states/slot1.state") == words("changed") && backup::settle().empty(), "nothing changes before all of it is there");
     check(read(g_at / "states/slot1.state") == words("one") && read(g_at / "states/slot2.state") == words("changed"), "the others are there at once");
     check(levels() == Levels{6, 0, 7, 1}, "the save files wait for the next start");
     put(file(0), game(8));  // the game saves once more before it ends
     backup::forget();
     check(finish() && levels() == Levels{5, 0, 7, 0} && read(g_at / "save/R8PE/banner.bin") == words("banner"), "then they are in place");
     const auto kept = backup::kept();
+    check(names(g_at / "states") == std::set<std::string>{"slot1.state", "slot1.png", "slot2.state", "auto1.state"}, "nothing of it is left among the save states");
     check(kept.size() == 1 && kept[0].whole && kept[0].files.size() == 3 && kept[0].files[0].look.level == 8, "and those from before are kept, with the last save of the game");
     check(finish() && levels() == Levels{5, 0, 7, 0}, "once only");
     const auto back = backup::read_kept(kept[0].id);
@@ -200,29 +245,20 @@ static void interrupted() {
         put(g_at / "in/wiimario00", game(20)), put(g_at / "in/wiimario01", game(21));
         read_files({g_at / "in/wiimario00", g_at / "in/wiimario01"});
     };
-    const fs::path now = g_at / "save/R8PE", waits = g_at / "save/restored/R8PE";
+    const fs::path waits = g_at / "save/restored/save/R8PE";
     const Levels before = {9, 6, 7, 8}, after = {20, 21, 7, 8};
     prepare();
     check(finish() && levels() == before && !fs::exists(g_at / "save/restoring"), "ended while a backup is read: nothing has changed");
     prepare(), restore({true, false, false});
     put(waits / "wiimario02.new", words("half"));
     check(finish() && levels() == after, "ended while the files are completed");
-    prepare(), restore({true, false, false});
-    for (int n : {2, 3}) fs::copy_file(file(n), waits / file(n).filename());
-    fs::rename(now / "backups", waits / "backups");
-    check(finish() && levels() == after && fs::exists(now / "backups") && sets() == 1, "ended after the earlier copies have moved");
-    prepare(), restore({true, false, false});
-    for (int n : {2, 3}) fs::copy_file(file(n), waits / file(n).filename());
-    fs::rename(now / "backups", waits / "backups");
-    fs::create_directories(g_at / "save/before-20261231-101112");
-    fs::rename(now, g_at / "save/before-20261231-101112/R8PE");
-    check(finish() && levels() == after && sets() == 1, "ended between the two changes of names");
 #ifndef _WIN32
     if (geteuid() != 0) {
         prepare(), restore({true, false, false});
         fs::permissions(waits, fs::perms::owner_read | fs::perms::owner_exec);  // the device does not take the rest of the files
         check(!finish() && levels() == before, "when it cannot be put in place, the save from before stays");
-        if (fs::exists(waits)) fs::permissions(waits, fs::perms::owner_all);
+        fs::permissions(g_at / "save/restoring/save/R8PE", fs::perms::owner_all);
+        check(finish() && levels() == before && !fs::exists(g_at / "save/restoring"), "and what was to be put there goes as soon as it can");
     }
 #endif
 }
@@ -259,7 +295,7 @@ static void unreadable() {
 
 // a power cut after a restore, whose files the device did not have yet
 static void not_whole() {
-    const fs::path waits = g_at / "save/restored/R8PE", zip = g_at / "all.zip";
+    const fs::path waits = g_at / "save/restored/save/R8PE", zip = g_at / "all.zip";
     const auto prepare = [&] {
         start_with({5, 6, 7, 8});
         write(zip, {true, false, false});
@@ -267,7 +303,7 @@ static void not_whole() {
         read_files({zip}), restore({true, false, false});
     };
     const auto refused = [&](const std::string& what) {
-        check(backup::finish() == "backup_not_whole" && levels() == Levels{9, 6, 7, 8} && sets() == 0 && !fs::exists(waits.parent_path()) && finish(), what);
+        check(backup::finish() == "backup_not_whole" && levels() == Levels{9, 6, 7, 8} && sets() == 0 && !fs::exists(g_at / "save/restored") && !fs::exists(g_at / "save/restoring") && finish(), what);
     };
 #ifdef __linux__
     g_flushed.clear(), prepare();
@@ -283,7 +319,7 @@ static void not_whole() {
     refused("nor a save that lacks a file");
     prepare(), put(waits / "banner.bin", words("ban"));
     refused("nor one with a short banner");
-    prepare(), put(waits.parent_path() / "files", {});
+    prepare(), put(g_at / "save/restored/files", {});
     refused("nor one whose list is gone");
     prepare(), put(file(3), {});  // a damaged one in use goes on with the others when the backup has none for it
     put(g_at / "in/wiimario00", game(20));
@@ -291,21 +327,156 @@ static void not_whole() {
     check(restore({true, false, false}) && finish() && levels() == Levels{20, 6, 7, -1}, "a file that the backup does not have stays as it is, also a damaged one");
 }
 
-static void all_or_nothing() {
-    const fs::path zip = g_at / "all.zip";
-    start_with({5, 0, 0, 0});
-    put(g_at / "states/slot1.state", words("one")), put(g_at / "states/slot1.png", words("picture")), put(g_at / "settings", words("volume=50"));
-    write(zip, {true, true, true});
-    put(file(0), game(9)), put(g_at / "states/slot1.state", words("later"));
-    read_files({zip});
-    std::vector<std::string> refused;
-    check(backup::restore({true, true, true}, refused).empty() && backup::settle(false) == "files_not_written", "the settings cannot be written");
-    check(read(g_at / "states/slot1.state") == words("later") && std::distance(fs::directory_iterator(g_at / "states"), {}) == 2, "then the save states stay");
-    put(file(0), game(10));
-    check(finish() && levels() == Levels{10, 0, 0, 0} && sets() == 0, "and the save does not change at the next start");
+// what a restore of everything changes: old, new, or a mixture
+static std::string all_of_it() {
+    const auto is = [](const char* name, const char* contents) { return read(g_at / name) == words(contents); };
+    const bool same = is("states/slot4.state", "four") && !fs::exists(g_at / "states/slot4.png") && is("save/R8PE/backups/wiimario00.1", "earlier");
+    if (same && is("states/slot1.state", "old1") && is("states/slot1.png", "oldp") && is("states/slot2.state", "old2") && is("states/slot2.png", "oldp") && !fs::exists(g_at / "states/slot3.state") &&
+        !fs::exists(g_at / "states/slot3.png") && is("settings", "volume=1") && levels() == Levels{9, 8, 7, 6} && !fs::exists(g_at / "save/R8PP"))
+        return "old";
+    if (same && is("states/slot1.state", "new1") && is("states/slot1.png", "newp") && is("states/slot2.state", "new2") && !fs::exists(g_at / "states/slot2.png") && is("states/slot3.state", "new3") &&
+        is("states/slot3.png", "newp") && is("settings", "volume=2") && levels() == Levels{20, 21, 22, 23} && read(g_at / "save/R8PP/wiimario00") == game(30))
+        return "new";
+    return "a mixture";
 }
 
-static void names() {
+static void before_all() {
+    start_with({20, 21, 22, 23});
+    put(g_at / "save/R8PP/wiimario00", game(30));
+    for (const char* n : {"1", "2", "3"}) put(g_at / "states" / ("slot" + std::string(n) + ".state"), words(("new" + std::string(n)).c_str()));
+    put(g_at / "states/slot1.png", words("newp")), put(g_at / "states/slot3.png", words("newp")), put(g_at / "settings", words("volume=2"));
+    write(g_at / "all.zip", {true, true, true});
+    fs::remove_all(g_at / "states"), fs::remove_all(g_at / "save");
+    for (int n = 0; n < 4; n++) put(file(n), game(9 - n));
+    put(g_at / "save/R8PE/banner.bin", words("banner")), put(g_at / "save/R8PE/backups/wiimario00.1", words("earlier"));
+    put(g_at / "states/slot1.state", words("old1")), put(g_at / "states/slot2.state", words("old2")), put(g_at / "states/slot4.state", words("four"));
+    put(g_at / "states/slot1.png", words("oldp")), put(g_at / "states/slot2.png", words("oldp")), put(g_at / "settings", words("volume=1"));
+    read_files({g_at / "all.zip"});
+}
+
+static bool nothing_left() {
+    for (const std::string& name : names(g_at / "states"))
+        if (name.find(".new") != name.npos || name.find(".old") != name.npos) return false;
+    return !fs::exists(g_at / "save/restoring") && !fs::exists(g_at / "save/restored");
+}
+
+static void all_or_nothing() {
+    before_all();
+    check(all_of_it() == "old" && restore({true, true, true}) && finish() && all_of_it() == "new" && nothing_left(), "save, save states and settings come together");
+    before_all();
+    std::vector<std::string> refused;
+    check(backup::restore({true, true, true}, settings(), refused).empty() && all_of_it() == "old", "all of it waits beside what is in use");
+    fs::remove(g_at / "states/slot2.state.new");
+    check(backup::settle() == "files_not_written" && all_of_it() == "old", "one save state that is not there");
+    check(finish() && all_of_it() == "old" && nothing_left(), "and all stays as it was, also at the next start");
+    before_all();
+    backup::restore({true, true, true}, settings(), refused);
+    check(fs::exists(g_at / "states/slot3.state.new") && finish() && all_of_it() == "old" && nothing_left(), "a restore that was cut short leaves nothing behind");
+    before_all(), restore({true, true, true});
+    put(g_at / "save/restored/save/R8PE/wiimario01", {});
+    check(backup::finish() == "backup_not_whole" && all_of_it() == "old" && nothing_left(), "with a damaged save the save states and settings from before are back, too");
+    before_all(), restore({true, true, true});
+    put(g_at / "save/restored/save/R8PP/wiimario00", {});
+    check(backup::finish() == "backup_not_whole" && all_of_it() == "old" && nothing_left(), "also when it is the save of another version of the game");
+    before_all(), restore({false, true, false});
+    check(nothing_left() && read(g_at / "states/slot3.state") == words("new3") && read(settings()) == words("volume=1") && levels() == Levels{9, 8, 7, 6}, "save states alone are there at once, without a new start");
+    before_all();
+    backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", [](const std::string&) { return false; });
+    check(backup::restore({true, true, true}, settings(), refused).empty() && backup::settle() == "restore_not_ended", "settings that cannot be written, neither the new nor the old ones");
+    backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", take_settings);
+    check(finish() && all_of_it() == "old" && nothing_left(), "are put back at the next start");
+    before_all(), fs::remove_all(g_at / "save/R8PE");
+    restore({true, true, true}), put(g_at / "save/restored/save/R8PE/wiimario01", {});
+    check(backup::finish() == "backup_not_whole" && !fs::exists(g_at / "save/R8PE") && read(settings()) == words("volume=1") && nothing_left(), "a new installation has no save afterwards, as before");
+}
+
+static void at_every_step() {
+#ifdef __linux__
+    enum { Restore, Start };
+    for (const Then then : {Then::End, Then::Fail, Then::FailOnce})
+        for (const int when : {Restore, Start}) {
+            int steps = 0, olds = 0, news = 0;
+            std::string wrong;
+            for (bool more = true; more && steps < 500; steps++) {
+                before_all();
+                if (when == Start) restore({true, true, true});
+                std::string error;
+                if (then == Then::End) {
+                    fflush(stdout);
+                    const pid_t child = fork();
+                    if (!child) {
+                        g_steps = steps, g_then = then;
+                        when == Restore ? restored({true, true, true}) : backup::finish();
+                        _exit(0);
+                    }
+                    int status = 0;
+                    waitpid(child, &status, 0);
+                    more = WEXITSTATUS(status) == 7;
+                } else {
+                    g_steps = steps, g_then = then;
+                    error = when == Restore ? restored({true, true, true}) : backup::finish();
+                    more = g_steps < 0;
+                    g_then = Then::Nothing;
+                    // what the player is told has to be so
+                    if (!error.empty() && error != "restore_not_ended" && all_of_it() != "old") wrong += " " + std::to_string(steps) + ": told " + error;
+                }
+                backup::finish();
+                const std::string is = all_of_it();
+                olds += is == "old", news += is == "new";
+                if (is == "a mixture" || !nothing_left() || (!error.empty() && error != "restore_not_ended" && is != "old")) wrong += " " + std::to_string(steps) + ": " + is + (nothing_left() ? "" : " with leftovers") + (error.empty() ? "" : " after " + error);
+            }
+            const char* what = then == Then::End ? "ended" : then == Then::Fail ? "without its drive from there on" : "one failure";
+            check(wrong.empty() && news && (olds || when == Start) && steps > 10, std::string(when == Restore ? "a restore, " : "the start after it, ") + what + ", at each of " + std::to_string(steps) + " steps: all or nothing" + wrong);
+        }
+#endif
+}
+
+static void while_a_state_is_written() {
+    before_all();
+    put(g_at / "states/slot1.state.new", words("hal"));
+    states::g_writes = true;
+    std::thread game([] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        fs::rename(g_at / "states/slot1.state.new", g_at / "states/slot1.state");
+        states::g_writes = false;
+    });
+    const bool done = restore({false, true, false});
+    const bool waited = !states::g_writes;
+    game.join();
+    check(done && waited && read(g_at / "states/slot1.state") == words("new1"), "a restore waits for a save state that is still written");
+}
+
+// the older one stays until the new one is whole
+static void older_backup() {
+    const fs::path zip = g_at / "all.zip", note = g_at / "note", part = g_at / "all.zip.new";
+    const auto to_file = [&](const backup::Parts& parts) { return backup::write_to(zip.string(), parts, settings(), note.string()); };
+    start_with({5, 0, 0, 0});
+    put(settings(), words("volume=50")), put(zip, words("older"));
+    fs::rename(g_at / "save", g_at / "pulled out");
+    check(to_file({true, false, true}) == "backup_unreadable" && read(zip) == words("older") && !fs::exists(part) && !fs::exists(note), "a backup that fails leaves the older one");
+    fs::rename(g_at / "pulled out", g_at / "save");
+    check(to_file({true, false, true}).empty() && read_files({zip}).parts.save && !fs::exists(part) && !fs::exists(note), "a whole one takes its place");
+    put(zip, words("older"));
+#ifdef __linux__
+    if (const pid_t child = fork()) waitpid(child, nullptr, 0);
+    else {
+        g_steps = 3, g_then = Then::End;  // the note is flushed, gets its name and its folder is flushed
+        to_file({true, false, false});
+        _exit(0);
+    }
+    check(fs::exists(part) && read(zip) == words("older"), "one that is cut short, too");
+    backup::remove_unfinished(note.string());
+    check(!fs::exists(part) && !fs::exists(note) && read(zip) == words("older"), "and its half goes at the next start");
+    const int whole = open(zip.string().c_str(), O_RDONLY), full = open("/dev/full", O_WRONLY), other = open((g_at / "copy").string().c_str(), O_WRONLY | O_CREAT, 0644);
+    check(!backup::copy_over(whole, full), "a copy that the device does not take is none");
+    lseek(whole, 0, SEEK_SET);
+    check(backup::copy_over(whole, other) && read(g_at / "copy") == words("older"), "and one that it takes is whole");
+    check(backup::has_room(other, 1000) && !backup::has_room(other, 1ull << 60), "the room is looked at before");
+    close(whole), close(full), close(other);
+#endif
+}
+
+static void of_files() {
     start_with({5, 0, 0, 0});
     put(g_at / "save/before-chapter5/R8PE/wiimario00", game(4)), put(g_at / "save/before-20261231-101112-2/R8PE/wiimario00", game(3));
     check(backup::kept().size() == 1 && backup::kept()[0].id == "before-20261231-101112-2", "a copy that the player made is not one of the earlier saves");
@@ -363,7 +534,7 @@ static void from_consoles() {
 int main(int argc, char** argv) {
     if (argc < 2) return printf("backup_test NEW_FOLDER\n"), 2;
     g_at = fs::path(argv[1]) / "app";
-    backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test");
+    backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", take_settings);
     backup::play("R8PE");
     whole_backup();
     single_files();
@@ -372,7 +543,10 @@ int main(int argc, char** argv) {
     unreadable();
     not_whole();
     all_or_nothing();
-    names();
+    at_every_step();
+    while_a_state_is_written();
+    older_backup();
+    of_files();
     from_consoles();
     fs::remove_all(argv[1]);
     printf("%s\n", g_failed ? "FAILED" : "all ok");

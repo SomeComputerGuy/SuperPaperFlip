@@ -11,7 +11,7 @@
 #include <fstream>
 
 #include "runtime.h"
-#include "states.h"
+#include "state_names.h"
 #include "system/save_file.h"
 
 
@@ -27,12 +27,12 @@ constexpr const char *kNames[kKinds] = {"save", "states",
                                                         "settings"};
 #endif
 constexpr const char *kCopying = "-copying", *kOrders = "at-start";
-constexpr const char *kJob = "job", *kPart = "part", *kOld = "old", *kLeft = "left";
+constexpr const char *kJob = "job", *kPart = "part", *kAside = "aside", *kOld = "old", *kLeft = "left";
 constexpr size_t kBuffer = 1 << 20;
 
 // in the folder of the saves: those of each version of the game, and what backup.cpp keeps beside them
 bool a_game(const std::string& name) { return name == "R8PE" || name == "R8PP" || name == "R8PJ" || name == "R8PK"; }
-bool of_saves(const std::string& name) { return a_game(name) || console::save_file::is_earlier(name) || name == "restored"; }
+bool of_saves(const std::string& name) { return a_game(name) || console::save_file::is_earlier(name) || name == "restored" || name == "restoring"; }
 
 std::vector<fs::path> tops(const fs::path& at, bool& ok) {
     std::vector<fs::path> found;
@@ -184,13 +184,19 @@ std::string stamp() {
     return out;
 }
 
-bool set_aside(Kind kind, const fs::path& at, fs::path& kept) {
+fs::path free_name(Kind kind, const fs::path& at) {
+    std::error_code e;
+    const std::string base = std::string(name(kind)) + "-before-" + stamp();
+    fs::path free = at.parent_path() / base;
+    for (int i = 2; fs::exists(free, e); i++) free = at.parent_path() / (base + "-" + std::to_string(i));
+    return free;
+}
+
+bool set_aside(const fs::path& at, const fs::path& aside, fs::path& kept) {
     std::error_code e;
     if (!fs::exists(at, e)) return !e;
     if (fs::is_directory(at, e) && fs::is_empty(at, e) && !e) return fs::remove(at, e);
-    const std::string base = std::string(name(kind)) + "-before-" + stamp();
-    kept = at.parent_path() / base;
-    for (int i = 2; fs::exists(kept, e); i++) kept = at.parent_path() / (base + "-" + std::to_string(i));
+    kept = aside;
     fs::rename(at, kept, e);
     return !e;
 }
@@ -251,6 +257,10 @@ bool clear(Kind kind, const fs::path& at) {
         std::vector<fs::path> files;
         if (kind == Kind::Save) return tops(at, read);
         read = list(kind, at, files);
+        std::error_code f;
+        for (fs::directory_iterator it(at, f), end; !f && it != end; it.increment(f))
+            if (states::is_unfinished(it->path().filename().string())) files.push_back(it->path().filename());
+        read = read && !f;
         return files;
     };
     bool read = true;
@@ -266,9 +276,7 @@ bool belongs(Kind kind, const fs::path& file) {
     const std::string n = file.generic_string();
     if (kind == Kind::Save) return file.begin() != file.end() && of_saves(file.begin()->string());
     if (kind == Kind::Settings) return n == name(kind);
-    const size_t dot = n.rfind('.');
-    if (dot == n.npos || (n.substr(dot) != ".state" && n.substr(dot) != ".png")) return false;
-    return dot == 5 && n.starts_with("slot") && n[4] >= '1' && n[4] <= '0' + states::kAllSlots;
+    return states::is_file(n);
 }
 
 bool holds(Kind kind, const fs::path& at) {
@@ -362,7 +370,7 @@ Result copy(Copy& job) {
     std::error_code e;
     if (r == Result::Done) {
         fs::path kept;
-        if (!set_aside(job.kind, job.to, kept)) r = Result::NotWritten;
+        if (!set_aside(job.to, job.aside.empty() ? free_name(job.kind, job.to) : job.aside, kept)) r = Result::NotWritten;
         else {
             fs::rename(made, job.to, e);
             if (e) {
@@ -433,6 +441,11 @@ void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs
         const std::string kind = left.substr(0, bar), made = bar == left.npos ? "" : left.substr(bar + 1);
         Lines now = lines_;
         std::erase_if(now, [](const auto& l) { return l.first == kPart; });
+        // what was there goes back when the copy has not taken its place
+        const std::string aside = find(kAside);
+        if (!aside.empty() && !fs::exists(made, e) && fs::exists(aside, e)) fs::rename(aside, made, e);
+        std::erase_if(now, [](const auto& l) { return l.first == kAside; });
+        if (!aside.empty() && fs::exists(aside, e)) note_copy(now, kind, aside);
         if (fs::exists(unfinished(made), e)) forget_unfinished(made);
         if (!fs::exists(unfinished(made), e) && fs::exists(fs::path(made).parent_path(), e)) store(std::move(now));
     }
@@ -479,6 +492,8 @@ fs::path Places::at(Kind kind) const {
     const std::string own = find(name(kind));
     return own.empty() ? standard(kind) : fs::path(own);
 }
+
+bool Places::of_app(const fs::path& path) const { return inside(path, standard_) || std::any_of(closed_.begin(), closed_.end(), [&](const fs::path& c) { return inside(path, c); }); }
 
 bool Places::custom(Kind kind) const { return !find(name(kind)).empty(); }
 
@@ -632,7 +647,9 @@ Result Places::run(const Job& job, Copy& copy) {
     const fs::path from = at(job.kind);
     const std::string kind = name(job.kind), to = job.to.generic_string();
     Lines now = lines_, during = lines_;
+    copy.aside = free_name(job.kind, job.to);
     during.emplace_back(kPart, kind + "|" + to);
+    during.emplace_back(kAside, copy.aside.generic_string());
     if (!forget_orders(job.kind) || !store(during)) return Result::NotNoted;
     copy.kind = job.kind;
     copy.from = from;

@@ -53,9 +53,12 @@ final class Native {
     static native String[] backupRead(String[] names, int[] files);  // what each of them returns: Backup.Found
     static native String[] backupReadFolder(String folder);
     static native String[] backupReadKept(String id);
-    static native String backupSettings();
-    static native String[] backupRestore(int parts);  // the error, then why some save states stay out
-    static native String backupSettle(boolean good);  // the end of it, after the settings; false: all of it is withdrawn
+    static native String backupWriteTo(String path, int parts, String settings, String note);  // a file by its path; `note` names it until it is whole
+    static native void backupRemoveUnfinished(String note);
+    static native boolean backupHasRoom(int file, long size);       // in place of what is in it
+    static native boolean backupCopyOver(int whole, int file);
+    static native String[] backupRestore(int parts, String settings);  // the error, then why some save states stay out; `settings`: a file with those in use, if they are restored
+    static native String backupSettle();  // makes it so
     static native void backupForget();
     static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level"
 
@@ -130,4 +133,7 @@ final class Native {
     static native void noMotion();
     static native float[] touchPlaces();
     static native String[] touchLabels();
+
+    // ---- called by the runtime
+    static boolean takeSettings(String file) { return Backup.takeSettings(new java.io.File(file)); }
 }

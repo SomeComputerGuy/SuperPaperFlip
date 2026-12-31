@@ -45,6 +45,8 @@
     <string name="setup_details">Dettagli</string>
     <string name="folder_allow_title">Android deve consentirlo</string>
     <string name="files_allow_text">Per mostrare i file di questo dispositivo e delle unità USB, SuperPaperFlip deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.\n\nSenza, si può usare solo “File per SuperPaperFlip”.</string>
+    <string name="files_allow_outside">Per salvare su questo dispositivo o su un\'unità USB, SuperPaperFlip deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.</string>
+    <string name="files_no_outside">Questo dispositivo non ha una pagina delle impostazioni per consentirlo. SuperPaperFlip può salvare solo nella propria cartella, che Android elimina insieme all\'app. Per questo non è stato salvato nulla.</string>
     <string name="folder_allow">Consenti</string>
     <string name="tv_import_title">File per SuperPaperFlip</string>
     <string name="tv_open_one">Apri %1$s</string>
@@ -449,7 +451,7 @@
     <string name="backup_other_region">Questo salvataggio è di un\'altra versione del gioco (%1$s; la tua: %2$s).</string>
     <string name="backup_file_damaged">Il file %1$s è danneggiato e viene tralasciato.</string>
     <string name="backup_states_other_app">Alcuni stati sono di un\'altra versione dell\'app, non si possono caricare e non sono stati ripristinati.</string>
-    <string name="backup_not_placed">Non è stato possibile mettere al suo posto il salvataggio ripristinato. Il tuo salvataggio di prima c\'è ancora. C\'è abbastanza spazio libero?</string>
+    <string name="backup_not_placed">Non è stato possibile mettere al suo posto ciò che hai ripristinato. Non è stato sostituito nulla: tutto è come prima. C\'è abbastanza spazio libero?</string>
     <string name="region_kor">Corea</string>
     <string name="opt_check_game">Controlla il file del gioco</string>
     <string name="opt_check_game_hint">Legge tutto il gioco e mostra se è danneggiato. Può richiedere alcuni minuti; puoi interromperlo.</string>
@@ -464,5 +466,8 @@
     <string name="opt_safe_restart_hint">Avvia per questa volta il gioco semplice: risoluzione e immagini originali, senza modifiche al gioco né trucchi. Le tue impostazioni tornano al prossimo avvio.</string>
     <string name="crash_reset_text">«Ripristina immagine» riporta in modo definitivo la risoluzione e le altre impostazioni dell\'immagine ai valori iniziali. Il tuo salvataggio e tutte le altre impostazioni restano.</string>
     <string name="restore_unreadable">impossibile leggere il salvataggio. Non è stato cambiato nulla.</string>
-    <string name="backup_not_whole">Il salvataggio ripristinato era danneggiato quando doveva essere messo al suo posto e non è stato usato. Il tuo salvataggio di prima c\'è ancora. Ripristina di nuovo il backup.</string>
+    <string name="backup_not_whole">Ciò che hai ripristinato era danneggiato quando doveva essere messo al suo posto. Non è stato sostituito nulla: tutto è come prima. Ripristina di nuovo il backup.</string>
+    <string name="backup_in_app">Questa cartella è di SuperPaperFlip. Se l\'app viene rimossa, anche un backup salvato qui può essere eliminato, quindi non ne è stato fatto nessuno. Scegli un altro posto.</string>
+    <string name="backup_older_gone">Non è stato possibile scrivere tutto il backup, e quello precedente in questo file è andato perso. I tuoi salvataggi nell\'app non sono cambiati. Fai subito un altro backup in un altro posto.</string>
+    <string name="restore_not_ended">Il ripristino non è terminato: una parte potrebbe essere già al suo posto. SuperPaperFlip lo completerà o lo annullerà al prossimo avvio. Controlla che l\'unità con i tuoi file sia collegata e abbia spazio libero.</string>
 </resources>

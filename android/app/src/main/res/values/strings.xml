@@ -48,6 +48,8 @@
     <string name="setup_details">Details</string>
     <string name="folder_allow_title">Android must allow this</string>
     <string name="files_allow_text">To show the files on this device and on USB drives, SuperPaperFlip needs access to all files. Turn it on in Android\'s settings, which open next, and come back.\n\nWithout it, only “Files for SuperPaperFlip” can be used.</string>
+    <string name="files_allow_outside">To save on this device or on a USB drive, SuperPaperFlip needs access to all files. Turn it on in Android\'s settings, which open next, and come back.</string>
+    <string name="files_no_outside">This device has no settings page to allow this. SuperPaperFlip can only save in its own folder, which Android deletes with the app. So nothing was saved.</string>
     <string name="folder_allow">Allow</string>
     <string name="tv_import_title">Files for SuperPaperFlip</string>
     <string name="tv_open_one">Open %1$s</string>
@@ -452,7 +454,7 @@
     <string name="backup_other_region">This save is from another version of the game (%1$s, yours: %2$s).</string>
     <string name="backup_file_damaged">File %1$s is damaged and is left out.</string>
     <string name="backup_states_other_app">Some save states were made by another version of the app, can\'t be loaded and were not restored.</string>
-    <string name="backup_not_placed">The restored save could not be put in place. Your save from before is still there. Is there enough free space?</string>
+    <string name="backup_not_placed">What you restored could not be put in place. Nothing was replaced: everything is as it was before. Is there enough free space?</string>
     <string name="region_kor">Korea</string>
     <string name="opt_check_game">Check game file</string>
     <string name="opt_check_game_hint">Reads the whole game and shows whether it is damaged. This can take a few minutes; you can stop it.</string>
@@ -467,5 +469,8 @@
     <string name="opt_safe_restart_hint">Starts the plain game this one time: original resolution, original pictures, no game changes and no cheats. Your own settings come back at the next start.</string>
     <string name="crash_reset_text">“Reset picture” sets the resolution and the other picture settings back to their starting values for good. Your game save and all other settings stay.</string>
     <string name="restore_unreadable">the save can\'t be read. Nothing was changed.</string>
-    <string name="backup_not_whole">The restored save was damaged when it was to be put in place, and was not used. Your save from before is still there. Restore the backup again.</string>
+    <string name="backup_not_whole">What you restored was damaged when it was to be put in place. Nothing was replaced: everything is as it was before. Restore the backup again.</string>
+    <string name="backup_in_app">This folder belongs to SuperPaperFlip. When the app is removed, a backup in it can be deleted too, so none was made here. Choose another place.</string>
+    <string name="backup_older_gone">The backup could not be written completely, and the older backup in this file is gone. Your saves in the app are unchanged. Back up again to another place now.</string>
+    <string name="restore_not_ended">The restore is not finished: part of it may already be in place. SuperPaperFlip completes or undoes it at the next start. Make sure that the drive with your files is connected and has free space.</string>
 </resources>

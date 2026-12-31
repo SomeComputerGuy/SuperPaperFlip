@@ -11,6 +11,7 @@
 #include "../backup.h"
 #include "../runtime.h"
 #include "chooser.h"
+#include "places.h"
 #include "rows.h"
 
 namespace desktop::files_menu {
@@ -45,7 +46,7 @@ void choose_parts(ui::Dialog d, const char* go, std::function<void()> then, std:
 
 void failed(const std::string& error) {
     // these are sentences of their own
-    const bool whole = error.starts_with("backup_nothing") || error.starts_with("backup_wii");
+    const bool whole = error.starts_with("backup_nothing") || error.starts_with("backup_wii") || error == "restore_not_ended";
     tell_now(whole ? text(error) : text("backup_failed", {text(error)}), "backup_title");
 }
 
@@ -60,17 +61,12 @@ std::string file_name(const Parts& p) {
     return "SuperPaperFlip-" + what + day + ".zip";
 }
 
+std::string settings_now() { return config::cache_dir + "/settings.txt"; }
+
 std::string write(const std::string& file, const Parts& parts) {
-    const std::string settings = config::cache_dir + "/settings.txt", part = file + ".new";
+    const std::string settings = settings_now();
     std::error_code e;
-    std::string error = "files_not_written";
-    if (const int f = !parts.settings || options::copy_to(settings) ? ::open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644) : -1; f >= 0) {
-        error = backup::write(f, parts, settings);
-        if (::close(f) != 0 && error.empty()) error = "files_not_written";
-    }
-    if (error.empty()) fs::rename(part, file, e);
-    if (e) error = "files_not_written";
-    if (!error.empty()) fs::remove(part, e);
+    const std::string error = !parts.settings || options::copy_to(settings) ? backup::write_to(file, parts, settings, places::unfinished_backup().string()) : "files_not_written";
     fs::remove(settings, e);
     return error;
 }
@@ -87,18 +83,24 @@ void choose_file() {
         if (!opened) return tell_now(text("pc_no_chooser"));
         if (files.empty()) return;
         const backup::Target to = backup::target(files[0]);
+        if (places::all().of_app(to.file))
+            return ask("backup_title", text("backup_in_app"), {{text("opt_cancel"), ui::Button::Cancel}, {text("backup_save_file"), ui::Button::Main}}, [parts](int i) {
+                if (i == 1) g_parts = parts, choose_file();
+            });
         if (!to.asks) return write_to(to.file, parts);
         sure("backup_title", text("pc_backup_there", {to.file}), "pc_backup_replace", [=] { write_to(to.file, parts); });
     });
 }
 
 void put_back() {
+    if (g_parts.settings && !options::copy_to(settings_now())) return backup::forget(), failed("files_not_written");
     work("backup_importing", [parts = g_parts]() -> std::function<void()> {
         std::vector<std::string> refused;
-        std::string error = backup::restore(parts, refused);
+        std::string error = backup::restore(parts, settings_now(), refused);
+        std::error_code e;
+        fs::remove(settings_now(), e);
         return [parts, refused, error]() mutable {
-            if (error.empty() && parts.settings && !options::take(backup::settings_file())) error = "files_not_written";
-            if (const std::string end = backup::settle(error.empty()); error.empty()) error = end;
+            if (error.empty()) error = backup::settle();
             if (!error.empty()) return failed(error);
             std::string said;
             const auto line = [&](const char* name) { said += (said.empty() ? "" : "\n") + text(name); };

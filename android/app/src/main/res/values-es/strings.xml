@@ -45,6 +45,8 @@
     <string name="setup_details">Detalles</string>
     <string name="folder_allow_title">Android tiene que permitirlo</string>
     <string name="files_allow_text">Para mostrar los archivos de este dispositivo y de las unidades USB, SuperPaperFlip necesita acceso a todos los archivos. Actívalo en los ajustes de Android, que se abren ahora, y vuelve.\n\nSin él solo se puede usar «Archivos para SuperPaperFlip».</string>
+    <string name="files_allow_outside">Para guardar en este dispositivo o en una unidad USB, SuperPaperFlip necesita acceso a todos los archivos. Actívalo en los ajustes de Android, que se abren ahora, y vuelve.</string>
+    <string name="files_no_outside">Este dispositivo no tiene ninguna página de ajustes para permitirlo. SuperPaperFlip solo puede guardar en su propia carpeta, que Android borra con la app. Por eso no se ha guardado nada.</string>
     <string name="folder_allow">Permitir</string>
     <string name="tv_import_title">Archivos para SuperPaperFlip</string>
     <string name="tv_open_one">Abrir %1$s</string>
@@ -449,7 +451,7 @@
     <string name="backup_other_region">Esta partida es de otra versión del juego (%1$s; la tuya: %2$s).</string>
     <string name="backup_file_damaged">El archivo %1$s está dañado y se omite.</string>
     <string name="backup_states_other_app">Algunos estados son de otra versión de la app, no se pueden cargar y no se han restaurado.</string>
-    <string name="backup_not_placed">No se ha podido poner la partida restaurada en su sitio. Tu partida anterior sigue ahí. ¿Hay suficiente espacio libre?</string>
+    <string name="backup_not_placed">No se ha podido poner en su sitio lo restaurado. No se ha reemplazado nada: todo está como antes. ¿Hay suficiente espacio libre?</string>
     <string name="region_kor">Corea</string>
     <string name="opt_check_game">Comprobar el archivo del juego</string>
     <string name="opt_check_game_hint">Lee todo el juego y muestra si está dañado. Puede tardar unos minutos; puedes detenerlo.</string>
@@ -464,5 +466,8 @@
     <string name="opt_safe_restart_hint">Inicia por esta vez el juego sin cambios: resolución e imágenes originales, sin cambios del juego ni trucos. Tus ajustes vuelven en el próximo inicio.</string>
     <string name="crash_reset_text">«Restablecer imagen» devuelve de forma permanente la resolución y los demás ajustes de imagen a sus valores iniciales. Tu partida y los demás ajustes se conservan.</string>
     <string name="restore_unreadable">no se puede leer la partida. No se ha cambiado nada.</string>
-    <string name="backup_not_whole">La partida restaurada estaba dañada al ponerla en su sitio y no se ha usado. Tu partida anterior sigue ahí. Vuelve a restaurar la copia.</string>
+    <string name="backup_not_whole">Lo restaurado estaba dañado al ponerlo en su sitio. No se ha reemplazado nada: todo está como antes. Vuelve a restaurar la copia.</string>
+    <string name="backup_in_app">Esta carpeta es de SuperPaperFlip. Al quitar la app, una copia guardada aquí también puede borrarse, así que no se ha hecho ninguna. Elige otro sitio.</string>
+    <string name="backup_older_gone">No se ha podido escribir la copia entera, y la copia anterior de este archivo se ha perdido. Tus partidas en la app no han cambiado. Haz ahora otra copia en otro sitio.</string>
+    <string name="restore_not_ended">La restauración no ha terminado: puede que una parte ya esté en su sitio. SuperPaperFlip la completará o la deshará la próxima vez que se inicie. Comprueba que la unidad con tus archivos esté conectada y tenga espacio libre.</string>
 </resources>

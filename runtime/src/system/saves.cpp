@@ -25,20 +25,6 @@ namespace {
 constexpr const char *kNew = ".new", *kFolder = "/backups/";
 std::mutex g_one;  // at a time: all calls use the same names for unfinished files
 
-bool rename_over(const std::string& from, const std::string& to) {
-#ifdef _WIN32
-    // a virus scanner or an indexer may hold a new file for a moment
-    for (int tries = 0;; ++tries) {
-        if (MoveFileExW(fs::path(from).c_str(), fs::path(to).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-        const DWORD error = GetLastError();
-        if (tries == 20 || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION)) return false;
-        Sleep(25);
-    }
-#else
-    return rename(from.c_str(), to.c_str()) == 0;
-#endif
-}
-
 enum class There { No, Yes, Unknown };
 There there(const std::string& path) {
     std::error_code e;
@@ -90,6 +76,20 @@ void remove_parts(const std::string& folder) {
 }
 
 }  // namespace
+
+bool rename_over(const std::string& from, const std::string& to) {
+#ifdef _WIN32
+    // a virus scanner or an indexer may hold a new file for a moment
+    for (int tries = 0;; ++tries) {
+        if (MoveFileExW(fs::path(from).c_str(), fs::path(to).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        const DWORD error = GetLastError();
+        if (tries == 20 || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION)) return false;
+        Sleep(25);
+    }
+#else
+    return rename(from.c_str(), to.c_str()) == 0;
+#endif
+}
 
 bool read_file(const std::string& path, std::vector<uint8_t>& to) {
     FILE* f = fopen(path.c_str(), "rb");

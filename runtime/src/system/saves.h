@@ -27,5 +27,6 @@ bool read_file(const std::string& path, std::vector<uint8_t>& to);
 bool write_file(const std::string& path, const std::vector<uint8_t>& contents);  // in one step, too, but without a backup
 bool on_device(int file);  // waits until the device has it, not only the system
 bool write_folder(const std::string& folder);  // new names in it last from then on
+bool rename_over(const std::string& from, const std::string& to);  // `to` may be there
 
 }  // namespace console::saves

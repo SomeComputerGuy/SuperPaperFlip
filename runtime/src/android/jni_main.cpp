@@ -54,6 +54,7 @@ std::string jstr(JNIEnv* env, jstring s) {
 
 std::unique_ptr<game::Game> g_game;  // the player's copy; there is one game in a process
 bool g_started = false;
+JavaVM* g_vm = nullptr;
 std::atomic<bool> g_stop_check{false};
 std::atomic<int> g_checked{0};
 
@@ -117,10 +118,24 @@ jobjectArray found(JNIEnv* env, const backup::Found& f) {
     return words(env, {f.error, f.parts.save ? "1" : "", list(f.slots), f.parts.settings ? "1" : "", list(f.damaged), f.other});
 }
 
-void use_folders(const std::string& save, const std::string& states) {
+// The settings are Android's own file. Only below a call from Java, as every use of backup.h here.
+bool take_settings(const std::string& file) {
+    JNIEnv* env = nullptr;
+    if (!g_vm || g_vm->GetEnv((void**)&env, JNI_VERSION_1_6) != JNI_OK) return false;
+    jclass c = env->FindClass("io/github/somecomputerguy/superpaperflip/Native");
+    const jmethodID take = c ? env->GetStaticMethodID(c, "takeSettings", "(Ljava/lang/String;)Z") : nullptr;
+    jstring name = take ? env->NewStringUTF(file.c_str()) : nullptr;
+    const bool taken = name && env->CallStaticBooleanMethod(c, take, name);
+    if (env->ExceptionCheck()) return env->ExceptionDescribe(), env->ExceptionClear(), false;
+    env->DeleteLocalRef(name), env->DeleteLocalRef(c);
+    return taken;
+}
+
+void use_folders(JNIEnv* env, const std::string& save, const std::string& states) {
+    env->GetJavaVM(&g_vm);
     config::save_dir = save;
     config::states_dir = states;
-    backup::use(save, states, "settings.properties");
+    backup::use(save, states, "settings.properties", take_settings);
 }
 
 // width, height, then the points as Android's colours
@@ -136,11 +151,11 @@ jintArray points(JNIEnv* env, const art::Picture& p) {
 
 #define JNI_FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_io_github_somecomputerguy_superpaperflip_Native_##name
 
-JNI_FN(void, useFolders)(JNIEnv* env, jclass, jstring saveDir, jstring statesDir) { use_folders(jstr(env, saveDir), jstr(env, statesDir)); }
+JNI_FN(void, useFolders)(JNIEnv* env, jclass, jstring saveDir, jstring statesDir) { use_folders(env, jstr(env, saveDir), jstr(env, statesDir)); }
 
 // the app's folders, and crash logs from here on ("captures" in the work folder)
 JNI_FN(void, init)(JNIEnv* env, jclass, jstring workDir, jstring saveDir, jstring statesDir, jstring cacheDir, jstring codeDir) {
-    use_folders(jstr(env, saveDir), jstr(env, statesDir));
+    use_folders(env, jstr(env, saveDir), jstr(env, statesDir));
     config::cache_dir = jstr(env, cacheDir);
     config::code_dir = jstr(env, codeDir);
     for (const std::string& d : {config::cache_dir, config::code_dir}) mkdir(d.c_str(), 0777);
@@ -228,6 +243,12 @@ JNI_FN(jlong, backupStatesSize)(JNIEnv*, jclass) { return (jlong)backup::states_
 JNI_FN(jstring, backupWrite)(JNIEnv* env, jclass, jint file, jint parts, jstring settings) {
     return env->NewStringUTF(backup::write(file, {(parts & 1) != 0, (parts & 2) != 0, settings != nullptr}, jstr(env, settings)).c_str());
 }
+JNI_FN(jstring, backupWriteTo)(JNIEnv* env, jclass, jstring file, jint parts, jstring settings, jstring note) {
+    return env->NewStringUTF(backup::write_to(jstr(env, file), {(parts & 1) != 0, (parts & 2) != 0, settings != nullptr}, jstr(env, settings), jstr(env, note)).c_str());
+}
+JNI_FN(void, backupRemoveUnfinished)(JNIEnv* env, jclass, jstring note) { backup::remove_unfinished(jstr(env, note)); }
+JNI_FN(jboolean, backupHasRoom)(JNIEnv*, jclass, jint file, jlong size) { return backup::has_room(file, (uint64_t)size); }
+JNI_FN(jboolean, backupCopyOver)(JNIEnv*, jclass, jint whole, jint file) { return backup::copy_over(whole, file); }
 JNI_FN(jobjectArray, backupRead)(JNIEnv* env, jclass, jobjectArray names, jintArray fds) {
     std::vector<jint> open((size_t)env->GetArrayLength(fds));
     env->GetIntArrayRegion(fds, 0, (jsize)open.size(), open.data());
@@ -237,14 +258,13 @@ JNI_FN(jobjectArray, backupRead)(JNIEnv* env, jclass, jobjectArray names, jintAr
 }
 JNI_FN(jobjectArray, backupReadFolder)(JNIEnv* env, jclass, jstring folder) { return found(env, backup::read_folder(jstr(env, folder))); }
 JNI_FN(jobjectArray, backupReadKept)(JNIEnv* env, jclass, jstring id) { return found(env, backup::read_kept(jstr(env, id))); }
-JNI_FN(jstring, backupSettings)(JNIEnv* env, jclass) { return env->NewStringUTF(backup::settings_file().c_str()); }
-JNI_FN(jobjectArray, backupRestore)(JNIEnv* env, jclass, jint parts) {
+JNI_FN(jobjectArray, backupRestore)(JNIEnv* env, jclass, jint parts, jstring settings) {
     std::vector<std::string> all;
-    const std::string error = backup::restore({(parts & 1) != 0, (parts & 2) != 0}, all);
+    const std::string error = backup::restore({(parts & 1) != 0, (parts & 2) != 0, settings != nullptr}, jstr(env, settings), all);
     all.insert(all.begin(), error);
     return words(env, all);
 }
-JNI_FN(jstring, backupSettle)(JNIEnv* env, jclass, jboolean good) { return env->NewStringUTF(backup::settle(good).c_str()); }
+JNI_FN(jstring, backupSettle)(JNIEnv* env, jclass) { return env->NewStringUTF(backup::settle().c_str()); }
 JNI_FN(void, backupForget)(JNIEnv*, jclass) { backup::forget(); }
 JNI_FN(jobjectArray, backupKept)(JNIEnv* env, jclass) {
     std::vector<std::string> all;

@@ -45,6 +45,13 @@ bool write(const std::string& file, const Values& values) {
     return false;
 }
 
+// The device has it before it takes the place of the one from before: a power cut leaves either of them.
+bool write_flushed(const std::string& file, const Values& values) {
+    if (folders::write_whole(file, text(values))) return true;
+    LOG("[settings] not written: %s", file.c_str());
+    return false;
+}
+
 bool read(const std::string& file, Values& values) {
     std::ifstream in(file);
     if (!in) return false;
@@ -66,7 +73,7 @@ void SettingsFile::use_own(const std::string& file, const std::string& before) {
     for (const auto& [name, value] : all)
         if (!own(name)) others[name] = value;
         else if (!among(kOrders, name)) own_[name] = value;
-    if (write(file, own_) && others.size() != all.size()) write(before, others);
+    if (write_flushed(file, own_) && others.size() != all.size()) write_flushed(before, others);
 }
 
 void SettingsFile::load(const std::string& file) {
@@ -82,7 +89,7 @@ const std::string* SettingsFile::find(const std::string& name) const {
     return it == in.end() ? nullptr : &it->second;
 }
 
-bool SettingsFile::save(const std::string& name) const { return own(name) ? write(own_file_, own_) : write(file_, shared_); }
+bool SettingsFile::save(const std::string& name) const { return own(name) ? write_flushed(own_file_, own_) : write(file_, shared_); }
 
 bool SettingsFile::set(const std::string& name, const std::string& value) {
     (own(name) ? own_ : shared_)[name] = value;
@@ -95,16 +102,16 @@ bool SettingsFile::clear() {
     shared_.clear();
     own_.clear();
     const bool ok = write(file_, shared_);
-    return write(own_file_, own_) && ok;
+    return write_flushed(own_file_, own_) && ok;
 }
 
 bool SettingsFile::copy_to(const std::string& file) const { return write(file, shared_); }
 
 bool SettingsFile::take(const std::string& file) {
-    Values values;
+    Values values, there;
     if (!read(file, values)) return false;
     std::erase_if(values, [](const auto& v) { return own(v.first); });
-    if (!folders::write_whole(file_, text(values))) return false;
+    if (!(read(file_, there) && there == values) && !write_flushed(file_, values)) return false;
     shared_ = std::move(values);
     return true;
 }
