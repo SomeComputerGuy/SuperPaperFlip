@@ -782,9 +782,12 @@ final class OptionsMenu extends Dialog {
 
     private void graphics() {
         group(R.string.opt_group_picture);
-        submenu(row(R.string.opt_best, R.string.opt_best_hint), () -> BestSettings.ask(a, this::fill));
-        indentNext = true;
-        toggle(R.string.opt_slow_hint, R.string.opt_slow_hint_hint, "slow_hint", true);
+        // not in safe mode: it would switch the player's own picture settings on
+        if (!SafeStart.on) {
+            submenu(row(R.string.opt_best, R.string.opt_best_hint), () -> BestSettings.ask(a, this::fill));
+            indentNext = true;
+            toggle(R.string.opt_slow_hint, R.string.opt_slow_hint_hint, "slow_hint", true);
+        }
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint, a.linesName(a.prefs.getInt("res_lines", 0)), this::resolutionPage);
         if (a.aspectMatters())
             choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), MenuRules.at(MenuRules.ASPECTS, a.prefs.getInt("tv_aspect", 0)), 0, i -> {

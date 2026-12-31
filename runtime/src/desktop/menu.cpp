@@ -275,7 +275,10 @@ std::vector<Row> graphics() {
     g_shape = {windows::fullscreen(), windows::other_shape()};
     Row res = page("opt_page_res", text("opt_page_res_hint"), resolution);
     res.values = {resolution_name(options::number("res_lines", 0))};
-    std::vector<Row> rows = {heading("opt_group_picture"), best_menu::row(), best_menu::hint_row(), res};
+    std::vector<Row> rows = {heading("opt_group_picture")};
+    // not in safe mode: it would switch the player's own picture settings on
+    if (!options::is_plain()) rows.insert(rows.end(), {best_menu::row(), best_menu::hint_row()});
+    rows.push_back(res);
     if (g_shape.second) {
         static constexpr int kModes[] = {0, 3, 1, 2};  // as gfx::set_tv_aspect() has them
         const std::vector<std::string> modes = ui::text_list("aspect_modes");
