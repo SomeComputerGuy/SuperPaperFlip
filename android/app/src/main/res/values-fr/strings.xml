@@ -199,6 +199,8 @@
     <string name="opt_hard_hint">Vous perdez deux fois plus de PC, et les ennemis vaincus donnent moitié moins de points.</string>
     <string name="opt_cheat_heal">Guérison complète</string>
     <string name="opt_cheat_heal_hint">Tout ce qui soigne remplit tous vos PC.</string>
+    <string name="opt_free_walk">Marcher librement en 3D</string>
+    <string name="opt_free_walk_hint">En vue 3D, le stick gauche déplace le personnage dans toutes les directions, pas seulement huit.</string>
     <string name="opt_no_warning">Pas d\'alerte de PC bas</string>
     <string name="opt_no_warning_hint">L\'alerte sonore quand il vous reste peu de PC est coupée.</string>
     <string name="opt_hud_away">Affichage qui s\'efface</string>

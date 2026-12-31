@@ -102,6 +102,19 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     st32(kList + 0x4F0, 0);
     check(leaves(3) == 0x30, "the last one leaves it");
 
+    const uint32_t kCamera = kNpcs + 0x1E0;
+    st32(map.at("cameras") + 4 * 2, kCamera), st32(kPlayer + 0x120, 2), c.r[26] = kPlayer;
+    const auto walk = [&](int x, int y, float sx, float sy, uint16_t in_3d) {
+        st8(kPlayer + 0x316, (uint8_t)x), st8(kPlayer + 0x317, (uint8_t)y), st16(kCamera + 0xA, in_3d);
+        console::g_stick[0] = sx, console::g_stick[1] = sy, run("marioUpdateKeyData", 0x380), console::g_stick[0] = console::g_stick[1] = 0;
+        return std::pair((int)(int8_t)ld8(kPlayer + 0x316), (int)(int8_t)ld8(kPlayer + 0x317));
+    };
+    const bool as_before = walk(127, 0, 0.8f, 0.2f, 1) == std::pair(127, 0);
+    mods::set_option("free_walk", 1);
+    check(as_before && walk(127, 0, 0.6f, 0.45f, 1) == std::pair(102, 76) && walk(-127, 0, 0.6f, 0.45f, 1) == std::pair(-102, -76), "the player walks where the stick points, with reversed controls the other way");
+    check(walk(127, 0, 0.6f, 0.45f, 0) == std::pair(127, 0) && walk(0, 0, 0.6f, 0.45f, 1) == std::pair(0, 0) && walk(127, 127, 0, 0, 1) == std::pair(127, 127), "not in 2D, not when the player can't move, not without the stick");
+    mods::set_option("free_walk", 0);
+
     const uint32_t kHud = kNpcs + 0x1C0;
     mods::set_option("hud_away", 1), mods::set_option("cheat_coins", 0);
     c.r[13] = kHud + 0x7E00, st32(kHud, kHud + 8), st32(kHud + 8, 0), st32(kPouch + 0xC, 9), st32(kPouch + 0x10, 10);
@@ -174,7 +187,7 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}, {"cameras", 0x80605F00}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};

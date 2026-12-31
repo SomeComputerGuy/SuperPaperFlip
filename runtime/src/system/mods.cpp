@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <string_view>
 #include <utility>
@@ -14,7 +15,7 @@ namespace mods {
 namespace {
 
 std::atomic<int> skip_fade{1}, intro_skip{0}, instant_text{0}, one_is_no{0};
-std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0};
+std::atomic<int> cheats{0}, hp{0}, hits{0}, flip{0}, strike{0}, keep{0}, coins{0}, pickup{1}, xp{1}, shop{0}, speed{100}, moon{0}, status{0}, clock{0}, tokens{0}, heal{0}, hard{0}, quiet{0}, light{0}, stylish{0}, pit_key{0}, missed{0}, hud_away{0}, free_walk{0};
 std::atomic<uint32_t> gifts{0}, wish{0};
 
 const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
@@ -22,9 +23,9 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheats", &cheats}, {"cheat_hp", &hp}, {"cheat_hits", &hits}, {"cheat_flip", &flip}, {"cheat_strike", &strike}, {"cheat_keep", &keep},
     {"cheat_coins", &coins}, {"cheat_pickup", &pickup}, {"cheat_xp", &xp}, {"cheat_shop", &shop}, {"cheat_speed", &speed}, {"cheat_moon", &moon},
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
-    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}};
+    {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}};
 
-uint32_t g_pouch, g_story, g_npcs, g_room, g_player;  // where the program has them
+uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
@@ -198,6 +199,17 @@ void clock_second(Cpu* c) {  // the branch for "not yet"
 void warning(Cpu* c) {  // "Is its sound still playing?" Then the game starts no other.
     if (on(quiet)) c->r[3] = 1;
 }
+// The game keeps the direction of the directional pad as that of a stick: -127 to 127 to the right and down, both turned round
+// while the player's controls are reversed. In 3D it walks in any direction it finds there, so it gets that of the real one.
+void direction(Cpu* c) {
+    const uint32_t player = c->r[26];
+    const float x = (int8_t)ld8(player + 0x316), y = (int8_t)ld8(player + 0x317);
+    const float sx = console::g_stick[0], sy = console::g_stick[1], length = std::sqrt(sx * sx + sy * sy);
+    if (!on(free_walk) || (x == 0 && y == 0) || length == 0 || !ld16(ld32(g_cameras + 4 * ld32(player + 0x120)) + 0xA)) return;
+    const float to = (x * sx + y * sy < 0 ? -127 : 127) / length;
+    st8(player + 0x316, (uint8_t)(int8_t)std::lround(sx * to)), st8(player + 0x317, (uint8_t)(int8_t)std::lround(sy * to));
+}
+
 // "Must the HUD go?" It slides out, as the game does it in scenes, when for 4 seconds nothing in it has changed. It stays
 // at low HP, while the flip gauge moves and with the clock of the Pit (0x40000 in its flags).
 int16_t g_hud = 0;  // where its data is, from r13
@@ -311,7 +323,8 @@ const std::vector<Place> kPlaces = {
     {"hudMain", 0x34, 0x2C030000, kAll, hud_step}, {"hudMain", 0x468, 0x41820118, kAll, clock_second},
     {"hudDisp", 0x140, 0x2C030000, kAll, warning}, {"hudDisp", 0x1EC, 0x2C030000, kAll, warning},
     {"an2_dark", 0xFC, 0x54000739, kAll, darkness},
-    {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}, {"itemNoEffect", 0, 0x94210000, kUpper, no_effect}};
+    {"marioStylish", 0x164, 0x28030009, kAll, shaken}, {"npcDropItem", 0, 0x94210000, kUpper, left_item}, {"itemNoEffect", 0, 0x94210000, kUpper, no_effect},
+    {"marioUpdateKeyData", 0x380, 0x889A0316, kAll, direction}};
 
 bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
     sites.clear();
@@ -320,7 +333,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (it == map.end()) return err = std::string("the program's map has no ") + name, false;
         return at = it->second, true;
     };
-    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("npcs", g_npcs) || !find("mapName", g_room) || !find("player", g_player)) return false;
+    if (!find("pouch", g_pouch) || !find("story", g_story) || !find("npcs", g_npcs) || !find("mapName", g_room) || !find("player", g_player) || !find("cameras", g_cameras)) return false;
     const auto word = [&](uint32_t a) { return program.inText(a) ? program.word(a) : 0; };
     uint32_t at = 0;
     for (const Place& s : kPlaces) {

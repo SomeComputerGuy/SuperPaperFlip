@@ -21,10 +21,10 @@ void recordings() {
     using namespace input;
     Recording r;
     std::string err;
-    check(r.read("# a run\n1000 right\n+500 right 2 # jumps\n2s right\n+100ms shake at -0.5 0.25 feels 0 -0.8 0.6\n", err), "recorded input is read " + err);
+    check(r.read("# a run\n1000 right\n+500 right 2 # jumps\n2s right\n+100ms shake at -0.5 0.25 stick 0.75 -0.5 feels 0 -0.8 0.6\n", err), "recorded input is read " + err);
     bool good = r.at(999) == Remote{} && r.at(1000).buttons == kRight && r.at(2000).buttons == (kRight | kTwo) && r.at(3 * kSecond).shake;
     const Remote last = r.at(4 * kSecond);
-    good &= last.shake && last.pointing && last.x == -0.5f && last.y == 0.25f && last.acceleration[2] == 0.6f && !last.buttons;
+    good &= last.shake && last.pointing && last.x == -0.5f && last.y == 0.25f && last.acceleration[2] == 0.6f && last.stick_x == 0.75f && last.stick_y == -0.5f && !last.buttons;
     check(good, "recorded input comes at its time");
     check(r.read("10 2\n20\n30 a\n40\n", err) && !r.at(5).buttons && r.at(25).buttons == kTwo && !r.at(28).buttons && r.at(35).buttons == kA && !r.at(50).buttons,
           "a press between two steps is not lost");
@@ -41,6 +41,7 @@ void recordings() {
         Remote m = given.empty() ? Remote{} : given.back();
         if (x >> 28 == 0) m.buttons = x >> 8 & kButtons & ~0xE0;
         if (x >> 28 == 1) m.shake = !m.shake, m.pointing = x & 0x100, m.x = m.pointing ? std::sin((float)i) : 0, m.y = m.pointing ? std::cos((float)i) : 0;
+        if (x >> 28 == 3) m.stick_x = std::cos((float)i), m.stick_y = std::sin((float)i);
         if (x >> 28 == 2) m.acceleration[1] = -std::cos((float)i), m.acceleration[2] = std::sin((float)i);
         given.push_back(m), recorder.add(i * kStep, m);
     }
@@ -67,7 +68,8 @@ void controls() {
     check(held(kNorth).buttons == kA && held(kShoulderRight).buttons == kA, "the upper button turns, and the right shoulder too");
     check(held(kShoulderRight).buttons == kA && held(kTriggerRight).shake && held(kTriggerLeft).shake, "the shoulders turn and shake");
     pad.lx = 1, pad.ly = -0.3f, c.pad(pad);
-    check(step().buttons == kRight, "the left stick walks");
+    const Remote east = step();
+    check(east.buttons == kRight && east.stick_x == 1 && east.stick_y == -0.3f, "the left stick walks");
     pad.ly = -1, c.pad(pad);
     check(step().buttons == (kRight | kUp), "the left stick walks in two directions");
     c.keys(kLeft, false);

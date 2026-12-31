@@ -46,6 +46,7 @@ bool Recording::read(const std::string& text, std::string& err) {
             Remote& r = line.remote;
             if (word == "shake") r.shake = true;
             else if (word == "at") r.pointing = good = bool(words >> r.x >> r.y);
+            else if (word == "stick") good = bool(words >> r.stick_x >> r.stick_y);
             else if (word == "feels") good = bool(words >> r.acceleration[0] >> r.acceleration[1] >> r.acceleration[2]);
             else {
                 good = false;
@@ -79,6 +80,7 @@ void Recorder::add(uint64_t time, const Remote& remote) {
     for (const auto& n : kNames) if (remote.buttons & n.button) fprintf(file_, " %s", n.name);
     if (remote.shake) fputs(" shake", file_);
     if (remote.pointing) fprintf(file_, " at %.9g %.9g", remote.x, remote.y);
+    if (remote.stick_x != 0 || remote.stick_y != 0) fprintf(file_, " stick %.9g %.9g", remote.stick_x, remote.stick_y);
     const float* a = remote.acceleration;
     if (a[0] != 0 || a[1] != -1 || a[2] != 0) fprintf(file_, " feels %.9g %.9g %.9g", a[0], a[1], a[2]);
     fputc('\n', file_);

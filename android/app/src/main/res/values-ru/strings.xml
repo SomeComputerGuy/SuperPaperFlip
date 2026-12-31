@@ -199,6 +199,8 @@
     <string name="opt_hard_hint">Вы теряете вдвое больше здоровья, а побеждённые враги дают вдвое меньше очков.</string>
     <string name="opt_cheat_heal">Полное лечение</string>
     <string name="opt_cheat_heal_hint">Всё, что лечит, восполняет здоровье целиком.</string>
+    <string name="opt_free_walk">Свободная ходьба в 3D</string>
+    <string name="opt_free_walk_hint">В 3D левый стик ведёт персонажа в любом направлении, а не только в восьми.</string>
     <string name="opt_no_warning">Без сигнала о низком здоровье</string>
     <string name="opt_no_warning_hint">Предупреждающий звук при низком здоровье отключён.</string>
     <string name="opt_hud_away">Скрывать панель</string>

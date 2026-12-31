@@ -199,6 +199,8 @@
     <string name="opt_hard_hint">Perdi il doppio dei PV e i nemici sconfitti danno metà dei punti.</string>
     <string name="opt_cheat_heal">Cura completa</string>
     <string name="opt_cheat_heal_hint">Tutto ciò che cura ripristina tutti i tuoi PV.</string>
+    <string name="opt_free_walk">Camminare liberamente in 3D</string>
+    <string name="opt_free_walk_hint">Nella vista 3D, la levetta sinistra muove il personaggio in ogni direzione, non solo in otto.</string>
     <string name="opt_no_warning">Nessun avviso di PV bassi</string>
     <string name="opt_no_warning_hint">Il suono di avviso quando hai pochi PV resta spento.</string>
     <string name="opt_hud_away">Barra a scomparsa</string>

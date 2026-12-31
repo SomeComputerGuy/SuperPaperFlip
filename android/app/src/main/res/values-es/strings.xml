@@ -199,6 +199,8 @@
     <string name="opt_hard_hint">Pierdes el doble de PC y los enemigos derrotados dan la mitad de puntos.</string>
     <string name="opt_cheat_heal">Curación completa</string>
     <string name="opt_cheat_heal_hint">Todo lo que cura rellena todos tus PC.</string>
+    <string name="opt_free_walk">Andar libremente en 3D</string>
+    <string name="opt_free_walk_hint">En la vista 3D, el stick izquierdo mueve al personaje en cualquier dirección, no solo en ocho.</string>
     <string name="opt_no_warning">Sin aviso de pocos PC</string>
     <string name="opt_no_warning_hint">No suena el aviso cuando te quedan pocos PC.</string>
     <string name="opt_hud_away">Ocultar marcador</string>

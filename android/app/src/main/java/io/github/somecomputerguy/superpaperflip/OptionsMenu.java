@@ -875,6 +875,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, "intro_skip", false);
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, "instant_text", false);
         toggle(R.string.opt_one_is_no, R.string.opt_one_is_no_hint, "one_is_no", false);
+        toggle(R.string.opt_free_walk, R.string.opt_free_walk_hint, "free_walk", false);
         toggle(R.string.opt_no_warning, R.string.opt_no_warning_hint, "no_warning", false);
         toggle(R.string.opt_hud_away, R.string.opt_hud_away_hint, "hud_away", false);
         toggle(R.string.opt_redrawn, R.string.opt_redrawn_hint, "redrawn", true);

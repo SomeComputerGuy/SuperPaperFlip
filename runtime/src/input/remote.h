@@ -22,6 +22,7 @@ struct Remote {
     // What its sensor feels, in g: towards the player's right hand (z), away from the buttons (y), and the third
     // direction (x). Lying flat with the buttons up: 0, -1, 0. Turned like a steering wheel, z changes.
     float acceleration[3] = {0, -1, 0};
+    float stick_x = 0, stick_y = 0;   // the left stick, -1 to 1, to the right and down, where it presses the directional pad (mods.h)
     bool operator==(const Remote&) const = default;
 };
 

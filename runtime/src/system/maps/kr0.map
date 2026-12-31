@@ -108,3 +108,5 @@ npcs data 805D7988
 charPixlItemWinOpen func 801911D8
 player data 80547D40
 itemNoEffect func 80026C10
+marioUpdateKeyData func 8014C7A8
+cameras data 80542368

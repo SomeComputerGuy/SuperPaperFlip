@@ -297,6 +297,7 @@ This is the current button layout. It may still change.
 - **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **“Cancel” answers No** (off from the start): in questions with Yes and No, the button for “Cancel” chooses No; on the Wii it does nothing there
+- **Walk freely in 3D:** the left stick moves you in every direction, not only in eight
 - **No low HP warning:** the warning sound stays off
 - **HUD slides away:** the bar with HP, points and coins leaves the screen while nothing in it changes
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens

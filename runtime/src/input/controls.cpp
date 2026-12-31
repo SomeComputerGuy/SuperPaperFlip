@@ -100,6 +100,7 @@ Remote Controls::read(uint64_t time) {
         if (held >> i & 1) r.buttons |= mapping_.of[i].buttons, r.shake |= mapping_.of[i].shake;
     if (std::fabs(pad_.lx) >= kStickIsPressed) r.buttons |= pad_.lx < 0 ? kLeft : kRight;
     if (std::fabs(pad_.ly) >= kStickIsPressed) r.buttons |= pad_.ly < 0 ? kUp : kDown;
+    if (std::fabs(pad_.lx) >= kStickIsPressed || std::fabs(pad_.ly) >= kStickIsPressed) r.stick_x = pad_.lx, r.stick_y = pad_.ly;
     // a directional pad cannot be pressed on two opposite sides
     if ((r.buttons & (kLeft | kRight)) == (kLeft | kRight)) r.buttons &= ~(kLeft | kRight);
     if ((r.buttons & (kUp | kDown)) == (kUp | kDown)) r.buttons &= ~(kUp | kDown);

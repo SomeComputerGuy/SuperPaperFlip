@@ -199,6 +199,8 @@
     <string name="opt_hard_hint">Du verlierst doppelt so viele KP, und besiegte Gegner geben halb so viele Punkte.</string>
     <string name="opt_cheat_heal">Volle Heilung</string>
     <string name="opt_cheat_heal_hint">Alles, was heilt, füllt alle deine KP auf.</string>
+    <string name="opt_free_walk">In 3D frei laufen</string>
+    <string name="opt_free_walk_hint">In der 3D-Ansicht bewegt der linke Stick die Figur in jede Richtung, nicht nur in acht.</string>
     <string name="opt_no_warning">Keine Warnung bei wenig KP</string>
     <string name="opt_no_warning_hint">Der Warnton bei wenig KP bleibt aus.</string>
     <string name="opt_hud_away">Anzeige gleitet weg</string>

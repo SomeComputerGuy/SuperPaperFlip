@@ -199,6 +199,8 @@
     <string name="opt_hard_hint">受けるダメージが2倍になり、敵を倒したときのスコアが半分になります。</string>
     <string name="opt_cheat_heal">全回復</string>
     <string name="opt_cheat_heal_hint">回復するものはすべて、HPを満タンにします。</string>
+    <string name="opt_free_walk">3Dで自由に歩く</string>
+    <string name="opt_free_walk_hint">3Dの画面では、左スティックで8方向だけでなく、すべての方向に歩けます。</string>
     <string name="opt_no_warning">HP低下の警告音なし</string>
     <string name="opt_no_warning_hint">HPが少ないときの警告音を鳴らしません。</string>
     <string name="opt_hud_away">情報バーを自動で隠す</string>

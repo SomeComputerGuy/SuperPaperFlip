@@ -199,6 +199,8 @@
     <string name="opt_hard_hint">Je verliest twee keer zoveel HP, en verslagen vijanden geven half zoveel punten.</string>
     <string name="opt_cheat_heal">Volledige genezing</string>
     <string name="opt_cheat_heal_hint">Alles wat geneest, vult al je HP aan.</string>
+    <string name="opt_free_walk">Vrij lopen in 3D</string>
+    <string name="opt_free_walk_hint">In het 3D-beeld loopt het personage met de linkerstick in elke richting, niet alleen in acht.</string>
     <string name="opt_no_warning">Geen waarschuwing bij weinig HP</string>
     <string name="opt_no_warning_hint">Het waarschuwingsgeluid bij weinig HP blijft uit.</string>
     <string name="opt_hud_away">Balk schuift weg</string>
