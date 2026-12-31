@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "hud/live.h"
 #include "hud/plan.h"
 #include "runtime.h"
 #include "system/remote.h"
@@ -130,6 +131,24 @@ void fades() {
 }
 
 uint64_t g_sent = 0;
+// A state is loaded in the same room, in which a bridge stands elsewhere.
+void loaded() {
+    Memory m;
+    const uint32_t shapes = m.work(&Addresses::shapes, 0x69C), shape = m.block(0x114), corners = m.block(84);
+    st32(shapes, 1), st32(shapes + 0x188, 1), st32(shapes + 0x18C, shape), st16(shape + 0xD8, 1), st32(shape + 0xDC, corners);
+    const auto stands = [&](float x) { stf32(shape + 0x18, x), stf32(corners, x), stf32(corners + 12, x), stf32(corners + 24, x); };
+    const auto now = [] { std::shared_ptr<const Live> live; shown(~0ull, &live); return live; };
+    connect(m.at, nullptr), watch(true), stands(100);
+    for (int i = 0; i < 60; i++) console::g_on_step();
+    const auto before = now();
+    stands(300), forget();
+    check(before && before->shapes.size() == 1 && before->shapes[0]->box.high[0] == 100 && !now(), "a bridge, and nothing of it when a state is loaded");
+    console::g_on_step();
+    const auto after = now();
+    check(after && after->shapes[0]->box.high[0] == 300 && !after->moves[0], "with the first step it stands where the state has it");
+    watch(false), forget(), console::g_on_step = nullptr;
+}
+
 void steps() {
     Memory m;
     connect(m.at, [] { return g_sent; });
@@ -386,6 +405,7 @@ void hud_tests() {
     moments();
     fades();
     steps();
+    loaded();
     addresses();
     one_screen();
     pages();
