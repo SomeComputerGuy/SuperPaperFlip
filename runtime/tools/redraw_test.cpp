@@ -12,10 +12,13 @@
 #include "../src/redraw/buttons.h"
 #include "../src/redraw/changed.h"
 #include "../src/redraw/enlarge.h"
+#include "../src/redraw/even.h"
 #include "../src/redraw/heads.h"
 #include "../src/redraw/make_pictures.h"
+#include "../src/redraw/models.h"
 #include "../src/redraw/painted.h"
 #include "../src/redraw/pictures.h"
+#include "../src/redraw/rebuilt.h"
 #include "../src/runtime.h"
 #include "recomp_table.h"
 
@@ -434,15 +437,51 @@ void shapes() {
         check(white < 5, "no colour is drawn where the drawing doesn't have it");
     }
     {
-        // the pause menu's button: white, a run of colours in it, a black line on the right and below
-        const Painting* const p = painting_of(0x455F20E1735F7961, 56, 56);
-        check(p && !painting_of(0x455F20E1735F7961, 56, 48) && !painting_of(1, 56, 56), "a picture made of shapes is known by its name and size");
-        if (p) {
-            const std::vector<uint32_t> made = paint(*p);
-            auto at = [&](int x, int y) { return made[size_t(y) * 56 * kTimes + x]; };
-            check(at(4, 4) == 0xFFFFFFFF && at(222, 100) == 0xFF000000 && at(100, 222) == 0xFF000000 && !(at(222, 1) >> 24), "it is painted");
-            check((at(100, 20) >> 8 & 255) < 120 && (at(100, 200) >> 8 & 255) > 220, "with its run of colours");
+        // a black oval with a yellow box in it, a white line and a hole, as small as a picture of the game: found again from its texels
+        constexpr int kSmall = 32, kLarge = kSmall * kTimes;
+        const std::vector<uint32_t> drawn = paint(kSmall, kSmall, "E 16 15.5 12.25 11 0 f 000000ff P 0 4 10 9 22 9 22 15 10 15 f ffd000ff S 1.5 1 9 19.5 19 19.5 f ffffffff E 22.5 20 2 2 0 -");
+        Drawing d{kSmall, kSmall, {}};
+        for (int y = 0; y < kSmall; y++)
+            for (int x = 0; x < kSmall; x++) {
+                uint32_t sum[4]{};
+                for (int i = 0; i < kTimes * kTimes; i++) {
+                    const uint32_t t = drawn[size_t(y * kTimes + i / kTimes) * kLarge + size_t(x * kTimes + i % kTimes)];
+                    for (int c = 0; c < 3; c++) sum[c] += (t >> 8 * c & 255) * (t >> 24);
+                    sum[3] += t >> 24;
+                }
+                uint32_t t = (sum[3] + 8) / 16 << 24;
+                for (int c = 0; c < 3; c++) t |= (sum[3] ? (sum[c] + sum[3] / 2) / sum[3] : 0) << 8 * c;
+                d.texels.push_back(t);
+            }
+        const auto apart = [&](const std::vector<uint32_t>& made) {  // in percent
+            double sum = 0;
+            for (size_t i = 0; i < drawn.size() && made.size() == drawn.size(); i++) {
+                sum += std::abs(double(made[i] >> 24) - double(drawn[i] >> 24));
+                for (int c = 0; c < 24; c += 8) sum += std::abs(double((made[i] >> c & 255) * (made[i] >> 24)) - double((drawn[i] >> c & 255) * (drawn[i] >> 24))) / 255;
+            }
+            return made.size() == drawn.size() ? sum / double(4 * drawn.size()) / 2.55 : 100;
+        };
+        for (const Look& look : {Look{}, Look{20, 2, 0}, Look{20, 2, 0, 0.02}}) {
+            const std::vector<Layer> layers = find_shapes(d, look);
+            const double off = apart(paint(kSmall, kSmall, text(layers, kSmall, kSmall).c_str()));
+            check(layers.size() == 4 && off < 0.5, "simple shapes are found from their texels");
         }
+        check(apart(even_colors(d, 0.5f)) < 1.5, "even colours keep their sharp edges");
+        check(find_shapes({8, 8, std::vector<uint32_t>(64, 0xFF336699)}, {}).size() == 1 && even_colors({8, 8, std::vector<uint32_t>(64, 0xFF336699)}, 0.5f)[500] == 0xFF336699, "a picture of one colour stays that");
+        check(measure({8, 8, std::vector<uint32_t>(64)}, Model::Key).empty() && measure(d, Model::Intelligent).empty(), "what is not there is not found");
+        // two rings: middle and size of each
+        const std::vector<uint32_t> ring = paint(kSmall, kSmall, "E 16 16 13 13 0 f 2040c0ff E 16.5 16 9 9 0 -");
+        d.texels.clear();
+        for (int y = 0; y < kSmall; y++)
+            for (int x = 0; x < kSmall; x++) {
+                uint32_t sum = 0;
+                for (int i = 0; i < kTimes * kTimes; i++) sum += ring[size_t(y * kTimes + i / kTimes) * kLarge + size_t(x * kTimes + i % kTimes)] >> 24;
+                d.texels.push_back((sum + 8) / 16 << 24 | 0xC04020);
+            }
+        const std::vector<Layer> found = measure(d, Model::Ring);
+        check(found.size() == 2 && std::abs(found[0].form.p[2] - 13) < 0.3 && std::abs(found[1].form.p[0] - 16.5) < 0.15 && found[1].filling.kind == '-', "a ring is measured");
+        const Way* const way = way_of(0x455F20E1735F7961, 56, 56);
+        check(way && !way_of(0x455F20E1735F7961, 56, 48) && !way_of(1, 56, 56) && !beside(*way), "a picture that is rebuilt is known by its name and size");
         // white along the lower edge, green beside what is empty at the upper one: that is nearer than the other side
         const std::vector<uint32_t> strip = paint(8, 8, " P 0 4 0 6 8 6 8 8 0 8 f ffffffff P 0 4 0 1 8 1 8 3 0 3 f 00ff00ff");
         check((strip[16] & 0xFFFFFF) == 0x00FF00 && !(strip[16] >> 24), "what is empty has the colour beside it in the picture");

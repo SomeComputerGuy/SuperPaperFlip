@@ -8,23 +8,7 @@
 
 namespace redraw {
 
-// `layers`, from the lowest on, each a shape and what fills it, all in texels of the original:
-// P round n x y ...: a polygon, `round` larger on all sides with round corners; E x y a b angle: an oval;
-// S half n x0 y0 x1 y1 ...: lines with round ends, `half` of their width.
-// f colour; l angle n at colour ...: a run of colours along that angle; r x y a b n at colour ...: from a middle outwards, as an oval;
-// -: a hole. '=' before it: its opacity takes the place of what lies below. A colour is red, green, blue, opacity in hex.
-struct Painting {
-    uint64_t texture;
-    int w, h;
-    const char* layers;
-};
-
 namespace {
-
-constexpr Painting kPaintings[] = {
-#include "painted.inc"
-};
-static_assert(std::ranges::is_sorted(kPaintings, {}, &Painting::texture));
 
 // The Pure Hearts among the small icons: one heart, a little too wide for the 40 texels of its picture, which cut it straight on
 // both sides. Only its outline; the inside is enlarged like any drawing.
@@ -176,11 +160,6 @@ struct Fill {
 
 }  // namespace
 
-const Painting* painting_of(uint64_t texture, int w, int h) {
-    const auto p = std::ranges::lower_bound(kPaintings, texture, {}, &Painting::texture);
-    return p != std::end(kPaintings) && p->texture == texture && p->w == w && p->h == h ? p : nullptr;
-}
-
 std::vector<uint8_t> heart_outline(uint64_t texture, int w, int h) {
     const auto heart = std::ranges::find(kHearts, texture, &Heart::texture);
     if (heart == std::end(kHearts) || w != kHeartSize || h != kHeartSize) return {};
@@ -256,12 +235,37 @@ void heart_glare(uint64_t texture, int w, int h, std::vector<Color>& large) {
         }
 }
 
-std::vector<uint32_t> paint(int w, int h, const char* layers) { return paint({0, w, h, layers}); }
+void color_empty(std::vector<uint32_t>& out, int w, int h) {
+    std::vector<uint8_t> known(out.size());
+    std::vector<int> empty;
+    for (size_t i = 0; i < out.size(); i++) {
+        known[i] = out[i] >> 24 != 0;
+        if (!known[i]) empty.push_back(int(i));
+    }
+    // First what is beside it in the picture. Then the other side: that is next to an edge where the picture repeats, and maps let some repeat
+    // whose file says they do not.
+    for (const bool around : {false, true})
+        for (int round = 0; round < 2 * kTimes && !empty.empty(); round++) {
+            std::vector<int> now;
+            std::erase_if(empty, [&](int i) {
+                const int x = i % w, y = i / w;
+                for (auto [u, v] : {std::pair{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}}) {
+                    if (around) u = (u + w) % w, v = (v + h) % h;
+                    if (u < 0 || u >= w || v < 0 || v >= h || !known[size_t(v) * w + u]) continue;
+                    out[size_t(i)] = out[size_t(v) * w + u] & 0xFFFFFF;
+                    now.push_back(i);
+                    return true;
+                }
+                return false;
+            });
+            for (const int i : now) known[size_t(i)] = 1;
+        }
+}
 
-std::vector<uint32_t> paint(const Painting& p) {
-    const int w = p.w * kTimes, h = p.h * kTimes;
+std::vector<uint32_t> paint(int texels_w, int texels_h, const char* layers) {
+    const int w = texels_w * kTimes, h = texels_h * kTimes;
     std::vector<Rgba> all(size_t(w) * h);  // the colours times the opacity
-    for (Reader in{p.layers}; *in.at;) {
+    for (Reader in{layers}; *in.at;) {
         const Shape shape(in);
         const Fill fill(in);
         const int x0 = std::max(int(shape.left * kTimes) - 2, 0), x1 = std::min(int(shape.right * kTimes) + 3, w);
@@ -289,36 +293,13 @@ std::vector<uint32_t> paint(const Painting& p) {
             }
     }
     std::vector<uint32_t> out(all.size());
-    std::vector<uint8_t> known(all.size());
-    std::vector<int> empty;
     for (size_t i = 0; i < all.size(); i++) {
         const float a = all[i][3];
-        known[i] = a > 1e-3f;
-        if (!known[i]) {
-            empty.push_back(int(i));
-            continue;
-        }
+        if (a <= 1e-3f) continue;
         out[i] = uint32_t(a * 255 + 0.5f) << 24;
         for (size_t k = 0; k < 3; k++) out[i] |= uint32_t(std::clamp(all[i][k] / a, 0.0f, 1.0f) * 255 + 0.5f) << 8 * k;
     }
-    // First what is beside it in the picture. Then the other side: that is next to an edge where the picture repeats, and maps let some repeat
-    // whose file says they do not.
-    for (const bool around : {false, true})
-        for (int round = 0; round < 2 * kTimes && !empty.empty(); round++) {
-            std::vector<int> now;
-            std::erase_if(empty, [&](int i) {
-                const int x = i % w, y = i / w;
-                for (auto [u, v] : {std::pair{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}}) {
-                    if (around) u = (u + w) % w, v = (v + h) % h;
-                    if (u < 0 || u >= w || v < 0 || v >= h || !known[size_t(v) * w + u]) continue;
-                    out[size_t(i)] = out[size_t(v) * w + u] & 0xFFFFFF;
-                    now.push_back(i);
-                    return true;
-                }
-                return false;
-            });
-            for (const int i : now) known[size_t(i)] = 1;
-        }
+    color_empty(out, w, h);
     return out;
 }
 

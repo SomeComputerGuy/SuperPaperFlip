@@ -16,6 +16,7 @@
 #include "painted.h"
 #include "pictures.h"
 #include "pixels.h"
+#include "rebuilt.h"
 
 namespace redraw {
 namespace {
@@ -114,9 +115,10 @@ struct Job {
     std::shared_ptr<const Emblem> emblem;
     uint64_t bytes;  // of memory, taken from Room
     std::vector<std::vector<uint32_t>> smaller;  // levels, from the disc
-    const Painting* painting = nullptr;          // made of simple shapes
+    const Way* way = nullptr;                    // it is made without the network (rebuilt.h)
+    std::optional<Drawing> next_to_it;           // what that needs besides
     std::vector<uint32_t> icon;                  // made from a larger picture (heads.h)
-    bool ready() const { return painting || !icon.empty(); }  // needs neither the chip nor the network
+    bool ready() const { return way || !icon.empty(); }  // needs neither the chip nor the network
 };
 
 // How opaque. The network makes every edge a sharp one, which is right for edges only: a soft shadow or glow is enlarged softly.
@@ -169,22 +171,22 @@ std::vector<uint8_t> opacity(Veil& v) {
     return out;
 }
 
-// Empty: the large picture isn't there, or can't be read.
-std::vector<uint32_t> icon_of(disc::Partition& disc, const Head& head) {
+// Nothing: it isn't there, or can't be read.
+std::optional<art::Picture> picture_in(disc::Partition& disc, const char* name, uint64_t texture) {
     std::vector<uint8_t> file;
-    if (!disc.file(file_of(head), file)) return {};
+    if (!disc.file(name, file)) return {};
     const art::Bytes tpl(file);
     art::Picture p;
     for (uint32_t i = 0; i < art::pictures(tpl); i++)
-        if (art::picture(tpl, i, p) && p.texture == picture_of(head)) return icon(head, p);
+        if (art::picture(tpl, i, p) && p.texture == texture) return p;
     return {};
 }
 
 // The picture itself, or nothing.
 std::vector<uint32_t> draw(Job& j) {
     if (!j.icon.empty()) return j.icon;
-    if (j.painting) {
-        std::vector<uint32_t> now = paint(*j.painting);
+    if (j.way) {
+        std::vector<uint32_t> now = rebuilt(*j.way, j.drawing, j.next_to_it ? &*j.next_to_it : nullptr);
         if (is_mask(j.drawing))
             for (uint32_t& t : now) t = (t >> 24) * 0x01010101u;
         return now;
@@ -417,7 +419,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     std::map<uint64_t, size_t> seen;  // with so many smaller levels
     std::vector<uint64_t> failures;  // in a row
     size_t made = 0, left_out = 0;
-    size_t by_chip = 0;  // without those made of simple shapes
+    size_t by_chip = 0;  // without those that need no network
     std::vector<std::string> unread;
     double texels = 0;
     for (const std::string& name : names) {
@@ -451,23 +453,26 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 known->second = p.smaller.size();
                 if (const auto e = pictures->find(p.texture); e && e->smaller >= p.smaller.size() && e->rules >= changed_by(p.texture)) continue;
                 const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
-                const Painting* const painting = painting_of(p.texture, p.w, p.h);
-                if (soft && !painting && !has_edges(p)) continue;
+                const Way* const way = way_of(p.texture, p.w, p.h);
+                if (soft && !way && !has_edges(p)) continue;
                 // one that the app died of, maybe, is drawn alone; if it does again, it is left out
                 const int deaths = pictures->deaths(p.texture);
                 if (deaths >= kDeaths) {
                     left_out++;
                     continue;
                 }
-                const int beside = p.repeat_s && !painting ? kRepeated : 0, above = p.repeat_t && !painting ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), painting};
+                const int beside = p.repeat_s && !way ? kRepeated : 0, above = p.repeat_t && !way ? kRepeated : 0;
+                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way};
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
                     fail("can't write their file");
                     break;
                 }
-                if (const Head* const head = head_of(p.texture, p.w, p.h)) j.icon = icon_of(disc, *head);
+                if (const Head* const head = head_of(p.texture, p.w, p.h))
+                    if (const auto large = picture_in(disc, file_of(*head), picture_of(*head))) j.icon = icon(*head, *large);
+                if (const Beside* const other = way ? redraw::beside(*way) : nullptr)
+                    if (auto found = picture_in(disc, other->file, other->texture)) j.next_to_it = Drawing{found->w, found->h, std::move(found->pixels)};
                 if (j.ready()) {
                     // there is nothing to enlarge
                 } else if (soft) {

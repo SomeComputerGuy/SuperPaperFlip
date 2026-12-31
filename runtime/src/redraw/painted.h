@@ -1,5 +1,4 @@
-// The game's simple shapes (bars, frames, dots, eyes, bubbles) as what they are: polygons, ovals and lines with a colour, one on top of the
-// other. Nothing of the original is needed to paint them but its name.
+// Exact shapes, polygons, ovals and lines with a colour, one on top of the other, and the few that are drawn anew by hand.
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -8,15 +7,15 @@
 
 namespace redraw {
 
-struct Painting;
-
-// nullptr: it is none of them
-const Painting* painting_of(uint64_t texture, int w, int h);
-
-// kTimes as large, red in the lowest byte. What is empty has the colour beside it, as it is filtered with that.
-std::vector<uint32_t> paint(const Painting& p);
-// The same of a picture's layers as text, see painted.cpp
+// kTimes as large as w x h texels, red in the lowest byte.
+// `layers`, from the lowest on, each a shape and what fills it, all in texels of the original:
+// P round n x y ...: a polygon, `round` larger on all sides with round corners; E x y a b angle: an oval;
+// S half n x0 y0 x1 y1 ...: lines with round ends, `half` of their width.
+// f colour; l angle n at colour ...: a run of colours along that angle; r x y a b n at colour ...: from a middle outwards, as an oval;
+// -: a hole. '=' before it: its opacity takes the place of what lies below. A colour is red, green, blue, opacity in hex.
 std::vector<uint32_t> paint(int w, int h, const char* layers);
+// What is empty gets the colour beside it, as it is filtered with that.
+void color_empty(std::vector<uint32_t>& picture, int w, int h);
 
 // How opaque one of the Pure Hearts is, kTimes as large; empty: it is none of them.
 std::vector<uint8_t> heart_outline(uint64_t texture, int w, int h);
