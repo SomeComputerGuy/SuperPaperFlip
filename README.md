@@ -216,7 +216,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
 - **Your own look:** colours, sharpness, paper shadows, and the lines of an old television; all off from the start
-- **Frame rate:** 60 fps, also with a European disc
+- **Frame rate:** 60 fps, also with a European disc; up to 240 fps with Lossless Scaling, if you have it (new, not tried on a device yet)
 - **Your disc image:** read directly, in all common formats
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
@@ -225,7 +225,7 @@ You can also [build it yourself](docs/BUILD.md).
 
 **Planned**
 
-- **Frame rate:** up to 120 fps, at up to 4K if your device can keep up
+- **Frame rate:** up to 120 fps drawn by the game itself, at up to 4K if your device can keep up
 - **Two screens:** a map and the HUD on the lower one
 - **Mods:** HD textures, and your own mods
 - **Rumble**
@@ -372,6 +372,11 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
+- **Lossless Scaling:** calculates pictures in between, for 120, 180 or 240 fps.
+  - It needs `Lossless.dll` from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (tested with 3.2.2). The app does not contain it.
+  - Copy the file to your device and choose it under **Graphics > Frame generation**, then choose the **Frame rate** above.
+  - Only rates that your display shows evenly are offered: 120 fps needs 120 Hz, for example.
+  - It adds about one picture of delay and takes a part of the graphics chip.
 - **Resolution:** under **Graphics > Resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
 - **Too slow?** Choose a lower resolution there.
 - **Enlarging:** on the same page, how a picture smaller than your display is made larger.
@@ -445,4 +450,5 @@ The program shows the full license texts under **About and licenses**.
 </details>
 
 - **License:** [GNU General Public License](LICENSE), version 3 or any later version. Files that say MPL-2.0, and files from Paint Splash without a notice of their own, can also be used under the [Mozilla Public License 2.0](licenses/LICENSE-MPL-2.0.txt).
+- **Lossless frame generation** (`runtime/src/vk/lsfg.cpp`) is our own code. The LSFG shaders that it runs are not part of this project: the app reads them from your own `Lossless.dll`.
 - **Build it yourself:** [Here is how](docs/BUILD.md)

@@ -59,7 +59,8 @@
 | Feature | State |
 | --- | --- |
 | 60 fps, as on the Wii | Now |
-| Up to 120 fps | Planned |
+| Up to 240 fps with Lossless Scaling and your own `Lossless.dll` | Now, not tried on a device yet |
+| Up to 120 fps drawn by the game itself | Planned |
 
 ## Controls
 
