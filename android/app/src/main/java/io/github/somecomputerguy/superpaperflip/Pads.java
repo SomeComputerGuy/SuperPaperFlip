@@ -35,6 +35,7 @@ final class Pads {
     private KeyMap keys;
     private final Map<Integer, Integer> keysHeld = new HashMap<>();  // and what they do
     private boolean keysUsed;  // after the controller used last
+    private InputDevice keysOf;  // the keyboard or the remote used last
 
     static boolean isPad(InputDevice d) {
         return d != null && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK));
@@ -123,8 +124,18 @@ final class Pads {
         final InputMapper m = map();
         if (device() != null && !keysUsed) return m.map.code[function] == 0 && !m.stickPoints(function) ? "" : m.inUse(c, function);
         final int key = keys.map.code[function];
-        return key == 0 ? "" : KeyMap.name(c, key);
+        return key == 0 || (remote(keysOf) && !keysOf.hasKeys(key)[0]) ? "" : KeyMap.name(c, key);
     }
+
+    /** the same for the options; Esc of a keyboard, Back of a remote */
+    String optionsInUse(Context c) {
+        if (device() == null || keysUsed) return remote(keysOf) ? c.getString(R.string.opt_back) : "Esc";
+        final String name = inUse(c, InputMapper.OPTIONS);
+        return name.isEmpty() ? inUse(c, InputMapper.OPTIONS_TOO) : name;
+    }
+
+    /** it has keys, but not those of a keyboard */
+    private static boolean remote(InputDevice d) { return d != null && d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_NON_ALPHABETIC; }
 
     /** the keyboard or the mouse is used, not a controller */
     boolean keysUsed() { return keysUsed; }
@@ -150,9 +161,10 @@ final class Pads {
         show();
     }
 
-    private void usedKeys() {
-        if (keysUsed) return;
+    private void usedKeys(InputDevice d) {
+        if (keysUsed && remote(d) == remote(keysOf)) return;
         keysUsed = true;
+        keysOf = d;
         show();
     }
 
@@ -200,7 +212,7 @@ final class Pads {
         final boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (!down && e.getAction() != KeyEvent.ACTION_UP) return false;
         if (!isPad(e.getDevice())) {
-            if (code != KeyEvent.KEYCODE_ESCAPE) return keyboard(code, down, e.getRepeatCount() == 0);
+            if (code != KeyEvent.KEYCODE_ESCAPE) return keyboard(code, down, e.getRepeatCount() == 0, e.getDevice());
             if (optionsPressed(e)) options.run();
             return true;
         }
@@ -215,14 +227,14 @@ final class Pads {
         return true;
     }
 
-    private boolean keyboard(int code, boolean down, boolean first) {
+    private boolean keyboard(int code, boolean down, boolean first, InputDevice from) {
         final int function = keys.function(code);
         if (!down) {
             if (keysHeld.remove(code) == null) return false;
         } else {
             if (function < 0) return false;
             if (!first || keysHeld.putIfAbsent(code, function) != null) return true;
-            usedKeys();
+            usedKeys(from);
         }
         send();
         if (down && ofTheApp(function)) shortcut.accept(function);
@@ -238,7 +250,7 @@ final class Pads {
     /** true if it was a button or the wheel of the mouse that does something */
     boolean mouse(MotionEvent e) {
         final int notch = KeyMap.wheel(e), button = KeyMap.mouseButton(e);
-        if (notch == 0) return button != 0 && keyboard(button, e.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS, true);
+        if (notch == 0) return button != 0 && keyboard(button, e.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS, true, null);
         if (keys.function(notch) < 0) return false;
         if (wheel.size() < NOTCHES) {
             wheel.add(notch);
@@ -250,9 +262,9 @@ final class Pads {
     private void pressNotch() {
         if (wheel.isEmpty()) return;
         final int notch = wheel.peek();
-        keyboard(notch, true, true);
+        keyboard(notch, true, true, null);
         handler.postDelayed(() -> {
-            keyboard(notch, false, true);
+            keyboard(notch, false, true, null);
             handler.postDelayed(() -> {
                 wheel.poll();
                 pressNotch();

@@ -60,17 +60,20 @@ void captured() {
 }
 
 // The one that was chosen: another function may have it, which then loses it or gets one in its place.
-void change(const Map& after, int code, int loser, const std::function<std::string(int)>& name, bool options_stay, std::function<void()> keep) {
+void change(const Map& map, int code, const Map& usual, const std::function<std::string(int)>& name, std::function<void(const Map&)> keep) {
     captured();
-    const auto go = [keep = std::move(keep)] {
-        keep();
+    const std::vector<std::string> names = button_names::functions();
+    if (map.shuts_settings(g_function, code, usual))
+        return ask_titled(names[g_function], text("button_settings_stay", {name(code), names[map.function(code)]}), {{text("opt_ok"), Button::Close}}, nullptr);
+    Map after = map;
+    after.assign(g_function, code, usual);
+    const auto go = [keep = std::move(keep), after] {
+        keep(after);
         menu_audio::play(ui::Sound::Decide);
         g_view.refill();
     };
+    const int loser = map.loses(g_function, code, usual);
     if (loser == kNone) return go();
-    const std::vector<std::string> names = button_names::functions();
-    if (options_stay && loser == pad_map::kOptions && after.code[pad_map::kOptionsToo] == kNone)
-        return ask_titled(names[g_function], text("button_settings_stay", {name(code), names[loser]}), {{text("opt_ok"), Button::Close}}, nullptr);
     std::string words = text("button_taken", {name(code), names[loser], names[g_function]});
     if (const int back = after.lent[loser]; back != kNone) words += "\n" + text("button_back", {names[loser], name(back), names[after.function(back)]});
     ask_titled(names[g_function], words, {{text("opt_cancel"), Button::Cancel}, {text("button_take"), Button::Normal}}, [go](int i) {
@@ -79,20 +82,10 @@ void change(const Map& after, int code, int loser, const std::function<std::stri
 }
 
 void choose_button(const Pad& pad, int button) {
-    Map map = controls::map(pad);
-    const Map usual = button_names::usual(pad);
-    const int loser = map.loses(g_function, button, usual);
-    map.assign(g_function, button, usual);
-    change(map, button, loser, [&](int b) { return button_names::mark(pad, b); }, true, [pad, map] { controls::keep(pad, map); });
+    change(controls::map(pad), button, button_names::usual(pad), [&](int b) { return button_names::mark(pad, b); }, [pad](const Map& map) { controls::keep(pad, map); });
 }
 
-void choose_key(int code) {
-    Map map = controls::keys();
-    const Map usual = pad_map::usual_keys();
-    const int loser = map.loses(g_function, code, usual);
-    map.assign(g_function, code, usual);
-    change(map, code, loser, button_names::key, false, [map] { controls::keep_keys(map); });
-}
+void choose_key(int code) { change(controls::keys(), code, pad_map::usual_keys(), button_names::key, controls::keep_keys); }
 
 std::string pad_note(const Pad& pad) { return pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n"; }
 
@@ -212,7 +205,7 @@ void layout() {
     p.cancel = -1;
     g_view.ask(std::move(p), [=](int i) {
         if (i < 0) return end();
-        controls::keep(g_pad, pad_map::with_shortcuts(i == 0 ? letters : usual, now, usual));
+        controls::keep(g_pad, pad_map::with_faces(now, i == 0 ? letters : usual, usual));
         try_it();
     });
 }

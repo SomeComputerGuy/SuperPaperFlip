@@ -10,6 +10,7 @@
 namespace desktop::controls {
 
 void init();
+void end();  // before SDL's
 void event(const SDL_Event& e);
 void tick();
 bool options_wanted();  // since the last call: the button or key for the options was pressed
@@ -47,7 +48,8 @@ bool take_lost();
 bool connected();
 void set_asked(const button_names::Pad& pad);  // the question about it is answered
 
-// The name of the button or key that does it, on what the player uses now; `none` if nothing does.
-std::string in_use(int function, const char* none);
+// The name of the button or key that does it, on what the player uses now; empty if nothing does.
+std::string in_use(int function);
+std::string settings_in_use();
 
 }  // namespace desktop::controls

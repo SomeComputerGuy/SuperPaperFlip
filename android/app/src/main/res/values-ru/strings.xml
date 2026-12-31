@@ -108,7 +108,7 @@
     <string name="opt_group_controller">Геймпад</string>
     <string name="opt_buttons">Кнопки геймпада</string>
     <string name="opt_buttons_hint">Что делает каждая кнопка геймпада в игре</string>
-    <string name="opt_buttons_note">Выберите действие, затем нажмите кнопку геймпада для него. Если эта кнопка геймпада уже занята, кнопки меняются местами; если что-то останется без кнопки, сначала будет вопрос. Home / Guide всегда открывает меню.</string>
+    <string name="opt_buttons_note">Выберите действие, затем нажмите кнопку геймпада для него. Если эта кнопка геймпада уже занята, кнопки меняются местами; если что-то останется без кнопки, сначала будет вопрос. Home / Guide тоже открывает меню, если устройство не оставляет эту кнопку себе.</string>
     <string name="opt_buttons_press">Нажмите кнопку геймпада для %1$s (сейчас: %2$s).\n\nHome / Guide или «Отмена» оставят как есть.</string>
     <string name="opt_buttons_reset">Сбросить на умолчания</string>
     <string name="opt_buttons_default">По умолчанию</string>

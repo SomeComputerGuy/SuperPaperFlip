@@ -108,7 +108,7 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Tasti del controller</string>
     <string name="opt_buttons_hint">Che cosa fa ogni tasto del controller nel gioco</string>
-    <string name="opt_buttons_note">Scegli un\'azione, poi premi il tasto del controller per essa. Se quel tasto del controller è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Home / Guide apre sempre il menu.</string>
+    <string name="opt_buttons_note">Scegli un\'azione, poi premi il tasto del controller per essa. Se quel tasto del controller è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Anche Home / Guide apre il menu, a meno che il dispositivo non riservi quel tasto per sé.</string>
     <string name="opt_buttons_press">Premi il tasto del controller per %1$s (ora: %2$s).\n\nHome / Guide o Annulla lo lascia com\'è.</string>
     <string name="opt_buttons_reset">Ripristina predefiniti</string>
     <string name="opt_buttons_default">Predefiniti</string>

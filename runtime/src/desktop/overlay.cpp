@@ -15,6 +15,7 @@
 #include "controls.h"
 #include "desktop.h"
 #include "menu.h"
+#include "once_hint.h"
 #include "options.h"
 #include "sdl_painter.h"
 
@@ -86,10 +87,11 @@ private:
 Bubble g_note;
 Uint64 g_until = 0;
 std::string g_said;
+OnceHint g_settings_hint(kHint);
 
 std::string fast_button() {
     for (const int f : {pad_map::kFast, pad_map::kFlipToo, pad_map::kFlip})
-        if (const std::string name = controls::in_use(f, ""); !name.empty()) return name;
+        if (const std::string name = controls::in_use(f); !name.empty()) return name;
     return "";
 }
 
@@ -101,15 +103,17 @@ void tick() {
     static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
     if (wine) return;
 #endif
-    if (!menu::is_open() && !g_until && !options::number("options_hint", 0)) {
-        options::set("options_hint", 1);
-        g_said = ui::text("options_hint", {controls::in_use(pad_map::kOptions, "Esc")});
-        g_until = SDL_GetTicks() + kHint;
+    const bool says = !menu::is_open() && SDL_GetTicks() < g_until;
+    bool hints = false;
+    if (!options::number("options_hint", 0)) {
+        hints = g_settings_hint.look(!menu::is_open() && !says, SDL_GetTicks());
+        if (g_settings_hint.seen()) options::set("options_hint", 1);
     }
     const uint32_t news = menu::is_open() ? 0 : live::news();
     const bool used = options::number("fast_scene_used", 0);
     if (news & live::kSceneFast && !used) options::set("fast_scene_used", 1);
-    if (!menu::is_open() && SDL_GetTicks() < g_until) g_note.show(windows::game(), g_said);
+    if (says) g_note.show(windows::game(), g_said);
+    else if (hints) g_note.show(windows::game(), ui::text("options_hint", {controls::settings_in_use()}));
     else if (news & live::kSceneFast) g_note.show(windows::game(), ui::text("fast_scene_on"));
     else if (const std::string button = news & live::kSceneHint && !used ? fast_button() : ""; !button.empty()) g_note.show(windows::game(), ui::text("fast_scene_hint", {button}));
     else g_note.hide();
@@ -118,6 +122,10 @@ void tick() {
 void hide() {
     g_note.hide();
     g_until = 0;
+}
+
+void settings_opened() {
+    if (g_settings_hint.shown()) g_settings_hint.done();
 }
 
 void say(const std::string& words) {

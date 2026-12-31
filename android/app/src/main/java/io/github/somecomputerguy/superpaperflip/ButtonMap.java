@@ -70,6 +70,11 @@ final class ButtonMap {
         return -1;
     }
 
+    boolean opensSettings() { return code[InputMapper.OPTIONS] != 0 || code[InputMapper.OPTIONS_TOO] != 0; }
+
+    /** After assign() none would open the settings any more, but one does now: owner(to). That is not done. */
+    boolean shutsSettings(int i, int to) { return opensSettings() && !after(i, to).opensSettings(); }
+
     /** what function i waits for while another one has it; 0: nothing */
     int waits(int i) { return lent[i]; }
 
@@ -78,11 +83,19 @@ final class ButtonMap {
         Arrays.fill(lent, 0);
     }
 
-    /** what has no usual one is as in `other` */
-    void shortcutsOf(ButtonMap other) {
-        for (int i = 0; i < code.length; i++)
-            if (usual[i] == 0 && other.code[i] != 0 && owner(other.code[i]) != InputMapper.OPTIONS) assign(i, other.code[i]);
+    private static final int[] FACES = {InputMapper.JUMP, InputMapper.PIXL, InputMapper.FLIP, InputMapper.QUICK};
+
+    /** The four on the right as they are in `faces`. The player's other changes and shortcuts stay; what had one of the four gets the
+     *  one that was there before. */
+    void setFaces(int[] faces) {
+        final int[] before = code.clone();
+        for (int i = 0; i < code.length; i++) if (borrows(i) && code[i] != 0) assign(i, code[i]);  // gives it back
+        for (int f : FACES) assign(f, faces[f]);
+        borrow(InputMapper.OPTIONS_TOO, before);  // first: with it another one may have the button of OPTIONS
+        for (int i = 0; i < code.length; i++) if (i != InputMapper.OPTIONS_TOO) borrow(i, before);
     }
+
+    private void borrow(int i, int[] before) { if (borrows(i) && before[i] != 0 && !shutsSettings(i, before[i])) assign(i, before[i]); }
 
     boolean isUsual() { return Arrays.equals(code, usual); }
 

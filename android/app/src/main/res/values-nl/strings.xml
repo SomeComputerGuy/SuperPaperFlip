@@ -108,7 +108,7 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controllerknoppen</string>
     <string name="opt_buttons_hint">Wat elke controllerknop in het spel doet</string>
-    <string name="opt_buttons_note">Kies een actie en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee; zou iets zonder knop blijven, dan wordt het je eerst gevraagd. Home / Guide opent altijd het menu.</string>
+    <string name="opt_buttons_note">Kies een actie en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee; zou iets zonder knop blijven, dan wordt het je eerst gevraagd. Ook Home / Guide opent het menu, tenzij je apparaat die knop zelf gebruikt.</string>
     <string name="opt_buttons_press">Druk de controllerknop in voor %1$s (nu: %2$s).\n\nHome / Guide of Annuleren houdt het zoals het is.</string>
     <string name="opt_buttons_reset">Naar standaard terugzetten</string>
     <string name="opt_buttons_default">Standaard</string>

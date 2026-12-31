@@ -108,7 +108,7 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controller-Tasten</string>
     <string name="opt_buttons_hint">Welche Controller-Taste was im Spiel macht</string>
-    <string name="opt_buttons_note">Wähle eine Aktion und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden; bliebe dabei etwas ohne Taste, wirst du vorher gefragt. Home / Guide öffnet immer das Menü.</string>
+    <string name="opt_buttons_note">Wähle eine Aktion und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden; bliebe dabei etwas ohne Taste, wirst du vorher gefragt. Auch Home / Guide öffnet das Menü, sofern dein Gerät diese Taste nicht für sich behält.</string>
     <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
     <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
     <string name="opt_buttons_default">Standard</string>

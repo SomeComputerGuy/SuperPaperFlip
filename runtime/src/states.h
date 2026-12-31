@@ -29,7 +29,7 @@ bool remove(int slot);  // false: it is in use, or its file stays
 
 // ---- any thread; what came of it is the next last_result()
 void save(int slot);
-void load(int slot, bool keep = false);  // keep: first saves the moment before into kBeforeSlot, and does not load if that fails
+void load(int slot);  // kQuickSlot: first saves the moment before into kBeforeSlot, and does not load if that fails
 enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded };
 struct Last {
     Result result = Result::None;

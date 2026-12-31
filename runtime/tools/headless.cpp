@@ -89,6 +89,7 @@ namespace {
           "  --pause-saves              pauses in the middle of each save of the game: it has to be finished, and then nothing moves\n"
           "  --slots <folder> <n> <m>   as the app does it: saves in slot 1 at field n, while the game is paused, and loads it at\n"
           "                             field m; n 0: the game waits at its start and goes on from the newest state\n"
+          "  --slot <n>                 another one than slot 1 for that; 9 is the player's shortcut\n"
           "  --size <w> <h>             of the pictures, default 608 480\n"
           "  --paced                    not faster than the console\n"
           "  --shaders <which>          general or fast, only these (gx_replay)\n"
@@ -314,6 +315,7 @@ void take_state(Cpu* c, uint32_t function) {
 struct {
     std::string folder;
     uint32_t save = 0, load = 0;
+    int slot = 1;
 } g_slots;
 
 void wait_for(const char* what, const std::function<bool()>& done) {
@@ -357,13 +359,13 @@ void use_slots(uint32_t fields) {
         live::pause(true);
         std::thread([] {
             const unsigned before = states::last_result().number;
-            states::save(1);
+            states::save(g_slots.slot);
             wait_for("saved", [&] { return states::last_result().number != before; });
             wait_for("all written", [] { return !states::working(); });
             live::pause(false);
         }).detach();
     }
-    if (g_slots.save && fields == g_slots.load) g_slots.load = 0, states::load(1);
+    if (g_slots.save && fields == g_slots.load) g_slots.load = 0, states::load(g_slots.slot);
 }
 #endif
 
@@ -531,6 +533,7 @@ int run(int argc, char** argv) {
 #ifdef HEADLESS_DRAWS
         else if (option == "--size") g_live.options.width = whole<int>(next()), g_live.options.height = whole<int>(next());
         else if (option == "--slots") g_slots.folder = next(), g_slots.save = whole<uint32_t>(next()), g_slots.load = whole<uint32_t>(next());
+        else if (option == "--slot") g_slots.slot = whole<int>(next());
         else if (option == "--pause-saves") g_pause_saves = true;
         else if (option == "--paced") g_live.options.fields = -1;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;

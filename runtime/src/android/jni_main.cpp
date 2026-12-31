@@ -366,7 +366,7 @@ JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
 }
 // save states: states.h
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { states::save(slot); }
-JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot, jboolean keep) { states::load(slot, keep); }
+JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { states::load(slot); }
 JNI_FN(jboolean, removeState)(JNIEnv*, jclass, jint slot) { return states::remove(slot); }
 JNI_FN(jobjectArray, stateInfo)(JNIEnv* env, jclass, jint slot) {
     const states::Slot s = states::slot(slot);
@@ -394,9 +394,9 @@ JNI_FN(jint, newestState)(JNIEnv*, jclass) { return states::newest(); }
 JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leave(); }
 // the game writes a file now
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
-// bits of live::news()
 JNI_FN(jboolean, inRoom)(JNIEnv*, jclass) { return (scenes::state() & scenes::kInRoom) != 0; }
 JNI_FN(void, toTitle)(JNIEnv*, jclass) { scenes::to_title(); }
+// bits of live::news()
 JNI_FN(jint, waitForNews)(JNIEnv*, jclass, jint known) { return (jint)live::wait_for_news((uint32_t)known); }
 // ---- the player's settings; the running game takes them on at once
 

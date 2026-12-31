@@ -61,6 +61,7 @@ final class TouchView extends FrameLayout {
     private float steerX, steerY, pushX, pushY;  // their middle meanwhile, and the push, up to 1
     private final boolean touchable;
     private boolean shown, buzz, flexible, follows;
+    private boolean used;  // the player's hand was on the screen last, not on a controller or a keyboard
     private final Rumble rumble;
     private int mode, menuPlace;
     private float size, opacity;
@@ -97,7 +98,7 @@ final class TouchView extends FrameLayout {
         }
     }
 
-    /** `changed`: they are shown or hidden */
+    /** `changed`: they are shown or hidden, or the player's hand goes to the screen or away from it */
     TouchView(MainActivity a, Runnable changed) {
         super(a);
         rumble = a.rumble();
@@ -112,6 +113,7 @@ final class TouchView extends FrameLayout {
         menu.setFocusable(false);
         addView(menu, new LayoutParams(0, 0));
         look(a.prefs, a.tv);
+        used = shown;
     }
 
     /** what the options say of them */
@@ -124,18 +126,25 @@ final class TouchView extends FrameLayout {
         opacity = Math.max(LEAST_OPACITY, Math.min(1, p.getFloat("onscreen_opacity", OPACITY)));
         menuPlace = OnscreenControls.menuPlace(p);
         read(OnscreenControls.layout(p));
-        shown = !(touchable && mode != OnscreenControls.NEVER);
-        show(!shown);
+        shown = touchable && mode != OnscreenControls.NEVER;
+        setShown();
         layOut();
     }
 
     /** They hide while the player uses a controller, unless the player wants them always or never. */
-    void show(boolean on) {
-        on = touchable && mode != OnscreenControls.NEVER && (on || mode == OnscreenControls.ALWAYS);
-        if (shown == on) return;
+    void use(boolean byTouch) {
+        final boolean on = touchable && mode != OnscreenControls.NEVER && (byTouch || mode == OnscreenControls.ALWAYS), before = used;
+        used = byTouch;
+        if (shown == on && used == before) return;
         shown = on;
+        setShown();
+    }
+
+    boolean used() { return used; }
+
+    private void setShown() {
         changed.run();
-        menu.setVisibility(on ? VISIBLE : GONE);
+        menu.setVisibility(shown ? VISIBLE : GONE);
         invalidate();
     }
 
@@ -281,7 +290,7 @@ final class TouchView extends FrameLayout {
             release();
             return true;
         }
-        if (started) show(true);
+        if (started) use(true);
         if (started && at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0) {
             if (steers(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) steering = finger;
             else if (pointing == NOBODY) pointing = finger;

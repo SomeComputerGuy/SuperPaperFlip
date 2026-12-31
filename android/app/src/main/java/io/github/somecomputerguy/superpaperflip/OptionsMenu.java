@@ -1141,10 +1141,9 @@ final class OptionsMenu extends Dialog {
                 .captureButton((code, from) -> {
                     a.pads().usedInMenu(from);
                     InputMapper m = a.pads().map();
-                    int loser = m.map.loses(i, code);
-                    if (loser == InputMapper.OPTIONS && m.map.after(i, code).code[InputMapper.OPTIONS_TOO] == 0) {
+                    if (m.map.shutsSettings(i, code)) {
                         fill();
-                        new GameDialog(getContext()).title(names[i]).message(a.getString(R.string.button_settings_stay, m.name(a, code), names[loser])).button(R.string.opt_ok, null).show();
+                        new GameDialog(getContext()).title(names[i]).message(a.getString(R.string.button_settings_stay, m.name(a, code), names[m.function(code)])).button(R.string.opt_ok, null).show();
                     } else take(m.map, i, code, names, c -> m.name(a, c), () -> m.save(a.prefs));
                 }).show();
     }

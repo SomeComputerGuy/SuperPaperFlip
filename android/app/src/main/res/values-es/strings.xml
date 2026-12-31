@@ -108,7 +108,7 @@
     <string name="opt_group_controller">Mando</string>
     <string name="opt_buttons">Botones del mando</string>
     <string name="opt_buttons_hint">Qué hace cada botón del mando en el juego</string>
-    <string name="opt_buttons_note">Elige una acción y luego pulsa el botón del mando para ella. Si ese botón del mando ya está en uso, los dos se intercambian; si algo se quedara sin botón, se te pregunta antes. Home / Guide siempre abre el menú.</string>
+    <string name="opt_buttons_note">Elige una acción y luego pulsa el botón del mando para ella. Si ese botón del mando ya está en uso, los dos se intercambian; si algo se quedara sin botón, se te pregunta antes. Home / Guide también abre el menú, salvo que tu dispositivo se reserve ese botón.</string>
     <string name="opt_buttons_press">Pulsa el botón del mando para %1$s (ahora: %2$s).\n\nHome / Guide o Cancelar lo deja como está.</string>
     <string name="opt_buttons_reset">Restablecer predeterminados</string>
     <string name="opt_buttons_default">Predeterminado</string>

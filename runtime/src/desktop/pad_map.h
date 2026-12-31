@@ -36,6 +36,9 @@ struct Map {
     void assign(int function, int to, const Map& usual);
     int loses(int function, int to, const Map& usual) const;  // the function that assign() would leave without a button, or kNone
     int function(int code) const;                             // kNone: it does nothing
+    bool opens_settings() const { return code[kOptions] != kNone || code[kOptionsToo] != kNone; }
+    // After assign() none would open the settings any more, but one does now: function(to). That is not done.
+    bool shuts_settings(int function, int to, const Map& usual) const;
     bool operator==(const Map&) const = default;
 
 private:
@@ -44,7 +47,9 @@ private:
 Map usual(bool right_stick);  // the right stick points: no button does
 // The four on the right by what is printed on them: `letter[i]` is the button with the A, B, X and Y.
 Map by_letters(bool right_stick, const std::array<int, 4>& letter);
-Map with_shortcuts(Map map, const Map& other, const Map& usual);  // what has no usual button is as in the other one
+// The four on the right as they are in `faces`. The player's other changes and shortcuts stay; what had one of the four gets the one
+// that was there before.
+Map with_faces(const Map& map, const Map& faces, const Map& usual);
 uint32_t bits(int function);  // of input::PadButton that do it (input/layout.h)
 bool of_the_app(int function);  // it is none of the game's
 

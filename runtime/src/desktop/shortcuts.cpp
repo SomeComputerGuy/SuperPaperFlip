@@ -18,7 +18,7 @@ void run(int function) {
     switch (function) {
     case pad_map::kSaveState: states::save(states::kQuickSlot); break;
     case pad_map::kLoadState:
-        if (states::slot(states::kQuickSlot).used) states::load(states::kQuickSlot, true);
+        if (states::slot(states::kQuickSlot).used) states::load(states::kQuickSlot);
         else overlay::say(text("opt_quick_slot") + ": " + text("opt_slot_empty"));
         break;
     case pad_map::kMute:

@@ -915,7 +915,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             touch.endEdit();
             return;
         }
-        if (playing && Native.gameShown() && !isFinishing() && !isDestroyed()) showMenu(new OptionsMenu(this));
+        if (!playing || !Native.gameShown() || isFinishing() || isDestroyed()) return;
+        if (optionsOnce.shown()) optionsOnce.done();
+        showMenu(new OptionsMenu(this));
     }
 
     void openOptions() { if (openDialogs.isEmpty()) onMenu(); }
@@ -1051,7 +1053,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void loadState(int slot) { loadState(slot, 15000, loaded -> {}); }
 
     private void loadState(int slot, long atMost, Consumer<Boolean> done) {
-        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot, slot == QUICK_SLOT), r -> {
+        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot), r -> {
             done.accept(r != null && r[2] != STATE_NOT_LOADED);
             tell(stateText(slot, r == null ? STATE_NOT_LOADED : r[2]));
         });
@@ -1130,7 +1132,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private String fastButton() {
-        if (touch != null && touch.shown()) return "A";
+        if (touch != null && touch.used()) return "A";
         for (int f : new int[] {InputMapper.FAST, InputMapper.FLIP_TOO, InputMapper.FLIP}) {
             final String name = pads.inUse(this, f);
             if (!name.isEmpty()) return name;
@@ -1140,23 +1142,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void handsChanged() {
         if (!playing || touch == null) return;
-        rumble().setController(touch.shown() ? null : pads.inUse());
+        rumble().setController(touch.used() ? null : pads.inUse());
         showNews();
-        if (pads.inUse() != null) offerSetup(pads.inUse());
-        showOptionsHint();
+        offerSetup();
+        lookOptionsHint.run();
     }
 
     private final Hint optionsHint = new Hint(Gravity.TOP);
-    private static final long OPTIONS_HINT_MS = 8000;
+    private final OnceHint optionsOnce = new OnceHint(8000);
+    private final Runnable lookOptionsHint = this::showOptionsHint;
 
-    /** once, as nothing on the screen tells a player with a controller or a keyboard */
+    /** as nothing on the screen tells a player with a controller or a keyboard; after the question about a new controller */
     private void showOptionsHint() {
-        if (prefs.getBoolean("options_hint", false) || !resumed || !openDialogs.isEmpty() || !Native.gameShown() || touch.shown() || (pads.inUse() == null && !pads.keysUsed())) return;
-        prefs.edit().putBoolean("options_hint", true).apply();
-        final String name = pads.inUse(this, InputMapper.OPTIONS);
-        optionsHint.show(overGame(), getString(R.string.options_hint, name.isEmpty() ? "Esc" : name));
-        handler.postDelayed(optionsHint::hide, OPTIONS_HINT_MS);
+        handler.removeCallbacks(lookOptionsHint);
+        if (prefs.getBoolean("options_hint", false)) return;
+        final String name = pads.inUse() == null && !pads.keysUsed() ? "" : pads.optionsInUse(this);
+        final boolean free = inPlay() && !touch.shown() && !name.isEmpty() && !setupWaits(pads.inUse());
+        final boolean shown = optionsOnce.look(free, SystemClock.uptimeMillis());
+        optionsHint.show(overGame(), shown ? getString(R.string.options_hint, name) : null);
+        if (shown) handler.postDelayed(lookOptionsHint, optionsOnce.lasts);
+        if (optionsOnce.seen()) prefs.edit().putBoolean("options_hint", true).apply();
     }
+
+    /** nothing lies over the running game */
+    private boolean inPlay() { return resumed && openDialogs.isEmpty() && hasWindowFocus() && Native.gameShown() && !touch.editing(); }
 
     // ---- a controller that is new, and one that is gone
 
@@ -1171,10 +1180,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         touch.release();
     }
 
-    private void offerSetup(InputDevice d) {
-        if (!resumed || !Native.gameShown() || !openDialogs.isEmpty() || !hasWindowFocus() || ControllerSetup.asked(this, d) || !setupOffered.add(d.getDescriptor())) return;
+    private boolean setupWaits(InputDevice d) { return d != null && ControllerSetup.isNew(this, d) && !setupOffered.contains(d.getDescriptor()); }
+
+    private void offerSetup() {
+        if (!inPlay() || !setupWaits(pads.inUse())) return;
         handler.post(() -> {
-            if (resumed && openDialogs.isEmpty()) ControllerSetup.offer(this, d, this::handsChanged);
+            final InputDevice d = pads.inUse();
+            if (!inPlay() || !setupWaits(d)) return;  // it comes when the game has the player's attention again
+            setupOffered.add(d.getDescriptor());
+            ControllerSetup.offer(this, d, this::handsChanged);
         });
     }
 
@@ -1815,6 +1829,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         focusMoved(hasFocus);
+        handsChanged();
         if (!hasFocus) return;
         hideSystemBars();
         if (notificationsPending) askNotifications();
@@ -1853,7 +1868,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return true;
         }
         if (!pads.key(e)) return false;
-        touch.show(false);
+        touch.use(false);
         return true;
     }
 

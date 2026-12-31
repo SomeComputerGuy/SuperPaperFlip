@@ -39,11 +39,11 @@ float started();  // 0 to 1: how far the shaders are that have to be there befor
 // The height of the pictures in points of a 16:9 screen; 0: as large as they are shown.
 void set_lines(int lines);
 void set_redrawn(bool on);  // false: the game's own pictures; the redrawn ones are kept
-bool saving();
-// What the running game wants to show beside its picture. any thread
+bool saving();        // the game writes a file: it should not be held now
+// What the running game wants to show beside its picture.
 enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4 };
 uint32_t news();
-uint32_t wait_for_news(uint32_t known);  // until it is something else than that        // the game writes a file: it should not be held now
+uint32_t wait_for_news(uint32_t known);  // until it is something else than that
 void pause(bool on);  // the game stands still from its next retrace on
 void show_page();     // draws the page over the game (gfx::set_page) as it is now, whether the game runs or not
 void look_again();    // states::wanted() or states::holds() has changed

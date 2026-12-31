@@ -108,7 +108,7 @@
     <string name="opt_group_controller">Manette</string>
     <string name="opt_buttons">Boutons de la manette</string>
     <string name="opt_buttons_hint">Ce que fait chaque bouton de la manette dans le jeu</string>
-    <string name="opt_buttons_note">Choisissez une action, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent ; si l\'un devait rester sans bouton, on vous le demande d\'abord. Home / Guide ouvre toujours le menu.</string>
+    <string name="opt_buttons_note">Choisissez une action, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent ; si l\'un devait rester sans bouton, on vous le demande d\'abord. Home / Guide ouvre aussi le menu, sauf si votre appareil se réserve ce bouton.</string>
     <string name="opt_buttons_press">Appuyez sur le bouton de la manette pour %1$s (actuellement : %2$s).\n\nHome / Guide ou Annuler le laisse tel quel.</string>
     <string name="opt_buttons_reset">Rétablir les réglages par défaut</string>
     <string name="opt_buttons_default">Par défaut</string>

@@ -111,7 +111,7 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_buttons">Controller buttons</string>
     <string name="opt_buttons_hint">Which controller button does what in the game</string>
-    <string name="opt_buttons_note">Choose an action, then press the controller button for it. If that controller button is already in use, the two swap; if one would be left without a button, you are asked first. Home / Guide always opens the menu.</string>
+    <string name="opt_buttons_note">Choose an action, then press the controller button for it. If that controller button is already in use, the two swap; if one would be left without a button, you are asked first. Home / Guide opens the menu too, unless your device keeps that button for itself.</string>
     <string name="opt_buttons_press">Press the controller button for %1$s (now: %2$s).\n\nHome / Guide or Cancel keeps it as it is.</string>
     <string name="opt_buttons_reset">Reset to default</string>
     <string name="opt_buttons_default">Default</string>

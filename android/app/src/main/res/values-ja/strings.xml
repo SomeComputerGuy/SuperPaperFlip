@@ -108,7 +108,7 @@
     <string name="opt_group_controller">コントローラー</string>
     <string name="opt_buttons">ボタン割り当て</string>
     <string name="opt_buttons_hint">コントローラーの各ボタンの働き</string>
-    <string name="opt_buttons_note">操作を選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わります。ボタンのない操作ができる場合は、先に確認します。Home / Guideボタンは常にメニューを開きます。</string>
+    <string name="opt_buttons_note">操作を選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わります。ボタンのない操作ができる場合は、先に確認します。Home / Guideボタンでもメニューが開きます（本体がこのボタンを使う場合を除く）。</string>
     <string name="opt_buttons_press">%1$sに割り当てるボタンを押してください（現在：%2$s）。\n\nHome / Guideボタンかキャンセルでそのままにします。</string>
     <string name="opt_buttons_reset">標準に戻す</string>
     <string name="opt_buttons_default">標準</string>

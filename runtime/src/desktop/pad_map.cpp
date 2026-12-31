@@ -62,10 +62,19 @@ Map by_letters(bool right_stick, const std::array<int, 4>& letter) {
     return m;
 }
 
-Map with_shortcuts(Map map, const Map& other, const Map& usual) {
+Map with_faces(const Map& map, const Map& faces, const Map& usual) {
+    Map m = map;
+    const auto borrowed = [&](int i) { return usual.code[i] == kNone && map.code[i] != kNone; };
     for (int i = 0; i < kFunctions; i++)
-        if (usual.code[i] == kNone && other.code[i] != kNone && map.function(other.code[i]) != kOptions) map.assign(i, other.code[i], usual);
-    return map;
+        if (borrowed(i)) m.assign(i, map.code[i], usual);  // gives it back
+    for (const int f : {kJump, kPixl, kFlip, kQuick}) m.assign(f, faces.code[f], usual);
+    const auto borrow = [&](int i) {
+        if (borrowed(i) && !m.shuts_settings(i, map.code[i], usual)) m.assign(i, map.code[i], usual);
+    };
+    borrow(kOptionsToo);  // first: with it another one may have the button of kOptions
+    for (int i = 0; i < kFunctions; i++)
+        if (i != kOptionsToo) borrow(i);
+    return m;
 }
 
 int Map::function(int wanted) const {
@@ -101,6 +110,12 @@ int Map::loses(int f, int to, const Map& usual) const {
     for (int i = 0; i < kFunctions; i++)
         if (i != f && code[i] != kNone && after.code[i] == kNone) return i;
     return kNone;
+}
+
+bool Map::shuts_settings(int f, int to, const Map& usual) const {
+    Map after = *this;
+    after.assign(f, to, usual);
+    return opens_settings() && !after.opens_settings();
 }
 
 uint32_t bits(int function) { return function == kNone ? 0 : kBits[function]; }

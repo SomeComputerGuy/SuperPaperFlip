@@ -167,7 +167,7 @@ bool can_load() {
 
 bool busy() {
     const std::lock_guard lock(g_mutex);
-    return g_save || g_writing || g_loading;
+    return g_save || g_writing || g_loading || g_keeping;
 }
 
 void want(int slot, bool quiet) {
@@ -222,7 +222,7 @@ bool remove(int slot) {
     if (slot < 1 || slot > kAllSlots) return false;
     {
         const std::lock_guard lock(g_mutex);
-        if (g_folder.empty() || g_save || g_writing || g_loading) return false;
+        if (g_folder.empty() || g_save || g_writing || g_loading || g_keeping) return false;
         g_writing = true;  // nothing else touches the files meanwhile
     }
     std::error_code e, no_picture;
@@ -259,11 +259,13 @@ static bool keep_moment() {
     return true;
 }
 
-void load(int slot, bool keep) {
+void load(int slot) {
     if (slot < 1 || slot > kAllSlots) return;
+    bool keep = slot == kQuickSlot;
     {
         const std::lock_guard lock(g_mutex);
         if (g_loading || g_keeping) return;
+        keep &= !g_hold;  // at the start nothing has been played yet, and the moment kept last time stays
         (keep ? g_keeping : g_loading) = slot;
     }
     std::thread([slot, keep] {

@@ -108,7 +108,7 @@
     <string name="opt_group_controller">Comando</string>
     <string name="opt_buttons">Botões do comando</string>
     <string name="opt_buttons_hint">O que faz cada botão do comando no jogo</string>
-    <string name="opt_buttons_note">Escolhe uma ação e depois prime o botão do comando para ela. Se esse botão do comando já estiver em uso, os dois trocam; se algo ficasse sem botão, és avisado antes. Home / Guide abre sempre o menu.</string>
+    <string name="opt_buttons_note">Escolhe uma ação e depois prime o botão do comando para ela. Se esse botão do comando já estiver em uso, os dois trocam; se algo ficasse sem botão, és avisado antes. Home / Guide também abre o menu, a não ser que o dispositivo reserve esse botão para si.</string>
     <string name="opt_buttons_press">Prime o botão do comando para %1$s (agora: %2$s).\n\nHome / Guide ou Cancelar mantém-no como está.</string>
     <string name="opt_buttons_reset">Repor predefinição</string>
     <string name="opt_buttons_default">Predefinição</string>

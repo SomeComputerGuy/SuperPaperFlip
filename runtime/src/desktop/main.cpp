@@ -319,7 +319,10 @@ int run(int argc, char** argv) {
         } else if (stage.is_open()) {
             if (gfx::frames_finished() >= covered) stage.close();
         } else {
-            if (wanted) menu::open();
+            if (wanted) {
+                overlay::settings_opened();
+                menu::open();
+            }
             wish = menu::tick();
             overlay::tick();
             windows::look_for_cover();
@@ -335,6 +338,7 @@ int run(int argc, char** argv) {
     }
     menu::close(false);
     overlay::hide();
+    controls::end();
     start_over();
     last_session::leave();
     windows::keep_answering([&] { finish_writing(*game); });

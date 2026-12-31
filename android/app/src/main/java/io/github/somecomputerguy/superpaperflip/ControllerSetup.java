@@ -28,7 +28,10 @@ final class ControllerSetup {
 
     static boolean active() { return active; }
 
-    static boolean asked(MainActivity a, InputDevice d) { return a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false); }
+    /** nobody has been asked about it, and it has no buttons that the player chose */
+    static boolean isNew(MainActivity a, InputDevice d) {
+        return !a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false) && !a.prefs.contains(InputMapper.SETTING + "@" + d.getDescriptor());
+    }
 
     /** "Set it up?" for a controller used for the first time (Later: asked again when the app next starts) */
     static void offer(MainActivity a, InputDevice dev, Runnable done) {
@@ -94,11 +97,9 @@ final class ControllerSetup {
         step(d);
     }
 
-    /** the shortcuts that the player has chosen stay */
     private void choose(boolean letters) {
         final InputMapper m = mapper();
-        m.map.set(letters ? m.byLetters() : m.map.usual);
-        m.map.shortcutsOf(mapper().map);
+        m.map.setFaces(letters ? m.byLetters() : m.map.usual);
         m.save(a.prefs);
         a.pads().changed();
         tryIt();

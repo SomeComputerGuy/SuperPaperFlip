@@ -3,13 +3,16 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <mutex>
 #include <numbers>
 #include <set>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "../input/controls.h"
 #include "../live.h"
+#include "../platform.h"
 #include "../redraw/buttons.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
@@ -27,7 +30,7 @@ constexpr float kStickUsed = 0.5f, kStickLetGo = 0.4f;
 constexpr Uint64 kNotch = 50;
 constexpr size_t kNotches = 3;
 constexpr Uint16 kMotors[] = {0x4000, 0x9000, 0xFFFF};  // weak, normal, strong
-constexpr Uint32 kMotorRuns = 1000, kMotorAgain = 500, kTest = 600;
+constexpr Uint32 kMotorRuns = 10000, kTest = 600;  // at most, if nobody stops it
 constexpr float kStandardGravity = SDL_STANDARD_GRAVITY;
 
 constexpr const char *kButtons = "buttons", *kSticks = "sticks", *kKeys = "keys", *kAsked = "pad_asked";
@@ -54,11 +57,14 @@ Uint64 g_notch_until = 0;
 SDL_JoystickID g_sensing = 0;  // the controller whose sensors are the Remote's
 float g_felt[3] = {0, 1, 0};
 Uint64 g_sensed = 0;           // nanoseconds
-SDL_Gamepad* g_motor = nullptr;  // that runs for the game
-Uint64 g_motor_until = 0;
 SDL_JoystickID g_new = 0;
-std::set<std::string> g_offered;  // each controller once while the app runs
+std::set<std::string> g_offered;  // the question about each controller comes once while the app runs
 bool g_lost = false;
+
+std::mutex g_motor_mutex;        // for these:
+SDL_Gamepad* g_motor = nullptr;  // that runs for the game, null: none now
+bool g_motor_on = false;         // as the game says
+Uint16 g_strength = 0;
 
 Open* find(SDL_JoystickID id) {
     const auto at = std::ranges::find_if(g_pads, [id](const Open& p) { return p.about.id == id; });
@@ -148,8 +154,7 @@ void does_now(int function) {
 }
 
 bool is_new(const Pad& pad) {
-    const bool nintendo = pad.face[SDL_GAMEPAD_BUTTON_EAST] == SDL_GAMEPAD_BUTTON_LABEL_A;
-    return !nintendo && !options::number(setting(kAsked, pad).c_str(), 0) && options::word(setting(kButtons, pad).c_str(), "").empty() && g_offered.insert(pad.key).second;
+    return !options::number(setting(kAsked, pad), 0) && options::word(setting(kButtons, pad)).empty() && !g_offered.contains(pad.key);
 }
 
 void pressed(SDL_JoystickID id, int button, bool down) {
@@ -173,8 +178,31 @@ void pressed(SDL_JoystickID id, int button, bool down) {
     send();
 }
 
+void turn_motor(bool on) { SDL_RumbleGamepad(g_motor, on ? g_strength : 0, on ? g_strength : 0, on ? kMotorRuns : 0); }
+
+// The game's motor runs on this one from now on.
+void use_motor(SDL_Gamepad* pad) {
+    const Uint16 strength = kMotors[rumble_strength()];
+    const std::lock_guard<std::mutex> lock(g_motor_mutex);
+    g_strength = strength;
+    if (g_motor == pad) return;
+    if (g_motor && g_motor_on) turn_motor(false);
+    g_motor = pad;
+    if (g_motor && g_motor_on) turn_motor(true);
+}
+
+// On a thread of its own: the loop of the windows sleeps longer than the shortest pulses last.
+void follow_motor() {
+    platform::set_thread_name("rumble");
+    for (uint32_t known = 0;;) {
+        known = live::wait_for_news(known);
+        const std::lock_guard<std::mutex> lock(g_motor_mutex);
+        if (const bool on = known & live::kRumbles; on != std::exchange(g_motor_on, on) && g_motor) turn_motor(on);
+    }
+}
+
 void remove(SDL_JoystickID id) {
-    if (const Open* p = find(id); p && p->sdl == g_motor) g_motor = nullptr;
+    use_motor(nullptr);  // tick() finds the next one
     std::erase_if(g_pads, [&](const Open& p) { return p.about.id == id && (SDL_CloseGamepad(p.sdl), true); });
     if (id == g_last) {
         g_lost = !g_keys_used && g_pads.empty();
@@ -207,21 +235,6 @@ void next_notch(Uint64 now) {
     } else mouse(code, true);
     g_notch_until = now + kNotch;
     send();
-}
-
-void motor(SDL_Gamepad* pad, bool on, Uint32 ms) {
-    const Uint16 strength = on ? kMotors[rumble_strength()] : 0;
-    SDL_RumbleGamepad(pad, strength, strength, ms);
-}
-
-void run_motor(bool on) {
-    const Open* p = on && !g_keys_used && options::number("rumble", 1) ? find(g_last) : nullptr;
-    SDL_Gamepad* const pad = p ? p->sdl : nullptr;
-    const Uint64 now = SDL_GetTicks();
-    if (g_motor && g_motor != pad) motor(std::exchange(g_motor, nullptr), false, 0);
-    if (!pad || (g_motor == pad && now < g_motor_until)) return;
-    motor(g_motor = pad, true, kMotorRuns);
-    g_motor_until = now + kMotorAgain;
 }
 
 void drop_mouse() {
@@ -258,7 +271,10 @@ void init() {
         for (int i = 0; i < n; i++) add(ids[i]);
         SDL_free(ids);
     }
+    std::thread(follow_motor).detach();
 }
+
+void end() { use_motor(nullptr); }
 
 void event(const SDL_Event& e) {
     switch (e.type) {
@@ -305,7 +321,8 @@ void event(const SDL_Event& e) {
 
 void tick() {
     next_notch(SDL_GetTicks());
-    run_motor(!g_held && live::news() & live::kRumbles);
+    const Open* p = !g_held && !g_keys_used && options::number("rumble", 1) ? find(g_last) : nullptr;
+    use_motor(p ? p->sdl : nullptr);
 }
 
 int rumble_strength() { return std::clamp(options::number("rumble_strength", 1), 0, 2); }
@@ -316,12 +333,13 @@ bool can_rumble() {
 }
 
 void test_rumble() {
-    if (const Open* p = find(g_last)) motor(p->sdl, true, kTest);
+    const Uint16 strength = kMotors[rumble_strength()];
+    if (const Open* p = find(g_last)) SDL_RumbleGamepad(p->sdl, strength, strength, kTest);
 }
 
 bool take_new(Pad& pad) {
     const Open* p = find(std::exchange(g_new, 0));
-    if (p) pad = p->about;
+    if (p) pad = p->about, g_offered.insert(pad.key);
     return p;
 }
 
@@ -337,6 +355,7 @@ void hold(bool on) {
     g_presses.clear();
     drop_mouse();
     if (on) {
+        use_motor(nullptr);
         live::controls().pad({});
         live::controls().keys(0, false);
         live::point(false, 0, 0);
@@ -412,11 +431,17 @@ int wheel_code(const SDL_MouseWheelEvent& wheel) {
     return way > 0 ? pad_map::kWheelUp : way < 0 ? pad_map::kWheelDown : pad_map::kNone;
 }
 
-std::string in_use(int function, const char* none) {
+std::string in_use(int function) {
     const Open* p = g_keys_used ? nullptr : find(g_last);
     const int code = p ? p->map.code[function] : g_keys.code[function];
-    if (code == pad_map::kNone) return !p && function == pad_map::kOptions ? "Esc" : none;
+    if (code == pad_map::kNone || (p && button_names::short_mark(p->about, code).empty())) return "";
     return p ? button_names::mark(p->about, code) : button_names::key(code);
+}
+
+std::string settings_in_use() {
+    for (const int f : {pad_map::kOptions, pad_map::kOptionsToo})
+        if (const std::string name = in_use(f); !name.empty()) return name;
+    return "Esc";
 }
 
 }  // namespace desktop::controls
