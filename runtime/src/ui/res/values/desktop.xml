@@ -21,6 +21,8 @@
     <string name="pc_update_ask_text">Should SuperPaperFlip check GitHub for a new version at every start? It always asks before installing it.\n\nNothing about you or your game is sent.</string>
     <string name="pc_fullscreen">Full screen</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_match_display">Match display resolution to game</string>
+    <string name="pc_match_display_hint">In full screen, the display switches to the game\'s resolution. Faster on slow graphics chips, but menus and text are less sharp. Does nothing while the resolution is Automatic.</string>
     <string name="opt_perf_hint">Frame rate, frame time, load, temperatures, battery, settings in use</string>
     <string name="pc_keys_note">Choose an action, then press the key for it. If that key is already in use, the two swap; if one would be left without a key, you are asked first. Esc always opens the settings, %1$s full screen. In the settings, the arrow keys, Enter and Esc always work, and so do the keys chosen here.</string>
     <string name="pc_rumble_hint">On the controller you used last</string>

@@ -14,6 +14,7 @@
 #include "../system/sound_mixer.h"
 #include "../vk/vk_record.h"
 #include "../vk/vk_window.h"
+#include "desktop.h"
 #include "menu_audio.h"
 #include "profiles.h"
 #include "settings_file.h"
@@ -21,6 +22,7 @@
 namespace desktop::options {
 namespace {
 
+constexpr Uint64 kChoiceSettles = 1000;  // the display switches once, not for each resolution on the way to the one that is wanted
 SettingsFile g_file;
 
 std::optional<int> whole(const std::string& s) {
@@ -31,7 +33,7 @@ std::optional<int> whole(const std::string& s) {
 }
 
 // Safe mode: the player's settings stay as they are, but these are not used.
-const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"tv_aspect", 0}, {"vsync", 0}, {"redrawn", 0}, {"auto_state", 0}, {"leave_state", 0},
+const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"match_display", 0}, {"tv_aspect", 0}, {"vsync", 0}, {"redrawn", 0}, {"auto_state", 0}, {"leave_state", 0},
                                            {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"talk_on", 0}, {"hold_again", 0},
                                            {"cheats", 0}, {"hard", 0}, {"no_warning", 0}, {"hud_away", 0}, {"free_walk", 0}, {"other_enemies", 0}, {"health_bars", 0},
                                            {"sound_texts", 0}, {"slow_hint", 0}, {"smaa", 0}, {"fsr", 0}, {"paper_shadows", 0}, {"old_tv", 0}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100}, {"colours_apart", 0}};
@@ -40,6 +42,8 @@ bool g_plain = false;
 void apply(const std::string& name) {
     const auto number = [](const std::string& n, int usual) { return in_use(n, usual); };
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
+    if (name == "match_display" || name == "res_lines" || name == "tv_aspect") windows::match_display_soon(name == "match_display" ? 0 : kChoiceSettles);
+    if (name == "match_display") return;
     if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0)), menu_audio::set_boost(number(name, 0));

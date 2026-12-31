@@ -21,6 +21,8 @@
     <string name="pc_update_ask_text">Wil je dat SuperPaperFlip bij elke start op GitHub naar een nieuwe versie zoekt? Er wordt pas iets geïnstalleerd nadat je toestemming geeft.\n\nEr wordt niets over jou of je spel verstuurd.</string>
     <string name="pc_fullscreen">Volledig scherm</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_match_display">Schermresolutie aan het spel aanpassen</string>
+    <string name="pc_match_display_hint">Bij volledig scherm schakelt het scherm over naar de resolutie van het spel. Sneller op trage grafische chips, maar menu\'s en teksten zijn minder scherp. Doet niets zolang de resolutie op Automatisch staat.</string>
     <string name="opt_perf_hint">Framerate, frametijd, belasting, temperaturen, batterij, gebruikte instellingen</string>
     <string name="pc_keys_note">Kies een actie en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee; zou iets zonder toets blijven, dan wordt het je eerst gevraagd. Esc opent altijd de instellingen, %1$s het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
     <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>

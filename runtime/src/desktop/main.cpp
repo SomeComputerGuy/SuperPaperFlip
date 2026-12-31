@@ -37,6 +37,7 @@
 #include "controls.h"
 #include "crash_page.h"
 #include "desktop.h"
+#include "display_keeper.h"
 #include "last_session.h"
 #include "menu.h"
 #include "menu_audio.h"
@@ -187,6 +188,7 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
 }  // namespace
 
 int run(int argc, char** argv) {
+    if (const int result = display_keeper::run(argc, argv); result >= 0) return result;
 #ifdef _WIN32
     if (argc == 6 && !strcmp(argv[1], "--prepare-part")) {
         (void)freopen("NUL", "w", stderr);

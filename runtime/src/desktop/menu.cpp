@@ -303,6 +303,7 @@ std::vector<Row> graphics() {
     rows.push_back(performance::row());
     rows.push_back(heading("opt_page_screen"));
     rows.push_back({.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = g_shape.first, .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0});
+    rows.push_back(toggle("pc_match_display", "pc_match_display_hint", "match_display", false));
     rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "opt_page_advanced_hint_no_vsync"), advanced));
     return rows;

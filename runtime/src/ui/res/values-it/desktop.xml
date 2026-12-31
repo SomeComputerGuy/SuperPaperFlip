@@ -21,6 +21,8 @@
     <string name="pc_update_ask_text">Vuoi che SuperPaperFlip cerchi una nuova versione su GitHub a ogni avvio? Ti chiederà conferma prima di installarla.\n\nNon viene inviato nulla su di te o sul tuo gioco.</string>
     <string name="pc_fullscreen">Schermo intero</string>
     <string name="pc_fullscreen_mac">Opzione+Invio</string>
+    <string name="pc_match_display">Adatta la risoluzione dello schermo al gioco</string>
+    <string name="pc_match_display_hint">A schermo intero, lo schermo passa alla risoluzione del gioco. Più veloce con chip grafici lenti, ma menu e testi sono meno nitidi. Non ha effetto finché la risoluzione è su Automatico.</string>
     <string name="opt_perf_hint">Frame rate, tempo per fotogramma, carico, temperature, batteria, impostazioni in uso</string>
     <string name="pc_keys_note">Scegli un\'azione, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Esc apre sempre le impostazioni, %1$s lo schermo intero. Nelle impostazioni funzionano sempre le frecce, Invio ed Esc, oltre ai tasti scelti qui.</string>
     <string name="pc_rumble_hint">Sull\'ultimo controller usato</string>

@@ -191,7 +191,7 @@ You can also [build it yourself](docs/BUILD.md).
 <summary><b>Computer</b></summary>
 
 - The game starts in one window.
-- Press **F11** for full screen.
+- Press **F11** for full screen. On a slow graphics chip, **Match display resolution to game** below it in the settings can help: the display then switches to the resolution chosen for the game.
 
 </details>
 

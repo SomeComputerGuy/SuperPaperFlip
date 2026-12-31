@@ -24,6 +24,8 @@ void show();
 bool shown();
 bool fullscreen();
 void set_fullscreen(bool on);
+void match_display_soon(Uint64 ms);  // to the resolution of the game (display_mode.h)
+void keep_shown(bool on);            // while a window of the system asks for a file
 Options place();
 bool other_shape();    // than 16:9 has the window
 // For the menu over the game: the pointer stays while it has the window.

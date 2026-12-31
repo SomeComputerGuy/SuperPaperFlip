@@ -21,6 +21,8 @@
     <string name="pc_update_ask_text">起動のたびにGitHubで新しいバージョンを探しますか？インストールする前に確認します。\n\nあなたやゲームについての情報は送りません。</string>
     <string name="pc_fullscreen">全画面表示</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_match_display">ディスプレイの解像度をゲームに合わせる</string>
+    <string name="pc_match_display_hint">全画面表示のとき、ディスプレイがゲームの解像度に切り替わります。遅いGPUでは動作が速くなりますが、メニューや文字のくっきり感は下がります。解像度が「自動」のときは何も変わりません。</string>
     <string name="opt_perf_hint">フレームレート、フレーム時間、負荷、温度、バッテリー、使用中の設定</string>
     <string name="pc_keys_note">操作を選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わります。キーのない操作ができる場合は、先に確認します。Escは常に設定、%1$sは全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
     <string name="pc_rumble_hint">最後に使ったコントローラーを振動させます。</string>

@@ -21,6 +21,8 @@
     <string name="pc_update_ask_text">¿Quieres que SuperPaperFlip busque una nueva versión en GitHub en cada inicio? Te preguntará antes de instalarla.\n\nNo se envía nada sobre ti ni sobre tu juego.</string>
     <string name="pc_fullscreen">Pantalla completa</string>
     <string name="pc_fullscreen_mac">Opción+Retorno</string>
+    <string name="pc_match_display">Ajustar la resolución de la pantalla al juego</string>
+    <string name="pc_match_display_hint">En pantalla completa, la pantalla cambia a la resolución del juego. Más rápido con chips gráficos lentos, pero los menús y los textos se ven menos nítidos. No hace nada mientras la resolución esté en Automático.</string>
     <string name="opt_perf_hint">Tasa de fotogramas, tiempo por fotograma, carga, temperaturas, batería, ajustes en uso</string>
     <string name="pc_keys_note">Elige una acción y pulsa la tecla que quieras para ella. Si esa tecla ya se usa, las dos se intercambian; si algo se quedara sin tecla, se te pregunta antes. Esc abre siempre los ajustes y %1$s la pantalla completa. En los ajustes funcionan siempre las flechas, Intro y Esc, y también las teclas elegidas aquí.</string>
     <string name="pc_rumble_hint">En el último mando que has usado</string>

@@ -21,6 +21,8 @@
     <string name="pc_update_ask_text">SuperPaperFlip doit-il chercher une nouvelle version sur GitHub à chaque démarrage ? Il vous demandera confirmation avant de l\'installer.\n\nRien sur vous ni sur votre jeu n\'est envoyé.</string>
     <string name="pc_fullscreen">Plein écran</string>
     <string name="pc_fullscreen_mac">Option+Retour</string>
+    <string name="pc_match_display">Adapter la résolution de l\'écran au jeu</string>
+    <string name="pc_match_display_hint">En plein écran, l\'écran passe à la résolution du jeu. Plus rapide avec une puce graphique lente, mais les menus et les textes sont moins nets. Sans effet tant que la résolution est sur Automatique.</string>
     <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés</string>
     <string name="pc_keys_note">Choisissez une action, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées ; si l\'une devait rester sans touche, on vous le demande d\'abord. Échap ouvre toujours les réglages, %1$s le plein écran. Dans les réglages, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
     <string name="pc_rumble_hint">Sur la dernière manette utilisée</string>

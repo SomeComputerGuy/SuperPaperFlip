@@ -21,6 +21,8 @@
     <string name="pc_update_ask_text">Soll SuperPaperFlip bei jedem Start auf GitHub nach einer neuen Version suchen? Vor dem Installieren wirst du gefragt.\n\nÜber dich und dein Spiel wird nichts gesendet.</string>
     <string name="pc_fullscreen">Vollbild</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_match_display">Bildschirmauflösung ans Spiel anpassen</string>
+    <string name="pc_match_display_hint">Im Vollbild wechselt der Bildschirm auf die Auflösung des Spiels. Schneller auf langsamen Grafikchips, aber Menüs und Texte sind weniger scharf. Ohne Wirkung, solange die Auflösung auf Automatisch steht.</string>
     <string name="opt_perf_hint">Bildrate, Bildzeit, Last, Temperaturen, Akku, benutzte Einstellungen</string>
     <string name="pc_keys_note">Wähle eine Aktion und drücke dann die Taste dafür. Ist diese Taste schon belegt, tauschen die beiden; bliebe dabei etwas ohne Taste, wirst du vorher gefragt. Esc öffnet immer die Einstellungen, %1$s das Vollbild. In den Einstellungen gehen immer die Pfeiltasten, Enter und Esc, dazu die hier gewählten Tasten.</string>
     <string name="pc_rumble_hint">Am zuletzt benutzten Controller</string>
