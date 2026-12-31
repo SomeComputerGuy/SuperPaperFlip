@@ -157,7 +157,7 @@
     </string-array>
     <string name="opt_level_page">Levelpagina op het tweede scherm</string>
     <string name="opt_level_page_here">Levelpagina op dit apparaat</string>
-    <string name="opt_level_page_hint">Toont daar terwijl je speelt een kaart van de kamer waarin je bent, met HP, punten en munten. Tik daar om van personage en Pixl te wisselen en items te gebruiken.</string>
+    <string name="opt_level_page_hint">Toont daar terwijl je speelt kaarten van de kamer en van het hele level met wat er nog te vinden is, en HP, punten en munten. Tik daar om van personage en Pixl te wisselen en items te gebruiken.</string>
     <string name="opt_both">Pagina onder het spel</string>
     <string name="opt_both_hint">Boven het spel, daaronder een kaart van de kamer met HP, punten en munten.</string>
     <string name="page_hp">HP</string>

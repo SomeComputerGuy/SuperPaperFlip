@@ -433,6 +433,8 @@ int main(int argc, char** argv) {
     mods_tests();
     hud_map_tests();
     hud_page_tests();
+    hud_rooms_tests();
+    hud_chapter_tests();
     hud_tests();
     interrupts();
     threads();

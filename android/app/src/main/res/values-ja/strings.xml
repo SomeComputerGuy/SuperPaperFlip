@@ -157,7 +157,7 @@
     </string-array>
     <string name="opt_level_page">2画面目のステージ画面</string>
     <string name="opt_level_page_here">この端末のステージ画面</string>
-    <string name="opt_level_page_hint">プレイ中に、今いる部屋のマップとHP、スコア、コインを表示します。タップしてキャラクターやフェアリンを交代したり、アイテムを使ったりできます。</string>
+    <string name="opt_level_page_hint">プレイ中に、今いる部屋とステージ全体のマップ、まだ見つけていないもの、HP、スコア、コインを表示します。タップしてキャラクターやフェアリンを交代したり、アイテムを使ったりできます。</string>
     <string name="opt_both">ゲームの下のページ</string>
     <string name="opt_both_hint">上にゲーム、下に部屋のマップとHP、スコア、コインを表示します。</string>
     <string name="page_hp">HP</string>

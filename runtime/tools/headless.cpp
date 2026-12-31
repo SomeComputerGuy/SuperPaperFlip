@@ -728,7 +728,7 @@ int run(int argc, char** argv) {
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (g_hud.on)
         g_hud.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[&disc] { return art::read_signs(*disc); }, art::read_icons(std::shared_ptr<disc::Partition>(std::shared_ptr<void>(), disc.get())), mods::message,
-            [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }}), g_hud.page->finish();
+            [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [&disc](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); }}), g_hud.page->finish();
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {

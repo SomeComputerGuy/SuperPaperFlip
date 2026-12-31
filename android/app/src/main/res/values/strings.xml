@@ -160,7 +160,7 @@
     </string-array>
     <string name="opt_level_page">Level page on the second screen</string>
     <string name="opt_level_page_here">Level page on this device</string>
-    <string name="opt_level_page_hint">While you play, it shows a map of the room you are in, with HP, score and coins. Tap there to change characters and Pixls and to use items.</string>
+    <string name="opt_level_page_hint">While you play, it shows maps of the room and of the whole level with what is still to be found, and HP, score and coins. Tap there to change characters and Pixls and to use items.</string>
     <string name="opt_both">Page below the game</string>
     <string name="opt_both_hint">The game above, below it a map of the room with HP, score and coins.</string>
     <string name="page_hp">HP</string>

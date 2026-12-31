@@ -196,6 +196,16 @@ RoomPlan room_plan(const Ground& r, Rect e, const Storeys& storeys, int storey, 
     p.image = to.take();
     return p;
 }
+RoomPlan small_plan(const Ground& r, Rect e, const Tones& tones, float w, float h, float unit) {
+    const float pad = 4 * unit, dx = std::max(1.0f, e.w), dz = std::max(1.0f, e.h);
+    RoomPlan p;
+    p.scale = std::min({(w - 2 * pad) / dx, (h - 2 * pad) / dz, 4 * unit});
+    p.x = e.x - pad / p.scale, p.z = e.y - pad / p.scale;
+    Raster to((int)std::ceil(dx * p.scale + 2 * pad), (int)std::ceil(dz * p.scale + 2 * pad));
+    Drawing(to, r, p, tones, 0.5f * unit, true).floor(nullptr, 0);
+    p.image = to.take();
+    return p;
+}
 
 
 

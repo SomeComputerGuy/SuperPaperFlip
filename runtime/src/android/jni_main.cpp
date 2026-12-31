@@ -486,7 +486,7 @@ JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, 
     if (!g_game || !g_started) return 0;
     if (!g_second.page)
         g_second.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); }, art::read_icons(g_game->disc(), larger()),
-            mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }});
+            mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [disc = g_game->disc()](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); }});
     const auto& all = *(g_second.pieces = &g_second.page->show(g_second.plan, g_second.state, g_second.live, (float)w, (float)h, seconds));
     std::vector<jfloat> out;
     for (const hud::Piece& p : all) out.insert(out.end(), {(jfloat)p.kind, p.x, p.y, p.w, p.h, p.alpha, (jfloat)p.colour, (jfloat)p.which, p.size, (jfloat)p.align, (jfloat)p.count});

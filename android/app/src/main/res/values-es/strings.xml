@@ -157,7 +157,7 @@
     </string-array>
     <string name="opt_level_page">Página de nivel en la segunda pantalla</string>
     <string name="opt_level_page_here">Página de nivel en este dispositivo</string>
-    <string name="opt_level_page_hint">Muestra allí, mientras juegas, un mapa de la sala en la que estás, con PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
+    <string name="opt_level_page_hint">Muestra allí, mientras juegas, mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
     <string name="opt_both">Página debajo del juego</string>
     <string name="opt_both_hint">Arriba el juego y debajo un mapa de la sala con PC, puntos y monedas.</string>
     <string name="page_hp">PC</string>

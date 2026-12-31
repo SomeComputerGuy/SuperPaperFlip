@@ -157,7 +157,7 @@
     </string-array>
     <string name="opt_level_page">Levelseite auf dem zweiten Bildschirm</string>
     <string name="opt_level_page_here">Levelseite auf diesem Gerät</string>
-    <string name="opt_level_page_hint">Zeigt dort beim Spielen eine Karte des Raums, in dem du bist, dazu KP, Punkte und Münzen. Tippe dort, um Figuren und Pixl zu wechseln und Items zu benutzen.</string>
+    <string name="opt_level_page_hint">Zeigt dort beim Spielen Karten des Raums und des ganzen Levels mit allem, was noch zu finden ist, dazu KP, Punkte und Münzen. Tippe dort, um Figuren und Pixl zu wechseln und Items zu benutzen.</string>
     <string name="opt_both">Seite unter dem Spiel</string>
     <string name="opt_both_hint">Oben das Spiel, darunter eine Karte des Raums mit KP, Punkten und Münzen.</string>
     <string name="page_hp">KP</string>

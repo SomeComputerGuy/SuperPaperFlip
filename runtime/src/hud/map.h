@@ -25,8 +25,8 @@ public:
     explicit RoomMap(std::function<art::Signs()> signs);  // asked once, on the map's own thread
     ~RoomMap();
     // The app's thread, for each picture. `room`: whose page it is, empty: none. `unit`: a pixel of the page's design in pixels of the display.
-    // Nothing comes back if there is no map.
-    std::vector<Sprite> show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds);
+    // `whole`: all of the room is seen at once, not the part around the player. Nothing comes back if there is no map.
+    std::vector<Sprite> show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole = false);
     ImagePtr sign(art::Sign which) const;  // null: it isn't there yet, or not on the disc
     void finish();                  // waits for what is being drawn (tools)
     std::string describe() const;   // in words what is seen (tools)

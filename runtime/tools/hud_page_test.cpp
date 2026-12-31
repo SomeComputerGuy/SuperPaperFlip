@@ -18,7 +18,7 @@ struct Shown {
                         return signs;
                     },
                     [](int) { return art::Picture{4, 4, std::vector<uint32_t>(16, ~0u)}; }, [](std::string_view key) { return "<" + std::string(key) + ">"; }, [](int item) { return "item " + std::to_string(item); },
-                    [](int item) { return item; }}};
+                    [](int item) { return item; }, [](const std::string&, std::vector<uint8_t>&) { return false; }}};
     Plan plan;
     Device device;
     State s{};
@@ -126,6 +126,31 @@ void fingers() {
     check(!t.has("settings") && t.tap("settings").what == Order::Nothing, "nothing while the page is dark");
 }
 
+void maps() {
+    Shown t;
+    const auto tall = [&] {
+        float most = 0;
+        for (const Piece& p : t.all) if (p.kind == Piece::Field) most = std::max(most, p.h);
+        return most;
+    };
+    const float small = tall();
+    check(t.has("chapter") && small > 100 && small < 300 && t.page.map().find("he1_01 at he1_01") != std::string::npos, "the part's rooms below the room's map " + t.page.map());
+    check(t.tap("chapter").sound == Order::Cursor && tall() > 1.5f * small, "a tap makes them the large map");
+    t.tap("chapter");
+    check(tall() == small, "and small again");
+    strcpy(t.s.room, "wa1_05"), t.run(60);
+    check(!t.has("chapter") && t.says("1") && t.says("25") && !t.says("26"), "the gates of Sammer's Kingdom are numbers");
+    strcpy(t.s.room, "wa3_25"), t.run(60);
+    check(t.says("51") && t.says("75") && !t.says("50"), "in each part its own");
+    strcpy(t.s.room, "dan_21"), t.s.numbers[0] = 19, t.run(60);
+    const auto chests = [&] { return std::ranges::count_if(t.all, [](const Piece& p) { return p.kind == Piece::Picture && p.y > 750 && p.y < 880; }); };
+    check(t.says("<dungeon_001>  <dungeon_002> 20") && t.says("100") && chests() == 9, "the floor of the Pit, and the chests that are left");
+    t.s.flags[434 / 32] |= 1u << 434 % 32, t.run();
+    check(chests() == 8, "one less when it was opened");
+    t.s.numbers[0] = 109, t.run();
+    check(t.says("<dungeon_001>  <dungeon_002> 10") && chests() == 9, "the other Pit has its own");
+}
+
 }  // namespace
 
 void hud_page_tests() {
@@ -133,4 +158,5 @@ void hud_page_tests() {
     switches();
     items();
     fingers();
+    maps();
 }

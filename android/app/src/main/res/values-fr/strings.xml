@@ -157,7 +157,7 @@
     </string-array>
     <string name="opt_level_page">Page du niveau sur le second écran</string>
     <string name="opt_level_page_here">Page du niveau sur cet appareil</string>
-    <string name="opt_level_page_hint">Y affiche pendant le jeu la carte de la salle où vous êtes, avec PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
+    <string name="opt_level_page_hint">Y affiche pendant le jeu les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
     <string name="opt_both">Page sous le jeu</string>
     <string name="opt_both_hint">Le jeu en haut, en dessous la carte de la salle avec PC, points et pièces.</string>
     <string name="page_hp">PC</string>

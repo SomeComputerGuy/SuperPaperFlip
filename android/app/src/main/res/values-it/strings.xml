@@ -157,7 +157,7 @@
     </string-array>
     <string name="opt_level_page">Pagina del livello sul secondo schermo</string>
     <string name="opt_level_page_here">Pagina del livello su questo dispositivo</string>
-    <string name="opt_level_page_hint">Mentre giochi, mostra lì la mappa della stanza in cui sei, con PV, punti e monete. Tocca lì per cambiare personaggio e Pixl e usare oggetti.</string>
+    <string name="opt_level_page_hint">Mentre giochi, mostra lì le mappe della stanza e di tutto il livello con ciò che resta da trovare, oltre a PV, punti e monete. Tocca lì per cambiare personaggio e Pixl e usare oggetti.</string>
     <string name="opt_both">Pagina sotto il gioco</string>
     <string name="opt_both_hint">Sopra il gioco, sotto una mappa della stanza con PV, punti e monete.</string>
     <string name="page_hp">PV</string>

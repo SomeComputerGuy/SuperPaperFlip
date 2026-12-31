@@ -135,6 +135,8 @@ struct RoomMap::Page {
     std::deque<std::shared_ptr<const View>> kept;  // the last ones, the newest first
     int drawn = 0;
     bool building = false, off_map = false;
+    bool whole = false;
+    float zoom = 1;  // below 1 while the whole room is seen
     float fade = 1, waited = 0, astray = 0, mx = kLost, mz = 0, gather = 1;
     int storey = 0;
     std::vector<Want> wanted;
@@ -390,30 +392,31 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
         }
     }
     const float seen_x = mx == kLost ? iw / 2 : mx, seen_y = mx == kLost ? ih / 2 : mz;
-    const float left = -slide(seen_x - w / 2, iw - w), top = -slide(seen_y - h * 0.55f, ih - h);
+    const float fits = whole ? std::min({1.0f, w / iw, h / ih}) : 1, z = zoom = std::fabs(fits - zoom) < 0.002f ? fits : lerp(zoom, fits, std::min(1.0f, seconds * 10)), size = std::max(z, 0.6f);
+    const float left = -slide(z * seen_x - w / 2, z * iw - w), top = -slide(z * seen_y - h * 0.55f, z * ih - h);
     if (before) {
         // the player is at the same place in both
         const RoomPlan& b = before->plan;
         const Point at = on_map(before->deep, now.place);
-        out.push_back({b.image, left + seen_x - b.px(at.x), top + seen_y - b.py(at.z), (float)b.image->w, (float)b.image->h, 1 - fade});
+        out.push_back({b.image, left + z * (seen_x - b.px(at.x)), top + z * (seen_y - b.py(at.z)), z * (float)b.image->w, z * (float)b.image->h, 1 - fade});
     }
-    out.push_back({p.image, left, top, iw, ih, before ? fade : 1});
+    out.push_back({p.image, left, top, z * iw, z * ih, before ? fade : 1});
     for (size_t i = 0; i < live->shapes.size() && current; i++) {
         const Shape& s = *live->shapes[i];
         if (!live->moves[i] || !s.counts(view->deep) || (!view->deep && (s.box.low[2] > now.place[2] || s.box.high[2] < now.place[2]))) continue;
         const Point a = on_map(view->deep, s.box.low), b = on_map(view->deep, s.box.high);
         const float x = p.px(a.x), y = p.py(std::min(a.z, b.z)), wide = p.px(b.x) - x, high = std::max(6 * u, p.py(std::max(a.z, b.z)) - y);
-        if (wide >= 6 * u) out.push_back({mover, left + x, top + y, wide, high});
+        if (wide >= 6 * u) out.push_back({mover, left + z * x, top + z * y, z * wide, z * high});
     }
     place(seconds);
-    const auto show = [&](const Marker& k) { out.push_back({k.icon, left + k.shown_x - k.wide() / 2, top + k.shown_y - k.tall / 2, k.wide(), k.tall, k.strength, k.n}); };
+    const auto show = [&](const Marker& k) { out.push_back({k.icon, left + z * k.shown_x - size * k.wide() / 2, top + z * k.shown_y - size * k.tall / 2, size * k.wide(), size * k.tall, k.strength, k.n}); };
     for (const Marker& k : markers) show(k);
     for (size_t i = 0; i < people_shown; i++) show(people[i]);
     if (const ImagePtr& head = icons[(size_t)art::Sign::Mario + std::min<size_t>(now.character, 3)]; head && !off_map && mx != kLost) {
-        const float tall = kHeadTall * u, wide = tall * (float)head->w / (float)head->h;
-        out.push_back({head, left + mx - wide / 2, top + mz - kHeadUp * u - tall / 2, wide, tall});
+        const float tall = size * kHeadTall * u, wide = tall * (float)head->w / (float)head->h;
+        out.push_back({head, left + z * mx - wide / 2, top + z * mz - size * kHeadUp * u - tall / 2, wide, tall});
     }
-    const float pad = 15 * u, n = kFadeEdge * u, hidden[4] = {-left - pad, iw + left - w - pad, -top - pad, ih + top - h - pad};
+    const float pad = 15 * u, n = kFadeEdge * u, hidden[4] = {-left - pad, z * iw + left - w - pad, -top - pad, z * ih + top - h - pad};
     for (int i = 0; i < 4; i++)
         if (hidden[i] > 0) out.push_back({edges[(size_t)i], i == 1 ? w - n : 0, i == 3 ? h - n : 0, i < 2 ? n : w, i < 2 ? h : n, std::min(1.0f, hidden[i] / (40 * u))});
     return out;
@@ -452,8 +455,9 @@ std::string RoomMap::describe() const {
     return out;
 }
 
-std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds) {
+std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole) {
     Page& p = *page_;
+    p.whole = whole;
     p.work.take();
     if (strcmp(room, p.room) != 0 || w != p.w || h != p.h || unit != p.unit) p.w = w, p.h = h, p.unit = unit, p.enter(room);
     if (!has_map(p.room)) return {};

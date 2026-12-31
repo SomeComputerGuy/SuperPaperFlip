@@ -68,5 +68,7 @@ struct RoomPlan {
 Rect extent(const Ground& room);
 // `fate`: of a side view, which parts belong to the player's own depth (Storeys::Own) and which not (Other); null: seen from above
 RoomPlan room_plan(const Ground& room, Rect extent, const Storeys& storeys, int storey, const std::vector<uint8_t>* fate, const Tones& tones, float w, float h, float unit);
+// The whole of a side view as a picture of at most this size, with nothing around it and all of it alike.
+RoomPlan small_plan(const Ground& room, Rect extent, const Tones& tones, float w, float h, float unit);
 
 }  // namespace hud

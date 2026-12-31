@@ -63,6 +63,7 @@ public:
         std::function<std::string(std::string_view key)> message;  // of the game, in its language
         std::function<std::string(int item)> name;
         std::function<int(int item)> icon;
+        std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file;  // of the disc
     };
     explicit LevelPage(From from);
     ~LevelPage();
@@ -73,7 +74,7 @@ public:
 
     void finish();                                               // waits for what is being drawn (tools)
     std::string describe() const;                                // in words what can be touched (tools)
-    std::string map() const;                                     // RoomMap::describe()
+    std::string map() const;                                     // RoomMap::describe() and ChapterMap::describe()
     bool find(const std::string& button, float& x, float& y) const;  // the middle of one (tools)
 
 private:
