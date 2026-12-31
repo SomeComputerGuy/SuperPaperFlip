@@ -41,6 +41,12 @@ int rumble_strength();  // 0 to 2
 bool can_rumble();      // the controller used last
 void test_rumble();
 
+// Once each: a controller without settings of its own, at its first button, and the loss of the only one, which was in use.
+bool take_new(button_names::Pad& pad);
+bool take_lost();
+bool connected();
+void set_asked(const button_names::Pad& pad);  // the question about it is answered
+
 // The name of the button or key that does it, on what the player uses now; `none` if nothing does.
 std::string in_use(int function, const char* none);
 

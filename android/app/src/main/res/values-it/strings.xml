@@ -182,6 +182,7 @@
     <string name="sound_on">Audio acceso</string>
     <string name="fast_scene_hint">Tieni premuto %1$s per l\'avanti veloce</string>
     <string name="fast_scene_on">Avanti veloce</string>
+    <string name="options_hint">Premi %1$s per aprire le impostazioni.</string>
     <string name="opt_group_keys">Tastiera e mouse</string>
     <string name="opt_keys">Tasti e pulsanti del mouse</string>
     <string name="opt_keys_hint">Che cosa fa ogni tasto o pulsante del mouse nel gioco</string>
@@ -196,6 +197,13 @@
     <string name="cs_title">Configura controller</string>
     <string name="cs_menu_hint">Vedi cosa fa ogni tasto nel gioco e provali</string>
     <string name="cs_no_controller">Nessun controller collegato. Collegane uno (o premi uno dei suoi tasti) e riprova.</string>
+    <string name="cs_offer_title">Nuovo controller</string>
+    <string name="cs_offer_text">%1$s è collegato.\n\nConfigurarlo? Vedrai cosa fanno i suoi tasti nel gioco e potrai provarli. Puoi cambiarli dopo in Comandi › Configura tasti › Configura controller.</string>
+    <string name="cs_offer_never">Non chiedere</string>
+    <string name="cs_offer_later">Più tardi</string>
+    <string name="cs_offer_yes">Configura</string>
+    <string name="pad_lost_title">Controller scollegato</string>
+    <string name="pad_lost_text">Riaccendilo per continuare a giocare.</string>
     <string name="cs_face_text">Come devono funzionare i quattro tasti a destra?\n\nPer posizione: quello a destra salta e conferma, quello in basso usa il Pixl e annulla. Quello a sinistra apre il menu veloce, quello in alto è la svolta.\n\nPer lettere: A salta e conferma, B usa il Pixl e annulla, X è la svolta e Y apre il menu veloce.</string>
     <string name="cs_face_letters">Per lettere</string>
     <string name="cs_face_position">Per posizione</string>
@@ -213,10 +221,41 @@
         <item>Fino al tocco</item>
         <item>Mai</item>
     </string-array>
+    <string name="controls_classic">Classico</string>
+    <string name="controls_flexible">Flessibile</string>
+    <string name="opt_controls_style">Stile dei comandi su schermo</string>
+    <string name="opt_controls_style_hint">Flessibile: uno stick compare dove appoggi il pollice nella metà sinistra. Nella destra il dito indica un punto dell\'immagine.</string>
+    <string name="opt_controls_edit">Modifica la disposizione su schermo</string>
+    <string name="opt_controls_edit_hint">Sposta, ridimensiona e nascondi i tasti; regola l\'opacità</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
     <string name="opt_touch_buzz">Vibra al tocco</string>
     <string name="opt_touch_buzz_hint">Questo dispositivo vibra per un attimo quando premi un pulsante sullo schermo</string>
+    <string name="opt_stick_follows">La croce segue il pollice</string>
+    <string name="opt_stick_follows_hint">La croce o lo stick si sposta quando il pollice scivola oltre il bordo. No: resta al suo posto.</string>
+    <string name="opt_menu_place">Tasto menu</string>
+    <string name="opt_menu_place_hint">Posizione del tasto sullo schermo che apre queste impostazioni. Si sposta se c’è un altro tasto.</string>
+    <string-array name="menu_places">
+        <item>Automatico</item>
+        <item>In alto a sinistra</item>
+        <item>In alto al centro</item>
+        <item>In alto a destra</item>
+        <item>In basso a sinistra</item>
+        <item>In basso al centro</item>
+        <item>In basso a destra</item>
+    </string-array>
+    <string name="edit_size_minus">Dimensione −</string>
+    <string name="edit_size_plus">Dimensione +</string>
+    <string name="edit_hide">Nascondi</string>
+    <string name="edit_show">Mostra</string>
+    <string name="edit_opacity">Opacità %1$d%%</string>
+    <string name="edit_reset">Ripristina</string>
+    <string name="edit_done">Fine</string>
+    <string name="edit_help">Trascina per spostare, pizzica o usa Dimensione per ridimensionare, tocca per selezionare.</string>
+    <string name="edit_opacity_one">Opacità: solo il comando selezionato (tocca uno spazio vuoto per tutti)</string>
+    <string name="edit_opacity_all">Opacità: tutti i comandi (tocca un comando per solo quello)</string>
+    <string name="edit_layout_classic">Layout classico</string>
+    <string name="edit_layout_flexible">Layout flessibile: lo stick compare dove appoggi il pollice</string>
     <string name="menu_button_settings">Impostazioni</string>
     <string name="opt_group_sound">Audio</string>
     <string name="opt_volume">Volume</string>
@@ -278,6 +317,9 @@
     <string name="res_restart_now">Riavvia ora</string>
     <string name="opt_text_size">Dimensione del testo</string>
     <string name="opt_text_size_hint">Dimensione dei testi dell\'app, non di quelli del gioco. Il menu cambia subito, le altre pagine al prossimo avvio.</string>
+    <string name="opt_group_playing">Durante il gioco</string>
+    <string name="opt_face_down">A faccia in giù = pausa</string>
+    <string name="opt_face_down_hint">Se appoggi il dispositivo con lo schermo verso il basso, il gioco va in pausa e lo schermo si spegne. Sollevalo per continuare. Non fa nulla finché è collegata una TV o un altro schermo.</string>
     <string name="opt_group_files">File del gioco</string>
     <string name="opt_other_game">Scegli un\'altra immagine del disco</string>
     <string name="opt_other_game_hint">Per un\'altra versione del gioco o se il file è stato spostato. Riavvia l\'app.</string>

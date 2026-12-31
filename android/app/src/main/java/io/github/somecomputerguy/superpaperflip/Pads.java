@@ -126,6 +126,9 @@ final class Pads {
         return key == 0 ? "" : KeyMap.name(c, key);
     }
 
+    /** the keyboard or the mouse is used, not a controller */
+    boolean keysUsed() { return keysUsed; }
+
     /** the settings were changed */
     void changed() {
         for (Pad p : pads.values()) p.map = null;
@@ -305,9 +308,13 @@ final class Pads {
         return isPad(e.getDevice()) && e.getAction() == MotionEvent.ACTION_MOVE && stickUsed(pad(e.getDeviceId()), InputMapper.pushed(e)) && usedInMenu(e.getDevice());
     }
 
-    void gone(int device) {
+    /** true: it was the one in use */
+    boolean gone(int device) {
+        final boolean used = device == last && !keysUsed;
         if (pads.remove(device) != null) send();
+        if (device == last) last = NOBODY;
         show();
+        return used;
     }
 
     /** nothing is held any more: the app does not hear of it while it is behind others */

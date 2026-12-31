@@ -182,6 +182,7 @@
     <string name="sound_on">Geluid aan</string>
     <string name="fast_scene_hint">Houd %1$s ingedrukt om vooruit te spoelen</string>
     <string name="fast_scene_on">Vooruitspoelen</string>
+    <string name="options_hint">Druk op %1$s voor de instellingen.</string>
     <string name="opt_group_keys">Toetsenbord en muis</string>
     <string name="opt_keys">Toetsen en muisknoppen</string>
     <string name="opt_keys_hint">Wat elke toets of muisknop in het spel doet</string>
@@ -196,6 +197,13 @@
     <string name="cs_title">Controller instellen</string>
     <string name="cs_menu_hint">Zien wat elke knop in het spel doet en ze uitproberen</string>
     <string name="cs_no_controller">Er is geen controller aangesloten. Sluit er een aan (of druk op een van zijn knoppen) en probeer het opnieuw.</string>
+    <string name="cs_offer_title">Nieuwe controller</string>
+    <string name="cs_offer_text">%1$s is aangesloten.\n\nInstellen? Je ziet wat zijn knoppen in het spel doen en kunt ze uitproberen. Je kunt ze later wijzigen bij Besturing › Knoppen instellen › Controller instellen.</string>
+    <string name="cs_offer_never">Niet vragen</string>
+    <string name="cs_offer_later">Later</string>
+    <string name="cs_offer_yes">Instellen</string>
+    <string name="pad_lost_title">Controller losgekoppeld</string>
+    <string name="pad_lost_text">Zet hem weer aan om verder te spelen.</string>
     <string name="cs_face_text">Hoe moeten de vier knoppen rechts werken?\n\nOp positie: de rechter springt en bevestigt, de onderste gebruikt de Pixl en annuleert. De linker opent het snelmenu, de bovenste wisselt 2D/3D.\n\nOp letters: A springt en bevestigt, B gebruikt de Pixl en annuleert, X wisselt 2D/3D en Y opent het snelmenu.</string>
     <string name="cs_face_letters">Op letters</string>
     <string name="cs_face_position">Op positie</string>
@@ -213,10 +221,41 @@
         <item>Tot aanraken</item>
         <item>Nooit</item>
     </string-array>
+    <string name="controls_classic">Klassiek</string>
+    <string name="controls_flexible">Flexibel</string>
+    <string name="opt_controls_style">Stijl van besturing op scherm</string>
+    <string name="opt_controls_style_hint">Flexibel: er verschijnt een stick waar je duim op de linkerhelft neerkomt. Op de rechterhelft wijst een vinger het beeld aan.</string>
+    <string name="opt_controls_edit">Schermindeling bewerken</string>
+    <string name="opt_controls_edit_hint">Knoppen verplaatsen, vergroten en verbergen; dekking instellen</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_touch_buzz">Trillen bij aanraken</string>
     <string name="opt_touch_buzz_hint">Dit apparaat trilt kort als je op een knop op het scherm drukt</string>
+    <string name="opt_stick_follows">Het richtingkruis volgt de duim</string>
+    <string name="opt_stick_follows_hint">Het kruis of de stick schuift mee als je duim voorbij de rand glijdt. Uit: het blijft op zijn plek.</string>
+    <string name="opt_menu_place">Menuknop</string>
+    <string name="opt_menu_place_hint">Plaats van de knop op het scherm die deze instellingen opent. Voor een andere knop schuift hij opzij.</string>
+    <string-array name="menu_places">
+        <item>Automatisch</item>
+        <item>Linksboven</item>
+        <item>Midden boven</item>
+        <item>Rechtsboven</item>
+        <item>Linksonder</item>
+        <item>Midden onder</item>
+        <item>Rechtsonder</item>
+    </string-array>
+    <string name="edit_size_minus">Grootte −</string>
+    <string name="edit_size_plus">Grootte +</string>
+    <string name="edit_hide">Verbergen</string>
+    <string name="edit_show">Tonen</string>
+    <string name="edit_opacity">Dekking %1$d%%</string>
+    <string name="edit_reset">Terugzetten</string>
+    <string name="edit_done">Klaar</string>
+    <string name="edit_help">Sleep om te verplaatsen, knijp of gebruik Grootte om te vergroten, tik om te selecteren.</string>
+    <string name="edit_opacity_one">Dekking: alleen de geselecteerde besturing (tik op een lege plek voor alle)</string>
+    <string name="edit_opacity_all">Dekking: alle besturingen (tik op een besturing voor alleen die)</string>
+    <string name="edit_layout_classic">Klassieke indeling</string>
+    <string name="edit_layout_flexible">Flexibele indeling: de stick verschijnt waar je duim landt</string>
     <string name="menu_button_settings">Instellingen</string>
     <string name="opt_group_sound">Geluid</string>
     <string name="opt_volume">Volume</string>
@@ -278,6 +317,9 @@
     <string name="res_restart_now">Nu herstarten</string>
     <string name="opt_text_size">Tekstgrootte</string>
     <string name="opt_text_size_hint">Grootte van de teksten van de app, niet van het spel. Het menu verandert meteen, andere pagina\'s bij de volgende start.</string>
+    <string name="opt_group_playing">Tijdens het spelen</string>
+    <string name="opt_face_down">Ondersteboven = pauze</string>
+    <string name="opt_face_down_hint">Ligt het apparaat met het scherm naar beneden, dan pauzeert het spel en gaat het scherm uit. Pak het op om verder te gaan. Doet niets zolang er een tv of ander scherm is aangesloten.</string>
     <string name="opt_group_files">Spelbestanden</string>
     <string name="opt_other_game">Andere schijfkopie kiezen</string>
     <string name="opt_other_game_hint">Voor een andere versie van het spel, of als het bestand is verplaatst. Start de app opnieuw.</string>

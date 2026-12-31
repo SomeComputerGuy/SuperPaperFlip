@@ -23,7 +23,7 @@ namespace {
 
 constexpr float kSize = 1 / 18.0f, kAt = 0.89f;  // speech bubbles are at the top
 constexpr ui::Color kBack = 0xA0000000, kEdge = 0xFF000000;
-constexpr Uint64 kSaid = 2000;
+constexpr Uint64 kSaid = 2000, kHint = 8000;
 #ifdef __APPLE__
 constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_METAL;
 #else
@@ -101,6 +101,11 @@ void tick() {
     static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
     if (wine) return;
 #endif
+    if (!menu::is_open() && !g_until && !options::number("options_hint", 0)) {
+        options::set("options_hint", 1);
+        g_said = ui::text("options_hint", {controls::in_use(pad_map::kOptions, "Esc")});
+        g_until = SDL_GetTicks() + kHint;
+    }
     const uint32_t news = menu::is_open() ? 0 : live::news();
     const bool used = options::number("fast_scene_used", 0);
     if (news & live::kSceneFast && !used) options::set("fast_scene_used", 1);

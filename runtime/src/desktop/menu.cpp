@@ -52,7 +52,7 @@ SDL_Window* g_window = nullptr;  // while the menu is open
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::string g_pending;  // words to show as soon as it can
 Wish g_wish = Wish::None;
-bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true;
+bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_lost_shown = false;
 std::pair<bool, bool> g_shape;  // of the window, as the rows show it
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
 ui::Input g_repeat{};
@@ -539,8 +539,21 @@ Wish tick() {
             g_wanted = false;
             show(!g_pending.empty());
             if (!g_pending.empty()) tell_now(std::exchange(g_pending, ""));
+        } else if (windows::shown() && !states::waits_at_start()) {
+            if (button_names::Pad pad; controls::take_new(pad)) {
+                show(true);
+                controls_menu::offer(pad);
+            } else if (controls::take_lost()) {
+                show(true);
+                tell_now(text("pad_lost_text"), "pad_lost_title");
+                g_lost_shown = true;
+            }
         }
         return g_wish;
+    }
+    if (g_lost_shown && controls::connected()) {
+        g_lost_shown = false;
+        g_view.dismiss();
     }
     const Uint64 now = SDL_GetTicks();
     if (g_repeat_at && now >= g_repeat_at) {
@@ -585,7 +598,7 @@ Wish tick() {
 void close(bool back_to_game) {
     if (!is_open()) return;
     if (!g_view.bare) g_tab = g_view.tab();
-    g_leaving = false;
+    g_leaving = g_lost_shown = false;
     g_saving = 0;
     controls_menu::reset();
     update_menu::reset();

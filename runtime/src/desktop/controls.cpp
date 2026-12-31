@@ -30,7 +30,7 @@ constexpr Uint16 kMotors[] = {0x4000, 0x9000, 0xFFFF};  // weak, normal, strong
 constexpr Uint32 kMotorRuns = 1000, kMotorAgain = 500, kTest = 600;
 constexpr float kStandardGravity = SDL_STANDARD_GRAVITY;
 
-constexpr const char *kButtons = "buttons", *kSticks = "sticks", *kKeys = "keys";
+constexpr const char *kButtons = "buttons", *kSticks = "sticks", *kKeys = "keys", *kAsked = "pad_asked";
 
 struct Open {
     SDL_Gamepad* sdl;
@@ -56,6 +56,9 @@ float g_felt[3] = {0, 1, 0};
 Uint64 g_sensed = 0;           // nanoseconds
 SDL_Gamepad* g_motor = nullptr;  // that runs for the game
 Uint64 g_motor_until = 0;
+SDL_JoystickID g_new = 0;
+std::set<std::string> g_offered;  // each controller once while the app runs
+bool g_lost = false;
 
 Open* find(SDL_JoystickID id) {
     const auto at = std::ranges::find_if(g_pads, [id](const Open& p) { return p.about.id == id; });
@@ -94,6 +97,7 @@ void add(SDL_JoystickID id) {
     for (SDL_SensorType s : {SDL_SENSOR_GYRO, SDL_SENSOR_ACCEL})
         if (SDL_GamepadHasSensor(sdl, s)) SDL_SetGamepadSensorEnabled(sdl, s, true);
     LOG("[input] controller: %s", about.name.c_str());
+    g_lost = false;
     use(id);
 }
 
@@ -143,6 +147,11 @@ void does_now(int function) {
     else if (function != pad_map::kNone && pad_map::of_the_app(function)) shortcuts::run(function);
 }
 
+bool is_new(const Pad& pad) {
+    const bool nintendo = pad.face[SDL_GAMEPAD_BUTTON_EAST] == SDL_GAMEPAD_BUTTON_LABEL_A;
+    return !nintendo && !options::number(setting(kAsked, pad).c_str(), 0) && options::word(setting(kButtons, pad).c_str(), "").empty() && g_offered.insert(pad.key).second;
+}
+
 void pressed(SDL_JoystickID id, int button, bool down) {
     Open* const p = find(id);
     if (!p || p->down.contains(button) == down) return;
@@ -154,6 +163,11 @@ void pressed(SDL_JoystickID id, int button, bool down) {
         p->ignored.erase(button);
     }
     if (g_held) return g_presses.push_back({id, button, down});
+    if (down && is_new(p->about)) {
+        g_new = id;
+        p->ignored.insert(button);
+        return;
+    }
     if (down && button == SDL_GAMEPAD_BUTTON_GUIDE) g_options = true;
     else if (down) does_now(p->map.function(button));
     send();
@@ -163,6 +177,7 @@ void remove(SDL_JoystickID id) {
     if (const Open* p = find(id); p && p->sdl == g_motor) g_motor = nullptr;
     std::erase_if(g_pads, [&](const Open& p) { return p.about.id == id && (SDL_CloseGamepad(p.sdl), true); });
     if (id == g_last) {
+        g_lost = !g_keys_used && g_pads.empty();
         g_last = g_pads.empty() ? 0 : g_pads.back().about.id;
         show_marks();
     }
@@ -303,6 +318,16 @@ bool can_rumble() {
 void test_rumble() {
     if (const Open* p = find(g_last)) motor(p->sdl, true, kTest);
 }
+
+bool take_new(Pad& pad) {
+    const Open* p = find(std::exchange(g_new, 0));
+    if (p) pad = p->about;
+    return p;
+}
+
+bool take_lost() { return std::exchange(g_lost, false); }
+bool connected() { return !g_pads.empty(); }
+void set_asked(const Pad& pad) { options::set(setting(kAsked, pad).c_str(), 1); }
 
 bool options_wanted() { return std::exchange(g_options, false); }
 

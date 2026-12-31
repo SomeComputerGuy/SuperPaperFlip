@@ -148,6 +148,18 @@ final class GameDialog extends Dialog {
      */
     GameDialog captureButton(Capture c) { capture = c; return this; }
 
+    interface KeyWatch { void key(int code, boolean down); }
+    private KeyWatch watch;
+    private android.view.InputDevice watched;
+    private final java.util.Set<Integer> watchedAxes = new java.util.HashSet<>();
+
+    /** Every button of `d` goes to `w`, triggers and a hat as their buttons, instead of operating the dialog. */
+    GameDialog watchKeys(android.view.InputDevice d, KeyWatch w) {
+        watched = d;
+        watch = w;
+        return this;
+    }
+
     private boolean ofKeys;  // the capture is for a key or a mouse button; Esc and Back cancel
 
     GameDialog captureKey(Capture c) {
@@ -194,6 +206,11 @@ final class GameDialog extends Dialog {
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (MainActivity.instance != null) MainActivity.instance.pads().optionsPressed(e);
         int code = e.getKeyCode();
+        if (watch != null && Pads.isPad(e.getDevice())) {
+            if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
+            if (e.getDeviceId() == watched.getId() && code != KeyEvent.KEYCODE_BUTTON_MODE && e.getRepeatCount() == 0) watch.key(code, e.getAction() == KeyEvent.ACTION_DOWN);
+            return true;
+        }
         if (capture != null && ofKeys) return capturesKey(e) || super.dispatchKeyEvent(e);
         if (capture == null || !(Pads.isPad(e.getDevice()) || KeyEvent.isGamepadButton(code))) return scrollWords(e) || super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
@@ -214,6 +231,13 @@ final class GameDialog extends Dialog {
         if (capture != null && ofKeys) return capturesMouse(e) || super.dispatchGenericMotionEvent(e);
         if (!Pads.isPad(e.getDevice())) return super.dispatchGenericMotionEvent(e);
         if (MainActivity.instance != null) MainActivity.instance.pads().movedInMenu(e);
+        if (watch != null) {
+            if (e.getDeviceId() != watched.getId()) return true;
+            List<Integer> now = InputMapper.analogButtons(e);
+            for (int c : new ArrayList<>(watchedAxes)) if (!now.contains(c) && watchedAxes.remove(c)) watch.key(c, false);
+            for (int c : now) if (watchedAxes.add(c)) watch.key(c, true);
+            return true;
+        }
         if (capture == null) {
             if (e.getAction() == android.view.MotionEvent.ACTION_MOVE) rightStick(e);
             return super.dispatchGenericMotionEvent(e);
@@ -263,7 +287,7 @@ final class GameDialog extends Dialog {
 
     /** With a controller, the first row of the content / toggles, else the last enabled button (the green one). */
     private void preselect(View body, List<View> rows) {
-        if (!selects()) return;
+        if (watch != null || !selects()) return;
         View target = null;
         ArrayList<View> f = body.getFocusables(View.FOCUS_DOWN);
         if (!f.isEmpty()) target = f.get(0);

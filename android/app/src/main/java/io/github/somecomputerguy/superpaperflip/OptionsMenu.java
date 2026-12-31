@@ -962,12 +962,13 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", Updater.AUTO, Updater.PRE);
 
     private void set(String key, boolean on) {
         a.prefs.edit().putBoolean(key, on).apply();
         if (!OF_THE_APP.contains(key)) Native.setOption(key, on ? 1 : 0);
-        else if (key.equals("touch_buzz")) a.applyControlsLook();
+        else if (key.equals("touch_buzz") || key.equals("stick_follows")) a.applyControlsLook();
+        else if (key.equals("face_down")) a.watchFaceDown();
         else if (key.equals("rumble")) {
             a.rumble().enabled = on;
             if (on) a.rumble().confirm();
@@ -988,15 +989,33 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putInt("onscreen_mode", i).apply();
             a.applyControlsLook();
         });
+        final boolean never = mode == OnscreenControls.NEVER;
+        choice(R.string.opt_controls_style, R.string.opt_controls_style_hint, new String[] {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)}, OnscreenControls.flexible(a.prefs) ? 1 : 0, 0, i -> {
+            a.prefs.edit().putInt("onscreen_style", i).apply();
+            a.applyControlsLook();
+        });
+        if (never) dimLast();
+        submenu(row(R.string.opt_controls_edit, R.string.opt_controls_edit_hint), () -> {
+            a.editControls();
+            dismiss();
+        });
+        if (never) dimLast();
         String[] sizes = new String[OnscreenControls.SIZES.length];
         for (int i = 0; i < sizes.length; i++) sizes[i] = a.getString(R.string.opt_volume_percent, OnscreenControls.SIZES[i]);
         choice(R.string.opt_onscreen_size, R.string.opt_onscreen_size_hint, sizes, OnscreenControls.size(a.prefs), OnscreenControls.SIZE_DEFAULT, i -> {
             a.prefs.edit().putInt("onscreen_size", i).apply();
             a.applyControlsLook();
         });
-        if (mode == OnscreenControls.NEVER) dimLast();
+        if (never) dimLast();
         toggle(R.string.opt_touch_buzz, R.string.opt_touch_buzz_hint, "touch_buzz", false);
-        if (mode == OnscreenControls.NEVER) dimLast();
+        if (never) dimLast();
+        toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, "stick_follows", true);
+        if (never) dimLast();
+        choice(R.string.opt_menu_place, R.string.opt_menu_place_hint, a.getResources().getStringArray(R.array.menu_places), OnscreenControls.menuPlace(a.prefs), 0, i -> {
+            a.prefs.edit().putInt("menu_place", i).apply();
+            a.applyControlsLook();
+        });
+        if (never) dimLast();
     }
 
     private void rumbleRows() {
@@ -1022,6 +1041,11 @@ final class OptionsMenu extends Dialog {
         pageTitle(R.string.opt_page_controller);
         ofPad = true;
         InputMapper m = a.pads().map();
+        submenu(row(R.string.cs_title, R.string.cs_menu_hint), () -> {
+            InputDevice d = a.pads().device();
+            if (d != null) ControllerSetup.start(a, d, this::fill);
+            else new GameDialog(getContext()).title(R.string.cs_title).message(R.string.cs_no_controller).button(R.string.opt_ok, null).show();
+        });
         pageRow(R.string.opt_buttons, R.string.opt_buttons_hint, usualOrNot(m.map.isUsual()), this::buttonsPage);
         pageRow(R.string.opt_sticks, R.string.opt_sticks_hint, usualOrNot(m.usualSticks()), this::sticksPage);
     }
@@ -1198,6 +1222,10 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putInt("text_size", i).apply();
             scaleText();
         });
+        if (a.faceDownOffered()) {
+            group(R.string.opt_group_playing);
+            toggle(R.string.opt_face_down, R.string.opt_face_down_hint, "face_down", false);
+        }
         group(R.string.opt_group_files);
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
         if (BuildConfig.UPDATES) {

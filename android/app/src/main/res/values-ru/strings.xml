@@ -182,6 +182,7 @@
     <string name="sound_on">Звук включён</string>
     <string name="fast_scene_hint">Удерживайте %1$s для перемотки</string>
     <string name="fast_scene_on">Перемотка</string>
+    <string name="options_hint">Нажмите %1$s, чтобы открыть настройки.</string>
     <string name="opt_group_keys">Клавиатура и мышь</string>
     <string name="opt_keys">Клавиши и кнопки мыши</string>
     <string name="opt_keys_hint">Что делает каждая клавиша или кнопка мыши в игре</string>
@@ -196,6 +197,13 @@
     <string name="cs_title">Настройка геймпада</string>
     <string name="cs_menu_hint">Посмотреть, что делает каждая кнопка в игре, и попробовать их</string>
     <string name="cs_no_controller">Геймпад не подключён. Подключите его (или нажмите любую его кнопку) и попробуйте снова.</string>
+    <string name="cs_offer_title">Новый геймпад</string>
+    <string name="cs_offer_text">%1$s подключён.\n\nНастроить его? Вы увидите, что делают его кнопки в игре, и сможете их попробовать. Изменить их можно позже в «Управление › Настройка кнопок › Настройка геймпада».</string>
+    <string name="cs_offer_never">Не спрашивать</string>
+    <string name="cs_offer_later">Позже</string>
+    <string name="cs_offer_yes">Настроить</string>
+    <string name="pad_lost_title">Геймпад отключился</string>
+    <string name="pad_lost_text">Включите его снова, чтобы продолжить игру.</string>
     <string name="cs_face_text">Как должны работать четыре кнопки справа?\n\nПо расположению: правая — прыжок и выбор, нижняя — пиксл и отмена. Левая открывает быстрое меню, верхняя переключает 2D/3D.\n\nПо буквам: A — прыжок и выбор, B — пиксл и отмена, X переключает 2D/3D, Y открывает быстрое меню.</string>
     <string name="cs_face_letters">По буквам</string>
     <string name="cs_face_position">По положению</string>
@@ -213,10 +221,41 @@
         <item>До касания</item>
         <item>Никогда</item>
     </string-array>
+    <string name="controls_classic">Классический</string>
+    <string name="controls_flexible">Гибкий</string>
+    <string name="opt_controls_style">Стиль кнопок на экране</string>
+    <string name="opt_controls_style_hint">Гибкий: в левой половине стик появляется там, где коснулся палец. В правой палец указывает на изображение.</string>
+    <string name="opt_controls_edit">Изменить раскладку на экране</string>
+    <string name="opt_controls_edit_hint">Двигать, масштабировать и скрывать кнопки; менять прозрачность</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_touch_buzz">Вибрация при касании</string>
     <string name="opt_touch_buzz_hint">Устройство коротко вибрирует, когда вы нажимаете кнопку на экране</string>
+    <string name="opt_stick_follows">Крестовина следует за пальцем</string>
+    <string name="opt_stick_follows_hint">Крестовина или стик сдвигается, когда палец уходит за край. Выкл.: остаётся на месте.</string>
+    <string name="opt_menu_place">Кнопка меню</string>
+    <string name="opt_menu_place_hint">Место кнопки на экране, которая открывает эти настройки. Если там другая кнопка, она сдвигается.</string>
+    <string-array name="menu_places">
+        <item>Автоматически</item>
+        <item>Вверху слева</item>
+        <item>Вверху по центру</item>
+        <item>Вверху справа</item>
+        <item>Внизу слева</item>
+        <item>Внизу по центру</item>
+        <item>Внизу справа</item>
+    </string-array>
+    <string name="edit_size_minus">Размер −</string>
+    <string name="edit_size_plus">Размер +</string>
+    <string name="edit_hide">Скрыть</string>
+    <string name="edit_show">Показать</string>
+    <string name="edit_opacity">Прозрачность %1$d%%</string>
+    <string name="edit_reset">Сброс</string>
+    <string name="edit_done">Готово</string>
+    <string name="edit_help">Тащите, чтобы двигать, сводите пальцы или «Размер», чтобы масштабировать, коснитесь, чтобы выбрать.</string>
+    <string name="edit_opacity_one">Прозрачность: только у выбранного элемента (коснитесь пустого места — для всех)</string>
+    <string name="edit_opacity_all">Прозрачность: у всех элементов (коснитесь элемента — только у него)</string>
+    <string name="edit_layout_classic">Классическая раскладка</string>
+    <string name="edit_layout_flexible">Гибкая раскладка: стик появляется там, где встаёт ваш палец</string>
     <string name="menu_button_settings">Настройки</string>
     <string name="opt_group_sound">Звук</string>
     <string name="opt_volume">Громкость</string>
@@ -278,6 +317,9 @@
     <string name="res_restart_now">Перезапустить</string>
     <string name="opt_text_size">Размер текста</string>
     <string name="opt_text_size_hint">Размер текстов приложения, не игры. Меню меняется сразу, остальные страницы — при следующем запуске.</string>
+    <string name="opt_group_playing">Во время игры</string>
+    <string name="opt_face_down">Экраном вниз = пауза</string>
+    <string name="opt_face_down_hint">Если положить устройство экраном вниз, игра встаёт на паузу, а экран гаснет. Поднимите его, чтобы продолжить. Не работает, пока подключён телевизор или другой экран.</string>
     <string name="opt_group_files">Файлы игры</string>
     <string name="opt_other_game">Выбрать другой образ диска</string>
     <string name="opt_other_game_hint">Для другой версии игры или если файл перемещён. Перезапускает приложение.</string>

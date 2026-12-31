@@ -182,6 +182,7 @@
     <string name="sound_on">Con sonido</string>
     <string name="fast_scene_hint">Mantén %1$s para el avance rápido</string>
     <string name="fast_scene_on">Avance rápido</string>
+    <string name="options_hint">Pulsa %1$s para abrir los ajustes.</string>
     <string name="opt_group_keys">Teclado y ratón</string>
     <string name="opt_keys">Teclas y botones del ratón</string>
     <string name="opt_keys_hint">Qué hace cada tecla o botón del ratón en el juego</string>
@@ -196,6 +197,13 @@
     <string name="cs_title">Configurar mando</string>
     <string name="cs_menu_hint">Mira qué hace cada botón en el juego y pruébalos</string>
     <string name="cs_no_controller">No hay ningún mando conectado. Conecta uno (o pulsa uno de sus botones) y vuelve a intentarlo.</string>
+    <string name="cs_offer_title">Mando nuevo</string>
+    <string name="cs_offer_text">%1$s está conectado.\n\n¿Configurarlo? Verás qué hacen sus botones en el juego y podrás probarlos. Puedes cambiarlos luego en Controles › Configurar botones › Configurar mando.</string>
+    <string name="cs_offer_never">No preguntar</string>
+    <string name="cs_offer_later">Más tarde</string>
+    <string name="cs_offer_yes">Configurar</string>
+    <string name="pad_lost_title">Mando desconectado</string>
+    <string name="pad_lost_text">Vuelve a encenderlo para seguir jugando.</string>
     <string name="cs_face_text">¿Cómo deben funcionar los cuatro botones de la derecha?\n\nPor posición: el de la derecha salta y confirma, el de abajo usa el pixelito y cancela. El de la izquierda abre el menú rápido y el de arriba cambia entre 2D y 3D.\n\nPor letras: A salta y confirma, B usa el pixelito y cancela, X cambia entre 2D y 3D e Y abre el menú rápido.</string>
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posición</string>
@@ -213,10 +221,41 @@
         <item>Hasta tocar</item>
         <item>Nunca</item>
     </string-array>
+    <string name="controls_classic">Clásico</string>
+    <string name="controls_flexible">Flexible</string>
+    <string name="opt_controls_style">Estilo de controles en pantalla</string>
+    <string name="opt_controls_style_hint">Flexible: aparece un stick donde pones el pulgar en la mitad izquierda. En la derecha, el dedo apunta a la imagen.</string>
+    <string name="opt_controls_edit">Editar la disposición en pantalla</string>
+    <string name="opt_controls_edit_hint">Mover, cambiar de tamaño y ocultar botones; ajustar la opacidad</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
     <string name="opt_touch_buzz">Vibrar al tocar</string>
     <string name="opt_touch_buzz_hint">Este dispositivo vibra un instante cuando pulsas un botón en la pantalla</string>
+    <string name="opt_stick_follows">La cruceta sigue al pulgar</string>
+    <string name="opt_stick_follows_hint">La cruceta o el stick se mueven contigo cuando el pulgar pasa de su borde. No: se quedan en su sitio.</string>
+    <string name="opt_menu_place">Botón de menú</string>
+    <string name="opt_menu_place_hint">Lugar del botón de la pantalla que abre estos ajustes. Se aparta si hay otro botón.</string>
+    <string-array name="menu_places">
+        <item>Automático</item>
+        <item>Arriba a la izquierda</item>
+        <item>Arriba en el centro</item>
+        <item>Arriba a la derecha</item>
+        <item>Abajo a la izquierda</item>
+        <item>Abajo en el centro</item>
+        <item>Abajo a la derecha</item>
+    </string-array>
+    <string name="edit_size_minus">Tamaño −</string>
+    <string name="edit_size_plus">Tamaño +</string>
+    <string name="edit_hide">Ocultar</string>
+    <string name="edit_show">Mostrar</string>
+    <string name="edit_opacity">Opacidad %1$d %%</string>
+    <string name="edit_reset">Restablecer</string>
+    <string name="edit_done">Listo</string>
+    <string name="edit_help">Arrastra para mover, pellizca o usa Tamaño para cambiar el tamaño, toca para seleccionar.</string>
+    <string name="edit_opacity_one">Opacidad: solo el control elegido (toca un espacio vacío para todos)</string>
+    <string name="edit_opacity_all">Opacidad: todos los controles (toca un control para solo ese)</string>
+    <string name="edit_layout_classic">Diseño clásico</string>
+    <string name="edit_layout_flexible">Diseño flexible: el stick aparece donde apoyas el pulgar</string>
     <string name="menu_button_settings">Ajustes</string>
     <string name="opt_group_sound">Sonido</string>
     <string name="opt_volume">Volumen</string>
@@ -278,6 +317,9 @@
     <string name="res_restart_now">Reiniciar ahora</string>
     <string name="opt_text_size">Tamaño del texto</string>
     <string name="opt_text_size_hint">Tamaño de los textos de la app, no los del juego. El menú cambia al momento; las demás páginas, en el próximo inicio.</string>
+    <string name="opt_group_playing">Al jugar</string>
+    <string name="opt_face_down">Boca abajo = pausa</string>
+    <string name="opt_face_down_hint">Si dejas el dispositivo boca abajo, el juego se pausa y la pantalla se apaga. Levántalo para seguir. No hace nada mientras haya un televisor u otra pantalla conectados.</string>
     <string name="opt_group_files">Archivos del juego</string>
     <string name="opt_other_game">Elegir otra imagen de disco</string>
     <string name="opt_other_game_hint">Para otra versión del juego o si se movió el archivo. Reinicia la app.</string>

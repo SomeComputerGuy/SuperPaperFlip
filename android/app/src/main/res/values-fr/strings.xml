@@ -182,6 +182,7 @@
     <string name="sound_on">Son rétabli</string>
     <string name="fast_scene_hint">Maintenez %1$s pour l\'avance rapide</string>
     <string name="fast_scene_on">Avance rapide</string>
+    <string name="options_hint">Appuyez sur %1$s pour ouvrir les réglages.</string>
     <string name="opt_group_keys">Clavier et souris</string>
     <string name="opt_keys">Touches et boutons de la souris</string>
     <string name="opt_keys_hint">Ce que fait chaque touche ou bouton de la souris dans le jeu</string>
@@ -196,6 +197,13 @@
     <string name="cs_title">Configurer la manette</string>
     <string name="cs_menu_hint">Voir ce que fait chaque bouton dans le jeu et les essayer</string>
     <string name="cs_no_controller">Aucune manette n\'est connectée. Connectez-en une (ou appuyez sur un de ses boutons) et réessayez.</string>
+    <string name="cs_offer_title">Nouvelle manette</string>
+    <string name="cs_offer_text">%1$s est connectée.\n\nLa configurer ? Vous verrez ce que font ses boutons dans le jeu et pourrez les essayer. Vous pouvez les modifier plus tard dans Commandes › Configurer les boutons › Configurer la manette.</string>
+    <string name="cs_offer_never">Ne plus demander</string>
+    <string name="cs_offer_later">Plus tard</string>
+    <string name="cs_offer_yes">Configurer</string>
+    <string name="pad_lost_title">Manette déconnectée</string>
+    <string name="pad_lost_text">Rallumez-la pour continuer à jouer.</string>
     <string name="cs_face_text">Comment les quatre boutons de droite doivent-ils fonctionner ?\n\nPar position : celui de droite saute et confirme, celui du bas utilise le Pixel et annule. Celui de gauche ouvre le menu rapide, celui du haut active le système D.\n\nPar lettres : A saute et confirme, B utilise le Pixel et annule, X active le système D et Y ouvre le menu rapide.</string>
     <string name="cs_face_letters">Par lettres</string>
     <string name="cs_face_position">Par position</string>
@@ -213,10 +221,41 @@
         <item>Jusqu\'au toucher</item>
         <item>Jamais</item>
     </string-array>
+    <string name="controls_classic">Classique</string>
+    <string name="controls_flexible">Flexible</string>
+    <string name="opt_controls_style">Style des commandes à l\'écran</string>
+    <string name="opt_controls_style_hint">Flexible : un stick apparaît là où votre pouce se pose dans la moitié gauche. Dans la droite, le doigt pointe l\'image.</string>
+    <string name="opt_controls_edit">Modifier la disposition à l\'écran</string>
+    <string name="opt_controls_edit_hint">Déplacer, redimensionner et masquer les boutons ; régler l\'opacité</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_touch_buzz">Vibrer au toucher</string>
     <string name="opt_touch_buzz_hint">Cet appareil vibre brièvement quand vous appuyez sur un bouton à l\'écran</string>
+    <string name="opt_stick_follows">La croix suit le pouce</string>
+    <string name="opt_stick_follows_hint">La croix ou le stick suit quand votre pouce glisse au-delà de son bord. Non : il reste en place.</string>
+    <string name="opt_menu_place">Bouton de menu</string>
+    <string name="opt_menu_place_hint">Place du bouton à l\'écran qui ouvre ces réglages. Il s\'écarte devant un autre bouton.</string>
+    <string-array name="menu_places">
+        <item>Automatique</item>
+        <item>En haut à gauche</item>
+        <item>En haut au centre</item>
+        <item>En haut à droite</item>
+        <item>En bas à gauche</item>
+        <item>En bas au centre</item>
+        <item>En bas à droite</item>
+    </string-array>
+    <string name="edit_size_minus">Taille −</string>
+    <string name="edit_size_plus">Taille +</string>
+    <string name="edit_hide">Masquer</string>
+    <string name="edit_show">Afficher</string>
+    <string name="edit_opacity">Opacité %1$d %%</string>
+    <string name="edit_reset">Réinitialiser</string>
+    <string name="edit_done">Terminé</string>
+    <string name="edit_help">Faites glisser pour déplacer, pincez ou utilisez Taille pour redimensionner, touchez pour sélectionner.</string>
+    <string name="edit_opacity_one">Opacité : seulement la commande choisie (touchez un endroit vide pour toutes)</string>
+    <string name="edit_opacity_all">Opacité : toutes les commandes (touchez une commande pour elle seule)</string>
+    <string name="edit_layout_classic">Disposition classique</string>
+    <string name="edit_layout_flexible">Disposition flexible : le stick apparaît là où se pose le pouce</string>
     <string name="menu_button_settings">Réglages</string>
     <string name="opt_group_sound">Son</string>
     <string name="opt_volume">Volume</string>
@@ -278,6 +317,9 @@
     <string name="res_restart_now">Redémarrer maintenant</string>
     <string name="opt_text_size">Taille du texte</string>
     <string name="opt_text_size_hint">Taille des textes de l\'application, pas de ceux du jeu. Le menu change tout de suite, les autres pages au prochain démarrage.</string>
+    <string name="opt_group_playing">Pendant le jeu</string>
+    <string name="opt_face_down">Face contre table = pause</string>
+    <string name="opt_face_down_hint">Quand l\'appareil est posé écran vers le bas, le jeu se met en pause et l\'écran s\'éteint. Soulevez-le pour continuer. Sans effet tant qu\'un téléviseur ou un autre écran est connecté.</string>
     <string name="opt_group_files">Fichiers du jeu</string>
     <string name="opt_other_game">Choisir une autre image de disque</string>
     <string name="opt_other_game_hint">Pour une autre version du jeu ou si le fichier a été déplacé. Redémarre l\'application.</string>

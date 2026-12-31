@@ -182,6 +182,7 @@
     <string name="sound_on">音オン</string>
     <string name="fast_scene_hint">%1$sを押している間は早送り</string>
     <string name="fast_scene_on">早送り中</string>
+    <string name="options_hint">%1$sを押すと設定が開きます。</string>
     <string name="opt_group_keys">キーボードとマウス</string>
     <string name="opt_keys">キーとマウスボタン</string>
     <string name="opt_keys_hint">各キーやマウスボタンの働き</string>
@@ -196,6 +197,13 @@
     <string name="cs_title">コントローラーの設定</string>
     <string name="cs_menu_hint">ゲーム内でのボタンのはたらきを確認して、ためし押しできます</string>
     <string name="cs_no_controller">コントローラーが接続されていません。接続するか、いずれかのボタンを押してからもう一度お試しください。</string>
+    <string name="cs_offer_title">新しいコントローラー</string>
+    <string name="cs_offer_text">%1$sが接続されました。\n\n設定しますか？ゲーム内でのボタンのはたらきを確認して、ためし押しできます。あとから「操作 › ボタンの設定 › コントローラーの設定」でも変えられます。</string>
+    <string name="cs_offer_never">今後聞かない</string>
+    <string name="cs_offer_later">あとで</string>
+    <string name="cs_offer_yes">設定する</string>
+    <string name="pad_lost_title">コントローラーの接続が切れました</string>
+    <string name="pad_lost_text">もう一度電源を入れると続けられます。</string>
     <string name="cs_face_text">右側の4つのボタンの働きを選んでください。\n\n位置で合わせる：右がジャンプ・けってい、下がフェアリンを使う・キャンセル、左がべんりメニュー、上が次元ワザ\n\n文字で合わせる：Aがジャンプ・けってい、Bがフェアリンを使う・キャンセル、Xが次元ワザ、Yがべんりメニュー</string>
     <string name="cs_face_letters">文字で合わせる</string>
     <string name="cs_face_position">位置で合わせる</string>
@@ -213,10 +221,41 @@
         <item>タッチで表示</item>
         <item>表示しない</item>
     </string-array>
+    <string name="controls_classic">クラシック</string>
+    <string name="controls_flexible">フレキシブル</string>
+    <string name="opt_controls_style">タッチ操作のタイプ</string>
+    <string name="opt_controls_style_hint">「フレキシブル」は左半分で親指を置いた位置にスティックが出ます。右半分では指で画面をポイントします。</string>
+    <string name="opt_controls_edit">タッチ配置を変える</string>
+    <string name="opt_controls_edit_hint">ボタンの位置や大きさ、表示、不透明度を調整</string>
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
     <string name="opt_touch_buzz">タッチしたときに振動</string>
     <string name="opt_touch_buzz_hint">画面のボタンを押すと、この端末が短く振動します</string>
+    <string name="opt_stick_follows">十字ボタンが指についてくる</string>
+    <string name="opt_stick_follows_hint">親指がふちを越えると、十字ボタンやスティックも動きます。オフにすると元の位置に固定されます。</string>
+    <string name="opt_menu_place">メニューボタン</string>
+    <string name="opt_menu_place_hint">この設定を開く画面上のボタンの位置です。ほかのボタンと重なるときは横にずれます。</string>
+    <string-array name="menu_places">
+        <item>自動</item>
+        <item>左上</item>
+        <item>上中央</item>
+        <item>右上</item>
+        <item>左下</item>
+        <item>下中央</item>
+        <item>右下</item>
+    </string-array>
+    <string name="edit_size_minus">サイズ －</string>
+    <string name="edit_size_plus">サイズ ＋</string>
+    <string name="edit_hide">隠す</string>
+    <string name="edit_show">表示</string>
+    <string name="edit_opacity">不透明度 %1$d%%</string>
+    <string name="edit_reset">リセット</string>
+    <string name="edit_done">完了</string>
+    <string name="edit_help">ドラッグで移動、ピンチか「サイズ」で大きさ調整、タップで選択。</string>
+    <string name="edit_opacity_one">不透明度：選択中のみ（余白タップで全体）</string>
+    <string name="edit_opacity_all">不透明度：全体（ボタンタップで個別）</string>
+    <string name="edit_layout_classic">クラシック配置</string>
+    <string name="edit_layout_flexible">フレキシブル配置：親指を置いた位置にスティックが出ます</string>
     <string name="menu_button_settings">設定</string>
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_volume">音量</string>
@@ -278,6 +317,9 @@
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="opt_text_size">文字の大きさ</string>
     <string name="opt_text_size_hint">アプリの文字の大きさです（ゲーム内の文字は変わりません）。メニューはすぐ、ほかのページは次回起動から反映されます。</string>
+    <string name="opt_group_playing">プレイ中</string>
+    <string name="opt_face_down">裏返すとポーズ</string>
+    <string name="opt_face_down_hint">画面を下にして置くと、ゲームがポーズして画面が消えます。持ち上げると続きから遊べます。テレビや別の画面をつないでいる間ははたらきません。</string>
     <string name="opt_group_files">ゲームファイル</string>
     <string name="opt_other_game">別のディスクイメージを選ぶ</string>
     <string name="opt_other_game_hint">別のバージョンのゲームを使うときや、ファイルを移動したときに選びます。アプリを再起動します。</string>

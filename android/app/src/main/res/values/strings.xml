@@ -185,6 +185,7 @@
     <string name="sound_on">Sound on</string>
     <string name="fast_scene_hint">Hold %1$s to fast-forward</string>
     <string name="fast_scene_on">Fast-forwarding</string>
+    <string name="options_hint">Press %1$s for the settings.</string>
     <string name="opt_group_keys">Keyboard and mouse</string>
     <string name="opt_keys">Keys and mouse buttons</string>
     <string name="opt_keys_hint">Which key or mouse button does what in the game</string>
@@ -199,6 +200,13 @@
     <string name="cs_title">Set up controller</string>
     <string name="cs_menu_hint">See what each button does in the game and try them out</string>
     <string name="cs_no_controller">No controller is connected. Connect one (or press one of its buttons) and try again.</string>
+    <string name="cs_offer_title">New controller</string>
+    <string name="cs_offer_text">%1$s is connected.\n\nSet it up? You see what its buttons do in the game and can try them out. You can change them later at Controls > Set up buttons > Set up controller.</string>
+    <string name="cs_offer_never">Don\'t ask</string>
+    <string name="cs_offer_later">Later</string>
+    <string name="cs_offer_yes">Set up</string>
+    <string name="pad_lost_title">Controller disconnected</string>
+    <string name="pad_lost_text">Switch it on again to go on playing.</string>
     <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: the right one jumps and confirms, the bottom one uses the Pixl and cancels. The left one opens the Quick Menu, the top one flips.\n\nBy letters: A jumps and confirms, B uses the Pixl and cancels, X flips and Y opens the Quick Menu.</string>
     <string name="cs_face_letters">By letters</string>
     <string name="cs_face_position">By position</string>
@@ -216,10 +224,41 @@
         <item>Hide until touched</item>
         <item>Never</item>
     </string-array>
+    <string name="controls_classic">Classic</string>
+    <string name="controls_flexible">Flexible</string>
+    <string name="opt_controls_style">On-screen controls style</string>
+    <string name="opt_controls_style_hint">Flexible: a stick appears where your thumb lands on the left half. On the right half a finger points at the picture.</string>
+    <string name="opt_controls_edit">Edit on-screen layout</string>
+    <string name="opt_controls_edit_hint">Move, resize and hide buttons; set the opacity</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_touch_buzz">Buzz at a touch</string>
     <string name="opt_touch_buzz_hint">This device buzzes briefly when you press a button on the screen</string>
+    <string name="opt_stick_follows">The directions follow the thumb</string>
+    <string name="opt_stick_follows_hint">The cross or the stick moves along when your thumb slides past its edge. Off: it stays in place.</string>
+    <string name="opt_menu_place">Menu button</string>
+    <string name="opt_menu_place_hint">The place of the button on the screen that opens these settings. It moves aside for another button.</string>
+    <string-array name="menu_places">
+        <item>Automatic</item>
+        <item>Top left</item>
+        <item>Top center</item>
+        <item>Top right</item>
+        <item>Bottom left</item>
+        <item>Bottom center</item>
+        <item>Bottom right</item>
+    </string-array>
+    <string name="edit_size_minus">Size −</string>
+    <string name="edit_size_plus">Size +</string>
+    <string name="edit_hide">Hide</string>
+    <string name="edit_show">Show</string>
+    <string name="edit_opacity">Opacity %1$d%%</string>
+    <string name="edit_reset">Reset</string>
+    <string name="edit_done">Done</string>
+    <string name="edit_help">Drag to move, pinch or Size to resize, tap to select.</string>
+    <string name="edit_opacity_one">Opacity: only the selected control (tap an empty spot for all)</string>
+    <string name="edit_opacity_all">Opacity: all controls (tap a control for only that one)</string>
+    <string name="edit_layout_classic">Classic layout</string>
+    <string name="edit_layout_flexible">Flexible layout: the stick appears where your thumb lands</string>
     <string name="menu_button_settings">Settings</string>
     <string name="opt_group_sound">Sound</string>
     <string name="opt_volume">Volume</string>
@@ -281,6 +320,9 @@
     <string name="res_restart_now">Restart now</string>
     <string name="opt_text_size">Text size</string>
     <string name="opt_text_size_hint">Size of the app\'s own texts, not the game\'s. The menu changes at once, other pages at the next start.</string>
+    <string name="opt_group_playing">While playing</string>
+    <string name="opt_face_down">Face down = pause</string>
+    <string name="opt_face_down_hint">When the device lies face down, the game pauses and the screen turns off. Pick it up to go on. Does nothing while a TV or another screen is connected.</string>
     <string name="opt_group_files">Game files</string>
     <string name="opt_other_game">Choose another disc image</string>
     <string name="opt_other_game_hint">For another version of the game, or if the file was moved. Restarts the app.</string>

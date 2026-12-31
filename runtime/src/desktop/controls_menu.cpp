@@ -334,6 +334,20 @@ void tick() {
     if (g_mode == Mode::None && g_page.shown() && controls::last().id != g_page.pad.id) g_view.refill();
 }
 
+void offer(const Pad& pad) {
+    g_pad = pad;
+    ui::Dialog p;
+    p.title = text("cs_offer_title");
+    p.text = text("cs_offer_text", {pad.name});
+    p.buttons = {{text("cs_offer_never"), Button::Normal}, {text("cs_offer_later"), Button::Normal}, {text("cs_offer_yes"), Button::Main}};
+    p.first = 2;
+    p.cancel = 1;
+    g_view.ask(std::move(p), [](int i) {
+        if (i != 1) controls::set_asked(g_pad);
+        if (i == 2) layout();
+    });
+}
+
 void reset() {
     g_mode = Mode::None;
     g_page = {};

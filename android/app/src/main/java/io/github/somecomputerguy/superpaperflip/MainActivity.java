@@ -18,6 +18,7 @@ import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.StateListDrawable;
+import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
@@ -37,6 +38,7 @@ import android.text.util.Linkify;
 import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
@@ -909,6 +911,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             openMenu.closeToGame();
             return;
         }
+        if (touch != null && touch.editing()) {
+            touch.endEdit();
+            return;
+        }
         if (playing && Native.gameShown() && !isFinishing() && !isDestroyed()) showMenu(new OptionsMenu(this));
     }
 
@@ -1136,6 +1142,103 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!playing || touch == null) return;
         rumble().setController(touch.shown() ? null : pads.inUse());
         showNews();
+        if (pads.inUse() != null) offerSetup(pads.inUse());
+        showOptionsHint();
+    }
+
+    private final Hint optionsHint = new Hint(Gravity.TOP);
+    private static final long OPTIONS_HINT_MS = 8000;
+
+    /** once, as nothing on the screen tells a player with a controller or a keyboard */
+    private void showOptionsHint() {
+        if (prefs.getBoolean("options_hint", false) || !resumed || !openDialogs.isEmpty() || !Native.gameShown() || touch.shown() || (pads.inUse() == null && !pads.keysUsed())) return;
+        prefs.edit().putBoolean("options_hint", true).apply();
+        final String name = pads.inUse(this, InputMapper.OPTIONS);
+        optionsHint.show(overGame(), getString(R.string.options_hint, name.isEmpty() ? "Esc" : name));
+        handler.postDelayed(optionsHint::hide, OPTIONS_HINT_MS);
+    }
+
+    // ---- a controller that is new, and one that is gone
+
+    private static final Set<String> setupOffered = new java.util.HashSet<>();  // each once while the app runs
+    private GameDialog padLost;
+
+    /** a dialog over the running game: it stands still, and nothing stays pressed */
+    void holdForDialog(boolean on) {
+        holdGame(on);
+        if (!on) return;
+        pads.release();
+        touch.release();
+    }
+
+    private void offerSetup(InputDevice d) {
+        if (!resumed || !Native.gameShown() || !openDialogs.isEmpty() || !hasWindowFocus() || ControllerSetup.asked(this, d) || !setupOffered.add(d.getDescriptor())) return;
+        handler.post(() -> {
+            if (resumed && openDialogs.isEmpty()) ControllerSetup.offer(this, d, this::handsChanged);
+        });
+    }
+
+    private void padGone() {
+        if (!playing || !resumed || padLost != null || Pads.connected() || !Native.gameShown()) return;
+        final boolean over = openDialogs.isEmpty();
+        if (over) holdForDialog(true);
+        final GameDialog d = new GameDialog(this).title(R.string.pad_lost_title).message(R.string.pad_lost_text).button(R.string.opt_ok, null);
+        d.setOnDismissListener(x -> {
+            padLost = null;
+            if (over) holdForDialog(false);
+        });
+        padLost = d;
+        d.show();
+    }
+
+    // ---- the device lies face down
+
+    private static final long FACE_DOWN_AWAKE_MS = 10 * 60_000;
+    private FaceDown faceDown;
+    private boolean lying, lyingLong;  // lyingLong: Android may switch the device off
+    private final Runnable faceDownSleep = () -> {
+        lyingLong = true;
+        keepScreenOn();
+        brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF);
+        faceDown.sleep();
+    };
+
+    private void brightness(float value) {
+        final WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (lp.screenBrightness == value) return;
+        lp.screenBrightness = value;
+        getWindow().setAttributes(lp);
+    }
+
+    boolean faceDownOffered() {
+        if (tv) return false;
+        if (faceDown == null) faceDown = new FaceDown(this, this::lies);
+        return faceDown.possible() && !otherScreen();
+    }
+
+    private boolean otherScreen() { return getSystemService(DisplayManager.class).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0; }
+
+    private void lies(boolean down) {
+        if (down == lying) return;
+        lying = down;
+        lyingLong = false;
+        handler.removeCallbacks(faceDownSleep);
+        brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
+        if (down) handler.postDelayed(faceDownSleep, FACE_DOWN_AWAKE_MS);
+        keepScreenOn();
+        holdGame(down);
+        if (down) {
+            pads.release();
+            touch.release();
+            saveOnLeave();
+        } else leaveSaved = false;
+    }
+
+    void watchFaceDown() {
+        final boolean here = playing && resumed && !tv && prefs.getBoolean("face_down", false) && !otherScreen();
+        if (faceDown == null && !here) return;
+        faceDownOffered();
+        faceDown.run(here);
     }
 
     // ---- shortcuts
@@ -1484,6 +1587,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void applyControlsLook() { touch.look(prefs, tv); }
 
+    /** The game stands still behind the editor, which ends with its button or with Back. */
+    void editControls() {
+        holdForDialog(true);
+        touch.edit((layout, opacity) -> {
+            prefs.edit().putString(OnscreenControls.layoutKey(prefs), layout).putFloat("onscreen_opacity", opacity).apply();
+            holdForDialog(false);
+            applyControlsLook();
+        });
+    }
+
     void setLines(int lines) {
         prefs.edit().putInt("res_lines", lines).apply();
         Native.setOption("lines", lines);
@@ -1543,6 +1656,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         hideSystemBars();
         motion = new Motion(this);
         if (resumed) motion.start();
+        watchFaceDown();
         keepScreenOn();
         markFront();
         pauseGame();
@@ -1585,6 +1699,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     return;
                 }
                 atFirstPicture();
+                handsChanged();
                 setupMusic(null);
                 page.view.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> {
                     all.removeView(page.view);
@@ -1602,7 +1717,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void keepScreenOn() {
-        final boolean on = resumed && (playing || WorkService.Work.running() != 0);
+        final boolean on = resumed && !lyingLong && (playing || WorkService.Work.running() != 0);
         getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -1640,6 +1755,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         handler.postDelayed(awayCheck, AWAY_RESUME_MS);
         if (playing) {
+            watchFaceDown();
             motion.start();
             pauseGame();
             MenuMusic.play(this, menusOpen > 0);
@@ -1661,6 +1777,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         if (!isChangingConfigurations()) SetupMusic.stop(this, false);
         if (playing) {
+            watchFaceDown();
             if (!leaveSaved) saveOnLeave();
             motion.stop();
             pads.release();
@@ -1753,14 +1870,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void onInputDeviceAdded(int id) {
+        if (padLost != null && Pads.connected()) padLost.dismiss();
         pads.show();
         if (playing && resumed) motion.start();
     }
 
     @Override
     public void onInputDeviceRemoved(int id) {
-        pads.gone(id);
+        final boolean used = pads.gone(id);
         if (playing && resumed) motion.start();
+        if (used) padGone();
     }
 
     @Override
