@@ -42,6 +42,7 @@
 | Higher resolution than on the Wii | Now |
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | Choose the resolution, up to 4K | Now, tried on Android TV: on the Shield, 4K shows fewer than 60 fps |
+| Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now, not tried on a device yet |
 | Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |
 | Sharpness, colours, brightness, contrast, gamma | Now, not tried on a device yet |
 | Paper shadows, old television | Now, not tried on a device yet |

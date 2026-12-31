@@ -19,6 +19,7 @@ using ui::text;
 
 extern ui::SettingsView g_view;
 void want(Wish wish);
+std::string resolution_name(int lines);
 
 inline std::vector<std::string> on_off() { return {text("opt_off"), text("opt_on")}; }
 

@@ -17,6 +17,7 @@
 
 #include "../art/scene.h"
 #include "../audio_out.h"
+#include "../best_settings.h"
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
@@ -390,6 +391,31 @@ JNI_FN(jintArray, stateResult)(JNIEnv* env, jclass) {
     env->SetIntArrayRegion(out, 0, 3, all);
     return out;
 }
+JNI_FN(jobjectArray, bestOptions)(JNIEnv* env, jclass) {
+    const std::vector<std::string>& all = best_settings::options();
+    jobjectArray out = env->NewObjectArray((jsize)all.size(), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; out && i < all.size(); i++) env->SetObjectArrayElement(out, (jsize)i, env->NewStringUTF(all[i].c_str()));
+    return out;
+}
+JNI_FN(jboolean, bestStart)(JNIEnv* env, jclass, jintArray now) {
+    const std::vector<std::string>& all = best_settings::options();
+    std::vector<jint> v((size_t)env->GetArrayLength(now));
+    env->GetIntArrayRegion(now, 0, (jsize)v.size(), v.data());
+    best_settings::Values values;
+    for (size_t i = 0; i < std::min(v.size(), all.size()); i++) values[all[i]] = v[i];
+    return best_settings::start(values);
+}
+JNI_FN(void, bestStop)(JNIEnv*, jclass) { best_settings::cancel(); }
+JNI_FN(jintArray, bestReport)(JNIEnv* env, jclass) {
+    const best_settings::Report r = best_settings::report();
+    std::vector<int> v = {(int)r.state, r.percent, r.left, r.memory};
+    for (const std::string& o : best_settings::options()) {
+        const auto it = r.values.find(o);
+        v.push_back(it == r.values.end() ? INT32_MIN : it->second);
+    }
+    return numbers(env, v);
+}
+JNI_FN(jint, frameRate)(JNIEnv*, jclass) { return live::frame_rate(); }
 JNI_FN(jboolean, statesWorking)(JNIEnv*, jclass) { return g_started && states::working(); }
 JNI_FN(void, holdStart)(JNIEnv*, jclass, jboolean on) { states::hold_start(on); }
 JNI_FN(jboolean, waitsAtStart)(JNIEnv*, jclass) { return states::waits_at_start(); }
@@ -429,6 +455,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "redrawn") live::set_redrawn(value != 0), preparing::want_pictures(value != 0);
     else if (n == "auto_state") states::set_auto(value);
     else if (n == "memory_left") states::set_memory_left(value);
+    else if (n == "memory_threshold") gfx::set_memory_threshold(value);
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "volume") audio::set_volume(value);

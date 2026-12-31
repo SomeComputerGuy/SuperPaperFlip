@@ -55,7 +55,7 @@ final class Native {
     static native void setPaused(boolean on);
     static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();
-    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4;
+    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8;
     static native boolean inRoom();  // toTitle() works
     static native void toTitle();
     static native int waitForNews(int known);  // until what the game wants to show beside its picture is something else
@@ -67,6 +67,12 @@ final class Native {
     static native void loadState(int slot);  // the player's shortcut: the moment before is saved, too
     static native boolean removeState(int slot);
     static native String[] stateInfo(int slot);  // "1": used, "1": can be loaded, seconds since 1970, place, picture
+    static native String[] bestOptions();
+    static native boolean bestStart(int[] now);  // false: the game does not stand still (yet)
+    static native void bestStop();  // returns at once; RUNNING until the picture is as it was
+    /** BestSettings: state, percent, seconds left, 1 when too little memory left something out, then a value for each option or KEEP. */
+    static native int[] bestReport();
+    static native int frameRate();  // that the game is to have
     static native int savesNotWritten();         // how often a save file of the game could not be written
     static native int[] stateResult();           // number of the result, slot, one of MainActivity.STATE_RESULTS
     static native boolean statesWorking();

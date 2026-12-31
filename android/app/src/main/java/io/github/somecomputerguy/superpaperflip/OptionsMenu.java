@@ -778,10 +778,12 @@ final class OptionsMenu extends Dialog {
         String[] names = new String[MenuRules.LINES.length];
         int cur = 0;
         for (int i = 0; i < names.length; i++) {
-            int lines = MenuRules.LINES[i];
-            names[i] = lines == 0 ? a.getString(R.string.res_auto) + (a.automaticLines() == 0 ? "" : " (" + a.automaticLines() + "p)") : lines == 480 ? a.getString(R.string.res_original, lines + "p") : lines + "p";
-            if (lines == saved) cur = i;
+            names[i] = a.linesName(MenuRules.LINES[i]);
+            if (MenuRules.LINES[i] == saved) cur = i;
         }
+        submenu(row(R.string.opt_best, R.string.opt_best_hint), () -> BestSettings.ask(a, this::fill));
+        indentNext = true;
+        toggle(R.string.opt_slow_hint, R.string.opt_slow_hint_hint, "slow_hint", true);
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, 0, i -> a.setLines(MenuRules.LINES[i]));
         if (a.aspectMatters())
             choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), 0, i -> {
@@ -1067,7 +1069,7 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the app reads these itself; the game does not know them */
-    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", Updater.AUTO, Updater.PRE);
+    private static final java.util.Set<String> OF_THE_APP = java.util.Set.of("low_latency_audio", "leave_state", "rumble", "touch_buzz", "stick_follows", "face_down", "perf_hud", "slow_hint", Updater.AUTO, Updater.PRE);
 
     private void setNumber(String key, int value) {
         a.prefs.edit().putInt(key, value).apply();

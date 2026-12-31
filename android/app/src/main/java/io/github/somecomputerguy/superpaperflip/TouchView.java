@@ -11,6 +11,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The buttons on the screen (kTouchLayout in runtime/src/input/layout.h), and the one that opens the options. A finger beside them
  *  points at the picture, or steers if the directions come to it (the flexible style). */
 final class TouchView extends FrameLayout {
@@ -171,6 +174,16 @@ final class TouchView extends FrameLayout {
         for (Control c : controls)
             if (usable(c) && Math.hypot(Math.max(0, Math.max(b[0] - c.x, c.x - b[2])), Math.max(0, Math.max(b[1] - c.y, c.y - b[3]))) < c.r) return true;
         return false;
+    }
+
+    /** where a press belongs to a button, with the reach around it */
+    List<RectF> taken() {
+        List<RectF> all = new ArrayList<>();
+        if (!shown) return all;
+        for (Control c : controls)
+            if (usable(c)) all.add(new RectF(c.x - c.r * REACH, c.y - c.r * REACH, c.x + c.r * REACH, c.y + c.r * REACH));
+        all.add(new RectF(menu.getLeft(), menu.getTop(), menu.getRight(), menu.getBottom()));
+        return all;
     }
 
     private boolean usable(Control c) { return (!c.hidden || editing) && !(flexible && c.ways()); }

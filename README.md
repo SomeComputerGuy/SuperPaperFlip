@@ -362,7 +362,7 @@ Switch them on and off while you play. Back up your save first.
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
 - **Resolution:** under **Graphics > Rendering resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
-- **Too slow?** Choose a lower resolution there.
+- **Too slow?** Choose a lower resolution there, or let the game measure what your device can hold: stand in a busy place, then **Graphics > Find the best settings** (about a minute).
 - **Edge smoothing, enlarging, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
 - **Colours and sharpness:** on their own page under **Graphics**. Counters, texts and menus stay as they are.
 
