@@ -40,7 +40,8 @@
     <string name="game_gone">“%1$s” can\'t be found any more. It was moved or deleted, or its drive is not connected. Please choose your game again.</string>
     <string name="game_unknown">SuperPaperFlip does not know this version of the game.</string>
     <string name="game_changed_title">This copy of the game was changed</string>
-    <string name="game_changed">“%1$s” is Super Paper Mario, but its program is not the original one. That can come from a mod or from damage.\n\nIt may work. It can also crash, stop at some place or damage your saves. Back up your saves first.</string>
+    <string name="game_changed">“%1$s” is Super Paper Mario, but its program is not the original one. That can come from a mod or from damage.\n\nIt may work. It can also crash, stop at some place or damage your saves. Your save as it is now is kept first; it is then under Saves, Earlier saves.</string>
+    <string name="save_not_kept">“%1$s” was not opened: your save could not be copied first. Is there enough free space?</string>
     <string name="load_anyway">Load anyway</string>
     <string name="work_channel">Game setup</string>
     <string name="work_compiling">Preparing the game code</string>
@@ -752,7 +753,7 @@
     <string name="folder_not_deleted">Some files could not be deleted. Try it again.</string>
     <string name="opt_kept_saves_hint">Each time you save in the game, the file from before is kept, the last ten of each. So is your whole save from before a restore. Here you can bring one back.</string>
     <string name="folders_hint">Where your saves, save states and settings are kept</string>
-    <string name="kept_save_whole">Whole save from before a restore</string>
+    <string name="kept_save_whole">Whole save from before a restore or a changed copy</string>
     <string name="kept_save_file">File %1$d, level %2$d</string>
     <string name="save_played">play time %s</string>
     <string name="backup_import_more">Single files work too: the game\'s own save files (wiimario00 to wiimario03), data.bin from a Wii, or slot1–5.state and .png of save states. Choose them together: long-press the first, then tap the others.</string>

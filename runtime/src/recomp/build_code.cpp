@@ -40,7 +40,7 @@ bool compile_part(const Source& source, const std::string& outDir, const std::st
 std::string compile_code(const Source& source, const std::string& outDir, std::vector<std::string>& objects) {
     CompileOptions opt = options_for(source, outDir);
 #ifdef _WIN32
-    opt.worker = {"--prepare-part", source.path, outDir};
+    opt.worker = {"--prepare-part", source.path, source.id, outDir};
 #endif
     const char* tv = getenv("SUPERPAPERFLIP_TV");
     opt.tv = tv && atoi(tv) == 1;

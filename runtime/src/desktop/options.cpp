@@ -110,9 +110,10 @@ bool set(const std::string& name, const std::string& value) {
 bool set(const std::string& name, int value) { return set(name, std::to_string(value)); }
 
 bool clear() {
-    const std::string game = word("game");
+    const std::string game = word("game"), accepted = word("game_accepted");
     const bool written = g_file.clear();
     profiles::first_start();
+    if (!accepted.empty()) set("game_accepted", accepted);
     return set("game", game) && written;
 }
 

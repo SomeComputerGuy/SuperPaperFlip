@@ -207,6 +207,7 @@ JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
 
 JNI_FN(jstring, changedGame)(JNIEnv* env, jclass) { return env->NewStringUTF(game::changed().c_str()); }
 JNI_FN(void, acceptGame)(JNIEnv* env, jclass, jstring program) { game::accept(jstr(env, program)); }
+JNI_FN(jboolean, keepSave)(JNIEnv*, jclass) { return backup::keep_save(); }
 
 JNI_FN(jstring, gameVersion)(JNIEnv* env, jclass) { return env->NewStringUTF(g_game ? g_game->version().c_str() : ""); }
 

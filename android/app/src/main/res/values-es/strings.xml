@@ -37,7 +37,8 @@
     <string name="game_gone">Ya no se encuentra «%1$s». Se movió o se borró, o su unidad no está conectada. Vuelve a elegir tu juego.</string>
     <string name="game_unknown">SuperPaperFlip no conoce esta versión del juego.</string>
     <string name="game_changed_title">Esta copia del juego está modificada</string>
-    <string name="game_changed">«%1$s» es Super Paper Mario, pero su programa no es el original. Puede deberse a un mod o a un daño.\n\nQuizá funcione. También puede cerrarse, quedarse parado en algún punto o dañar tus partidas guardadas. Haz antes una copia de seguridad.</string>
+    <string name="game_changed">«%1$s» es Super Paper Mario, pero su programa no es el original. Puede deberse a un mod o a un daño.\n\nQuizá funcione. También puede cerrarse, quedarse parado en algún punto o dañar tus partidas guardadas. Antes se guarda tu partida tal como está ahora; la encontrarás en «Partidas anteriores».</string>
+    <string name="save_not_kept">«%1$s» no se ha abierto: no se pudo copiar antes tu partida. ¿Hay espacio libre suficiente?</string>
     <string name="load_anyway">Cargar igualmente</string>
     <string name="work_channel">Preparación del juego</string>
     <string name="work_compiling">Preparando el código del juego</string>
@@ -749,7 +750,7 @@
     <string name="folder_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>
     <string name="opt_kept_saves_hint">Cada vez que guardas en el juego se conserva el archivo anterior: los diez últimos de cada uno. También toda tu partida de antes de una restauración. Aquí puedes recuperar una.</string>
     <string name="folders_hint">Dónde se guardan tus partidas, estados y ajustes</string>
-    <string name="kept_save_whole">Toda la partida de antes de una restauración</string>
+    <string name="kept_save_whole">Toda la partida de antes de una restauración o de una copia modificada</string>
     <string name="kept_save_file">Archivo %1$d, nivel %2$d</string>
     <string name="save_played">tiempo de juego %s</string>
     <string name="backup_import_more">También valen archivos sueltos: los del propio juego (wiimario00 a wiimario03), data.bin de una Wii, o slot1–5.state y .png de los estados. Elígelos juntos: mantén pulsado el primero y toca los demás.</string>

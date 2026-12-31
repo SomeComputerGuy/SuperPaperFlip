@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <memory>
 
+#include "../backup.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
 #include "options.h"
@@ -47,14 +48,21 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
     using ui::Button;
     using ui::text;
     constexpr const char *kGame = "game", *kAccepted = "game_accepted";  // the options that keep the place of the player's copy, and which changed program may run
-    std::string path = given.empty() ? options::word(kGame) : given;
+    std::string path = given.empty() ? options::word(kGame) : given, accepted;
     for (;;) {
         ui::SetupPage page;
         page.info = text("setup_welcome");
         if (!path.empty()) {
             std::string why, file;
-            game::accept(options::word(kAccepted));
-            if (auto opened = game::open(path, why, &file)) {
+            game::accept(accepted.empty() ? options::word(kAccepted) : accepted);
+            auto opened = game::open(path, why, &file);
+            if (opened && !accepted.empty()) {
+                backup::play(opened->version().substr(0, 4));
+                if (backup::keep_save()) options::set(kAccepted, accepted);
+                else opened.reset(), why = "save_not_kept", file = std::filesystem::path(path).filename().string();
+            }
+            accepted.clear();
+            if (opened) {
                 options::set(kGame, path);
                 return opened;
             }
@@ -65,7 +73,7 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
                 d.text = text(why, {file});
                 d.buttons = {{text("opt_cancel"), Button::Cancel}, {text("load_anyway"), Button::Red}};
                 if (!stage.windowless() && stage.ask(d) == 1) {
-                    options::set(kAccepted, game::changed());
+                    accepted = game::changed();
                     continue;
                 }
             }

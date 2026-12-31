@@ -586,6 +586,20 @@ void use(const std::string& saves, const std::string& states, const std::string&
 void play(const std::string& game) { g_game = game; }
 const std::string& playing() { return g_game; }
 
+bool keep_save() {
+    const fs::path now = fs::path(g_saves) / g_game;
+    std::error_code e;
+    if (!fs::exists(now, e)) return !e;
+    bool read = true;
+    if (!holds_save(now, &read)) return read;
+    for (const std::string& other : before())
+        if (same(earlier(other, g_game), now)) return true;
+    const fs::path to = earlier(free_name(), g_game);
+    if (copy_save(now, to) && saves::write_folder(to.string()) && saves::write_folder(g_saves)) return true;
+    drop(to);
+    return false;
+}
+
 Parts there() {
     // what cannot be looked at counts as well: write() tells the player
     const auto out_of_reach = [](const fs::path& folder) {

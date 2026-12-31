@@ -37,7 +37,8 @@
     <string name="game_gone">“%1$s” non si trova più. È stato spostato o eliminato, oppure la sua unità non è collegata. Scegli di nuovo il tuo gioco.</string>
     <string name="game_unknown">SuperPaperFlip non conosce questa versione del gioco.</string>
     <string name="game_changed_title">Questa copia del gioco è stata modificata</string>
-    <string name="game_changed">«%1$s» è Super Paper Mario, ma il suo programma non è quello originale. Può dipendere da una mod o da un danno.\n\nForse funziona. Può anche chiudersi, bloccarsi in qualche punto o danneggiare i tuoi salvataggi. Prima fanne un backup.</string>
+    <string name="game_changed">«%1$s» è Super Paper Mario, ma il suo programma non è quello originale. Può dipendere da una mod o da un danno.\n\nForse funziona. Può anche chiudersi, bloccarsi in qualche punto o danneggiare i tuoi salvataggi. Prima viene conservato il tuo salvataggio attuale; lo trovi in «Salvataggi precedenti».</string>
+    <string name="save_not_kept">«%1$s» non è stato aperto: non è stato possibile copiare prima il tuo salvataggio. C\'è abbastanza spazio libero?</string>
     <string name="load_anyway">Carica comunque</string>
     <string name="work_channel">Preparazione del gioco</string>
     <string name="work_compiling">Preparazione del codice del gioco</string>
@@ -749,7 +750,7 @@
     <string name="folder_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
     <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato il file precedente: gli ultimi dieci di ciascuno. Anche tutto il tuo salvataggio di prima di un ripristino. Qui puoi riprenderne uno.</string>
     <string name="folders_hint">Dove sono conservati salvataggi, stati e impostazioni</string>
-    <string name="kept_save_whole">Salvataggio intero di prima di un ripristino</string>
+    <string name="kept_save_whole">Salvataggio intero di prima di un ripristino o di una copia modificata</string>
     <string name="kept_save_file">File %1$d, livello %2$d</string>
     <string name="save_played">tempo di gioco %s</string>
     <string name="backup_import_more">Vanno bene anche file singoli: quelli del gioco (da wiimario00 a wiimario03), data.bin di una Wii o slot1–5.state e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri.</string>

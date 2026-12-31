@@ -14,6 +14,7 @@
 #include <ctime>
 #include <future>
 
+#include "../live.h"
 #include "../runtime.h"
 #include "../vk/native_window.h"
 #include "../vk/vk.h"
@@ -136,6 +137,9 @@ void keep_display(const SDL_DisplayMode& mode) {
     if (on_x11()) display_keeper::start(mode.w, mode.h);
 }
 
+bool matched() { return g_game.sdl && fullscreen() && SDL_GetWindowFullscreenMode(g_game.sdl); }
+const SDL_DisplayMode* desktop_behind() { return matched() ? SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(g_game.sdl)) : nullptr; }
+
 void match_display() {
     g_match_at = 0;
     const std::optional<SDL_DisplayMode> mode = display_mode::wanted(SDL_GetDisplayForWindow(g_game.sdl));
@@ -147,7 +151,6 @@ void match_display() {
     if (!mode) display_keeper::stop();
 }
 
-bool matched() { return g_game.sdl && fullscreen() && SDL_GetWindowFullscreenMode(g_game.sdl); }
 
 void full_screen(bool on) {
     SDL_Window* const w = g_game.sdl;
@@ -202,6 +205,8 @@ bool create(ANativeWindow& w, const char* title, const Options& o) {
 
 void resized() {
     read_size(g_game);
+    const SDL_DisplayMode* own = desktop_behind();
+    live::set_display(own ? (int)std::lround(own->w * own->pixel_density) : 0, own ? (int)std::lround(own->h * own->pixel_density) : 0);
     keep_answering([] { gfx::set_window(&g_game); });
 }
 
@@ -284,7 +289,7 @@ Options place() {
 }
 
 bool other_shape() {
-    const SDL_DisplayMode* own = matched() ? SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(g_game.sdl)) : nullptr;
+    const SDL_DisplayMode* own = desktop_behind();
     const int w = own ? own->w : g_game.width.load(), h = own ? own->h : g_game.height.load();
     return std::abs(w * 9 - h * 16) > h * 16 / 100;
 }
