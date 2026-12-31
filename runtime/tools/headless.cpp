@@ -247,6 +247,9 @@ void note(uint64_t time, const char* what, uint32_t a, uint32_t b) {
 void set_options(uint32_t fields) {
     for (; !g_options.empty() && g_options.begin()->first <= fields; g_options.erase(g_options.begin())) {
         const auto& [name, value] = g_options.begin()->second;
+#ifdef HEADLESS_DRAWS
+        if (live::set_look(name, value)) continue;
+#endif
         if (!mods::set_option(name, value)) fatal("there is no option %s", name.c_str());
         printf("field %u: option %s %d\n", fields, name.c_str(), value);
     }
