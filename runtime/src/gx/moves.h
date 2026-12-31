@@ -5,7 +5,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "gx/frame.h"
@@ -66,7 +66,6 @@ public:
 private:
     struct Known {
         uint64_t key;
-        uint32_t next;       // of the same key
         uint32_t vertices;
         uint32_t number;
         uint32_t layout;
@@ -75,12 +74,9 @@ private:
         Place place;
         bool own;
     };
-    struct Group {
-        uint32_t first, last, count;
-    };
     struct Picture {
         std::vector<Known> things;
-        std::unordered_map<uint64_t, Group> groups;
+        std::vector<std::pair<uint64_t, uint32_t>> order;  // their keys and numbers, sorted
         std::vector<uint32_t> vertices;
         bool flat = false;
     };

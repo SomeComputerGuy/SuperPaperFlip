@@ -100,7 +100,7 @@ float at(const float row[4], const std::array<float, 3>& p) { return row[0] * p[
 Moves::Way Moves::take(const Scene& s) {
     const Frame& f = s.frame;
     std::swap(now_, before_);
-    now_.things.clear(), now_.groups.clear(), now_.vertices.assign(f.vertices.begin(), f.vertices.end());
+    now_.things.clear(), now_.order.clear(), now_.vertices.assign(f.vertices.begin(), f.vertices.end());
     things.clear(), draws.clear(), counts = {};
 
     std::vector<uint32_t> times(f.views.size());
@@ -183,10 +183,6 @@ Moves::Way Moves::take(const Scene& s) {
             struct { uint32_t list, place, vertices, kind; } name{id.list, id.place, id.vertices, uint32_t(id.primitive)};
             if (!id.list) name.place = slot >= 0 ? f.textures[d.textures].slot[slot].address : 0, name.kind |= p.layout << 8;
             k.key = hash64(&name, sizeof name);
-            const uint32_t number = uint32_t(now_.things.size());
-            k.next = ~0u;
-            const auto [g, fresh] = now_.groups.try_emplace(k.key, Group{number, number, 1});
-            if (!fresh) now_.things[g->second.last].next = number, g->second.last = number, ++g->second.count;
             now_.things.push_back(k);
             things.push_back({k.place, k.place, o.vertices, o.vertices, 0, 0});
         }
@@ -218,22 +214,37 @@ Moves::Way Moves::take(const Scene& s) {
         things[n].before = b.place;
         if (own) things[n].vertices_before = before_at + b.vertices;
     };
-    if (has_before_)
-        for (const auto& [key, g] : now_.groups) {
-            const auto b = before_.groups.find(key);
-            if (b == before_.groups.end()) continue;
-            if (b->second.count == g.count) {
-                for (uint32_t n = g.first, m = b->second.first; n != ~0u; n = now_.things[n].next, m = before_.things[m].next) pair(n, m);
-            } else if (uint64_t(g.count) * b->second.count <= kMostPairs) {  // one came or went: each is the one that is nearest
-                for (uint32_t n = g.first; n != ~0u; n = now_.things[n].next) {
+    const auto sort = [](Picture& p) {
+        for (uint32_t n = 0; n < p.things.size(); ++n) p.order.emplace_back(p.things[n].key, n);
+        std::ranges::sort(p.order);
+    };
+    if (std::ranges::equal(now_.things, before_.things, {}, &Known::key, &Known::key)) {  // as in most pictures
+        std::swap(now_.order, before_.order);
+        for (uint32_t n = 0; has_before_ && n < counts.things; ++n) pair(n, n);
+    } else {
+        sort(now_);
+        if (before_.order.empty()) sort(before_);
+        const auto &a = now_.order, &b = before_.order;
+        for (size_t n = 0, m = 0; has_before_ && n < a.size();) {
+            const uint64_t key = a[n].first;
+            size_t n1 = n, m1 = m;
+            while (n1 < a.size() && a[n1].first == key) ++n1;
+            while (m < b.size() && b[m].first < key) ++m;
+            for (m1 = m; m1 < b.size() && b[m1].first == key;) ++m1;
+            if (n1 - n == m1 - m) {
+                for (; n < n1; ++n, ++m) pair(a[n].second, b[m].second);
+            } else if ((n1 - n) * (m1 - m) <= kMostPairs) {  // one came or went: each is the one that is nearest
+                for (; n < n1; ++n) {
                     uint32_t best = ~0u;
                     float least = kJump;
-                    for (uint32_t m = b->second.first; m != ~0u; m = before_.things[m].next)
-                        if (const float w = way(now_.things[n], before_.things[m], before_.things[m].first); w >= 0 && w < least) best = m, least = w;
-                    if (best != ~0u) pair(n, best);
+                    for (size_t i = m; i < m1; ++i)
+                        if (const float w = way(now_.things[a[n].second], before_.things[b[i].second], before_.things[b[i].second].first); w >= 0 && w < least) best = b[i].second, least = w;
+                    if (best != ~0u) pair(a[n].second, best);
                 }
             }
+            n = n1, m = m1;
         }
+    }
     for (uint32_t n = 0; n < counts.things; ++n) {
         counts.own_vertices += now_.things[n].own;
         if (!now_.things[n].number) next_number_ = next_number_ % 0x7FFE + 1, now_.things[n].number = next_number_;
