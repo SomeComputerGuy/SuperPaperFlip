@@ -1,4 +1,4 @@
-// The game's plain shapes (bars, frames, dots, bubbles) as what they are: polygons, ovals and lines with a colour, one on top of the
+// The game's simple shapes (bars, frames, dots, eyes, bubbles) as what they are: polygons, ovals and lines with a colour, one on top of the
 // other. Nothing of the original is needed to paint them but its name.
 #pragma once
 #include <cstdint>
