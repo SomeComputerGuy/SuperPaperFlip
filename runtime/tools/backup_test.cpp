@@ -227,6 +227,7 @@ static void single_files() {
     std::string id;
     for (const auto& k : kept) if (k.files[0].look.level == 6) id = k.id;
     check(backup::read_kept(id).error.empty() && restore({true, false, false}) && finish() && levels() == Levels{6, 0, 0, 0}, "and one can be brought back");
+    check(fs::exists(g_at / "save/R8PE/backups") && sets() == 1, "the earlier copies stay with the save in use");
     check(save_file::look(played(game(6), 3600 * 75 + 3599)).minutes == 75, "a save says how long it was played");
     check(backup::free_file() == 2, "a new game has the first empty file");
     start_with({1, 2, 3, 4});
@@ -235,8 +236,6 @@ static void single_files() {
     check(backup::free_file() == 0, "a damaged one is not empty");
     fs::remove(file(3));
     check(backup::free_file() == 4, "one that is not there is");
-    start_with({6, 0, 0, 0});
-    check(fs::exists(g_at / "save/R8PE/backups") && sets() == 1, "the earlier copies stay with the save in use");
 }
 
 static void damaged_zips() {
