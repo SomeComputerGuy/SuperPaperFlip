@@ -40,13 +40,12 @@ void MemoryWatch::look(uint32_t b) {
     const uint32_t size = std::min(kBlock, (first ? memory_.mem1_size : memory_.mem2_size) - at);
     const uint8_t* bytes = (first ? memory_.mem1 : memory_.mem2) + at;
     uint64_t hash;
-    const auto hash_of = [size](const uint8_t* b) { return size % 64 ? hash64(b, size) : quick_hash(b, size); };
     if (uint8_t mixed[kBlock]; memory_.flushed && memory_.flushed->may_have((first ? 0 : kMem2) + at, size)) {
         std::memcpy(mixed, bytes, size);
         memory_.flushed->lay_over((first ? 0 : kMem2) + at, size, mixed);
-        hash = hash_of(mixed);
+        hash = quick_hash(mixed, size);
     } else {
-        hash = hash_of(bytes);
+        hash = quick_hash(bytes, size);
     }
     bytes_hashed_ += size;
     k.looked = look_;

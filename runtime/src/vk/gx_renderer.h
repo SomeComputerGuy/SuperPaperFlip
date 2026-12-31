@@ -179,7 +179,7 @@ private:
         Image color, depth, picture, other;
         std::vector<Framebuffer> framebuffers;
         Rect changed{};
-        VkFramebuffer picture_framebuffer = VK_NULL_HANDLE;
+        VkFramebuffer picture_framebuffer = VK_NULL_HANDLE, shown_framebuffer = VK_NULL_HANDLE;
         bool picture_new = false;
         bool shown_memory = false;
         VkRect2D shown{};
