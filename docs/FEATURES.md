@@ -78,6 +78,7 @@
 | “Cancel” answers No | Now, tried on Linux |
 | Intro Skip | Now, tried on Linux |
 | Cheats, such as unlimited HP, unlimited flipping, free shops and more points | Now, tried on Linux |
+| Harder game, no warning sound at low HP, full healing, light in 7-2, and all cards, maps, characters and Pixls at once | Now, not tried yet |
 
 ## Saves
 

@@ -297,7 +297,12 @@ This is the current button layout. It may still change.
 - **Intro Skip** (off from the start): a new game starts in Flipside, without the story at the beginning
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **“Cancel” answers No** (off from the start): in questions with Yes and No, the button for “Cancel” chooses No; on the Wii it does nothing there
+- **No low HP warning:** the warning sound stays off
 - **Redrawn pictures** (on from the start): the game's pictures, redrawn for today's screens
+
+**Challenges** (**Mods**)
+
+- **Harder game:** you lose twice the HP, and defeated enemies give half the points
 
 **Cheats** (**Mods > Enable cheats**, off from the start)
 
@@ -317,6 +322,9 @@ Switch them on and off while you play. Back up your save first.
 - **No bad effects:** poison, slowness, reversed controls and the like
 - **No countdown** in the Pit of 100 Trials
 - **9999 arcade tokens**
+- **Full healing:** everything that heals fills all your HP
+- **No darkness in 7-2**
+- **Once, at the press of a button:** all cards, all treasure maps, highest attack and HP, all characters, all Pixls
 
 </details>
 
