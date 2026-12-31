@@ -30,7 +30,9 @@
 #include "system/scenes.h"
 #include "system/state.h"
 #include "system/threads.h"
+#include "vk/between.h"
 #include "vk/looks.h"
+#include "vk/lsfg.h"
 #include "vk/still_picture.h"
 #include "vk/vk.h"
 #include "vk/vk_window.h"
@@ -77,7 +79,7 @@ struct { Times build, draw; Clock::duration drew{}; uint32_t pictures = 0; } g_d
 
 // For last_play()
 struct PlayedWith {
-    int rate = 0, aspect = 0;
+    int rate = 0, between = 0, aspect = 0;
     double width = 0, height = 0;  // of the area for the picture
     gfx::GxRenderer::Options options;
     decltype(gfx::looks::chosen()) looks{};
@@ -132,7 +134,8 @@ void adapt(gfx::GxRenderer::Options& o) {
 }
 
 PlayedWith played_with() {
-    PlayedWith p{frame_rate(), gfx::tv_aspect()};
+    PlayedWith p{frame_rate(), gfx::between::times(), gfx::tv_aspect()};
+    if (gfx::fg::loaded()) p.between = -gfx::fg::config().multiplier;
     gfx::picture_area(p.width, p.height);
     p.options = size_of_picture();
     p.looks = gfx::looks::chosen();
@@ -286,7 +289,7 @@ void retrace(uint32_t fields) {
         }
     }
     rest();
-    scenes::after_field();
+    if (rate::of_the_game()) scenes::after_field();
     note_room();
     g_place = scenes::state() & scenes::kInRoom ? scenes::rooms_entered() + 1 : 0;
     tell();
@@ -427,7 +430,10 @@ Play last_play() {
     const PlayedWith now = played_with();
     const std::lock_guard<std::mutex> lock(g_play_mutex);
     if (g_played_with != now || !g_played.enough()) return {};
-    return {true, g_played.steady(), g_played.game()};
+    Play p{true, g_played.steady(), g_played.game(), now.between && gfx::gpu_timestamps()};
+    if (now.between > 0) p.between_fixed_ms = gfx::between::cost().fixed, p.between_sized_ms = gfx::between::cost().sized;
+    else if (now.between) p.between_fixed_ms = gfx::fg::gpu_ms();  // works on the window's picture
+    return p;
 }
 
 Kept keep_picture() {

@@ -703,7 +703,7 @@ int run(int argc, char** argv) {
     if (!state_at.empty() && !names.contains(state_at)) fatal("the map has no %s", state_at.c_str());
     std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
     if (!state_at.empty()) g_state.function = names.at(state_at);
-    if (changed && (!mods::find_sites(program, names, source.sites, error) || !rate::find_sites(program, source.sites, error))) fatal("%s", error.c_str());
+    if (changed && (!mods::find_sites(program, names, source.sites, error) || !rate::find_sites(program, names, source.sites, error))) fatal("%s", error.c_str());
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (g_hud.on)
         g_hud.map = std::make_unique<hud::RoomMap>([&disc] { return art::read_signs(*disc); }), g_hud.map->finish();

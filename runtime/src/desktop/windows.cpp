@@ -152,7 +152,6 @@ void match_display() {
     if (!mode) display_keeper::stop();
 }
 
-
 void full_screen(bool on) {
     SDL_Window* const w = g_game.sdl;
     if (on) {
@@ -310,6 +309,11 @@ float refresh_rate() {
     static const char* const test = getenv("SUPERPAPERFLIP_DISPLAY_HZ");  // for tests with a window system that has no display
     if (test) return (float)atof(test);
     return display_mode::rate(SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay()));
+}
+
+float own_rate() {
+    const SDL_DisplayMode* own = desktop_behind();
+    return own ? display_mode::rate(own) : refresh_rate();
 }
 
 SDL_Window* game() { return g_game.sdl; }

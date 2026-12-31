@@ -3731,7 +3731,7 @@ void show_again() {
 
 void swap() {
     perf_frame();
-    platform::perf_hint_frame();
+    platform::perf_hint_frame(g_game_step);
     apply_frame_generation();
     apply_between();
     static bool sync_gpu = getenv("SUPERPAPERFLIP_SYNC_GPU") != nullptr;

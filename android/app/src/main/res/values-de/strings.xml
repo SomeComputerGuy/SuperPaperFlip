@@ -126,7 +126,7 @@
     <string name="opt_aspect">Seitenverhältnis</string>
     <string name="opt_aspect_hint">Original: 16:9 mit schwarzen Balken. Mehr zeigen: mehr von der Szene statt der Balken, wenn der Bildschirm nicht 16:9 ist. Strecken: füllt den Bildschirm, aber alles wirkt breiter oder höher. Zuschneiden: füllt den Bildschirm, schneidet aber die Ränder ab.</string>
     <string name="opt_frame_rate">Bildrate</string>
-    <string name="opt_frame_rate_hint">Nativ: Das Spiel zeichnet jedes Bild selbst. Interpoliert und Lossless (deine Lossless.dll): Zwischenbilder werden berechnet</string>
+    <string name="opt_frame_rate_hint">Nativ: Das Spiel zeichnet jedes Bild selbst. Interpoliert und Lossless (deine Lossless.dll): Zwischenbilder werden berechnet. Das Spiel selbst läuft immer mit 60, Tasten reagieren also nicht schneller</string>
     <string name="fps_native">Nativ %1$d</string>
     <string name="fps_builtin">Interpoliert %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>

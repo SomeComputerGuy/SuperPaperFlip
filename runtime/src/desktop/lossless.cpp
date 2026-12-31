@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <vector>
 
+#include "../system/mods.h"
+#include "../system/rate.h"
 #include "../vk/between.h"
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
@@ -29,7 +31,6 @@ struct Rate {
     bool lossless() const { return between > 1 && between < kBuiltin; }
     bool builtin() const { return between > kBuiltin; }
 };
-constexpr int kDrawn[] = {60};  // what the game can draw itself
 constexpr Rate kRates[] = {{60, 0}, {120, 0}, {180, 0}, {240, 0}, {60, kBuiltin + 2}, {60, kBuiltin + 3}, {60, kBuiltin + 4}, {120, kBuiltin + 2}, {60, 2}, {60, 3}, {60, 4}, {120, 2}};
 constexpr int kFlows[] = {25, 50, 75, 100};
 constexpr uintmax_t kLargest = 64 << 20;
@@ -43,16 +44,16 @@ bool there() {
     return fs::is_regular_file(g_dll, e);
 }
 
-// every picture stands equally long
-bool even(int fps) {
-    const float hz = windows::refresh_rate(), n = std::round(hz / (float)fps);
-    return n > 0 && std::fabs(hz - n * (float)fps) <= 0.02f * hz;
+// 180 only where every picture stands equally long
+bool shows(int fps) {
+    const float hz = windows::own_rate(), n = std::round(hz / (float)fps);
+    return fps == 180 ? n > 0 && std::fabs(hz - n * (float)fps) <= 0.02f * hz : (float)fps <= hz * 1.1f;
 }
 
 std::vector<Rate> rates(bool dll) {
     std::vector<Rate> all;
     for (const Rate& r : kRates)
-        if (&r == kRates || (std::ranges::find(kDrawn, r.drawn) != std::end(kDrawn) && even(r.fps()) && (dll || !r.lossless()))) all.push_back(r);
+        if (&r == kRates || ((r.drawn == 60 || rate::possible()) && shows(r.fps()) && (dll || !r.lossless()))) all.push_back(r);
     return all;
 }
 
@@ -152,9 +153,11 @@ void use(const std::string& data) {
 }
 
 bool running() { return rate().times() > 1; }
+int fps() { return rate().fps(); }
 
 void apply() {
     const Rate r = rate();
+    mods::set_option("frame_rate", r.drawn);
     gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), options::number("fg_quality", 0) != 0, (float)options::number("fg_flow", 50) / 100, r.times(), options::number("fg_ui_detection", 1) != 0);
     gfx::between::set(r.builtin() ? r.times() : 0);
 }
@@ -178,7 +181,7 @@ std::optional<ui::Row> rate_row() {
 
 ui::Row row() {
     const bool fits = rates(true).size() > 1;
-    Row r = page("fg_title", fits ? installed() : text("fg_needs_display", {std::to_string((int)std::lround(windows::refresh_rate()))}), rows);
+    Row r = page("fg_title", fits ? installed() : text("fg_needs_display", {std::to_string((int)std::lround(windows::own_rate()))}), rows);
     r.indent = rates(there()).size() > 1;
     r.enabled = fits;
     if (const Rate now = rate(); there() && fits) r.values = {!now.lossless() ? text("opt_off") : !gfx::fg::last_error().empty() ? text("fg_not_working") : "×" + std::to_string(now.times())};

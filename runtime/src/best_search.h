@@ -21,6 +21,7 @@ struct Played {
     bool current = false;  // at this place, with the settings of now
     double steady = 0;     // pictures a second
     double game = 0;       // ms a picture that the game's own thread works, without its waits; 0 when not known
+    double between_fixed = 0, between_sized = 0;  // ms for the pictures in between: the part that does not follow the resolution, the other at 480 lines
 };
 
 struct Memory {
@@ -30,9 +31,10 @@ struct Memory {
 };
 
 struct World {
-    int target = 60;       // pictures a second
+    int target = 60;       // pictures a second that the game itself is to draw
     double display = 480;  // lines of the picture that fills it
     Played played;
+    bool between = false;  // pictures are calculated between them
 };
 
 struct Bench {
@@ -60,14 +62,17 @@ class Search {
 public:
     Search(const Values& now, const World& w, Bench& b) : old_(now), w_(w), b_(b) {}
 
-    static bool played(const World& w) { return w.played.current && w.played.steady > 0; }
+    static bool played(const World& w) {
+        const Played& p = w.played;
+        return p.current && p.steady > 0 && (!w.between || p.between_fixed + p.between_sized > 0);
+    }
 
     Report run() {
         if (!played(w_)) return with(State::Later);
         const Load before = measure(old_, 0, 20, true);
         if (!before.whole) return with(State::Failed);
-        now_ = before.ms;
-        chip_ = before.gpu > 0 ? before.gpu : now_;
+        now_ = all(before, old_);
+        chip_ = before.gpu > 0 ? before.gpu + between(old_) : now_;
         const double rate = w_.played.steady / w_.target;
         const bool held = rate >= kHeld;
         missed_ = rate < dynres::Controller::kMissed;
@@ -92,20 +97,20 @@ public:
             low_ = at(low_, lower);
             const Load light = measure(low_, 20, 30);
             if (!light.whole) return with(State::Failed);
-            if (const auto end = without_reach(light.ms)) return *end;
+            if (const auto end = without_reach(all(light, low_))) return *end;
         }
         for (bool warm = true;; warm = false) {
             const Values best = pick();
             if (best == old_) return with(missing_ ? State::Failed : State::Same);
             // the device is warm now: what does not fit any more is not picked again
             const Load t = done_[best] = b_.measure(best, warm, 80, 97);
-            if (fits(t)) return close(State::Found, best);
+            if (fits(t, best)) return close(State::Found, best);
             missing_ |= !t.whole;
             if (best != low_) continue;
             if (!t.whole) return with(State::Failed);
             done_ = {{low_, t}};
-            if (const Load again = measure(old_, 80, 97); again.whole) now_ = again.ms;
-            if (const auto end = without_reach(t.ms)) return *end;
+            if (const Load again = measure(old_, 80, 97); again.whole) now_ = all(again, old_);
+            if (const auto end = without_reach(all(t, best))) return *end;
         }
     }
 
@@ -115,7 +120,7 @@ private:
 
     double share(double of) const { return of * 1000 / w_.target; }
     State kept() const { return now_ > share(1 / kHeld) ? State::Heavier : State::Edge; }
-    bool fits(const Load& l) const { return l.whole && l.ms <= limit_; }
+    bool fits(const Load& l, const Values& v) const { return l.whole && all(l, v) <= limit_; }
 
     // The end of the search when lower settings do not bring the rate; `light` ms a picture with the lightest it may offer
     std::optional<Report> without_reach(double light) {
@@ -141,7 +146,7 @@ private:
                 if (l.steps[s] > high_[l.option]) continue;
                 Values better = best;
                 better[l.option] = l.steps[s];
-                if (fits(measure(better, 60 + (int)(20 * i / kLooks.size()), 80))) best = better;
+                if (fits(measure(better, 60 + (int)(20 * i / kLooks.size()), 80), better)) best = better;
             }
         }
         return best;
@@ -164,7 +169,7 @@ private:
             const size_t mid = (low + high) / 2;
             const bool room = done_.contains(tries[mid]) || room_for(tries[mid]);
             if (!room) out_.memory = true;
-            if (room && fits(measure(tries[mid], 30, 60))) best = tries[mid], low = mid + 1;
+            if (room && fits(measure(tries[mid], 30, 60), tries[mid])) best = tries[mid], low = mid + 1;
             else high = mid;
         }
         return best;
@@ -177,6 +182,8 @@ private:
     }
 
     double lines(const Values& v) const { return v.at(kLines) ? v.at(kLines) : w_.display; }
+    double between(const Values& v) const { return !w_.between ? 0 : w_.played.between_fixed + w_.played.between_sized * lines(v) * lines(v) / (480.0 * 480); }
+    double all(const Load& l, const Values& v) const { return l.ms + between(v); }
     static bool same(double a, double b) { return a < b * kSame && b < a * kSame; }
 
     bool room_for(const Values& v) {

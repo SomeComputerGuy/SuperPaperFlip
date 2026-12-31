@@ -126,7 +126,7 @@
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_hint">Originale: 16:9 con bande nere. Espandi: una parte più ampia della scena al posto delle bande, sugli schermi che non sono 16:9. Allunga: riempie lo schermo, ma tutto appare più largo o più alto. Ritaglia: riempie lo schermo, ma i bordi vengono tagliati.</string>
     <string name="opt_frame_rate">Frequenza dei fotogrammi</string>
-    <string name="opt_frame_rate_hint">Nativo: il gioco disegna ogni fotogramma. Interpolato e Lossless (la tua Lossless.dll): i fotogrammi intermedi vengono calcolati</string>
+    <string name="opt_frame_rate_hint">Nativo: il gioco disegna ogni fotogramma. Interpolato e Lossless (la tua Lossless.dll): i fotogrammi intermedi vengono calcolati. Il gioco stesso va sempre a 60, quindi i tasti non rispondono più in fretta</string>
     <string name="fps_native">Nativo %1$d</string>
     <string name="fps_builtin">Interpolato %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>

@@ -6,7 +6,6 @@
 #include <atomic>
 #include <cmath>
 #include <iterator>
-#include <string_view>
 #include <unordered_map>
 
 #include "../guest_map.h"
@@ -14,12 +13,14 @@
 #include "clock.h"
 #include "interrupts.h"
 #include "machine.h"
+#include "scenes.h"
 #include "threads.h"
 
 namespace rate {
 namespace {
 
 std::atomic<uint32_t> g_wanted{1};  // pictures in a sixtieth
+std::atomic<bool> g_possible{true};
 constexpr uint32_t kSixtieth = (uint32_t)(console::kTicksPerSecond * 1001 / 60'000);  // from one retrace of the console to the next
 
 // What has to be there again after a save state lies in the game's memory, in our part of it.
@@ -46,7 +47,6 @@ struct Variables { uint32_t globals, requests, request, order, camera, seeds[2],
 struct Functions { uint32_t camera, picture_done, hud; } g_call;
 
 bool fast() { return ld32(kParts) != 0; }
-bool again() { return ld32(kPart) != 0; }  // the same step is drawn once more
 uint32_t g_picture_at = 0;                         // the retrace at which the last picture began
 uint64_t g_picture_start = 0, g_picture_away = 0;  // the work when it did, and what others had taken by then
 uint64_t g_due_away = 0;                           // the same at the retrace kDue
@@ -111,7 +111,8 @@ void begin_step(Cpu* c) {
         }
         st32(kPart, 0);
     }
-    if (const uint32_t wanted = g_wanted.load(std::memory_order_relaxed); wanted != parts) {
+    // of a scene that is wound on only few pictures are seen
+    if (const uint32_t wanted = scenes::fast() ? 1 : (uint32_t)rate::wanted() / 60; wanted != parts) {
         st32(kParts, wanted > 1 ? wanted : 0), st32(kFirst, console::machine.video.fields), st32(kCounted, 0), st32(kPart, 0), st32(kDue, 0);
         console::machine.video.field_ticks = kSixtieth / wanted;
         console::schedule(c, console::Event::Retrace, std::max(console::machine.video.field_start + kSixtieth / wanted, console::now(c)));
@@ -168,8 +169,6 @@ Drawing* g_drawing = nullptr;  // is being drawn
 uint32_t g_step = 0, g_picture = 0;  // as in kStep
 constexpr uint32_t kView = 0x54;     // in a camera
 constexpr float kFarthest = 40;      // the way in a sixtieth: more is another place
-
-float left() { return (float)(ld32(kParts) - 1 - ld32(kPart)) / (float)ld32(kParts); }  // of the way, after this picture
 
 Matrix ld_matrix(uint32_t at) {
     Matrix m;
@@ -323,6 +322,7 @@ template <int kSum, int kF> void unadded(Cpu* c) {  // kSum + kF comes next
 struct Place {
     PpcFunc run;   // nullptr: an address for a list or a variable
     int32_t to;    // how far it may go on, 0: it doesn't; the number of the list or variable
+    uint32_t op;   // the first 6 bits of the instruction, 0: none
     uint32_t at[7];
 };
 enum Variable : int32_t { kGlobals = 100, kRequestCount, kRequest, kOrder, kCameraNumber, kSeed, kSeed2, kHud, kCamera, kPictureDone, kHudDrawing };
@@ -331,14 +331,20 @@ enum Variable : int32_t { kGlobals = 100, kRequestCount, kRequest, kOrder, kCame
 }  // namespace
 
 void want(int pictures) { g_wanted.store((uint32_t)std::clamp(pictures / 60, 1, 4), std::memory_order_relaxed); }
-int wanted() { return (int)g_wanted.load(std::memory_order_relaxed) * 60; }
+int wanted() { return possible() ? (int)g_wanted.load(std::memory_order_relaxed) * 60 : 60; }
+bool possible() { return g_possible.load(std::memory_order_relaxed); }
 int parts() { return (int)std::max(ld32(kParts), 1u); }
 bool of_the_game() { return retraces() % (uint32_t)parts() == 0; }
+bool again() { return ld32(kPart) != 0; }
+float left() { return fast() ? (float)(ld32(kParts) - 1 - ld32(kPart)) / (float)ld32(kParts) : 0; }
 
-bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites, std::string& err) {
-    const auto known = std::ranges::find_if(kPrograms, [&](const auto& p) { return p.hash == program.sha256; });
-    if (known == std::end(kPrograms)) return err = "the places for more than 60 pictures a second are not known in this program", false;
-    const int disc = known->column;
+bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
+    const auto drawing = std::ranges::find_if(kPlaces, [](const Place& p) { return p.to == kHudDrawing; });
+    const auto its = map.find("hudDisp");
+    const size_t disc = its == map.end() ? std::size(drawing->at) : (size_t)(std::ranges::find(drawing->at, its->second) - drawing->at);
+    if (disc == std::size(drawing->at)) return err = "the places for more than 60 pictures a second are not known in this program", false;
+    g_possible = std::ranges::all_of(kPlaces, [&](const Place& p) { return !p.at[disc] || !p.op || (program.inText(p.at[disc]) && program.word(p.at[disc]) >> 26 == p.op); });
+    if (!g_possible) return LOG("[rate] the program was changed where more than 60 pictures a second need it as it was"), true;
     for (auto& list : g_lists) list.clear();
     uint32_t* const variables[] = {&g_at.globals, &g_at.requests, &g_at.request, &g_at.order, &g_at.camera, &g_at.seeds[0], &g_at.seeds[1], &g_at.hud, &g_call.camera, &g_call.picture_done, &g_call.hud};
     for (const Place& p : kPlaces) {

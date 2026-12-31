@@ -813,7 +813,7 @@ final class OptionsMenu extends Dialog {
         }
         indentNext = rates.length > 1;
         final int most = Math.round(FrameRate.fastest(a.lossless.display()));
-        final boolean fits = FrameRate.values(true, a.lossless.display()).length > 1;
+        final boolean fits = FrameRate.values(true, false, a.lossless.display()).length > 1;
         OptionRow r = rowText(a.getString(R.string.fg_title), !fits ? a.getString(R.string.fg_needs_display, most) : a.getString(dllHint()));
         submenu(r, fits ? a.lossless.state() : "", () -> openPage(this::losslessPage));
         if (!fits) dimLast();

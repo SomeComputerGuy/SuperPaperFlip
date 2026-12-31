@@ -191,7 +191,7 @@ std::optional<uint64_t> tid_cpu_ns(int32_t tid) {
 }
 }  // namespace
 
-void perf_hint_frame() {
+void perf_hint_frame(int64_t step_ns) {
     std::lock_guard<std::mutex> lk(g_hint_mu);
     if (!adpf_load()) {
         big_cores_decide(false);
@@ -212,7 +212,7 @@ void perf_hint_frame() {
         g_hint_cpu[i] = *now;
         i++;
     }
-    const int64_t target = 13000000;
+    const int64_t target = step_ns * 78 / 100;
     const bool changed = std::exchange(g_adpf.targetNs, target) != target;
     if (!g_adpf.session) {
         APerformanceHintManager* m = g_adpf.getManager();
@@ -267,7 +267,7 @@ void prefer_big_cores() {
     if (g_big_state == 1) big_cores_apply(tid);
 }
 #else
-void perf_hint_frame() {}
+void perf_hint_frame(int64_t) {}
 void prefer_big_cores() {}
 #endif
 

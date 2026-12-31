@@ -41,6 +41,7 @@
 #include "../system/ios.h"
 #include "../system/captions.h"
 #include "../system/mods.h"
+#include "../system/rate.h"
 #include "../system/scenes.h"
 #include "../system/sound_mixer.h"
 #include "../vk/between.h"
@@ -581,6 +582,7 @@ JNI_FN(jintArray, bestReport)(JNIEnv* env, jclass) {
     }
     return numbers(env, v);
 }
+JNI_FN(jboolean, moreThan60Possible)(JNIEnv*, jclass) { return rate::possible(); }
 JNI_FN(jint, frameRate)(JNIEnv*, jclass) { return live::frame_rate(); }
 JNI_FN(jboolean, statesWorking)(JNIEnv*, jclass) { return g_started && states::working(); }
 JNI_FN(void, holdStart)(JNIEnv*, jclass, jboolean on) { states::hold_start(on); }

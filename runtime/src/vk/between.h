@@ -26,11 +26,19 @@ struct Scene {
     const std::vector<VkRect2D>& scissors;         // of each view, in the picture
 };
 // a place for the scene of this picture, before anything is drawn over it; what the last one had is that of the picture before
-Image& scene(VkExtent2D size);
+Image& scene(VkExtent2D size, float lines);  // of the console's whole picture
 VkFramebuffer scene_frame(VkRenderPass pass);  // to draw into it
 gx::Moves& moves();
 void take(const Scene& scene, gx::Moves::Way way, bool covered);
 void forget();  // the next picture has none before it
+
+struct Cost { float fixed, sized; };  // ms of the graphics chip for each picture of the game: whatever the resolution, and at 480 lines
+Cost cost();
+struct Work {  // is timed; `sized`: it follows the resolution
+    explicit Work(bool sized);
+    ~Work();
+    int span;
+};
 
 struct Timed {  // the processor's part, for the log
     Timed();

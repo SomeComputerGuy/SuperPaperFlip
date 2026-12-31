@@ -9,6 +9,7 @@
 #include "../gx/parser.h"
 #include "../gx/regs.h"
 #include "../guest_map.h"
+#include "rate.h"
 #include "runtime.h"
 
 namespace health_bars {
@@ -20,6 +21,7 @@ constexpr uint32_t kView = 0x54, kProjection = 0x94, kCamera3d = 5, kHeld = 0x35
 constexpr int kEndless = 99;    // HP of what cannot be beaten
 constexpr int kScene = 45;      // pictures; flipping and being hit hold the player for less
 constexpr float kLowest = -0.96f;  // a bar stays in the picture when its enemy stands at the lower edge
+constexpr float kElsewhere = 40;  // the way in a step: more is another place
 constexpr float kFollow = 1 / 20.f;  // of a whole bar, a picture
 
 struct Range { uint16_t first, last; };
@@ -77,6 +79,13 @@ void set_state(Commands& c) {
 }
 
 std::array<float, 535> g_shown;  // of each enemy; follows what it has
+using Spot = std::array<float, 3>;
+struct Way {
+    uint32_t step = 0;  // the last one it was drawn in
+    Spot now{}, before{};
+};
+std::array<Way, 535> g_ways;     // of each enemy, as the camera sees it
+uint32_t g_step = 0;
 int g_scene = 0;                 // so many pictures the player has been held
 
 }  // namespace
@@ -84,7 +93,8 @@ int g_scene = 0;                 // so many pictures the player has been held
 const std::vector<uint8_t>& commands(const Where& where) {
     static Commands c;
     c.bytes.clear();
-    g_scene = ld8(where.player + kHeld) ? g_scene + 1 : 0;
+    const bool again = rate::again();
+    if (!again) g_step++, g_scene = ld8(where.player + kHeld) ? g_scene + 1 : 0;
     const uint32_t npcs = ld32(where.npcs), camera = ld32(where.cameras + 4 * kCamera3d);
     if (g_scene > kScene || !npcs || !camera) return c.bytes;
     struct Quad { float x0, y0, x1, y1; uint32_t color; };
@@ -103,11 +113,18 @@ const std::vector<uint8_t>& commands(const Where& where) {
         if (hp.now <= 0 || hp.most <= 1 || (!boss && (hp.most >= kEndless || in(kThings, kind)))) continue;
         const float now = std::min(1.f, (float)hp.now / (float)hp.most);
         float& shown = g_shown[i];
-        shown = shown < now ? now : std::max(now, shown - kFollow);
+        shown = shown < now ? now : std::max(now, shown - (again ? 0 : kFollow));
 
-        float p[3], at[3];  // as the camera sees it
+        float p[3];
+        Spot at;  // as the camera sees it
         for (int k = 0; k < 3; k++) p[k] = number(npc + kPosition + 4 * k);
         for (int k = 0; k < 3; k++) at[k] = view[4 * k] * p[0] + view[4 * k + 1] * p[1] + view[4 * k + 2] * p[2] + view[4 * k + 3];
+        // on its way with the enemy, which rate.cpp draws moving
+        if (Way& way = g_ways[i]; way.step != g_step) way = {g_step, at, way.step + 1 == g_step ? way.now : at};
+        for (int k = 0; k < 3; k++)
+            if (std::fabs(at[k] - g_ways[i].before[k]) > kElsewhere) g_ways[i].before = at;
+        if (const float left = rate::left(); left != 0)
+            for (int k = 0; k < 3; k++) at[k] -= (at[k] - g_ways[i].before[k]) * left;
         const auto seen = [&](int row, float x, float y) { return projection[4 * row] * x + projection[4 * row + 1] * y + projection[4 * row + 2] * at[2] + projection[4 * row + 3]; };
         const float w = seen(3, at[0], at[1]);
         if (!(w > 0) || std::fabs(seen(2, at[0], at[1])) > w) continue;

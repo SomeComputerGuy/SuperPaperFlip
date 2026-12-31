@@ -1187,7 +1187,8 @@ void GxRenderer::keep_scene(const gx::Copy& c) {
     gx::CopyShape s(c);
     const VkRect2D part = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}, true);
     end_pass();
-    Image& to = between::scene(part.extent);
+    Image& to = between::scene(part.extent, options_.scale_y * 480 / options_.wide.y);
+    const between::Work work(true);
     if (!copies_as_it_is(c)) {
         s.half = s.depth = s.luminance = false;
         return copy_picture(s, c, kDisplay, to, between::scene_frame(copy_pass_));

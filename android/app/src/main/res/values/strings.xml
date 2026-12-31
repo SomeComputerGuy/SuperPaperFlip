@@ -129,7 +129,7 @@
     <string name="opt_aspect">Aspect ratio</string>
     <string name="opt_aspect_hint">Original: 16:9 with black bars. Expand: more of the scene instead of the bars, on screens that are not 16:9. Stretch: fills the screen, but everything looks wider or taller. Crop: fills the screen, but cuts off the edges.</string>
     <string name="opt_frame_rate">Frame rate</string>
-    <string name="opt_frame_rate_hint">Native: the game draws every picture itself. Interpolated and Lossless (your Lossless.dll): pictures are calculated in between</string>
+    <string name="opt_frame_rate_hint">Native: the game draws every picture itself. Interpolated and Lossless (your Lossless.dll): pictures are calculated in between. The game itself always runs at 60, so buttons react no faster</string>
     <string name="fps_native">Native %1$d</string>
     <string name="fps_builtin">Interpolated %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>

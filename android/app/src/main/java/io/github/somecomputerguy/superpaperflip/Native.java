@@ -145,6 +145,7 @@ final class Native {
     static native float[] perfStats();  // fps, ms, longest ms, pictures shown per second, 0, frames and seconds since the start, width, height
     static native boolean vsyncMatters();
     static native boolean dynamicResolutionPossible();
+    static native boolean moreThan60Possible();              // the game itself can draw them: not in a copy that was changed there
     static native String checkFrameGenDll(String path);        // null: a Lossless.dll that can be used
     static native boolean frameGenDllTested(String path);
     static native void setBetween(int times);                  // our own pictures in between, 0: none

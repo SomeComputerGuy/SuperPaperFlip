@@ -87,6 +87,42 @@ struct {
     int64_t cpu_ns = 0;
 } g_counts;
 
+// ---- what it costs the graphics chip
+constexpr uint32_t kSlots = 3, kSpans = 2 + 2 * (kMostTimes - 1);
+struct Watch {
+    int times = 0;
+    float area = 1;
+    uint32_t spans = 0;
+    bool sized[kSpans];
+} g_watches[kSlots];
+VkQueryPool g_clock = VK_NULL_HANDLE;
+uint32_t g_watch = 0;
+std::atomic<float> g_fixed_ms{0}, g_sized_ms{0};
+
+void read(const Watch& w, uint32_t slot) {
+    uint64_t t[2 * kSpans];
+    if (!w.spans || w.times != g_times || vkGetQueryPoolResults(R.device, g_clock, 2 * kSpans * slot, 2 * w.spans, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
+    float fixed = 0, sized = 0;
+    for (uint32_t i = 0; i < w.spans; ++i) (w.sized[i] ? sized : fixed) += float(double(std::max(t[2 * i + 1], t[2 * i]) - t[2 * i]) * R.props.limits.timestampPeriod * 1e-6);
+    const float usual = g_fixed_ms + g_sized_ms * w.area;
+    // a still scene costs next to nothing: stays near the moving ones
+    const float share = usual <= 0 ? 1.0f : fixed + sized > usual ? 0.1f : 0.002f;
+    g_fixed_ms = g_fixed_ms + (fixed - g_fixed_ms) * share;
+    g_sized_ms = g_sized_ms + (sized / w.area - g_sized_ms) * share;
+}
+void watch(float lines) {  // a picture begins, outside of a pass
+    if (!gpu_timestamps()) return;
+    if (!g_clock) {
+        VkQueryPoolCreateInfo i{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        i.queryType = VK_QUERY_TYPE_TIMESTAMP, i.queryCount = 2 * kSpans * kSlots;
+        VK_CHECK(vkCreateQueryPool(R.device, &i, nullptr, &g_clock));
+    }
+    g_watch = (g_watch + 1) % kSlots;
+    read(g_watches[g_watch], g_watch);
+    g_watches[g_watch] = {g_times, lines * lines / (480 * 480), 0, {}};
+    vkCmdResetQueryPool(command_buffer(), g_clock, 2 * kSpans * g_watch, 2 * kSpans);
+}
+
 bool create() {
     if (g_gpu.step) return true;
     static bool failed = false;
@@ -227,6 +263,7 @@ void draw_motion(Target& to, float time) {
     Image &before = g_pictures.objects[g_pictures.now ^ 1].image, &now = time < 1 ? g_pictures.objects[g_pictures.now].image : before;
     const VkDescriptorSet objects = pictures({{&now, g_gpu.exact}, {&before, g_gpu.exact}});
     const ProfName name("movement");
+    const Work work(false);
     begin(to, g_gpu.motion, true);
     const VkCommandBuffer cmd = command_buffer();
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_gpu.motion_layout, 2, 1, &objects, 0, nullptr);
@@ -250,12 +287,28 @@ void draw_motion(Target& to, float time) {
 
 }  // namespace
 
-void set(int times) { g_times = times >= 2 && times <= kMostTimes ? times : 0; }
+void set(int times) {
+    const int now = times >= 2 && times <= kMostTimes ? times : 0;
+    if (g_times.exchange(now) != now) g_fixed_ms = g_sized_ms = 0;
+}
 int times() { return g_times; }
 bool on() { return g_times > 0; }
 gx::Moves& moves() { return g_moves; }
 
-Image& scene(VkExtent2D size) {
+Cost cost() { return {g_fixed_ms, g_sized_ms}; }
+Work::Work(bool sized) : span(-1) {
+    Watch& w = g_watches[g_watch];
+    if (!g_clock || w.spans == kSpans) return;
+    end_pass();
+    w.sized[span = int(w.spans++)] = sized;
+    vkCmdWriteTimestamp(command_buffer(), VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_clock, 2 * (kSpans * g_watch + uint32_t(span)));
+}
+Work::~Work() {
+    if (span >= 0) vkCmdWriteTimestamp(command_buffer(), VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_clock, 2 * (kSpans * g_watch + uint32_t(span)) + 1);
+}
+
+Image& scene(VkExtent2D size, float lines) {
+    watch(lines);
     if (size.width != g_pictures.size.width || size.height != g_pictures.size.height) {
         forget();
         drop_pictures();
@@ -335,6 +388,7 @@ Screen& make(int place, int n, float time, Screen& whole) {
     Image &scene = g_pictures.scenes[g_pictures.now].image, &before = g_pictures.scenes[g_pictures.now ^ 1].image;
     const VkDescriptorSet set = pictures({{&g_pictures.motion.image, g_gpu.exact}, {&scene, R.linearClamp}, {&before, R.linearClamp}, {&whole.img, R.linearClamp}});
     const ProfName name("picture in between");
+    const Work work(true);
     begin(to, g_gpu.color, false);
     const VkCommandBuffer cmd = command_buffer();
     const Step step{{whole.part.offset.x, whole.part.offset.y}, {int(g_pictures.size.width), int(g_pictures.size.height)}, time, int(g_pictures.cell), g_covered};

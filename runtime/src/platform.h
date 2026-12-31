@@ -39,7 +39,7 @@ private:
 };
 // once per frame of the game (render thread): reports the frame's CPU work of the game, render and present
 // threads to Android's performance hint session (no-op elsewhere)
-void perf_hint_frame();
+void perf_hint_frame(int64_t step_ns);  // from one of the game's pictures to the next
 // CPU time consumed by a thread so far, in microseconds (0 if unavailable)
 uint64_t thread_cpu_us(pthread_t t);
 

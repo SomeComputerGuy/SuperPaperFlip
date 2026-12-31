@@ -56,7 +56,7 @@ void look_again();    // states::wanted() or states::holds() has changed
 void stop();          // holds it for good; a save that is being written is finished first
 
 // ---- "Find the best settings" (best_settings.h)
-int frame_rate();        // pictures a second that the game is to draw
+int frame_rate();        // pictures a second that the game is to draw, without those calculated in between
 void set_display(int width, int height);  // of the desktop while the display is switched to another mode; 0: it is not
 double display_lines();  // of the largest picture that has room
 // the last second of play
@@ -64,6 +64,8 @@ struct Play {
     bool current = false;   // it was whole, at the place and with the settings of now
     double steady = 0;      // pictures a second
     double game_ms = 0;     // per picture, the game's own thread at work
+    bool between = false;   // pictures are calculated in between, and what they cost can be measured
+    double between_fixed_ms = 0, between_sized_ms = 0;  // the graphics chip's work for them: whatever the resolution, and at 480 lines
 };
 Play last_play();
 // The picture that the game stands still at, drawn again and again without being shown. From one other thread, and only while

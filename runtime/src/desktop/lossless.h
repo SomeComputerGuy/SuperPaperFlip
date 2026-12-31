@@ -9,6 +9,7 @@ namespace desktop::lossless {
 
 void use(const std::string& data);
 bool running();     // pictures are calculated in between
+int fps();          // that are shown, with them
 void apply();       // the display or a setting is another one
 std::optional<ui::Row> rate_row();  // nothing when there is no choice
 ui::Row row();

@@ -216,7 +216,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
 - **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
-- **Frame rate:** 60 fps, also with a European disc; up to 240 fps with pictures calculated in between, by the app itself or by Lossless Scaling, if you have it (new, not tried on a device yet)
+- **Frame rate:** 60 fps, also with a European disc; 120, 180 or 240 fps on a display that can show it, drawn by the game itself or with pictures calculated in between, by the app or by Lossless Scaling, if you have it (new, not tried on a device yet)
 - **Your disc image:** read directly, in all common formats; a changed copy of the game can be loaded anyway, after a warning
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
@@ -225,7 +225,6 @@ You can also [build it yourself](docs/BUILD.md).
 
 **Planned**
 
-- **Frame rate:** up to 120 fps drawn by the game itself, at up to 4K if your device can keep up
 - **Two screens:** a map and the HUD on the lower one
 - **Mods:** HD textures, and your own mods
 - **Rumble**
@@ -374,14 +373,20 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
-- **Interpolated:** the app calculates pictures in between, for 120, 180 or 240 fps. It needs no other file and is new, not tried on a device yet.
-  - Choose it under **Graphics > Frame rate**. Only rates that your display shows evenly are offered: 120 fps needs 120 Hz, for example.
-  - The game itself still runs at 60 fps, so nothing in it changes. A picture in between takes less of the graphics chip than one of the game.
+- **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways. All are new and not tried on a device yet.
+  - The list has what your display can show: 120 fps from about 120 Hz on, 240 fps from about 240 Hz on. 180 fps is there only where every picture stands equally long, for example at 180 or 360 Hz.
+  - The game itself always runs 60 times a second, as on the Wii. So it plays the same, and the buttons do not react faster.
+- **Native:** every picture is drawn completely. In those between two steps of the game, everything that moves, and the view, is drawn a part of its way further.
+  - It adds no delay and looks the cleanest, but your device draws two, three or four times as much. What it cannot keep up with makes the game slower.
+  - Fades, sliding textures and appearing letters still change 60 times a second. In long comparisons a few places differed by less than a thousandth of a unit, and a few sounds began 3 thousandths of a second earlier or later.
+- **Interpolated:** the app calculates the pictures in between. It needs no other file.
+  - A picture in between takes less of the graphics chip than one of the game.
   - It adds about one picture of delay. When the room changes or the view turns, the game's own picture stays for a moment longer instead.
-- **Lossless Scaling:** calculates such pictures in another way, also for 120, 180 or 240 fps.
+- **Lossless Scaling:** calculates such pictures in another way.
   - It needs `Lossless.dll` from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (tested with 3.2.2). The app does not contain it.
   - Copy the file to your device and choose it under **Graphics > Frame generation**, then choose the **Frame rate** above.
   - It adds about one picture of delay and takes a part of the graphics chip.
+- **Both together:** on a display with 240 Hz, 240 fps are also there as 120 drawn pictures and one calculated after each.
 - **Resolution:** under **Graphics > Resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
 - **Too slow?** Choose a lower resolution there, or let the game measure what your device can hold: stand in a busy place, then **Graphics > Find the best settings** (about a minute).
 - **Enlarging:** on the same page as the resolution, how a picture smaller than your display is made larger.

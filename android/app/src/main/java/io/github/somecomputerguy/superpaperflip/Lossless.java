@@ -57,15 +57,23 @@ final class Lossless {
 
     float[] display() { return rates(a.pictureDisplay()); }
 
-    /** for a window with the picture: the slowest mode of the display that shows all pictures evenly; 0: Android chooses */
+    private int[] values(float[] display) { return FrameRate.values(there(), Native.moreThan60Possible(), display); }
+
+    /** for a window with the picture: the slowest mode of the display that shows all pictures evenly, else the slowest one that is fast enough; 0: Android chooses */
     int mode(Display on) {
-        final int fps = FrameRate.fps(rate(FrameRate.values(there(), rates(on))));
+        final int fps = FrameRate.fps(rate(values(rates(on))));
         if (fps <= 60) return 0;
         final Display.Mode now = on.getMode();
         Display.Mode best = null;
-        for (Display.Mode m : on.getSupportedModes())
-            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && FrameRate.even(fps, new float[] {m.getRefreshRate()})
-                    && (best == null || m.getRefreshRate() < best.getRefreshRate())) best = m;
+        boolean even = false;
+        for (Display.Mode m : on.getSupportedModes()) {
+            if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) continue;
+            final boolean its = FrameRate.even(fps, new float[] {m.getRefreshRate()});
+            if (!its && (even || m.getRefreshRate() < fps - 1)) continue;
+            if (best != null && its == even && m.getRefreshRate() >= best.getRefreshRate()) continue;
+            best = m;
+            even = its;
+        }
         return best == null ? 0 : best.getModeId();
     }
 
@@ -76,7 +84,7 @@ final class Lossless {
         w.setAttributes(p);
     }
 
-    int[] rates() { return FrameRate.values(there(), display()); }
+    int[] rates() { return values(display()); }
 
     int rate() { return rate(rates()); }
 
@@ -111,7 +119,8 @@ final class Lossless {
     /** Another display may not show what was chosen. The running game takes it on with its next picture. */
     void apply() {
         final float[] display = display();
-        final int rate = rate(FrameRate.values(there(), display));
+        final int rate = rate(values(display));
+        Native.setOption("frame_rate", FrameRate.base(rate));
         Native.setOption("display_hz", Math.round(FrameRate.fastest(display)));
         Native.setFrameGenRiskAccepted(a.prefs.getBoolean("fg_risk_ok", false));
         Native.applyFrameGen(FrameRate.lossless(rate), dll(a).getAbsolutePath(), a.prefs.getBoolean("fg_quality", false), flow() / 100f, FrameRate.times(rate), a.prefs.getBoolean("fg_ui_detection", true));

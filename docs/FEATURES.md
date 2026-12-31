@@ -65,9 +65,9 @@
 | Feature | State |
 | --- | --- |
 | 60 fps, as on the Wii | Now |
+| 120, 180 or 240 fps drawn completely (Native), on a display that can show it | Now, not tried on a device yet; the game itself still runs 60 times a second, so it plays the same and buttons do not react faster; what moves is drawn on its way in between |
 | Up to 240 fps with pictures calculated in between by the app (Interpolated) | Now, not tried on a device yet |
 | Up to 240 fps with Lossless Scaling and your own `Lossless.dll` | Now, not tried on a device yet |
-| Up to 120 fps drawn by the game itself | Planned |
 
 ## Controls
 

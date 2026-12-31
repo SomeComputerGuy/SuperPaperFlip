@@ -43,7 +43,7 @@ bool g_plain = false;
 void apply(const std::string& name) {
     const auto number = [](const std::string& n, int usual) { return in_use(n, usual); };
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
-    if (name == "match_display" || name == "res_lines" || name == "tv_aspect") windows::match_display_soon(name == "match_display" ? 0 : kChoiceSettles);
+    if (name == "match_display" || name == "res_lines" || name == "tv_aspect" || name == "frame_rate" || name == "between") windows::match_display_soon(name == "match_display" ? 0 : kChoiceSettles);
     if (name == "match_display") return;
     if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "dyn_res") gfx::set_dynamic_resolution_min(on(false) ? 0.75f : 0);  // 540 lines
