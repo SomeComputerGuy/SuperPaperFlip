@@ -82,6 +82,7 @@
 | Dead zones of the sticks | Now, not tried yet |
 | Shortcuts for save states, sound and more | Now, not tried yet |
 | Guide for a new controller, and a notice when it is gone | Now, not tried yet |
+| Set up a controller that the computer does not know, by pressing its buttons one after another | Now, not tried with a real one yet |
 | Layout editor and flexible style for the touch controls | Now, not tried yet |
 | Rumble | Now, not tried yet |
 | Scenes and text run faster while a button is held | Now, tried in tests |

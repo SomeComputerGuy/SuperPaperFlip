@@ -44,6 +44,9 @@ void test_rumble();
 
 // Once each: a controller without settings of its own, at its first button, and the loss of the only one, which was in use.
 bool take_new(button_names::Pad& pad);
+SDL_JoystickID take_unknown();   // one that SDL does not know (teach.h), at its first button
+void taught(SDL_JoystickID id);  // it knows it now
+button_names::Pad about(SDL_JoystickID id);
 bool take_lost();
 bool connected();
 void show_marks();  // the player chose other button pictures ("button_pictures": 0 those of the controller, 1 the game's own, then button_names::Style)

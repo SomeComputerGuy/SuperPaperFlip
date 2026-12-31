@@ -18,6 +18,7 @@
 #include "../ui/texts.h"
 #include "options.h"
 #include "shortcuts.h"
+#include "teach.h"
 
 namespace desktop::controls {
 namespace {
@@ -57,7 +58,7 @@ Uint64 g_notch_until = 0;
 SDL_JoystickID g_sensing = 0;  // the controller whose sensors are the Remote's
 float g_felt[3] = {0, 1, 0};
 Uint64 g_sensed = 0;           // nanoseconds
-SDL_JoystickID g_new = 0;
+SDL_JoystickID g_new = 0, g_unknown = 0;
 std::set<std::string> g_offered;  // the question about each controller comes once while the app runs
 bool g_lost = false;
 
@@ -261,12 +262,14 @@ void init() {
         for (int i = 0; i < n; i++) add(ids[i]);
         SDL_free(ids);
     }
+    teach::open();
     std::thread(follow_motor).detach();
 }
 
 void end() { use_motor(nullptr); }
 
 void event(const SDL_Event& e) {
+    if (teach::event(e, !g_held)) g_unknown = e.jbutton.which;
     switch (e.type) {
     case SDL_EVENT_GAMEPAD_ADDED: return add(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_REMOVED: return remove(e.gdevice.which);
@@ -331,6 +334,19 @@ bool take_new(Pad& pad) {
     const Open* p = find(std::exchange(g_new, 0));
     if (p) pad = p->about, g_offered.insert(pad.key);
     return p;
+}
+
+SDL_JoystickID take_unknown() { return std::exchange(g_unknown, 0); }
+
+void taught(SDL_JoystickID id) {
+    remove(id);
+    add(id);
+    g_lost = false;
+}
+
+Pad about(SDL_JoystickID id) {
+    const Open* p = find(id);
+    return p ? p->about : Pad{};
 }
 
 bool take_lost() { return std::exchange(g_lost, false); }

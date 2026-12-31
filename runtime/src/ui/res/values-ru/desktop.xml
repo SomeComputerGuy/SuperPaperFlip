@@ -21,6 +21,17 @@
     <string name="pc_update_ask_text">Искать новую версию SuperPaperFlip на GitHub при каждом запуске? Перед установкой приложение спросит разрешение.\n\nНикакие данные о вас и вашей игре не отправляются.</string>
     <string name="pc_fullscreen">Полноэкранный режим</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="teach_title">Контроллер не распознан</string>
+    <string name="teach_hint">Если контроллер в игре не работает, нажмите его кнопки по очереди, и он заработает</string>
+    <string name="teach_begin">Нажмите любую кнопку контроллера.</string>
+    <string name="teach_offer">%1$s подключён, но SuperPaperFlip не знает его кнопок.\n\nЧтобы настроить его, нажмите на нём любую кнопку. Затем нажимайте кнопки по очереди, как показано, и он заработает.</string>
+    <string name="teach_none">Все подключённые контроллеры распознаны и работают без этого.\n\nЕсли вашего нет, проверьте, что он подключён и включён.</string>
+    <string name="teach_step">Нажмите эту кнопку (%1$s из %2$s)</string>
+    <string name="teach_step_text">Такой нет? Нажмите уже использованную.</string>
+    <string name="teach_skip">Пропустить</string>
+    <string name="teach_too_few">Нужны как минимум нижняя и правая из четырёх кнопок справа. Ничего не изменено.</string>
+    <string name="left_stick_way">Левый стик %1$s</string>
+    <string name="right_stick_way">Правый стик %1$s</string>
     <string name="pc_match_display">Подстраивать разрешение экрана под игру</string>
     <string name="pc_match_display_hint">В полноэкранном режиме экран переключается на разрешение игры. На слабых графических чипах игра работает быстрее, но меню и тексты менее чёткие. Не действует, пока выбрано разрешение «Авто».</string>
     <string name="opt_perf_hint">Частота кадров, время кадра, нагрузка, температуры, батарея, текущие настройки</string>

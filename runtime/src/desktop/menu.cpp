@@ -737,6 +737,9 @@ Wish tick() {
             if (button_names::Pad pad; controls::take_new(pad)) {
                 show(true);
                 controls_menu::offer(pad);
+            } else if (const SDL_JoystickID id = controls::take_unknown()) {
+                show(true);
+                controls_menu::offer_lesson(id);
             } else if (controls::take_lost()) {
                 show(true);
                 tell_now(text("pad_lost_text"), "pad_lost_title");

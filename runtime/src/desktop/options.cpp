@@ -93,6 +93,13 @@ std::string word(const std::string& name, const std::string& otherwise) {
     return value ? *value : otherwise;
 }
 
+std::map<std::string, std::string> all_of(const std::string& start) {
+    std::map<std::string, std::string> all;
+    for (const auto& [name, value] : g_file.shared())
+        if (name.starts_with(start)) all[name] = value;
+    return all;
+}
+
 bool set(const std::string& name, const std::string& value) {
     const bool written = g_file.set(name, value);
     apply(name);

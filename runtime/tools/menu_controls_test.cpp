@@ -11,6 +11,7 @@
 #include "desktop/controls.h"
 #include "desktop/options.h"
 #include "desktop/shortcuts.h"
+#include "desktop/teach.h"
 #include "input/controls.h"
 #include "live.h"
 #include "platform.h"
@@ -32,6 +33,12 @@ bool set(const std::string& name, const std::string& value) {
     return true;
 }
 bool set(const std::string& name, int value) { return set(name, std::to_string(value)); }
+std::map<std::string, std::string> all_of(const std::string& start) {
+    std::map<std::string, std::string> all;
+    for (const auto& [name, value] : g_options)
+        if (name.starts_with(start)) all[name] = value;
+    return all;
+}
 }  // namespace desktop::options
 
 namespace desktop::shortcuts { void run(int) {} }
@@ -113,11 +120,73 @@ std::string key_of(SDL_JoystickID id) {
     return guid;
 }
 
+// A stick of an old kind: ten buttons and one hat in an order of its own, two axes; SDL has no table for it
+void lesson(void (*check)(bool ok, const char* what)) {
+    constexpr int kButtons[] = {2, 1, 3, 0, 4, 5, 6, 7, 8, 9};  // bottom, right, left, top, L1, R1, L2, R2, Select, Start
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = SDL_JOYSTICK_TYPE_UNKNOWN;
+    d.vendor_id = 0x0079, d.product_id = 0xFFF6;
+    d.naxes = 2, d.nbuttons = 10, d.nhats = 1;
+    d.name = "Old, one";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
+    loop(100ms);
+    SDL_Joystick* j = SDL_GetJoystickFromID(id);
+    if (!j) return check(false, "a controller that SDL does not know is opened");
+    check(!SDL_IsGamepad(id), "one without a table is no gamepad for SDL");
+    press(id, 0);
+    check(controls::take_unknown() == id, "it is asked about at its first button");
+    press(id, 0);
+    check(!controls::take_unknown(), "once");
+    controls::hold(true);
+    teach::Lesson learns(id);
+    learns.tick();
+    const auto let_go = [&] { return loop(20ms), learns.tick(); };
+    bool steps = true;
+    const auto tap = [&](int button) {
+        SDL_SetJoystickVirtualButton(j, button, true), loop(20ms);
+        steps &= !learns.tick();
+        SDL_SetJoystickVirtualButton(j, button, false);
+        steps &= let_go();
+    };
+    for (const int b : kButtons) tap(b);
+    tap(2), tap(2);  // it has no buttons under the sticks
+    for (const Uint8 way : {SDL_HAT_UP, SDL_HAT_DOWN, SDL_HAT_LEFT, SDL_HAT_RIGHT}) {
+        SDL_SetJoystickVirtualHat(j, 0, way), loop(20ms);
+        steps &= !learns.tick();
+        SDL_SetJoystickVirtualHat(j, 0, SDL_HAT_CENTERED);
+        steps &= let_go();
+    }
+    for (int axis = 0; axis < 2; axis++) {
+        SDL_SetJoystickVirtualAxis(j, axis, axis ? -32767 : 32767), loop(20ms);
+        steps &= !learns.tick();
+        SDL_SetJoystickVirtualAxis(j, axis, 0);
+        steps &= let_go();
+    }
+    tap(2), tap(2);  // nor a second stick
+    check(steps && learns.step() == teach::kSteps, "each press is one step, also one that was used before");
+    check(learns.table() == "a:b2,b:b1,x:b3,y:b0,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,back:b8,start:b9,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,", "the table is what was pressed");
+    learns.keep();
+    controls::taught(id);
+    controls::hold(false);
+    loop(50ms);
+    check(SDL_IsGamepad(id) && controls::about(id).id == id && teach::is_taught(id), "from then on SDL knows it");
+    SDL_Gamepad* pad = SDL_GetGamepadFromID(id);
+    SDL_SetJoystickVirtualButton(j, 2, true);
+    SDL_SetJoystickVirtualAxis(j, 1, -32767);
+    loop(50ms);
+    check(pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH) && SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY) < -32000, "its buttons and its stick are where they belong");
+    SDL_DetachVirtualJoystick(id);
+    loop(100ms);
+    controls::take_lost();
+}
+
 }  // namespace
 
 void controllers(void (*check)(bool ok, const char* what)) {
     if (!SDL_Init(SDL_INIT_GAMEPAD)) return check(false, SDL_GetError());
     controls::init();
+    lesson(check);
     const SDL_JoystickID own = plug(0x045E, 0x0B12), fresh = plug(0x054C, 0x0CE6), pro = plug(0x057E, 0x2009);
     loop(100ms);
     button_names::Pad pad;

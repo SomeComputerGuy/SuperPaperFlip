@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -9,6 +10,7 @@
 #include "controls.h"
 #include "menu_audio.h"
 #include "rows.h"
+#include "teach.h"
 
 namespace desktop::controls_menu {
 namespace {
@@ -18,14 +20,16 @@ using button_names::Pad;
 using pad_map::kNone, pad_map::Map;
 using ui::Button;
 
-constexpr float kPicture = 184, kSticks = 230;
+constexpr float kPicture = 184, kLesson = 160, kSticks = 230;
 
-enum class Mode { None, Button, Key, Try } g_mode = Mode::None;
+enum class Mode { None, Button, Key, Try, Wait, Lesson } g_mode = Mode::None;
 int g_function = 0;               // whose button or key is being chosen
 int g_captured = kNone;           // the button that was pressed for it, or tried last
 SDL_JoystickID g_captured_on = 0;
 Pad g_pad;                        // that is being set up
 std::set<int> g_down;             // its buttons
+std::optional<teach::Lesson> g_lesson;
+bool g_let_go = false;            // the press that brought the offer
 
 struct PadPage {  // the open page, if it is one about a controller
     size_t depth = 0;
@@ -229,6 +233,65 @@ void try_press(const controls::Press& p) {
     done ? end() : layout();
 }
 
+// ---- one that SDL does not know: its buttons are pressed one after another, then it is set up like the others
+
+static_assert(teach::kPlaces == ui::PadPicture::kPlaces);
+
+ui::Dialog lesson_page() {
+    static constexpr const char *kStickWays[] = {"left_stick_way", "right_stick_way"}, *kWays[] = {"\u2192", "\u2191"};
+    const int step = g_lesson->step(), stick = step - teach::kPlaces;
+    ui::PadPicture picture;
+    if (stick < 0) picture.buttons[step].lit = true;
+    else picture.buttons[stick < 2 ? ui::PadPicture::L3 : ui::PadPicture::R3] = {"", kWays[stick % 2], true};
+    ui::Dialog p;
+    p.title = text("teach_step", {std::to_string(step + 1), std::to_string(teach::kSteps)});
+    p.text = (stick < 0 ? button_names::place({}, kPlaces[step]) : text(kStickWays[stick / 2], {kWays[stick % 2]})) + "\n" + text("teach_step_text");
+    p.art = [picture](ui::Canvas& c, ui::Rect to) { picture.draw(c, to); };
+    p.art_height = kLesson;
+    p.buttons = {{text("opt_cancel"), Button::Cancel}, {text("teach_skip"), Button::Normal}};
+    p.first = 1;
+    return p;
+}
+
+void show_lesson();
+
+void next_step() {
+    if (g_lesson->step() < teach::kSteps) return g_view.asking() ? g_view.say(lesson_page()) : show_lesson();
+    g_view.dismiss();
+    const teach::Lesson done = *std::exchange(g_lesson, std::nullopt);
+    g_mode = Mode::None;
+    if (done.table().empty()) return ask("teach_title", text("teach_too_few"), {{text("opt_ok"), Button::Close}}, [](int) { end(); });
+    done.keep();
+    controls::taught(done.id());
+    g_pad = controls::about(done.id());
+    try_it();
+}
+
+void show_lesson() {
+    g_view.ask(lesson_page(), [](int i) {
+        if (i != 1) return end();
+        g_lesson->skip();
+        next_step();
+    });
+}
+
+void begin_lesson(SDL_JoystickID id) {
+    g_mode = Mode::Lesson;
+    g_lesson.emplace(id);
+    show_lesson();
+}
+
+void wait_for_lesson() {
+    g_mode = Mode::Wait;
+    g_let_go = false;
+}
+
+void wait_for_press() {
+    if (teach::open_to_lessons().empty()) return ask("teach_title", text("teach_none"), {{text("opt_ok"), Button::Close}}, nullptr);
+    wait_for_lesson();
+    ask("teach_title", text("teach_begin"), {{text("opt_cancel"), Button::Cancel}}, [](int) { end(); });
+}
+
 // ---- the sticks
 
 std::string percent(int n) { return text("opt_volume_percent", {std::to_string(n)}); }
@@ -287,7 +350,8 @@ std::vector<Row> controller_page() {
                  layout();
              }},
             with_state(page("opt_buttons", text("opt_buttons_hint"), buttons_page), controls::map(pad) == button_names::usual(pad)),
-            with_state(page("opt_sticks", text("opt_sticks_hint"), sticks_page), controls::sticks(pad) == pad_map::Sticks{})};
+            with_state(page("opt_sticks", text("opt_sticks_hint"), sticks_page), controls::sticks(pad) == pad_map::Sticks{}),
+            {.kind = Row::Open, .label = text("teach_title"), .hint = text("teach_hint"), .act = [](int) { wait_for_press(); }}};
 }
 
 }  // namespace
@@ -311,6 +375,10 @@ std::vector<Row> rows() {
 
 bool event(const SDL_Event& e) {
     if (g_mode == Mode::None) return false;
+    if (e.type >= SDL_EVENT_GAMEPAD_AXIS_MOTION && e.type <= SDL_EVENT_GAMEPAD_BUTTON_UP) {  // the other controllers work in the menu
+        if (g_mode == Mode::Lesson) return e.gbutton.which == g_lesson->id();
+        if (g_mode == Mode::Wait) return teach::is_taught(e.gbutton.which);
+    }
     if (g_mode == Mode::Key) {
         const int code = e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat    ? (int)e.key.scancode
                          : e.type == SDL_EVENT_MOUSE_BUTTON_DOWN           ? pad_map::kMouse + e.button.button
@@ -335,6 +403,16 @@ void tick() {
             g_captured_on = p.pad;
         } else if (!p.down && p.button == g_captured && p.pad == g_captured_on) choose_button(controls::last(), p.button);
     }
+    if (g_mode == Mode::Wait) {
+        const SDL_JoystickID id = teach::pressed();
+        if (id && g_let_go) begin_lesson(id);
+        else g_let_go |= !id;
+    } else if (g_mode == Mode::Lesson) {
+        if (g_lesson->gone()) {
+            g_view.dismiss();
+            end();
+        } else if (g_lesson->tick()) next_step();
+    }
     if (g_mode == Mode::None && g_page.shown() && controls::last().id != g_page.pad.id) g_view.refill();
 }
 
@@ -352,8 +430,24 @@ void offer(const Pad& pad) {
     });
 }
 
+void offer_lesson(SDL_JoystickID unknown) {
+    wait_for_lesson();
+    ui::Dialog p;
+    p.title = text("cs_offer_title");
+    p.text = text("teach_offer", {teach::name(unknown)});
+    p.buttons = {{text("cs_offer_never"), Button::Normal}, {text("cs_offer_later"), Button::Normal}};
+    p.first = p.cancel = 1;
+    g_view.ask(std::move(p), [key = teach::key(unknown)](int i) {
+        Pad pad;
+        pad.key = key;
+        if (i == 0) controls::set_asked(pad);
+        end();
+    });
+}
+
 void reset() {
     g_mode = Mode::None;
+    g_lesson.reset();
     g_page = {};
 }
 

@@ -21,6 +21,17 @@
     <string name="pc_update_ask_text">SuperPaperFlip doit-il chercher une nouvelle version sur GitHub à chaque démarrage ? Il vous demandera confirmation avant de l\'installer.\n\nRien sur vous ni sur votre jeu n\'est envoyé.</string>
     <string name="pc_fullscreen">Plein écran</string>
     <string name="pc_fullscreen_mac">Option+Retour</string>
+    <string name="teach_title">Manette non reconnue</string>
+    <string name="teach_hint">Si une manette ne fait rien dans le jeu : appuyez sur ses boutons l\'un après l\'autre, et elle fonctionne dès lors</string>
+    <string name="teach_begin">Appuyez sur n\'importe quel bouton de la manette.</string>
+    <string name="teach_offer">%1$s est connectée, mais SuperPaperFlip ne connaît pas ses boutons.\n\nPour la configurer, appuyez sur l\'un de ses boutons. Appuyez ensuite sur les boutons l\'un après l\'autre comme demandé, et elle fonctionne dès lors.</string>
+    <string name="teach_none">Toutes les manettes connectées sont reconnues et fonctionnent sans cela.\n\nSi la vôtre manque, vérifiez qu\'elle est connectée et allumée.</string>
+    <string name="teach_step">Appuyez sur celui-ci (%1$s sur %2$s)</string>
+    <string name="teach_step_text">Pas sur la vôtre ? Appuyez sur un bouton déjà utilisé.</string>
+    <string name="teach_skip">Passer</string>
+    <string name="teach_too_few">Il faut au moins le bouton du bas et celui de droite parmi les quatre de droite. Rien n\'a été modifié.</string>
+    <string name="left_stick_way">Stick gauche %1$s</string>
+    <string name="right_stick_way">Stick droit %1$s</string>
     <string name="pc_match_display">Adapter la résolution de l\'écran au jeu</string>
     <string name="pc_match_display_hint">En plein écran, l\'écran passe à la résolution du jeu. Plus rapide avec une puce graphique lente, mais les menus et les textes sont moins nets. Sans effet tant que la résolution est sur Automatique.</string>
     <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés</string>

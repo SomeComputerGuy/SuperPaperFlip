@@ -21,6 +21,17 @@
     <string name="pc_update_ask_text">起動のたびにGitHubで新しいバージョンを探しますか？インストールする前に確認します。\n\nあなたやゲームについての情報は送りません。</string>
     <string name="pc_fullscreen">全画面表示</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="teach_title">認識されないコントローラー</string>
+    <string name="teach_hint">ゲームで反応しないコントローラーは、ボタンを順番に押して登録すると使えるようになります</string>
+    <string name="teach_begin">コントローラーのどれかのボタンを押してください。</string>
+    <string name="teach_offer">%1$sが接続されていますが、ボタンの配置がわかりません。\n\n設定するには、どれかのボタンを押してください。続いて、表示されるボタンを順番に押すと、使えるようになります。</string>
+    <string name="teach_none">接続中のコントローラーはすべて認識されていて、このまま使えます。\n\nお使いのものがない場合は、接続と電源を確認してください。</string>
+    <string name="teach_step">このボタンを押してください（%1$s/%2$s）</string>
+    <string name="teach_step_text">ない場合は、すでに使ったボタンを押してください。</string>
+    <string name="teach_skip">スキップ</string>
+    <string name="teach_too_few">右側の4つのボタンのうち、少なくとも下と右のボタンが必要です。何も変更されていません。</string>
+    <string name="left_stick_way">Lスティック %1$s</string>
+    <string name="right_stick_way">Rスティック %1$s</string>
     <string name="pc_match_display">ディスプレイの解像度をゲームに合わせる</string>
     <string name="pc_match_display_hint">全画面表示のとき、ディスプレイがゲームの解像度に切り替わります。遅いGPUでは動作が速くなりますが、メニューや文字のくっきり感は下がります。解像度が「自動」のときは何も変わりません。</string>
     <string name="opt_perf_hint">フレームレート、フレーム時間、負荷、温度、バッテリー、使用中の設定</string>

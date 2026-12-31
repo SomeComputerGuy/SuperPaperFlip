@@ -46,6 +46,7 @@
 #include "places.h"
 #include "profiles.h"
 #include "stage.h"
+#include "teach.h"
 #include "updater.h"
 
 namespace fs = std::filesystem;
@@ -259,6 +260,7 @@ int run(int argc, char** argv) {
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     use_folders();
     if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) options::load(settings);
+    teach::recall();
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();

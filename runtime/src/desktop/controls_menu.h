@@ -11,6 +11,7 @@ namespace desktop::controls_menu {
 
 std::vector<ui::Row> rows();
 void offer(const button_names::Pad& pad);  // the guide, for a new controller
+void offer_lesson(SDL_JoystickID unknown);  // for one that SDL does not know (teach.h)
 bool event(const SDL_Event& e);  // true: it is for the button or key that is being chosen or tried, not for the menu
 void tick();
 void reset();
