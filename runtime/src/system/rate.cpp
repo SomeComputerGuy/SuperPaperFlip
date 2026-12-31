@@ -152,9 +152,14 @@ void begin_step(Cpu*) {
     const uint32_t remotes = ld32(g_at.remotes);
     st32(kEdges, ld32(remotes + kPressed)), st32(kEdges + 4, ld32(remotes + kReleased)), st32(kEdges + 8, ld32(remotes + kHeld) & kRepeated);
 }
-void end_step(Cpu*) {
+void end_step() {
     leave();
     if (fast()) st_ticks(kDeltas, ld_ticks(globals() + kDelta));
+}
+// The last part. The sound player counts by step, so it runs in whole ones, and all its fades and delays are in sixtieths.
+void sounds(Cpu* c) {
+    end_step();
+    if (half()) c->pc = 0;
 }
 
 // A part of the step, at its call: it runs at 120
@@ -208,7 +213,6 @@ void gate_end(Cpu* c) {
     leave();
     if (buttons) add_buttons();
 }
-void part_end(Cpu*) { leave(); }
 void deleted(Cpu* c) {  // an effect
     if (fast() && c->r[3]) forget(c->r[3], 1);
 }
@@ -248,11 +252,22 @@ template <int kF> void quarter(Cpu* c) {  // what a speed per step grows by in e
 template <int kSum, int kF> void half_added(Cpu* c) {  // kSum + kF comes next
     if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 - c->f[kF].ps0 * 0.5;
 }
+template <int kSum, int kF> void half_subtracted(Cpu* c) {  // kSum - kF comes next
+    if (fast()) c->f[kSum].ps0 = c->f[kSum].ps0 + c->f[kF].ps0 * 0.5;
+}
+void line_step(Cpu* c) {  // in place of the game's 0.5
+    if (fast()) c->f[29].ps0 = 0.25, c->pc = 0;
+}
 template <int kF, int kShare> void share_of(Cpu* c) {  // the distance itself, as its share is kept for others
     if (const double part = c->f[kShare].ps0; fast()) c->f[kF].ps0 = (float)(c->f[kF].ps0 * (1 - std::sqrt(1 - part)) / part);
 }
 template <int kTo, int kFrom> void held(Cpu* c) {  // a count that isn't changed in the second half
     if (half()) c->r[kTo] = c->r[kFrom], c->pc = 0;
+}
+// How many steps a button has been down, -1: it is up. For a comparison with one number a step between two sixtieths is none.
+template <int kR, bool kExact> void in_sixtieths(Cpu* c) {
+    int32_t& n = (int32_t&)c->r[kR];
+    if (fast() && n > 0) n = kExact && n & 1 ? -1 : n / 2;
 }
 template <int kF> void round_by_half(Cpu* c) {  // made a whole number next: both halves together are what one step was
     if (half()) c->f[kF].ps0 = std::ceil(c->f[kF].ps0);
@@ -276,6 +291,9 @@ void npc_moved(Cpu* c) {
 }
 template <int kR> void half_steps(Cpu* c) {  // a number of steps for the scripts, whose steps are sixtieths
     if (fast() && !ld32(kInside)) c->r[kR] /= 2;
+}
+template <int kR> void sixtieths(Cpu* c) {  // steps a second
+    if (fast()) c->r[kR] = 60;
 }
 template <int kF> void step_length(Cpu* c) {  // in place of the game's 1
     if (fast()) c->f[kF].ps0 = ldf32(g_at.scale);
@@ -310,9 +328,9 @@ enum Variable : int32_t { kGlobals = 100, kScale, kRemotes, kScissor, kNpcWork, 
 void want(int steps) { g_wanted.store(steps, std::memory_order_relaxed); }
 
 bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites, std::string& err) {
-    const auto known = std::ranges::find(kPrograms, program.sha256);
+    const auto known = std::ranges::find_if(kPrograms, [&](const auto& p) { return p.hash == program.sha256; });
     if (known == std::end(kPrograms)) return err = "the places for 120 steps a second are not known in this program", false;
-    const auto disc = known - std::begin(kPrograms);
+    const int disc = known->column;
     for (auto& list : g_lists) list.clear();
     uint32_t* const variables[] = {&g_at.globals, &g_at.scale, &g_at.remotes, &g_at.scissor, &g_at.npcs, &g_call.draw_request};
     for (const Place& p : kPlaces) {
