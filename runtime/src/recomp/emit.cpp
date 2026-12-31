@@ -588,6 +588,18 @@ std::string import_symbol(const Import& i) {
     return "imp_" + c_ident(lib) + "_" + c_ident(i.name);
 }
 
+// a function without calls that is small enough to take into every part that calls it, from however far
+static bool is_tiny_leaf(const Program& prog, const Hooks& hooks, uint32_t f, uint32_t maxBytes) {
+    const uint32_t end = prog.funcEnd(f);
+    if (end - f > maxBytes) return false;
+    for (uint32_t a = f; a < end; a += 4) {
+        if (hooks.sites.count(a) || prog.importCalls.count(a) || prog.undefCalls.count(a)) return false;
+        const Kind k = decode(prog.word(a)).kind;
+        if ((k == Kind::Branch || k == Kind::BranchCond || k == Kind::BranchLr || k == Kind::BranchCtr) && (prog.word(a) & 1)) return false;
+    }
+    return true;
+}
+
 std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions) {
     constexpr uint32_t kMaxBytes = 128, kReach = 256 << 10;
     std::set<uint32_t> seen(functions.begin(), functions.end());
@@ -601,8 +613,9 @@ std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, con
             const uint32_t t = (uint32_t)(op == 18 ? sext(w & 0x03FFFFFC, 26) : sext(w & 0xFFFC, 16)) + (w & 2 ? 0 : a);
             if (t >= f && t < end) continue;
             if (!std::binary_search(prog.entries.begin(), prog.entries.end(), t) || (t >= prog.caveLo && t < prog.caveHi)) continue;
-            if (t + kReach < functions.front() || t > functions.back() + kReach) continue;
-            if (prog.funcEnd(t) - t > kMaxBytes || hooks.functions.count(t) || !seen.insert(t).second) continue;
+            const bool near = t + kReach >= functions.front() && t <= functions.back() + kReach;
+            if (near ? prog.funcEnd(t) - t > kMaxBytes : !is_tiny_leaf(prog, hooks, t, kMaxBytes)) continue;
+            if (hooks.functions.count(t) || !seen.insert(t).second) continue;
             copies.push_back(t);
             work.push_back(t);
         }
