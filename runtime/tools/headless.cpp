@@ -29,6 +29,7 @@
 #include "gx/parser.h"
 #include "gx/pipe.h"
 #include "hardware.h"
+#include "hud/plan.h"
 #include "input/recording.h"
 #include "recomp/build_code.h"
 #include "recomp/interpreter.h"
@@ -72,6 +73,7 @@ namespace {
           "  --state-at <name>          takes it at the start of this function of the map\n"
           "  --without <name>           this function stays the game's own\n"
           "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
+          "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h): each change\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
@@ -365,7 +367,36 @@ void use_slots(uint32_t fields) {
 }
 #endif
 
+// What a second screen would show. The text of what stays the same is not written again.
+constexpr const char* kPages[] = {"none", "black", "title", "level"};
+struct { bool on = false; hud::Addresses at; hud::Plan plan; std::string last, last_plan; } g_hud;
+
+void follow_hud(uint32_t fields) {
+#ifdef HEADLESS_DRAWS
+    const hud::State s = hud::shown(live::drawn());
+#else
+    const hud::State s = hud::shown(0);
+#endif
+    if (!s.steps) return;
+    std::ostringstream now, plan;
+    now << hud::name(s.moment) << " seq " << s.sequence << '.' << s.stage << " room " << s.room << " door " << s.door << " before " << s.before << " next " << s.next << " story " << s.story << (s.deep ? " 3D" : " 2D")
+        << " hp " << s.hp << '/' << s.most_hp << " coins " << s.coins << " score " << s.score << '/' << s.next_score << " level " << s.level << " attack " << s.attack << " tokens " << s.tokens
+        << " as " << (int)s.character << " of " << (int)s.characters << " pixl " << s.pixl << " of " << s.pixls << " effects " << s.effects << " menu " << s.menu << '.' << s.menu_page
+        << (s.card ? " card" : "") << (s.held ? " held" : "") << " fade " << (s.dark >= 1 ? "black" : s.dark > 0 ? "dark" : "no") << '/' << (s.covered >= 1 ? "whole" : s.covered > 0 ? "part" : "no") << '/' << s.effect
+        << " doors " << s.doors_on << " pipes " << s.pipes_on << " items";
+    for (int16_t i : s.items) if (i) now << ' ' << i;
+    now << " keys";
+    for (int16_t i : s.key_items) if (i) now << ' ' << i;
+    if (now.str() != g_hud.last) printf("field %u: state %s at %.0f %.0f %.0f\n", fields, (g_hud.last = now.str()).c_str(), s.place[0], s.place[1], s.place[2]);
+    hud::Device d;
+    d.second = d.front = d.level_page = true, d.phase = hud::Device::kPlaying;
+    const hud::Plan& p = g_hud.plan = hud::next(g_hud.plan, d, s, 1001 / 60000.0f);
+    plan << kPages[(int)p.page] << " room " << p.room << (p.map ? " map" : "") << (p.black >= 1 ? " dark" : p.black > 0 ? " between" : " seen") << (p.dim > 0 ? " dim" : "") << " touch " << (int)p.touch;
+    if (plan.str() != g_hud.last_plan) printf("field %u: shows %s\n", fields, (g_hud.last_plan = plan.str()).c_str());
+}
+
 void retrace(uint32_t fields) {
+    if (g_hud.on) follow_hud(fields);
 #ifdef HEADLESS_DRAWS
     use_slots(fields);
     pause_saves(fields);
@@ -502,6 +533,7 @@ int run(int argc, char** argv) {
         }
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
+        else if (option == "--hud") g_hud.on = true;
         else if (option == "--own-options") start.settings.own_options = true;
         else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();
@@ -565,6 +597,7 @@ int run(int argc, char** argv) {
     std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
     if (!state_at.empty()) g_state.function = names.at(state_at);
     if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
+    if (g_hud.on && !hud::find(program, names, g_hud.at, error)) fatal("%s", error.c_str());
     if (!mem::init()) fatal("the console's memory cannot be set up");
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {
@@ -596,7 +629,7 @@ int run(int argc, char** argv) {
     if (g_live.delay > 0) g_live.options.delay = wait_at_random;
     g_live.options.commands = commands, g_live.options.drawn = keep_picture;
     g_live.options.loaded = [] {
-        g_parser.load(gx::Registers(g_parser.registers()));
+        g_parser.load(gx::Registers(g_parser.registers())), hud::forget();
         if (g_log) fprintf(g_log, "state loaded\n");
         g_state.loaded = true;
     };
@@ -614,6 +647,11 @@ int run(int argc, char** argv) {
     g_written_before = console::g_cache_written, console::g_cache_written = note_written;
     console::set_module(std::move(module));
     console::g_trace = note, console::g_player = player;
+#ifdef HEADLESS_DRAWS
+    if (g_hud.on) hud::connect(g_hud.at, live::sent), hud::watch(true);
+#else
+    if (g_hud.on) hud::connect(g_hud.at, nullptr), hud::watch(true);
+#endif
     start.disc = disc.get(), start.program = &program, start.map = names;
     if (!console::prepare(start, error)) fatal("%s", error.c_str());
 #ifdef HEADLESS_DRAWS

@@ -15,6 +15,7 @@
 namespace console {
 
 input::Remote (*g_player)(uint64_t time) = nullptr;
+void (*g_on_step)() = nullptr;
 void (*g_on_motor)(bool on) = nullptr;
 
 namespace {
@@ -85,6 +86,7 @@ void read(Cpu* c) {
     c->r[3] = 0;
     if (!to || !room) return;
     memset(ppc_ptr(to), 0, kReport);
+    if (!channel && g_on_step) g_on_step();
     if (channel) return st8(to + Extension, kNoExtension), st8(to + Error, (uint8_t)kNoRemote);
 
     RemoteState& s = state();

@@ -273,6 +273,9 @@ void set_redrawn(bool on) { g_redrawn = on; }
 
 bool saving() { return g_saving; }
 
+uint64_t sent() { return g_graphics->position(); }
+uint64_t drawn() { return g_drawn ? g_graphics->drawn() : 0; }
+
 void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_paused = on;

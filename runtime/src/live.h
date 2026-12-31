@@ -29,12 +29,14 @@ void run_graphics();
 
 // The game's thread: writes the picture that is shown as a PNG file, on a thread of its own.
 void save_picture(const std::string& path);
+uint64_t sent();  // how much of the graphics commands is on its way; for drawn()
 
 input::Controls& controls();  // for the window system
 // Finger or mouse at a place of the window, 0 to 1 from its left and from its top.
 void point(bool down, float x, float y);
 
 // ---- any thread
+uint64_t drawn();  // the pictures of all commands up to there are on the screen
 float started();  // 0 to 1: how far the shaders are that have to be there before the first picture
 // The height of the pictures in points of a 16:9 screen; 0: as large as they are shown.
 void set_lines(int lines);
