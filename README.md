@@ -332,6 +332,7 @@ Switch them on and off while you play. Back up your save first.
 - **Missed items come back:** an attack item that finds no enemy goes back into the bag
 - **Pit key from the last enemy:** in the Pit of 100 Trials, the last enemy of each floor has the key
 - **Once, at the press of a button:** all cards, all treasure maps, highest attack and HP, all characters, all Pixls
+- **Give me an item:** a list of all items, by their names in the game; choose one and it is in your bag
 
 </details>
 

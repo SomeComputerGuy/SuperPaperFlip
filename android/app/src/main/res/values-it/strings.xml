@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">Mario, Peach, Bowser e Luigi sono subito disponibili. Le scene in cui si uniscono a te possono non funzionare bene.</string>
     <string name="opt_give_pixls">Tutti i Pixl</string>
     <string name="opt_give_pixls_hint">Tutti i Pixl sono subito disponibili. Le scene in cui si uniscono a te possono non funzionare bene.</string>
+    <string name="opt_give_item">Dammi uno strumento</string>
+    <string name="opt_give_item_hint">L\'elenco di tutti gli strumenti, con i loro nomi nel gioco. Scegline uno e sarà nella borsa.</string>
+    <string name="give_item_held">Nella borsa: %1$s</string>
+    <string name="give_item_full">La borsa è piena. Contiene dieci strumenti.</string>
+    <string name="give_item_no_game">Carica prima una partita.</string>
     <string name="give_text">Lo ricevi subito e non si può annullare. Crea prima uno stato di salvataggio se vuoi poter tornare indietro.</string>
     <string name="give_go">Ricevi</string>
     <string name="opt_group_text">Testo e menu</string>

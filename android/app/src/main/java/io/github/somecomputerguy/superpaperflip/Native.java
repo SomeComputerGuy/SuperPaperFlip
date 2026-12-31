@@ -71,6 +71,8 @@ final class Native {
     static native int newestState();
     static native void saveOnLeave();
     static native void setOption(String name, int value);
+    static native String[] items();
+    static native boolean giveItem(int number);
     static native boolean vsyncMatters();
     static native void stop();
     static native String reportInfo();

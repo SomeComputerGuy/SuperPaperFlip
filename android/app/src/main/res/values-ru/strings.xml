@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">Марио, Пич, Боузер и Луиджи доступны сразу. Сцены, в которых они присоединяются к вам, могут пойти неправильно.</string>
     <string name="opt_give_pixls">Все Пикслы</string>
     <string name="opt_give_pixls_hint">Все Пикслы доступны сразу. Сцены, в которых они присоединяются к вам, могут пойти неправильно.</string>
+    <string name="opt_give_item">Дай мне предмет</string>
+    <string name="opt_give_item_hint">Список всех предметов с их названиями из игры. Выберите один, и он окажется в сумке.</string>
+    <string name="give_item_held">В сумке: %1$s</string>
+    <string name="give_item_full">Сумка полна. В неё помещается десять предметов.</string>
+    <string name="give_item_no_game">Сначала загрузите игру.</string>
     <string name="give_text">Вы получите это сразу, и отменить это нельзя. Сначала создайте сохранение состояния, если хотите иметь возможность вернуться.</string>
     <string name="give_go">Получить</string>
     <string name="opt_group_text">Текст и меню</string>

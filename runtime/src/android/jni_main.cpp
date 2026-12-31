@@ -395,6 +395,19 @@ JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leav
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
 // ---- the player's settings; the running game takes them on at once
 
+JNI_FN(jobjectArray, items)(JNIEnv* env, jclass) {
+    const std::vector<mods::Item> all = mods::items();
+    jobjectArray out = env->NewObjectArray((jsize)all.size() * 3, env->FindClass("java/lang/String"), nullptr);
+    jsize at = 0;
+    for (const mods::Item& i : all)
+        for (const std::string& s : {std::to_string(i.number), i.name, std::to_string(i.held)}) {
+            jstring t = env->NewStringUTF(s.c_str());
+            env->SetObjectArrayElement(out, at++, t);
+            env->DeleteLocalRef(t);
+        }
+    return out;
+}
+JNI_FN(jboolean, giveItem)(JNIEnv*, jclass, jint number) { return mods::give_item((uint32_t)number); }
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     const std::string n = jstr(env, name);
     if (n == "lines") live::set_lines(value);

@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">Mario, Peach, Bowser en Luigi zijn er meteen. Scènes waarin ze zich bij je voegen, kunnen misgaan.</string>
     <string name="opt_give_pixls">Alle Pixls</string>
     <string name="opt_give_pixls_hint">Elke Pixl is er meteen. Scènes waarin ze zich bij je voegen, kunnen misgaan.</string>
+    <string name="opt_give_item">Geef me een item</string>
+    <string name="opt_give_item_hint">Een lijst van alle items, met hun namen uit het spel. Kies er een en het zit in je tas.</string>
+    <string name="give_item_held">In de tas: %1$s</string>
+    <string name="give_item_full">De tas is vol. Er passen tien items in.</string>
+    <string name="give_item_no_game">Laad eerst een spel.</string>
     <string name="give_text">Je krijgt dit meteen en het kan niet ongedaan worden gemaakt. Maak eerst een save state als je terug wilt kunnen.</string>
     <string name="give_go">Krijgen</string>
     <string name="opt_group_text">Tekst en menu</string>

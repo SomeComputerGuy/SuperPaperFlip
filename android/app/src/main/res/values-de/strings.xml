@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">Mario, Peach, Bowser und Luigi sind sofort da. Szenen, in denen sie dazukommen, können danach falsch ablaufen.</string>
     <string name="opt_give_pixls">Alle Pixl</string>
     <string name="opt_give_pixls_hint">Jeder Pixl ist sofort da. Szenen, in denen sie dazukommen, können danach falsch ablaufen.</string>
+    <string name="opt_give_item">Gib mir ein Item</string>
+    <string name="opt_give_item_hint">Eine Liste aller Items mit ihren Namen aus dem Spiel. Wähle eines, und es liegt im Beutel.</string>
+    <string name="give_item_held">Im Beutel: %1$s</string>
+    <string name="give_item_full">Der Beutel ist voll. Er fasst zehn Items.</string>
+    <string name="give_item_no_game">Lade zuerst ein Spiel.</string>
     <string name="give_text">Du bekommst das sofort, und es lässt sich nicht zurücknehmen. Lege vorher einen Speicherstand an, wenn du zurückkönnen willst.</string>
     <string name="give_go">Bekommen</string>
     <string name="opt_group_text">Text und Menü</string>

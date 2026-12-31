@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">Mario, Peach, Bowser y Luigi están disponibles al momento. Las escenas en las que se unen a ti pueden fallar.</string>
     <string name="opt_give_pixls">Todos los pixelitos</string>
     <string name="opt_give_pixls_hint">Todos los pixelitos están disponibles al momento. Las escenas en las que se unen a ti pueden fallar.</string>
+    <string name="opt_give_item">Dame un objeto</string>
+    <string name="opt_give_item_hint">Una lista de todos los objetos, con sus nombres en el juego. Elige uno y estará en tu bolsa.</string>
+    <string name="give_item_held">En la bolsa: %1$s</string>
+    <string name="give_item_full">La bolsa está llena. Caben diez objetos.</string>
+    <string name="give_item_no_game">Carga antes una partida.</string>
     <string name="give_text">Lo recibes al momento y no se puede deshacer. Crea antes un estado de guardado si quieres poder volver atrás.</string>
     <string name="give_go">Recibir</string>
     <string name="opt_group_text">Texto y menú</string>

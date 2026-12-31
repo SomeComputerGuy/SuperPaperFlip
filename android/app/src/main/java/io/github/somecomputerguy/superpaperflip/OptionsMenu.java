@@ -915,7 +915,22 @@ final class OptionsMenu extends Dialog {
             gift(R.string.opt_give_strength, R.string.opt_give_strength_hint, 4);
             gift(R.string.opt_give_characters, R.string.opt_give_characters_hint, 8);
             gift(R.string.opt_give_pixls, R.string.opt_give_pixls_hint, 16);
+            indentNext = true;
+            pageRow(R.string.opt_give_item, R.string.opt_give_item_hint, this::itemsPage);
         }
+    }
+
+    private void itemsPage() {
+        pageTitle(R.string.opt_give_item);
+        String[] all = Native.items();  // number, name, how many are in the bag
+        for (int i = 0; i + 2 < all.length; i += 3) {
+            final int number = Integer.parseInt(all[i]);
+            submenu(rowText(all[i + 1], all[i + 2].equals("0") ? "" : a.getString(R.string.give_item_held, all[i + 2])), () -> {
+                if (!Native.giveItem(number)) new GameDialog(getContext()).message(R.string.give_item_full).button(R.string.opt_ok, null).show();
+                showAgain();
+            });
+        }
+        if (all.length == 0) note(a.getString(R.string.give_item_no_game));
     }
 
     /** `what`: mods::Gift */

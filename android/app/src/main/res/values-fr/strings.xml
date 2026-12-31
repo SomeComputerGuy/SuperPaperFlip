@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">Mario, Peach, Bowser et Luigi sont là tout de suite. Les scènes où ils vous rejoignent peuvent mal se dérouler.</string>
     <string name="opt_give_pixls">Tous les Pixels</string>
     <string name="opt_give_pixls_hint">Tous les Pixels sont là tout de suite. Les scènes où ils vous rejoignent peuvent mal se dérouler.</string>
+    <string name="opt_give_item">Donne-moi un objet</string>
+    <string name="opt_give_item_hint">La liste de tous les objets, avec leurs noms dans le jeu. Choisis-en un et il est dans ton sac.</string>
+    <string name="give_item_held">Dans le sac : %1$s</string>
+    <string name="give_item_full">Le sac est plein. Il contient dix objets.</string>
+    <string name="give_item_no_game">Charge d\'abord une partie.</string>
     <string name="give_text">Vous recevez cela tout de suite, et c\'est irréversible. Créez d\'abord un état de sauvegarde si vous voulez pouvoir revenir en arrière.</string>
     <string name="give_go">Recevoir</string>
     <string name="opt_group_text">Texte et menu</string>

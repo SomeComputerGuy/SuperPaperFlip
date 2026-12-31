@@ -301,6 +301,18 @@ std::vector<Row> game() {
     return rows;
 }
 
+std::vector<Row> items_page() {
+    std::vector<Row> rows = {title("opt_give_item")};
+    const std::vector<mods::Item> all = mods::items();
+    for (const mods::Item& i : all)
+        rows.push_back({.kind = Row::Open, .label = i.name, .hint = i.held ? text("give_item_held", {std::to_string(i.held)}) : "", .act = [number = i.number](int) {
+            if (!::mods::give_item(number)) tell_now(text("give_item_full"));
+            g_view.refill();
+        }});
+    if (all.empty()) rows.push_back({.kind = Row::Note, .label = text("give_item_no_game")});
+    return rows;
+}
+
 std::vector<Row> mods() {
     Row cheats = toggle("opt_cheats", nullptr, "cheats", false);
     cheats.act = [](int on) {
@@ -331,6 +343,9 @@ std::vector<Row> mods() {
         rows.push_back({.kind = Row::Open, .label = text(name), .hint = text((std::string(name) + "_hint").c_str()), .act = [name, what](int) {
             sure(name, text("give_text"), "give_go", [what] { ::mods::set_option("give", what); });
         }, .indent = true});
+    Row item = page("opt_give_item", text("opt_give_item_hint"), items_page);
+    item.indent = true;
+    rows.push_back(std::move(item));
     return rows;
 }
 

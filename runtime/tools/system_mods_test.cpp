@@ -9,6 +9,7 @@
 #include "recomp/program.h"
 #include "runtime.h"
 #include "system/health_bars.h"
+#include "system/item_names.h"
 #include "system/mods.h"
 #include "system_test.h"
 
@@ -21,6 +22,7 @@ uint32_t at(const console::Map& map, const char* function, uint32_t offset) { re
 
 void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     Cpu c = {};
+    c.r[13] = kNpcs + 0x7FC0;  // where the program finds its small data
     const auto run = [&](const char* function, uint32_t offset) { sites.at(at(map, function, offset))(&c); };
     mods::set_option("skip_fade", 1);
     c.r[3] = 1, c.r[4] = 750;
@@ -55,6 +57,7 @@ void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& si
 
 void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     Cpu c = {};
+    c.r[13] = kNpcs + 0x7FC0;  // where the program finds its small data
     const auto run = [&](const char* function, uint32_t offset) { sites.at(at(map, function, offset))(&c); };
     const auto r = [&](const char* function, uint32_t offset, int reg, uint32_t value) { return c.r[reg] = value, run(function, offset), c.r[reg]; };
     const char* const names[] = {"cheat_hp", "cheat_hits", "cheat_flip", "cheat_strike", "cheat_keep", "cheat_coins", "cheat_shop", "cheat_moon", "cheat_status", "cheat_clock", "cheat_tokens"};
@@ -106,6 +109,23 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(comes("he1_01", 132) == 132 && comes("mac_02", 2) == 2 && comes("dan_01", 2) == 2 && comes("he4_11", 2) == 2, "bosses, the towns, the Pit and the bosses' rooms stay");
     mods::set_option("other_enemies", 0);
     check(comes("he1_01", 2) == 2, "and all is as it was when it is off");
+
+    // items: 65 and 66 have names, the messages are sorted by their keys
+    const uint32_t kItems = kNpcs + 0x3000, kMessages = kNpcs + 0x7000, kWords = kMessages + 0x100;
+    const char words[] = "in_ice\0<M>Eis\xFC\0in_pc_mario\0Mario\0";
+    memcpy(ppc_ptr(kWords), words, sizeof words);
+    st32(kMessages + 4, kWords), st32(kMessages + 8, 2), st32(kMessages + 0xC, kMessages + 0x20), st32(kMessages + 0x20, kMessages + 0x30);
+    st32(kMessages + 0x30, 0), st32(kMessages + 0x34, 7), st32(kMessages + 0x38, 15), st32(kMessages + 0x3C, 27);
+    for (uint32_t i = 65; i <= 215; i++) st32(kItems + 0x2C * i + 0x10, 0);
+    st32(kItems + 0x2C * 65 + 0x10, kWords), st32(c.r[13] - 0x7FE8, kMessages), st32(kStory, 2);
+    for (uint32_t i = 0; i < 10; i++) st16(kPouch + 0x60 + 2 * i, i < 8 ? 70 : 0);
+    run("pouchMain", 0);
+    const auto items = mods::items();
+    check(items.size() == 1 && items[0].number == 65 && items[0].name == "Eis\u00FC" && !items[0].held, "items have the names of the game");
+    const bool taken = mods::give_item(65) && mods::give_item(65) && !mods::give_item(65) && !mods::give_item(216), waits = !ld16(kPouch + 0x70);
+    run("pouchMain", 0);
+    check(taken && waits && ld16(kPouch + 0x70) == 65 && ld16(kPouch + 0x72) == 65 && mods::items()[0].held == 2 && !mods::give_item(65), "an item comes into the bag while there is room");
+    check(item_names::from_japanese("\x83\x7E\x83\x80\x82\xA0\x81\x5B\x90\x46\x82\x52\x82\x6F") == "ミムあー色３Ｐ", "Japanese names");
 
     const uint32_t kEnemy = kNpcs + 0x200, kEye = kNpcs + 0x1000;  // a camera that sees everything as it is, 1000 wide
     st32(kNpcs, kNpcs), st32(kNpcs + 4, 1), st32(kNpcs + 8, kEnemy), st32(map.at("cameras") + 4 * 5, kEye);
@@ -232,8 +252,9 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
 }  // namespace
 
 void mods_tests() {
-    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}, {"cameras", 0x80605F00}};
+    console::Map map = {{"pouch", kPouch}, {"story", kStory}, {"npcs", kNpcs}, {"mapName", kRoom}, {"player", kPlayer}, {"cameras", 0x80605F00}, {"itemDataTable", kNpcs + 0x3000}};
     for (const mods::Place& k : mods::kPlaces) map.insert({k.function, kCode + kEach * (uint32_t)map.size()});
+    map.insert({"msgSearch", kCode + kEach * (uint32_t)map.size()});
     const auto program = [&](uint32_t wrong, bool other = false) {
         recomp::Section text{kCode, true, std::vector<uint8_t>(kEach * (map.size() + 1))};
         for (const mods::Place& k : mods::kPlaces) {
@@ -242,6 +263,8 @@ void mods_tests() {
         }
         const uint32_t hud = at(map, "hudMain", 0x7C) - kCode;  // where the program takes its data from
         text.bytes[hud] = 0x80, text.bytes[hud + 1] = 0x8D, text.bytes[hud + 2] = 0x82;
+        const uint32_t search = at(map, "msgSearch", 0x18) - kCode;
+        text.bytes[search] = 0x83, text.bytes[search + 1] = 0xED, text.bytes[search + 2] = 0x80, text.bytes[search + 3] = 0x18;
         recomp::Program p;
         p.add(std::move(text));
         return p;

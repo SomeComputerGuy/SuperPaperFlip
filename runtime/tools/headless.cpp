@@ -60,6 +60,7 @@ namespace {
           "  --code <folder>            compiled code, made there if it is missing (default: interpreted)\n"
           "  --interpret                interprets all the same; with the functions that runs with that code found missing\n"
           "  --changed                  the program with our changes, as the app runs it (natives.h, mods.h)\n"
+          "  --items                    at the end: the items of \"Give me an item\" and how many the player has\n"
           "  --option <name=value@n>    with --changed: a setting of the player (mods.cpp), from field n on; without @n from the start\n"
           "  --fields <n>               stops after n television fields (default 2000)\n"
           "  --rate <n>                 60 or 120 of them in a second\n"
@@ -113,6 +114,7 @@ wii::Bytes read_file(const std::string& path) {
 uint32_t g_last_field = 2000;
 FILE* g_log = nullptr;
 std::string g_memory_file;
+bool g_list_items = false;
 std::map<std::string, uint64_t> g_counts;
 struct Watched { std::string name; uint32_t address, value; bool text; uint32_t each; std::string last; };
 std::vector<Watched> g_watched;
@@ -205,6 +207,7 @@ void wait_at_random() {
     for (const auto& [what, n] : g_counts) printf("  %s: %" PRIu64 "\n", what.c_str(), n);
     for (const std::string& f : console::nand::names()) printf("  file %s\n", f.c_str());
     print_threads();
+    if (g_list_items) for (const mods::Item& i : mods::items()) printf("item %u %s: %d\n", i.number, i.name.c_str(), i.held);
     if (!g_memory_file.empty()) {
         std::ofstream file(g_memory_file, std::ios::binary);
         file.write((const char*)ppc_ptr(guestmap::kTextBase), guestmap::kTextSize);
@@ -506,6 +509,7 @@ int run(int argc, char** argv) {
         else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
+        else if (option == "--items") g_list_items = true;
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
         else if (option == "--state-again") g_state.again = true;

@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">Mario, Peach, Bowser e Luigi ficam logo disponíveis. As cenas em que se juntam a ti podem correr mal.</string>
     <string name="opt_give_pixls">Todos os Pixls</string>
     <string name="opt_give_pixls_hint">Todos os Pixls ficam logo disponíveis. As cenas em que se juntam a ti podem correr mal.</string>
+    <string name="opt_give_item">Dá-me um item</string>
+    <string name="opt_give_item_hint">Uma lista de todos os itens, com os nomes que têm no jogo. Escolhe um e fica no teu saco.</string>
+    <string name="give_item_held">No saco: %1$s</string>
+    <string name="give_item_full">O saco está cheio. Leva dez itens.</string>
+    <string name="give_item_no_game">Carrega primeiro um jogo.</string>
     <string name="give_text">Recebes isto de imediato e não pode ser anulado. Cria primeiro um estado guardado se quiseres poder voltar atrás.</string>
     <string name="give_go">Receber</string>
     <string name="opt_group_text">Texto e menu</string>

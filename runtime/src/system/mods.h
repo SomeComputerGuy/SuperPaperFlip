@@ -29,8 +29,17 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
 // A switch by its name in the settings, from any thread. false: there is no such switch
 bool set_option(const std::string& name, int value);
 
-// "give" adds these to the game once, in its next step
+// "give_item" is give_item(). "give" adds these to the game once, in its next step
 enum Gift { kCards = 1, kMaps = 2, kStrength = 4, kCharacters = 8, kPixls = 16 };
+
+// The items that the game can give to the player, and how many of each are in the bag. Any thread; empty before a game is loaded.
+struct Item {
+    uint32_t number;
+    std::string name;
+    int held;
+};
+std::vector<Item> items();
+bool give_item(uint32_t number);  // in the game's next step; false: the bag is full
 
 // "switch" is a wish of the player: another character or Pixl without the quick menu. The game takes it when that menu could
 // open, or it ends after a quarter of a second.

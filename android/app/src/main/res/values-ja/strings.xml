@@ -227,6 +227,11 @@
     <string name="opt_give_characters_hint">マリオ、ピーチ、クッパ、ルイージをすぐに使えます。仲間になる場面が正しく進まないことがあります。</string>
     <string name="opt_give_pixls">すべてのフェアリン</string>
     <string name="opt_give_pixls_hint">フェアリンをすべてすぐに使えます。仲間になる場面が正しく進まないことがあります。</string>
+    <string name="opt_give_item">アイテムをもらう</string>
+    <string name="opt_give_item_hint">すべてのアイテムがゲーム内の名前で並びます。選ぶと持ち物に入ります。</string>
+    <string name="give_item_held">持っている数：%1$s</string>
+    <string name="give_item_full">持ち物がいっぱいです。10個まで持てます。</string>
+    <string name="give_item_no_game">先にゲームをロードしてください。</string>
     <string name="give_text">すぐに手に入り、取り消せません。元に戻せるように、先に途中セーブをしてください。</string>
     <string name="give_go">手に入れる</string>
     <string name="opt_group_text">文字とメニュー</string>

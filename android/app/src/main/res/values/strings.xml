@@ -230,6 +230,11 @@
     <string name="opt_give_characters_hint">Mario, Peach, Bowser and Luigi are there at once. Scenes in which they join you may go wrong.</string>
     <string name="opt_give_pixls">All Pixls</string>
     <string name="opt_give_pixls_hint">Every Pixl is there at once. Scenes in which they join you may go wrong.</string>
+    <string name="opt_give_item">Give me an item</string>
+    <string name="opt_give_item_hint">A list of all items, by their names in the game. Choose one and it is in your bag.</string>
+    <string name="give_item_held">In the bag: %1$s</string>
+    <string name="give_item_full">The bag is full. It holds ten items.</string>
+    <string name="give_item_no_game">Load a game first.</string>
     <string name="give_text">You get this at once, and it can\'t be taken back. Make a save state first if you want to be able to return.</string>
     <string name="give_go">Get it</string>
     <string name="opt_group_text">Text and menu</string>
