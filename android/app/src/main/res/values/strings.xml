@@ -413,6 +413,7 @@
     <string name="cs_try_title">Try it</string>
     <string name="cs_try_text">Press any button to see what it does, then %1$s when you are done or %2$s to change the buttons.</string>
     <string name="cs_try_only">Press any button to see what it does, then %1$s when you are done.</string>
+    <string name="cs_try_hold">Press any button to see what it does, and hold any of them when you are done.</string>
     <string name="cs_change">Change</string>
     <string name="cs_done">Done</string>
     <string name="cs_nothing">nothing</string>

@@ -410,6 +410,7 @@
     <string name="cs_try_title">Проверка</string>
     <string name="cs_try_text">Нажмите любую кнопку, чтобы увидеть, что она делает; когда закончите, нажмите %1$s, а чтобы изменить кнопки — %2$s.</string>
     <string name="cs_try_only">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, нажмите %1$s.</string>
+    <string name="cs_try_hold">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, удерживайте любую из них.</string>
     <string name="cs_change">Изменить</string>
     <string name="cs_done">Готово</string>
     <string name="cs_nothing">ничего</string>

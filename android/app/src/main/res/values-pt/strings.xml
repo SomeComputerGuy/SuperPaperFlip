@@ -410,6 +410,7 @@
     <string name="cs_try_title">Experimenta</string>
     <string name="cs_try_text">Prime qualquer botão para ver o que faz e depois %1$s quando terminares, ou %2$s para mudar os botões.</string>
     <string name="cs_try_only">Prime qualquer botão para ver o que faz e depois %1$s quando terminares.</string>
+    <string name="cs_try_hold">Prime qualquer botão para ver o que faz e mantém um deles premido quando terminares.</string>
     <string name="cs_change">Mudar</string>
     <string name="cs_done">Concluído</string>
     <string name="cs_nothing">nada</string>

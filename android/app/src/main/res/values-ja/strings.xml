@@ -410,6 +410,7 @@
     <string name="cs_try_title">ためし押し</string>
     <string name="cs_try_text">ボタンを押してはたらきを確かめ、終わったら%1$s、ボタンを変えるときは%2$sを押してください。</string>
     <string name="cs_try_only">ボタンを押してはたらきを確かめ、終わったら%1$sを押してください。</string>
+    <string name="cs_try_hold">ボタンを押してはたらきを確かめ、終わったらどれかのボタンを長押ししてください。</string>
     <string name="cs_change">やり直す</string>
     <string name="cs_done">完了</string>
     <string name="cs_nothing">なし</string>

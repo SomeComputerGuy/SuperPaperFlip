@@ -410,6 +410,7 @@
     <string name="cs_try_title">Essayer</string>
     <string name="cs_try_text">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé, ou sur %2$s pour changer les boutons.</string>
     <string name="cs_try_only">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé.</string>
+    <string name="cs_try_hold">Appuyez sur un bouton pour voir ce qu\'il fait, puis maintenez-en un enfoncé quand vous avez terminé.</string>
     <string name="cs_change">Modifier</string>
     <string name="cs_done">Terminé</string>
     <string name="cs_nothing">rien</string>

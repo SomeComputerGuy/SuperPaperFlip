@@ -410,6 +410,7 @@
     <string name="cs_try_title">Probar</string>
     <string name="cs_try_text">Pulsa cualquier botón para ver qué hace y luego %1$s cuando termines, o %2$s para cambiar los botones.</string>
     <string name="cs_try_only">Pulsa cualquier botón para ver qué hace y luego %1$s cuando termines.</string>
+    <string name="cs_try_hold">Pulsa cualquier botón para ver qué hace y mantén pulsado uno de ellos cuando termines.</string>
     <string name="cs_change">Cambiar</string>
     <string name="cs_done">Listo</string>
     <string name="cs_nothing">nada</string>

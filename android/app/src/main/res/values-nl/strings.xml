@@ -410,6 +410,7 @@
     <string name="cs_try_title">Probeer het</string>
     <string name="cs_try_text">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent, of op %2$s om de knoppen te wijzigen.</string>
     <string name="cs_try_only">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent.</string>
+    <string name="cs_try_hold">Druk op een knop om te zien wat hij doet en houd er een ingedrukt als je klaar bent.</string>
     <string name="cs_change">Wijzigen</string>
     <string name="cs_done">Klaar</string>
     <string name="cs_nothing">niets</string>

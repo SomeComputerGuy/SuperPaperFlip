@@ -410,6 +410,7 @@
     <string name="cs_try_title">Prova</string>
     <string name="cs_try_text">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito, o %2$s per cambiare i tasti.</string>
     <string name="cs_try_only">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito.</string>
+    <string name="cs_try_hold">Premi un tasto qualsiasi per vedere cosa fa e tienine premuto uno quando hai finito.</string>
     <string name="cs_change">Cambia</string>
     <string name="cs_done">Fatto</string>
     <string name="cs_nothing">niente</string>
