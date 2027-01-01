@@ -131,4 +131,5 @@ hitGetMapEntryBbox func 80070298
 compareDepths func 8005B040
 sortDrawn func 8019BB50
 hitCheckVecFilter func 8006E668
+animPoseMain func 80045170
 hitRays func 80070F9C

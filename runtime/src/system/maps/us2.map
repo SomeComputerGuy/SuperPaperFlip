@@ -131,3 +131,4 @@ compareDepths func 8005AFE0
 sortDrawn func 8019BFBC
 hitCheckVecFilter func 8006E608
 hitRays func 80070F3C
+animPoseMain func 80045110

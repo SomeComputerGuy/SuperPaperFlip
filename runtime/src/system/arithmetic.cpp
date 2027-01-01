@@ -9,6 +9,7 @@
 #include "../runtime.h"
 #include "hits.h"
 #include "natives.h"
+#include "poses.h"
 #include "vectors.h"
 
 namespace console {
@@ -504,7 +505,7 @@ std::span<const Arithmetic> arithmetic() {
         {"__ieee754_sqrt", root, &g_own_root}, {"PSMTXConcat", multiply_matrices, &g_own_multiply}, {"PSMTXMultVec", place_point, &g_own_place},
         {"PSMTXMultVecArray", place_points, &g_own_places}, {"PSMTX44MultVecArray", project_points, &g_own_projects}, {"HandleReverb", reverb, &g_own_reverb, &g_reverb_address},
         {"hitGetMapEntryBbox", box_of_room, &g_own_box}, {"compareDepths", compare_depths, &g_own_compare, &g_compare_address}, {"sortDrawn", sort_drawn, &g_own_sort, &g_sort_address},
-        {"hitRays", hit_rays, &g_own_hit_rays, &g_hit_rays_address}, {"hitCheckVecFilter", hit_ray, &g_own_hit_ray, &g_hit_ray_address}};
+        {"hitRays", hit_rays, &g_own_hit_rays, &g_hit_rays_address}, {"hitCheckVecFilter", hit_ray, &g_own_hit_ray, &g_hit_ray_address}, {"animPoseMain", pose, &g_own_pose, &g_pose_address}};
     return all;
 }
 
