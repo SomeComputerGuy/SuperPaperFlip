@@ -671,12 +671,16 @@ void GxRenderer::drop_texture_sets() {
 
 GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached) {
     Tables t;
-    // first, as what is announced last is made first
-    for (const gx::Beside& b : f.beside) {
-        const gx::Pipeline& p = pipelines[b.pipeline];
-        if (!culls_all(p)) pipelines_->expect(b.pipeline, p, f.textures[b.textures], has_six_bits(p), options_.shaders);
+    const auto expect_beside = [&] {
+        for (const gx::Beside& b : f.beside) {
+            const gx::Pipeline& p = pipelines[b.pipeline];
+            if (!culls_all(p)) pipelines_->expect_later(b.pipeline, p, f.textures[b.textures], has_six_bits(p), options_.shaders);
+        }
+    };
+    if (f.draws.empty()) {
+        expect_beside();
+        return t;
     }
-    if (f.draws.empty()) return t;
     std::vector<gx::Placement>& placed = t.placed;
     placed.resize(options_.wide.on() ? f.draws.size() : 0);
     std::vector<gx::Row> more_rows;
@@ -758,6 +762,7 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             n += join++->count - 1;
         } else expect(n);
     }
+    expect_beside();
     for (const Join& j : joins_) {
         const gx::Pipeline& p = pipelines[f.draws[j.first].pipeline];
         bool general;

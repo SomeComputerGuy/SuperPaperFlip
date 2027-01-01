@@ -942,7 +942,7 @@ bool GxPipelines::try_fast(const Key& key, double& made_ms) const {
     return p != VK_NULL_HANDLE;
 }
 
-GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, bool queue) {
+GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, When when, bool queue) {
     const uint32_t kinds = texture_kinds(textures);
     const uint32_t options = (six_bits ? Key::kSixBits : 0) | (shaders == Shaders::Stub ? Key::kStub : shaders == Shaders::Exact ? Key::kExact : 0) | (rounds_depth(state) ? Key::kRoundsDepth : 0) | layers * Key::kLayers;
     if (number >= by_number_.size()) by_number_.resize(number + 1);
@@ -952,21 +952,28 @@ GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, con
         Key key = key_of(state, textures, six_bits);
         key.options = options;
         key.options |= short_options(key);
-        used.push_back({kinds, options, &fast(key, true, queue)});
+        used.push_back({kinds, options, &fast(key, when, queue), when == When::Now});
         u = used.end() - 1;
+    } else if (when == When::Now && !u->drawn) {
+        u->drawn = true;
+        fast(u->fast->key, when, queue);
     }
     return *u->fast;
 }
 
 void GxPipelines::expect(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers) {
-    if (shaders != Shaders::General) used(number, state, textures, six_bits, shaders, layers, true);
+    if (waits(shaders)) used(number, state, textures, six_bits, shaders, layers, When::Now, true);
+}
+
+void GxPipelines::expect_later(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders) {
+    if (shaders != Shaders::General) used(number, state, textures, six_bits, shaders, 0, When::Later, true);
 }
 
 VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers) {
     is_general = shaders == Shaders::General;
     if (is_general) return layers ? VK_NULL_HANDLE : general(state);
     const bool waits = this->waits(shaders);
-    Fast& f = used(number, state, textures, six_bits, shaders, layers, !waits);
+    Fast& f = used(number, state, textures, six_bits, shaders, layers, When::Now, !waits);
     if (!f.pipeline && waits) {
         const auto start = std::chrono::steady_clock::now();
         double made_ms = 0;
@@ -993,7 +1000,8 @@ VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::T
     return general(state);
 }
 
-GxPipelines::Fast& GxPipelines::fast(const Key& key, bool now, bool queue) {
+GxPipelines::Fast& GxPipelines::fast(const Key& key, When when, bool queue) {
+    const bool now = when == When::Now;
     std::lock_guard lock(mutex_);
     uint64_t hash = gx::hash64(&key, sizeof key);
     for (;; ++hash) {
@@ -1005,7 +1013,7 @@ GxPipelines::Fast& GxPipelines::fast(const Key& key, bool now, bool queue) {
             f->place = uint32_t(fast_.size());
             if (queue && now) queue_.push_front(f.get());
             else if (queue) queue_.push_back(f.get());
-            if (now) list_changed_ = lists_on();
+            if (when != When::Known) list_changed_ = lists_on();
         } else if (now && !f->taken) {  // before the others in the list
             std::erase(queue_, f.get());
             if (queue) queue_.push_front(f.get());
@@ -1090,7 +1098,7 @@ void GxPipelines::add_known(Key key) {
     key.options &= Key::kSixBits | Key::kRoundsDepth | 31 * Key::kLayers;
     key.options |= short_options(key);
     queue_general(key.state);
-    fast(key, false);
+    fast(key, When::Known);
 }
 
 void GxPipelines::read_list() {
