@@ -531,21 +531,6 @@ std::string read_text(const std::string& file) {
     return {std::istreambuf_iterator<char>(in), {}};
 }
 
-#ifdef _WIN32
-void write_text(const std::string& file, const char* text) { std::ofstream(file, std::ios::binary) << text; }
-
-template <class Work>
-bool while_held(const std::string& file, DWORD share, Work work) {
-    const HANDLE h = CreateFileA(file.c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    std::thread end([h] {
-        Sleep(400);
-        CloseHandle(h);
-    });
-    const bool ok = work();
-    end.join();
-    return ok && h != INVALID_HANDLE_VALUE;
-}
-
 // Four processes, and for `seconds` the system waits for memory in this share of the time. Returns how many are ended.
 int ended_by(double seconds, double share) {
     recomp::Stall stall;
@@ -562,6 +547,21 @@ void stall_tests() {
     check("a moment in which memory is short ends one process", ended_by(1.2, 1) == 1);
     check("one that lasts ends more", ended_by(20, 0.5) == 3);
     check("a little of it ends none", ended_by(30, 0.05) == 0);
+}
+
+#ifdef _WIN32
+void write_text(const std::string& file, const char* text) { std::ofstream(file, std::ios::binary) << text; }
+
+template <class Work>
+bool while_held(const std::string& file, DWORD share, Work work) {
+    const HANDLE h = CreateFileA(file.c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    std::thread end([h] {
+        Sleep(400);
+        CloseHandle(h);
+    });
+    const bool ok = work();
+    end.join();
+    return ok && h != INVALID_HANDLE_VALUE;
 }
 
 void file_tests(const std::string& folder) {
