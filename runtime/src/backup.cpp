@@ -150,7 +150,7 @@ fs::path place(const std::string& name) {
     return {};
 }
 
-std::string unzip(const fs::path& file) {
+std::string unzip(const fs::path& file, const std::function<bool()>& stopped) {
     const std::unique_ptr<archive, Closed> zip(archive_read_new());
     archive_read_support_format_zip_seekable(zip.get());  // a file that was cut short has no list of its contents
     const Opened in{::open(file.string().c_str(), O_RDONLY)};
@@ -173,7 +173,7 @@ std::string unzip(const fs::path& file) {
         bool written = out != nullptr, good = true;
         uint64_t size = 0;
         for (la_ssize_t n; written && good && (n = archive_read_data(zip.get(), part.data(), part.size())) != 0;) {
-            good = n > 0 && (size += (uint64_t)n) <= (name.starts_with("states/") ? kState : kSaveFile) && (all += (uint64_t)n) <= kAll;
+            good = n > 0 && !(stopped && stopped()) && (size += (uint64_t)n) <= (name.starts_with("states/") ? kState : kSaveFile) && (all += (uint64_t)n) <= kAll;
             if (good) written = fwrite(part.data(), 1, (size_t)n, out) == (size_t)n;
         }
         if (out) written &= fclose(out) == 0;
@@ -728,7 +728,7 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         if (!written) return result("files_not_written");
         if (n < 0 || size > most) return result("backup_damaged");
         if (zip) {
-            const std::string error = unzip(to);
+            const std::string error = unzip(to, stopped);
             drop(to);
             if (!error.empty()) return result(error);
             continue;

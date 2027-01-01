@@ -152,12 +152,12 @@ std::string line() {
     }
     if (on & kSettings) {
         if (const std::string rate = lossless::name(); !rate.empty()) out.push_back(rate);
-        if (options::number("smaa", 0)) out.push_back("SMAA");
-        if (options::number("fsr", 0)) out.push_back("FSR 1");
-        if (options::number("paper_shadows", 0)) out.push_back("Paper shadows");
-        if (options::number("old_tv", 0)) out.push_back("Old TV");
-        if (const int s = options::number("sharpening", 0)) out.push_back("Sharpened " + std::to_string(s) + "%");
-        if (!options::number("redrawn", 1)) out.push_back("Game's own pictures");
+        if (options::in_use("smaa", 0)) out.push_back("SMAA");
+        if (options::in_use("fsr", 0)) out.push_back("FSR 1");
+        if (options::in_use("paper_shadows", 0)) out.push_back("Paper shadows");
+        if (options::in_use("old_tv", 0)) out.push_back("Old TV");
+        if (const int s = options::in_use("sharpening", 0)) out.push_back("Sharpened " + std::to_string(s) + "%");
+        if (!options::in_use("redrawn", 1)) out.push_back("Game's own pictures");
     }
     std::string all;
     for (const std::string& s : out)

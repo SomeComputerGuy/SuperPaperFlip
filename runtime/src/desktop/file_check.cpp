@@ -55,11 +55,6 @@ ui::Dialog running(int done) {
     return d;
 }
 
-void show_running() {
-    g_shown = g_check->done();
-    g_view.ask(running(g_shown), [](int) { g_check.reset(); });
-}
-
 }  // namespace
 
 bool ask(Stage& stage, const std::string& game) {
@@ -86,13 +81,14 @@ bool ask(Stage& stage, const std::string& game) {
 
 void start(const std::string& game) {
     g_check = std::make_unique<Check>(game);
-    show_running();
+    g_shown = 0;
+    g_view.ask(running(g_shown), [](int) { g_check.reset(); });
 }
 
 void tick() {
     if (!g_check) return;
     if (!g_check->finished()) {
-        if (g_check->done() != g_shown) show_running();
+        if (const int done = g_check->done(); done != g_shown) g_view.say(running(g_shown = done));
         return;
     }
     const std::string said = g_check->result();

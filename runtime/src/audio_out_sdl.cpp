@@ -16,6 +16,7 @@ constexpr int kTarget = kRate * 60 / 1000;
 
 std::mutex& g_stream_mutex = *new std::mutex;
 SDL_AudioStream* g_stream = nullptr;
+bool g_wanted = false, g_paused = false;
 std::atomic<bool> g_started{false}, g_active{false};
 
 void SDLCALL render(void*, SDL_AudioStream* stream, int wanted, int) {
@@ -28,13 +29,8 @@ void SDLCALL render(void*, SDL_AudioStream* stream, int wanted, int) {
     }
 }
 
-}  // namespace
-
-void init() {
-    if (g_started.exchange(true)) return;
-    queue::init();
-    if (getenv("SUPERPAPERFLIP_NO_AUDIO")) return;
-    std::lock_guard<std::mutex> lk(g_stream_mutex);
+// g_stream_mutex held
+void open() {
     const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, kRate};
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO) || !(g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, render, nullptr))) {
         LOG("[audio] no sound: %s", SDL_GetError());
@@ -43,8 +39,24 @@ void init() {
     SDL_AudioSpec device{};
     int frames = 0;
     SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(g_stream), &device, &frames);
-    g_active = SDL_ResumeAudioStreamDevice(g_stream);
+    if (!g_paused) g_active = SDL_ResumeAudioStreamDevice(g_stream);
     LOG("[audio] %s output started (%d Hz, %d channels, %d frames)", SDL_GetCurrentAudioDriver(), device.freq, device.channels, frames);
+}
+
+}  // namespace
+
+void init() {
+    if (g_started.exchange(true)) return;
+    queue::init();
+    if (getenv("SUPERPAPERFLIP_NO_AUDIO")) return;
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_wanted = true;
+    open();
+}
+
+void output_added() {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    if (g_wanted && !g_stream) open();
 }
 
 void push(const int16_t* stereo, int frames) {
@@ -58,6 +70,7 @@ int target_frames() { return kTarget; }
 
 void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_paused = paused;
     if (!g_stream) return;
     if (paused) {
         if (!g_active) return;
