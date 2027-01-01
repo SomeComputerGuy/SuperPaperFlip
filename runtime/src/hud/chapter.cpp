@@ -360,15 +360,13 @@ struct ChapterMap::Page {
         Key key;
         ImagePtr image;
     };
-    Key asked;
-    std::shared_ptr<const Drawn> drawn;
     int spoilers = 0;
     State now{};
     std::string told;  // what is on it, in words (tools)
 
     // of the thread's own
     std::map<int, std::shared_ptr<const Live>> rooms;
-    Work work{"chapter map"};  // the last one: its thread ends before anything else goes
+    std::shared_ptr<const Drawn> last;
 
     // The page's measure on the field. Across and down have a scale of their own, so that all of the field is used; what is left, right, above and below stays that.
     struct Frame {
@@ -507,7 +505,8 @@ struct ChapterMap::Page {
                     auto& [from, with] = things[m.item];
                     if (from != own) from = own, with = rimmed(own, (float)own->h / 22);
                     image = with, what = "item" + std::to_string(m.item);
-                }
+                } else whole = false;
+            whole &= image != nullptr;
             if (!image) continue;
             const float x = m.at < 0 ? 0.5f : (float)m.at / 100, up = (float)m.up / 100;
             // Several of a kind are one sign with a number: these rooms are small here, the room's own map has each.
@@ -516,6 +515,7 @@ struct ChapterMap::Page {
         }
         if (spoilers == 1 && chapter_hides(room, now, 1))
             if (const ImagePtr hint = sign(art::Sign::Hint)) all.push_back({hint, 0.5f, 0, 1, 1, std::to_string((int)art::Sign::Hint)});
+            else whole = false;
         return all;
     }
 
@@ -533,12 +533,48 @@ struct ChapterMap::Page {
         Rect field;
         std::vector<Rect> rooms, mouths, lines;
     };
-    std::shared_ptr<const Drawn> settled;  // the picture that `put` belongs to
-    std::vector<Item> wanted;
-    std::vector<Rect> put;                 // of each of them
-    std::vector<int> fits;                 // by room: which of kSigns
-    std::vector<bool> brief;               // of each that is written: the number alone
-    Under under;
+    // All of it but the player: made on the thread, and then it stays as it is
+    struct Placed {
+        Key key;
+        std::shared_ptr<const Drawn> drawn;
+        std::vector<Rect> rooms;    // by place in key.open
+        std::vector<Item> wanted;   // first the `plates`, what is written, then the signs
+        size_t plates = 0;
+        float number = 0;           // how high a number is
+        std::string told;           // what is on it, in words (tools)
+        std::vector<Rect> put;      // of each that is wanted
+        std::vector<int> fits;      // by room: which of kSigns
+        std::vector<bool> brief;    // of each that is written: the number alone
+        Under under;
+
+        int index(int room) const { return (int)(std::ranges::lower_bound(key.open, room) - key.open.begin()); }
+        bool shortens(size_t i, const std::vector<bool>& in) const { return i < plates && !in[i] && !wanted[i].number.empty() && wanted[i].number != wanted[i].text; }
+        Item sized(size_t i, const std::vector<bool>& in) const {
+            Item one = wanted[i];
+            if (i < plates) {
+                if (in[i]) one.text = one.number, one.h = number, one.w = wide_of(one.text, number);
+                return one;
+            }
+            const float tall = kSigns[(size_t)fits[(size_t)index(one.room)]];
+            one.w *= tall, one.h *= tall, one.y -= one.h / 2 + 2 * key.unit;
+            return one;
+        }
+        void place();
+    };
+    struct Asked {  // what it is made from
+        int room = -1, spoilers = 0, story = 0;
+        float w = 0, h = 0, unit = 0;
+        Tones tones{};
+        uint32_t signs = 0;
+        std::array<uint32_t, sizeof State::flags / 4> flags{};
+        std::array<uint32_t, 2> treasure_maps{};
+        bool operator==(const Asked&) const = default;
+    };
+    Asked asked;
+    bool whole = false;  // no picture and no name was missing then
+    std::shared_ptr<const Placed> wants, placed;  // the last one that was ordered, and the one that is seen
+    std::shared_ptr<Placed> want(const Key& k, uint32_t signs);
+    Work work{"chapter map"};  // the last one: its thread ends before anything else goes
 
     static Rect spot(const Item& i, const Under& g, int own, const std::vector<Rect>& taken, const Rect* head, float unit, float& cost);
 };
@@ -585,123 +621,138 @@ ChapterMap::ChapterMap(std::function<bool(const std::string&, std::vector<uint8_
 ChapterMap::~ChapterMap() = default;
 void ChapterMap::finish() { page_->work.finish(); }
 
-std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Tones& tones, float w, float h, float unit, int spoilers, uint32_t signs) {
-    Page& p = *page_;
-    p.work.take();
-    if (chapter_page(chapter_room(name)).empty()) return p.asked = {}, p.drawn = nullptr, std::vector<Sprite>();
-    if (s.in_room() && !strcmp(s.room, name)) p.now = s, p.spoilers = spoilers;
-    if (!p.now.in_room()) return {};
-    const int room = chapter_room(name, p.now.place);
-    Page::Key k{chapter_page(room)[0], room, w, h, unit, tones, chapter_open(room, p.now, spoilers), {}};
-    k.links.resize(std::size(kLinks));
-    const auto seen = [&](int one) { return one < 0 || std::ranges::binary_search(k.open, one); };
-    for (size_t i = 0; i < std::size(kLinks); i++) k.links[i] = open(kLinks[i], p.now, spoilers) && seen(kLinks[i].a) && seen(kLinks[i].b);
-    if (k != p.asked) {
-        p.asked = k;
-        p.work.run([&p, k]() -> std::function<void()> {
-            auto now = p.draw(k);
-            return [&p, now] { if (now->key == p.asked) p.drawn = now; };
-        });
-    }
-    // Until the new one is there the old one stays, if it is the same part of the story in the same size.
-    if (!p.drawn || p.drawn->key.page != k.page || p.drawn->key.w != w || p.drawn->key.h != h) return {};
-    std::vector<Sprite> out{{p.drawn->image, 0, 0, w, h}};
-    const Page::Frame f = Page::frame(p.drawn->key);
-    std::vector<Rect> places;  // the rooms
-    for (const int one : p.drawn->key.open) places.push_back(f.of(one));
-    // The names of rooms first, then the numbers of the doors, then those of the rooms, then the signs; all of it stands still until something changes
-    std::vector<Page::Item> wants;
+// What is wanted on the page, on the app's thread, where the names and the pictures are
+std::shared_ptr<ChapterMap::Page::Placed> ChapterMap::Page::want(const Key& k, uint32_t signs) {
+    auto out = std::make_shared<Placed>();
+    Placed& p = *out;
+    p.key = k, whole = true;
+    const float unit = k.unit;
+    const Frame f = frame(k);
+    const auto name_of = [&](const char* key) {
+        if (!words) return std::string(key);
+        std::string name = words(key);
+        whole &= !name.empty();
+        return name;
+    };
+    for (const int one : k.open) p.rooms.push_back(f.of(one));
     // As large as the rooms leave space for
     std::vector<float> highs;
-    for (const Rect& one : places) highs.push_back(one.h);
+    for (const Rect& one : p.rooms) highs.push_back(one.h);
     std::ranges::nth_element(highs, highs.begin() + (long)highs.size() / 2);
-    const float least = kLabelLeast * unit, number = std::clamp(0.35f * highs[highs.size() / 2], least, kNumberMost * unit);
+    const float least = kLabelLeast * unit;
+    p.number = std::clamp(0.35f * highs[highs.size() / 2], least, kNumberMost * unit);
+    // The names of rooms first, then the numbers of the doors, then those of the rooms, then the signs
     for (size_t i = 0; i < std::size(kLinks); i++) {
         const ChapterLink& l = kLinks[i];
-        if (!p.drawn->key.links[i] || l.what & ChapterLink::Line) continue;
+        if (!k.links[i] || l.what & ChapterLink::Line) continue;
         for (const bool end : {false, true}) {
-            const auto at = Page::mouth_of(f, l, end, unit);
-            std::string words = l.b >= 0 ? kRooms[end ? l.a : l.b].number : p.words ? p.words(l.out) : l.out;
-            if (!at || words.empty()) continue;
-            const float wide = wide_of(words, number);
-            Page::Item one{nullptr, std::move(words), at->x + at->w / 2, at->y - number / 2 - kApart * unit, wide, number, 1, end ? l.b : l.a, {}};
-            if (std::ranges::none_of(wants, [&](const Page::Item& o) { return o.room == one.room && o.text == one.text && std::hypot(o.x - one.x, o.y - one.y) < 40 * unit; })) wants.push_back(std::move(one));
+            const auto at = mouth_of(f, l, end, unit);
+            if (!at) continue;
+            std::string text = l.b >= 0 ? kRooms[end ? l.a : l.b].number : name_of(l.out);
+            if (text.empty()) continue;
+            const float wide = wide_of(text, p.number);
+            Item one{nullptr, std::move(text), at->x + at->w / 2, at->y - p.number / 2 - kApart * unit, wide, p.number, 1, end ? l.b : l.a, {}};
+            if (std::ranges::none_of(p.wanted, [&](const Item& o) { return o.room == one.room && o.text == one.text && std::hypot(o.x - one.x, o.y - one.y) < 40 * unit; })) p.wanted.push_back(std::move(one));
         }
     }
     size_t names = 0;  // these are the widest and have the least choice
-    for (size_t i = 0; i < places.size(); i++) {
-        const int one = p.drawn->key.open[i];
-        const std::string figure = kRooms[one].number, name = !kRooms[one].title[0] ? std::string() : p.words ? p.words(kRooms[one].title) : kRooms[one].title;
+    for (size_t i = 0; i < p.rooms.size(); i++) {
+        const int one = k.open[i];
+        const std::string figure = kRooms[one].number, name = !kRooms[one].title[0] ? std::string() : name_of(kRooms[one].title);
         if (figure.empty() && name.empty()) continue;
-        const std::string words = figure.empty() ? name : name.empty() ? figure : figure + "  " + name;
-        const float tall = name.empty() ? number : in_town(one) ? std::clamp(0.38f * places[i].h, least, kLabelMost * unit) : least;
-        wants.insert(name.empty() ? wants.end() : wants.begin() + (long)names++, {nullptr, words, places[i].x, places[i].y, wide_of(words, tall), tall, 1, one, figure, true});
+        const std::string text = figure.empty() ? name : name.empty() ? figure : figure + "  " + name;
+        const float tall = name.empty() ? p.number : in_town(one) ? std::clamp(0.38f * p.rooms[i].h, least, kLabelMost * unit) : least;
+        p.wanted.insert(name.empty() ? p.wanted.end() : p.wanted.begin() + (long)names++, {nullptr, text, p.rooms[i].x, p.rooms[i].y, wide_of(text, tall), tall, 1, one, figure, true});
     }
-    const size_t plates = wants.size();
-    p.told.clear();
-    for (size_t i = 0; i < places.size(); i++) {
-        const int one = p.drawn->key.open[i];
-        const Rect& c = places[i];
-        p.told += std::string(" ") + kRooms[one].name + (one == room ? "!" : "") + (kRooms[one].number[0] ? std::string("#") + kRooms[one].number : "") + ":";
-        for (const Page::Shown& s : p.signs_of(one, c.h / unit, signs)) {
+    p.plates = p.wanted.size();
+    for (size_t i = 0; i < p.rooms.size(); i++) {
+        const int one = k.open[i];
+        const Rect& c = p.rooms[i];
+        p.told += std::string(" ") + kRooms[one].name + (one == k.room ? "!" : "") + (kRooms[one].number[0] ? std::string("#") + kRooms[one].number : "") + ":";
+        for (const Shown& s : signs_of(one, c.h / unit, signs)) {
             const float high = s.tall * unit;  // of a sign one unit high, until it is known how high they get
-            wants.push_back({s.image, {}, c.x + s.x * c.w, c.bottom() - s.up * c.h, high * (float)s.image->w / (float)s.image->h, high, s.count, one, {}});
+            p.wanted.push_back({s.image, {}, c.x + s.x * c.w, c.bottom() - s.up * c.h, high * (float)s.image->w / (float)s.image->h, high, s.count, one, {}});
             p.told += s.name + (s.count > 1 ? "*" + std::to_string(s.count) : "") + ",";
         }
     }
-    const auto index = [&](int one) { return (int)(std::ranges::lower_bound(p.drawn->key.open, one) - p.drawn->key.open.begin()); };
-    std::vector<bool> brief;  // of these names only the number is there
-    const auto sized = [&](size_t i) {
-        Page::Item one = p.wanted[i];
-        if (i < plates) {
-            if (i < brief.size() && brief[i]) one.text = one.number, one.h = number, one.w = wide_of(one.text, number);
-            return one;
-        }
-        const float tall = kSigns[(size_t)p.fits[(size_t)index(one.room)]];
-        one.w *= tall, one.h *= tall, one.y -= one.h / 2 + 2 * unit;
-        return one;
-    };
-    constexpr float kNoPlace = 340;  // there it would stand on another room or away from its own
-    const auto shortens = [&](size_t i) { return i < plates && !brief[i] && !p.wanted[i].number.empty() && p.wanted[i].number != p.wanted[i].text; };
-    if (p.settled != p.drawn || wants != p.wanted) {
-        p.settled = p.drawn, p.wanted = std::move(wants), p.put.clear(), brief.assign(plates, false), p.fits.assign(places.size(), 0);
-        p.under = {{0, 0, w, h}, places, {}, {}};
-        for (size_t i = 0; i < std::size(kLinks); i++) {
-            if (!p.drawn->key.links[i]) continue;
-            for (const bool end : {false, true})
-                if (const auto at = Page::mouth_of(f, kLinks[i], end, unit)) p.under.mouths.push_back(*at);
-            if (!(kLinks[i].what & ChapterLink::Line)) continue;
-            const std::vector<Spot> line = Page::line_of(f, kLinks[i]);
-            const float half = 7 * unit;
-            for (size_t k = 0; k + 1 < line.size(); k++) p.under.lines.push_back({std::min(line[k].x, line[k + 1].x) - half, std::min(line[k].y, line[k + 1].y) - half, std::fabs(line[k].x - line[k + 1].x) + 2 * half, std::fabs(line[k].y - line[k + 1].y) + 2 * half});
-        }
-        float cost = 0;
-        for (size_t i = 0; i < plates; i++) {
-            const Page::Item& one = p.wanted[i];
-            Rect best = Page::spot(one, p.under, index(one.room), p.put, nullptr, unit, cost);
-            if (cost >= kNoPlace && shortens(i)) brief[i] = true, best = Page::spot(sized(i), p.under, index(one.room), p.put, nullptr, unit, cost);
-            p.put.push_back(best);
-        }
-        for (size_t i = plates; i < p.wanted.size();) {
-            size_t to = i;
-            while (to < p.wanted.size() && p.wanted[to].room == p.wanted[i].room) to++;
-            int& fit = p.fits[(size_t)index(p.wanted[i].room)];
-            for (fit = 0;; fit++) {
-                bool good = true;
-                for (size_t k = i; k < to; k++) p.put.push_back(Page::spot(sized(k), p.under, index(p.wanted[k].room), p.put, nullptr, unit, cost)), good &= cost < 40;
-                if (good || fit + 1 == (int)std::size(kSigns)) break;
-                p.put.resize(i);
-            }
-            i = to;
-        }
-        p.brief = brief;
+    return out;
+}
+
+constexpr float kNoPlace = 340;  // there it would stand on another room or away from its own
+
+void ChapterMap::Page::Placed::place() {
+    const Frame f = frame(key);
+    const float unit = key.unit;
+    brief.assign(plates, false), fits.assign(rooms.size(), 0);
+    under = {{0, 0, key.w, key.h}, rooms, {}, {}};
+    for (size_t i = 0; i < std::size(kLinks); i++) {
+        if (!key.links[i]) continue;
+        for (const bool end : {false, true})
+            if (const auto at = mouth_of(f, kLinks[i], end, unit)) under.mouths.push_back(*at);
+        if (!(kLinks[i].what & ChapterLink::Line)) continue;
+        const std::vector<Spot> line = line_of(f, kLinks[i]);
+        const float half = 7 * unit;
+        for (size_t k = 0; k + 1 < line.size(); k++) under.lines.push_back({std::min(line[k].x, line[k + 1].x) - half, std::min(line[k].y, line[k + 1].y) - half, std::fabs(line[k].x - line[k + 1].x) + 2 * half, std::fabs(line[k].y - line[k + 1].y) + 2 * half});
     }
-    std::vector<Rect> at = p.put;
-    brief = p.brief;
+    float cost = 0;
+    for (size_t i = 0; i < plates; i++) {
+        const int own = index(wanted[i].room);
+        Rect best = spot(wanted[i], under, own, put, nullptr, unit, cost);
+        if (cost >= kNoPlace && shortens(i, brief)) brief[i] = true, best = spot(sized(i, brief), under, own, put, nullptr, unit, cost);
+        put.push_back(best);
+    }
+    for (size_t i = plates; i < wanted.size();) {
+        size_t to = i;
+        while (to < wanted.size() && wanted[to].room == wanted[i].room) to++;
+        const int own = index(wanted[i].room);
+        int& fit = fits[(size_t)own];
+        for (fit = 0;; fit++) {
+            bool good = true;
+            for (size_t k = i; k < to; k++) put.push_back(spot(sized(k, brief), under, own, put, nullptr, unit, cost)), good &= cost < 40;
+            if (good || fit + 1 == (int)std::size(kSigns)) break;
+            put.resize(i);
+        }
+        i = to;
+    }
+}
+
+std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Tones& tones, float w, float h, float unit, int spoilers, uint32_t signs) {
+    Page& p = *page_;
+    p.work.take();
+    if (chapter_page(chapter_room(name)).empty()) return p.asked = {}, p.wants = p.placed = nullptr, std::vector<Sprite>();
+    if (s.in_room() && !strcmp(s.room, name)) p.now = s, p.spoilers = spoilers;
+    if (!p.now.in_room()) return {};
+    const int room = chapter_room(name, p.now.place);
+    Page::Asked asked{room, p.spoilers, p.now.story, w, h, unit, tones, signs, {}, {}};
+    std::ranges::copy(p.now.flags, asked.flags.begin()), std::ranges::copy(p.now.maps_owned, asked.treasure_maps.begin());
+    if (asked != p.asked || !p.whole) {
+        p.asked = asked;
+        Page::Key k{chapter_page(room)[0], room, w, h, unit, tones, chapter_open(room, p.now, p.spoilers), {}};
+        k.links.resize(std::size(kLinks));
+        const auto seen = [&](int one) { return one < 0 || std::ranges::binary_search(k.open, one); };
+        for (size_t i = 0; i < std::size(kLinks); i++) k.links[i] = open(kLinks[i], p.now, p.spoilers) && seen(kLinks[i].a) && seen(kLinks[i].b);
+        const std::shared_ptr<Page::Placed> next = p.want(k, signs);
+        if (!p.wants || p.wants->key != next->key || p.wants->wanted != next->wanted) {
+            p.wants = next;
+            p.work.run([&p, next]() -> std::function<void()> {
+                if (!p.last || p.last->key != next->key) p.last = p.draw(next->key);
+                next->drawn = p.last;
+                next->place();
+                return [&p, next] { if (next == p.wants) p.placed = next; };
+            });
+        }
+    }
+    // Until the new one is there the old one stays, if it is the same part of the story in the same size.
+    if (!p.placed || p.placed->key.page != chapter_page(room)[0] || p.placed->key.w != w || p.placed->key.h != h) return {};
+    const Page::Placed& there = *p.placed;
+    std::vector<Sprite> out{{there.drawn->image, 0, 0, w, h}};
+    std::vector<Rect> at = there.put;
+    std::vector<bool> brief = there.brief;
+    p.told = there.told;
     // The player stands where they are in the game; what is there makes room
     if (const ImagePtr head = p.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(p.now.character, 3)))) {
         const ChapterRoom& r = kRooms[room];
-        const Rect c = f.of(room);
+        const Rect c = Page::frame(there.key).of(room);
         const bool above = r.what & ChapterRoom::Above;
         const auto part = [&](int axis) { return std::clamp((p.now.place[axis] - (float)r.low[axis]) / std::max(1.0f, (float)(r.high[axis] - r.low[axis])), 0.0f, 1.0f); };
         const float x = r.what & ChapterRoom::Turned ? 1 - part(0) : part(0), up = above ? 1 - part(2) : part(1);
@@ -712,24 +763,24 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
             std::vector<Rect> others = at;
             others.erase(others.begin() + (long)i);
             float cost = 0;
-            at[i] = Page::spot(sized(i), p.under, index(p.wanted[i].room), others, &me, unit, cost);
-            if (cost >= kNoPlace && shortens(i)) brief[i] = true, at[i] = Page::spot(sized(i), p.under, index(p.wanted[i].room), others, &me, unit, cost);
+            at[i] = Page::spot(there.sized(i, brief), there.under, there.index(there.wanted[i].room), others, &me, unit, cost);
+            if (cost >= kNoPlace && there.shortens(i, brief)) brief[i] = true, at[i] = Page::spot(there.sized(i, brief), there.under, there.index(there.wanted[i].room), others, &me, unit, cost);
         }
         out.push_back({head, me.x, me.y, me.w, me.h});
         p.told += " head " + std::to_string((int)std::lround(100 * x)) + " " + std::to_string((int)std::lround(100 * up)) + ",";
     }
     for (size_t i = 0; i < at.size(); i++) {
-        const Page::Item one = sized(i);
+        const Page::Item one = there.sized(i, brief);
         out.push_back({one.image, at[i].x, at[i].y, at[i].w, at[i].h, 1, one.count, one.text, one.own});
-        if (i < plates && brief[i]) p.told += " unnamed:" + p.wanted[i].text;
+        if (i < there.plates && brief[i]) p.told += " unnamed:" + there.wanted[i].text;
     }
     return out;
 }
 
 std::string ChapterMap::describe() const {
     const Page& p = *page_;
-    if (!p.drawn) return "no chapter";
-    const Page::Key& k = p.drawn->key;
+    if (!p.placed) return "no chapter";
+    const Page::Key& k = p.placed->key;
     std::string out = std::string(kRooms[k.page].name) + " at " + kRooms[k.room].name + " rooms " + std::to_string(k.open.size()) + " of " + std::to_string(chapter_page(k.page).size()) + " ways " + std::to_string(std::ranges::count(k.links, true)) + p.told;
     constexpr const char* kKinds[] = {"door", "pipe", "lift", "steps", "hole", "path", "warp"};
     for (size_t i = 0; i < k.links.size(); i++)

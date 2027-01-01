@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the scripts of all eight discs have in common: the rooms, the ways between them and what is in them, by the numbers of the save flags.
-// Made with a script from the game's own tables; hud/chapter.h says what the columns are.
+// The rooms, ways, things and flags were read out of the game's scripts. Where a room stands on its page is our own arrangement. The names are in the
+// game's texts; six that are not are from players' guides and only known in English. hud/chapter.h says what the columns are.
 constexpr ChapterRoomName kRoomNames[] = {  // the first tells the languages apart
     {"place_stg1_4", {"Yold Ruins", "Ruines d'Antan", "Linienstein-Ruinen", "Le Antiche Rovine", "Ruinas Anticas", "コダーイいせき", "고대유적"}},
     {"room_he1_06", {"Bestovius's house", "Maison de Merveillus", "Haus von Sophustus", "Casa di Elargisto", "Casa de Mejoritus", "ア・ゲールの家", "줄게르의 집"}},
@@ -14,8 +15,6 @@ constexpr ChapterRoomName kRoomNames[] = {  // the first tells the languages apa
     {"room_mi4_13", {"Men's bathroom", "", "", "", "", "", ""}},
     {"room_mi4_14", {"Women's bathroom", "", "", "", "", "", ""}},
     {"room_ta3_03", {"Top of the Dotwood Tree", "Haut du Bois Liasé", "Spitze des Pixelbaums", "Cima dell'Albero di Pixel", "Copa del árbol pixelado", "ツリーの てっぺん", "타일타일트리의 정상"}},
-    {"room_ta4_10", {"Left room", "Pièce de gauche", "Linker Raum", "Stanza a sinistra", "Sala de la izquierda", "左の部屋", "왼쪽 방"}},
-    {"room_ta4_11/up", {"Right room", "Pièce de droite", "Rechter Raum", "Stanza a destra", "Sala de la derecha", "右の部屋", "오른쪽 방"}},
     {"room_ta4_12", {"Dungeon", "", "", "Segrete", "Mazmorra", "地下", "지하"}},
     {"room_ta4_13", {"Francis's room", "Pièce privée", "Privatgemach", "Stanza privata", "Cuarto secreto", "カメレゴンの部屋", "주인님의 방"}},
     {"room_sp2_06", {"Blollop's house", "", "", "", "", "", ""}},
@@ -148,9 +147,9 @@ constexpr ChapterRoom kRooms[] = {
     {"ta4_07", "ta4_07", -137.5, 11, 0, 0.279, 1.647, 0.8, 0.907, {-250, 0, -195}, {250, 460, 200}, "8", ""},
     {"ta4_08", "ta4_08", -87.5, 11, 0, 1.389, 2.397, 1.839, 0.58, {-1000, 0, -95}, {1000, 150, 95}, "9", ""},
     {"ta4_09", "ta4_09", -62.5, 11, 0, 3.54, 2.392, 0.8, 0.58, {-250, 0, -95}, {250, 150, 100}, "10", ""},
-    {"ta4_10", "ta4_10", -87.5, 11, 0, 4.802, 2.968, 0.7, 0.58, {-200, 0, -145}, {200, 150, 150}, "11", "room_ta4_10"},
+    {"ta4_10", "ta4_10", -87.5, 11, 0, 4.802, 2.968, 0.7, 0.58, {-200, 0, -145}, {200, 150, 150}, "11", ""},
     {"ta4_11", "ta4_11", -62.5, 11, 0, 4.627, 0.938, 0.8, 0.58, {-300, 0, -208}, {200, 200, 100}, "13", ""},
-    {"ta4_11", "ta4_11", -62.5, 11, 0, 4.809, 1.882, 0.8, 0.703, {-300, 899, -100}, {200, 1200, 200}, "14", "room_ta4_11/up"},
+    {"ta4_11", "ta4_11", -62.5, 11, 0, 4.809, 1.882, 0.8, 0.703, {-300, 899, -100}, {200, 1200, 200}, "14", ""},
     {"ta4_12", "ta4_12", -87.5, 11, 0, 2.787, 3.332, 1.547, 0.604, {-750, -9, -250}, {750, 225, 150}, "15", "room_ta4_12"},
     {"ta4_13", "ta4_13", -37.5, 11, 0, 3.912, 5.441, 1.021, 0.58, {-350, 0, -145}, {400, 150, 150}, "6", "room_ta4_13"},
     {"ta4_14", "ta4_14", -87.5, 11, 0, 3.095, 0.507, 1.176, 0.58, {-350, 50, -150}, {600, 210, 150}, "12", ""},

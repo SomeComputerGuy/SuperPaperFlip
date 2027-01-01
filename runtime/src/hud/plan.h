@@ -16,6 +16,7 @@ enum class Page : uint8_t {
     Files,  // the logo with the cast over the colours of the save files
     Game    // what the first one shows: a chapter's title and its end, the Mega Star
 };
+const char* name(Page p);
 
 // What the device and the player's settings say.
 struct Device {

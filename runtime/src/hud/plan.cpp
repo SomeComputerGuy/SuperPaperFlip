@@ -3,9 +3,16 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <string_view>
 
 namespace hud {
+
+const char* name(Page p) {
+    static constexpr const char* kNames[] = {"none", "black", "title", "level", "dark", "files", "game"};
+    static_assert(std::size(kNames) == (size_t)Page::Game + 1);
+    return kNames[(size_t)p];
+}
 
 namespace {
 

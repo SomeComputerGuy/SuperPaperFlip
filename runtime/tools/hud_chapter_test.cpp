@@ -141,6 +141,11 @@ void picture() {
     check(show() == with && asked == first && map.describe().find("at he1_04") != std::string::npos, "the player goes on, nothing is read again");
     check(show(400) + 2 >= with && asked == first && std::ranges::all_of(all, [&](const Sprite& p) { return in(p, 400); }), "nor for another size");
     check(show(400, 0) && std::ranges::count_if(all, [](const Sprite& p) { return p.text.empty(); }) == 2, "the numbers, but no signs where none are asked for");
+    const size_t without = all.size();
+    all = map.show(s.room, s, tones, 1192, 400, 1, 0, ~0u);
+    check(all.size() == without, "until the signs have their places the page stays as it was");
+    map.finish(), all = map.show(s.room, s, tones, 1192, 400, 1, 0, ~0u);
+    check(all.size() > without && asked == first, "then they are there");
     strcpy(s.room, "dan_21");
     check(!show(), "a floor of the Pit has no page");
 }

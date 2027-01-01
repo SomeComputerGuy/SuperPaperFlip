@@ -191,7 +191,7 @@ void filters() {
     check(read(), "aloud, too");
     t.run(130);
     check(t.all.size() < all && !says(Word::Things, Word::Hidden) && t.says("1-1"), "for a moment");
-    t.page.choose({0, 0}), t.run();
+    t.page.choose({0, 0}), t.run(2);  // the signs of the level's map get their places on its own thread
     check(t.all.size() == all, "as it was kept");
     const auto hints = [&] { return t.run(3), t.all.size(); };
     const size_t usual = hints();

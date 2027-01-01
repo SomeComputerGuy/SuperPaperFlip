@@ -456,7 +456,6 @@ void use_slots(uint32_t fields) {
 #endif
 
 // What a second screen would show. The text of what stays the same is not written again.
-constexpr const char* kPages[] = {"none", "black", "title", "level"};
 
 void follow_hud(uint32_t fields) {
 #ifdef HEADLESS_DRAWS
@@ -480,7 +479,7 @@ void follow_hud(uint32_t fields) {
     hud::Device d;
     d.second = d.front = d.level_page = true, d.phase = hud::Device::kPlaying;
     const hud::Plan& p = g_hud.plan = hud::next(g_hud.plan, d, s, 1001 / 60000.0f);
-    plan << kPages[(int)p.page] << " room " << p.room << (p.black >= 1 ? " dark" : p.black > 0 ? " between" : " seen") << (p.dim > 0 ? " dim" : "");
+    plan << hud::name(p.page) << " room " << p.room << (p.black >= 1 ? " dark" : p.black > 0 ? " between" : " seen") << (p.dim > 0 ? " dim" : "");
     if (plan.str() != g_hud.last_plan) printf("field %u: shows %s\n", fields, (g_hud.last_plan = plan.str()).c_str());
     if (p.page != hud::Page::Level) return;
     hud::LevelPage& page = *g_hud.page;
