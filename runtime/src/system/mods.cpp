@@ -194,13 +194,18 @@ uint32_t g_next = 0;  // the character, Pixl or item that shall come now, during
 constexpr int kPatience = 15;  // steps
 std::atomic<bool> g_refused{false};  // the player shall hear it
 
+// A function of the game; what is interpreted finds it by pc.
+void run_function(Cpu* c, uint32_t address) {
+    c->pc = address;
+    g_ppc_text_table[(address - guestmap::kTextBase) / 4](c);
+}
 // The game's sound for a choice that is not possible
 void refusal(Cpu* c) {
     constexpr uint32_t kName = guestmap::kModBase + 0x20;
     const Cpu before = *c;
     memcpy(ppc_ptr(kName), "SFX_SYS_SELECT_NG1", 19);
     c->r[3] = kName, c->r[4] = c->r[5] = ~0u, c->r[6] = c->r[7] = c->r[8] = 0;
-    g_ppc_text_table[(g_sound - guestmap::kTextBase) / 4](c);
+    run_function(c, g_sound);
     *c = before;
 }
 std::atomic<int> g_waited{0};  // how long the wish for another character is there
@@ -396,7 +401,7 @@ uint32_t wanted(uint32_t want) {
 // The game's own answer, which its menu asks for: not while the one that is out can't be seen, for example.
 bool pixl_can_change(Cpu* c) {
     const Cpu before = *c;
-    g_ppc_text_table[(g_can_change - guestmap::kTextBase) / 4](c);
+    run_function(c, g_can_change);
     const bool can = c->r[3];
     *c = before;
     return can;

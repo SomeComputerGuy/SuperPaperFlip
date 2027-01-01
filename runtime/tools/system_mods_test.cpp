@@ -28,8 +28,9 @@ uint32_t at(const console::Map& map, const char* function, uint32_t offset) { re
 
 bool g_can = true;
 int g_heard = 0;
-void heard(Cpu* c) { g_heard += !strcmp((const char*)ppc_ptr(c->r[3]), "SFX_SYS_SELECT_NG1"), c->r[3] = c->r[4] = 77; }
-void can_change(Cpu* c) { c->r[3] = g_can, c->r[31] = c->f[1].ps0 = 77; }  // the game's answer; it uses registers
+uint32_t g_sound_at = 0, g_can_at = 0;
+void heard(Cpu* c) { g_heard += c->pc == g_sound_at && !strcmp((const char*)ppc_ptr(c->r[3]), "SFX_SYS_SELECT_NG1"), c->r[3] = c->r[4] = 77; }
+void can_change(Cpu* c) { c->r[3] = g_can && c->pc == g_can_at, c->r[31] = c->f[1].ps0 = 77; }  // the game's answer; it uses registers
 
 void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     Cpu c = {};
@@ -468,6 +469,7 @@ void mods_tests() {
     for (const recomp::Site& s : found) sites[s.address] = s.run;
     check(mods::find_sites(program(0, true), map, found, err), "they are found where other versions have them " + err);
     for (const recomp::Site& s : found) sites[s.address] = s.run;
+    g_can_at = at(map, "pixlCanChange", 0), g_sound_at = at(map, "__spsndSFXOn", 0);
     g_ppc_text_table[(at(map, "pixlCanChange", 0) - guestmap::kTextBase) / 4] = can_change;
     g_ppc_text_table[(at(map, "__spsndSFXOn", 0) - guestmap::kTextBase) / 4] = heard;
     game_changes(map, sites);
