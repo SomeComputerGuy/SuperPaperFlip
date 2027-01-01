@@ -631,6 +631,7 @@ uint64_t states_size() {
 }
 
 std::string write(int file, const Parts& parts, const std::string& settings) {
+    if (!parts.any()) return "files_not_written";  // an empty backup would look like a good one
     states_written();
     const std::unique_ptr<archive, Closed> zip(archive_write_new());
     archive_write_set_format_zip(zip.get());

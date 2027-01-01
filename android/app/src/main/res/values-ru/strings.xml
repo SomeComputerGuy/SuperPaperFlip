@@ -416,7 +416,7 @@
     <string name="opt_controls_style">Стиль кнопок на экране</string>
     <string name="opt_controls_style_hint">Гибкий: в левой половине стик появляется там, где коснулся палец. В правой палец указывает на изображение.</string>
     <string name="opt_controls_edit">Изменить раскладку на экране</string>
-    <string name="opt_controls_edit_hint">Двигать, масштабировать и скрывать кнопки; менять прозрачность</string>
+    <string name="opt_controls_edit_hint">Двигать, масштабировать и скрывать кнопки; менять непрозрачность</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_touch_buzz">Вибрация при касании</string>
@@ -438,12 +438,12 @@
     <string name="edit_size_plus">Размер +</string>
     <string name="edit_hide">Скрыть</string>
     <string name="edit_show">Показать</string>
-    <string name="edit_opacity">Прозрачность %1$d%%</string>
+    <string name="edit_opacity">Непрозрачность %1$d%%</string>
     <string name="edit_reset">Сброс</string>
     <string name="edit_done">Готово</string>
     <string name="edit_help">Тащите, чтобы двигать, сводите пальцы или «Размер», чтобы масштабировать, коснитесь, чтобы выбрать.</string>
-    <string name="edit_opacity_one">Прозрачность: только у выбранного элемента (коснитесь пустого места — для всех)</string>
-    <string name="edit_opacity_all">Прозрачность: у всех элементов (коснитесь элемента — только у него)</string>
+    <string name="edit_opacity_one">Непрозрачность: только у выбранного элемента (коснитесь пустого места — для всех)</string>
+    <string name="edit_opacity_all">Непрозрачность: у всех элементов (коснитесь элемента — только у него)</string>
     <string name="edit_layout_classic">Классическая раскладка</string>
     <string name="edit_layout_flexible">Гибкая раскладка: стик появляется там, где встаёт ваш палец</string>
     <string name="menu_button_settings">Настройки</string>
@@ -523,9 +523,9 @@
     <string name="opt_no_warning">Без сигнала о низком здоровье</string>
     <string name="opt_no_warning_hint">Предупреждающий звук при низком здоровье отключён.</string>
     <string name="opt_hud_away">Скрывать панель</string>
-    <string name="opt_hud_away_hint">Панель с ОЗ, очками и монетами уезжает, если 4 секунды ничего не меняется. При любом изменении она возвращается, а при малом запасе ОЗ остаётся.</string>
-    <string name="opt_health_bars">Полоски HP врагов</string>
-    <string name="opt_health_bars_hint">Полоска под врагом показывает, сколько HP у него осталось. Её нет у тех, кого побеждает один удар.</string>
+    <string name="opt_hud_away_hint">Панель со здоровьем, очками и монетами уезжает, если 4 секунды ничего не меняется. При любом изменении она возвращается, а при низком здоровье остаётся.</string>
+    <string name="opt_health_bars">Полоски здоровья врагов</string>
+    <string name="opt_health_bars_hint">Полоска под врагом показывает, сколько здоровья у него осталось. Её нет у тех, кого побеждает один удар.</string>
     <string name="opt_sound_texts">Звуки текстом</string>
     <string name="opt_sound_texts_hint">Важные звуки появляются внизу текстом: двери, враги, взрывы, предупреждения. « и » показывают, с какой стороны звук.</string>
     <string name="opt_cheat_light">Без темноты в 7-2</string>
@@ -544,8 +544,8 @@
     <string name="opt_give_strength_hint">Атака 99 и здоровье 999.</string>
     <string name="opt_give_characters">Все персонажи</string>
     <string name="opt_give_characters_hint">Марио, Пич, Боузер и Луиджи доступны сразу. Сцены, в которых они присоединяются к вам, могут пойти неправильно.</string>
-    <string name="opt_give_pixls">Все Пикслы</string>
-    <string name="opt_give_pixls_hint">Все Пикслы доступны сразу. Сцены, в которых они присоединяются к вам, могут пойти неправильно.</string>
+    <string name="opt_give_pixls">Все пикслы</string>
+    <string name="opt_give_pixls_hint">Все пикслы доступны сразу. Сцены, в которых они присоединяются к вам, могут пойти неправильно.</string>
     <string name="opt_give_item">Дай мне предмет</string>
     <string name="opt_give_item_hint">Список всех предметов с их названиями из игры. Выберите один, и он окажется в сумке.</string>
     <string name="give_item_held">В сумке: %1$s</string>
@@ -889,7 +889,7 @@
     <string name="sound_laser">Лазерный луч</string>
     <string name="sound_laughing">Смех</string>
     <string name="sound_locked">Заперто</string>
-    <string name="sound_low_hp">Мало HP</string>
+    <string name="sound_low_hp">Мало здоровья</string>
     <string name="sound_magic">Магия</string>
     <string name="sound_noise">Резкий звук</string>
     <string name="sound_phone">Звонит телефон</string>

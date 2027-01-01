@@ -910,7 +910,8 @@ final class OptionsMenu extends Dialog {
             final int bit = bits[i];
             if (!battery && (bit & (PerfLine.TEMP_BAT | PerfLine.BATTERY | PerfLine.POWER)) != 0) continue;
             choice(names[i], 0, onOff, (now & bit) != 0 ? 1 : 0, (PerfLine.USUAL & bit) != 0 ? 1 : 0, on -> {
-                a.prefs.edit().putInt("perf_items", on != 0 ? now | bit : now & ~bit).apply();
+                final int items = a.prefs.getInt("perf_items", PerfLine.USUAL);
+                a.prefs.edit().putInt("perf_items", on != 0 ? items | bit : items & ~bit).apply();
                 a.applyPerf();
             });
         }
