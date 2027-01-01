@@ -86,7 +86,7 @@ namespace {
           "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h): each change\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --drawn-again <n>          with --changed: whether each n-th picture between two steps (rate.h) has changed anything\n"
-          "  --sums <file>              a sum of the whole memory at each field; the time the storage takes doesn't count\n"
+          "  --sums <file> <n>          a sum of the whole memory at each n-th field; the time the storage takes doesn't count\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
           "  --sound <file>             what the console plays, as WAV\n"
@@ -132,6 +132,7 @@ wii::Bytes read_file(const std::string& path) {
 
 uint32_t g_last_field = 2000, g_title_at = 0;
 FILE *g_log = nullptr, *g_sums = nullptr;
+uint32_t g_sums_each = 1;
 std::string g_memory_file;
 bool g_list_items = false;
 std::map<std::string, uint64_t> g_counts;
@@ -483,7 +484,7 @@ void follow_hud(uint32_t fields) {
 }
 
 void retrace(uint32_t fields) {
-    if (g_sums) {
+    if (g_sums && fields % g_sums_each == 0) {
         uint64_t sum = 0;
         for (const auto& [at, size] : console::kStateMemory) sum = sum * 31 + gx::quick_hash(ppc_ptr(at), size);
         fprintf(g_sums, "%u %016" PRIx64 "\n", fields, sum);
@@ -648,7 +649,7 @@ int run(int argc, char** argv) {
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--drawn-again") drawn_again::begin(std::max(1u, whole<uint32_t>(next())));
-        else if (option == "--sums") { if (!(g_sums = fopen(next(), "w"))) usage(); console::nand::g_storage_at_once = true; }
+        else if (option == "--sums") { if (!(g_sums = fopen(next(), "w"))) usage(); g_sums_each = std::max(1u, whole<uint32_t>(next())), console::nand::g_storage_at_once = true; }
         else if (option == "--items") g_list_items = true;
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "../runtime.h"
+#include "aside.h"
 #include "devices.h"
 #include "interrupts.h"
 #include "ios.h"
@@ -63,6 +64,7 @@ uint32_t register_read(Cpu* c, uint32_t address, uint32_t size) {
 }
 
 void register_write(Cpu* c, uint32_t address, uint32_t v, uint32_t size) {
+    if (aside::running() && address >= 0xCC004000) aside::leave("it gives a device an order");
     const uint32_t at = address & 0xFFF;
     switch (block_of(address, size)) {
     case Block::Command: case Block::Pixel: return graphics_write(c, address, v, size);
