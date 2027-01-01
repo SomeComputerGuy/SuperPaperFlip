@@ -705,10 +705,19 @@ bool copy_over(int whole, int file) {
 }
 
 // `all`: every file could be read. One that could not is an empty file by now.
-static Found told(bool all) {
+static Found told(bool all, const std::vector<std::string>& unread = {}) {
     Found found = result("");
     if (!all && found.error == "backup_damaged") found.error = "restore_unreadable";
+    found.unread = unread;
     return found;
+}
+
+std::string Found::left_out() const {
+    std::string s;
+    const auto add = [&](const std::string& one) { s += (s.empty() ? "" : ", ") + one; };
+    if (error.empty()) for (const int n : damaged) add(std::to_string(n));
+    for (const std::string& name : unread) add(name);
+    return s;
 }
 
 Found read(const std::vector<File>& files, const Stopped& stopped) {
@@ -717,6 +726,7 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
     console::wii_save::Key key;
     bool has_key = false, all = true;
     std::vector<Bytes> wii;
+    std::vector<std::string> unread;
     for (const File& f : files) {
         const std::string name = low(f.name);
         const bool zip = name.ends_with(".zip"), state = state_slot(name) != 0;
@@ -740,8 +750,10 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         written &= fclose(out) == 0;
         if (!written) return result("files_not_written");
         if (size > most) return result("backup_damaged");
-        if (n < 0 && !zip && !state && a_key(name)) continue;  // without it the player is told that one is needed
-        if (n < 0 && !of_game(name)) return result("restore_unreadable");
+        if (!save_file::is_one(name) && (n < 0 || !size)) {  // an empty one stands for it in what Android copies
+            drop(to), unread.push_back(f.name);
+            continue;
+        }
         if (n < 0) all = false, fs::resize_file(to, 0, e);  // look() finds it damaged
         if (zip) {
             const std::string error = [&] {
@@ -764,8 +776,12 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         else has_key |= a_key(name) && console::wii_save::read_key(contents, key);
     }
     for (const Bytes& f : wii)
-        if (const std::string error = take_wii(f, has_key ? &key : nullptr); !error.empty()) return result(error);
-    return told(all);
+        if (const std::string error = take_wii(f, has_key ? &key : nullptr); !error.empty()) {
+            Found found = result(error);
+            found.unread = unread;
+            return found;
+        }
+    return told(all, unread);
 }
 
 Found read_folder(const std::string& folder, const Stopped& stopped) {
@@ -808,21 +824,18 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
         for (const std::string& name : names_in(places[0].at, &read)) {
             if (!of_game(low(name))) continue;
             Bytes contents;
-            if (!saves::read_file((places[0].at / name).string(), contents) || contents.empty()) all = false, contents.clear();  // look() finds it damaged
+            if (!saves::read_file((places[0].at / name).string(), contents) || contents.empty()) {
+                if (!save_file::is_one(low(name))) continue;
+                all = false, contents.clear();  // look() finds it damaged
+            }
             if (!saves::write_file((to / low(name)).string(), contents)) return result("files_not_written");
             set_time(to / low(name), changed(places[0].at / name));
         }
         return read ? told(all) : result("restore_unreadable");
     }
     std::string error = there ? "backup_nothing_folder" : "backup_nothing_read";
+    std::set<std::string> unread;
     for (const fs::path& at : wii) {
-        if (const Opened file{::open((at / "data.bin").string().c_str(), O_RDONLY)}; !game_of(at).empty()) {
-            char first;
-            if (file.fd < 0 || ::read(file.fd, &first, 1) != 1) {
-                error = "restore_unreadable";
-                continue;
-            }
-        }
         std::vector<File> files;
         for (const std::string& name : names_in(at))
             if (low(name) == "data.bin" || a_key(name)) files.push_back({name, ::open((at / name).string().c_str(), O_RDONLY)});
@@ -830,8 +843,11 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
         for (const File& f : files) if (f.fd >= 0) ::close(f.fd);
         if (found.error.empty()) return found;
         if (found.error != "backup_nothing_files") error = found.error;
+        unread.insert(found.unread.begin(), found.unread.end());
     }
-    return result(error);
+    Found found = result(error);
+    found.unread.assign(unread.begin(), unread.end());
+    return found;
 }
 
 Found read_kept(const std::string& id) {

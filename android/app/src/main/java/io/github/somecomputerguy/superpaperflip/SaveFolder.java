@@ -43,7 +43,7 @@ final class SaveFolder {
 
     private static String plain(String name) { return name.replaceAll("[^A-Za-z0-9._ -]", "_"); }
 
-    /** Ends soon once it is `unwanted`. A save that cannot be read is an empty file in the copy. false: a folder could not be read. */
+    /** Ends soon once it is `unwanted`. A file that cannot be read is an empty file in the copy. false: a folder could not be read. */
     static boolean copy(ContentResolver from, Uri tree, File to, CancellationSignal unwanted) throws IOException {
         ArrayDeque<String[]> open = new ArrayDeque<>();  // a folder, and where its files go
         final String top = DocumentsContract.getTreeDocumentId(tree);
@@ -76,7 +76,6 @@ final class SaveFolder {
                         for (int n; size < all.length && (n = in.read(all, size, all.length - size)) > 0; ) size += n;
                     } catch (IOException | RuntimeException e) {
                         Log.w("superpaperflip", "a file cannot be read: " + CrashReport.kind(e));  // the others may
-                        if (!save) continue;
                         size = 0;
                     }
                     if (size > LARGEST) continue;

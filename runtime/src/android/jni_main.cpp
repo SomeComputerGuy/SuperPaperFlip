@@ -121,14 +121,14 @@ jobjectArray words(JNIEnv* env, const std::vector<std::string>& from) {
     return r;
 }
 
-// the error, "1" with a save, the slots of the states, "1" with settings, the game's files that are damaged, the other version of the game
+// the error, "1" with a save, the slots of the states, "1" with settings, the files that stay out, the other version of the game
 jobjectArray found(JNIEnv* env, const backup::Found& f) {
     const auto list = [](const std::vector<int>& of) {
         std::string s;
         for (const int n : of) s += (s.empty() ? "" : ", ") + std::to_string(n);
         return s;
     };
-    return words(env, {f.error, f.parts.save ? "1" : "", list(f.slots), f.parts.settings ? "1" : "", list(f.damaged), f.other});
+    return words(env, {f.error, f.parts.save ? "1" : "", list(f.slots), f.parts.settings ? "1" : "", f.left_out(), f.other});
 }
 
 // The settings are Android's own file. Only below a call from Java, as every use of backup.h here.

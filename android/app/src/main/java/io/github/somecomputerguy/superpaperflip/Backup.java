@@ -258,9 +258,11 @@ final class Backup {
 
     private void tell(String text) { a.showHeld(new GameDialog(a).title(R.string.backup_title).message(text).button(R.string.opt_ok, null)); }
 
-    private void failed(String error) {
+    private void failed(String error) { failed(error, ""); }
+
+    private void failed(String error, String leftOut) {
         final String words = a.getString(text(error));
-        tell(error != null && SENTENCES.contains(error) ? words : a.getString(R.string.backup_failed, words));
+        tell((error != null && SENTENCES.contains(error) ? words : a.getString(R.string.backup_failed, words)) + (leftOut.isEmpty() ? "" : "\n\n" + a.getString(R.string.backup_file_damaged, leftOut)));
     }
 
     static int text(String error) {
@@ -338,7 +340,7 @@ final class Backup {
     // ---- from files, from Dolphin, from before
 
     private static final class Found {
-        final String error, slots, damaged, other;
+        final String error, slots, leftOut, other;
         final boolean save, settings;
 
         final boolean has;  // there is a save already
@@ -351,7 +353,7 @@ final class Backup {
             save = !f[1].isEmpty();
             slots = f[2];
             settings = !f[3].isEmpty();
-            damaged = f[4];
+            leftOut = f[4];
             other = f[5];
         }
     }
@@ -448,7 +450,7 @@ final class Backup {
             }
         }, (now, f) -> {
             if (f == null) now.backup.failed("files_not_written");
-            else if (!f.error.isEmpty()) now.backup.failed(f.error);
+            else if (!f.error.isEmpty()) now.backup.failed(f.error, f.leftOut);
             else now.backup.choose(f);
         }, now -> {
             unwanted.cancel();
@@ -481,7 +483,7 @@ final class Backup {
         settings = f.settings;
         String about = "";
         if (f.save && !f.other.isEmpty()) about += a.getString(R.string.backup_other_region, a.region(f.other), a.region(Native.gameVersion())) + "\n\n";
-        if (!f.damaged.isEmpty()) about += a.getString(R.string.backup_file_damaged, f.damaged) + "\n\n";
+        if (!f.leftOut.isEmpty()) about += a.getString(R.string.backup_file_damaged, f.leftOut) + "\n\n";
         if (f.save || f.settings) about += a.getString(R.string.backup_import_note);
         GameDialog d = new GameDialog(a).title(R.string.backup_import_title);
         if (!about.isEmpty()) d.message(about.trim());

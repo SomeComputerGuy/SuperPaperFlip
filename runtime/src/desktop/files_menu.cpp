@@ -52,10 +52,10 @@ void choose_parts(ui::Dialog d, const char* go, std::function<void()> then, std:
     });
 }
 
-void failed(const std::string& error) {
+void failed(const std::string& error, const std::string& left_out = "") {
     // these are sentences of their own
     const bool whole = error.starts_with("backup_nothing") || error.starts_with("backup_wii");
-    tell_now(whole ? text(error) : text("backup_failed", {text(error)}), "backup_title");
+    tell_now((whole ? text(error) : text("backup_failed", {text(error)})) + (left_out.empty() ? "" : "\n\n" + text("backup_file_damaged", {left_out})), "backup_title");
 }
 
 std::string file_name(const Parts& p) {
@@ -146,14 +146,14 @@ std::string numbers(const std::vector<int>& of) {
 
 // mine: there is a save in use, too
 void show_found(const Found& found, bool mine) {
-    if (!found.error.empty()) return failed(found.error);
+    if (!found.error.empty()) return failed(found.error, found.left_out());
     g_has = g_parts = found.parts;
     g_parts.save = found.parts.save && (!mine || !(found.parts.states || found.parts.settings));
     ui::Dialog d;
     d.title = text("backup_import_title");
     const auto say = [&](const std::string& s) { d.text += (d.text.empty() ? "" : "\n\n") + s; };
     if (g_has.save && !found.other.empty()) say(text("backup_other_region", {region(found.other), region(backup::playing())}));
-    if (!found.damaged.empty()) say(text("backup_file_damaged", {numbers(found.damaged)}));
+    if (const std::string out = found.left_out(); !out.empty()) say(text("backup_file_damaged", {out}));
     if (g_has.save || g_has.settings) say(text("backup_import_note"));
     part(d, text(mine ? "backup_import_save" : "backup_save"), &Parts::save);
     part(d, text("backup_import_states", {numbers(found.slots)}), &Parts::states);

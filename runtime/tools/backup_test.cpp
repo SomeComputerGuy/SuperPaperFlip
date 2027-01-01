@@ -15,9 +15,9 @@
 #include <map>
 #include <set>
 #include <thread>
+#include <sys/stat.h>
 #ifdef __linux__
 #include <dlfcn.h>
-#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #endif
@@ -657,7 +657,12 @@ static void from_consoles() {
     put(alone / "a/wiimario00", {});
     check(backup::read_folder(alone.string()).error == "restore_unreadable", "one that is all there is");
     fs::remove_all(alone), put(alone / "title/R8PE/data.bin", {});
-    check(backup::read_folder(alone.string()).error == "restore_unreadable", "and that of an SD card");
+    const auto card = backup::read_folder(alone.string());
+    check(card.error == "backup_nothing_folder" && card.left_out() == "data.bin", "and that of an SD card");
+    fs::remove_all(alone), put(alone / "title/R8PE/DATA.BIN", bin);
+    check(backup::read_folder(alone.string()).error == "backup_wii_key", "its name may be in large letters");
+    put(alone / "title/R8PE/key.bin", {});
+    check(backup::read_folder(alone.string()).left_out() == "key.bin", "a key that cannot be read is told");
     fs::remove_all(alone), put(alone / "title/RMGE/data.bin", {});
     check(backup::read_folder(alone.string()).error == "backup_nothing_folder", "but not that of another game");
 #ifndef _WIN32
@@ -675,7 +680,11 @@ static void from_consoles() {
     const auto picked = backup::read({{"wiimario00", good}, {"wiimario01", -1}});
     check(picked.error.empty() && picked.parts.save && picked.damaged == std::vector<int>{2}, "single files: one that cannot be read is told");
     close(good);
-    check(backup::read({{"wiimario01", -1}}).error == "restore_unreadable" && backup::read({{"data.bin", -1}}).error == "restore_unreadable" && backup::read({{"a.zip", -1}}).error == "restore_unreadable", "and when it is the only one");
+    check(backup::read({{"wiimario01", -1}}).error == "restore_unreadable" && backup::read({{"data.bin", -1}}).left_out() == "data.bin" && backup::read({{"a.zip", -1}}).error == "backup_nothing_files", "and when it is the only one");
+    const int again = open((alone / "x").string().c_str(), O_RDONLY);
+    const auto mixed = backup::read({{"wiimario00", again}, {"slot1.png", -1}, {"wiimario03", -1}});
+    close(again);
+    check(mixed.error.empty() && mixed.parts.save && mixed.left_out() == "4, slot1.png", "a picture that cannot be read keeps nothing else out");
     fs::remove_all(nand / "52385045"), fs::remove(nand / "52385050/data/wiimario01");
     const auto other = backup::read_folder((g_at / "dolphin").string());
     check(other.error.empty() && other.other == "R8PP" && restore({true, false, false}) && finish() && levels()[0] == 30, "or that of another version of it");

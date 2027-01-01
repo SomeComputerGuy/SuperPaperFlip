@@ -49,7 +49,11 @@ struct Found {
     std::vector<int> slots;    // of the save states
     std::vector<int> damaged;  // of the game's files, 1 to 4: they stay out
     std::string other;         // the save is from this version of the game: "R8PP"
+    std::vector<std::string> unread;  // names of other files that cannot be read: they stay out as well
     std::string error;
+
+    // for the player: with an error only the other files, as the error is about those of the game
+    std::string left_out() const;
 };
 // Each puts what it finds into a folder of its own, for restore().
 using Stopped = std::function<bool()>;  // true: the player does not wait for the rest
