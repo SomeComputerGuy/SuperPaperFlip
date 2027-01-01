@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The console's clock and what happens at a certain time. The clock is virtual: it moves on with the work the game's code
 // does (Cpu::budget), a little with each look at the time or at a register, and to the next event when nothing runs. The
-// same input therefore gives the same run, on every device and for compiled and interpreted code.
+// same input therefore gives the same run, on every device and for compiled and interpreted code. One exception: a disc that
+// answers later than disc_reader::g_until allows.
 //
 // All functions take the Cpu that runs now: its budget is the distance to the next event.
 #pragma once
