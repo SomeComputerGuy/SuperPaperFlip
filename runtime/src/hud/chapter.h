@@ -36,7 +36,7 @@ struct ChapterRoomName {
 };
 struct ChapterLink {
     enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;
-    enum : uint8_t { OneWay = 1, Secret = 2, Line = 4, Near = 8 };  // Line: it is drawn from room to room; else only the number at the door says where it leads. Near: both ends lie so close together that only the room's map has them
+    enum : uint8_t { OneWay = 1, Secret = 2, Line = 4, Near = 8, Plain = 16 };  // Plain: who is in the second room sees the hidden way. Line: it is drawn from room to room; else only the number at the door says where it leads. Near: both ends lie so close together that only the room's map has them
     int16_t a, b;      // from one room to another, or to another door of the same; b -1: to another page
     uint8_t what;
     float ax, ay, bx, by;  // the foot of the door in each of the rooms

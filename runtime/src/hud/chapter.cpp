@@ -79,6 +79,7 @@ const std::vector<HiddenWay>& hidden_ways() {
             if (l.a == l.b || l.b < 0) continue;
             const std::set<int> with = reached(kRooms[l.a].page, nullptr), without = reached(kRooms[l.a].page, &l);
             std::ranges::set_difference(with, without, std::back_inserter(one.behind));
+            if (l.what & ChapterLink::Plain && !std::ranges::binary_search(one.behind, (int)l.b)) one.behind.insert(std::ranges::lower_bound(one.behind, (int)l.b), l.b);
             for (const ChapterMark& m : kMarks)
                 if (m.done >= 0 && (m.kind == ChapterMark::Chest || m.kind == ChapterMark::Item || m.kind == ChapterMark::Card || m.kind == ChapterMark::Key) && std::ranges::binary_search(one.behind, (int)m.room)) one.taken.push_back(&m);
         }
@@ -763,7 +764,10 @@ Rect ChapterMap::Page::spot(const Item& i, const Under& g, int own, const std::v
         const Rect r{mid_x + s.x * unit - i.w / 2, mid_y + s.y * unit - i.h / 2, i.w, i.h};
         if (r.x < 0 || r.y < 0 || r.right() > g.field.w || r.bottom() > g.field.h) continue;
         float c = s.far;
-        if (r.x < room.x - gap || r.y < room.y - gap || r.right() > room.right() + gap || r.bottom() > room.bottom() + gap) c += both(r, room, 0) ? (i.image ? 80 : 40) : i.image ? 250 : 60;
+        if (r.x < room.x - gap || r.y < room.y - gap || r.right() > room.right() + gap || r.bottom() > room.bottom() + gap) {
+            const float in = std::max(0.0f, std::min(r.right(), room.right()) - std::max(r.x, room.x)) * std::max(0.0f, std::min(r.bottom(), room.bottom()) - std::max(r.y, room.y)) / (r.w * r.h);
+            c += i.image ? 400 - 320 * in : in > 0 ? 40 : 60;
+        }
         for (size_t k = 0; k < g.rooms.size() && c < cost; k++) c += (int)k != own && both(r, g.rooms[k], 0) ? 300 : 0;
         for (const Rect& o : taken) if (c < cost) c += both(r, o, gap) ? 5000 : 0;
         if (i.own && !both(r, room, 4 * gap) && !(head && both(*head, room, 0) && both(r, *head, 4 * gap))) c += 300;  // it would seem to be that of another one
@@ -774,9 +778,9 @@ Rect ChapterMap::Page::spot(const Item& i, const Under& g, int own, const std::v
             const Mouth& m = g.mouths[k];
             if (m.same != (int)k) continue;
             if (i.mouth == (int)k && both(r, m.at, 0)) c += 30 + 350 * (std::min(r.right(), m.at.right()) - std::max(r.x, m.at.x)) * (std::min(r.bottom(), m.at.bottom()) - std::max(r.y, m.at.y)) / (m.at.w * m.at.h);  // a little of its own door it may cover
-            else if (both(r, m.at, 0)) c += i.image ? 150 : 250;
+            else if (both(r, m.at, 0)) c += !i.image ? 250 : head && both(*head, m.at, 0) ? 0 : 150;
             else if (i.mouth < 0 && m.room == i.room && !(kLinks[m.link].what & ChapterLink::Line) && both(r, {m.at.x, m.at.y - 24 * unit, m.at.w, 24 * unit}, 0)) c += 90;  // the door's own number stands there
-            if (i.mouth >= 0 && (int)k != i.mouth && (int)k != i.also && m.room == i.room && away(r, m.at) <= away(r, g.mouths[(size_t)i.mouth].at) + 0.5f * unit) c += 500;  // it would seem to be that of the other door
+            if (i.mouth >= 0 && (int)k != i.mouth && (int)k != i.also && away(r, m.at) <= away(r, g.mouths[(size_t)i.mouth].at) + 0.5f * unit) c += 500;  // it would seem to be that of the other door
             // A sign stays on its side of each door of its floor
             if (i.image && m.room == i.room && i.y - i.h < m.at.bottom() && i.y + i.h > m.at.y && std::fabs(i.x - m.own) > 3 * unit && (i.x < m.own) != (r.x + r.w / 2 < m.at.x + m.at.w / 2)) c += 60;
         }

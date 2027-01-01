@@ -319,6 +319,10 @@ void signs() {
     show(~(1u << (int)art::Sign::Shop));
     check(before - pictures() == 4, "the button for shops takes all services along");
 
+    shape("A2_mon", 400, 0), l->look++;
+    show();
+    check(has("door>place_town_02_out"), "the gate says where it leads to " + seen);
+
     // The top of the tower: seven doors side by side, and who stands there
     l->ways.clear(), l->things.clear(), s.story = 360, s.place[1] = 1500;
     constexpr const char* kTo[] = {"he1_01", "mi1_01", "ta1_01", "sp1_01", "gn1_01", "wa1_01", "an1_01"};
