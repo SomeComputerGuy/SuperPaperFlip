@@ -42,6 +42,7 @@ struct State {
     Moment moment;
     bool went_black;   // the picture was covered since the last look, if only for a moment
     bool deep;         // 3D
+    bool turned;       // 2D seen from behind: to the right x gets smaller
     bool card;         // a chapter's title is shown, not its first scene
     bool held;         // the player cannot act
     enum Show : uint8_t { kNoShow, kShow, kEnding } show;  // something of its own that fills the picture: the Mega Star, the end of a chapter

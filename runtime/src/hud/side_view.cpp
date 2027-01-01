@@ -116,6 +116,15 @@ Ground ground_from_above(const Live& live) {
     return out;
 }
 
+void turn_round(Ground& g, bool from_above) {
+    for (size_t i = 0; i < g.floor.size(); i += 3) {
+        g.floor[i] = -g.floor[i];
+        if (from_above) g.floor[i + 2] = -g.floor[i + 2];
+    }
+    if (!from_above)  // the corners go round the same way as before
+        for (size_t i = 0; i < g.floor.size(); i += 9) std::swap_ranges(&g.floor[i + 3], &g.floor[i + 6], &g.floor[i + 6]);
+}
+
 Ground side_view(const Live& live, float depth, std::vector<uint8_t>& fate) {
     fate.clear();
     Side out{{}, fate};

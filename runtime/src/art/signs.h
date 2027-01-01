@@ -10,8 +10,11 @@
 
 namespace art {
 
-enum class Sign : uint8_t { Door, Shop, People, Places, Things, Save, Mario, Peach, Bowser, Luigi, Hint };  // Hint: the game's red "?"
-constexpr int kSigns = 11, kFirstHead = 6;
+enum class Sign : uint8_t { Door, Shop, People, Places, Things, Save, Mario, Peach, Bowser, Luigi, Hint,  // Hint: the game's red "?"
+                            Inn, Fortune, Cards, Cook, Bar, Goal, Lock, Peg, Block, Spring, Cloud };
+constexpr int kSigns = 22, kFirstHead = 6;
+// The kind that a sign belongs to, one of those before the heads: the player shows or hides these. Hint and the heads belong to none (they are their own).
+constexpr Sign group(Sign s) { return s >= Sign::Inn && s <= Sign::Bar ? Sign::Shop : s >= Sign::Goal ? Sign::Places : s; }
 constexpr int kSignTall = 160;  // pixels: the largest a sign is shown on the screens there are
 using Signs = std::array<Picture, kSigns>;  // one that the disc doesn't have, or that is damaged, is empty
 Signs read_signs(disc::Partition& disc, const Larger& larger = {});
