@@ -8,6 +8,7 @@
 #include <deque>
 #include <optional>
 #include <string_view>
+#include <unordered_map>
 
 #include "side_view.h"
 #include "work.h"
@@ -100,14 +101,15 @@ Point on_map(bool deep, const float (&p)[3]) { return deep ? Point{p[0] * kSmall
 struct Want {
     int icon;
     float place[3];
+    std::string figure;
     bool operator==(const Want&) const = default;
 };
 
 struct Marker {
     ImagePtr icon;
     float x = 0, y = 0, tall = 0, reach = 0, shown_x = kLost, shown_y = 0, strength = 1;
-    int n = 1, storey = 0;
-    bool faint = false;
+    int n = 1, storey = 0, kind = 0;  // kind: of the icons
+    bool faint = false, town = false;  // town: one of its many people
     float wide() const { return tall * (float)icon->w / (float)icon->h; }
 };
 
@@ -122,6 +124,9 @@ float within(float v, float edge, float room) { return std::max(edge, std::min(r
 
 struct RoomMap::Page {
     Icons icons{};
+    std::function<art::Picture(const std::string&)> figure_of;
+    std::unordered_map<std::string, ImagePtr> figures;  // of the people; null: not drawn yet
+    ImagePtr person(const std::string& figure);
     std::array<ImagePtr, 4> edges{edge(0), edge(1), edge(2), edge(3)};
     ImagePtr mover;
     uint32_t mover_tone = 0;
@@ -138,9 +143,7 @@ struct RoomMap::Page {
     bool whole = false;
     uint32_t signs = ~0u;
     bool hidden(const Marker& k) const {
-        for (int i = 1; i < art::kFirstHead; i++)
-            if (k.icon == icons[(size_t)i]) return !(signs >> i & 1);
-        return false;
+        return k.kind > 0 && k.kind < art::kFirstHead && !(signs >> k.kind & 1);
     }
     float zoom = 1;  // below 1 while the whole room is seen
     float fade = 1, waited = 0, astray = 0, mx = kLost, mz = 0, gather = 1;
@@ -173,6 +176,7 @@ void RoomMap::Page::enter(const char* name) {
     live = peopled = nullptr, view = before = nullptr, now = {}, kept.clear();
     building = off_map = false, fade = 1, waited = astray = 0, mx = kLost, gather = 1, storey = 0;
     wanted.clear(), markers.clear(), people.clear(), people_shown = 0, marked = nullptr;
+    if (figures.size() > 60) figures.clear();
 }
 
 // The map of how it is now, from the player's storey or from another one: a kept one, or one that is drawn.
@@ -251,8 +255,8 @@ std::vector<Want> RoomMap::Page::wants(bool persons) const {
     using Way = Live::Way;
     using Thing = Live::Thing;
     std::vector<Want> out;
-    const auto put = [&](int icon, const float (&p)[3]) {
-        if (p[1] > kGone) out.push_back({icon, {std::round(p[0]), std::round(p[1]), std::round(p[2])}});
+    const auto put = [&](int icon, const float (&p)[3], const std::string& figure = {}) {
+        if (p[1] > kGone) out.push_back({icon, {std::round(p[0]), std::round(p[1]), std::round(p[2])}, figure});
     };
     for (const Way& w : live->ways) {
         if (persons) break;
@@ -263,7 +267,7 @@ std::vector<Want> RoomMap::Page::wants(bool persons) const {
     for (const Thing& t : live->things) {
         if ((t.kind == Thing::Person) != persons || (t.flag >= 0 && now.flag((uint32_t)t.flag))) continue;
         constexpr art::Sign kSign[] = {art::Sign::People, art::Sign::Shop, art::Sign::Things, art::Sign::Save, art::Sign::Places, art::Sign::Things};  // Thing::Kind
-        put((int)kSign[t.kind], t.place);
+        put((int)kSign[t.kind], t.place, t.figure);
     }
     return out;
 }
@@ -281,7 +285,7 @@ void RoomMap::Page::mark() {
         if (!icons[(size_t)one.icon]) continue;
         const Point at = on_map(view->deep, one.place);
         Marker k;
-        k.icon = icons[(size_t)one.icon], k.tall = tall, k.reach = tall / 2;
+        k.icon = icons[(size_t)one.icon], k.kind = one.icon, k.tall = tall, k.reach = tall / 2;
         const float x = within(p.px(at.x), tall / 2, w), y = within(p.py(at.z) - kFoot * tall, tall / 2, h);
         const auto same = std::ranges::find_if(markers, [&](const Marker& o) { return o.icon == k.icon && std::hypot(o.x - x, o.y - y) < tall * 0.8f; });
         if (same != markers.end()) {
@@ -306,13 +310,27 @@ void RoomMap::Page::mark() {
     }
 }
 
+// Everybody as they look in the game; who has no figure of their own to be read is a man of the town.
+ImagePtr RoomMap::Page::person(const std::string& figure) {
+    if (figure.empty() || !figure_of) return icons[(size_t)art::Sign::People];
+    const auto [known, is_new] = figures.try_emplace(figure);
+    if (is_new)
+        work.run([this, figure]() -> std::function<void()> {
+            ImagePtr one = image_of(figure_of(figure));
+            if (one) one = rimmed(one, (float)one->h / 22);
+            return [this, figure, one] { figures[figure] = one ? one : icons[(size_t)art::Sign::People], peopled = nullptr; };
+        });
+    return known->second;
+}
+
 void RoomMap::Page::crowd() {
+    const auto of_the_town = [](const std::string& figure) { return figure.starts_with("n_machi_"); };
     const size_t was = people_shown;
     people_shown = 0;
     const RoomPlan& p = view->plan;
     const float w = (float)p.image->w, h = (float)p.image->h, tall = kSignTall * unit, side = 0.6f * tall;
     for (const Want& one : wants(true)) {
-        const ImagePtr& icon = icons[(size_t)one.icon];
+        const ImagePtr icon = person(one.figure);
         if (!icon) continue;
         const Point at = on_map(view->deep, one.place);
         const float px = p.px(at.x), py = p.py(at.z), x = within(px, side, w), y = within(py - kFoot * tall, side, h);
@@ -323,12 +341,13 @@ void RoomMap::Page::crowd() {
             same->n++;
             same->x += (x - same->x) / (float)same->n, same->y += (y - same->y) / (float)same->n;
             same->faint &= faint;
+            if (same->icon == icons[(size_t)art::Sign::People] || (same->town && !of_the_town(one.figure))) same->icon = icon, same->town = of_the_town(one.figure);  // the one to look for
             continue;
         }
         if (people_shown == people.size()) people.emplace_back();
         Marker& k = people[people_shown++];
         if (people_shown > was || std::hypot(k.x - x, k.y - y) > 80 * unit) k.shown_x = kLost, k.strength = faint ? kFaint : 1;
-        k.icon = icon, k.storey = s, k.faint = faint, k.tall = tall, k.reach = tall * 0.45f, k.x = x, k.y = y, k.n = 1;
+        k.icon = icon, k.kind = one.icon, k.town = of_the_town(one.figure), k.storey = s, k.faint = faint, k.tall = tall, k.reach = tall * 0.45f, k.x = x, k.y = y, k.n = 1;
     }
 }
 
@@ -428,7 +447,8 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
     return out;
 }
 
-RoomMap::RoomMap(std::function<art::Signs()> signs) : page_(std::make_unique<Page>()) {
+RoomMap::RoomMap(std::function<art::Signs()> signs, std::function<art::Picture(const std::string& name)> figure) : page_(std::make_unique<Page>()) {
+    page_->figure_of = std::move(figure);
     page_->work.run([page = page_.get(), signs = std::move(signs)]() -> std::function<void()> {
         auto all = std::make_shared<Icons>();
         const art::Signs from = signs();
@@ -444,8 +464,7 @@ ImagePtr RoomMap::sign(art::Sign which) const { return page_->icons[(size_t)whic
 uint32_t RoomMap::kinds() const {
     uint32_t all = 0;
     const auto add = [&](const Marker& k) {
-        for (int i = 1; i < art::kFirstHead; i++)
-            if (k.icon == page_->icons[(size_t)i]) all |= 1u << i;
+        if (k.kind > 0 && k.kind < art::kFirstHead) all |= 1u << k.kind;
     };
     for (const Marker& k : page_->markers) add(k);
     for (size_t i = 0; i < page_->people_shown; i++) add(page_->people[i]);
@@ -463,8 +482,10 @@ std::string RoomMap::describe() const {
     std::string out = std::string(v.deep ? "3D" : "2D") + " drawn " + std::to_string(p.drawn) + " faces " + std::to_string(v.ground.kinds.size()) + " pale " + std::to_string(std::ranges::count(v.plan.fate, Storeys::Other)) + " storey " + std::to_string(p.storey) + " of " +
                       std::to_string(v.storeys->cuts().size() + 1) + " field " + std::to_string(v.plan.image->w) + 'x' + std::to_string(v.plan.image->h) + " scale " + std::to_string((int)std::lround(v.plan.scale * 10)) + " from " + std::to_string((int)v.extent.x) + ' ' + std::to_string((int)v.extent.y) + " to " + std::to_string((int)v.extent.right()) + ' ' + std::to_string((int)v.extent.bottom()) + " at " + std::to_string((int)std::lround(at.x / 5) * 5) + ' ' + std::to_string((int)std::lround(at.z / 5) * 5) + (p.off_map ? " off" : "") + (v.hides(at.x, at.y, at.z) ? " hidden" : "");
     const auto tell = [&](const Marker& k) {
-        for (size_t i = 0; i < kIcons; i++)
-            if (p.icons[i] == k.icon) out += std::string(" ") + kNames[i] + (k.n > 1 ? "*" + std::to_string(k.n) : "") + (k.faint ? "~" : "");
+        out += std::string(" ") + kNames[k.kind];
+        for (const auto& [name, picture] : p.figures)
+            if (k.kind == (int)art::Sign::People && picture == k.icon && picture != p.icons[(size_t)art::Sign::People]) out += ":" + name;
+        out += (k.n > 1 ? "*" + std::to_string(k.n) : "") + (k.faint ? "~" : "");
     };
     for (const Marker& k : p.markers) tell(k);
     for (size_t i = 0; i < p.people_shown; i++) tell(p.people[i]);

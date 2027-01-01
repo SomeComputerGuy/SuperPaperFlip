@@ -56,7 +56,7 @@ void read_things(std::vector<Live::Thing>& to, const Addresses& from) {
         for (uint32_t i = 0; i < (uint32_t)std::clamp(work.word(count), 0, 1024); i++)
             if (const Part e((uint32_t)work.word(list) + i * size, size); e) take(e);
     };
-    const auto put = [&](Live::Thing::Kind kind, const Part& e, uint32_t place, int flag = -1) { to.push_back({kind, {e.number(place), e.number(place + 4), e.number(place + 8)}, flag}); };
+    const auto put = [&](Live::Thing::Kind kind, const Part& e, uint32_t place, int flag = -1) { to.push_back({kind, {e.number(place), e.number(place + 4), e.number(place + 8)}, flag, {}}); };
 
     std::vector<std::string> keepers;
     each(behind(from.shops, 8), 4, 0, 20, [&](const Part& e) {
@@ -70,7 +70,11 @@ void read_things(std::vector<Live::Thing>& to, const Addresses& from) {
         if (!(e.word(8) & 1) || e.word(4) || e.word(0x348) || e.word(0x49C) || e.word(0x298) != kRoomCamera) return;
         const char* const name = (const char*)ppc_ptr(e.at + 0x24);
         if (std::ranges::count(keepers, std::string_view(name, strnlen(name, 32)))) put(Live::Thing::Keeper, e, 0x2A0);
-        else if (!(e.word(8) & 0x40000000)) put(Live::Thing::Person, e, 0x2A0);
+        else if (!(e.word(8) & 0x40000000)) {
+            put(Live::Thing::Person, e, 0x2A0);
+            const char* const figure = (const char*)ppc_ptr(e.at + 0x48);
+            to.back().figure.assign(figure, strnlen(figure, 32));
+        }
     });
     each(behind(from.objects, 8), 0, 4, 0x2A8, [&](const Part& e) {
         const uint32_t runs = (uint32_t)e.word(0x240);

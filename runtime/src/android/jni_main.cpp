@@ -491,7 +491,8 @@ JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, 
     if (!g_game || !g_started) return 0;
     if (!g_second.page) {
         g_second.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); }, art::read_icons(g_game->disc(), larger()),
-            mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [disc = g_game->disc()](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); }});
+            mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [disc = g_game->disc()](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); },
+            [disc = g_game->disc(), larger = larger()](const std::string& name) { return art::figure_sign(*disc, name, "", art::kSignTall, larger); }});
         g_second.page->choose(g_second.choices);
     }
     const auto& all = *(g_second.pieces = &g_second.page->show(g_second.plan, g_second.state, g_second.live, (float)w, (float)h, seconds));

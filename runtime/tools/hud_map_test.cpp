@@ -188,10 +188,16 @@ void map() {
     m.add("jimen", 0, -500, 500, -100, 0, -100, 100);
     LiveReader reader;
     auto l = reader.read(m.at, s);
+    std::vector<std::string> asked;
     RoomMap map([] {
         art::Signs signs;
         for (art::Picture& p : signs) p.w = p.h = 8, p.pixels.assign(64, 0xFF0000FF);
         return signs;
+    }, [&](const std::string& name) {
+        asked.push_back(name);
+        art::Picture p;
+        if (name == "n_yogen") p.w = p.h = 8, p.pixels.assign(64, 0xFF00FF00);
+        return p;
     });
     const Tones tones{0x4A7AD6, 0xBED4FA, 0x1E3C8C};
     std::vector<Sprite> all;
@@ -224,6 +230,18 @@ void map() {
     check(map.drawn() == drawn + 1, "something new in the room is drawn, in the view that is seen");
     s.deep = false, shows("he1_01", 60), s.deep = true, shows("he1_01", 60);
     check(map.drawn() == drawn + 2, "and in the other when it is");
+    const uint32_t someone = kPeople + 0x100;
+    const auto meets = [&](const char* figure) {
+        st32(kPeople + 4, 1), strcpy((char*)ppc_ptr(someone + 0x48), figure);
+        for (int i = 0; i < 6; i++) l = reader.read(m.at, s);
+        shows("he1_01", 10);
+        return map.describe();
+    };
+    const std::string prophet = meets("n_yogen"), again = meets("n_yogen"), nobody = meets("n_nobody");
+    check(prophet.find(" people:n_yogen") != prophet.npos && again == prophet && asked == std::vector<std::string>{"n_yogen", "n_nobody"}, "a person looks as in the game, and is drawn once " + prophet);
+    check(nobody.find(" people") != nobody.npos && nobody.find(" people:") == nobody.npos, "without a figure it is a man of the town " + nobody);
+    st32(kPeople + 4, 0);
+    for (int i = 0; i < 6; i++) l = reader.read(m.at, s);
     s.place[0] = 5000;
     shows("he1_01", 60);
     check(all.size() == 2, "for a moment outside");

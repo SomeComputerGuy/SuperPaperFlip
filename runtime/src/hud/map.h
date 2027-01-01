@@ -22,7 +22,7 @@ struct Sprite {
 
 class RoomMap {
 public:
-    explicit RoomMap(std::function<art::Signs()> signs);  // asked once, on the map's own thread
+    explicit RoomMap(std::function<art::Signs()> signs, std::function<art::Picture(const std::string& name)> figure = {});  // asked once, and once for each person, on the map's own thread
     ~RoomMap();
     // The app's thread, for each picture. `room`: whose page it is, empty: none. `unit`: a pixel of the page's design in pixels of the display.
     // `whole`: all of the room is seen at once, not the part around the player. `signs`: a bit for each art::Sign that is shown. Nothing comes back if there is no map.

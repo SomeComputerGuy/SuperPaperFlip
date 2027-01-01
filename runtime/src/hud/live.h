@@ -39,7 +39,7 @@ struct Live {
     std::vector<int> parents;          // what each belongs to, among those before it; -1: nothing
     struct Way { enum Kind : uint8_t { Door, Pipe, Lift } kind; std::string shape[2]; };  // its shape in 2D and in 3D
     std::vector<Way> ways;             // those that the game has switched on
-    struct Thing { enum Kind : uint8_t { Person, Keeper, Chest, Save, Place, Item } kind; float place[3]; int flag; };  // flag: the GSWF that says that it is done, or -1
+    struct Thing { enum Kind : uint8_t { Person, Keeper, Chest, Save, Place, Item } kind; float place[3]; int flag; std::string figure; };  // flag: the GSWF that says that it is done, or -1; figure: a person's file in a/
     std::vector<Thing> things;         // without what isn't to be seen
 
     Box box(const std::string& shape) const;  // with all that belongs to it

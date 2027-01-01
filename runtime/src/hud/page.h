@@ -85,6 +85,7 @@ public:
         std::function<std::string(int item)> name;
         std::function<int(int item)> icon;
         std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file;  // of the disc
+        std::function<art::Picture(const std::string& name)> figure{};                 // one of a/, as high as a sign
     };
     explicit LevelPage(From from);
     ~LevelPage();
