@@ -2,12 +2,12 @@
 #extension GL_GOOGLE_include_directive : require
 #ifdef BETWEEN
 layout(push_constant) uniform PC {
-    vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv;
+    vec4 rect; vec4 opts; vec2 turn; vec2 unused; vec4 part; vec4 tv;
     vec4 between;  // the size of the pictures of the movement; the picture's width and height for 1/16 pixel
     vec4 moment;   // 0 the picture before, 1 this one; offset of the one before
 } pc;
 #else
-layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv; } pc;
+layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 turn; vec2 unused; vec4 part; vec4 tv; } pc;
 #endif
 // part: what is shown of the picture, in texels: offset, size
 layout(set = 0, binding = 0) uniform sampler2D tex;
@@ -69,5 +69,5 @@ void main() {
     if (pc.tv.x > 0.0) c = television(c);
     // opts.x: the scan buffer is sRGB, i.e. the display encodes (the window surface is UNORM)
     if (pc.opts.x > 0.5) c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
-    color = vec4(c * (1.0 - pc.opts.z), 1.0);
+    color = vec4(c, 1.0);
 }
