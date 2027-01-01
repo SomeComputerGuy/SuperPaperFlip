@@ -211,7 +211,7 @@ bool file_open() {
 }
 
 void tell() {
-    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0) | (gfx::between::trouble() != gfx::between::Trouble::None ? kNoneBetween : 0) | (disc_lost() ? kDiscLost : 0);
+    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0) | (gfx::between::trouble() != gfx::between::Trouble::None ? kNoneBetween : 0) | (disc_lost() ? kDiscLost : 0) | (gfx::fg::untold() ? kLosslessFailed : 0);
     if (g_news.exchange(now) != now) g_news.notify_all();
 }
 

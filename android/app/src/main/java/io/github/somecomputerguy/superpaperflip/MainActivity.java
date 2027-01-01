@@ -1591,6 +1591,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final boolean none = (news & Native.NONE_BETWEEN) != 0;
         if (none && !noneBetween) tell(getString(R.string.fg_error, getString(why(Native.betweenError()))));
         noneBetween = none;
+        if ((news & Native.LOSSLESS_FAILED) != 0) {
+            final String why = Native.tellFrameGenError();
+            if (!why.isEmpty()) tell(getString(R.string.fg_error, getString(why(why))));
+        }
         showSounds();
         if (here && lostDisc == null && Native.discLost()) askLostDisc(null);
     }

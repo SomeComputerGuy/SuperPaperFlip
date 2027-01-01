@@ -43,8 +43,6 @@ namespace gfx {
 Renderer R;
 namespace { void count_present(); }
 
-const char* backend_name() { return "Vulkan"; }
-uint64_t current_frame() { return R.frame; }
 
 // ---------------------------------------------------------------- transient memory
 // Per-draw data comes from large host-visible buffers recycled once the GPU is done with them
@@ -2927,7 +2925,7 @@ void apply_frame_generation() {
         r = g_fg_req;
         g_fg_req_pending = false;
     }
-    if (fg::loaded()) {
+    if (fg::loaded() || !fg::last_error().empty()) {
         drop_composed();
         fg::unload();
     }
@@ -3556,11 +3554,9 @@ uint64_t frames_submitted() { return g_frames_submitted.load(); }
 uint64_t frames_finished() { return g_frames_completed.load(); }
 
 
-
-// The game paces itself on frames finishing on the GPU (flips wait for them). Submissions are only
-// polled when the render thread submits again, which can be most of a frame later while the game
-// waits, serializing CPU and GPU. Instead each frame ends with an empty submission signalling a
-// fence of its own, and a thread waits on those and reports completion right away.
+// Each frame ends with an empty submission that signals a fence of its own, and a thread waits on those: a recording
+// takes its finished frames from it, and generated pictures need the time at which their frame was done. poll() would
+// see that only with the next submission.
 namespace {
 std::mutex g_fw_mutex;
 std::condition_variable g_fw_cv;

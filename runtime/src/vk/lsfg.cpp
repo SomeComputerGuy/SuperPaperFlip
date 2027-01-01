@@ -211,9 +211,11 @@ std::atomic<float> g_gpu_ms{0};  // the network's GPU time per game frame, smoot
 bool g_loaded = false;
 std::mutex g_error_mutex;
 std::string g_error;  // why the last load failed: a text's name
+std::atomic<bool> g_untold{false};
 void set_error(const std::string& e) {
     std::lock_guard<std::mutex> lk(g_error_mutex);
     g_error = e;
+    g_untold = !e.empty();
 }
 
 // SHA-1 of both shader sets as stored in the DLL: identifies the shader version, not the DLL build
@@ -752,6 +754,9 @@ std::string last_error() {
     return g_error;
 }
 
+bool untold() { return g_untold; }
+std::string tell_error() { return g_untold.exchange(false) ? last_error() : ""; }
+
 bool loaded() { return g_loaded; }
 float gpu_ms() { return g_gpu_ms.load(std::memory_order_relaxed); }
 const Config& config() { return g_cfg; }
@@ -923,8 +928,6 @@ VkImageView view_of(const Image* img) {
         if (&t->img == img) return t->view;
     return VK_NULL_HANDLE;
 }
-
-void destroy() { free_net(); }
 
 void unload() {
     free_net();

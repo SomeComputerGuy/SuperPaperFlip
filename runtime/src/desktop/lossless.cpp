@@ -37,14 +37,10 @@ struct Rate {
 constexpr Rate kRates[] = {{60, 0}, {120, 0}, {180, 0}, {240, 0}, {60, kBuiltin + 2}, {60, kBuiltin + 3}, {60, kBuiltin + 4}, {120, kBuiltin + 2}, {60, 2}, {60, 3}, {60, 4}, {120, 2}};
 constexpr int kFlows[] = {25, 50, 75, 100};
 constexpr uintmax_t kLargest = 64 << 20;
-constexpr uint64_t kTried = 4;  // pictures: by then the game has tried to begin with it
 const std::vector<SDL_DialogFileFilter> kDll = {{"Lossless.dll", "dll"}, {"*", "*"}};
 
 fs::path g_dll;
 bool g_tested = false;
-std::string g_request;  // what the game was asked for last
-uint64_t g_requested = 0;
-bool g_told = true;     // what came of it
 
 bool there() {
     std::error_code e;
@@ -110,7 +106,6 @@ void install(const fs::path& part, bool tested) {
     std::error_code e;
     if (!part.empty()) {
         gfx::request_frame_generation(false, "", false, 1, 2, true);  // it has read the one from before
-        g_request.clear();
         fs::rename(part, g_dll, e);
         if (e) {
             fs::remove(part, e);
@@ -201,17 +196,7 @@ void apply() {
     gfx::fg::set_risk_accepted(options::number("fg_risk_ok", 0) != 0);
     const int quality = options::number("fg_quality", 0) != 0, flow = options::number("fg_flow", 50), finds_signs = options::number("fg_ui_detection", 1) != 0;
     gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), quality, (float)flow / 100, r.times(), finds_signs);
-    std::string request;
-    for (const int n : {(int)r.lossless(), quality, flow, r.times(), finds_signs}) request += std::to_string(n) + ",";
-    if (std::exchange(g_request, request) != request) g_requested = gfx::frames_finished(), g_told = false;
     gfx::between::set(r.builtin() ? r.times() : 0);
-}
-
-std::string trouble() {
-    if (is_open()) g_requested = gfx::frames_finished();  // the game stands still
-    if (is_open() || g_told || gfx::frames_finished() < g_requested + kTried) return "";
-    g_told = true;
-    return rate().lossless() ? gfx::fg::last_error() : "";
 }
 
 std::string name() {

@@ -28,6 +28,9 @@ float gpu_ms();
 std::string check_dll(const std::string& path, bool* tested = nullptr);
 // Why the last attempt to start frame generation failed: a text's name ("" if it runs or is off).
 std::string last_error();
+// The same once for each attempt, for a message while the game runs; untold(): there is one.
+bool untold();
+std::string tell_error();
 const Config& config();
 
 // Render thread. Size the network for input frames of w x h (recreates everything; GPU idle).
@@ -41,7 +44,6 @@ uint32_t input();
 // twice more.
 std::vector<const Image*> record(VkCommandBuffer cmd, bool generate, const float* time);
 VkImageView view_of(const Image* img);
-void destroy();
 // the GPU is idle: release everything (pipelines too); load() can be called again
 void unload();
 

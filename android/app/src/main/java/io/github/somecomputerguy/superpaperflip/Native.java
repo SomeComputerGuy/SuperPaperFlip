@@ -120,7 +120,7 @@ final class Native {
     static native void setPaused(boolean on);
     static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();
-    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8, NONE_BETWEEN = 16;
+    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8, NONE_BETWEEN = 16, LOSSLESS_FAILED = 64;
     static native boolean discLost();            // the game's file can't be read: the game stands still until renewGame()
     static native String renewGame(String path); // "fd:" and the number of the file, opened again; null: the game goes on
     static native boolean inRoom();  // toTitle() works
@@ -163,6 +163,7 @@ final class Native {
     static native void setBetween(int times);                  // our own pictures in between, 0: none
     static native String betweenError();                       // why there are none, else ""
     static native String frameGenError();                      // why it did not start, else ""
+    static native String tellFrameGenError();                  // the same once for each attempt
     static native boolean frameGenRiskyGpu();
     static native void setFrameGenRiskAccepted(boolean on);
     /** flow: how fine the motion is searched, 0.25 to 1; times: pictures shown for one of the game */
