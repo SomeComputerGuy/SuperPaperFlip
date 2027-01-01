@@ -292,6 +292,8 @@ struct ChapterMap::Page {
     std::function<ImagePtr(art::Sign)> sign;
     std::function<ImagePtr(const std::string&)> person;
     Words words;
+    std::function<ImagePtr(int)> item;
+    std::map<int, std::pair<ImagePtr, ImagePtr>> things;  // the picture of an item, and the same with a rim
 
     struct Key {  // what the picture shows
         int page = -1, room = -1;  // the first room of it, the player's
@@ -417,8 +419,14 @@ struct ChapterMap::Page {
         std::vector<Shown> all;
         for (const ChapterMark& m : kMarks) {
             if (m.room != room || !is_there(m, now) || !shown(m, now, spoilers) || !(signs >> (int)kind_of(m) & 1)) continue;
-            const std::string what = m.figure[0] ? m.figure : std::to_string((int)m.sign);
-            const ImagePtr image = m.figure[0] ? person(m.figure) : sign(m.sign);
+            std::string what = m.figure[0] ? m.figure : std::to_string((int)m.sign);
+            ImagePtr image = m.figure[0] ? person(m.figure) : sign(m.sign);
+            if (m.kind == ChapterMark::Key && m.item && item)  // a key or what somebody waits for looks as it does in the bag
+                if (const ImagePtr own = item(m.item)) {
+                    auto& [from, with] = things[m.item];
+                    if (from != own) from = own, with = rimmed(own, (float)own->h / 22);
+                    image = with, what = "item" + std::to_string(m.item);
+                }
             if (!image) continue;
             const float x = m.at < 0 ? 0.5f : (float)m.at / 100;
             // Several of a kind are one sign with a number: these rooms are small here, the room's own map has each.
@@ -431,8 +439,8 @@ struct ChapterMap::Page {
     }
 };
 
-ChapterMap::ChapterMap(std::function<bool(const std::string&, std::vector<uint8_t>&)> file, std::function<ImagePtr(art::Sign)> sign, std::function<ImagePtr(const std::string&)> person, Words words) : page_(std::make_unique<Page>()) {
-    page_->file = std::move(file), page_->sign = std::move(sign), page_->person = std::move(person), page_->words = std::move(words);
+ChapterMap::ChapterMap(std::function<bool(const std::string&, std::vector<uint8_t>&)> file, std::function<ImagePtr(art::Sign)> sign, std::function<ImagePtr(const std::string&)> person, Words words, std::function<ImagePtr(int)> item) : page_(std::make_unique<Page>()) {
+    page_->file = std::move(file), page_->sign = std::move(sign), page_->person = std::move(person), page_->words = std::move(words), page_->item = std::move(item);
 }
 ChapterMap::~ChapterMap() = default;
 void ChapterMap::finish() { page_->work.finish(); }

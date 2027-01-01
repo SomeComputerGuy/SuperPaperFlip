@@ -111,7 +111,7 @@ struct LevelPage::Body {
     std::unordered_map<int, ImagePtr> icons;
     Work work{"level page"};                  // the last one: its thread ends before anything else goes
 
-    explicit Body(From f) : from(std::move(f)), room(from.signs, from.figure, [this](const std::string& key) { return words_of(key); }), chapter(from.file, [this](art::Sign which) { return room.sign(which); }, [this](const std::string& figure) { return room.person(figure); }, [this](const std::string& key) { return words_of(key); }) {}
+    explicit Body(From f) : from(std::move(f)), room(from.signs, from.figure, [this](const std::string& key) { return words_of(key); }), chapter(from.file, [this](art::Sign which) { return room.sign(which); }, [this](const std::string& figure) { return room.person(figure); }, [this](const std::string& key) { return words_of(key); }, [this](int item) { return item_icon(item); }) {}
 
     // ---- names and pictures
     const std::string& named(const std::string& key, auto&& ask) {

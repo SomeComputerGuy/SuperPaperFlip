@@ -70,7 +70,7 @@ bool chapter_hides(int room, const State& s, int spoilers);      // more than ch
 class ChapterMap {
 public:
     // `file`: a file of the disc, asked on the map's own thread. `sign`, `person`: RoomMap's
-    ChapterMap(std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file, std::function<ImagePtr(art::Sign)> sign, std::function<ImagePtr(const std::string& figure)> person, Words words = {});
+    ChapterMap(std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file, std::function<ImagePtr(art::Sign)> sign, std::function<ImagePtr(const std::string& figure)> person, Words words = {}, std::function<ImagePtr(int item)> item = {});
     ~ChapterMap();
     // The app's thread, for each picture, as RoomMap::show(). `signs`: a bit for each art::Sign that is shown. Nothing: this room has no such page, or it isn't drawn yet.
     std::vector<Sprite> show(const char* room, const State& s, const Tones& tones, float w, float h, float unit, int spoilers, uint32_t signs);
