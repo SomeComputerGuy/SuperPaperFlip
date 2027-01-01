@@ -21,6 +21,8 @@ constexpr float kShakeStarts = 1.2f, kShakeEnds = 0.5f;  // g, beside gravity
 }  // namespace
 
 struct Controls::Motion {
+    // Gyroscopes turn a little at rest, too: the library finds out how much while the controller lies still.
+    Motion() { sensors.SetCalibrationMode(GamepadMotionHelpers::CalibrationMode::Stillness | GamepadMotionHelpers::CalibrationMode::SensorFusion); }
     GamepadMotion sensors;
     bool there = false, turns = false;     // turns: there is a gyroscope
     bool shaking = false, shaken = false;  // now, and since the last read

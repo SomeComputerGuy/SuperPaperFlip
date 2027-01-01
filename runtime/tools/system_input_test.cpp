@@ -135,6 +135,22 @@ void controls() {
     for (int i = 0; i < 25; i++) c.motion(left_up, up, 0.004f);
     r = step();
     check(r.pointing && r.x < x - 0.1f && r.y < y - 0.1f, "turning the controller moves the pointer " + std::to_string(r.x - x) + " " + std::to_string(r.y - y));
+    c.no_motion();
+    // a gyroscope that says 1 degree a second at rest, with the noise of a real one, and then a slow turn by hand
+    const float before = step().x;
+    auto noise = [n = 1u]() mutable { return n = n * 1103515245 + 12345, ((n >> 16 & 1023) / 511.5f - 1) * 0.1f; };
+    for (int i = 0; i < 240 * 60; i++) {
+        const float drifts[3] = {noise(), 1 + noise(), noise()}, rests[3] = {noise() / 50, 1 + noise() / 50, noise() / 50};
+        c.motion(drifts, rests, 1 / 240.0f);
+    }
+    const float rested = step().x;
+    check(std::fabs(rested - before) < 0.25f, "a controller at rest leaves the pointer where it is " + std::to_string(rested - before));
+    for (int i = 0; i < 240 * 3; i++) {
+        const float angle = (float)i / 240 * 5 / 57.29578f, slow[3] = {5 * std::sin(angle * 9) + noise(), 6 + noise(), noise()}, held[3] = {noise() / 50, std::cos(angle / 9), std::sin(angle / 9)};
+        c.motion(slow, held, 1 / 240.0f);
+    }
+    const float turned = step().x;
+    check(std::fabs(turned - rested) > 0.4f, "a slow turn is not taken for one " + std::to_string(turned - rested));
     c.no_motion(), press_left(), step();
 
     // a phone without a gyroscope: held level, tipped by 45 degrees in 0.3 s, shaken
