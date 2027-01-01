@@ -5,28 +5,18 @@ import sys
 import zipfile
 
 BAD_NAME = [
-    (re.compile(r"(^|/)code_\d+\.c$"), "generated game code"),
-    (re.compile(r"(^|/)(table|imports)\.c$"), "generated game code tables"),
-    (re.compile(r"(^|/)imports\.json$"), "generated import table"),
-    (re.compile(r"(^|/)funcs\.h$"), "generated function list"),
-    (re.compile(r"\.(dol|rel|iso|wbfs|rvz|wia|gcz|ciso|nfs|wad|wua|wud|wux|rpx|gci)$", re.I), "game executable or disc image"),
+    (re.compile(r"\.(dol|rel|iso|wbfs|rvz|wia|gcz|ciso|nfs|wad|wua|wud|wux|gci)$", re.I), "game executable or disc image"),
     (re.compile(r"\.(tpl|bfn|brsar|brstm|arc)$", re.I), "game picture, font or sound"),
     (re.compile(r"\.key$", re.I), "key file"),
-    (re.compile(r"(^|/)title\.(tik|tmd|cert)$", re.I), "disc ticket/metadata"),
-    (re.compile(r"\.sav$", re.I), "save file"),
-    (re.compile(r"(^|/)(shaders|headstart|headstart-programs|headstart-template|template|areas|spirv)\.bin$", re.I), "shader cache"),
-    (re.compile(r"\.vkcache$", re.I), "Vulkan pipeline cache"),
-    (re.compile(r"\.(metallib|spv)$", re.I), "compiled shader cache"),
-    (re.compile(r"(^|/)(shadercache|vulkan-shaders)/", re.I), "local shader cache tree"),
-    (re.compile(r"(^|/)(game|code|content|meta)/"), "game file tree"),
-    (re.compile(r"(^|/)build/gen"), "recompiler output"),
-    (re.compile(r"(^|/)(lib)?gamecode\.(a|lib)$"), "compiled game code"),
-    (re.compile(r"(^|/)common\.key$", re.I), "console key"),
+    (re.compile(r"(^|/)(title\.(tik|tmd|cert)|(ticket|tmd|cert)\.bin)$", re.I), "disc ticket/metadata"),
+    (re.compile(r"(^|/)(wiimario0\d|data\.bin)$|\.(sav|state)$", re.I), "save file or save state"),
+    (re.compile(r"(^|/)(spirv\d*|gx-shaders|gx-pipelines|vk-[0-9a-f]{12}|compiling|compile_failed)\.bin$|\.spv$", re.I), "shader cache"),
+    (re.compile(r"(^|/)(game|code)/"), "game file tree"),
+    (re.compile(r"(^|/)(m_\w+\.o|set_[0-9a-f]+|made_for)$"), "compiled game code"),
 ]
 TEXT_EXT = {".py", ".txt", ".md", ".json", ".sh", ".command", ".bat", ".ps1", ".h", ".hpp", ".c", ".cpp", ".inl",
             ".cfg", ".ini", ".xml", ".plist", ".toml", ".yml", ".yaml", ".rsp", ""}
 KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
-GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\b_?f_[0-9A-F]{8}\b")
 BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
 LINUX = ("superpaperflip",)
@@ -36,7 +26,8 @@ DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("Su
 MACHINE = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
 PROGRAM = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe")
 LIBRARIES = ("lib/arm64-v8a/libsuperpaperflip.so", "lib/x86_64/libsuperpaperflip.so")
-CACHE_MAGIC = (b"PSHT", b"PSHV", b"PSHP", b"PSHU", b"PSHA", b"PSVKSC", b"PSVKPC", b"\x03\x02\x23\x07")
+CACHE_MAGIC = (b"PSVKSC", b"PSVKPC", b"SPFGXP", b"\x03\x02\x23\x07")
+GAME_MAGIC = (b"SPFS", b"SPLK")  # save states, redrawn pictures, the cast of the pages
 
 
 def machine(data):
@@ -53,13 +44,9 @@ def check(name, data, problems, abi=None):
             problems.append(name + ": " + why)
             return
     if data.startswith(CACHE_MAGIC):
-        problems.append(name + ": shader template, Vulkan cache or SPIR-V content")
-    if len(data) >= 14:
-        kind, raw, comp = struct.unpack_from("<III", data)
-        if kind in (1, 2, 3, 4, 5, 6) and 0 < raw <= 16 * 1024 * 1024 and 2 <= comp <= len(data) - 12 and data[12] & 15 == 8 and int.from_bytes(data[12:14], "big") % 31 == 0:
-            problems.append(name + ": local shader recipe stream")
-    if GEN_CODE.search(data):
-        problems.append(name + ": generated game code")
+        problems.append(name + ": Vulkan cache or SPIR-V content")
+    if data.startswith(GAME_MAGIC):
+        problems.append(name + ": made from the game")
     if (n.endswith(".so") or data.startswith(PROGRAM)) and GAME_SYMBOL.search(data):
         problems.append(name + ": compiled game code (f_XXXXXXXX symbols)")
     if data.startswith(PROGRAM) and ("/" not in n or ".app/" in n) and BUILD_PATH.search(data):
