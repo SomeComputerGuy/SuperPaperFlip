@@ -91,8 +91,11 @@ final class Native {
     /** What is read aloud of the last secondPieces(): SPOKEN numbers each, as secondPieces(). */
     static native int secondSpoken(float[] spoken);
     static final int PIECE = 11, SPOKEN = 9;
-    static final int PAGE_NONE = 0, PAGE_BLACK = 1, PAGE_TITLE = 2, PAGE_LEVEL = 3, PAGE_DARK = 4, PAGE_FILES = 5;
-    static final int BLACK = 0, DIM = 1, SECOND_LOOK = 2;  // of `look`: how far it is covered by black, and how far it is at half its brightness
+    static final int PAGE_NONE = 0, PAGE_BLACK = 1, PAGE_TITLE = 2, PAGE_LEVEL = 3, PAGE_DARK = 4, PAGE_FILES = 5, PAGE_GAME = 6;
+    /** Of `look`: how far it is covered by black, how far it is at half its brightness, the game's fade over it
+     * (hud::Fade: shape, how far closed, its middle, 0xRRGGBB), and the two colours below the save files. */
+    static final int BLACK = 0, DIM = 1, FADE = 2, FILES = 7, SECOND_LOOK = 9;
+    static native java.nio.ByteBuffer fadeShape(int shape, int[] size);
 
     static native float placeScene(float w, float h, float side, float[] taken, float cardWide, float cardTall);
     static native void placeSecondScene(float w, float h);
@@ -111,6 +114,7 @@ final class Native {
     static native int started();  // of 10000: what has to be there before the first picture
     static native boolean gameShown();
     static native void setSurface(Surface surface);
+    static native void setSecondSurface(Surface surface);  // for the same picture on the second screen (PAGE_GAME)
     static native void setPaused(boolean on);
     static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();

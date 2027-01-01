@@ -45,12 +45,11 @@ float towards(float from, float to, float most) { return from < to ? std::min(fr
 
 // How dark the game's fades make the page
 float game_black(const Plan& p, const State& s, float seconds, float& effect) {
-    const bool leaves = s.sequence == kChange || s.card, inside = s.sequence == kChange || s.sequence == kGame;
+    const bool leaves = s.sequence == kChange || s.card;
     const bool closes = s.effect == 1 || (!s.effect && s.sequence == kChange && p.effect > 0);
     effect = towards(p.effect, closes, seconds / kEffect);
     if (leaves && (p.changing || s.went_black)) return 1;
-    // light fades count only where the room goes: elsewhere they would flash
-    return std::max(leaves || !inside || s.moment == Moment::Door ? s.covered : s.dark, effect);
+    return std::max(s.covered, effect);
 }
 
 }  // namespace
@@ -75,25 +74,32 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     p.changing = leaves && (p.changing || games >= 1);
 
     // Before the game's first step, or its first after a state was loaded, the page stays.
+    p.ends = plays && s.sequence == kGame && !s.card && (s.show == State::kEnding || (p.ends && s.held));
     Page page = plays ? page_of(s, p.page) : follows ? p.page : Page::Title;
+    if (plays && (s.card || s.show || p.ends)) page = Page::Game;
     if (page == Page::Level && !d.level_page) page = Page::Title;
     const char* const room = !plays && page == Page::Level ? p.room : page == Page::Level && !leaves && s.in_room() ? s.room : "";
     const bool turns = page != p.page, moves = strcmp(room, p.room);
-    if ((turns || (moves && p.room[0])) && !covered) {
+    p.wants_game = page == Page::Game || p.page == Page::Game;
+    if (turns && page == Page::Game && (!covered || !d.game_there)) {
+        if (d.game_there) p.page = page, p.room[0] = 0;  // at once: it has begun on the first display
+        else if (s.card && !covered) p.own = towards(p.own, 1, seconds / kTurn);
+    } else if ((turns || (moves && p.room[0])) && !covered) {
         // Another page or room comes only while nothing is seen: with the game's fade, or without one with ours.
-        if (s.card || (!leaves && s.sequence != kOver)) p.own = towards(p.own, 1, seconds / kTurn);
+        if (!leaves && s.sequence != kOver) p.own = towards(p.own, 1, seconds / kTurn);
     } else if (turns || moves) {
         p.page = page;
-        if (turns || room[0]) p.own = 1;
+        if (turns || room[0]) p.own = games < 1 && !(plays && s.went_black);  // below the game's fade it comes with that one
         char now[sizeof p.room] = {};
         strncpy(now, room, sizeof now - 1);
         memcpy(p.room, now, sizeof now);
-    } else if (s.card && plays) {
-        p.own = 1;
     } else {
         p.own = towards(p.own, 0, seconds / (p.page == Page::Title ? kTitleAppears : kAppear));
     }
-    p.black = p.page == Page::Black ? 1 : std::max(games, p.own);
+    const bool shared = p.page == Page::Game;  // the game's fades are in its picture
+    p.fade = plays && !shared ? s.fade : Fade{};
+    p.black = p.page == Page::Black ? 1 : shared ? p.own : std::max(games, p.own);
+    p.plain = p.page == Page::Black ? 1 : shared || games <= s.covered ? p.own : std::max(p.own, games);
     if (plays && page == Page::Level && p.page == page && (p.black >= 1 || !strcmp(p.room, s.room))) p.figures = {s.chapter(), s.part(), s.shown_hp, s.shown_most_hp, s.shown_score, s.next_score, s.shown_coins};
 
     const bool stands = plays && (s.moment == Moment::Home || s.menu == kPlusMenu || s.menu == kMinusMenu || s.menu == kQuickMenu);

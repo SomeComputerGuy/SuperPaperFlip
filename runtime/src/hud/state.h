@@ -27,6 +27,15 @@ const char* name(Moment m);
 enum Sequence : int32_t { kNone = -1, kLogo, kTitle, kGame, kChange, kOver, kFiles };
 enum Menu : int32_t { kNoMenu = 0, kQuickMenu = 0x0A, kNewCharacter = 0x14, kNewPixl = 0x1E, kUsesItem = 0x28, kItemRuns = 0x29, kPlusMenu = 0x32, kMinusMenu = 0x3C };
 
+// What the game lays over its picture as a room goes or comes
+struct Fade {
+    enum Shape : int32_t { kPlain, kMario, kKeyhole, kCircle };  // what of the picture is still seen
+    int32_t shape;
+    float closed;      // 0 to 1
+    float x, y;        // the middle of the shape, as parts of the picture
+    uint32_t colour;   // 0xRRGGBB
+};
+
 struct State {
     uint32_t steps;    // since the start; 0: nothing was read yet
     uint32_t loads;    // states of the player that were loaded meanwhile: nothing from before counts then
@@ -35,9 +44,11 @@ struct State {
     bool deep;         // 3D
     bool card;         // a chapter's title is shown, not its first scene
     bool held;         // the player cannot act
+    enum Show : uint8_t { kNoShow, kShow, kEnding } show;  // something of its own that fills the picture: the Mega Star, the end of a chapter
     int32_t sequence, stage, menu, menu_page;
     char room[32], door[32], before[32], next[32];  // the door it was entered by; the room before; while it changes, the one asked for
     int32_t story;     // GSW(0)
+    uint32_t files_ground[2];  // 0xRRGGBB, above and below: what the save files lie on
     float place[3];
 
     int32_t hp, most_hp, flip, coins, score, next_score, level, attack, tokens;  // next_score 0: there is no higher level
@@ -49,8 +60,8 @@ struct State {
     int16_t items[10], key_items[32];
     uint32_t maps_owned[2], maps_found[2], cards[8];  // bits: items from 234 and from 282 on
 
-    float dark;        // 0 to 1: how far the picture is covered by a black fade
-    float covered;     // the same for one of any colour
+    Fade fade;
+    float covered;     // 0 to 1: how much of the picture is gone by it
     int32_t effect;    // a fade that is a moving picture and has no such number: 1 it covers the room, 2 it opens it; 0: none
 
     // Bosses that have been hit (system/health_bars.h), by the item number of their Catch Card
@@ -71,7 +82,7 @@ struct Live;  // the room around the player (live.h)
 
 struct Addresses {
     uint32_t player, bag, room, story, global, sequence, next_sequence, sequence_work, system_level, home, pause, plus_menu, search, level_up, charm, bars, cameras, doors, windows, own_hud,
-        fades, actions, people, tribes, objects, items, shapes, shops, lifts;
+        fades, save_files, effects, actions, people, tribes, objects, items, shapes, shops, lifts;
     uint32_t chest, save, places[9];  // the functions that such objects run in each step
 };
 // From the program's map, each checked against an instruction that uses it. false: this is not the program we know

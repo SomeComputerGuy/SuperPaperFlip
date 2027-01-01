@@ -5,10 +5,12 @@ seqWork data 804D0D60
 mobjWp data 8056C910
 acWp data 8056C950
 caseWp data 8056C978
+effWp data 8056C990
 itemWp data 8056C9E0
 shopWp data 8056CA30
 seqCurrent data 8056CAB8
 seqNext data 8056CABC
+seqLoadWp data 8056CAD0
 levelUpWp data 8056CAD8
 charmWp data 8056CAE0
 pluswinWp data 8056CAF0
@@ -27,6 +29,7 @@ windowCheckOpen func 8003B004
 acRunning func 8003F544
 camCheck3d func 800581EC
 sceneCheck func 80058B08
+effNameToPtr func 80061A18
 fadeIsFinish func 80067680
 itemNameToPtr func 8007926C
 doorMoving func 800E1194
@@ -43,6 +46,7 @@ evt_npc_set_property func 801046E4
 evt_shop_set_defs func 80111708
 marioKeyOffChk func 80122550
 seqMain func 8017B72C
+loadMain func 8017C96C
 levelUpCheck func 80180F38
 charmCheck func 801821F4
 spmarioGetSystemLevel func 801A7DC0

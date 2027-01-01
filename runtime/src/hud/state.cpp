@@ -35,7 +35,8 @@ constexpr Use kUses[] = {
     {"evtDoorWp", &Addresses::doors, "doorMoving", 0}, {"windowWp", &Addresses::windows, "windowCheckOpen", 0}, {"hudWp", &Addresses::own_hud, "hudMain", 0x168},
     {"npcWp", &Addresses::people, "npcGetWorkPtr", 0}, {"npcTribes", &Addresses::tribes, "evt_npc_set_property", 0x154, 0x15C}, {"mobjWp", &Addresses::objects, "mobjReset", 0x10}, {"itemWp", &Addresses::items, "itemNameToPtr", 0x18},
     {"shopWp", &Addresses::shops, "evt_shop_set_defs", 0x3C}, {"liftWp", &Addresses::lifts, "evt_machi_set_elv_descs", 0x58, 0x60},
-    {"fadeWp", &Addresses::fades, "fadeIsFinish", 0}, {"acWp", &Addresses::actions, "acRunning", 0}};
+    {"fadeWp", &Addresses::fades, "fadeIsFinish", 0}, {"acWp", &Addresses::actions, "acRunning", 0},
+    {"seqLoadWp", &Addresses::save_files, "loadMain", 0xB8}, {"effWp", &Addresses::effects, "effNameToPtr", 0x24}};
 constexpr uint32_t kRoom = 0x44, kStory = 0x140;  // in the global work
 
 uint32_t with(uint32_t base, uint32_t instruction) { return base + (uint32_t)(int16_t)instruction; }
@@ -106,12 +107,34 @@ void read_fades(const Part& all, State& s) {
             if (!(flags & 2) || !(kind & 1)) s.effect = kind & 1 ? 2 : 1;
             continue;
         }
-        const float closed = std::clamp(f.number(0x2C), 0.0f, 1.0f);
+        constexpr uint32_t kGrey = 0xE6E6E6;
+        constexpr float kLeast = 0.01f;
+        const bool grey = (kind >= 9 && kind <= 16) || kind > 22;
+        const int32_t like = kind <= 8 ? kind : kind <= 16 ? kind - 8 : kind <= 18 ? kind - 16 : kind <= 22 ? kind - 14 : kind - 22;
         const uint32_t colour = (uint32_t)f.word(0x18);
-        const bool grey = (kind >= 9 && kind <= 16) || kind > 22, black = !grey && (colour >> 24) + (colour >> 16 & 0xFF) + (colour >> 8 & 0xFF) < 96;
-        s.covered = std::max(s.covered, closed);
-        if (black) s.dark = std::max(s.dark, closed);
+        const float closed = std::clamp(f.number(0x2C), 0.0f, 1.0f), covers = closed * (grey ? 1 : (float)(colour & 0xFF) / 255);
+        if (covers <= s.covered) continue;
+        // its matrix from places in the picture to those in the shape, whose middle is at 0.5
+        const auto middle = [&](uint32_t scale, uint32_t move) { return f.number(scale) > kLeast ? std::clamp((0.5f - f.number(move)) / f.number(scale), 0.0f, 1.0f) : 0.5f; };
+        s.covered = covers;
+        s.fade = {(like - 1) / 2, covers, middle(0x34, 0x40), middle(0x48, 0x50), grey ? kGrey : colour >> 8};
     }
+}
+
+State::Show read_show(const Addresses& at, const Part& player) {
+    constexpr int32_t kMegaStar = 0x44;
+    constexpr uint32_t kEach = 0x2C, kMost = 512;
+    if (player.half(0x2C) == kMegaStar) return State::kShow;
+    const Part all = behind(at.effects, 8);
+    const Part list((uint32_t)all.word(4), kEach * std::min((uint32_t)all.word(0), kMost));
+    for (uint32_t i = 0; i < std::min((uint32_t)all.word(0), kMost); i++) {
+        if (!list.half(kEach * i)) continue;
+        char name[20];
+        text(name, (uint32_t)list.word(kEach * i + 0x14));
+        const std::string_view is = name;
+        if (is == "pure_heart_get" || is == "pure_heart_dance" || is == "stage_clear") return State::kEnding;
+    }
+    return State::kNoShow;
 }
 
 void read_bosses(const Addresses& at, State& s) {
@@ -252,6 +275,11 @@ State read(const Addresses& at) {
     if (s.menu == kPlusMenu) s.menu_page = behind(at.plus_menu, 0x88).word(0x84);
     read_bosses(at, s);
     read_fades(behind(at.fades, 0x25C), s);
+    if (s.sequence == kGame) s.show = read_show(at, player);
+    if (s.sequence == kFiles) {
+        const Part files = behind(at.save_files, 0x58);
+        for (uint32_t i = 0; i < 2; i++) s.files_ground[i] = (uint32_t)files.word(0x50 + 4 * i) >> 8;
+    }
     s.moment = moment(at, s, behind(at.doors, 0x57C));
     return s;
 }

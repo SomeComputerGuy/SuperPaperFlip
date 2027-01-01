@@ -134,7 +134,7 @@ void fingers() {
     check(t.tap("menu").what == Order::GameMenu && !t.has("character.217"), "the game's own menu closes the same way");
     t.s.menu = kNoMenu, t.s.moment = Moment::Scene, t.run();
     check(t.tap("menu").what == Order::Nothing, "and does not open in a scene");
-    t.s.moment = Moment::Play, t.s.dark = t.s.covered = 1, t.run();
+    t.s.moment = Moment::Play, t.s.covered = 1, t.run();
     check(!t.has("settings") && t.tap("settings").what == Order::Nothing, "nothing while the page is dark");
 }
 

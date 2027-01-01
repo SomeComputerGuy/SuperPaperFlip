@@ -2213,14 +2213,23 @@ bool present_frame(DrcPage* page = nullptr) {
 std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skipped{0}, g_extra_shown{0};
 std::atomic<DrcPage*> g_drc_page{nullptr};
 
+std::atomic<int> g_shared{-1};  // pictures of the game on the second display since it was asked for; -1: it is not
+
 void present_drc_window() {
+    const bool shares = g_shared.load(std::memory_order_relaxed) >= 0;
+    if (!shares && !g_drc_page.load(std::memory_order_acquire)) {
+        g_unshown &= ~kDrcWindow;
+        return;
+    }
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     Swapchain& sc = g_sc_drc;
+    Screen& game = shares ? R.tv : R.drc;
+    const float shape = shares ? R.tv.shape : game.img.image ? own_shape(game) : 1;
     if (const VkResult r = g_drc_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(sc, r);
     else if (r == VK_SUBOPTIMAL_KHR) look_for_turn(sc);
     DrcPage* const page = g_drc_page.load(std::memory_order_acquire);
     if (page && !page->changed() && !sc.stale && !(g_unshown & kDrcWindow)) return;
-    if (!sc.window || !(page || R.drc.img.image) || !ensure_swapchain(sc, false)) return;
+    if (!sc.window || !(page || game.img.image) || !ensure_swapchain(sc, false)) return;
     if (!sc.acquireFence) {
         VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         VK_CHECK(vkCreateFence(R.device, &fi, nullptr, &sc.acquireFence));
@@ -2265,14 +2274,14 @@ void present_drc_window() {
     sc.acquirePending = false;
     idx = sc.acquiredIdx;
     g_extra_shown.fetch_add(1, std::memory_order_relaxed);
-    if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    if (game.img.image) prepare(game.img, Use::SAMPLED);
     if (page) page->prepare();
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
-    const bool covered = !page && sc.passNoClear && sc.pipelineNoClear && trim_covers({quad_pixels(own_shape(R.drc), ScreenRect{}, sc.extent, 0, false)}, {0, 0, (int)sc.extent.width, (int)sc.extent.height});
+    const bool covered = !page && sc.passNoClear && sc.pipelineNoClear && trim_covers({quad_pixels(shape, ScreenRect{}, sc.extent, 0, false)}, {0, 0, (int)sc.extent.width, (int)sc.extent.height});
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = covered ? sc.passNoClear : sc.pass;
     bi.framebuffer = covered ? sc.fbsNoClear[idx] : sc.fbs[idx];
@@ -2286,12 +2295,13 @@ void present_drc_window() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     if (sc.pipeline && !(page && page->covers())) {
-        draw_screen(cmd, covered ? sc.pipelineNoClear : sc.pipeline, R.drc, own_shape(R.drc), ScreenRect{}, sc.extent, 0, sc.turn);
+        draw_screen(cmd, covered ? sc.pipelineNoClear : sc.pipeline, game, shape, ScreenRect{}, sc.extent, 0, sc.turn);
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
     show_drawn(sc, idx, submit({}, {sc.renderDone[idx]}), g_drc_present_failed, false);
     g_unshown &= ~kDrcWindow;
+    if (int n = g_shared.load(std::memory_order_relaxed); n >= 0) g_shared.compare_exchange_strong(n, n + 1, std::memory_order_relaxed);
     g_extra_present_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(clock() - t1).count(), std::memory_order_relaxed);
 }
 
@@ -3176,6 +3186,13 @@ bool present() { return g_between ? present_frame_between() : gen_on() ? present
 }  // namespace
 
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }
+void share_picture(bool on) {
+    if (on != (g_shared.load(std::memory_order_relaxed) >= 0)) g_shared.store(on ? 0 : -1, std::memory_order_relaxed);
+}
+bool picture_shared() {
+    constexpr int kUntilSeen = 3;  // the first ones are still on their way to the display
+    return g_shared.load(std::memory_order_relaxed) >= kUntilSeen;
+}
 void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_release); }
 void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
 bool vsync_usual() { return native_window::kCanTear && !g_has_mailbox.load(); }

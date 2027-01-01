@@ -481,14 +481,31 @@ JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
-    d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu;
+    d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu, d.game_there = gfx::picture_shared();
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
     hud::watch(hud::reads(d));
     const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);
     plan = hud::next(plan, d, s, seconds);
-    const jfloat is[] = {plan.black, plan.dim};
+    gfx::share_picture(plan.wants_game);
+    const hud::Fade& f = plan.fade;
+    const jfloat is[] = {plan.plain, plan.dim, (jfloat)f.shape, f.closed, f.x, f.y, (jfloat)f.colour, (jfloat)s.files_ground[0], (jfloat)s.files_ground[1]};
     env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);
     return (jint)plan.page;
+}
+// The game's picture for a shape of its fades (hud::Fade): white, and clear where the room is still seen. Null: the disc has none.
+JNI_FN(jobject, fadeShape)(JNIEnv* env, jclass, jint shape, jintArray size) {
+    static std::array<art::Picture, 3> all;
+    static constexpr std::array<uint32_t, 3> kWhich = {0, 2, 1};  // in the file, for hud::Fade::Shape from kMario on
+    if (!g_game || shape < 1 || shape > (jint)all.size()) return nullptr;
+    art::Picture& p = all[(size_t)shape - 1];
+    if (p.pixels.empty()) {
+        std::vector<uint8_t> file;
+        if (!g_game->disc()->file("sptexture.tpl", file) || !art::picture(art::Bytes(file), kWhich[(size_t)shape - 1], p)) return p = {}, nullptr;
+        for (uint32_t& v : p.pixels) v = (v & 0xFF) * 0x01010101;  // as a bitmap has it: multiplied
+    }
+    const jint is[] = {p.w, p.h};
+    env->SetIntArrayRegion(size, 0, 2, is);
+    return env->NewDirectByteBuffer(p.pixels.data(), (jlong)(p.pixels.size() * 4));
 }
 // What is on the level's page, after secondPage(). In `to` for each piece the numbers of hud::Piece in their order; if they don't fit, how many pieces there are and nothing in it.
 JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, jfloatArray to) {
@@ -548,6 +565,11 @@ JNI_FN(jboolean, gameShown)(JNIEnv*, jclass) { return gfx::game_shown(); }
 JNI_FN(void, setSurface)(JNIEnv* env, jclass, jobject surface) {
     ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
     gfx::set_window(w);
+    if (w) ANativeWindow_release(w);
+}
+JNI_FN(void, setSecondSurface)(JNIEnv* env, jclass, jobject surface) {
+    ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
+    gfx::set_drc_window(w);
     if (w) ANativeWindow_release(w);
 }
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
