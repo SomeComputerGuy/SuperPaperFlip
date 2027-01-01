@@ -48,6 +48,7 @@ float dynamic_resolution_min();
 void hold_dynamic_resolution(bool on);  // the full setting meanwhile; after it dynamic resolution goes on where it was
 bool dynamic_resolution_possible();
 bool vsync_usual();
+bool vsync_off_tears();
 bool vsync_matters();
 void set_memory_headroom(int mb);  // MB above Android's low-memory line
 void set_memory_threshold(int mb);  // Android's low-memory line itself (dynres reads /proc/meminfo against it)
@@ -64,6 +65,8 @@ uint64_t frames_submitted();
 uint64_t frames_finished();
 bool vsync();
 void set_vsync(bool v);
+void forget_vsync();              // back to what is usual
+void set_vsync_by_rate(int rate);  // on for so many pictures a second as long as the player has not chosen, if the display shows them; 0: off
 // ---- frames
 void init();  // the device; once, on the render thread
 void swap();  // the end of a frame: its picture (show, vk.h) goes to the windows

@@ -45,7 +45,7 @@ void apply(const std::string& name) {
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
     if (name == "match_display" || name == "res_lines" || name == "tv_aspect" || name == "frame_rate" || name == "between") windows::match_display_soon(name == "match_display" ? 0 : kChoiceSettles);
     if (name == "match_display") return;
-    if (name == "vsync") gfx::set_vsync(on(false));
+    if (name == "vsync") g_plain || !word(name, "").empty() ? gfx::set_vsync(on(false)) : gfx::forget_vsync();
     else if (name == "dyn_res") gfx::set_dynamic_resolution_min(on(false) ? 0.75f : 0);  // 540 lines
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "frame_rate" || name == "between" || name.starts_with("fg_")) lossless::apply();

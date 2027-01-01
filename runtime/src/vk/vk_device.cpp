@@ -1383,6 +1383,13 @@ namespace {
 // Graphics > Advanced > VSync on: FIFO always (frames wait for the display's refresh), for devices whose
 // mailbox presentation falls out of step with the display (a slideshow). Off: mailbox where offered
 std::atomic<bool> g_vsync{false}, g_vsync_chosen{false}, g_has_mailbox{true}, g_has_immediate{false};
+std::atomic<int> g_vsync_rate{0};     // the pictures a second for which it is on as long as the player has not chosen, 0: off
+std::atomic<uint64_t> g_told_cycle{0};  // by gamescope, 0: nothing yet
+bool vsync_by_rate() {
+    const int rate = g_vsync_rate.load();
+    const uint64_t cycle = g_told_cycle.load();
+    return rate && (!cycle || 1e9 / (double)cycle >= rate * 0.998);
+}
 // runtime/shaders/present.vert and .frag, compiled to SPIR-V at build time
 const uint32_t kPresentVS[] = {
 #include "present.vert.inc"
@@ -1765,9 +1772,10 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         g_has_immediate = offers(VK_PRESENT_MODE_IMMEDIATE_KHR);
     }
     VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
+    const bool vsync = g_vsync_chosen.load() ? g_vsync.load() : vsync_by_rate();
     if (native_window::kCanTear && g_vsync_chosen.load() && !g_vsync.load() && !(main && gen_on()) && offers(VK_PRESENT_MODE_IMMEDIATE_KHR)) mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
     for (auto m : modes)
-        if (m == VK_PRESENT_MODE_MAILBOX_KHR && (native_window::mailbox_never_tears() || (!(main && gen_on()) && !(g_vsync.load() && (main || !native_window::kHiddenBlocks))))) mode = m;
+        if (m == VK_PRESENT_MODE_MAILBOX_KHR && (native_window::mailbox_never_tears() || (!(main && gen_on()) && !(vsync && (main || !native_window::kHiddenBlocks))))) mode = m;
 
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = sc.surface;
@@ -2148,6 +2156,22 @@ bool take_window_picture(WindowPicture& to, uint64_t waitNs) {
     return true;
 }
 
+// gamescope tells a new refresh rate or a limit only here, not to the window
+void look_at_refresh(Swapchain& sc) {
+    constexpr uint64_t kNotToldYet = 16666666;  // what the layer says of a new swapchain; before 3.17.4 gamescope tells it only a rate that has changed
+    static uint32_t pictures = 0;
+    if (!native_window::kCanTear || !g_display_timing || ++pictures % 64) return;
+    VkRefreshCycleDurationGOOGLE cycle{};
+    {
+        std::unique_lock<std::mutex> sl(R.swapchainMutex, std::try_to_lock);
+        if (!sl || vkGetRefreshCycleDurationGOOGLE(R.device, sc.sc, &cycle) != VK_SUCCESS) return;
+    }
+    if (cycle.refreshDuration == kNotToldYet || !cycle.refreshDuration) return;
+    const bool before = vsync_by_rate();
+    g_told_cycle = cycle.refreshDuration;
+    if (vsync_by_rate() != before && !g_vsync_chosen.load()) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+}
+
 // record the window image and submit the frame; false if there is no window to present to
 bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* page = nullptr) {
     if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
@@ -2156,6 +2180,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
     if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0, 1))) return false;
+    look_at_refresh(g_sc);
     if (!take_window_picture(to, waitNs)) return false;
     const uint32_t idx = to.image;
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
@@ -3195,7 +3220,18 @@ bool picture_shared() {
 }
 void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_release); }
 void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
-bool vsync_usual() { return native_window::kCanTear && !g_has_mailbox.load(); }
+bool vsync_usual() { return native_window::kCanTear && (!g_has_mailbox.load() || vsync_by_rate()); }
+bool vsync_off_tears() { return native_window::kCanTear && !g_has_mailbox.load(); }
+void set_vsync_by_rate(int rate) {
+    const bool before = vsync_by_rate();
+    g_vsync_rate = rate;
+    if (vsync_by_rate() != before && !g_vsync_chosen.load()) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+}
+void forget_vsync() {
+    if (!g_vsync_chosen.exchange(false)) return;
+    g_vsync = false;
+    g_present_failed = g_drc_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+}
 bool vsync_matters() { return g_has_mailbox.load() ? !native_window::mailbox_never_tears() : native_window::kCanTear && g_has_immediate.load(); }
 void set_vsync(bool v) {
     const bool chosen = g_vsync_chosen.exchange(true);
