@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.Locale;
+import java.util.TreeSet;
 
 /** The save files in a folder that another app shows (Dolphin's own among them), copied with the folders they are in: those say for which game they are. */
 final class SaveFolder {
@@ -29,10 +30,11 @@ final class SaveFolder {
     /** the key of a Wii, which opens its data.bin */
     private static boolean key(String name) { return name.toLowerCase(Locale.ROOT).contains("key"); }
 
-    /** Ends soon once it is `unwanted`. */
-    static void copy(ContentResolver from, Uri tree, File to, CancellationSignal unwanted) throws IOException {
+    /** Ends soon once it is `unwanted`. Returns the saves that cannot be read, as Native.backupRead() tells the damaged ones. */
+    static String copy(ContentResolver from, Uri tree, File to, CancellationSignal unwanted) throws IOException {
         ArrayDeque<String[]> open = new ArrayDeque<>();  // a folder, and where its files go
         open.add(new String[] {DocumentsContract.getTreeDocumentId(tree), to.getPath()});
+        final TreeSet<String> unread = new TreeSet<>();
         final byte[] all = new byte[(int) LARGEST + 1];
         int folders = 0, saves = 0, keys = 0;
         for (; !open.isEmpty() && folders < MOST_FOLDERS && !unwanted.isCanceled(); folders++) {
@@ -57,6 +59,9 @@ final class SaveFolder {
                         for (int n; size < all.length && (n = in.read(all, size, all.length - size)) > 0; ) size += n;
                     } catch (IOException | RuntimeException e) {
                         Log.w("superpaperflip", "a file cannot be read: " + CrashReport.kind(e));  // the others may
+                        final String low = name.toLowerCase(Locale.ROOT);
+                        if (low.startsWith("wiimario")) unread.add(String.valueOf(low.charAt(9) - '0' + 1));
+                        else if (low.equals("data.bin")) unread.add(name);
                         continue;
                     }
                     if (size > LARGEST) continue;
@@ -66,12 +71,13 @@ final class SaveFolder {
                     if (c.getLong(3) > 0 && !file.setLastModified(c.getLong(3))) Log.w("superpaperflip", "the time of a save file is lost");
                 }
             } catch (OperationCanceledException e) {
-                return;
+                return "";
             } catch (RuntimeException e) {
                 Log.w("superpaperflip", "a folder cannot be read: " + CrashReport.kind(e));  // the others may
             }
         }
         if (!unwanted.isCanceled() && (!open.isEmpty() || saves > MOST_SAVES || keys > MOST_KEYS)) Log.w("superpaperflip", "not all was looked at: " + folders + " folders, " + saves + " files of saves, " + keys + " of keys");
+        return String.join(", ", unread);
     }
 
     static void clear(File folder) {

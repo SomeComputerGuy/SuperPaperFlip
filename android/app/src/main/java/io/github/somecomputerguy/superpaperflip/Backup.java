@@ -387,8 +387,11 @@ final class Backup {
             final File copy = new File(a.getCacheDir(), DOLPHIN);
             SaveFolder.clear(copy);
             try {
-                SaveFolder.copy(a.getContentResolver(), one, copy, unwanted);
-                return Native.backupReadFolder(copy.getPath(), number);
+                final String unread = SaveFolder.copy(a.getContentResolver(), one, copy, unwanted);
+                final String[] r = Native.backupReadFolder(copy.getPath(), number);
+                if (!unread.isEmpty() && r[0].equals("backup_nothing_folder")) r[0] = "backup_damaged";
+                else if (!unread.isEmpty()) r[4] += (r[4].isEmpty() ? "" : ", ") + unread;
+                return r;
             } finally {
                 SaveFolder.clear(copy);
             }
