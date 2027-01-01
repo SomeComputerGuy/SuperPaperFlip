@@ -1,6 +1,7 @@
 #version 450
 // How far what is seen here has come since the picture before.
 layout(constant_id = 0) const int kSlot = -1;  // of the texture that cuts the shape out
+const int kPlace = kSlot < 0 ? 0 : kSlot;
 layout(constant_id = 1) const bool kSlides = false;
 layout(set = 1, binding = 0) uniform sampler2D textures[8];
 layout(push_constant) uniform Draw {
@@ -16,7 +17,7 @@ layout(location = 0) out ivec2 motion;  // 1/16 pixels
 const float kSlide = 0.125, kFarSlide = 32.0;  // a texture that moves further shows another part of itself instead
 
 void main() {
-    if (kSlot >= 0 && texture(textures[kSlot], coords.xy)[draw.channel] < draw.least) discard;
+    if (kSlot >= 0 && texture(textures[kPlace], coords.xy)[draw.channel] < draw.least) discard;
     vec2 way = gl_FragCoord.xy * draw.cell - (before.xy / before.z * 0.5 + 0.5) * draw.size;
     if (kSlides) {  // a texture that slides over its object moves the picture, too
         vec2 slid = coords.xy - coords.zw;

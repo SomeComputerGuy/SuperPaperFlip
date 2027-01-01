@@ -87,28 +87,34 @@ struct {
 constexpr uint32_t kSlots = 3;
 VkQueryPool g_clock = VK_NULL_HANDLE;
 uint32_t g_slot = 0;
-bool g_timed[kSlots];
+bool g_timed[kSlots];  // on its way
+bool g_times_this = false;
 std::atomic<float> g_motion_ms{0}, g_made_ms{0}, g_made_sized_ms{0};
 
 void keep_mean(std::atomic<float>& mean, float ms) { mean = mean > 0 ? mean + (ms - mean) * 0.05f : ms; }
 
 void begin_clock() {  // outside of a pass
-    if (!gpu_timestamps()) return;
+    g_slot = (g_slot + 1) % kSlots;
+    g_times_this = gpu_timestamps() && !g_timed[g_slot];
+    if (!g_times_this) return;
     if (!g_clock) {
         VkQueryPoolCreateInfo i{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         i.queryType = VK_QUERY_TYPE_TIMESTAMP, i.queryCount = 2 * kSlots;
         VK_CHECK(vkCreateQueryPool(R.device, &i, nullptr, &g_clock));
     }
-    g_slot = (g_slot + 1) % kSlots;
-    uint64_t t[2];
-    if (g_timed[g_slot] && vkGetQueryPoolResults(R.device, g_clock, 2 * g_slot, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && t[1] > t[0])
-        keep_mean(g_motion_ms, float(double(t[1] - t[0]) * R.props.limits.timestampPeriod * 1e-6));
     vkCmdResetQueryPool(command_buffer(), g_clock, 2 * g_slot, 2);
     vkCmdWriteTimestamp(command_buffer(), VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_clock, 2 * g_slot);
-    g_timed[g_slot] = true;
 }
 void end_clock() {
-    if (g_clock) vkCmdWriteTimestamp(command_buffer(), VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_clock, 2 * g_slot + 1);
+    if (!g_times_this) return;
+    vkCmdWriteTimestamp(command_buffer(), VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_clock, 2 * g_slot + 1);
+    g_timed[g_slot] = true;
+    on_complete([slot = g_slot] {
+        g_timed[slot] = false;
+        uint64_t t[2];
+        if (vkGetQueryPoolResults(R.device, g_clock, 2 * slot, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && t[1] > t[0])
+            keep_mean(g_motion_ms, float(double(t[1] - t[0]) * R.props.limits.timestampPeriod * 1e-6));
+    });
 }
 
 bool create() {

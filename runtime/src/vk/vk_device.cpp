@@ -2753,7 +2753,6 @@ void fg_present_paced(FgJob& job) {
     }
 }
 
-
 // For tests: every so many pictures one gives way, and in the present thread, at others, one comes late.
 int between_late() {
     static const int n = getenv("SUPERPAPERFLIP_BETWEEN_LATE") ? atoi(getenv("SUPERPAPERFLIP_BETWEEN_LATE")) : 0;
