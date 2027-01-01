@@ -199,6 +199,7 @@ final class GameDialog extends Dialog {
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (MainActivity.ignoresInput()) return true;
         boolean other = capture != null && ofKeys && e.isFromSource(android.view.InputDevice.SOURCE_MOUSE) && (captureCode > KeyMap.MOUSE || (e.getButtonState() & ~android.view.MotionEvent.BUTTON_PRIMARY) != 0);
         return other || super.dispatchTouchEvent(e);
     }
@@ -217,6 +218,7 @@ final class GameDialog extends Dialog {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (MainActivity.instance != null) MainActivity.instance.pads().optionsPressed(e);
+        if (MainActivity.ignoresInput()) return true;
         int code = e.getKeyCode();
         if (watch != null && Pads.isPad(e.getDevice())) {
             if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
@@ -243,6 +245,7 @@ final class GameDialog extends Dialog {
         if (capture != null && ofKeys) return capturesMouse(e) || super.dispatchGenericMotionEvent(e);
         if (!Pads.isPad(e.getDevice())) return super.dispatchGenericMotionEvent(e);
         if (MainActivity.instance != null) MainActivity.instance.pads().movedInMenu(e);
+        if (MainActivity.ignoresInput()) return true;
         if (watch != null) {
             if (!ofWatched(e)) return true;
             List<Integer> now = InputMapper.analogButtons(e);

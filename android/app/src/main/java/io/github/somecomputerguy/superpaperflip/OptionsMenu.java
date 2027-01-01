@@ -55,12 +55,12 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
-import java.util.function.Supplier;
 
 /** The options in the game: tabs above, a card with rows, below it "Quit" and "Back"; behind them the game's own cast (PageScene). */
 final class OptionsMenu extends Dialog {
@@ -454,7 +454,7 @@ final class OptionsMenu extends Dialog {
     public boolean dispatchKeyEvent(KeyEvent e) {
         final boolean options = a.pads().optionsPressed(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN && a.pads().usedInMenu(e.getDevice()) && ofPad) fill();
-        if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime()) || closing) return true;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime()) || closing || MainActivity.ignoresInput()) return true;
         int code = e.getKeyCode();
         if (options && !worksHere(code)) {
             closeToGame();
@@ -483,7 +483,7 @@ final class OptionsMenu extends Dialog {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) late(e.getEventTime(), e.getDownTime());
-        return closing || e.getDownTime() <= unanswered || super.dispatchTouchEvent(e);
+        return closing || MainActivity.ignoresInput() || e.getDownTime() <= unanswered || super.dispatchTouchEvent(e);
     }
 
     @Override
@@ -492,7 +492,7 @@ final class OptionsMenu extends Dialog {
             closeToGame();
             return true;
         }
-        return stickMoved(e) || super.dispatchGenericMotionEvent(e);
+        return MainActivity.ignoresInput() || stickMoved(e) || super.dispatchGenericMotionEvent(e);
     }
 
     private long unanswered = -1;
@@ -681,6 +681,7 @@ final class OptionsMenu extends Dialog {
     private final ArrayDeque<Runnable> pageStack = new ArrayDeque<>();
     private final ArrayDeque<Integer> openers = new ArrayDeque<>();
     private Runnable filledPage;
+    private boolean readsStates;  // it shows the save states
     private int filledTab = -1;
     private View anchor;  // the row that keeps its place on the screen when the rows are made again
     private int anchorTop;
@@ -761,7 +762,7 @@ final class OptionsMenu extends Dialog {
         if (row != null && row.getHeight() > 0) anchorTop = row.getTop();
         rows.removeAllViews();
         values.clear();
-        resets = false;
+        resets = readsStates = false;
         if (page != null) page.run();
         else tabs[tab].fill.run();
         if (resets) resetRow();
@@ -1469,7 +1470,7 @@ final class OptionsMenu extends Dialog {
         note(a.getString(R.string.game_in_use, a.gameVersion()));
         submenu(row(R.string.opt_check_game, R.string.opt_check_game_hint), () -> GameCheck.ask(a, () -> {}));
         submenu(row(R.string.opt_other_game, R.string.opt_other_game_hint), a::askOtherGame);
-        pageRow(R.string.folders_title, R.string.folders_hint, foldersPage);
+        submenu(row(R.string.folders_title, R.string.folders_hint), () -> readFolders(() -> openPage(foldersPage)));
         if (BuildConfig.UPDATES) {
             group(R.string.opt_group_updates);
             toggle(R.string.opt_auto_update, R.string.opt_auto_update_hint, Updater.AUTO, false);
@@ -1491,6 +1492,8 @@ final class OptionsMenu extends Dialog {
 
     private static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
     private static final int OWN_SLOTS = 5, ALL_SLOTS = 10;  // runtime/src/states.h
+    private static final int PICTURE_TIME = 5;
+    private static final long STATES_WAIT_MS = 5000;
 
     private void saves() {
         group(R.string.opt_group_saving);
@@ -1522,7 +1525,10 @@ final class OptionsMenu extends Dialog {
 
     /** The game itself begins it, in a file that holds no save. */
     private void askNewGame() {
-        int free = Native.freeFile();
+        read(Native::freeFile, this::askNewGame);
+    }
+
+    private void askNewGame(int free) {
         GameDialog d = new GameDialog(getContext()).title(R.string.opt_new_game);
         if (free == 0) d.message(R.string.new_game_none).button(R.string.opt_ok, null).show();
         else d.message(a.getString(R.string.new_game_free, free) + "\n\n" + a.getString(R.string.restart_text)).button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
@@ -1535,14 +1541,13 @@ final class OptionsMenu extends Dialog {
 
     private void fillFolders() {
         pageTitle(R.string.folders_title);
-        a.folderMenu = () -> { if (isShowing() && filledPage == foldersPage) fill(); };
+        a.folderMenu = () -> { if (isShowing() && filledPage == foldersPage) readFolders(this::fill); };
         for (int i = 0; i < FolderPage.LABELS.length; i++) {
             final int kind = i;
             submenu(rowText(a.getString(FolderPage.LABELS[kind]), a.folderPage.place(kind)), () -> a.folderPage.show(kind));
         }
-        final java.util.List<Object[]> old = Folders.old(a);
-        if (!old.isEmpty()) group(R.string.folder_old);
-        for (Object[] o : old) {
+        if (!oldFolders.isEmpty()) group(R.string.folder_old);
+        for (Object[] o : oldFolders) {
             final int kind = (int) o[0];
             final java.io.File at = (java.io.File) o[1];
             if ((boolean) o[2]) submenu(rowText(a.getString(FolderPage.LABELS[kind]), a.getString(R.string.folder_newer_files, a.folderPage.shown(at))), () -> a.folderPage.changeTo(kind, at));
@@ -1557,20 +1562,37 @@ final class OptionsMenu extends Dialog {
     }
 
     private String[] kept = {};  // Native.backupKept(), and below Native.stateInfo() of each slot from 1 on, as they were read last
-    private String[][] states = {};
+    private String[][] states = {};  // with the time of its picture
+    private java.util.List<Object[]> oldFolders = java.util.List.of();  // Folders.old()
 
     /** `then` only if the same page is still shown */
-    private <T> void read(Supplier<T> files, Consumer<T> then) {
+    private <T> void read(Callable<T> files, Consumer<T> then) {
         final Runnable on = page;
         final int of = tab;
-        a.apart(files, got -> { if (isShowing() && !closing && page == on && tab == of) then.accept(got); });
+        a.read(files, (now, got) -> { if (got != null && isShowing() && !closing && page == on && tab == of) then.accept(got); });
+    }
+
+    private void readFolders(Runnable then) {
+        read(() -> Folders.old(a), old -> {
+            oldFolders = old;
+            then.run();
+        });
+    }
+
+    /** The app was left, which may have saved the last session, and came back. */
+    void cameBack() {
+        if (isShowing() && !closing && readsStates) readStates(this::fill);
     }
 
     private void readStates(Runnable then) {
+        final long until = SystemClock.uptimeMillis() + STATES_WAIT_MS;
         read(() -> {
+            while (Native.statesWorking() && SystemClock.uptimeMillis() < until) Thread.sleep(20);  // one that is written now belongs to them
             final String[][] all = new String[ALL_SLOTS][];
             for (int i = 0; i < ALL_SLOTS; i++) {
-                all[i] = Native.stateInfo(i + 1);
+                final String[] info = Native.stateInfo(i + 1);
+                all[i] = java.util.Arrays.copyOf(info, info.length + 1);
+                all[i][PICTURE_TIME] = info[0].isEmpty() ? "" : String.valueOf(new File(info[4]).lastModified());
                 if (!all[i][0].isEmpty() && all[i][1].isEmpty()) all[i][2] = String.valueOf(new File(all[i][4].replace(".png", ".state")).lastModified() / 1000);
             }
             return all;
@@ -1598,6 +1620,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void statesPage() {
+        readsStates = true;
         pageTitle(R.string.opt_page_states);
         boolean any = false;
         for (int slot = 1; slot <= states.length; slot++) {
@@ -1609,6 +1632,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void deleteStatesPage() {
+        readsStates = true;
         pageTitle(R.string.opt_delete_state);
         boolean any = false;
         for (int n = 1; n <= states.length; n++) {
@@ -1619,9 +1643,9 @@ final class OptionsMenu extends Dialog {
             String name = a.stateLabel(slot), about = about(info);
             deleteRow(rowText(name, about), name, R.string.delete_save_go, () -> new GameDialog(getContext()).title(R.string.delete_state_title)
                     .message(name + "\n" + about + "\n\n" + a.getString(R.string.delete_state_text)).button(R.string.opt_cancel, null)
-                    .button(R.string.delete_save_go, () -> read(() -> Native.removeState(slot), gone -> {
-                        if (!gone) new GameDialog(getContext()).message(R.string.delete_state_failed).button(R.string.opt_ok, null).show();
-                        readStates(this::fill);
+                    .button(R.string.delete_save_go, () -> a.change(() -> Native.removeState(slot), (now, gone) -> {
+                        if (!Boolean.TRUE.equals(gone)) now.showHeld(new GameDialog(now).message(R.string.delete_state_failed).button(R.string.opt_ok, null));
+                        if (isShowing()) readStates(this::fill);
                     })).destructive().show());
         }
         if (!any) note(a.getString(R.string.opt_slot_empty));
@@ -1642,7 +1666,7 @@ final class OptionsMenu extends Dialog {
         picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
         picture.setBackground(GameUi.slot(getContext(), 0x33000000, 0));
         picture.setClipToOutline(true);
-        if (used) showPicture(new File(info[4]), picture);
+        if (used) showPicture(new File(info[4]), info[PICTURE_TIME], picture);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(px(112), px(63));
         plp.rightMargin = px(16);
         r.addView(picture, 0, plp);
@@ -1693,10 +1717,10 @@ final class OptionsMenu extends Dialog {
     }
 
     private static final Map<String, Bitmap> pictures = new HashMap<>();  // by file and time; the user interface's thread only
-    private static final ExecutorService pictureReader = Executors.newSingleThreadExecutor();
+    private static final ExecutorService pictureReader = Executors.newCachedThreadPool();  // one that hangs holds up no other
 
-    private void showPicture(File f, ImageView in) {
-        final String key = f.getPath() + "@" + f.lastModified();
+    private void showPicture(File f, String time, ImageView in) {
+        final String key = f.getPath() + "@" + time;
         if (pictures.containsKey(key)) {
             in.setImageBitmap(pictures.get(key));
             return;

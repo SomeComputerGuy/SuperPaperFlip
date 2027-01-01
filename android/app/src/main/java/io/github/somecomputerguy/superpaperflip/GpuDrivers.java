@@ -202,12 +202,13 @@ final class GpuDrivers {
     }
 
     /** Unpacks a driver package; returns its id. Throws Refused if it isn't one. */
-    static String install(Context c, Uri uri) throws IOException {
-        try (InputStream in = c.getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new Refused(c.getString(R.string.gpu_driver_not_package));
+    static String install(Context c, File file) throws IOException {
+        try (InputStream in = new java.io.FileInputStream(file)) {
             return installZip(c, in, null);
         }
     }
+
+    static final long LARGEST = 512L << 20;
 
     private static String installZip(Context c, InputStream in, String fixedId) throws IOException {
         File tmp = new File(root(c), ".install");
@@ -226,7 +227,7 @@ final class GpuDrivers {
                 try (OutputStream out = new FileOutputStream(new File(tmp, n))) {
                     for (int k; (k = zip.read(buf)) > 0; ) {
                         total += k;
-                        if (total - before > (128L << 20) || total > (512L << 20)) throw new Refused(c.getString(R.string.gpu_driver_not_package));
+                        if (total - before > (128L << 20) || total > LARGEST) throw new Refused(c.getString(R.string.gpu_driver_not_package));
                         try {
                             out.write(buf, 0, k);
                         } catch (IOException full) {

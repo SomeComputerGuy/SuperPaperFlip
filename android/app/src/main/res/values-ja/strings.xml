@@ -154,8 +154,8 @@
     <string name="opt_fg_remove_dll">Lossless.dllを削除</string>
     <string name="opt_fg_remove_confirm">アプリからLossless.dllを削除しますか？もう一度選ぶまで、フレーム生成はオフになります。</string>
     <string name="fg_bad_dll">このファイルは使えません：%1$s</string>
-    <string name="fg_dll_ok">Lossless.dllの準備が整い、フレーム生成がオンになりました。</string>
-    <string name="fg_dll_untested">Lossless.dllを導入しフレーム生成をオンにしましたが、このバージョンは動作未確認のため映像が乱れることがあります。問題があれば別のLossless.dllを選んでください。確認済みバージョンはREADMEに記載があります。</string>
+    <string name="fg_dll_ok">Lossless.dllの準備が整いました。フレーム生成はゲームを再開すると始まります。</string>
+    <string name="fg_dll_untested">Lossless.dllを導入しました。フレーム生成はゲームを再開すると始まりますが、このバージョンは動作未確認のため映像が乱れることがあります。問題があれば別のLossless.dllを選んでください。確認済みバージョンはREADMEに記載があります。</string>
     <string name="fg_risk_title">このGPUでのフレーム生成</string>
     <string name="fg_risk_text">このGPU（%1$s）ではフレーム生成によりGPUが止まることがあります。ゲームの強制終了や、まれに端末のフリーズ・再起動が起きる恐れがあります。</string>
     <string name="fg_risk_accept">それでもオンにする</string>

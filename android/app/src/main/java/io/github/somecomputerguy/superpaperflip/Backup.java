@@ -31,6 +31,9 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 
 /** Back up and Restore, and the saves from before: the dialogs and the settings. The files are read and written in runtime/src/backup.h. */
 final class Backup {
@@ -58,15 +61,22 @@ final class Backup {
     // ---- to a file
 
     void make() {
-        final int there = Native.backupThere();
+        a.read(() -> {
+            final int there = Native.backupThere();
+            return new long[] {there, (there & 2) != 0 ? Native.backupStatesSize() : 0};
+        }, (now, found) -> { if (found != null) now.backup.make((int) found[0], found[1]); });
+    }
+
+    private void make(int there, long statesSize) {
         save = (there & 1) != 0;
         states = (there & 2) != 0;
         settings = true;
         GameDialog d = new GameDialog(a).title(R.string.opt_export);
         if (save) d.toggle(a.getString(R.string.backup_save), true, on -> save = on);
-        if (states) d.toggle(a.getString(R.string.backup_states, Math.round(Native.backupStatesSize() / 1048576.0)), true, on -> states = on);
+        if (states) d.toggle(a.getString(R.string.backup_states, Math.round(statesSize / 1048576.0)), true, on -> states = on);
         d.toggle(a.getString(R.string.backup_settings), true, on -> settings = on);
-        d.button(R.string.opt_cancel, null).button(R.string.backup_save_file, () -> pickNew(chosen())).needsToggle().show();
+        d.button(R.string.opt_cancel, null).button(R.string.backup_save_file, () -> pickNew(chosen())).needsToggle();
+        a.showHeld(d);
     }
 
     private String fileName(int what) {
@@ -80,12 +90,7 @@ final class Backup {
 
     private void pickNew(int what) {
         if (pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, fileName(what)), CREATE | what << MainActivity.WITH)) return;
-        a.pickPlace(R.string.folder_choose, folder -> {
-            final String name = fileName(what);
-            File to = new File(folder, name);
-            for (int i = 2; to.exists(); i++) to = new File(folder, name.replace(".zip", "-" + i + ".zip"));
-            write(Uri.fromFile(to), what);
-        });
+        a.pickPlace(R.string.folder_choose, folder -> write(Uri.fromFile(new File(folder, fileName(what))), what));
     }
 
     private boolean pick(Intent i, int request) {
@@ -99,6 +104,13 @@ final class Backup {
         }
     }
 
+    private static File free(File wanted) {
+        File to = wanted;
+        for (int i = 2; to.exists(); i++) to = new File(wanted.getPath().replaceAll("\\.zip$", "-" + i + ".zip"));
+        return to;
+    }
+
+    /** To a document, or to a new file with that name. */
     private void write(Uri to, int what) {
         final int parts = what & (SAVE | STATES);
         final boolean all = (what & SETTINGS) != 0;
@@ -106,21 +118,23 @@ final class Backup {
             File own = null;
             try {
                 if (all) own = settingsNow();
-                return "file".equals(to.getScheme()) ? writeFile(new File(to.getPath()), parts, own) : writeDocument(to, parts, own);
+                final File file = "file".equals(to.getScheme()) ? free(new File(to.getPath())) : null;
+                final String error = file != null ? writeFile(file, parts, own) : writeDocument(to, parts, own);
+                return new String[] {error, !error.isEmpty() ? "" : file != null ? file.getName() : MainActivity.fileName(a, to)};
             } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "backup", e);
-                return "files_not_written";
+                return new String[] {"files_not_written", ""};
             } finally {
                 delete(own);
             }
-        }, (now, error) -> now.backup.written(error, to, what));
+        }, (now, r) -> now.backup.written(r == null ? null : r[0], r == null ? "" : r[1], what));
     }
 
-    private void written(String error, Uri to, int what) {
+    private void written(String error, String name, int what) {
         if ("backup_in_app".equals(error))
             new GameDialog(a).title(R.string.backup_title).message(R.string.backup_in_app).button(R.string.opt_cancel, null).button(R.string.backup_save_file, () -> pickNew(what)).show();
         else if (error == null || !error.isEmpty()) failed(error);
-        else tell(a.getString(R.string.backup_exported, MainActivity.fileName(a, to)));
+        else tell(a.getString(R.string.backup_exported, name));
     }
 
     private File settingsNow() throws IOException {
@@ -239,7 +253,7 @@ final class Backup {
         }
     }
 
-    private void tell(String text) { new GameDialog(a).title(R.string.backup_title).message(text).button(R.string.opt_ok, null).show(); }
+    private void tell(String text) { a.showHeld(new GameDialog(a).title(R.string.backup_title).message(text).button(R.string.opt_ok, null)); }
 
     private void failed(String error) {
         final String words = a.getString(text(error));
@@ -324,7 +338,12 @@ final class Backup {
         final String error, slots, damaged, other;
         final boolean save, settings;
 
-        Found(String[] f) {
+        final boolean has;  // there is a save already
+        final int number;
+
+        Found(String[] f, int number) {
+            this.number = number;
+            has = (Native.backupThere() & 1) != 0;
             error = f[0];
             save = !f[1].isEmpty();
             slots = f[2];
@@ -394,16 +413,54 @@ final class Backup {
         });
     }
 
+    private static final ReentrantLock FOUND = new ReentrantLock();  // held by who uses what the native side keeps of the files that were found
+    private static final long FOUND_WAIT_S = 10;
+    private static int looks;  // with FOUND: the number of the last one
+
+    /** Looking can be given up, and ends soon then. One that hangs keeps FOUND: what comes after it waits, and can be given up as well. */
     private void look(Callable<String[]> work) {
-        a.withProgress(R.string.backup_scanning, work, (now, r) -> {
-            if (r == null) now.backup.failed("backup_damaged");
-            else if (!r[0].isEmpty()) now.backup.failed(r[0]);
-            else now.backup.choose(new Found(r));
+        final AtomicBoolean unwanted = new AtomicBoolean();
+        a.readLong(R.string.backup_scanning, () -> {
+            FOUND.lock();
+            try {
+                if (unwanted.get()) return null;
+                final int number = ++looks;
+                final String[] r = work.call();
+                if (unwanted.get()) Native.backupForget();
+                return unwanted.get() ? null : new Found(r, number);
+            } finally {
+                FOUND.unlock();
+            }
+        }, (now, f) -> {
+            if (f == null) now.backup.failed("backup_damaged");
+            else if (!f.error.isEmpty()) now.backup.failed(f.error);
+            else now.backup.choose(f);
+        }, now -> {
+            unwanted.set(true);
+            Native.backupStop();
         });
     }
 
+    private static void forget(Found f) {
+        new Thread(() -> {
+            FOUND.lock();
+            if (looks == f.number) Native.backupForget();
+            FOUND.unlock();
+        }, "files").start();
+    }
+
+    /** A change, which nobody can give up: it does not wait for a look that hangs. */
+    private static String[] withFound(Callable<String[]> work) throws Exception {
+        if (!FOUND.tryLock(FOUND_WAIT_S, TimeUnit.SECONDS)) throw new IOException("the files found before are still read");
+        try {
+            return work.call();
+        } finally {
+            FOUND.unlock();
+        }
+    }
+
     private void choose(Found f) {
-        final boolean has = (Native.backupThere() & 1) != 0, saveAlone = f.slots.isEmpty() && !f.settings;
+        final boolean has = f.has, saveAlone = f.slots.isEmpty() && !f.settings;
         save = f.save && (!has || saveAlone);
         states = !f.slots.isEmpty();
         settings = f.settings;
@@ -416,38 +473,36 @@ final class Backup {
         if (f.save) d.toggle(a.getString(has ? R.string.backup_import_save : R.string.backup_save), save, on -> save = on);
         if (states) d.toggle(a.getString(R.string.backup_import_states, f.slots), true, on -> states = on);
         if (f.settings) d.toggle(a.getString(R.string.backup_import_settings), true, on -> settings = on);
-        d.button(R.string.opt_cancel, Native::backupForget).button(R.string.backup_import_go, this::restore).needsToggle();
-        d.setOnCancelListener(x -> Native.backupForget());
-        d.show();
+        d.button(R.string.opt_cancel, () -> forget(f)).button(R.string.backup_import_go, this::restore).needsToggle();
+        d.setOnCancelListener(x -> forget(f));
+        a.showHeld(d);
     }
 
     void bringBack(String id) {
-        a.withProgress(R.string.backup_scanning, () -> Native.backupReadKept(id), (now, r) -> {
-            final Backup b = now.backup;
-            if (r == null || !r[0].isEmpty()) {
-                b.failed(r == null ? null : r[0]);
-                return;
-            }
-            b.save = true;
-            b.states = b.settings = false;
-            b.restore();
-        });
+        a.withProgress(R.string.backup_importing, () -> withFound(() -> {
+            looks++;
+            final String[] r = Native.backupReadKept(id);
+            return r[0].isEmpty() ? restore(SAVE, false) : new String[] {r[0]};
+        }), (now, r) -> now.backup.restored(r, SAVE, false));
     }
 
     private void restore() {
         final boolean all = settings;
         final int parts = chosen() & (SAVE | STATES);
-        a.withProgress(R.string.backup_importing, () -> {
-            final File own = all ? settingsNow() : null;
-            final String[] r;
-            try {
-                r = Native.backupRestore(parts, own == null ? null : own.getPath());
-            } finally {
-                delete(own);
-            }
-            if (r[0].isEmpty()) r[0] = Native.backupSettle();
-            return r;
-        }, (now, r) -> now.backup.restored(r, parts, all));
+        a.withProgress(R.string.backup_importing, () -> withFound(() -> restore(parts, all)), (now, r) -> now.backup.restored(r, parts, all));
+    }
+
+    /** with FOUND */
+    private String[] restore(int parts, boolean all) throws IOException {
+        final File own = all ? settingsNow() : null;
+        final String[] r;
+        try {
+            r = Native.backupRestore(parts, own == null ? null : own.getPath());
+        } finally {
+            delete(own);
+        }
+        if (r[0].isEmpty()) r[0] = Native.backupSettle();
+        return r;
     }
 
     private void restored(String[] r, int parts, boolean all) {

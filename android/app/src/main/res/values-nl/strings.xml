@@ -154,8 +154,8 @@
     <string name="opt_fg_remove_dll">Lossless.dll verwijderen</string>
     <string name="opt_fg_remove_confirm">Lossless.dll uit de app verwijderen? Framegeneratie blijft uit tot je hem opnieuw selecteert.</string>
     <string name="fg_bad_dll">Dit bestand kan niet worden gebruikt: %1$s</string>
-    <string name="fg_dll_ok">Lossless.dll is klaar en framegeneratie staat aan.</string>
-    <string name="fg_dll_untested">Lossless.dll is geïnstalleerd en framegeneratie staat aan, maar deze versie is niet met de app getest: gegenereerde frames kunnen er verkeerd uitzien. Zo ja, selecteer een andere Lossless.dll. De README van de app noemt de geteste versie.</string>
+    <string name="fg_dll_ok">Lossless.dll is klaar. Framegeneratie begint wanneer het spel verdergaat.</string>
+    <string name="fg_dll_untested">Lossless.dll is geïnstalleerd en framegeneratie begint wanneer het spel verdergaat, maar deze versie is niet met de app getest: gegenereerde frames kunnen er verkeerd uitzien. Zo ja, selecteer een andere Lossless.dll. De README van de app noemt de geteste versie.</string>
     <string name="fg_risk_title">Framegeneratie op deze GPU</string>
     <string name="fg_risk_text">Op deze GPU (%1$s) kan framegeneratie de GPU laten hangen. Het spel kan crashen, en in zeldzame gevallen kan het hele apparaat bevriezen of herstarten.</string>
     <string name="fg_risk_accept">Toch aanzetten</string>

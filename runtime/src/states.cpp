@@ -47,6 +47,8 @@ bool g_quiet = false;  // the player has not asked for it: only success counts
 int g_tries = 0;
 Result g_unkept = Result::None;  // what came of the moment before
 int g_loading = 0;                            // the slot that is read or waits to be loaded
+bool g_reads = false;                         // its file is not read yet
+uint64_t g_read = 0;                          // the number of that reading; an older one was given up
 int g_keeping = 0;                            // the slot that is loaded when the moment before it is saved
 std::unique_ptr<console::StateFile> g_ready;  // read and checked
 bool g_hold = false, g_holds = false;
@@ -277,24 +279,26 @@ static Result keep_moment() {
 void load(int slot, bool keep) {
     if (slot < 1 || slot > kAllSlots) return;
     keep &= slot == kQuickSlot;
+    uint64_t mine = 0;
     {
         const std::lock_guard lock(g_mutex);
         if (g_loading || g_keeping) return;
         keep &= !g_hold;  // at the start nothing has been played yet, and the moment kept last time stays
         (keep ? g_keeping : g_loading) = slot;
+        if (!keep) g_reads = true, mine = ++g_read;
     }
-    std::thread([slot, keep] {
+    std::thread([slot, keep, mine]() mutable {
         if (keep) {
             const Result kept = keep_moment();
             const std::lock_guard lock(g_mutex);
             g_keeping = 0;
             if (kept != Result::None) return tell(kept, slot);
             if (g_loading) return;
-            g_loading = slot;
+            g_loading = slot, g_reads = true, mine = ++g_read;
         }
         {
             std::unique_lock lock(g_mutex);  // it may be the slot that is saved
-            g_changed.wait(lock, [] { return !g_save && !g_writing; });
+            g_changed.wait(lock, [&] { return mine != g_read || (!g_save && !g_writing); });
         }
         const auto began = Clock::now();
         std::string why;
@@ -302,6 +306,8 @@ void load(int slot, bool keep) {
         LOG("[states] slot %d: %s after %.0f ms", slot, file ? "read" : why.c_str(), ms_since(began));
         {
             const std::lock_guard lock(g_mutex);
+            if (mine != g_read) return;
+            g_reads = false;
             if (!file) tell(Result::NotLoaded, slot), g_loading = 0, g_hold = false;
             g_ready = std::move(file);
         }
@@ -326,8 +332,18 @@ void hold_start(bool on) {
     {
         const std::lock_guard lock(g_mutex);
         g_hold = on;
+        if (!on && g_reads) {
+            tell(Result::NotLoaded, g_loading);
+            g_loading = 0, g_reads = false, g_read++;
+            g_changed.notify_all();
+        }
     }
     live::look_again();
+}
+
+bool reads() {
+    const std::lock_guard lock(g_mutex);
+    return g_reads;
 }
 
 bool waits_at_start() {

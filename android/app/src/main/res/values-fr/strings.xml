@@ -154,8 +154,8 @@
     <string name="opt_fg_remove_dll">Retirer Lossless.dll</string>
     <string name="opt_fg_remove_confirm">Retirer Lossless.dll de l\'application ? La génération d\'images reste désactivée jusqu\'à ce que vous la sélectionniez à nouveau.</string>
     <string name="fg_bad_dll">Ce fichier ne peut pas être utilisé : %1$s</string>
-    <string name="fg_dll_ok">Lossless.dll est prête et la génération d\'images activée.</string>
-    <string name="fg_dll_untested">Lossless.dll est installée et la génération d\'images activée, mais cette version n\'a pas été testée avec l\'application : les images générées peuvent être incorrectes. Si c\'est le cas, sélectionnez une autre Lossless.dll. Le README de l\'application indique la version testée.</string>
+    <string name="fg_dll_ok">Lossless.dll est prête. La génération d\'images commence quand le jeu reprend.</string>
+    <string name="fg_dll_untested">Lossless.dll est installée et la génération d\'images commence quand le jeu reprend, mais cette version n\'a pas été testée avec l\'application : les images générées peuvent être incorrectes. Si c\'est le cas, sélectionnez une autre Lossless.dll. Le README de l\'application indique la version testée.</string>
     <string name="fg_risk_title">Génération d\'images sur ce GPU</string>
     <string name="fg_risk_text">Sur ce GPU (%1$s), la génération d\'images peut bloquer le GPU. Le jeu peut planter et, dans de rares cas, tout l\'appareil peut se figer ou redémarrer.</string>
     <string name="fg_risk_accept">Activer quand même</string>

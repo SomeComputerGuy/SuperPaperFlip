@@ -33,6 +33,7 @@ final class Native {
 
     // folders of the player's own (runtime/src/folders.h): `file` is the list of them, `base` the app's folder
     static native void foldersStart(String file, String base);
+    static native void foldersGiveUp();                            // all that are not in `base` count as not there from now on
     static native int folderFit(String file, String base, int kind, String to);
     static native boolean folderUse(String file, String base, int kind, String to);
     static native boolean folderCopyLater(String file, String base, int kind, String to);
@@ -63,6 +64,7 @@ final class Native {
     static native boolean backupCopyOver(int whole, int file);
     static native String[] backupRestore(int parts, String settings);  // the error, then why some save states stay out; `settings`: a file with those in use, if they are restored
     static native String backupSettle();  // makes it so
+    static native void backupStop();    // backupRead() and backupReadFolder() end soon
     static native void backupForget();
     static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level:minutes played"
     static native int freeFile();  // 1 to 4, the first of the game's files without a save; 0: there is none
@@ -145,6 +147,7 @@ final class Native {
     static native void holdStart(boolean on);
     static native boolean waitsAtStart();
     static native int newestState();
+    static native boolean readsState();  // loadState() has not read the file yet; holdStart(false) gives it up then
     static native void saveOnLeave();
     static final int NEXT_CHARACTER = 1, NEXT_PIXL = 2;  // for "switch"
     static native void setOption(String name, int value);

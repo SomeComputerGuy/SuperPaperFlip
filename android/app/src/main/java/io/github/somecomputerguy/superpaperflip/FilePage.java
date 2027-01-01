@@ -1,6 +1,7 @@
 package io.github.somecomputerguy.superpaperflip;
 
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 final class FilePage {
     private static File last;
@@ -32,7 +34,7 @@ final class FilePage {
     private GameDialog dialog;
     private LinearLayout list;
     private File at;
-    private int turn;
+    private int turn, filled;
 
     FilePage(MainActivity a, int title, String[] endings, boolean own, Consumer<File> done) {
         this.a = a;
@@ -98,11 +100,15 @@ final class FilePage {
     }
 
     /** a folder or file as the player knows it: the name of the drive and the way from there */
-    String shown(File f) {
-        StorageVolume v = a.getSystemService(StorageManager.class).getStorageVolume(f);
-        File top = v == null ? null : v.getDirectory();
-        return top != null && (f.equals(top) || f.getPath().startsWith(top.getPath() + "/")) ? v.getDescription(a) + f.getPath().substring(top.getPath().length()) : f.getPath();
+    static String shown(Context c, File f) {
+        for (StorageVolume v : c.getSystemService(StorageManager.class).getStorageVolumes()) {  // getStorageVolume(f) would read the drive
+            final File top = v.getDirectory();
+            if (top != null && inside(f, top)) return v.getDescription(c) + f.getPath().substring(top.getPath().length());
+        }
+        return f.getPath();
     }
+
+    private static boolean inside(File f, File folder) { return f.equals(folder) || f.getPath().startsWith(folder.getPath() + "/"); }
 
     void show(File dir) {
         last = dir;
@@ -122,11 +128,15 @@ final class FilePage {
                 .button(R.string.opt_cancel, () -> done.accept(null));
         if (endings == null) dialog.button(R.string.folder_choose, () -> done.accept(last = at));
         dialog.setOnCancelListener(d -> done.accept(null));
-        File start = last;
-        while (start != null && (!start.isDirectory() || start.list() == null || place(start) == null || !own && Folders.ofApp(a, start.getPath()))) start = start.getParentFile();
-        at = start;
+        final File before = last;
+        at = null;
         dialog.show();
-        fill(null);
+        if (endings == null) dialog.enable(1, false);
+        list(() -> {
+            File start = before;
+            while (start != null && (!start.isDirectory() || start.list() == null || place(start) == null || !own && Folders.ofApp(a, start.getPath()))) start = start.getParentFile();
+            return start;
+        }, null);
     }
 
     private List<Object[]> places() {
@@ -148,7 +158,7 @@ final class FilePage {
         File best = null;
         for (Object[] p : places()) {
             File top = (File) p[1];
-            if ((f.equals(top) || f.getPath().startsWith(top.getPath() + "/")) && (best == null || top.getPath().length() > best.getPath().length())) best = top;
+            if (inside(f, top) && (best == null || top.getPath().length() > best.getPath().length())) best = top;
         }
         return best;
     }
@@ -172,29 +182,38 @@ final class FilePage {
     }
 
     private void fill(File from) {
-        int mine = ++turn;
-        File dir = at;
-        if (dir == null) {
-            List<Object[]> all = places();
-            fill(all, from);
-            return;
-        }
+        final File dir = at;
+        list(() -> dir, from);
+    }
+
+    /** Shows what is in the folder that `which` finds; null: the places. It is read on a thread of its own, and only the last one asked for is shown. */
+    private void list(Supplier<File> which, File from) {
+        final int mine = ++turn;
+        list.postDelayed(() -> { if (mine == turn && filled != mine && dialog.isShowing()) dialog.setMessage(a.getString(R.string.files_reading)); }, MainActivity.SLOW_MS);
         new Thread(() -> {
-            List<Object[]> all = new ArrayList<>();
-            File[] in = dir.listFiles(f -> !f.isHidden() && !(f.getName().equals("Android") && dir.equals(place(dir))) && (f.isDirectory() ? endings == null || holdsAny(f) : endings != null && fits(f.getName(), endings)));
-            if (in != null) {
-                Arrays.sort(in, (x, y) -> x.isDirectory() != y.isDirectory() ? (x.isDirectory() ? -1 : 1) : x.getName().compareToIgnoreCase(y.getName()));
-                for (File f : in) all.add(f.isDirectory() ? new Object[] {f.getName(), f} : new Object[] {f.getName(), f, Formatter.formatShortFileSize(a, f.length())});
-            }
+            final File dir = which.get();
+            final List<Object[]> all = dir == null ? places() : in(dir);
             a.runOnUiThread(() -> {
-                if (mine == turn && dialog.isShowing()) fill(all, from);
+                if (mine != turn || !dialog.isShowing()) return;
+                filled = mine;
+                at = dir;
+                fill(all, from);
             });
         }, "files").start();
     }
 
+    private List<Object[]> in(File dir) {
+        List<Object[]> all = new ArrayList<>();
+        File[] in = dir.listFiles(f -> !f.isHidden() && !(f.getName().equals("Android") && dir.equals(place(dir))) && (f.isDirectory() ? endings == null || holdsAny(f) : endings != null && fits(f.getName(), endings)));
+        if (in == null) return all;
+        Arrays.sort(in, (x, y) -> x.isDirectory() != y.isDirectory() ? (x.isDirectory() ? -1 : 1) : x.getName().compareToIgnoreCase(y.getName()));
+        for (File f : in) all.add(f.isDirectory() ? new Object[] {f.getName(), f} : new Object[] {f.getName(), f, Formatter.formatShortFileSize(a, f.length())});
+        return all;
+    }
+
     private void fill(List<Object[]> all, File from) {
         list.removeAllViews();
-        dialog.setMessage(at == null ? " " : own && at.equals(a.importDir()) ? a.getString(R.string.tv_import_title) : shown(at));
+        dialog.setMessage(at == null ? " " : own && at.equals(a.importDir()) ? a.getString(R.string.tv_import_title) : shown(a, at));
         View focus = null;
         if (at != null) focus = row("‹  " + a.getString(R.string.opt_back), "", this::up);
         boolean first = true;

@@ -13,7 +13,8 @@ namespace {
 using folders::Kind;
 
 std::atomic<long long> g_done{0}, g_total{0};
-std::atomic<bool> g_stop{false};
+std::atomic<bool> g_stop{false}, g_given_up{false};
+std::string g_base;  // of the app's own folders
 
 std::string text(JNIEnv* env, jstring s) {
     const char* c = env->GetStringUTFChars(s, nullptr);
@@ -40,7 +41,14 @@ bool hide(Kind kind, const std::string& at) {
 
 #define JNI_FN(type, name) extern "C" JNIEXPORT type JNICALL Java_io_github_somecomputerguy_superpaperflip_Native_##name
 
-JNI_FN(void, foldersStart)(JNIEnv* env, jclass, jstring file, jstring base) { places(env, file, base); }
+JNI_FN(void, foldersStart)(JNIEnv* env, jclass, jstring file, jstring base) {
+    g_base = text(env, base) + "/";
+    folders::g_away = [](const std::filesystem::path& path) { return g_given_up && !path.string().starts_with(g_base); };
+    places(env, file, base);
+}
+
+// a drive that does not answer, and the player does not wait for it
+JNI_FN(void, foldersGiveUp)(JNIEnv*, jclass) { g_given_up = true; }
 
 JNI_FN(jint, folderFit)(JNIEnv* env, jclass, jstring file, jstring base, jint kind, jstring to) { return (jint)places(env, file, base).fit((Kind)kind, text(env, to)); }
 
