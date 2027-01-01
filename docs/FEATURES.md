@@ -44,7 +44,7 @@
 | Higher resolution than on the Wii | Now |
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | More of the scene instead of the bars on screens that are not 16:9, or stretched, or cut | Now, not tried on a device yet |
-| Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield, 4K holds 60 fps in most rooms, not in all, so Automatic draws 1440p there; fewer than 480 not tried on a device yet |
+| Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield TV Pro (2019), 4K held 60 fps in all rooms that were measured, apart from single late pictures in three of them, so Automatic draws 4K there, and 1440p on other TV boxes; fewer than 480 not tried on a device yet |
 | Dynamic resolution: lower while the graphics chip is too slow, back up when it can | Now, off by default; not tried on a device yet |
 | Match the display to the game's resolution in full screen (computers) | Now, not tried on a display yet |
 | Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now; tried on the Shield at 4K, the offer not yet |
@@ -56,7 +56,7 @@
 | A crash of the game alone doesn't switch the driver back | Now, not tried on a device yet |
 | Drawing on a thread of its own, can be switched off | Now, the switch is not tried on a device yet |
 | Screen orientation: automatic or fixed, on Android | Now, not tried on a device yet |
-| Profiles for each device | Now, for the Raspberry Pi 4, the Orange Pi 5, and Android TV boxes with a 4K TV (1440p at first); with Android on the two boards not tried yet |
+| Profiles for each device | Now, for the Raspberry Pi 4, the Orange Pi 5, the NVIDIA Shield TV Pro of 2019 (4K), and other Android TV boxes with a 4K TV (1440p at first); with Android on the two boards not tried yet |
 | Performance overlay | Now, not tried on a device yet |
 | Performance overlay on the second screen of a handheld | Now, not tried on a device yet |
 

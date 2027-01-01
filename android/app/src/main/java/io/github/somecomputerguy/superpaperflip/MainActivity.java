@@ -1951,9 +1951,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surface.setFixedSize(mode.getPhysicalWidth() * lines / mode.getPhysicalHeight(), lines);
     }
 
-    int surfaceLines(int displayLines) { return Math.min(displayLines, Math.max(TV_LINES, prefs.getInt("res_lines", 0))); }
+    int surfaceLines(int displayLines) {
+        final int own = prefs.getInt("res_lines", 0);
+        return Math.min(displayLines, Math.max(TV_LINES, own != 0 ? own : Profiles.lines()));
+    }
 
-    /** what "Automatic" is where it is less than the screen has, else 0: the Shield holds 60 pictures a second everywhere only up to TV_LINES */
+    /** what "Automatic" is where it is less than the screen has, else 0. A TV box that is not known gets no more than TV_LINES. */
     int automaticLines() {
         final int most = Profiles.lines();
         if (most != 0) return pictureLines() > most ? most : 0;

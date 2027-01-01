@@ -394,7 +394,7 @@ Switch them on and off while you play. Back up your save first.
   - Copy the file to your device and choose it under **Graphics > Frame generation**, then choose the **Frame rate** above.
   - It adds about one picture of delay and takes a part of the graphics chip.
 - **Both together:** on a display with 240 Hz, 240 fps are also there as 120 drawn pictures and one calculated after each.
-- **Resolution:** under **Graphics > Resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
+- **Resolution:** under **Graphics > Resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p, on an NVIDIA Shield TV Pro (2019) up to 4K.
 - **Too slow?** Choose a lower resolution there, or let the game measure what your device can hold: stand in a busy place, then **Graphics > Find the best settings** (about a minute).
 - **Enlarging:** on the same page as the resolution, how a picture smaller than your display is made larger.
 - **Edge smoothing, paper shadows, old television:** under **Graphics > Picture quality**. Each takes some of the graphics chip.
@@ -406,6 +406,7 @@ Switch them on and off while you play. Back up your save first.
 | --- | --- |
 | **Raspberry Pi 4** (Linux) | 480p, with the game's own pictures |
 | **Orange Pi 5** (Linux) | 1440p |
+| **NVIDIA Shield TV Pro (2019)** | 4K |
 
 </details>
 
