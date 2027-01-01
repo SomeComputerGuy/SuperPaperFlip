@@ -189,6 +189,7 @@ void GraphicsThread::will_read(uint32_t address, uint32_t size) {
 }
 
 void GraphicsThread::run_there(std::function<void()> wish) {
+    const std::lock_guard<std::mutex> one(one_wish_);
     std::unique_lock<std::mutex> lock(mutex_);
     wish_ = std::move(wish);
     lock.unlock();

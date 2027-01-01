@@ -12,13 +12,6 @@ namespace gfx {
 // Returns once the renderer no longer uses the previous window.
 void set_window(ANativeWindow* w);
 
-// Where the picture and the second picture go, in window pixels. A zero-sized TV rect means "letterbox to
-// the whole window", tv.w < 0 that the picture is not drawn.
-struct ScreenRect {
-    float x = 0, y = 0, w = 0, h = 0;
-};
-void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible);
-
 // The size of the area for the picture in pixels of the window. false: there is no window.
 bool picture_area(double& width, double& height);
 
@@ -72,8 +65,8 @@ void init();  // the device; once, on the render thread
 void swap();  // the end of a frame: its picture (show, vk.h) goes to the windows
 void flush();      // submit what is recorded
 void wait_idle();  // and wait until the GPU has done it
-void show_again();  // the last picture, for a window that has nothing to show yet
-uint64_t frames_completed();
+bool picture_wanted();  // a window has nothing to show yet; any thread
+void show_again();      // draws the last picture there, if the window takes one now
 void save_picture(const std::string& path);  // the last picture as a PNG file, between two frames
 int pictures_pending();                      // files that are being written
 

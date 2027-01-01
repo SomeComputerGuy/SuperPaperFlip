@@ -1590,7 +1590,7 @@ void GxRenderer::draw_frame(const gx::Frame& f, const std::vector<gx::Pipeline>&
     }
 
     // All passes of a frame use the same buffers and sets, and these belong to the command buffer that is open now.
-    // So nothing may be submitted before the last one: draws_since_commit() is not counted up.
+    // So nothing may be submitted before the last one.
     pipelines_->next_frame();
     const Tables tables = upload_tables(f, pipelines, cached);
     uint32_t from = 0;

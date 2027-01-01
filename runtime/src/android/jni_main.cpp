@@ -596,11 +596,13 @@ JNI_FN(jboolean, gameShown)(JNIEnv*, jclass) { return gfx::game_shown(); }
 JNI_FN(void, setSurface)(JNIEnv* env, jclass, jobject surface) {
     ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
     gfx::set_window(w);
+    live::look_again();
     if (w) ANativeWindow_release(w);
 }
 JNI_FN(void, setSecondSurface)(JNIEnv* env, jclass, jobject surface) {
     ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
     gfx::set_drc_window(w);
+    live::look_again();
     if (w) ANativeWindow_release(w);
 }
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {

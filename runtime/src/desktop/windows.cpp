@@ -224,6 +224,7 @@ bool create(ANativeWindow& w, const Options& o) {
 void resized() {
     read_size(g_game);
     keep_answering([] { gfx::set_window(&g_game); });
+    live::look_again();
 }
 
 }  // namespace

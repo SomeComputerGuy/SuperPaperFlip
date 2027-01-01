@@ -121,6 +121,7 @@ private:
     // of the graphics thread
     std::vector<Written> to_take_;
     size_t taken_ = 0;
+    std::mutex one_wish_;         // best_settings.cpp asks beside the game's thread
     std::function<void()> wish_;  // run_there()
     std::function<void()> soon_;  // run_soon()
     bool at_wish_ = false;

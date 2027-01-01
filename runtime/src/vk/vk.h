@@ -64,7 +64,7 @@ struct Screen {
     std::atomic<bool> srgb{false};      // linear values: presentation applies the encoding
 };
 
-// a page of the app (menu, map) drawn instead of the second picture (set_drc_page) or over the game (set_page)
+// a page of the app (menu, map) drawn over the game (set_page)
 struct DrcPage {
     virtual ~DrcPage() = default;
     virtual bool changed() = 0;
@@ -72,7 +72,6 @@ struct DrcPage {
     virtual bool covers() const = 0;
     virtual void draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) = 0;
 };
-void set_drc_page(DrcPage* page);
 void set_page(DrcPage* page);
 void show_page();  // graphics thread: draws that of set_page() now, without a picture of the game
 
@@ -109,7 +108,7 @@ struct Renderer {
     uint64_t cmdSerial = 0;                // increments with every command buffer begun
     // open render pass
     VkRenderPass pass = VK_NULL_HANDLE;
-    Screen tv, drc;  // the main picture, and the one for a second screen
+    Screen tv;  // the picture
     VkSampler linearClamp = VK_NULL_HANDLE;
 
     uint64_t frame = 0;
@@ -123,7 +122,6 @@ void end_pass();                   // close the open render pass, if any
 void on_complete(std::function<void()> fn);
 // descriptor sets live until the command buffer they are used in has completed
 VkDescriptorSet alloc_descriptor_set(VkDescriptorSetLayout layout);
-uint32_t& draws_since_commit();  // draws recorded since the last submission
 // make an image ready for `use` (records a barrier; ends the render pass if needed)
 void prepare(Image& img, Use use);
 void prepare_read(Image& img, VkPipelineStageFlags stages);
@@ -149,10 +147,9 @@ bool prof_timed();
 void prof_shown_begin(VkCommandBuffer cmd, uint32_t slot, bool timed, const char* kind, uint32_t w, uint32_t h);
 void prof_shown_end(VkCommandBuffer cmd, uint32_t slot);
 struct ProfName {
-    explicit ProfName(const char* name, uint32_t addr = 0);
+    explicit ProfName(const char* name);
     ~ProfName();
     const char* before;
-    uint32_t beforeAddr;
 };
 void prof_frame();
 bool gpu_timestamps();  // the GPU can time command buffers

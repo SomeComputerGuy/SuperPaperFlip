@@ -236,7 +236,16 @@ void rest() {
         g_graphics->wait_until_drawn(g_graphics->position());
         g_stands = true;
         lock.lock();
-        g_changed.wait(lock, goes_on);
+        while (!goes_on()) {
+            if (!gfx::picture_wanted()) {
+                g_changed.wait(lock, [&] { return goes_on() || gfx::picture_wanted(); });
+                continue;
+            }
+            lock.unlock();
+            g_graphics->run_there(gfx::show_again);
+            lock.lock();
+            g_changed.wait_for(lock, std::chrono::milliseconds(20), goes_on);  // the window may not take a picture yet
+        }
         g_stands = false;
         lock.unlock();
         best_settings::stop();

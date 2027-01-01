@@ -54,7 +54,7 @@ bool disc_lost();     // the player's copy of the game can't be read: the game s
 void disc_back();     // it can again (game::Game::renew), and the game goes on
 bool stands_still();  // it does, and everything it had drawn is on the screen
 void show_page();     // draws the page over the game (gfx::set_page) as it is now, whether the game runs or not
-void look_again();    // states::wanted() or states::holds() has changed
+void look_again();    // states::wanted(), states::holds() or gfx::picture_wanted() has changed
 void stop();          // holds it for good; a save that is being written is finished first
 
 // ---- "Find the best settings" (best_settings.h)
