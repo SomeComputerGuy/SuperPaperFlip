@@ -385,7 +385,7 @@ Switch them on and off while you play. Back up your save first.
   - Not checked: the small games, most rooms, long play and the other versions. An earlier build was compared in 80 rooms: in some, positions differed by less than a thousandth, or a sound or the start of a room came up to a sixtieth of a second earlier or later.
   - A changed copy of the game may have drawing of its own that runs faster above 60 fps. Where it was changed in a place that this needs, only 60 fps are drawn.
 - **Interpolated:** the app calculates the pictures in between. It needs no other file.
-  - On a Raspberry Pi 4 at 480p and 720p, the first picture in between took 35 to 60 % of the graphics chip's time for one of the game, and each further one 15 to 35 %. Other devices are not measured yet.
+  - On a Raspberry Pi 4 at 480p and 720p, the first picture in between took 35 to 60 % of the graphics chip's time for one of the game, and each further one 15 to 35 %. On an NVIDIA Shield, in the town Flipside with the game drawn as large as the display, it was 60 and 40 % at 1080p, 36 and 30 % at 4K. A smaller picture that is enlarged to the display costs more, for every picture shown. Other devices are not measured yet.
   - It adds about one picture of delay. When the room changes or the view switches between 2D and 3D, the game's own picture stays for a moment longer instead.
 - **Lossless Scaling:** calculates such pictures in another way.
   - It needs `Lossless.dll` from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (tested with 3.2.2). The app does not contain it.

@@ -130,7 +130,7 @@ void prepare_read(Image& img, VkPipelineStageFlags stages);
 void retire_image(const Image& old);  // destroyed once the GPU is done with it
 // The pictures of between.h: `image` may be drawn into, freed or change its layout from here on. For what does not go through prepare() or retire_image()
 void wait_until_shown(VkImage image);
-Screen* picture_between(float time);  // for tests: the one at this moment between the last two (0 to 1) as an image, null: there is none
+Screen* picture_between(float time, VkExtent2D window = {});  // for tests: the one at this moment between the last two (0 to 1) as an image, null: there is none; as large as the game's picture or as this window
 
 // The seam for the graphics layer: it hands over the frame's finished picture, then ends the frame with swap (vk_window.h).
 // The main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.

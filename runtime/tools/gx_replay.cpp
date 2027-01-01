@@ -130,7 +130,7 @@ private:
     }
 };
 
-void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, const Processor& processor, int loops, int times, int build_from, bool half) {
+void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, const Processor& processor, int loops, int times, int build_from, bool half, VkExtent2D window) {
     FifoRecording recording = FifoRecording::open(file);
     if (std::ifstream lists(file + ".dl"); lists) recording.load_lists(std::string(std::istreambuf_iterator<char>(lists), {}));
     std::printf("%s, %s\n", gfx::gpu_name(), gfx::driver_info());
@@ -150,7 +150,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
         renderer.show();
         const int n = gfx::between::times();
         for (int k = 1; k < n; ++k)
-            if (gfx::Screen* const s = gfx::picture_between(float(k) / float(n)); s && !name.empty()) gfx::dump_texture(s->img, (name + "_" + std::to_string(k) + ".png").c_str(), false, false, &s->part);
+            if (gfx::Screen* const s = gfx::picture_between(float(k) / float(n), window); s && !name.empty()) gfx::dump_texture(s->img, (name + "_" + std::to_string(k) + ".png").c_str(), false, false, &s->part);
     };
     Builder builder(memory.view(), [&](gx::Frame& f) {
         const gx::FrameBuilder& b = *builder_place;
@@ -294,6 +294,7 @@ int main(int argc, char** argv) {
     std::string file, out;
     int loops = 2, times = 0, build_from = -1;
     bool device = false, half = false;
+    VkExtent2D window{};
     Processor processor;
     gfx::GxRenderer::Options options;
     for (int i = 1; i < argc; ++i) {
@@ -316,6 +317,7 @@ int main(int argc, char** argv) {
         else if (a == "--time") times = std::atoi(next());
         else if (a == "--between") gfx::between::set(std::atoi(next()));
         else if (a == "--half") half = true;
+        else if (a == "--window") window.width = uint32_t(std::atoi(next())), window.height = uint32_t(std::atoi(next()));
         else if (a == "--build-each") build_from = std::atoi(next());
         else if (a == "--shaders") {
             const std::string which = next();
@@ -355,7 +357,7 @@ int main(int argc, char** argv) {
         std::printf("\nTHIS DEVICE CANNOT RUN THE RENDERER, it lacks\n%s", lacks.c_str());
         status = 3;
     } else if (!device) {
-        play(file, out, options, processor, loops, times, build_from, half);
+        play(file, out, options, processor, loops, times, build_from, half, window);
     }
     gfx::wait_idle();
     std::fflush(nullptr);

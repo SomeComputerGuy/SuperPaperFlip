@@ -3525,7 +3525,7 @@ static void dump_tv(uint64_t frame) {
 }
 
 // SUPERPAPERFLIP_BETWEEN=2 to 4 makes the pictures in between also without a window
-Screen* picture_between(float time) {
+Screen* picture_between(float time, VkExtent2D window) {
     const between::Pair pair = between::pair();
     if (!pair) return nullptr;
     static Screen made;
@@ -3546,7 +3546,7 @@ Screen* picture_between(float time) {
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &pass));
         if (!create_between_pipelines(pipelines, pass)) fatal("no pipelines for pictures in between");
     }
-    const VkExtent2D size = R.tv.part.extent;
+    const VkExtent2D size = window.width ? window : R.tv.part.extent;
     if (made.img.width != size.width || made.img.height != size.height) {
         if (made.img.image) retire_image(made.img), on_complete([f = frame] { vkDestroyFramebuffer(R.device, f, nullptr); });
         made.img = {};
