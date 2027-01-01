@@ -1874,6 +1874,8 @@ final class OptionsMenu extends Dialog {
         float[] at = {-1};  // a finger on the left half of the value goes back
         r.setOnTouchListener((v, e) -> {
             at[0] = e.getActionMasked() == MotionEvent.ACTION_CANCEL ? -1 : e.getX() - value.getLeft();
+            // its click, if it is one, is posted after this; a click without a finger is a button's
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) v.post(() -> v.post(() -> at[0] = -1));
             return false;
         });
         r.addView(value, new LinearLayout.LayoutParams(-2, valueH()));

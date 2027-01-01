@@ -535,6 +535,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, file);
     }
 
+    private boolean again;  // the preparation was begun once more
+
     private void runCompile() {
         String full = ready || PrepareService.Job.goesOn(this) ? null : spaceText();  // the pictures leave out what has no room
         if (full != null) {
@@ -592,7 +594,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 showSetup(text);
                 if (why[0].equals("game_changed") && tried != null) askChanged(text);
             }
-        } else if (err == null) {
+        } else if (err == null && !ready && !again) {  // what an app before this one had begun, for another game
+            again = true;
+            runCompile();
+        } else if (err == null && !ready) showCompileStopped(getString(R.string.compile_failed, getString(R.string.why_ended)));
+        else if (err == null) {
+            again = false;
             complete = true;
             Native.picturesDone();
             checkAndStart();
