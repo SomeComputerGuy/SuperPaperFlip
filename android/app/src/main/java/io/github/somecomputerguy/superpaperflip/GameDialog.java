@@ -148,6 +148,7 @@ final class GameDialog extends Dialog {
     interface Capture { void got(int keyCode, android.view.InputDevice from); }
     private Capture capture;
     private int captureCode;  // the controller button pressed, taken when it is released
+    private boolean capturedKey, capturedAxis;  // it is held as a key, as an axis: a trigger may be both, one after the other
     private android.view.InputDevice captureFrom;
 
     /**
@@ -236,7 +237,11 @@ final class GameDialog extends Dialog {
         if (e.getAction() == KeyEvent.ACTION_DOWN && captureCode == 0 && e.getRepeatCount() == 0) {
             captureCode = code;
             captureFrom = e.getDevice();
-        } else if (e.getAction() == KeyEvent.ACTION_UP && code == captureCode && ofCapture(e)) captured();
+        }
+        if (code == captureCode && ofCapture(e)) {
+            capturedKey = e.getAction() == KeyEvent.ACTION_DOWN;
+            if (!capturedKey && !capturedAxis) captured();
+        }
         return true;
     }
 
@@ -261,13 +266,13 @@ final class GameDialog extends Dialog {
         if (captureCode == 0 && !held.isEmpty()) {
             captureCode = held.get(0);
             captureFrom = e.getDevice();
-        } else if (captureCode != 0 && !held.contains(captureCode) && isAnalog(captureCode) && ofCapture(e)) captured();
+        }
+        if (captureCode != 0 && ofCapture(e)) {
+            final boolean was = capturedAxis;
+            capturedAxis = held.contains(captureCode);
+            if (was && !capturedAxis && !capturedKey) captured();
+        }
         return true;
-    }
-
-    private static boolean isAnalog(int code) {
-        return code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2 || code == KeyEvent.KEYCODE_DPAD_UP
-                || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
     }
 
     // the right stick scrolls the message (each frame while held, faster the further it is pushed)
