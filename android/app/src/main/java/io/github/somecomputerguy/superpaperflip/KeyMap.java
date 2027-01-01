@@ -65,7 +65,7 @@ final class KeyMap {
                 && code != KeyEvent.KEYCODE_META_LEFT && code != KeyEvent.KEYCODE_META_RIGHT && !Pads.isPad(e.getDevice()) && !KeyEvent.isGamepadButton(code);
     }
 
-    private static boolean ofMouse(MotionEvent e) { return e.isFromSource(InputDevice.SOURCE_MOUSE); }
+    static boolean ofMouse(MotionEvent e) { return e.isFromSource(InputDevice.SOURCE_MOUSE); }
 
     /** the button other than the left one that the event presses or releases, 0: none */
     static int mouseButton(MotionEvent e) {
