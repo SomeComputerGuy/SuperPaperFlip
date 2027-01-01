@@ -24,18 +24,22 @@ struct ChapterRoom {  // a room, or a part of one that has its own place on the 
     uint8_t what;
     float x, y, w, h;         // its place on the page from the lower left, in a measure of the page's own
     int16_t low[3], high[3];  // what of the room it is, in the game's measure
-    const char* label;        // the message with its name, for those that the player knows by it, or its number
+    const char* number;       // what stands at the room and at each door to it, so that one finds the other: a number, a letter or nothing
+    const char* title;        // the message with its name, a row of kRoomNames, or nothing: many have no name in the game
 };
+struct ChapterRoomName { const char* key; const char* in[7]; };  // US and UK, FR, GE, IT, SP, JP, KR: names that the game only says within a sentence
 struct ChapterLink {
     enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;
-    enum : uint8_t { OneWay = 1, Secret = 2 };
+    enum : uint8_t { OneWay = 1, Secret = 2, Line = 4 };  // Line: it is drawn from room to room; else only the number at the door says where it leads
     int16_t a, b;      // from one room to another; b -1: to another page
     uint8_t what;
-    float ax, ay, bx, by;  // where it begins and ends
+    float ax, ay, bx, by;  // the foot of the door in each of the rooms
+    float from_x, from_y, to_x, to_y;  // the line: from edge to edge
     int8_t bend;       // 0: straight. 1: across, up or down at x `at`, across. 2: up or down, across at y `at`, up or down
     float at;
     int16_t from, to;  // shut while the story is there; -1: never
     int16_t flag;      // shut until this GSWF is set; -1: none
+    const char* out;   // the town that it leads to, if that is on no page of this part: "town" or "town_ura"
 };
 struct ChapterMark {
     enum Kind : uint8_t { Chest, Item, Card, Key, Save, Heal, Shop, Person, Lock, Star, Pillar, Boss, Joins, Task, Hidden, Treasure } kind;
@@ -44,7 +48,7 @@ struct ChapterMark {
     int16_t from, to;         // it is there while the story is
     int16_t done, needs;      // GSWF that says that it is done, that has to be set before; -1: none
     int16_t item;             // what it is or holds, 0: not known
-    int8_t at;                // how far from the left end of its room, in hundredths; -1: not known
+    int8_t at, up;            // how far from the left end of its room and from its foot, in hundredths; at -1: not known
     art::Sign sign;
     const char *name, *figure;  // of a person, as the game calls them, and their file in a/
 };
@@ -53,14 +57,16 @@ struct ChapterCard { int16_t room, card; };  // the first room of the part where
 int chapter_room(const char* name);                              // its number, or -1; of one with parts the first
 int chapter_room(const char* name, const float (&place)[3]);     // the part that this place is in
 const char* chapter_room_name(int room);
+std::string chapter_name(const std::string& title, const Words& message);  // a row of kRoomNames in the language of the game, or nothing
 std::string chapter_title(const char* room, const float (&place)[3]);  // the message with the name of this part of the town, or nothing
 const std::vector<int>& chapter_page(int room);                  // all rooms on the page of this one
 std::vector<int> chapter_open(int room, const State& s, int spoilers);  // those of them that the player can have come to
 std::pair<float, float> chapter_size(int room, const State& s, int spoilers);  // how wide and high these are together
 const ChapterMark* chapter_person(const char* room, std::string_view name, const State& s);  // one that the player needs now, or who serves; null: nobody to look for
 int chapter_floor(const char* room, const char* to);             // does a lift to the other room go up (1) or down (-1)? 0: not known
-// What is written beside a way from this place to another room: the message with the name of a part of the town, the number of a chapter, or nothing.
+// What is written beside a way from this place to another room: the message with its name, its number on the level's page, the number of a chapter, or nothing.
 std::string chapter_label(const char* room, const float (&place)[3], const char* to);
+std::string chapter_label(const char* room, const float (&place)[3]);  // the same of the way that begins at this place
 using Counts = std::array<int, art::kFirstHead>;                 // by art::group()
 Counts chapter_counts(int room, const State& s, int spoilers);   // what is still there
 std::vector<int> chapter_cards(int room, const State& s);          // the Catch Cards of this part that the player does not know yet, by item

@@ -299,17 +299,22 @@ struct LevelPage::Body {
     // ---- the maps
     Tones tones() const { return {mix(colour, 0, 0.2f), mix(colour, 0xFFFFFF, 0.5f), mix(colour, 0, 0.65f)}; }
     int floor() const { return !strncmp(plan.room, "dan_", 4) ? s.numbers[0] + 1 : 0; }  // of the two Pits: 1 to 200
-    // The name of a part of the town without that of the town, which stands over the map
-    std::string words_of(const std::string& text) {
-        if (!text.starts_with("place_") && !text.starts_with("dungeon_")) return text;
-        std::string name = message(text);
-        const bool other = text.starts_with("place_town_ura_");
-        if (chapter_title(plan.room, s.place).starts_with("place_town_ura_") != other) return name;  // of the other town all of it
+    std::string town(bool other) {
         const std::string &one = message(other ? "place_town_ura_02" : "place_town_02"), &two = message(other ? "place_town_ura_03" : "place_town_03");
         size_t same = 0;
         while (same < std::min(one.size(), two.size()) && one[same] == two[same]) same++;
         while (same && (one[same] & 0xC0) == 0x80) same--;  // not in the middle of a letter
-        const std::string town = one.substr(0, std::min(same, one.find_first_of(" ,")));
+        return one.substr(0, std::min(same, one.find_first_of(" ,")));
+    }
+    // The name of a part of the town without that of the town, which stands over the map
+    std::string words_of(const std::string& text) {
+        if (text.starts_with("town")) return town(text == "town_ura");
+        if (text.starts_with("room_")) return chapter_name(text, [this](const std::string& key) { return message(key); });
+        if (!text.starts_with("place_") && !text.starts_with("dungeon_") && !text.starts_with("in_")) return text;
+        std::string name = message(text);
+        const bool other = text.starts_with("place_town_ura_");
+        if (chapter_page(chapter_room(plan.room)) != chapter_page(chapter_room(other ? "mac_12" : "mac_02"))) return name;  // of another town all of it
+        const std::string town = this->town(other);
         const size_t at = town.empty() ? name.npos : name.find(town);
         if (at == name.npos) return name;
         size_t from = at;
@@ -331,8 +336,8 @@ struct LevelPage::Body {
             if (!one.text.empty()) {
                 const Rect at{r.x + one.x / unit, r.y + one.y / unit, one.w / unit, one.h / unit};
                 Piece& p = put(Piece::Plate, at, 0.9f * one.alpha);
-                p.colour = kLight, p.size = 8 * unit;
-                text(one.text, {at.x + 4, at.y, at.w - 8, at.h}, at.h * 0.92f, kInk, 0, one.alpha);
+                p.colour = one.own ? kInk : kLight, p.size = 8 * unit;
+                text(one.text, {at.x + 4, at.y, at.w - 8, at.h}, at.h * 0.92f, one.own ? kLight : kInk, 0, one.alpha);
                 continue;
             }
             Piece& p = pieces.emplace_back();

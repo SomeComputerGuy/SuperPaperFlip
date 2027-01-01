@@ -268,7 +268,7 @@ void bosses() {
 struct Display { const char* name; float w, h, ppi; };
 constexpr Display kDisplays[] = {{"AYN Thor", 1240, 1080, 420}, {"below the game on an unfolded phone", 2184, 740, 368}, {"on a wider one", 2208, 736, 380}, {"on a tall one", 2268, 1164, 426}, {"on a tablet", 1600, 1660, 274},
                                  {"phone", 1080, 2400, 400}, {"phone on its side", 2400, 1080, 400}, {"small phone", 720, 1600, 270}, {"two screens side by side", 1350, 1800, 401}};
-constexpr float kFinger = 7, kLetter = 2.4f;  // mm; the second one is the em, capitals have 0.74 of it
+constexpr float kFinger = 7, kLetter = 2.4f, kMapLetter = 1.2f;  // mm; the second one is the em, capitals have 0.74 of it
 constexpr const char* kWords[] = {"hp", "score", "coins", "pixls", "items", "game_menu", "settings", "tap_again", "close", "what_next", "people", "shops", "things", "save", "places", "cards", "shown", "hidden", "room_map", "level_map"};
 static_assert(std::size(kWords) == (size_t)Word::kWords);
 
@@ -335,8 +335,11 @@ void sizes() {
                 if (b.taps && std::min(b.w, b.h) < kFinger * mm) small.insert(std::string(when) + " button " + std::to_string(b.id) + " " + std::to_string(b.w / mm) + " x " + std::to_string(b.h / mm));
                 if (b.x < -0.5f || b.y < -0.5f || b.x + b.w > d.w + 0.5f || b.y + b.h > d.h + 0.5f) small.insert(std::string(when) + " outside " + std::to_string(b.id));
             }
+            const Piece* last = nullptr;
             for (const Piece& p : t.all) {
-                if (p.kind == Piece::Text && t.page.text(p.which).find_first_not_of("0123456789 /->") == std::string::npos && drawn(t.page.text(p.which), p) < kLetter * mm) small.insert(std::string(when) + " " + t.page.text(p.which));
+                const bool label = last && last->kind == Piece::Plate && p.y == last->y && p.h == last->h;  // the number of a room on a map
+                last = &p;
+                if (p.kind == Piece::Text && t.page.text(p.which).find_first_not_of("0123456789 /->") == std::string::npos && drawn(t.page.text(p.which), p) < (label ? kMapLetter : kLetter) * mm) small.insert(std::string(when) + " " + t.page.text(p.which) + " " + std::to_string(drawn(t.page.text(p.which), p) / mm));
                 if (p.kind != Piece::Words) continue;
                 seen.insert(p.which & 255), seen.insert(p.which >> 8);
                 for (auto& [l, words] : languages) {
