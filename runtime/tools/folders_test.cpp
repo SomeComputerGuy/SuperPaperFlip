@@ -8,6 +8,7 @@
 #endif
 #ifdef __linux__
 #include <sys/syscall.h>
+#include <sys/wait.h>
 #endif
 #include <filesystem>
 #include <fstream>
@@ -20,6 +21,7 @@
 #include "folders.h"
 #include "recomp_table.h"
 #include "runtime.h"
+#include "vk/vk_compile_journal.h"
 
 namespace fs = std::filesystem;
 using namespace folders;
@@ -273,6 +275,22 @@ static void settings(const fs::path& at) {
 #endif
 }
 
+#ifdef __linux__
+// A program ends in the driver's hands, while it makes a pipeline and after it has made that one's shaders.
+void journal(const std::string& at) {
+    using namespace gfx::compile_journal;
+    if (const pid_t child = fork()) waitpid(child, nullptr, 0);
+    else {
+        open(at, "driver");
+        const Scope pipeline(kPipeline, 42);
+        { const Scope shader(kModule, 7); }
+        superpaperflip_compile_journal_on_crash();
+        _exit(0);
+    }
+    check(open(at, "driver") == 1 && left_out(kPipeline, 42) && !left_out(kModule, 7), "the next start leaves out the pipeline of which the driver died");
+}
+#endif
+
 int main(int argc, char** argv) {
     if (argc != 2) return fprintf(stderr, "usage: folders_test NEW_FOLDER\n"), 2;
     const fs::path at = fs::absolute(argv[1]), data = at / "data", list = data / "folders", card = at / "card", other = at / "other";
@@ -291,6 +309,9 @@ int main(int argc, char** argv) {
         return p;
     };
 
+#ifdef __linux__
+    journal((at / "journal").string());
+#endif
     Places all = load();
     check(!all.custom(Kind::Save) && all.at(Kind::Save) == data / "save" && !all.missing(Kind::Save), "without a choice all is in the usual folder");
     check(all.fit(Kind::Save, card / "save") == Fit::Good, "a folder on a card can be used");

@@ -15,10 +15,6 @@
 
 namespace gfx::compile_journal {
 namespace {
-struct Entry {
-    uint32_t type, crashed;
-    uint64_t id;
-};
 static_assert(sizeof(Entry) == 16);
 inline void put_slot(int fd, const Entry& e, int slot) { (void)!pwrite(fd, &e, sizeof e, off_t(slot) * off_t(sizeof e)); }
 constexpr int kSlots = 256;
@@ -93,20 +89,15 @@ bool left_out(Type type, uint64_t id) {
     return g_bad.count(key_of(type, id)) != 0;
 }
 
-void begin(Type type, uint64_t id) {
+Entry compiles(const Entry& now) {
+    const Entry before = t_entry;
     const int fd = g_fd.load(std::memory_order_relaxed);
-    if (fd < 0) return;
+    if (fd < 0) return before;
     if (t_slot < 0) t_slot = g_next.fetch_add(1);
-    if (t_slot >= kSlots) return;
-    t_entry = {type, 0, id};
+    if (t_slot >= kSlots) return before;
+    t_entry = now;
     put_slot(fd, t_entry, t_slot);
-}
-
-void end() {
-    const int fd = g_fd.load(std::memory_order_relaxed);
-    if (fd < 0 || t_slot < 0 || t_slot >= kSlots || !t_entry.type) return;
-    t_entry = {};
-    put_slot(fd, t_entry, t_slot);
+    return before;
 }
 
 }

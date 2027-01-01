@@ -8,11 +8,15 @@ namespace gfx::compile_journal {
 enum Type : uint32_t { kModule = 1, kPipeline = 2 };
 size_t open(const std::string& dir, const std::string& key);
 bool left_out(Type type, uint64_t id);
-void begin(Type type, uint64_t id);
-void end();
+struct Entry {
+    uint32_t type, crashed;
+    uint64_t id;
+};
+Entry compiles(const Entry& now);  // what this thread gives the driver, type 0: nothing; returns what it was before
 struct Scope {
-    Scope(Type type, uint64_t id) { begin(type, id); }
-    ~Scope() { end(); }
+    Scope(Type type, uint64_t id) : before(compiles({type, 0, id})) {}
+    ~Scope() { compiles(before); }
+    const Entry before;
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
 };
