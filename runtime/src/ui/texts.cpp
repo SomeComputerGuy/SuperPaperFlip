@@ -70,7 +70,8 @@ std::string without_comments(std::string_view x) {
 }
 
 void read(const std::string& file) {
-    const std::string x = without_comments(asset(file));
+    const std::string kept = without_comments(asset(file));
+    const std::string_view x = kept;
     const auto element = [&](std::string_view tag, size_t& at, size_t limit, std::string_view& head, std::string_view& body) {
         at = x.find(tag, at);
         if (at >= limit) return false;

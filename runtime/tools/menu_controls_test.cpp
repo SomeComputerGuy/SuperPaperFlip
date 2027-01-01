@@ -47,11 +47,6 @@ namespace desktop::shortcuts { void run(int) {} }
 static redraw::buttons::Marks g_marks;
 namespace redraw::buttons { void use(const Marks& m) { g_marks = m; } }
 
-namespace ui {
-std::string text(const std::string& name, const std::vector<std::string>&) { return name; }
-std::vector<std::string> text_list(const std::string&) { return {}; }
-}  // namespace ui
-
 namespace live {
 input::Controls& controls() {
     static input::Controls all;
