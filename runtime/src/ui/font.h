@@ -10,12 +10,11 @@ namespace ui {
 std::u32string wide(const std::string& utf8);
 
 enum Face { kPlain, kGame };  // kGame: the game's lettering (art/lettering.h) once it is there, for texts that it has all letters for
-enum FontStyle { kShadow = 1, kBold = 2 };
+enum FontStyle { kShadow = 1 };
 
 class Font {
 public:
     virtual ~Font() = default;
-    virtual bool covers(const std::u32string& s) const = 0;
     virtual float width(const std::u32string& s, float size) const = 0;
     virtual float height(float size) const = 0;
     virtual void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge, int style) const = 0;

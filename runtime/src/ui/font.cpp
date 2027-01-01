@@ -24,9 +24,6 @@ namespace ui {
 namespace {
 
 constexpr size_t kKeptLines = 256, kKeptPixels = 16 << 20;
-constexpr int kShadowPad = 5;
-constexpr const char* kGameFonts[] = {"mario", "pop", "popL", "popO"};
-constexpr const char* kJapanese = "jp";
 
 constexpr std::pair<char32_t, char32_t> kStandIns[] = {{U'\u2192', U'\u00BB'}, {U'\u2190', U'\u00AB'}, {U'\u2212', U'\u2013'}, {U'\u2265', U'>'}};
 
@@ -140,7 +137,6 @@ public:
         return ready() && std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || stbtt_FindGlyphIndex(&info_, (int)c) != 0; });
     }
 
-    bool covers(const std::u32string&) const override { return true; }
 
     float width(const std::u32string& s, float size) const override {
         const float k = scale(size);
