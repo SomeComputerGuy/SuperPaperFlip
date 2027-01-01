@@ -69,6 +69,8 @@ struct LevelPage::Body {
     bool there = true;                        // all maps are as they have to be
     bool large = false, was_large = false;    // the chapter's map is the large one; as it is drawn
     int was_bosses = 0;                       // whose bars the maps, as they are drawn, leave room for
+    bool was_beside = false;                  // they lie beside each other, not below
+    const std::vector<int>* was_page = nullptr;  // the part of the story that they show
     float veil = 0, veiled = 0;               // over both maps while they change places
 
     // of now
@@ -373,22 +375,35 @@ struct LevelPage::Body {
         return 0;
     }
     void maps(const Rect& all, const std::shared_ptr<const Live>& live, float seconds) {
-        const auto as_drawn = [&] { return large == was_large && boss_count() == was_bosses; };
+        const std::vector<int>* const page = &chapter_page(here());
+        const bool rooms = !page->empty();
+        const auto sizes = [&](const Rect& r) {  // of the chapter's map: how wide beside the other one, how high below it
+            const float share = was_large ? kLargeShare : kSmallShare;
+            return std::pair{std::round((r.w - kGap) * share), std::round((r.h - kGap) * share)};
+        };
+        // The two maps lie beside or below each other, whichever lets the chapter's map be larger: a town is high, a part of the story mostly wide.
+        // That can change with each door that is opened.
+        const auto beside = [&] {
+            if (!rooms) return false;
+            const Rect r = beside_bosses(all, was_bosses);
+            const auto [across, down] = sizes(r);
+            const auto [wide, high] = chapter_size(here(), s, choices.spoilers);
+            const auto size_of = [&, wide = wide, high = high](float w, float h) { return std::min({w / wide, kLargestAcross, h / high, kLargestDown}); };  // what is small there decides
+            return size_of(across, r.h) > size_of(r.w, down);
+        };
+        if (page != was_page) was_page = page, was_beside = beside();
+        const auto as_drawn = [&] { return large == was_large && boss_count() == was_bosses && beside() == was_beside; };
         if (!as_drawn()) {
-            if ((veil += seconds / kVeil) >= 1) was_large = large, was_bosses = boss_count(), veil = 1, veiled = 0;
+            if ((veil += seconds / kVeil) >= 1) was_large = large, was_bosses = boss_count(), was_beside = beside(), veil = 1, veiled = 0;
         } else if (veil > 0) {
             veiled += seconds;
         }
         const Rect r = beside_bosses(all, was_bosses);
         const float numbers = stages(r);
-        const bool rooms = !chapter_page(here()).empty();
         Rect of_room = r, of_chapter = r;
         if (rooms) {
-            // The two maps lie beside or below each other, whichever lets the chapter's map be larger: a town is high, a part of the story mostly wide.
-            const auto [wide, high] = chapter_size(here(), s, choices.spoilers);
-            const float share = was_large ? kLargeShare : kSmallShare, across = std::round((r.w - kGap) * share), down = std::round((r.h - kGap) * share);
-            const auto size_of = [&, wide = wide, high = high](float w, float h) { return std::min({w / wide, kLargestAcross, h / high, kLargestDown}); };  // what is small there decides
-            if (size_of(across, r.h) > size_of(r.w, down)) of_chapter.w = across, of_chapter.x = r.right() - across, of_room.w = r.w - across - kGap;
+            const auto [across, down] = sizes(r);
+            if (was_beside) of_chapter.w = across, of_chapter.x = r.right() - across, of_room.w = r.w - across - kGap;
             else of_chapter.h = down, of_chapter.y = r.bottom() - down, of_room.h = r.h - down - kGap;
         } else if (numbers) {
             of_room.h = r.h - numbers - kGap;

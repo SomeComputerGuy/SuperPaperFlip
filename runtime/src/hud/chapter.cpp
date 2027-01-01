@@ -515,7 +515,14 @@ struct ChapterMap::Page {
             if (m.kind == ChapterMark::Key && m.item && item)  // a key or what somebody waits for looks as it does in the bag
                 if (const ImagePtr own = item(m.item)) {
                     auto& [from, with] = things[m.item];
-                    if (from != own) from = own, with = rimmed(own, (float)own->h / 22);
+                    if (from != own) {
+                        from = own;
+                        work.run([this, own, which = (int)m.item]() -> std::function<void()> {
+                            return [this, own, which, with = rimmed(own, (float)own->h / 22)] {
+                                if (things[which].first == own) things[which].second = with, whole = false;
+                            };
+                        });
+                    }
                     image = with, what = "item" + std::to_string(m.item);
                 } else whole = false;
             whole &= image != nullptr;

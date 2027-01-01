@@ -259,6 +259,21 @@ void bosses() {
         check(before == 1, "and there again");
     }
     check(most < 0.2f, "the maps go slowly, not at once: " + std::to_string(most));
+    // a door that opens can let them lie below each other, no longer beside
+    const auto where = [&] {
+        std::vector<std::pair<int, int>> all;
+        for (const Piece& p : t.all) if (p.kind == Piece::Field) all.push_back({(int)p.w, (int)p.h});
+        return all;
+    };
+    strcpy(t.s.room, "ta4_01"), t.s.story = 121, t.run(90), before = seen(), most = 0;
+    const auto lay = where();  // the level's map; no room has a file here
+    t.s.story = 122;
+    for (int i = 0; i < 90; i++, before = seen()) {
+        t.plan = next(t.plan, t.device, t.s, 1 / 60.0f), t.all = t.page.show(t.plan, t.s, nullptr, 1240, 1080, 1 / 60.0f);
+        most = std::max(most, before - seen());
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    check(lay.size() == 1 && where().size() == 1 && lay != where() && before == 1 && most < 0.2f, "nor do they when a door opens: " + std::to_string(most));
     strcpy(t.s.room, "bos_01"), t.run(30);
     check(t.page.there(), "a room without a map waits for none");
 }
