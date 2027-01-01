@@ -68,7 +68,7 @@ void save_tests(const std::string& folder) {
     const auto move = [&](const char* from, const char* to) {
         memset(ppc_ptr(kPaths), 0, 128), strcpy((char*)ppc_ptr(kPaths), from), strcpy((char*)ppc_ptr(kPaths + 64), to);
         const int32_t result = nand::control(8, kPaths, 0, 0);
-        return nand::settle() ? result : nand::kBroken;
+        return nand::settle() ? result : nand::kNotWritten;
     };
     nand::add("/title/data/slot2", {});
     nand::add("/tmp/slot2", Bytes(50, 7));
@@ -81,7 +81,7 @@ void save_tests(const std::string& folder) {
     fs::create_directories(folder + "/slot.new/in the way");
     nand::add("/tmp/slot", Bytes(9, 9));
     const uint32_t told = nand::not_kept();
-    check(move("/tmp/slot", "/title/data/slot") == nand::kBroken && read(folder + "/slot") == Bytes(100, 14) && *nand::find("/title/data/slot") == Bytes(100, 14) && nand::find("/tmp/slot"),
+    check(move("/tmp/slot", "/title/data/slot") == nand::kNotWritten && read(folder + "/slot") == Bytes(100, 14) && *nand::find("/title/data/slot") == Bytes(100, 14) && nand::find("/tmp/slot"),
           "the game is told when a save file cannot be written, and the old one stays");
     check(nand::not_kept() == told + 1, "so is the player");
     fs::remove_all(folder + "/slot.new");

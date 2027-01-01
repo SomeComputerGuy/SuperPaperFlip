@@ -47,7 +47,8 @@ inline uint32_t cached(uint32_t address) { return address && address < 0x2000000
 // ---- nand.cpp: the files in the console's memory. They live in the host's memory; one folder, that with the save files,
 // is also kept on the device (saves.h).
 namespace nand {
-constexpr int32_t kInvalid = -101, kExists = -105, kMissing = -106, kBroken = -114;  // the memory chip has failed
+constexpr int32_t kInvalid = -101, kExists = -105, kMissing = -106;
+constexpr int32_t kNotWritten = -117;  // "unknown": with -114, a failed chip, the game calls the save corrupted and offers to erase it
 void clear();
 bool keep_on_device(const std::string& folder, const std::string& where, std::string& err);
 void changed(const std::string& path);    // was written to
