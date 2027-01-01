@@ -21,7 +21,6 @@ namespace {
 
 std::mutex g_mu;
 std::map<std::string, std::string> g_sections;
-std::map<std::string, int> g_options;
 // two buffers: the crash handler reads the current one while the other is rewritten
 char g_buf[2][16384];
 std::atomic<int> g_cur{-1};
@@ -45,11 +44,6 @@ void rebuild() {  // with g_mu held
             p = e + 1;
         }
     }
-    if (!g_options.empty()) {
-        all += "  [options set while running]\n    ";
-        for (auto& [n, v] : g_options) all += n + "=" + std::to_string(v) + " ";
-        all += "\n";
-    }
     int next = g_cur.load() == 0 ? 1 : 0;
     size_t n = std::min(all.size(), sizeof g_buf[next] - 1);
     memcpy(g_buf[next], all.data(), n);
@@ -62,12 +56,6 @@ void rebuild() {  // with g_mu held
 void set(const std::string& section, const std::string& text) {
     std::lock_guard<std::mutex> lk(g_mu);
     g_sections[section] = text;
-    rebuild();
-}
-
-void option(const std::string& name, int value) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    g_options[name] = value;
     rebuild();
 }
 

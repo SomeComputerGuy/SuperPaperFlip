@@ -23,7 +23,7 @@ int try_again(Stage& stage, const std::string& why) {
 // what preparing::run() says about the pictures, for the player
 std::string told(const std::string& why) {
     unsigned long long needed, free;
-    if (sscanf(why.c_str(), "space %llu %llu", &needed, &free) != 2) return why;
+    if (sscanf(why.c_str(), "space %llu %llu", &needed, &free) != 2) return ui::text(why);
     const unsigned long long needs = (needed + (1 << 20) - 1) >> 20, has = free >> 20;
     return ui::text("space_text", {std::to_string(needs), std::to_string(has), std::to_string(std::max(1ull, needs - std::min(needs, has)))});
 }

@@ -18,13 +18,15 @@ namespace {
 
 using namespace hud;
 
+std::map<std::string, std::string, std::less<>> g_names;  // of places, for the next Shown
+
 struct Shown {
     LevelPage page{{[] {
                         art::Signs signs;
                         for (art::Picture& p : signs) p.w = p.h = 8, p.pixels.assign(64, 0xFF0000FF);
                         return signs;
                     },
-                    [](int) { return art::Picture{4, 4, std::vector<uint32_t>(16, ~0u)}; }, [](std::string_view key) { return key == "place_town_02" ? "Place" : "<" + std::string(key) + ">"; }, [](int item) { return "item " + std::to_string(item); },
+                    [](int) { return art::Picture{4, 4, std::vector<uint32_t>(16, ~0u)}; }, [names = g_names](std::string_view key) { const auto it = names.find(key); return it != names.end() ? it->second : key == "place_town_02" ? "Place" : "<" + std::string(key) + ">"; }, [](int item) { return "item " + std::to_string(item); },
                     [](int item) { return item; }, 
                     [](const std::string& path, std::vector<uint8_t>& out) {
                         using namespace std::string_literals;
@@ -81,6 +83,16 @@ void shows() {
     check(t.says("<place_town_02_out>") && !t.says("1-1"), "in the towns the name goes by where in the room the player is");
     strcpy(t.s.room, "mac_04"), t.all = t.page.show(t.plan, t.s, nullptr, 1240, 1080, 1 / 60.0f);
     check(t.says("<place_town_02_out>"), "and stays while the player goes to another room");
+
+    g_names = {{"place_town_02", "Svoltadilà, 2º piano"}, {"place_town_03", "Svoltadilà, 3º piano"}, {"place_town_tw", "Torre di Svoltadilà"}};
+    Shown italian;
+    strcpy(italian.s.room, "mac_02"), italian.run(60);
+    check(italian.says("Torre") && !italian.says("Torre di"), "a place without the name of its town, and without the small word before that");
+    g_names["place_town_tw"] = "";
+    Shown changed;
+    strcpy(changed.s.room, "mac_02"), changed.run(60);
+    check(changed.says("2º piano") && !changed.says("Torre"), "a place may have no name");
+    g_names.clear();
 }
 
 void switches() {

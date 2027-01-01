@@ -17,6 +17,8 @@
     <string name="work_pictures">ゲームの画像を描き直しています</string>
     <string name="pictures_info">大きな画面や高解像度の画面でくっきり見えるように、ゲームの画像を描き直します。性能の低い端末では1時間以上かかることがあるので、夜の間に動かしておくこともできます。\n\nほかのアプリを使っている間や、画面が消えている間も続きます。すべての画像で約2 GBの容量を使います。空き容量がなくなる前に止まります。\n\nいつでも遊べます。まだ描き直していない画像は、Wiiと同じ見た目で表示されます。できた分は残り、次にアプリを開いたときに続きから再開します。</string>
     <string name="pictures_failed">ゲームの画像をすべて描き直すことはできませんでした：%1$s\n\nそのまま遊べます。残りの画像はWiiと同じ見た目で表示されます。</string>
+    <string name="why_chip">この機器のグラフィックチップまたはドライバーが対応していません</string>
+    <string name="why_unread">ゲームの一部のファイルを読み込めません</string>
     <string name="pictures_play">今すぐ遊ぶ</string>
     <string name="pictures_go_on">画像を描き直す</string>
     <string name="compile_stop_title">ゲームコードの準備を止めますか？</string>

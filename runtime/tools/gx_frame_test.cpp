@@ -826,7 +826,7 @@ void test_moves() {
             f.identities.push_back({0x80001000, 0, uint32_t(f.identities.size()), 3, Primitive::Triangles});
             f.rows.push_back({word(1), 0, 0, word(x / 320)}), f.rows.push_back({0, word(1), 0, 0}), f.rows.push_back({0, 0, word(1), word(-1)});
         }
-        f.draws.push_back({0, 3, 0, uint32_t(places.size()), 0, 0, 0, 0, false});
+        f.draws.push_back({0, 3 * uint32_t(places.size()), 0, uint32_t(places.size()), 0, 0, 0, 0, false});
         return moves.take({f, pipelines, cached, at, more, skip, 0, 1, 1, 640, 480});
     };
     const auto before = [&](size_t n) { return std::lround(moves.things[n].before.clip[0][3] * 320); };
@@ -842,6 +842,40 @@ void test_moves() {
     CHECK(take({-100}, false) == OtherView);
     moves.forget();
     CHECK(take({-90}, false) == First);
+
+    // Objects that differ in the alpha of their vertices, in the same call or in the next one with the same state.
+    Pipeline faded = p;
+    faded.layout |= part::kColor0, faded.blend |= 1 | 4 << 8 | 5 << 5, faded.stages = 1, faded.alpha_control[0] = 1;
+    faded.alpha_in[0] = 7 << 13 | 7 << 10 | 7 << 7 | 5 << 4 | 1 << 19;  // that of the colour
+    faded.order[0] = 7;
+    const auto drawn = [&](const std::vector<std::vector<uint32_t>>& calls) {
+        Frame f;
+        View v{};
+        v.projection[0] = v.projection[2] = word(1), v.projection[6] = 1;
+        f.views.push_back(v), f.states.emplace_back();
+        f.rows = {{word(1), 0, 0, 0}, {0, word(1), 0, 0}, {0, 0, word(1), word(-1)}};
+        std::vector<uint32_t> vertices;
+        for (const auto& alphas : calls) {
+            f.draws.push_back({3 * uint32_t(f.objects.size()), 3 * uint32_t(alphas.size()), uint32_t(f.objects.size()), uint32_t(alphas.size()), 0, 0, 0, 0, false});
+            for (const uint32_t a : alphas) {
+                f.objects.push_back({uint32_t(vertices.size()), 0, Object::kNone, 0});
+                f.identities.push_back({0x80001000, 0, uint32_t(f.identities.size()), 3, Primitive::Triangles});
+                for (int i = 0; i < 3; ++i) vertices.insert(vertices.end(), {0, 0, 0, a << 24});
+            }
+        }
+        const std::vector<ToPicture> places(calls.size(), at[0]);
+        const std::vector<bool> none(calls.size());
+        moves.forget();
+        moves.take({f, {faded}, vertices, places, more, none, 0, uint32_t(calls.size()), uint32_t(calls.size()), 640, 480});
+        std::vector<std::array<uint32_t, 5>> all;
+        for (const Moves::Draw& d : moves.draws) all.push_back({d.call, d.first_thing + d.first_object, d.objects, d.first_index, d.index_count});
+        return all;
+    };
+    using Parts = std::vector<std::array<uint32_t, 5>>;
+    CHECK(drawn({{0, 255}}) == (Parts{{0, 1, 1, 3, 3}}));
+    CHECK(drawn({{255, 0, 0, 255, 255}}) == (Parts{{0, 0, 1, 0, 3}, {0, 3, 2, 9, 6}}));
+    CHECK(drawn({{0}, {255}}) == (Parts{{1, 0, 1, 3, 3}}));
+    CHECK(drawn({{255}, {0}}) == (Parts{{0, 0, 1, 0, 3}}));
 }
 
 void test_bounding_box() {

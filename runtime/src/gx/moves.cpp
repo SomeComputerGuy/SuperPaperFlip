@@ -108,7 +108,7 @@ Moves::Way Moves::take(const Scene& s) {
 
     std::vector<uint32_t> times(f.views.size());
     uint32_t state = ~0u, pipeline = ~0u;
-    float least = 0;
+    std::array<float, 256> known;  // least_alpha() for each alpha of a vertex; negative: not asked yet
     int slot = -1;
     uint32_t coordinate = 0, channel = 3;
     bool one_coordinate = true;  // where its textures lie; a pattern that slides over one that stands does not move what is seen
@@ -121,22 +121,14 @@ Moves::Way Moves::take(const Scene& s) {
         const uint32_t stride = layout_words(p.layout), place = layout_offset(p.layout, part::kPosition);
         if (d.state != state || d.pipeline != pipeline) {
             state = d.state, pipeline = d.pipeline;
-            float raster = float(st.material[0] & 255) / 255;
-            if (p.alpha_control[0] & 1 && p.layout & (part::kColor0 | part::kColor1)) {
-                const uint32_t at = f.objects[d.first_object].vertices + layout_offset(p.layout, p.layout & part::kColor0 ? part::kColor0 : part::kColor1);
-                raster = at < words.size() ? float(words[at] >> 24) / 255 : 1;
-            } else if (p.alpha_control[0] & 1) raster = 1;
             slot = -1;
             for (unsigned i = 0; i < p.stages && slot < 0; ++i)
                 if (p.order[i] >> 6 & 1) slot = p.order[i] & 7, coordinate = p.order[i] >> 3 & 7, channel = bits(p.swap[2 * bits(p.alpha_in[i], 2, 2) + 1], 2, 2);
             one_coordinate = true;
             for (unsigned i = 0; i < p.stages; ++i) one_coordinate &= !(p.order[i] >> 6 & 1) || (p.order[i] >> 3 & 7) == coordinate;
-            least = least_alpha(p, st, raster, over);
+            known.fill(-1);
         }
-        if (least > 1) return;
-        if (!over) times[d.view] += d.object_count;
-
-        Draw out{n, uint32_t(things.size()), place, least > 0 ? slot : -1, channel, least, false, false, true, d.vertices_in_frame && !over && one_coordinate, over, one_coordinate};
+        Draw out{n, uint32_t(things.size()), 0, 0, d.first_index, 0, place, slot, channel, 0, false, false, true, d.vertices_in_frame && !over && one_coordinate, over, one_coordinate};
         const uint32_t source = slot >= 0 && coordinate < p.coords ? p.coord_source[coordinate] : ~0u;
         const bool has_coordinate = source != ~0u && bits(source, 4, 3) == 0;
         uint32_t size[2] = {1, 1};
@@ -146,8 +138,32 @@ Moves::Way Moves::take(const Scene& s) {
             const TextureUse& use = f.textures[d.textures].slot[slot];
             out.wraps_x = bits(use.mode0, 0, 2) != 0, out.wraps_y = bits(use.mode0, 2, 2) != 0;
             size[0] = bits(use.image, 0, 10) + 1, size[1] = bits(use.image, 10, 10) + 1;
-        } else if (out.slot >= 0) return;
-        draws.push_back(out);
+        }
+
+        // The alpha of a vertex belongs to its object alone. Neighbours that are seen alike are one draw.
+        constexpr float kAlike = 1.0f / 16;
+        const bool lit = p.alpha_control[0] & 1, coloured = lit && p.layout & (part::kColor0 | part::kColor1);
+        const uint32_t colour = layout_offset(p.layout, p.layout & part::kColor0 ? part::kColor0 : part::kColor1);
+        const size_t before = draws.size();
+        for (uint32_t i = 0, index = d.first_index; i < d.object_count; ++i) {
+            const ObjectIdentity& id = f.identities[d.first_object + i];
+            const uint32_t at = f.objects[d.first_object + i].vertices + colour, indices = index_count(id.primitive, id.vertices);
+            const uint32_t raster = !lit ? st.material[0] & 255 : coloured && at < words.size() ? words[at] >> 24 : 255;
+            float& least = known[raster];
+            if (least < 0) least = least_alpha(p, st, float(raster) / 255, over);
+            if (least <= 1 && (has_coordinate || least <= 0 || slot < 0)) {
+                Draw* const last = draws.size() > before ? &draws.back() : nullptr;
+                if (last && last->first_object + last->objects == i && (last->least > 0) == (least > 0) && std::fabs(last->least - least) < kAlike) ++last->objects, last->index_count += indices;
+                else {
+                    out.first_object = i, out.objects = 1, out.first_index = index, out.index_count = indices;
+                    out.slot = least > 0 ? slot : -1, out.least = least;
+                    draws.push_back(out);
+                }
+            }
+            index += indices;
+        }
+        if (draws.size() == before) return;
+        if (!over) times[d.view] += d.object_count;
 
         const View& v = f.views[d.view];
         float see[6];
@@ -266,7 +282,7 @@ Moves::Way Moves::take(const Scene& s) {
     state = pipeline = ~0u;
     for (uint32_t n = s.to; n < s.over; ++n) add(n, true);
     for (size_t n = 0; n < draws.size(); ++n)
-        for (size_t i = draws[n].first_thing, end = n + 1 < draws.size() ? draws[n + 1].first_thing : things.size(); i < end && draws[n].one_coordinate && !draws[n].slides; ++i)
+        for (size_t i = draws[n].first_thing + draws[n].first_object, end = i + draws[n].objects; i < end && draws[n].one_coordinate && !draws[n].slides; ++i)
             draws[n].slides = std::memcmp(things[i].now.coord, things[i].before.coord, sizeof things[i].now.coord) != 0;
     if (!std::exchange(has_before_, true)) return Way::First;
     if (now_.flat != before_.flat) return Way::OtherView;

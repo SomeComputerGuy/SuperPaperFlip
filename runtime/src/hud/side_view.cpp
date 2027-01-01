@@ -168,8 +168,8 @@ Ground side_view(const Live& live, float depth, std::vector<uint8_t>& fate) {
 
 uint64_t depth_key(const Live& live, float depth) {
     uint64_t key = 1;
-    for (const auto& s : live.shapes)
-        if (s->counts(false)) key = key * 0x100000001B3u + at_depth(*s, depth);
+    for (size_t i = 0; i < live.shapes.size(); i++)
+        if (live.shapes[i]->counts(false) && !live.moves[i]) key = key * 0x100000001B3u + at_depth(*live.shapes[i], depth);  // as in side_view()
     return key;
 }
 

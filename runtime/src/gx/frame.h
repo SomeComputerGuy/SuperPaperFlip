@@ -135,6 +135,9 @@ struct ObjectIdentity {
     Primitive primitive;
 };
 
+// So many indices an object of `n` vertices has in Frame::indices.
+uint32_t index_count(Primitive p, uint32_t n);
+
 // A copy of the picture to a texture or to the display, registers as they are.
 struct Copy {
     uint32_t draws;  // draw calls before it

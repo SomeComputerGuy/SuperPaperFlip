@@ -594,16 +594,20 @@ int signal_of(DWORD code) {
     }
 }
 
+// Only one thread writes the log. Another one that fails meanwhile gives it time; the same one failed at that.
+void begin_report(DWORD code) {
+    static std::atomic<DWORD> busy{0};
+    DWORD none = 0;
+    if (busy.compare_exchange_strong(none, GetCurrentThreadId())) return;
+    if (none != GetCurrentThreadId()) Sleep(5000);
+    TerminateProcess(GetCurrentProcess(), code);
+}
+
 LONG WINAPI unhandled(EXCEPTION_POINTERS* e) {
     const EXCEPTION_RECORD& r = *e->ExceptionRecord;
     constexpr DWORD kCppThrow = 0x20474343;
     if (r.ExceptionCode == kCppThrow) return EXCEPTION_CONTINUE_EXECUTION;
-    static std::atomic<DWORD> busy{0};
-    DWORD none = 0;
-    if (!busy.compare_exchange_strong(none, GetCurrentThreadId())) {
-        if (none == GetCurrentThreadId()) TerminateProcess(GetCurrentProcess(), r.ExceptionCode);
-        Sleep(INFINITE);
-    }
+    begin_report(r.ExceptionCode);
     g_fault_context = e->ContextRecord;
     g_fault_thread = GetCurrentThreadId();
     const bool memory = (r.ExceptionCode == EXCEPTION_ACCESS_VIOLATION || r.ExceptionCode == EXCEPTION_IN_PAGE_ERROR) && r.NumberParameters >= 2;
@@ -613,6 +617,7 @@ LONG WINAPI unhandled(EXCEPTION_POINTERS* e) {
 }
 
 void aborted(int) {
+    begin_report(128 + SIGABRT);
     g_on_fault(SIGABRT, nullptr, 0);
     TerminateProcess(GetCurrentProcess(), 128 + SIGABRT);
 }

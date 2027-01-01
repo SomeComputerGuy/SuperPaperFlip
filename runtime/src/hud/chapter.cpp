@@ -507,6 +507,7 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         const ChapterRoom& of = kRooms[p.drawn->key.open[i]];
         if (!of.label[0]) continue;
         std::string words = p.words ? p.words(of.label) : of.label;
+        if (words.empty()) continue;  // a changed game may have no name
         names.emplace_back(-wide_of(words, 1), i, std::move(words));
     }
     std::ranges::sort(names);

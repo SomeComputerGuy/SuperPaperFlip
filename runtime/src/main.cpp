@@ -47,9 +47,9 @@ static timespec g_boot_time;     // for the time since start in a crash log
 static char g_crash_name[64] = "captures/superpaperflip_%Y%m%d-%H%M%S.log";
 #ifndef _WIN32
 static std::atomic<int> g_crashing{0};
+static std::atomic<pthread_t> g_crash_thread{};
 #endif
 #ifdef __ANDROID__
-static std::atomic<pid_t> g_crash_tid{0};
 
 // While this file is there, the next start takes the system's GPU driver instead of the player's (MainActivity.java). It goes when
 // the crash was in the game's code and the driver had no part in it.
@@ -188,20 +188,19 @@ static void crash_report(int sig, void* address, uintptr_t pc);
 #ifndef _WIN32
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     if (g_crashing.exchange(1) != 0) {
-#ifdef __ANDROID__
-        if (g_crash_tid.load() != gettid()) {
+        // another thread is writing the log: it gets its time. The same one: it failed at that
+        if (!pthread_equal(g_crash_thread.load(), pthread_self())) {
             timespec ts{0, 100000000};
             for (int i = 0; i < 50; i++) nanosleep(&ts, nullptr);
         }
+#ifdef __ANDROID__
         sigaction(sig, &g_prev_action[sig], nullptr);
         return;
 #else
         _exit(128 + sig);
 #endif
     }
-#ifdef __ANDROID__
-    g_crash_tid = gettid();
-#endif
+    g_crash_thread = pthread_self();
     uintptr_t pc = 0;
 #if defined(__aarch64__) && defined(__APPLE__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext->__ss.__pc;

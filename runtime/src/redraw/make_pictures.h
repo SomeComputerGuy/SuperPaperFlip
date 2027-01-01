@@ -25,7 +25,7 @@ struct Limits {
     unsigned jobs;    // threads beside the one that feeds the graphics chip
     uint64_t reserve = kReserve;  // bytes of the storage that stay free
 };
-// Adds those that are missing; takes minutes, on slow devices much longer. "" or why some are still missing, also as no_room() says it.
+// Adds those that are missing; takes minutes, on slow devices much longer. "" or why some are still missing: the name of a text, or what no_room() says.
 // `progress`: of 10000. What is there when it is stopped stays.
 std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel);
 

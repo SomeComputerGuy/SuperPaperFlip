@@ -22,6 +22,8 @@ namespace redraw {
 namespace {
 
 constexpr uint64_t kWorthIt = 200ull << 20;    // so much more storage than kReserve has to be free before it goes on
+// Names of texts: why some pictures are missing.
+constexpr const char *kNotWritten = "why_not_written", *kChip = "why_chip", *kUnread = "why_unread";
 constexpr uint64_t kBytesPerTexel = 600;       // that a picture in work takes, measured
 constexpr int kDeaths = 2;                     // so often the app may have died while a picture was drawn
 constexpr size_t kFailures = 3;                // in a row: then it is the graphics chip, not the picture
@@ -354,7 +356,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     progress = 0;
     Pictures::remove(path + ".new");  // the app was closed while it was written: its place is needed now
     std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt);
-    if (!pictures) return "can't write their file";
+    if (!pictures) return kNotWritten;
     // a driver that crashes would end the app at each start
     const std::string chip = Enlarger::chip();
     const std::pair<std::string, int> starts[] = {{chip, kEnded}, {"few pictures, " + chip, kEndedEarly}};
@@ -363,7 +365,8 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         if (ended < most) continue;
         for (const auto& s : starts) pictures->tried(s.first);
         pictures->failed(chip, true);
-        return "it ended " + std::to_string(ended) + " times without getting on";
+        LOG("[redraw] it ended %d times without getting on", ended);
+        return kChip;
     }
     for (const auto& s : starts) pictures->trying(s.first);
     auto tried = [&] {
@@ -374,7 +377,8 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     if (!enlarger || !(enlarger->reads_bc7() || enlarger->reads_astc())) {
         tried();
         pictures->failed(chip, error.empty());
-        return error.empty() ? "this graphics chip can't do it" : error;
+        LOG("[redraw] %s", error.empty() ? "this graphics chip can't do it" : error.c_str());
+        return kChip;
     }
     // The game may run on another driver than this one: what the file has is what that one could read (gx_renderer.cpp).
     const auto reads = [&](Packing p) { return p == Packing::BC7 ? enlarger->reads_bc7() : enlarger->reads_astc(); };
@@ -383,7 +387,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         const int ended[] = {pictures->ended_by(starts[0].first), pictures->ended_by(starts[1].first)};
         pictures.reset();  // the file begins anew
         pictures = Pictures::make(path, packing);
-        if (!pictures) return "can't write their file";
+        if (!pictures) return kNotWritten;
         for (int i = 0; i < 2; i++)
             for (int n = 0; n < ended[i]; n++) pictures->trying(starts[i].first);
     }
@@ -423,7 +427,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
                 else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()), kRules)) {
                     pictures->give_back(j.texture);
-                    fail("can't write their file");
+                    fail(kNotWritten);
                 } else if (!j.ready() && !added.exchange(true)) pictures->tried(starts[0].first);
                 j = {};
                 room.give(bytes);
@@ -479,7 +483,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
-                    fail("can't write their file");
+                    fail(kNotWritten);
                     break;
                 }
                 if (const Head* const head = head_of(p.texture, p.w, p.h))
@@ -509,7 +513,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                     }
                     for (const uint64_t texture : failures) pictures->give_back(texture);
                     if (!by_chip) pictures->failed(chip);
-                    fail("the graphics chip failed");
+                    fail(kChip);
                     break;
                 }
                 made++;
@@ -535,7 +539,10 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         // place again, while damaged files stay the same ones: they are left out after the second time.
         const std::string note = damaged(unread, version);
         if (unread.size() < names.size()) pictures->failed(note);
-        if (!pictures->gave_up(note)) return std::to_string(unread.size()) + " files of the game can't be read";
+        if (!pictures->gave_up(note)) {
+            LOG("[redraw] %zu files of the game can't be read", unread.size());
+            return kUnread;
+        }
     }
     const uint64_t size = pictures->size(), dead = pictures->dead();
     if (dead > size / kDeadPart && storage_has(path, size - dead + limits.reserve)) {
@@ -545,7 +552,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         if (cancel()) return "stopped";
         pictures = Pictures::make(path, packing);
     }
-    if (!pictures || !pictures->finish(all_of(version))) return "can't write their file";
+    if (!pictures || !pictures->finish(all_of(version))) return kNotWritten;
     progress = 10000;
     return "";
 }

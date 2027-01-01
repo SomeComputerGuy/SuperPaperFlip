@@ -312,7 +312,7 @@ struct LevelPage::Body {
         const size_t at = town.empty() ? name.npos : name.find(town);
         if (at == name.npos) return name;
         size_t from = at;
-        if (at > 2 && at + town.size() < name.size())  // "de", "di" before it
+        if (at > 2)  // "de", "di" before it
             if (const size_t gap = name.rfind(' ', at - 2); gap != name.npos && at - gap <= 4) from = gap;
         name.erase(from, at - from + town.size());
         constexpr const char* kBetween = " ,-:";

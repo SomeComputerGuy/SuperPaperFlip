@@ -578,6 +578,7 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
         }
         // Where it leads, over the sign or else under it or beside it: where the least is covered
         const std::string words = words_of ? words_of(k.text) : k.text;
+        if (words.empty()) return;  // a changed game may have no name
         const float high = kTextTall * u, wide = wide_of(words, high), mid = at.x + at.w / 2 - wide / 2;
         std::vector<Rect> spots;
         for (const float y : {at.y - high - gap, at.bottom() + gap, at.y - 2 * (high + gap), at.bottom() + high + 2 * gap})

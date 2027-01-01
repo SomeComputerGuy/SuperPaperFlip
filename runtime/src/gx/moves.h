@@ -30,9 +30,11 @@ public:
         uint32_t vertices, vertices_before, unused[2] = {};
     };
     static_assert(sizeof(Thing) == 208);
-    struct Draw {
+    struct Draw {              // a call, or a part of it: its objects may differ in alpha
         uint32_t call;         // in Frame::draws
-        uint32_t first_thing;
+        uint32_t first_thing;  // of the call's first object
+        uint32_t first_object, objects;  // in the call
+        uint32_t first_index, index_count;
         uint32_t coord;        // word in the vertex: what the texture coordinate is made of; the position's where `from_position`
         int slot;              // of the texture that cuts the shape out, -1: all of it is there
         uint32_t channel;      // of that texture

@@ -369,7 +369,7 @@ void take(const Scene& s, gx::Moves::Way way) {
         const VkPipeline pipeline = pipeline_for(p, d.slot, d.slides && !d.over, s.texture_layout);
         if (!pipeline) return fail(Trouble::Driver);
         const Drawn drawn{{{float(s.size.width), float(s.size.height)}, float(cell), d.least, d.first_thing, gx::layout_words(p.layout), gx::layout_offset(p.layout, gx::part::kPosition), d.coord,
-                            d.channel, uint32_t(d.wraps_x) | uint32_t(d.wraps_y) << 1, d.from_position, d.over}, pipeline, s.textures[call.textures], small(scissor), call.first_index, call.index_count, call.vertices_in_frame};
+                            d.channel, uint32_t(d.wraps_x) | uint32_t(d.wraps_y) << 1, d.from_position, d.over}, pipeline, s.textures[call.textures], small(scissor), d.first_index, d.index_count, call.vertices_in_frame};
         static std::vector<VkRect2D> parts;
         parts.clear();
         if (d.slot < 0 || !s.parts(d.call, parts)) parts.assign(1, scissor);

@@ -29,17 +29,6 @@ constexpr Topology topology_of(Primitive p) {
     return p == Primitive::Points ? Topology::Points : p == Primitive::Lines || p == Primitive::LineStrip ? Topology::Lines : Topology::Triangles;
 }
 
-uint32_t index_count(Primitive p, uint32_t n) {
-    switch (p) {
-    case Primitive::Quads: case Primitive::Quads2: return n / 4 * 6 + (n % 4 == 3 ? 3 : 0);  // three left over are a triangle
-    case Primitive::Triangles: return n / 3 * 3;
-    case Primitive::Strip: case Primitive::Fan: return n < 3 ? 0 : (n - 2) * 3;
-    case Primitive::Lines: return n / 2 * 2;
-    case Primitive::LineStrip: return n < 2 ? 0 : (n - 1) * 2;
-    default: return n;
-    }
-}
-
 // `o` is the first vertex with the object's number above it
 void write_indices(Primitive p, uint32_t n, uint32_t o, uint32_t* out) {
     auto triangle = [&](uint32_t a, uint32_t b, uint32_t c) {
@@ -76,6 +65,17 @@ void write_indices(Primitive p, uint32_t n, uint32_t o, uint32_t* out) {
 }
 
 }  // namespace
+
+uint32_t index_count(Primitive p, uint32_t n) {
+    switch (p) {
+    case Primitive::Quads: case Primitive::Quads2: return n / 4 * 6 + (n % 4 == 3 ? 3 : 0);  // three left over are a triangle
+    case Primitive::Triangles: return n / 3 * 3;
+    case Primitive::Strip: case Primitive::Fan: return n < 3 ? 0 : (n - 2) * 3;
+    case Primitive::Lines: return n / 2 * 2;
+    case Primitive::LineStrip: return n < 2 ? 0 : (n - 1) * 2;
+    default: return n;
+    }
+}
 
 FrameBuilder::FrameBuilder(const Memory& memory, std::function<void(Frame&)> finished) : watch_(memory), vertices_(watch_), textures_(watch_), copies_(watch_, textures_), finished_(std::move(finished)) {
     start_frame();

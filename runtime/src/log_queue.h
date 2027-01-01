@@ -50,14 +50,6 @@ public:
         }
         return false;
     }
-    uint64_t queued() {
-        std::lock_guard<std::mutex> lk(m_);
-        return queued_;
-    }
-    uint64_t written() {
-        std::lock_guard<std::mutex> lk(m_);
-        return written_;
-    }
 
     static void append(std::string& rec, const char* s, size_t n) {
         const uint32_t len = uint32_t(n);
