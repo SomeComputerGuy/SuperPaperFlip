@@ -492,6 +492,20 @@ void RoomMap::Page::place(float seconds) {
                 x = within(x, k.wide() / 2 + edge, w);
                 y = within(y, k.tall / 2 + edge, h);
             }
+            // Where there was no room between the others it goes over one of them
+            const auto hides = [&](float at_x, float at_y) {
+                float most = mx != kLost && std::hypot(at_x - hx, at_y - hy) < 0.7f * space ? 50 : 0;
+                for (const Marker* o : all) if (o != &k) most = std::max(most, covered(*o, at_x, at_y, k.wide(), k.tall));
+                return most;
+            };
+            if (float least = hides(x, y); least > 20) {
+                const float from_x = x, from_y = y;
+                for (const auto& [right, down] : {std::pair{0, -1}, {-1, 0}, {1, 0}, {0, 1}, {-1, -1}, {1, -1}, {0, -2}}) {
+                    const float try_x = within(from_x + (float)right * k.tall, k.wide() / 2 + edge, w), try_y = within(from_y + (float)down * k.tall, k.tall / 2 + edge, h);
+                    if (down > 0 && !view->deep) continue;
+                    if (const float one = hides(try_x, try_y); one < least - 5) least = one, x = try_x, y = try_y;
+                }
+            }
         }
         if (k.shown_x == kLost) {
             k.shown_x = x, k.shown_y = y;
@@ -563,17 +577,19 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
         // Where it leads, over the sign or else under it or beside it: where the least is covered
         const std::string words = words_of ? words_of(k.text) : k.text;
         const float high = kTextTall * u, wide = wide_of(words, high), mid = at.x + at.w / 2 - wide / 2;
-        const Rect spots[] = {{mid, at.y - high - gap, wide, high}, {at.right() - wide, at.y - high - gap, wide, high}, {at.x, at.y - high - gap, wide, high}, {mid, at.bottom() + gap, wide, high}, {at.right() - wide, at.bottom() + gap, wide, high}, {at.x, at.bottom() + gap, wide, high},
-                              {at.x - wide - gap, at.y + (at.h - high) / 2, wide, high}, {at.right() + gap, at.y + (at.h - high) / 2, wide, high}, {mid, at.y - 2 * high - 2 * gap, wide, high}};
+        std::vector<Rect> spots;
+        for (const float y : {at.y - high - gap, at.bottom() + gap, at.y - 2 * (high + gap), at.bottom() + high + 2 * gap})
+            for (const float x : {mid, at.right() - wide, at.x}) spots.push_back({x, y, wide, high});
+        for (const float x : {at.x - wide - gap, at.right() + gap}) spots.push_back({x, at.y + (at.h - high) / 2, wide, high});
         float least = kMost;
         Rect best;
         for (const Rect& r : spots) {
             const float in = kInside * u;
-            float cost = 500 * u * (std::max(0.0f, in - r.x) + std::max(0.0f, r.right() + in - w) + std::max(0.0f, in - r.y) + std::max(0.0f, r.bottom() + in - h)) + (float)(&r - spots);
-            for (const Rect& o : taken) cost += std::max(0.0f, std::min(o.right(), r.right()) - std::max(o.x, r.x)) * std::max(0.0f, std::min(o.bottom(), r.bottom()) - std::max(o.y, r.y));
+            float cost = 500 * u * (std::max(0.0f, in - r.x) + std::max(0.0f, r.right() + in - w) + std::max(0.0f, in - r.y) + std::max(0.0f, r.bottom() + in - h)) + (float)(&r - spots.data());
+            for (const Rect& o : taken) cost += 200 * std::max(0.0f, std::min(o.right(), r.right()) - std::max(o.x, r.x)) * std::max(0.0f, std::min(o.bottom(), r.bottom()) - std::max(o.y, r.y)) / std::min(o.w * o.h, wide * high);
             if (cost < least) least = cost, best = r;
         }
-        if (least > 0.15f * wide * high + (float)std::size(spots)) return;  // nowhere without covering something
+        if (least > 30 + (float)spots.size()) return;  // nowhere without covering something
         taken.push_back(best);
         out.push_back({nullptr, best.x, best.y, best.w, best.h, k.strength, 1, words});
     };
