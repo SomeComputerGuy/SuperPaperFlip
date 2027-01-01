@@ -44,14 +44,14 @@ bool write(const std::string& file, const Values& values) {
     }
     if (ok) std::filesystem::rename(part, file, e);
     if (ok && !e) return true;
-    LOG("[settings] not written: %s", file.c_str());
+    LOG("[settings] not written");
     return false;
 }
 
 // The device has it before it takes the place of the one from before: a power cut leaves either of them.
 bool write_flushed(const std::string& file, const Values& values) {
     if (folders::write_whole(file, text(values))) return true;
-    LOG("[settings] not written: %s", file.c_str());
+    LOG("[settings] not written");
     return false;
 }
 

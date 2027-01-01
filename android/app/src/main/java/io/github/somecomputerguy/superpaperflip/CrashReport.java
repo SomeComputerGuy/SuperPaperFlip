@@ -219,10 +219,26 @@ final class CrashReport {
             Pattern.compile("(?<![\\d.])((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\d.])")};
     private static final String[] PERSONAL_AS = {"content://...", "<email>", "<mac>", "<ip>"};
 
+    // places with folders and files that the player has named: nothing tells where such a path with spaces ends but ": "
+    private static final Pattern NAMED = Pattern.compile("/(storage|sdcard|mnt|data/\\S*/cache/disc)/((?!: )[^\"])*");
     private static final Pattern FOLDERS = Pattern.compile("(/[^\\s/:,;)\"']+)+/([^\\s/:,;)\"']+)");
+
+    /** What kind of trouble it was, for the log: the message of an exception mostly has the player's path in it. */
+    static String kind(Throwable e) {
+        final StringBuilder s = new StringBuilder();
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            s.append(s.length() > 0 ? ", " : "").append(t.getClass().getSimpleName());
+            if (t instanceof java.nio.file.FileSystemException && ((java.nio.file.FileSystemException) t).getReason() != null) s.append(' ').append(((java.nio.file.FileSystemException) t).getReason());
+            else if (t.getClass().getSimpleName().equals("ErrnoException")) s.append(' ').append(t.getMessage());  // "open failed: EACCES (Permission denied)"
+        }
+        for (StackTraceElement at : e.getStackTrace())
+            if (at.getClassName().startsWith(CrashReport.class.getPackageName())) return s + " at " + at.getFileName() + ":" + at.getLineNumber();
+        return s.toString();
+    }
 
     static String scrub(String l) {
         for (int i = 0; i < PERSONAL.length; i++) l = PERSONAL[i].matcher(l).replaceAll(PERSONAL_AS[i]);
+        l = NAMED.matcher(l).replaceAll("<file>");
         return FOLDERS.matcher(l).replaceAll(".../$2");
     }
 }

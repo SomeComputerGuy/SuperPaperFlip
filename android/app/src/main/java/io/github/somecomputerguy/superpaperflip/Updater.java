@@ -4,7 +4,6 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
@@ -343,7 +342,9 @@ final class Updater {
         if (signers(p).isEmpty() || !signers(p).equals(signers(own))) throw new UpdateLoad.NotGenuine("certificate");
     }
 
-    private static volatile Intent confirm;
+    private static volatile Intent asks;  // the installer's answer with the question to the player
+
+    static boolean answers(Intent i, int session) { return i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, PackageInstaller.SessionInfo.INVALID_ID) == session; }
 
     @android.annotation.TargetApi(31)
     private static String install(Context c, File apk) throws IOException {
@@ -359,7 +360,7 @@ final class Updater {
             public void onReceive(Context x, Intent i) { answers.add(i); }
         };
         int id = all.createSession(p);
-        c.registerReceiver(receiver, new IntentFilter(STATUS), Context.RECEIVER_NOT_EXPORTED);
+        OwnReceiver.register(c, STATUS, receiver);
         try (PackageInstaller.Session s = all.openSession(id)) {
             try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("base.apk", 0, apk.length())) {
                 byte[] b = new byte[1 << 16];
@@ -375,7 +376,7 @@ final class Updater {
                     if (WorkService.Work.stopping() && ++stopped == STOP_S) return "refused";
                     continue;
                 }
-                if (i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, id) != id) continue;
+                if (!answers(i, id)) continue;
                 int is = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
                 Log.i("superpaperflip", "update: install status " + is + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
                 if (is == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -384,8 +385,8 @@ final class Updater {
                         return "refused";
                     }
                     waits = ANSWERED_S;
-                    confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                    if (confirm == null) return "blocked";
+                    if (i.getParcelableExtra(Intent.EXTRA_INTENT) == null) return "blocked";
+                    asks = i;
                     new Handler(Looper.getMainLooper()).post(() -> {
                         if (MainActivity.instance != null) MainActivity.instance.updater.resumed();
                     });
@@ -398,20 +399,20 @@ final class Updater {
         } catch (InterruptedException e) {
             throw new IOException(e);
         } finally {
-            confirm = null;
+            asks = null;
             c.unregisterReceiver(receiver);
         }
     }
 
     void resumed() {
-        Intent i = confirm;
+        Intent i = asks;
         if (i == null || !a.inFront() || WorkService.Work.stopping()) return;
-        confirm = null;
+        asks = null;
         try {
-            a.startActivity(i);
+            a.startActivity(i.getParcelableExtra(Intent.EXTRA_INTENT));
         } catch (android.content.ActivityNotFoundException | SecurityException e) {
             Log.w("superpaperflip", "update: question " + e);
-            answers.add(new Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_BLOCKED));
+            answers.add(new Intent(i).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_BLOCKED));
         }
     }
 

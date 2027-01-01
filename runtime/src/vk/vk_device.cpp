@@ -3454,7 +3454,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
                         }
                 }
             }
-            if (write_png(file.c_str(), px.data(), W, h)) LOG("[gfx] wrote %s (%ux%u)", file.c_str(), W, h);
+            if (write_png(file.c_str(), px.data(), W, h)) LOG("[gfx] wrote a picture file (%ux%u)", W, h);
             if (async) g_pictures_writing--;
         };
         if (async) std::thread([encode] {

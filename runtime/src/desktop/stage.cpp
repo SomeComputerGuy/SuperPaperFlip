@@ -215,7 +215,7 @@ int Stage::event(const SDL_Event& e) {
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         pad_ = e.gbutton.which;
-        if (const controls::Choosing on = pad_buttons(); e.gbutton.button == on.choose) return press();
+        if (const pad_map::MenuButtons on = pad_buttons(); e.gbutton.button == on.select) return press();
         else if (e.gbutton.button == on.back) return kBack;
         switch (e.gbutton.button) {
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT: hold(-1, 0); break;
@@ -385,7 +385,7 @@ int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::W
     return look_for(title, walk, path);
 }
 
-controls::Choosing Stage::pad_buttons() const { return controls::in_menu(button_names::describe(SDL_GetGamepadFromID(pad_))); }
+pad_map::MenuButtons Stage::pad_buttons() const { return controls::in_menu(button_names::describe(SDL_GetGamepadFromID(pad_))); }
 
 std::string Stage::list_hint() const {
     SDL_Gamepad* pad = SDL_GetGamepadFromID(pad_);

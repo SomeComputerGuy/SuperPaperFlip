@@ -72,7 +72,7 @@ final class Folders {
         try {
             at = new File(path).getCanonicalPath();
         } catch (IOException e) {
-            Log.w("superpaperflip", "a path", e);
+            Log.w("superpaperflip", "a path: " + CrashReport.kind(e));
         }
         final String own = java.util.regex.Pattern.quote(c.getPackageName());
         for (String p : new String[] {path, at}) if ((p + "/").matches("(?i).*/(android/(data|media|obb)|data/data|data/user(_de)?/\\d+)/" + own + "/.*")) return true;
@@ -149,7 +149,7 @@ final class Folders {
         try (java.io.InputStream in = Files.newInputStream(f.toPath())) {
             p.load(in);
         } catch (IOException | IllegalArgumentException e) {
-            Log.w("superpaperflip", "settings in " + f, e);
+            Log.w("superpaperflip", "settings: " + CrashReport.kind(e));
             return null;
         }
         return p;
@@ -173,7 +173,7 @@ final class Folders {
         final File kept = to.exists() ? keepSettings(to) : null;
         if (to.exists()) return false;
         if (write(c, to) && use(c, SETTINGS, to)) return true;
-        if (to.exists() && !to.delete() || kept != null && !kept.renameTo(to)) Log.w("superpaperflip", "the settings from before are in " + kept);
+        if (to.exists() && !to.delete() || kept != null && !kept.renameTo(to)) Log.w("superpaperflip", "the settings from before have another name now");
         return false;
     }
 
@@ -225,7 +225,7 @@ final class Folders {
         try {
             taken = take.get();
         } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
-            Log.w("superpaperflip", "settings of " + from, e);
+            Log.w("superpaperflip", "settings not taken: " + CrashReport.kind(e));
         }
         if (!taken) prefs(c).registerOnSharedPreferenceChangeListener(watch);
         return taken;
@@ -238,6 +238,6 @@ final class Folders {
         }
         File f = at(null, SETTINGS);
         if (f.isFile() && allowed() && write(c, f)) state(c).edit().putBoolean(UNWRITTEN, false).apply();
-        else Log.w("superpaperflip", "settings not written to " + f);
+        else Log.w("superpaperflip", "settings not written to the player's own file");
     }
 }

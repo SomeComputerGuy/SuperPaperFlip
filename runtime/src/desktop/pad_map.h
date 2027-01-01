@@ -60,9 +60,12 @@ std::vector<int> more_keys(const Map& keys, int function);  // which do it too u
 std::string write(const Map& map);
 std::optional<Map> read(const std::string& written, bool keys = false);
 
-// in the menus the button that jumps selects, the right or the lower one, and the other one goes back
-bool selects(const Map& map, int button);
-bool goes_back(const Map& map, int button);
+// In the menus the button that jumps selects, if it is the A or the B of the usual map, else its A does. The one for the Pixl goes back,
+// if it is one of the four on the right and does not select, else the other one of A and B.
+struct MenuButtons {
+    int select, back;
+};
+MenuButtons menu_buttons(const Map& map, const Map& usual);
 
 constexpr int kStickStep = 5, kDeadMost = 45, kFullLeast = 50;
 struct Zone {

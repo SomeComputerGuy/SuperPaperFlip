@@ -424,14 +424,16 @@ final class OptionsMenu extends Dialog {
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
         boolean again = e.getRepeatCount() > 0;
+        final Pads.InMenu does = Pads.inMenu(e.getDevice(), code);
+        if (does != Pads.InMenu.NONE) {
+            if (again) return true;
+            if (does == Pads.InMenu.GOES_BACK) onBackPressed();
+            else if (does == Pads.InMenu.SELECTS && getCurrentFocus() != null) getCurrentFocus().performClick();
+            return true;
+        }
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_L1: changeTab((tab + tabs.length - 1) % tabs.length, -1); return true;
             case KeyEvent.KEYCODE_BUTTON_R1: changeTab((tab + 1) % tabs.length, 1); return true;
-            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B:
-                if (again) return true;
-                if (!Pads.selects(e.getDevice(), code)) onBackPressed();
-                else if (getCurrentFocus() != null) getCurrentFocus().performClick();
-                return true;
             case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_BUTTON_SELECT:
                 if (!again) closeToGame();
                 return true;
@@ -446,8 +448,9 @@ final class OptionsMenu extends Dialog {
         return code == KeyEvent.KEYCODE_BUTTON_MODE || super.onKeyUp(code, e);  // Home / Guide only opens the settings, to pause the game
     }
 
-    private static boolean worksHere(int code) {
-        return Pads.menuButton(code) || code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1;
+    private static boolean worksHere(KeyEvent e) {
+        final Pads.InMenu does = Pads.inMenu(e.getDevice(), e.getKeyCode());
+        return does == Pads.InMenu.SELECTS || does == Pads.InMenu.GOES_BACK || e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_L1 || e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_R1;
     }
 
     @Override
@@ -456,7 +459,7 @@ final class OptionsMenu extends Dialog {
         if (e.getAction() == KeyEvent.ACTION_DOWN && a.pads().usedInMenu(e.getDevice()) && ofPad) fill();
         if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime()) || closing || MainActivity.ignoresInput()) return true;
         int code = e.getKeyCode();
-        if (options && !worksHere(code)) {
+        if (options && !worksHere(e)) {
             closeToGame();
             return true;
         }
@@ -1731,7 +1734,7 @@ final class OptionsMenu extends Dialog {
             try {
                 b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), (d, info, source) -> d.setTargetSampleSize(Math.max(1, info.getSize().getWidth() / wide)));
             } catch (IOException e) {
-                Log.w("superpaperflip", "no picture of a state", e);
+                Log.w("superpaperflip", "no picture of a state: " + CrashReport.kind(e));
             }
             final Bitmap shown = b;
             rows.post(() -> {

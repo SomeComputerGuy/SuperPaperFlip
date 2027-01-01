@@ -120,7 +120,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         tv = isTv(this);
         applyOrientation();
-        pads = new Pads(prefs, this::openOptions, this::shortcut, this::handsChanged);
+        pads = new Pads(prefs, this::openOptions, this::shortcut, this::handsChanged, () -> touch.use(false));
         getWindow().setDecorFitsSystemWindows(false);
         second = new SecondScreen(this);  // load() asks it for what is usual here
         load();
@@ -132,7 +132,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             stillAsks();
         } else {
             checkAndStart();
-            if (prefs.contains(GAME)) PageMotion.await(getWindow().getDecorView());
+            if (prefs.contains(GAME) && !WorkService.gameEnds()) PageMotion.await(getWindow().getDecorView());
         }
         jobs.here(this);
     }
@@ -332,13 +332,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void checkAndStart() {
         startWaits = false;
+        if (WorkService.gameEnds()) {
+            if (openDialogs.isEmpty()) new GameDialog(this).message(R.string.quit_saving).cancelable(false).show();
+            return;
+        }
         if (!foldersReady) {
             if (prefs.contains(GAME)) showWorkScreen(WorkService.Work.OPEN);
             if (!foldersAsked) startFolders();
             return;
         }
         if (WorkService.Work.running() != 0) {  // opened again while it works
-            showWorkScreen(WorkService.Work.running());
+            if (WorkService.Work.running() == WorkService.Work.OPEN && WorkService.Work.stopping() && chosen == null) showSetup(null);
+            else showWorkScreen(WorkService.Work.running());
             return;
         }
         if (WorkService.Work.takeFinished(this) || WorkService.Work.waits()) return;
@@ -470,11 +475,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void open(Uri file, String accepted) {
         Context app = getApplicationContext();
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
+        if (WorkService.Work.running() == 0) Native.stopOpening(false);
         if (WorkService.Work.start(this, WorkService.Work.OPEN, () -> {
             SharedPreferences p = app.getSharedPreferences("settings", MODE_PRIVATE);
             tried = file;
             Native.acceptGame(accepted != null ? accepted : p.getString(ACCEPTED, ""));
             int why = openGame(app, file, language);
+            if (WorkService.Work.stopping()) return null;
             if (why == 0 && accepted != null) {
                 if (Native.keepSave()) p.edit().putString(ACCEPTED, accepted).commit();
                 else why = R.string.save_not_kept;
@@ -485,8 +492,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 p.edit().putString(GAME, file.toString()).putString(GAME_NAME, fileName(app, file)).commit();
             }
             return why == 0 ? null : why + " " + (file.toString().equals(p.getString(GAME, "")) && p.contains(GAME_NAME) ? p.getString(GAME_NAME, "") : fileName(app, file));
-        })) showWorkScreen(WorkService.Work.OPEN);
+        })) chosen = null;
         else chosen = file;
+        showWorkScreen(WorkService.Work.OPEN);
     }
 
     static String fileName(Context c, Uri file) {
@@ -494,7 +502,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             try (Cursor q = c.getContentResolver().query(file, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                 if (q != null && q.moveToFirst() && q.getString(0) != null) return q.getString(0);
             } catch (RuntimeException e) {
-                Log.w(TAG, "the name of the game's file: " + e);
+                Log.w(TAG, "the name of the game's file: " + CrashReport.kind(e));
             }
         String s = file.getLastPathSegment();
         return s == null ? "" : s.substring(Math.max(s.lastIndexOf('/'), s.lastIndexOf(':')) + 1);
@@ -513,10 +521,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 default: return R.string.game_unreadable;
             }
         } catch (FileNotFoundException | SecurityException e) {
-            Log.w(TAG, "the game's file", e);
+            Log.w(TAG, "the game's file: " + CrashReport.kind(e));
             return R.string.game_gone;
         } catch (IOException | RuntimeException e) {  // also what the app that holds the file threw
-            Log.w(TAG, "the game's file", e);
+            Log.w(TAG, "the game's file: " + CrashReport.kind(e));
             return R.string.game_unreadable;
         }
     }
@@ -562,9 +570,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (kind == WorkService.Work.UPDATE) updater.finished(err, cancelled);
         else if (kind == WorkService.Work.COPY) folderPage.copied(err);
         else if (kind == WorkService.Work.OPEN) {
-            opened = err == null && chosen == null;
+            opened = err == null && chosen == null && !cancelled;
             if (opened || chosen != null) checkAndStart();
-            else {
+            else if (cancelled) {
+                if (setupPage == null || setupPage != screenRoot) showSetup(null);
+            } else {
                 String[] why = err.split(" ", 2);  // the text, and the file's name
                 final String text = getString(Integer.parseInt(why[0]), why[1]);
                 showSetup(text);
@@ -667,7 +677,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         try {
             getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (SecurityException e) {
-            Log.w(TAG, "the file has to be chosen again next time", e);
+            Log.w(TAG, "the file has to be chosen again next time: " + CrashReport.kind(e));
         }
         open(data.getData());
     }
@@ -730,7 +740,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         @Override public void onMain(Runnable r, long afterMs) { main.postDelayed(r, afterMs); }
         @Override public void onOwnThread(Runnable r) { new Thread(r, "files").start(); }
         @Override public Jobs.Window show(MainActivity a, int message, Runnable cancel) { return a.showWaiting(message, cancel); }
-        @Override public void failed(Exception e) { Log.w(TAG, "files", e); }
+        @Override public void failed(Exception e) { Log.w(TAG, "files: " + CrashReport.kind(e)); }
         @Override public void idle(MainActivity a) { if (a.startWaits) a.checkAndStart(); }
     });
     private boolean startWaits;  // for the jobs
@@ -799,10 +809,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             File to = null;
             String problem = "why_not_written";
             try {
-                to = File.createTempFile("fetched", null, app.getCacheDir());
+                to = File.createTempFile(FETCHED, null, app.getCacheDir());
                 problem = copy(app, file, to, most, stop);
             } catch (IOException | RuntimeException e) {
-                Log.w(TAG, "a file to copy", e);
+                Log.w(TAG, "a file to copy: " + CrashReport.kind(e));
             }
             if (to != null && (problem != null || stop.get()) && !to.delete()) Log.w(TAG, "not deleted: " + to);
             return Map.entry(problem == null ? "" : problem, to == null ? "" : to.getPath());
@@ -814,6 +824,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             givenUp.accept(a);
         });
     }
+
+    static final String FETCHED = "fetched";
 
     interface Fetched { void take(MainActivity a, File copy, String why); }
 
@@ -827,7 +839,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     try {
                         n = in.read(some);
                     } catch (IOException e) {
-                        Log.w(TAG, "a file to copy", e);
+                        Log.w(TAG, "a file to copy: " + CrashReport.kind(e));
                         return "why_file";
                     }
                     if (n <= 0) break;
@@ -835,7 +847,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     out.write(some, 0, n);
                 }
             } catch (FileNotFoundException | SecurityException e) {
-                Log.w(TAG, "a file to copy", e);
+                Log.w(TAG, "a file to copy: " + CrashReport.kind(e));
                 return "why_file";
             }
         }
@@ -1111,6 +1123,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return p[0];
     }
 
+    private View setupPage;
+
     /** The first page: the player's copy is chosen here. `problem`: why the last one cannot be played, or null. */
     private void showSetup(String problem) {
         setupMusic(null);
@@ -1131,6 +1145,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         View screen = bannerScreen(box, null);
         corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showSetupDetails(problem), true);
         setContentView(corner(screen, R.drawable.setup_help, R.string.menu_about, this::showLicenses, false));
+        setupPage = screenRoot;
         keepScreenOn();
     }
 
@@ -1165,7 +1180,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** How far the work of WorkService.Work is, also when the app is opened again while it runs. */
     void showWorkScreen(int kind) {
-        boolean compile = kind == WorkService.Work.COMPILE, update = kind == WorkService.Work.UPDATE, copy = kind == WorkService.Work.COPY;
+        boolean compile = kind == WorkService.Work.COMPILE, update = kind == WorkService.Work.UPDATE, copy = kind == WorkService.Work.COPY, open = kind == WorkService.Work.OPEN;
         LinearLayout box = card();
         TextView detail = cardText("");
         box.addView(statusLine(cardText(update ? updater.runningTitle() : getString(copy ? R.string.folder_copying : compile ? R.string.compile_running : opened || !prefs.contains(GAME) ? R.string.check_running : R.string.game_starting)), detail));
@@ -1173,7 +1188,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         ArtProgressBar bar = new ArtProgressBar(this);
         bar.setMax(10000);
         workCancel = compile ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : update ? cardButton(R.string.update_play, v -> stopWork(), false)
-                : copy ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : null;
+                : copy ? GameUi.redButton(cardButton(R.string.opt_cancel, v -> askStopWork(), false)) : cardButton(R.string.opt_cancel, v -> stopWork(), false);
+        if (open) workCancel.setVisibility(View.GONE);  // mostly it is done at once
         View screen = bannerScreen(box, workFooter(bar, workCancel));
         if (compile) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(PrepareService.Job.draws() ? R.string.pictures_info : R.string.compile_info)), false);
         if (update) corner(screen, R.drawable.setup_info, R.string.setup_details, () -> showInfo(getString(R.string.update_info)), false);
@@ -1189,7 +1205,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
             @Override
             public void run() {
-                if (!compile && !update && !copy || WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (WorkService.Work.running() != kind || screenRoot != mine || isDestroyed()) return;
+                if (open) {
+                    final long[] p = chosen == null ? Native.unpacked() : new long[2];
+                    if (p[1] > 0) {
+                        bar.setProgress(WorkService.of10000(p));
+                        detail.setText(getString(R.string.extract_detail_short, p[0] >> 20, (p[1] + (1 << 20) - 1) >> 20));
+                    }
+                    if (WorkService.Work.takesLong()) workCancel.setVisibility(View.VISIBLE);
+                    musicShown();
+                    handler.postDelayed(this, 500);
+                    return;
+                }
                 if (copy) {
                     bar.setProgress(WorkService.copied());
                     detail.setText(getString(R.string.work_detail, WorkService.percent(WorkService.copied()), WorkService.Work.elapsedSeconds() / 60, WorkService.Work.elapsedSeconds() % 60));
@@ -1230,6 +1257,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void stopWork() {
         WorkService.Work.markCancelled();
+        if (WorkService.Work.running() == WorkService.Work.OPEN) {
+            chosen = null;
+            Native.stopOpening(true);
+            showSetup(null);  // what is chosen there waits until the one before has ended
+            return;
+        }
         if (WorkService.Work.running() == WorkService.Work.UPDATE) Updater.stop(this);
         else if (WorkService.Work.running() == WorkService.Work.COPY) Native.folderStop();
         else PrepareService.Job.stop();
@@ -1639,7 +1672,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             final String why = f == null ? "" : Native.renewGame("fd:" + f.getFd());
             return why == null ? null : why.equals("disc_lost_damaged") ? R.string.disc_lost_damaged : why.equals("disc_lost_other") || why.equals("game_wrong") ? R.string.disc_lost_other : R.string.disc_lost_still;
         } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "the game's file", e);
+            Log.w(TAG, "the game's file: " + CrashReport.kind(e));
             return R.string.disc_lost_still;
         }
     }
@@ -1939,9 +1972,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void saveOnLeave() {
         if (!playing) return;
         runsFine();
-        if (!Native.gameShown() || !leaveState()) return;
-        leaveSaved = true;
-        Native.saveOnLeave();
+        if (Native.gameShown() && leaveState()) {
+            leaveSaved = true;
+            Native.saveOnLeave();
+        }
         if (Native.statesWorking()) WorkService.keepForStates(this);
     }
 
@@ -2675,7 +2709,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         super.onDestroy();
         if (!playing || !isFinishing()) return;
-        Native.stop();  // and the process: the game cannot start twice in one
+        handler.removeCallbacksAndMessages(null);
+        WorkService.endGame();
+        playing = false;
     }
 
     @Override
@@ -2702,7 +2738,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
         if (ignoresInput()) return true;
         // while the code is prepared, Back asks whether to stop
-        final boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
+        final boolean work = workCancel != null && workCancel.isShown() && workCancel.isEnabled();
         final KeyEvent k = Pads.pageKey(e, work);
         if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (k.getAction() == KeyEvent.ACTION_UP && workBackDown) workCancel.performClick();

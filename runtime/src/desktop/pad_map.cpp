@@ -25,8 +25,6 @@ Map with(std::initializer_list<std::pair<Function, int>> all) {
     return m;
 }
 
-int menu_button(const Map& map) { return map.code[kJump] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST; }
-
 bool of_mouse(int code) { return (code > kMouse + SDL_BUTTON_LEFT && code < kMouse + 32) || code == kWheelUp || code == kWheelDown; }
 
 bool of_pad(int code) { return code == kLeftTrigger || code == kRightTrigger || (code >= 0 && code < SDL_GAMEPAD_BUTTON_COUNT && code != SDL_GAMEPAD_BUTTON_GUIDE); }
@@ -156,8 +154,12 @@ std::optional<Map> read(const std::string& s, bool keys) {
     return m;
 }
 
-bool selects(const Map& map, int button) { return button == menu_button(map); }
-bool goes_back(const Map& map, int button) { return button == (menu_button(map) == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH); }
+MenuButtons menu_buttons(const Map& map, const Map& usual) {
+    const int a = usual.code[kJump], b = usual.code[kPixl], pixl = map.code[kPixl];
+    const int select = map.code[kJump] == b ? b : a;
+    const bool on_the_right = pixl >= SDL_GAMEPAD_BUTTON_SOUTH && pixl <= SDL_GAMEPAD_BUTTON_NORTH;
+    return {select, on_the_right && pixl != select ? pixl : select == a ? b : a};
+}
 
 Push scaled(Push p, const Zone& zone) {
     const float length = std::hypot(p.x, p.y), dead = (float)zone.dead / 100;

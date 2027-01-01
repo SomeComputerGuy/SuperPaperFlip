@@ -66,7 +66,7 @@ private:
     int frame(const ui::SetupPage& page);
     int event(const SDL_Event& e);
     void tell_info();
-    controls::Choosing pad_buttons() const;
+    pad_map::MenuButtons pad_buttons() const;
     std::string list_hint() const;
     int look_for(const std::string& title, browse::Walk& walk, std::string& path);
     void toggle_fullscreen();

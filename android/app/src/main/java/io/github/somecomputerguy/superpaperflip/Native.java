@@ -12,6 +12,8 @@ final class Native {
     static native String buildCommit();
     static native String licenses();
 
+    static native void stopOpening(boolean on);  // openGame() ends soon; false before the next one
+    static native long[] unpacked();             // bytes read of an archive, of; 0, 0: none is unpacked
     static native String openGame(String path, String language);
     // after openGame() said "game_changed": the number of the changed program ("" after an original one was opened); openGame() opens it after acceptGame() with that
     static native String changedGame();
@@ -55,8 +57,8 @@ final class Native {
     static native int backupThere();
     static native long backupStatesSize();
     static native String backupWrite(int file, int parts, String settings);
-    static native String[] backupRead(String[] names, int[] files);  // what each of them returns: Backup.Found
-    static native String[] backupReadFolder(String folder);
+    static native String[] backupRead(String[] names, int[] files, int look);  // what each of them returns: Backup.Found
+    static native String[] backupReadFolder(String folder, int look);
     static native String[] backupReadKept(String id);
     static native String backupWriteTo(String path, int parts, String settings, String note);  // a file by its path; `note` names it until it is whole
     static native void backupRemoveUnfinished(String note);
@@ -64,7 +66,7 @@ final class Native {
     static native boolean backupCopyOver(int whole, int file);
     static native String[] backupRestore(int parts, String settings);  // the error, then why some save states stay out; `settings`: a file with those in use, if they are restored
     static native String backupSettle();  // makes it so
-    static native void backupStop();    // backupRead() and backupReadFolder() end soon
+    static native void backupStop(int look);  // backupRead() and backupReadFolder() with this number or a lower one end soon
     static native void backupForget();
     static native String[] backupKept();  // for each: its name, when it was saved, "1" for a whole save, its files as "file:level:minutes played"
     static native int freeFile();  // 1 to 4, the first of the game's files without a save; 0: there is none
@@ -167,7 +169,8 @@ final class Native {
     static native void setFrameGenRiskAccepted(boolean on);
     /** flow: how fine the motion is searched, 0.25 to 1; times: pictures shown for one of the game */
     static native void applyFrameGen(boolean on, String dll, boolean quality, float flow, int times, boolean keepsTexts);
-    static native void stop();
+    static native void stop();        // waits for a save that the game writes
+    static native void endProcess();
     static native String reportInfo();
 
     static native String[] updateAddresses();

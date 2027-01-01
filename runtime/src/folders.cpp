@@ -423,7 +423,7 @@ Result copy(Copy& job) {
         sync(job.to.parent_path());
     }
     if (r != Result::Done) forget_unfinished(job.to);
-    LOG("[folders] %s to %s: %s", name(job.kind), job.to.string().c_str(),
+    LOG("[folders] copying %s: %s", name(job.kind),
         r == Result::Done ? "copied and checked" : r == Result::Stopped ? "stopped" : r == Result::NoSpace ? "no space" : r == Result::Different ? "the copy is not the same" : "not written");
     return r;
 }
@@ -538,7 +538,7 @@ bool Places::store(Lines lines) {
         text += name + "=" + value.substr(0, path) + (path == value.size() ? "" : written(value.substr(path))) + "\n";
     }
     if (!write_whole(file_, text)) {
-        LOG("[folders] not written: %s", file_.string().c_str());
+        LOG("[folders] the list of them is not written");
         return false;
     }
     lines_ = std::move(lines);

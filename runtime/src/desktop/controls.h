@@ -28,11 +28,9 @@ bool next(Press& press);  // of the controllers while hold() is on
 button_names::Pad last();
 pad_map::Map map(const button_names::Pad& pad);
 pad_map::Map map_of(SDL_JoystickID pad);
-struct Choosing {
-    int choose, back;
-};
-Choosing in_menu(const button_names::Pad& pad);    // as the player has set the controller, like everywhere in the options
-std::string choosing_hint(const button_names::Pad& pad, const Choosing& buttons);  // empty without a controller
+pad_map::MenuButtons in_menu(const button_names::Pad& pad);  // as the player has set the controller
+pad_map::MenuButtons in_menu(SDL_JoystickID pad);
+std::string choosing_hint(const button_names::Pad& pad, const pad_map::MenuButtons& buttons);  // empty without a controller
 void keep(const button_names::Pad& pad, const pad_map::Map& map);
 pad_map::Sticks sticks(const button_names::Pad& pad);
 void keep(const button_names::Pad& pad, const pad_map::Sticks& sticks);

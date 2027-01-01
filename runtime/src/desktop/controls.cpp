@@ -386,10 +386,7 @@ bool next(Press& press) {
     return true;
 }
 
-Pad last() {
-    const Open* p = find(g_last);
-    return p ? p->about : Pad{};
-}
+Pad last() { return about(g_last); }
 
 Map map(const Pad& pad) {
     if (!pad.key.empty())
@@ -397,19 +394,13 @@ Map map(const Pad& pad) {
     return pad_map::read(options::word(kButtons)).value_or(button_names::usual(pad));
 }
 
-Map map_of(SDL_JoystickID id) {
-    const Open* p = find(id);
-    return map(p ? p->about : Pad{});
-}
+Map map_of(SDL_JoystickID id) { return map(about(id)); }
 
-Choosing in_menu(const Pad& pad) {
-    const Map m = map(pad);
-    return pad_map::selects(m, SDL_GAMEPAD_BUTTON_SOUTH) ? Choosing{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST} : Choosing{SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH};
-}
+pad_map::MenuButtons in_menu(const Pad& pad) { return pad_map::menu_buttons(map(pad), button_names::usual(pad)); }
+pad_map::MenuButtons in_menu(SDL_JoystickID id) { return in_menu(about(id)); }
 
-
-std::string choosing_hint(const Pad& pad, const Choosing& b) {
-    return pad.key.empty() ? "" : ui::text("pick_buttons", {button_names::mark(pad, b.choose), button_names::mark(pad, b.back)});
+std::string choosing_hint(const Pad& pad, const pad_map::MenuButtons& b) {
+    return pad.key.empty() ? "" : ui::text("pick_buttons", {button_names::mark(pad, b.select), button_names::mark(pad, b.back)});
 }
 
 // The game's texts show the buttons of the controller used last. The keyboard, and a controller whose letters are not known: its own.
