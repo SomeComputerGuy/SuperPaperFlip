@@ -115,10 +115,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyOrientation();
         pads = new Pads(prefs, this::openOptions, this::shortcut, this::handsChanged);
         getWindow().setDecorFitsSystemWindows(false);
+        second = new SecondScreen(this);  // load() asks it for what is usual here
         load();
         pads.show();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
-        second = new SecondScreen(this);
         onTv = new TvOutput(this);
         if (playing) play();
         else {
