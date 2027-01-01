@@ -1194,13 +1194,10 @@ constexpr ChapterMark kMarks[] = {
     {ChapterMark::Shop, 93, 0, 1, 0, 999, -1, -1, 0},  // ta3_01
     {ChapterMark::Save, 94, 0, 1, 0, 999, -1, -1, 0},  // ta3_02
     {ChapterMark::Task, 94, 1, 1, 0, 114, -1, -1, 0},  // ta3_02
-    {ChapterMark::Task, 94, 1, 3, 0, 999, 816, -1, 0},  // ta3_02
     {ChapterMark::Boss, 95, 1, 1, 0, 115, -1, -1, 0},  // ta3_03
     {ChapterMark::Treasure, 95, 2, 1, 0, 999, 211, -1, 255},  // ta3_03
     {ChapterMark::Star, 96, 0, 1, 0, 999, -1, -1, 0},  // ta3_04
-    {ChapterMark::Task, 98, 1, 1, 0, 999, 816, -1, 0},  // ta3_06
     {ChapterMark::Chest, 99, 0, 1, 0, 999, 828, -1, 474},  // ta3_07
-    {ChapterMark::Task, 100, 1, 1, 0, 999, 816, -1, 0},  // ta3_08
     {ChapterMark::Lock, 101, 0, 1, 0, 121, -1, -1, 0},  // ta4_01
     {ChapterMark::Chest, 102, 0, 1, 120, 120, -1, -1, 19},  // ta4_02
     {ChapterMark::Key, 102, 0, 1, 0, 119, -1, -1, 19},  // ta4_02
