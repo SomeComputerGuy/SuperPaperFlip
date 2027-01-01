@@ -504,7 +504,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } else if (ready && !cancelled) showPicturesLeft(err);
         else {
             String full = cancelled ? null : spaceText();
-            showCompileStopped(full != null ? full : cancelled || err.isEmpty() ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, err));
+            showCompileStopped(full != null ? full : cancelled || err.isEmpty() ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, err.equals("why_ended") || err.equals("why_unread") ? getString(err.equals("why_ended") ? R.string.why_ended : R.string.why_unread) : err));
         }
     }
 
@@ -1096,7 +1096,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (why.startsWith("space ")) {  // prepare.h
             String[] bytes = why.split(" ");
             why = spaceText(Long.parseLong(bytes[1]), Long.parseLong(bytes[2]));
-        } else why = getString(why.equals("why_chip") ? R.string.why_chip : why.equals("why_unread") ? R.string.why_unread : R.string.why_not_written);
+        } else why = getString(switch (why) {
+            case "why_chip" -> R.string.why_chip;
+            case "why_unread" -> R.string.why_unread;
+            case "why_not_written" -> R.string.why_not_written;
+            default -> R.string.why_ended;  // PrepareService
+        });
         setupMusic(null);
         LinearLayout box = card();
         box.addView(cardText(getString(R.string.pictures_failed, why)));

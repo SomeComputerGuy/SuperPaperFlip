@@ -19,6 +19,7 @@
     <string name="pictures_failed">ゲームの画像をすべて描き直すことはできませんでした：%1$s\n\nそのまま遊べます。残りの画像はWiiと同じ見た目で表示されます。</string>
     <string name="why_chip">この機器のグラフィックチップまたはドライバーが対応していません</string>
     <string name="why_unread">ゲームの一部のファイルを読み込めません</string>
+    <string name="why_ended">準備が予期せず終了しました</string>
     <string name="pictures_play">今すぐ遊ぶ</string>
     <string name="pictures_go_on">画像を描き直す</string>
     <string name="compile_stop_title">ゲームコードの準備を止めますか？</string>

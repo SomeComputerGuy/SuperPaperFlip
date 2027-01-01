@@ -45,6 +45,7 @@ bool corner(const Frame& f, const DrawCall& d, const Pipeline& p, const std::vec
     if (from == 0) {
         for (uint32_t i = 0; i < 3; ++i) c[i] = at[i];
     } else {
+        if (from < 5) return false;  // made from a normal or a colour
         const uint16_t which = uint16_t(part::kCoord0 << (from - 5));
         if (!(p.layout & which)) return false;
         for (uint32_t i = 0; i < 2; ++i) c[i] = number(v[layout_offset(p.layout, which) + i]);

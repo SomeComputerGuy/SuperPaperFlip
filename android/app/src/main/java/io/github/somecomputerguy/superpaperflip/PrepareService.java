@@ -77,7 +77,7 @@ public final class PrepareService extends Service {
             draws = false;
             running = j;
             try {
-                if (!c.bindService(new Intent(c, PrepareService.class), j, BIND_AUTO_CREATE | BIND_IMPORTANT)) j.end.complete("the process does not start");
+                if (!c.bindService(new Intent(c, PrepareService.class), j, BIND_AUTO_CREATE | BIND_IMPORTANT)) j.end.complete("why_ended");
                 String err = j.end.get();
                 c.unbindService(j);
                 if (j.service != null) j.gone.await(GONE_MS, TimeUnit.MILLISECONDS);
@@ -159,10 +159,10 @@ public final class PrepareService extends Service {
         }
 
         @Override
-        public void onServiceDisconnected(ComponentName name) { end.complete("its process ended"); }
+        public void onServiceDisconnected(ComponentName name) { end.complete("why_ended"); }
 
         @Override
-        public void onBindingDied(ComponentName name) { end.complete("its process ended"); }
+        public void onBindingDied(ComponentName name) { end.complete("why_ended"); }
     }
 
     private static void send(Messenger to, int message, int first, int second, Bundle data, Messenger answers) {
@@ -280,7 +280,7 @@ public final class PrepareService extends Service {
         Native.setOption("redrawn", what.getBoolean(REDRAWN) ? 1 : 0);
         Native.acceptGame(what.getString(ACCEPTED));
         String image = what.getString(IMAGE);
-        if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != 0 : Native.openGame(image, "") != null) return "the game cannot be read";
+        if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != 0 : Native.openGame(image, "") != null) return "why_unread";
         return stopping ? "" : Native.prepare();
     }
 

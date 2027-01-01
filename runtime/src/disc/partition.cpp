@@ -2,7 +2,9 @@
 #include "partition.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 namespace disc {
 namespace {
@@ -34,7 +36,24 @@ bool Partition::lay_out(const std::vector<uint8_t>& boot, const std::vector<uint
     return true;
 }
 
+namespace {
+template <typename Read>
+bool try_to(const Read& read, bool again) {
+    if (read()) return true;
+    for (const int pause : {50, 200, 500}) {
+        if (!again) return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(pause));
+        if (read()) return true;
+    }
+    return false;
+}
+}  // namespace
+
 bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
+    return try_to([&] { return read_now(at, size, to); }, tries_again);
+}
+
+bool Partition::read_now(uint64_t at, uint32_t size, uint8_t* to) {
     memset(to, 0, size);
     const std::scoped_lock lock(reading_);
     auto it = parts_.upper_bound(at);
@@ -48,10 +67,13 @@ bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
 }
 
 bool Partition::file(const std::string& name, std::vector<uint8_t>& out) {
-    const std::scoped_lock lock(reading_);
-    for (const auto& [start, part] : parts_)
-        if (part.name == name) return out.resize(part.size), source().read_part(start, part, 0, part.size, out.data());
-    return false;
+    const auto it = std::ranges::find_if(parts_, [&](const auto& p) { return p.second.name == name; });
+    if (it == parts_.end()) return false;
+    out.resize(it->second.size);
+    return try_to([&] {
+        const std::scoped_lock lock(reading_);
+        return source().read_part(it->first, it->second, 0, it->second.size, out.data());
+    }, tries_again);
 }
 
 bool Partition::renew(std::unique_ptr<Partition> fresh) {

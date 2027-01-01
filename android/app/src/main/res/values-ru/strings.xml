@@ -19,6 +19,7 @@
     <string name="pictures_failed">Не удалось перерисовать все изображения игры: %1$s\n\nИграть всё равно можно: остальные выглядят как на Wii.</string>
     <string name="why_chip">графический чип этого устройства или его драйвер с этим не справляется</string>
     <string name="why_unread">некоторые файлы игры не читаются</string>
+    <string name="why_ended">подготовка неожиданно прервалась</string>
     <string name="pictures_play">Играть</string>
     <string name="pictures_go_on">Перерисовать</string>
     <string name="compile_stop_title">Остановить подготовку кода игры?</string>

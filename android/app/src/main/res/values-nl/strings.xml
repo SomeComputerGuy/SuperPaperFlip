@@ -19,6 +19,7 @@
     <string name="pictures_failed">Niet alle beelden van het spel konden opnieuw worden getekend: %1$s\n\nJe kunt toch spelen; de ontbrekende zien eruit als op de Wii.</string>
     <string name="why_chip">de grafische chip van dit apparaat of het stuurprogramma ervan kan het niet</string>
     <string name="why_unread">sommige bestanden van het spel kunnen niet worden gelezen</string>
+    <string name="why_ended">de voorbereiding is onverwacht gestopt</string>
     <string name="pictures_play">Nu spelen</string>
     <string name="pictures_go_on">Beelden tekenen</string>
     <string name="compile_stop_title">Spelcode voorbereiden stoppen?</string>

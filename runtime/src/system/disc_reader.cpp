@@ -27,25 +27,12 @@ struct Read {
     std::vector<uint8_t> data;
     bool done = false;
 };
-constexpr std::chrono::milliseconds kPauses[] = {std::chrono::milliseconds(50), std::chrono::milliseconds(200), std::chrono::milliseconds(500)};  // before a read is tried again
 disc::Partition* g_disc = nullptr;
 std::mutex g_mutex;
 std::condition_variable g_asked, g_done;
 std::deque<std::shared_ptr<Read>> g_reads;  // in the order they were asked for, until they are taken
 bool g_reading = false;                     // the thread uses the disc
 std::atomic<bool> g_lost{false};            // changes with g_mutex
-
-bool read(disc::Partition& disc, Read& r) {
-    if (disc.read(r.at, (uint32_t)r.data.size(), r.data.data())) return true;
-    for (const auto pause : kPauses) {
-        std::this_thread::sleep_for(pause);
-        if (!disc.read(r.at, (uint32_t)r.data.size(), r.data.data())) continue;
-        LOG("[disc] %zu bytes at %llX could only be read at another try", r.data.size(), (unsigned long long)r.at);
-        return true;
-    }
-    LOG("[disc] cannot read %zu bytes at %llX", r.data.size(), (unsigned long long)r.at);
-    return false;
-}
 
 void work() {
     platform::set_thread_name("disc");
@@ -60,7 +47,8 @@ void work() {
         g_reading = true;
         disc::Partition* disc = g_disc;
         lock.unlock();
-        const bool good = read(*disc, *next);
+        const bool good = disc->read(next->at, (uint32_t)next->data.size(), next->data.data());
+        if (!good) LOG("[disc] cannot read %zu bytes at %llX", next->data.size(), (unsigned long long)next->at);
         lock.lock();
         next->done = good;
         // what nobody waits for any more is no reason to stop the game

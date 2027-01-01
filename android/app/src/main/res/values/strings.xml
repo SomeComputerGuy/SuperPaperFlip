@@ -22,6 +22,7 @@
     <string name="pictures_failed">The game\'s pictures could not all be redrawn: %1$s\n\nYou can play all the same; the missing ones look as they did on the Wii.</string>
     <string name="why_chip">this device\'s graphics chip or its driver can\'t do it</string>
     <string name="why_unread">some files of the game can\'t be read</string>
+    <string name="why_ended">the preparation ended unexpectedly</string>
     <string name="pictures_play">Play now</string>
     <string name="pictures_go_on">Redraw the pictures</string>
     <string name="compile_stop_title">Stop preparing the game code?</string>

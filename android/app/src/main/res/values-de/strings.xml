@@ -19,6 +19,7 @@
     <string name="pictures_failed">Es konnten nicht alle Bilder des Spiels neu gezeichnet werden: %1$s\n\nDu kannst trotzdem spielen; die fehlenden sehen aus wie auf der Wii.</string>
     <string name="why_chip">der Grafikchip dieses Geräts oder sein Treiber kann es nicht</string>
     <string name="why_unread">einige Dateien des Spiels können nicht gelesen werden</string>
+    <string name="why_ended">die Vorbereitung wurde unerwartet beendet</string>
     <string name="pictures_play">Jetzt spielen</string>
     <string name="pictures_go_on">Bilder zeichnen</string>
     <string name="compile_stop_title">Vorbereiten des Spielcodes anhalten?</string>

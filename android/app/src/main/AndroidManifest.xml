@@ -84,7 +84,6 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-initiated local translation and compilation of a user-owned game dump, with visible progress." />
         </service>
-        <!-- crash logs, read only, for the app the player shares them with (CrashLogs) -->
         <activity-alias
             android:name=".SafeMode"
             android:exported="false"
@@ -99,6 +98,7 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
+        <!-- crash logs, read only, for the app the player shares them with (CrashLogs) -->
         <provider
             android:name=".CrashLogProvider"
             android:authorities="${applicationId}.crashlogs"

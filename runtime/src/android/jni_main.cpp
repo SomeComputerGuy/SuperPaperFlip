@@ -475,6 +475,7 @@ static struct {
     std::unique_ptr<hud::LevelPage> page;
     const std::vector<hud::Piece>* pieces = nullptr;
     hud::Choices choices;
+    std::atomic<bool> disc_back{false};  // what could not be read meanwhile is asked for again, by a new page
 } g_second;
 JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
     if (g_second.plan.page == hud::Page::Dark) page_scene(1).place_dark(w, h);
@@ -492,6 +493,7 @@ void level_page() {
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
+    if (g_second.disc_back.exchange(false) && g_second.page) g_second.pieces = nullptr, g_second.page.reset(), level_page();
     d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu, d.game_there = gfx::picture_shared(), d.level_there = !g_second.page || g_second.page->there();
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
     d.known = hud::connected();
@@ -649,7 +651,7 @@ JNI_FN(jboolean, discLost)(JNIEnv*, jclass) { return live::disc_lost(); }
 // openGame() for the running game, whose file could not be read any more; it goes on then. null: done; else the name of a text
 JNI_FN(jstring, renewGame)(JNIEnv* env, jclass, jstring path) {
     const std::string why = g_game->renew(jstr(env, path));
-    if (why.empty()) live::disc_back();
+    if (why.empty()) live::disc_back(), g_second.disc_back = true;
     return why.empty() ? nullptr : env->NewStringUTF(why.c_str());
 }
 // bits of live::news()

@@ -176,7 +176,7 @@ final class Folders {
         return !to.exists() && f.renameTo(to) ? to : null;
     }
 
-    private static Handler writer;
+    private static Handler writer;  // it takes the lock of this class: never wait for it with the lock
     private static SharedPreferences.OnSharedPreferenceChangeListener watch;
 
     static synchronized void watchSettings(Context activity) {
@@ -197,7 +197,7 @@ final class Folders {
     }
 
     /** The settings that are in this file, which is theirs from the next start on. The one until now keeps what it has. false: all is as before. */
-    static synchronized boolean takeSettings(Context activity, File from) {
+    static boolean takeSettings(Context activity, File from) {
         Context c = activity.getApplicationContext();
         prefs(c).unregisterOnSharedPreferenceChangeListener(watch);
         java.util.concurrent.FutureTask<Boolean> take = new java.util.concurrent.FutureTask<>(() -> {
@@ -224,7 +224,10 @@ final class Folders {
     }
 
     private static void writeSettings(Context c) {
-        if (!custom(SETTINGS)) return;
+        if (!custom(SETTINGS)) {
+            state(c).edit().putBoolean(UNWRITTEN, false).apply();
+            return;
+        }
         File f = at(null, SETTINGS);
         if (f.isFile() && allowed() && write(c, f)) state(c).edit().putBoolean(UNWRITTEN, false).apply();
         else Log.w("superpaperflip", "settings not written to " + f);

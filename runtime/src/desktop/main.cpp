@@ -410,7 +410,7 @@ int run(int argc, char** argv) {
             } else if (live::disc_lost() && !states::waits_at_start()) open &= lost_disc::at_start(stage);
             else stage.show(starting());
         } else if (stage.is_open()) {
-            if (gfx::frames_finished() >= covered) stage.close();
+            if (gfx::frames_finished() >= covered || live::disc_lost()) stage.close();
         } else {
             if (wanted) {
                 overlay::settings_opened();

@@ -53,6 +53,7 @@ public:
         if (why == "game_wrong") return nullptr;
         if (game->disc_ && !game->load(found, error, why)) game->disc_ = nullptr;
         if (game->disc_) {
+            game->disc_->tries_again = true;
             crash_info::set("game", "game files: " + game->version());
             return game;
         }

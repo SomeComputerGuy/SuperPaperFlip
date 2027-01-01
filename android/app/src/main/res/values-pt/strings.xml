@@ -19,6 +19,7 @@
     <string name="pictures_failed">Não foi possível redesenhar todas as imagens do jogo: %1$s\n\nPodes jogar na mesma; as que faltam aparecem como na Wii.</string>
     <string name="why_chip">o chip gráfico deste dispositivo ou o seu controlador não consegue fazê-lo</string>
     <string name="why_unread">não é possível ler alguns ficheiros do jogo</string>
+    <string name="why_ended">a preparação terminou inesperadamente</string>
     <string name="pictures_play">Jogar agora</string>
     <string name="pictures_go_on">Redesenhar imagens</string>
     <string name="compile_stop_title">Parar a preparação do código do jogo?</string>

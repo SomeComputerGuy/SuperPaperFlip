@@ -13,6 +13,7 @@ namespace disc {
 class Partition {
 public:
     virtual ~Partition() = default;
+    bool tries_again = false;  // a read that fails is done again after a moment, a few times: for the running game, whose drive may hiccup
     // Bytes that belong to no file are zero, whatever the source has there: the game reads a few bytes past the end of some
     // files and needs them so. That is also why a read that starts in a file gets nothing of the next one: rebuilt images have
     // them close together. false: a file cannot be read.
@@ -49,6 +50,7 @@ protected:
     std::vector<uint8_t> metadata_;
 
 private:
+    bool read_now(uint64_t at, uint32_t size, uint8_t* to);
     Partition& source() { return fresh_ ? *fresh_ : *this; }
 
     std::unique_ptr<Partition> fresh_;

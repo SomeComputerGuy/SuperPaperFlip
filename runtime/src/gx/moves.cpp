@@ -118,7 +118,7 @@ Moves::Way Moves::take(const Scene& s) {
         if (p.topology != Topology::Triangles || p.cull == 3 || s.skip[n]) return;
         const State& st = f.states[d.state];
         const std::vector<uint32_t>& words = d.vertices_in_frame ? f.vertices : s.cached;
-        const uint32_t stride = layout_words(p.layout), place = layout_offset(p.layout, part::kPosition);
+        const uint32_t place = layout_offset(p.layout, part::kPosition);
         if (d.state != state || d.pipeline != pipeline) {
             state = d.state, pipeline = d.pipeline;
             slot = -1;

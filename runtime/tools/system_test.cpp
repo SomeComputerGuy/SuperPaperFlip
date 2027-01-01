@@ -312,6 +312,7 @@ static void lost_disc() {
     using namespace console;
     Cpu c = new_console();
     Disc disc(0x200);
+    disc.tries_again = true;
     ios_start(&disc, 0x52385050);
     strcpy((char*)ppc_ptr(kData), "/dev/di");
     const auto send = [&](uint32_t at, std::initializer_list<uint32_t> words) {
