@@ -103,15 +103,8 @@ struct Controller {
 struct MemoryGuard {
     static constexpr double kDownEvery = 1.0, kRoomFor = 60.0, kUpEvery = 10.0;
     int cap = 0;
-    int floor = 0;
     double sinceDown = 1e9, sinceUp = 1e9, room = -1;
 
-    static int one_x_level(float base, int lowest) {
-        int l = 0;
-        while (l < lowest && base * kLevels[l] > 1.0f + 1e-4f) l++;
-        return l;
-    }
-    void start_capped(int level) { cap = floor = level; sinceDown = 0; room = -1; }
     int step(double seconds, int headroomMb, int lineMb, int level, int lowest) {
         sinceDown += seconds;
         sinceUp += seconds;
@@ -126,7 +119,7 @@ struct MemoryGuard {
             return to;
         }
         if (headroomMb < 2 * lineMb) { room = -1; return std::max(level, cap); }
-        if (cap > floor) {
+        if (cap > 0) {
             room = room < 0 ? 0 : room + seconds;
             if (room >= kRoomFor && sinceDown >= kRoomFor && sinceUp >= kUpEvery) {
                 cap--;
