@@ -374,6 +374,8 @@ final class CrashLogs {
         return new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8);
     }
 
+    private static android.content.BroadcastReceiver picks;  // of the last share menu, while no target was picked
+
     /** Android's share menu with these logs attached and the app and device in the text */
     static void share(MainActivity a, SharedPreferences prefs, List<File> logs, Consumer<MainActivity> then, Consumer<MainActivity> cancelled) {
         if (logs.isEmpty()) return;
@@ -400,18 +402,18 @@ final class CrashLogs {
         // told when the user picked a target (not when the menu is cancelled): then the logs count
         // as shared
         Context app = a.getApplicationContext();
-        OwnReceiver.register(app, ACTION_SHARED, new android.content.BroadcastReceiver() {
+        if (picks != null) app.unregisterReceiver(picks);
+        picks = new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
                 java.util.Set<String> s = shared(prefs);
                 s.addAll(names);
                 prefs.edit().putStringSet("crash_shared", s).apply();
-                try {
-                    app.unregisterReceiver(this);
-                } catch (IllegalArgumentException ignored) {
-                }
+                app.unregisterReceiver(this);
+                picks = null;
             }
-        });
+        };
+        OwnReceiver.register(app, ACTION_SHARED, picks);
         android.app.PendingIntent picked = android.app.PendingIntent.getBroadcast(a, 0,
                 new Intent(ACTION_SHARED).setPackage(a.getPackageName()),
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
