@@ -27,7 +27,6 @@ void ppcop_call(Cpu* __restrict c);
 namespace recomp {
 
 bool g_interpret_all = false;
-void (*g_before_instruction)(Cpu* c, uint32_t w, uint32_t pc) = nullptr;
 
 namespace {
 
@@ -127,7 +126,6 @@ void interpret(Cpu* c, uint32_t pc) {
             }
         }
         const uint32_t w = ld32(pc);
-        if (g_before_instruction) g_before_instruction(c, w, pc);
         const Instruction& i = table[index_of(w)];
         if (i.kind == Kind::Op || i.kind == Kind::Unhandled) {
             i.op(c, w, pc);

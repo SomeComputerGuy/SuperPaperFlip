@@ -18,7 +18,9 @@ void start_first_thread(uint32_t entry, void (*prepare)(Cpu* c));
 void select_thread(Cpu* c);  // the game's SelectThread(yield)
 // to the more urgent thread that an interrupt handler has made ready (c->preempt); at the start of `function`, or 0 in a loop
 void give_way(Cpu* c, uint32_t function);
-uint64_t& away();            // the work that interrupts and more urgent threads have done so far while the running one could not go on
+
+// Another thread's functions run here for a while (aside.h): with what it has in the game's memory, and as the only one that is ready.
+void stand_in(uint32_t thread, bool on);
 
 // ---- save states. Host stacks cannot be kept: the return addresses on the game's own stacks tell the calls, and every
 // thread makes them again, each function going on at its call (ppc_entry).

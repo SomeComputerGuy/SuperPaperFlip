@@ -27,6 +27,7 @@
 #include "drawn_again.h"
 #include "fifo_writer.h"
 #include "gx/bounding_box.h"
+#include "gx/hash.h"
 #include "guest_map.h"
 #include "gx/parser.h"
 #include "gx/pipe.h"
@@ -85,8 +86,8 @@ namespace {
           "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h, hud/page.h): each change\n"
           "  --touch <n>:<button>       at field n that button of its page is touched; pieces: all that is on the page is written; spoilers0 to 2: that option, and the HP of bosses\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
-          "  --drawn-again <file> <n>   with --interpret and --changed: what drawing a step once more (rate.h) changed in memory, and the\n"
-          "                             instructions that did; every n-th time also what none of them wrote (0: never)\n"
+          "  --drawn-again <n>          with --changed: whether each n-th picture between two steps (rate.h) has changed anything\n"
+          "  --sums <file> <n>          a sum of the whole memory at each n-th field; the time the storage takes doesn't count\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
           "  --sound <file>             what the console plays, as WAV\n"
@@ -131,7 +132,8 @@ wii::Bytes read_file(const std::string& path) {
 }
 
 uint32_t g_last_field = 2000, g_title_at = 0;
-FILE* g_log = nullptr;
+FILE *g_log = nullptr, *g_sums = nullptr;
+uint32_t g_sums_each = 1;
 std::string g_memory_file;
 bool g_list_items = false;
 std::map<std::string, uint64_t> g_counts;
@@ -244,6 +246,7 @@ bool g_memory_there = false;  // the console's
     }
     drawn_again::end();
     if (g_log) fclose(g_log);
+    if (g_sums) fclose(g_sums);
     if (g_sound.file) end_sound();
     fflush(stdout);
     _Exit(status);
@@ -501,6 +504,11 @@ void follow_hud(uint32_t fields) {
 }
 
 void retrace(uint32_t fields) {
+    if (g_sums && fields % g_sums_each == 0) {
+        uint64_t sum = 0;
+        for (const auto& [at, size] : console::kStateMemory) sum = sum * 31 + gx::quick_hash(ppc_ptr(at), size);
+        fprintf(g_sums, "%u %016" PRIx64 "\n", fields, sum);
+    }
     if (g_hud.on) follow_hud(fields);
 #ifdef HEADLESS_DRAWS
     use_slots(fields);
@@ -555,6 +563,10 @@ input::Remote player(uint64_t time) {
 
 class Reports : public gx::Output {
     void draw(const gx::Registers& r, const gx::Draw& d) override { g_box.draw(r, d); }
+    void aside(bool begins) override {
+        if (begins) box_before_ = g_box.state();
+        else g_box.set_state(box_before_);
+    }
     void action(const gx::Registers& r, uint8_t reg, uint32_t value, uint64_t) override {
         g_box.action(r, reg, value);
         if (reg == gx::bp::kCopy && (value & 0x4000)) picture_ = true;
@@ -569,6 +581,7 @@ class Reports : public gx::Output {
     }
 
 public:
+    gx::BoundingBox::State box_before_{};
     bool picture_ = false;  // copied to the display
     bool signal_ = false;   // told the game that it is here
 };
@@ -626,8 +639,7 @@ int run(int argc, char** argv) {
     std::string code, error, folder = argv[1];
     bool interpret = false, changed = false;
     int language = -1;
-    std::string state_at, drawn_file;
-    uint32_t drawn_each = 0;
+    std::string state_at;
     std::vector<std::string> without;
     std::vector<Watched> watched;
     wii::Bytes text;
@@ -661,7 +673,8 @@ int run(int argc, char** argv) {
         else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
-        else if (option == "--drawn-again") drawn_file = next(), drawn_each = whole<uint32_t>(next());
+        else if (option == "--drawn-again") drawn_again::begin(std::max(1u, whole<uint32_t>(next())));
+        else if (option == "--sums") { if (!(g_sums = fopen(next(), "w"))) usage(); g_sums_each = std::max(1u, whole<uint32_t>(next())); }
         else if (option == "--items") g_list_items = true;
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
@@ -734,7 +747,7 @@ int run(int argc, char** argv) {
     if (!state_at.empty() && !names.contains(state_at)) fatal("the map has no %s", state_at.c_str());
     std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
     if (!state_at.empty()) g_state.function = names.at(state_at);
-    if (changed && (!mods::find_sites(program, names, source.sites, error) || !rate::find_sites(program, names, source.sites, error))) fatal("%s", error.c_str());
+    if (changed && (!mods::find_sites(program, names, source.sites, error) || !rate::find_sites(program, source.sites, error))) fatal("%s", error.c_str());
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (g_hud.on)
         g_hud.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[&disc] { return art::read_signs(*disc); }, art::read_icons(std::shared_ptr<disc::Partition>(std::shared_ptr<void>(), disc.get())), mods::message,
@@ -749,7 +762,6 @@ int run(int argc, char** argv) {
         recomp::Program complete;
         if (!source.load(complete, error)) fatal("%s", error.c_str());
         mark_functions(complete);
-        if (!drawn_file.empty()) drawn_again::begin(drawn_file.c_str(), drawn_each);
     } else {
         std::filesystem::create_directories(code);
         const std::string key = recomp::code_cache_key(source, code);

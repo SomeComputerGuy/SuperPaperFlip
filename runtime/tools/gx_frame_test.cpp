@@ -665,6 +665,13 @@ void test_written_memory() {
     draws.call(0x80000200, uint32_t(indices.size()));
     draws.push_back(kSceneDrawn);
     end.bp(bp::kCopy, 0x4000).bp(bp::kDrawDone, 2);
+    // a picture between two steps: of another place, and the next one finds the registers as they were
+    std::fill_n(mem.begin() + 0x180, 9, uint8_t(77));
+    Stream aside;
+    aside.u8(kAside).cp(cp::kArrayBase, 0x180);
+    aside.insert(aside.end(), draws.begin(), draws.end());
+    aside.insert(aside.end(), end.begin(), end.end());
+    aside.u8(kAsideOver);
     for (uint32_t i = 0; i < 300; ++i) {
         std::fill_n(mem.begin() + 0x100, 9, uint8_t(i));
         g.memory_written(0x80000100, 9);
@@ -672,13 +679,16 @@ void test_written_memory() {
         std::fill_n(mem.begin() + 0x100, 9, uint8_t(i + 1));
         g.commands(end.data(), end.size());
         g.wait_for_signals();
-        CHECK(reports == i + 1);
+        CHECK(reports == 2 * i + 1);
+        g.commands(aside.data(), aside.size());
+        g.wait_for_signals();
+        CHECK(reports == 2 * i + 2);
     }
     g.wait_until_drawn(g.position());
     g.stop();
     t.join();
-    CHECK(seen.size() == 600);
-    for (uint32_t i = 0; i < 300; ++i) CHECK(seen[2 * i] == word(float(i & 0xFF)) && seen[2 * i + 1] == word(float(i & 0xFF)));
+    CHECK(seen.size() == 1200);
+    for (uint32_t i = 0; i < 600; ++i) CHECK(seen[2 * i] == word(i % 2 ? 77.0f : float(i / 2 & 0xFF)) && seen[2 * i + 1] == seen[2 * i]);
 }
 
 void test_damaged_frames() {

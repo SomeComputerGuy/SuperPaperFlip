@@ -59,6 +59,14 @@ void graphics_signal(uint32_t signal, const DrawnBox& box) {
     g_seen.push_back({signal, box});
 }
 
+void hold_signals(bool on) {
+    static decltype(g_seen) held;
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    if (on) held.swap(g_seen);
+    else g_seen.swap(held);
+    (on ? g_seen : held).clear();
+}
+
 bool graphics_signals_wait() {
     const std::lock_guard<std::mutex> lock(g_mutex);
     return !g_seen.empty();

@@ -21,12 +21,15 @@
 #include "recomp/interpreter.h"
 #include "recomp_table.h"
 #include "runtime.h"
+#include "system/aside.h"
 #include "system/boot.h"
+#include "system/clock.h"
 #include "system/ios.h"
 #include "system/machine.h"
 #include "system/natives.h"
 #include "system/own_words.h"
 #include "system/settings.h"
+#include "system/state.h"
 #include "system/threads.h"
 #include "system_test.h"
 
@@ -348,6 +351,54 @@ static void threads() {
     check(g_log == std::vector<uint32_t>{0, 0x10, 0x20, 1, 0x11, 0x21, 2, 0x12, 0x22, 0x50, 0x51, 0x52}, "threads of the same priority take turns, less urgent ones wait");
 }
 
+// What runs aside leaves nothing, wherever it writes, and whether it ends or not.
+static void aside_tests() {
+    using namespace console;
+    constexpr uint32_t kThread = kData + 0x8000;
+    Cpu c = new_console(4000);
+    gx::Pipe& pipe = hardware::pipe();
+    pipe.set_linked(true);
+    st32(kData + 0x1000, 11), st32(kData + 0x5000, 12), st32(0x90001000, 13);
+    Bytes memory;
+    const auto all = [] {
+        Bytes b;
+        for (const auto& [at, size] : kStateMemory) b.insert(b.end(), ppc_ptr(at), ppc_ptr(at) + size);
+        return b;
+    };
+    const auto nothing_stays = [&](const char* what, bool ends, void (*run)(Cpu*)) {
+        const Machine before = machine;
+        const int32_t budget = c.budget;
+        const gx::Pipe::State sent = pipe.state();
+        const bool ended = aside::run(&c, c, kThread, run);
+        check(ended == ends && all() == memory && !memcmp(&before, &machine, sizeof before) && c.budget == budget && pipe.state().position == sent.position && pipe.state().held == sent.held && !memcmp(pipe.state().line, sent.line, sent.held), std::string("nothing stays of what runs aside: ") + what);
+    };
+    memory = all();
+    for (int i = 0; i < 3; i++)
+        nothing_stays("it writes", true, [](Cpu* c) {
+            st32(kData + 0x1000, 1), st32((kData + 0x1000) | guestmap::kUncached, 2), st32((kData + 0x5000) | guestmap::kUncached, 3), st32(kData + 0x5004, 4);
+            memset(ppc_ptr(0x90001000), 7, 100000);
+            std::thread([] { st32(0x91000000, 5); }).join();
+            machine.video.fields += 9, c->budget -= 1000, c->r[1] -= 64, st32(c->r[1], 6);
+        });
+    const uint8_t begun[5] = {0x61, 1, 2, 3, 4};
+    pipe.write(begun, sizeof begun);
+    nothing_stays("it draws", true, [](Cpu* c) { ppc_hw_write(c, 0xCC008000, 0x61000001, 4); });
+    // the game writes everywhere between two times, also where it has not for long
+    bool good = true;
+    for (uint32_t i = 0; i < 200; i++) {
+        const uint32_t at = 0x90200000 + (i * 7919 % 300) * 0x5004;
+        st32(at, i), c.r[5] = at + i % 5 * 0x8000;
+        memory = all();
+        good &= aside::run(&c, c, kThread, [](Cpu* c) { st32(c->r[5], 0xFFFFFFFF), st32(c->r[5] + 0x12340, 1); }) && all() == memory;
+    }
+    check(good, "nor while the game writes in between");
+    aside::no_more();
+    nothing_stays("it gives a device an order", false, [](Cpu* c) { st32(kData, 9), ppc_hw_write(c, 0xCD006800, 1, 4); });
+    nothing_stays("it waits for a time that does not come", false, [](Cpu* c) { for (;;) c->budget -= 100000, ppc_clock(c); });
+    nothing_stays("it waits for another thread", false, [](Cpu* c) { st16(kThread + 0x2C8, 4), c->r[3] = 0, select_thread(c); });
+    pipe.set_position(0), pipe.set_linked(false);
+}
+
 // the game's own functions that ours take the place of: comparing texts, and the shapes of a room by name
 void searches() {
     Cpu c{};
@@ -439,6 +490,7 @@ int main(int argc, char** argv) {
     hud_tests();
     interrupts();
     threads();
+    aside_tests();
     printf("%s\n", g_failed ? "FAILED" : "all ok");
     fflush(stdout);
     _Exit(g_failed != 0);  // threads of the test are left

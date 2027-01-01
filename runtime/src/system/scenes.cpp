@@ -4,6 +4,7 @@
 #include <atomic>
 #include <chrono>
 
+#include "aside.h"
 #include "machine.h"
 
 namespace scenes {
@@ -96,6 +97,7 @@ void set_talk_on(bool on) { g_talk_on = on; }
 // were let go, into r29.
 void asks(Cpu* c) {
     constexpr uint32_t kKeepsLetGo = 0x7C7D1B78;
+    if (console::aside::running()) return;
     if (!c->lr || ld32(c->lr - 12) == kKeepsLetGo) return;
     g_asked = kAsked;
 }
@@ -109,6 +111,7 @@ void turns_page(Cpu* c) {
 // The same where a whole page waits for the player.
 void leaves_page(Cpu* c) {
     turns_page(c);
+    if (console::aside::running()) return;
     if (g_steps - g_page_last > kPageGap) g_page_since = g_steps;
     g_page_last = g_steps;
     if (!g_talk_on || g_asked || g_jump_held < kHeldFor || g_steps - g_page_since < kPageSeen) return;

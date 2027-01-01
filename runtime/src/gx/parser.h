@@ -20,6 +20,10 @@ enum class Primitive : uint8_t { Quads, Quads2, Triangles, Strip, Fan, Lines, Li
 constexpr uint8_t kKeepRegisters = 0x50, kRestoreRegisters = 0x58;
 // and a third one: the scene is drawn, the counters and texts over it follow
 constexpr uint8_t kSceneDrawn = 0x70;
+// What the game draws between these two is as if it had not been (system/aside.h): the registers are the same again.
+constexpr uint8_t kAside = 0x78, kAsideOver = 0x7C;
+// The bytes after it, as many as its second one says, come a second time: nothing is done.
+constexpr uint8_t kAgain = 0x74;
 
 struct List {
     uint32_t address;  // as in the stream
@@ -50,6 +54,7 @@ public:
     virtual void list_end(const Registers&, const List&) {}
     virtual void vertex_cache_invalidated() {}
     virtual void scene_drawn() {}
+    virtual void aside(bool /*begins*/) {}
 
     // Not empty: what was wrong with the last draw or action. The parser stops there and names the place.
     const std::string& failure() const { return failure_; }
@@ -78,7 +83,7 @@ public:
     // Everything before this byte of the stream has been carried out.
     uint64_t position() const { return position_; }
     // bytes at the end of the stream so far that are only a part of a command
-    size_t unfinished() const { return partial_.size(); }
+    size_t unfinished() const { return !partial_.empty() && partial_[0] == kAgain ? 0 : partial_.size(); }
 
     // A save state is loaded: the stream goes on with another command, whatever the last one was.
     void load(const Registers& saved) {
@@ -110,7 +115,7 @@ private:
     Registers registers_;
     Counts counts_;
     std::vector<uint8_t> partial_;
-    Registers kept_;
+    Registers kept_, before_;
     bool added_ = false;
     uint64_t position_ = 0;
     uint64_t command_end_ = 0;       // in the stream, of the command that is carried out now
