@@ -321,6 +321,8 @@ void signs() {
 
     shape("A2_mon", 400, 0), l->look++;
     show();
+    check(!has("door>place_town_02_out"), "a locked gate is no way yet");
+    s.story = 65, show();
     check(has("door>place_town_02_out"), "the gate says where it leads to " + seen);
 
     // The top of the tower: seven doors side by side, and who stands there

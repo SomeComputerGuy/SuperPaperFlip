@@ -63,6 +63,9 @@ void hidden() {
         const std::vector<int> open = chapter_open(chapter_room(room), last, 0);
         check(std::ranges::any_of(kLinks, [&](const ChapterLink& l) { return l.b >= 0 && l.what & ChapterLink::Secret && (!strcmp(kRooms[l.a].name, room) || !strcmp(kRooms[l.b].name, room)) && l.found >= 0 && std::ranges::binary_search(open, (int)l.a) && std::ranges::binary_search(open, (int)l.b); }), std::string("the main way to ") + room + " is there at the end");
     }
+    const float dungeon[3] = {0, 0, 0};
+    check(chapter_way(at("ta4_12", 122), 0, "ta4_12", dungeon, "ta4_03").shown && !chapter_way(at("ta4_03", 122), 0, "ta4_03", dungeon, "ta4_12").shown, "a pipe that is hidden on one side only shows on the other");
+    check(!chapter_way(at("ta4_12", 122), 0, "ta4_12", dungeon, "ta4_15").shown, "no way to a room that is not on the map yet");
     for (const ChapterLink& l : kLinks) check(l.found < 0 || l.what & ChapterLink::Secret, "only hidden ways have to be found");
     check(!seen(at("ls2_01", 371), "ls2_03") && seen(at("ls2_01", 373), "ls2_03") && !seen(at("ls4_11", 410), "ls4_12"), "a trap and the end of the story are not told before");
 }
