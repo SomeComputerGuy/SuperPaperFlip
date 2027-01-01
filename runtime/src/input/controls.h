@@ -10,7 +10,8 @@
 
 namespace input {
 
-// A controller's buttons by their place, not by what is printed on them.
+// What a controller's buttons do, named after the places that do it on Nintendo's controllers: kEast jumps. Which button that is on
+// another controller is for desktop/pad_map.cpp and Android's InputMapper to say; they usually go by the letters printed on it.
 enum PadButton : uint32_t {
     kSouth = 1 << 0, kEast = 1 << 1, kWest = 1 << 2, kNorth = 1 << 3,
     kPadUp = 1 << 4, kPadDown = 1 << 5, kPadLeft = 1 << 6, kPadRight = 1 << 7,
