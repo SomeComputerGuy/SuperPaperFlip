@@ -52,6 +52,7 @@ unsigned long long total_memory_bytes();
 
 // true and `res` when all object files were written; else false and `err`
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err);
+void remove_damaged(const std::string& dir, const std::vector<std::string>& objects);  // those whose content isn't what their name says: they are made anew
 
 #ifdef _WIN32
 bool compile_part(const CompileOptions& opt, size_t index, const std::string& memory);

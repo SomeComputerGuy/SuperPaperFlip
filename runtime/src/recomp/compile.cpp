@@ -124,9 +124,9 @@ size_t work_of(const Program& prog, uint32_t f) {
 long proc_kb(pid_t pid, const char*) { return (long)(platform::child_memory(pid) >> 10); }
 double cpu_seconds(pid_t pid) { return platform::child_seconds(pid); }
 #ifdef __APPLE__
-double memory_stall_percent() { return platform::memory_short() ? 100 : 0; }
+std::pair<double, double> memory_stall() { return {platform::memory_short() ? 100 : 0, -1}; }
 #else
-double memory_stall_percent() { return 0; }
+std::pair<double, double> memory_stall() { return {0, -1}; }
 #endif
 long private_kb(pid_t pid) { return proc_kb(pid, "VmRSS"); }
 #else
@@ -154,11 +154,11 @@ double cpu_seconds(pid_t pid) {
     return clock_getcpuclockid(pid, &clock) == 0 && clock_gettime(clock, &t) == 0 ? t.tv_sec + t.tv_nsec / 1e9 : 0;
 }
 
-double memory_stall_percent() {
+std::pair<double, double> memory_stall() {  // percent of the last ten seconds; all seconds, -1: not known
     std::ifstream f("/proc/pressure/memory");
     std::string line;
-    double v = 0;
-    return std::getline(f, line) && sscanf(line.c_str(), "some avg10=%lf", &v) == 1 ? v : 0;
+    double v = 0, all = 0;
+    return std::getline(f, line) && sscanf(line.c_str(), "some avg10=%lf avg60=%*f avg300=%*f total=%lf", &v, &all) == 2 ? std::pair{v, all / 1e6} : std::pair{0.0, -1.0};
 }
 #endif
 
@@ -234,6 +234,11 @@ struct Plan {
     bool make(const CompileOptions& opt, std::string& err);
     bool compile(const CompileOptions& opt, size_t i, ModuleSlot& s) const;
 };
+}
+
+void remove_damaged(const std::string& dir, const std::vector<std::string>& objects) {
+    for (const std::string& o : objects)
+        if (!object_whole(dir, o)) unlink((dir + "/" + o).c_str());
 }
 
 bool Plan::make(const CompileOptions& opt, std::string& err) {
@@ -427,6 +432,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     std::set<size_t> alone;
     size_t written = 0, kept = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0;
     bool failed = false;
+    Stall stall;
     unsigned cap = std::max(1u, jobs), most = 0, calm = 0, pause = 0;
 #ifdef _WIN32
     const pid_t self = 0;
@@ -487,7 +493,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 list << names[done.module] << " " << s.object << "\n" << std::flush;
                 doneWork += works[done.module];
                 if (opt.modulesDone) ++*opt.modulesDone;
-                if (opt.tv && !s.kept && cap < jobs && ++calm >= cap) cap++, calm = 0;
+                if (!s.kept && cap < jobs && ++calm >= cap) cap++, calm = 0;
             } else if (w == done.pid && WIFEXITED(status)) {
                 failed = true;
                 err = s.err[0] ? s.err : "failed";
@@ -513,7 +519,10 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             err = kStorageFull;
         }
         const bool stopping = std::any_of(running.begin(), running.end(), [](const Worker& w) { return w.stopped; });
-        if (!failed && !stopping && running.size() > 1 && ((long long)available_memory_bytes() < rules.stop_below() || memory_stall_percent() > 10)) {
+        const auto [stalled, stalled_in_all] = memory_stall();
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (!failed && !stopping && running.size() > 1 && ((long long)available_memory_bytes() < rules.stop_below() || stall.too_much(now, stalled, stalled_in_all))) {
+            stall.ended(now, stalled_in_all);
             kill(running.back().pid, SIGKILL);
             running.back().stopped = true;
             cap = std::max(1u, (unsigned)running.size() - 1);

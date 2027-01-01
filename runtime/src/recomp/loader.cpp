@@ -532,6 +532,7 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     auto syms = es.lookup(llvm::orc::makeJITDylibSearchOrder(&jd), std::move(want));
     if (!syms) {
         err = "linking: " + llvm::toString(syms.takeError());
+        remove_damaged(dir, objectFiles);
         return false;
     }
 #ifdef _WIN32
