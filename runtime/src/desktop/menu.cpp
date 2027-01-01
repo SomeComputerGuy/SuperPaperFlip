@@ -79,7 +79,7 @@ namespace {
 using Button = ui::Button;
 
 constexpr int kLines[] = {0, 240, 360, 480, 720, 1080, 1440, 2160};  // the console's own are 480; 0: as many as the window has
-constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
+constexpr int kFrame = 33, kLook = 8, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500, kSavingLeast = 700, kSavingMost = 30000;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kTimes[] = {1, 2, 5, 10}, kSpeeds[] = {100, 150, 200}, kTextSizes[] = {85, 100, 115, 130};
 constexpr std::chrono::seconds kWriting{30};
@@ -497,8 +497,8 @@ std::vector<Row> game() {
     }});
     if (!options::is_plain()) rows.push_back(safe_mode());
     rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", [] {
-        return options::clear() ? [] { return options::written(kWriting); } : std::function<bool()>();
-    }));
+        return options::set("reset_settings", 1) ? [] { return true; } : std::function<bool()>();
+    }, [] { options::set("reset_settings", 0); }));
     if (!places::by_launcher()) {
         rows.push_back(heading("opt_group_delete"));
         rows.push_back(restarting("opt_remove_game", "opt_remove_game_hint", "remove_game_go", "remove_game_title", "remove_game_text", "remove_game_go", [] {
@@ -918,6 +918,11 @@ Wish tick() {
         if (!(SDL_GetWindowFlags(g_window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) draw();
     }
     return g_wish;
+}
+
+int patience() {
+    const Uint64 since = SDL_GetTicks() - g_drawn;
+    return since < kFrame ? std::min(int(kFrame - since), kLook) : kLook;
 }
 
 void close(bool back_to_game) {

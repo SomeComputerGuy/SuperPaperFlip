@@ -296,7 +296,11 @@ int run(int argc, char** argv) {
     if ((!a.prepare || std::any_of(needed.begin(), needed.end(), [](const fs::path& p) { return browse::away(p); })) && !places::reachable(stage, a.windows)) leave();
     if (!apart(places::lock)) return say(stage, a.windows, ui::text("pc_running"));
     const std::string settings_file = places::all().at(Kind::Settings).string();
-    apart([&] { return options::load(settings_file), true; });
+    apart([&] {
+        options::load(settings_file);
+        if (options::number("reset_settings", 0)) options::clear(), options::written(kWriteTime);
+        return true;
+    });
     use_texts(options::word("language"));
     updater::use(data.string());
     lossless::use(data.string());
@@ -412,7 +416,7 @@ int run(int argc, char** argv) {
     for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
         SDL_UpdateJoysticks();
-        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : controls::connected() ? 3 : windows::shown() ? 50 : 15)) {
+        if (SDL_WaitEventTimeout(&event, menu::is_open() ? menu::patience() : controls::connected() ? 3 : windows::shown() ? 50 : 15)) {
             do {
                 if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED && !event.adevice.recording) audio::output_added();
                 if (overlay::event(event)) continue;

@@ -19,6 +19,7 @@ void open();                          // as soon as it can
 void open_with(std::function<void()> ask);  // the same, with only what this asks
 void tell(const std::string& words);  // or with only these words
 bool is_open();
+int patience();  // ms until the next picture is due, or the controllers are to be looked at
 void event(const SDL_Event& e);       // while it is open, after controls::event()
 Wish tick();
 void close(bool back_to_game = true);

@@ -15,8 +15,8 @@ namespace {
 
 using Values = SettingsFile::Values;
 
-constexpr const char* kOwn[] = {"game", "game_accepted", "profile", "fg_risk_ok", "start_crash_seen", "start_skip", "start_trying", "start_running", "start_failed", "delete_save", "forget_shaders", "remove_game", "safe_start", "auto_update", "update_wait", "update_skip"};
-constexpr const char* kOrders[] = {"delete_save", "forget_shaders", "remove_game", "safe_start"};
+constexpr const char* kOwn[] = {"game", "game_accepted", "profile", "fg_risk_ok", "start_crash_seen", "start_skip", "start_trying", "start_running", "start_failed", "delete_save", "forget_shaders", "remove_game", "reset_settings", "safe_start", "auto_update", "update_wait", "update_skip"};
+constexpr const char* kOrders[] = {"delete_save", "forget_shaders", "remove_game", "reset_settings", "safe_start"};
 
 template <size_t N>
 bool among(const char* const (&names)[N], const std::string& name) {
@@ -33,23 +33,8 @@ std::string text(const Values& values) {
     return all;
 }
 
-bool write(const std::string& file, const Values& values) {
-    const std::string part = file + ".new";
-    std::error_code e;
-    bool ok;
-    {
-        std::ofstream out(part, std::ios::trunc | std::ios::binary);
-        out << text(values);
-        ok = (bool)out.flush();
-    }
-    if (ok) std::filesystem::rename(part, file, e);
-    if (ok && !e) return true;
-    LOG("[settings] not written");
-    return false;
-}
-
 // The device has it before it takes the place of the one from before: a power cut leaves either of them.
-bool write_flushed(const std::string& file, const Values& values) {
+bool write(const std::string& file, const Values& values) {
     if (folders::write_whole(file, text(values))) return true;
     LOG("[settings] not written");
     return false;
@@ -120,7 +105,7 @@ void SettingsFile::use_own(const std::string& file, const std::string& before) {
         for (const auto& [name, value] : all)
             if (!own(name)) others[name] = value;
             else if (!among(kOrders, name)) mine[name] = value;
-        if (write_flushed(file, mine) && others.size() != all.size()) write_flushed(before, others);
+        if (write(file, mine) && others.size() != all.size()) write(before, others);
     }
     const std::lock_guard lock(s_->mutex);
     s_->own = std::move(mine);
@@ -163,7 +148,7 @@ bool SettingsFile::changed(const std::string& name) const {
     if (s_->own_unread) return false;
     const Values mine = s_->own;
     lock.unlock();
-    return write_flushed(own_file_, mine);
+    return write(own_file_, mine);
 }
 
 bool SettingsFile::set(const std::string& name, const std::string& value) {
@@ -190,7 +175,7 @@ bool SettingsFile::clear() {
         s_->unread = s_->own_unread = false;
         write_soon();
     }
-    return write_flushed(own_file_, {});
+    return write(own_file_, {});
 }
 
 bool SettingsFile::copy_to(const std::string& file) const { return write(file, shared()); }
@@ -204,7 +189,7 @@ bool SettingsFile::take(const std::string& file) {
     s_->busy = true;
     const std::string to = s_->file;
     lock.unlock();
-    const bool taken = (read(to, there) && there == values) || write_flushed(to, values);
+    const bool taken = (read(to, there) && there == values) || write(to, values);
     lock.lock();
     if (taken) s_->shared = std::move(values), s_->ok = true, s_->unread = false;
     // what was set meanwhile
