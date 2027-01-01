@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Four numbers of the game at once, for the functions in arithmetic.cpp: the console's single precision exactly
+// Four numbers of the game at once, for the functions in arithmetic.cpp, hits.cpp and poses.cpp: the console's single precision exactly
 #pragma once
 #include <cstdint>
 #include <cstring>

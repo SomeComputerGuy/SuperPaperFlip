@@ -130,3 +130,4 @@ evtDoorWp data 8056D040
 hitGetMapEntryBbox func 80070298
 compareDepths func 8005B040
 sortDrawn func 8019BB50
+hitRays func 80070F9C
