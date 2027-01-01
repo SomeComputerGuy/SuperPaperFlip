@@ -313,9 +313,14 @@ Checked check(std::string path, const std::string& work, const GoesOn& goes_on) 
     std::error_code e;
     std::unique_ptr<Image> image;
     std::unique_ptr<Partition> game;
+    const auto stopped = [&] { return result.stopped || (result.stopped = !goes_on(0, 1)); };
     if (fs::exists(path + "/sys/boot.bin", e)) game = open_folder(path, err, &result.part);
-    else if ((image = open_any(path, work, err))) game = image->partition(err);
-    if (!game) return result;
+    else if ((image = open_any(path, work, err, stopped))) game = image->partition(err);
+    if (!game) {
+        if (!result.stopped && result.part.empty()) result.why = err.empty() ? "unknown error" : err;
+        LOG("[check] the game cannot be opened: %s", err.c_str());
+        return result;
+    }
     const auto sectors = std::make_unique<Sectors>();
     result.sums = image && sectors->open(path);
     uint64_t all = 0, done = 0;
@@ -330,6 +335,9 @@ Checked check(std::string path, const std::string& work, const GoesOn& goes_on) 
         }
         return true;
     });
+    // its drive may be gone since: then that part is not damaged
+    if (std::string gone; !result.part.empty() && !(image ? Image::open(path, gone) != nullptr : open_folder(path, gone) != nullptr)) result.part = "", result.why = gone;
+    if (!result.why.empty()) return LOG("[check] the game can't be opened any more: %s", result.why.c_str()), result;
     result.whole = result.part.empty() && !result.stopped;
     LOG("[check] the game is %s%s%s", result.stopped ? "not checked to the end" : result.whole ? "whole" : "damaged: ", result.part.c_str(), result.sums ? "" : ", without checksums");
     return result;

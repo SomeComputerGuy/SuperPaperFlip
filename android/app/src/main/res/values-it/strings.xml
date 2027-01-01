@@ -834,6 +834,7 @@
     <string name="check_ok">Il gioco è completo e integro.</string>
     <string name="check_read_only">Tutto il gioco è leggibile. Questo tipo di file non ha somme di controllo, quindi i piccoli danni non si possono trovare.</string>
     <string name="check_damaged">Il gioco è danneggiato o incompleto. Questa parte non si legge correttamente:\n%1$s\n\nPer questo il gioco può bloccarsi. Scegli una copia integra del tuo gioco. Il tuo salvataggio resta.</string>
+    <string name="check_not_opened">Non è stato possibile controllare il gioco, perché il suo file non si apre:\n%1$s</string>
     <string name="game_in_use">Versione del gioco: %1$s</string>
     <string name="opt_remove_game_hint">Libera lo spazio che SuperPaperFlip usa per il tuo gioco. Il tuo file del gioco e il tuo salvataggio restano.</string>
     <string name="remove_game_text">Questo elimina ciò che SuperPaperFlip ha creato dal tuo gioco: il codice preparato, le immagini ridisegnate, la cache degli shader e i tuoi stati.\n\nIl tuo file del gioco non viene toccato. Restano anche il tuo salvataggio, le impostazioni, i registri degli arresti anomali e i driver grafici.\n\nIl gioco si chiude e si apre la configurazione iniziale, dove puoi scegliere di nuovo il gioco.</string>

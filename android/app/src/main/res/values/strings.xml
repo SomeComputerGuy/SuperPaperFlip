@@ -837,6 +837,7 @@
     <string name="check_ok">The game is complete and undamaged.</string>
     <string name="check_read_only">All of the game can be read. This kind of file has no checksums, so small damage can\'t be found.</string>
     <string name="check_damaged">The game is damaged or incomplete. This part can\'t be read correctly:\n%1$s\n\nThe game can crash because of this. Choose an undamaged copy of your game. Your save stays.</string>
+    <string name="check_not_opened">The game could not be checked, because its file can\'t be opened:\n%1$s</string>
     <string name="game_in_use">Game version: %1$s</string>
     <string name="opt_remove_game_hint">Frees the storage that SuperPaperFlip uses for your game. Your own game file and your save stay.</string>
     <string name="remove_game_text">This deletes what SuperPaperFlip made from your game: the prepared game code, the redrawn pictures, the shader cache and your save states.\n\nYour own game file isn\'t touched. Also kept: your game save, settings, crash logs and graphics drivers.\n\nThe game stops and the setup opens, where you can choose your game again.</string>

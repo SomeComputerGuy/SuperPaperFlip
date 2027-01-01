@@ -834,6 +834,7 @@
     <string name="check_ok">Het spel is compleet en onbeschadigd.</string>
     <string name="check_read_only">Het hele spel is leesbaar. Dit soort bestand heeft geen controlesommen, dus kleine schade is niet te vinden.</string>
     <string name="check_damaged">Het spel is beschadigd of onvolledig. Dit deel is niet goed te lezen:\n%1$s\n\nHet spel kan hierdoor crashen. Kies een onbeschadigde kopie van je spel. Je save blijft.</string>
+    <string name="check_not_opened">Het spel kon niet worden gecontroleerd, omdat het bestand niet kan worden geopend:\n%1$s</string>
     <string name="game_in_use">Spelversie: %1$s</string>
     <string name="opt_remove_game_hint">Maakt de ruimte vrij die SuperPaperFlip voor je spel gebruikt. Je eigen spelbestand en je save blijven.</string>
     <string name="remove_game_text">Dit verwijdert wat SuperPaperFlip van je spel heeft gemaakt: de voorbereide spelcode, de opnieuw getekende beelden, de shadercache en je save states.\n\nJe eigen spelbestand blijft onaangeroerd. Ook bewaard: je spel-save, instellingen, crashlogs en grafische stuurprogramma\'s.\n\nHet spel stopt en de installatie opent, waar je je spel opnieuw kunt kiezen.</string>

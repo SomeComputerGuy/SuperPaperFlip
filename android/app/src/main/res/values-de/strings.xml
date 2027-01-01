@@ -834,6 +834,7 @@
     <string name="check_ok">Das Spiel ist vollständig und unbeschädigt.</string>
     <string name="check_read_only">Das ganze Spiel lässt sich lesen. Diese Art von Datei hat keine Prüfsummen, kleine Schäden lassen sich deshalb nicht finden.</string>
     <string name="check_damaged">Das Spiel ist beschädigt oder unvollständig. Dieser Teil lässt sich nicht richtig lesen:\n%1$s\n\nDadurch kann das Spiel abstürzen. Wähle eine unbeschädigte Kopie deines Spiels. Dein Spielstand bleibt.</string>
+    <string name="check_not_opened">Das Spiel konnte nicht geprüft werden, weil sich seine Datei nicht öffnen lässt:\n%1$s</string>
     <string name="game_in_use">Spielversion: %1$s</string>
     <string name="opt_remove_game_hint">Gibt den Speicher frei, den SuperPaperFlip für dein Spiel belegt. Deine eigene Spieldatei und dein Spielstand bleiben.</string>
     <string name="remove_game_text">Das löscht, was SuperPaperFlip aus deinem Spiel gemacht hat: den vorbereiteten Spielcode, die neu gezeichneten Bilder, den Shader-Cache und deine Speicherstände.\n\nDeine eigene Spieldatei wird nicht angerührt. Auch das bleibt: dein Spielstand, Einstellungen, Absturzprotokolle und Grafiktreiber.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du dein Spiel wieder auswählen.</string>
