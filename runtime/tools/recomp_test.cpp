@@ -533,24 +533,6 @@ std::string read_text(const std::string& file) {
     return {std::istreambuf_iterator<char>(in), {}};
 }
 
-// Four processes, and for `seconds` the system waits for memory in this share of the time. Returns how many are ended.
-int ended_by(double seconds, double share) {
-    recomp::Stall stall;
-    double average = 0, all = 0;
-    int ended = 0;
-    for (double now = 0; now < 40; now += 0.05) {
-        const double waits = now >= 5 && now < 5 + seconds ? share : 0;
-        all += waits * 0.05, average += (waits * 100 - average) * 0.05 / 10;  // as the kernel's goes down
-        if (ended < 3 && stall.too_much(now, average, all)) ended++, stall.ended(now, all);
-    }
-    return ended;
-}
-void stall_tests() {
-    check("a moment in which memory is short ends one process", ended_by(1.2, 1) == 1);
-    check("one that lasts ends more", ended_by(20, 0.5) == 3);
-    check("a little of it ends none", ended_by(30, 0.05) == 0);
-}
-
 #ifdef _WIN32
 void write_text(const std::string& file, const char* text) { std::ofstream(file, std::ios::binary) << text; }
 
@@ -595,6 +577,24 @@ void file_tests(const std::string& folder) {
 }
 
 #endif
+
+// Four processes, and for `seconds` the system waits for memory in this share of the time. Returns how many are ended.
+int ended_by(double seconds, double share) {
+    recomp::Stall stall;
+    double average = 0, all = 0;
+    int ended = 0;
+    for (double now = 0; now < 40; now += 0.05) {
+        const double waits = now >= 5 && now < 5 + seconds ? share : 0;
+        all += waits * 0.05, average += (waits * 100 - average) * 0.05 / 10;  // as the kernel's goes down
+        if (ended < 3 && stall.too_much(now, average, all)) ended++, stall.ended(now, all);
+    }
+    return ended;
+}
+void stall_tests() {
+    check("a moment in which memory is short ends one process", ended_by(1.2, 1) == 1);
+    check("one that lasts ends more", ended_by(20, 0.5) == 3);
+    check("a little of it ends none", ended_by(30, 0.05) == 0);
+}
 
 void memory_tests() {
     using namespace guestmap;
