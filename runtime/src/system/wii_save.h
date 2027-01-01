@@ -20,7 +20,7 @@ struct Save {
 };
 // Is it such a file, of which game? "": no.
 std::string game_of(const std::vector<uint8_t>& file);
-// false: it is cut short, damaged, or not for this key
+// false: it is cut short or damaged. Another key is not noticed here: the files are garbage then, see save_file::look()
 bool open(const std::vector<uint8_t>& file, const Key& key, Save& save);
 
 void decrypt(const Key& key, Key iv, uint8_t* data, size_t size);  // AES-128, CBC; whole blocks

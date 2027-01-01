@@ -17,12 +17,13 @@ constexpr uint32_t kBackups = 10;  // for each file
 
 // false: the folder cannot be made or read
 bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err);
-// Both return false when it did not work; the file is then the one before.
+// Both return false when the device may not have the change. Mostly the file is the one before then, but a change whose last
+// step failed, the flush of its folder, is there and may be gone after a power cut.
 bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents);
 bool remove(const std::string& folder, const std::string& name);  // the last one stays as a backup
 
 // The last step for any file that changes in one step: `f` was written as `part` and takes the place of `path` when it
-// was `written` whole and the device has it. Closes it; when it does not work, `part` goes away and `path` stays.
+// was `written` whole and the device has it. Closes it. false: as for write(), and `part` is gone.
 bool put_in_place(FILE* f, bool written, const std::string& part, const std::string& path);
 
 bool read_file(const std::string& path, std::vector<uint8_t>& to);
