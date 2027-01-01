@@ -10,12 +10,14 @@ import android.view.Display;
 import android.view.InputDevice;
 import android.view.Surface;
 
-/** The sensors of a controller or, without one that has them, of this device: how the game's Remote is held. */
+/** The sensors of the controller in use, or else of this device, or else of another controller: how the game's Remote is held. */
 final class Motion implements SensorEventListener {
     private static final int EVERY = 5000;  // microseconds
     private static final float LONGEST = 0.1f;  // seconds between two reports
 
     private final Context context;
+    private InputDevice controller;  // in use, or null (touch, a keyboard)
+    private boolean on;
     private SensorManager from;
     private boolean ofController, turns;  // turns: there is a gyroscope
     private final float[] turning = new float[3], felt = {0, 1, 0};
@@ -23,28 +25,30 @@ final class Motion implements SensorEventListener {
 
     Motion(Context context) { this.context = context; }
 
+    /** The controller that is in the player's hands now (null: this device). */
+    void setController(InputDevice d) {
+        if (d == null ? controller == null : controller != null && d.getId() == controller.getId()) return;
+        controller = d;
+        if (on) start();
+    }
+
     void start() {
         stop();
-        if (!listen(true)) listen(false);  // the acceleration alone is enough for shaking
-    }
-
-    private boolean listen(boolean gyroToo) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            for (int id : InputDevice.getDeviceIds()) {
-                final InputDevice d = InputDevice.getDevice(id);
-                if (Pads.isPad(d) && listen(d.getSensorManager(), gyroToo)) {
-                    ofController = true;
-                    return true;
-                }
-            }
-        }
+        on = true;
+        if (listen(controller)) return;
         ofController = false;
-        return listen(context.getSystemService(SensorManager.class), gyroToo);
+        if (listen(context.getSystemService(SensorManager.class))) return;
+        for (int id : InputDevice.getDeviceIds()) if (listen(InputDevice.getDevice(id))) return;
     }
 
-    private boolean listen(SensorManager m, boolean gyroToo) {
+    private boolean listen(InputDevice d) {
+        ofController = true;
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Pads.isPad(d) && listen(d.getSensorManager());
+    }
+
+    private boolean listen(SensorManager m) {
         final Sensor gyro = m.getDefaultSensor(Sensor.TYPE_GYROSCOPE), acceleration = m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-        if (acceleration == null || (gyroToo && gyro == null)) return false;
+        if (acceleration == null) return false;  // it alone is enough for shaking
         from = m;
         turns = gyro != null;
         m.registerListener(this, acceleration, EVERY);
@@ -53,6 +57,7 @@ final class Motion implements SensorEventListener {
     }
 
     void stop() {
+        on = false;
         if (from != null) from.unregisterListener(this);
         from = null;
         time = 0;

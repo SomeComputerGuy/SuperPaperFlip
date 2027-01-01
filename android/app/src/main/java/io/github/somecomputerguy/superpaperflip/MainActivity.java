@@ -91,7 +91,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Pads pads;
     private final Handler handler = new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
-    private Motion motion;
+    private final Motion motion = new Motion(this);
     private TouchView touch;
     private SecondScreen second;
     private TvOutput onTv;
@@ -1506,7 +1506,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void handsChanged() {
         if (!playing || touch == null) return;
-        rumble().setController(touch.used() ? null : pads.inUse());
+        final InputDevice hands = touch.used() ? null : pads.inUse();
+        rumble().setController(hands);
+        motion.setController(hands);
         showNews();
         offerSetup();
         lookOptionsHint.run();
@@ -2213,7 +2215,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } else showLoading(all);
         setContentView(all);
         hideSystemBars();
-        motion = new Motion(this);
         if (resumed) motion.start();
         watchFaceDown();
         keepScreenOn();
