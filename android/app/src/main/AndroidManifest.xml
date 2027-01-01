@@ -45,7 +45,6 @@
         android:isGame="true"
         android:label="@string/app_name"
         android:theme="@style/AppTheme">
-        <!-- the performance / battery game modes the app supports (res/xml/game_mode_config.xml) -->
         <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config" />
         <!-- lets Android's CPU profiler (simpleperf) attach to release builds over adb; no other effect -->
         <profileable android:shell="true" />
