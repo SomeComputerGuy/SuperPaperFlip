@@ -19,6 +19,7 @@ constexpr const char* kSongs[] = {
 constexpr int kCount = (int)std::size(kSongs);
 constexpr int kRate = 44100;     // of all of them, as their files say; another one is not played
 constexpr int kPlayed = kRate / 2;  // the game stores its songs twice as fast as it plays them (the Speed Flower plays them as they are)
+constexpr int kAgain = 3;  // seconds
 constexpr float kVolume = 0.4f;  // the game's mixer lowers its music by 8 dB
 
 std::string file_of(int song) { return std::string("sound/") + kSongs[song] + ".brstm"; }
@@ -30,6 +31,16 @@ int after(const disc::Partition& disc, int song) {
     uint32_t size;
     for (int i = 1; i <= kCount; i++)
         if (const int next = (song + i) % kCount; disc.find(file_of(next), start, size)) return next;
+    return -1;
+}
+
+int step(const disc::Partition& disc, int song, bool forward, uint64_t played) {
+    if (forward) return after(disc, song);
+    if (played >= kAgain * kPlayed) return song;
+    uint64_t start;
+    uint32_t size;
+    for (int i = 1; i <= kCount; i++)
+        if (const int before = (song + kCount - i) % kCount; disc.find(file_of(before), start, size)) return before;
     return -1;
 }
 

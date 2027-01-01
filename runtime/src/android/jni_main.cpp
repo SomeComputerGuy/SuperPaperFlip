@@ -319,6 +319,10 @@ JNI_FN(jint, songAfter)(JNIEnv*, jclass, jint song) {
     const auto disc = song_disc();
     return disc ? setup_songs::after(*disc, song) : -1;
 }
+JNI_FN(jint, songStep)(JNIEnv*, jclass, jint song, jboolean forward, jlong played) {
+    const auto disc = song_disc();
+    return disc ? setup_songs::step(*disc, song, forward, (uint64_t)std::max<jlong>(played, 0)) : -1;
+}
 // 0: it cannot be read
 JNI_FN(jlong, openSong)(JNIEnv* env, jclass, jint song, jlong at, jlongArray info) {
     auto s = setup_songs::Song::open(song_disc(), song, (uint64_t)std::max<jlong>(at, 0));

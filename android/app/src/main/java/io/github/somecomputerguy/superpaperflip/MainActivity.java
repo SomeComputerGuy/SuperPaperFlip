@@ -1179,6 +1179,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void showInfo(String text) {
+        final boolean keys = Pads.connected() || getResources().getConfiguration().keyboard == Configuration.KEYBOARD_QWERTY;
+        if (musicButton != null && keys) text += "\n\n" + getString(R.string.song_keys);
         new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
     }
 
@@ -2759,7 +2761,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
-        if (ignoresInput()) return true;
+        if (ignoresInput() || SetupMusic.key(e)) return true;
         // while the code is prepared, Back asks whether to stop
         final boolean work = workCancel != null && workCancel.isShown() && workCancel.isEnabled();
         final KeyEvent k = Pads.pageKey(e, work);

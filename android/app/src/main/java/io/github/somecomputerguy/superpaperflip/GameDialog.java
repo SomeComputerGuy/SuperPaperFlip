@@ -227,7 +227,7 @@ final class GameDialog extends Dialog {
             return true;
         }
         if (capture != null && ofKeys) return capturesKey(e) || super.dispatchKeyEvent(e);
-        if (capture == null || !(Pads.isPad(e.getDevice()) || KeyEvent.isGamepadButton(code))) return scrollWords(e) || super.dispatchKeyEvent(e);
+        if (capture == null || !(Pads.isPad(e.getDevice()) || KeyEvent.isGamepadButton(code))) return scrollWords(e) || capture == null && SetupMusic.key(e) || super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
             if (e.getAction() == KeyEvent.ACTION_UP) dismiss();

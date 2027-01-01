@@ -5,15 +5,16 @@ import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 
 /** The game's music while its code is prepared. */
 final class SetupMusic {
     private SetupMusic() {}
 
     private static final String KEY = "setup_music";
-    private static final int FADE_MS = 400, TAIL_MS = 300, ECHO_MS = 1000;
+    private static final int FADE_MS = 400, CUT_MS = 40, TAIL_MS = 300, ECHO_MS = 1000;
 
-    private static MenuMusic.Player player;
+    private static volatile MenuMusic.Player player;
     private static AudioFocusRequest focus;
     private static long at, left = -ECHO_MS;  // left: when it was stopped last; Android calls it active for a moment after
     private static volatile int song = -1;  // the first one
@@ -39,8 +40,40 @@ final class SetupMusic {
 
     private static void start() {
         if (song < 0) song = Native.songAfter(-1);
-        player = new MenuMusic.Player(song, at, s -> song = Native.songAfter(s));
+        final MenuMusic.Player[] p = new MenuMusic.Player[1];
+        player = p[0] = new MenuMusic.Player(song, at, s -> {
+            final int next = Native.songAfter(s);
+            synchronized (SetupMusic.class) {
+                if (player == p[0]) song = next;  // else the player has chosen another one meanwhile
+            }
+            return next;
+        });
         player.start();
+    }
+
+    /** R or PageDown: the next song; L or PageUp: this one from its start, or the one before. true: it was one of them */
+    static boolean key(KeyEvent e) {
+        final boolean forward;
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_PAGE_DOWN: forward = true; break;
+            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_PAGE_UP: forward = false; break;
+            default: return false;
+        }
+        if (!playing()) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) step(forward);
+        return true;
+    }
+
+    private static void step(boolean forward) {
+        final MenuMusic.Player p = player;
+        synchronized (SetupMusic.class) {
+            song = Native.songStep(song, forward, p.heard());
+            player = null;
+        }
+        at = 0;
+        p.fadeOut(CUT_MS);
+        new Handler(Looper.getMainLooper()).postDelayed(p::halt, 2 * CUT_MS);
+        start();
     }
 
     private static void halt(boolean fade) {

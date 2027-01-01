@@ -22,7 +22,7 @@
 namespace desktop::menu_audio {
 namespace {
 
-constexpr int kFade = 400, kEnd = 3000, kFrames = 1024;
+constexpr int kFade = 400, kCut = 40, kEnd = 3000, kFrames = 1024;
 constexpr size_t kStreams = 4, kWavHeader = 44, kWavRate = 24;
 constexpr float kCeiling = 31000, kRelease = 2.1e-4f;  // as in audio_queue.cpp
 
@@ -48,6 +48,7 @@ public:
     Music(std::shared_ptr<disc::Partition> disc, int song, uint64_t at, bool again) : disc_(std::move(disc)), song_(song), at_(at), again_(again), thread_([this](std::stop_token stop) { run(stop); }) {}
     void fade_out() { leaves_ = true; }
     void hush() { silent_ = true; }
+    void step(bool forward) { if (!again_) step_ = forward ? 1 : -1; }
     bool leaves() const { return leaves_; }
     int song() const { return song_; }
     // the frame that is heard now
@@ -64,6 +65,14 @@ private:
         Stream out;
         int16_t pairs[2 * kFrames];
         while (!stop.stop_requested() && !silent_) {
+            if (const int way = step_.exchange(0)) {
+                const int next = setup_songs::step(*disc_, song_, way > 0, at());
+                cut();
+                song_ = next, at_ = 0;
+                if (next < 0) return;
+                level_ = 0;
+                song = setup_songs::Song::open(disc_, next, 0);
+            }
             const int n = song ? song->read(pairs, kFrames) : 0;
             if (n <= 0) {
                 if (!song || at_ == 0) {
@@ -90,9 +99,17 @@ private:
                 out.reset(device() ? SDL_CreateAudioStream(&spec, nullptr) : nullptr);
                 if (!out || !SDL_SetAudioStreamGetCallback(out.get(), pull, this) || !SDL_BindAudioStream(device(), out.get())) return;
             }
-            while (!stop.stop_requested() && !silent_ && waits() > (size_t)rate * 2) SDL_Delay(20);
+            while (!stop.stop_requested() && !silent_ && !step_ && waits() > (size_t)rate * 2) SDL_Delay(20);
         }
         for (int i = 0; i < 50 && silent_ && !stop.stop_requested() && SDL_GetAudioStreamAvailable(out.get()) > 0; i++) SDL_Delay(10);
+    }
+
+    // what waits to be heard ends within a moment
+    void cut() {
+        const std::scoped_lock lock(waiting_mutex_);
+        const size_t pairs = std::min(waiting_.size() / 2, (size_t)rate_ * kCut / 1000);
+        waiting_.resize(pairs * 2);
+        for (size_t i = 0; i < pairs * 2; i++) waiting_[i] = (int16_t)((float)waiting_[i] * (1 - (float)(i / 2 + 1) / (float)pairs));
     }
 
     size_t waits() {
@@ -137,7 +154,7 @@ private:
     }
 
     const std::shared_ptr<disc::Partition> disc_;
-    std::atomic<int> song_, rate_{0};
+    std::atomic<int> song_, rate_{0}, step_{0};
     std::atomic<uint64_t> at_;
     const bool again_;
     std::atomic<bool> leaves_{false}, silent_{false};
@@ -186,6 +203,10 @@ void setup_music(const std::shared_ptr<disc::Partition>& disc) {
         return;
     }
     start(disc, false);
+}
+
+void setup_music_step(bool forward) {
+    if (g_music && !g_music->leaves()) g_music->step(forward);
 }
 
 void toggle_setup_music(const std::shared_ptr<disc::Partition>& disc) {

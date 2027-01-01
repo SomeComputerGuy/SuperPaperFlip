@@ -7,6 +7,7 @@
     <string name="game_starting">Le jeu démarre...</string>
     <string name="compile_running">Préparation du code du jeu...</string>
     <string name="compile_info">Le jeu se prépare pour votre appareil. Cela peut prendre plusieurs minutes, et certaines mises à jour de l\'application le demandent à nouveau.\n\nVous pouvez utiliser d\'autres applications en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>
+    <string name="song_keys">Pendant la musique, R / PageDown passe au morceau suivant. L / PageUp reprend le morceau au début ou revient au précédent.</string>
     <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
     <string name="compile_failed">Échec de la préparation du code du jeu : %1$s</string>
     <string name="menu_about">À propos et licences</string>

@@ -74,6 +74,7 @@ final class Native {
 
     // songs of the opened game, by number (runtime/src/setup_songs.h)
     static native int songAfter(int song);
+    static native int songStep(int song, boolean forward, long played);  // the song that R or L leads to
     static native long openSong(int song, long at, long[] info);  // info: frames a second, frames in all
     static native int readSong(long stream, short[] pairs);
     static native void closeSong(long stream);
