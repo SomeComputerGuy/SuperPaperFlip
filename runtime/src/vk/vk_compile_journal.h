@@ -5,7 +5,7 @@
 #include <string>
 
 namespace gfx::compile_journal {
-enum Type : uint32_t { kModule = 1, kPipeline = 2, kGlslang = 3, kTranslation = 4 };
+enum Type : uint32_t { kModule = 1, kPipeline = 2 };
 size_t open(const std::string& dir, const std::string& key);
 bool left_out(Type type, uint64_t id);
 void begin(Type type, uint64_t id);
@@ -23,9 +23,6 @@ inline uint64_t id_hash(const void* data, size_t size, uint64_t seed) {
     return h ? h : 1;
 }
 inline uint64_t module_id(const uint32_t* words, size_t bytes) { return id_hash(words, bytes, 0x6D6F64756C65ull); }
-inline uint64_t glslang_id(const char* src, size_t size, int stage) {
-    return id_hash(src, size, 0x676C736C00ull + uint64_t(stage));
-}
 inline uint64_t pipeline_id(const uint64_t* modules, size_t count) {
     return id_hash(modules, count * sizeof(uint64_t), 0x7069706500ull);
 }

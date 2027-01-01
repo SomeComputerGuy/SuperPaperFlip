@@ -747,7 +747,9 @@ FixedState GxPipelines::fixed_state(const Pipeline& p) const {
 VkPipeline GxPipelines::build_general(const Pipeline& p) const {
     FixedState s = fixed_state(p);
     s.dynamic = R.dynamicState;
-    return make_pipeline(s);
+    const VkPipeline pipeline = make_pipeline(s);
+    rec::crumb_pipeline(pipeline, "general", general_key(p));
+    return pipeline;
 }
 
 VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
@@ -779,6 +781,7 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
     s.vertex = create_module(vertex.data(), vertex.size_bytes());
     s.fragment = create_module(fragment.data(), fragment.size_bytes());
     const VkPipeline pipeline = s.vertex && s.fragment ? make_pipeline(s, plain_ ? &constants : nullptr, "fast") : VK_NULL_HANDLE;
+    rec::crumb_pipeline(pipeline, "fast", id);
     vkDestroyShaderModule(R.device, s.vertex, nullptr);
     vkDestroyShaderModule(R.device, s.fragment, nullptr);
     return pipeline;

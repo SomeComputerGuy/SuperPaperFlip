@@ -1,68 +1,19 @@
 #include "cut_guard.h"
 
-#include <string>
-
-#include <glslang/Public/ShaderLang.h>
+#include <span>
 
 #include "runtime.h"
 #include "vk_compile_journal.h"
 
-namespace gfx {
-bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log);
-}
-
 namespace gfx::cut {
 namespace {
-const char* kCompare = R"glsl(#version 450
-layout(local_size_x=128) in;
-layout(set=0,binding=0) uniform sampler2D before;
-layout(set=0,binding=1) uniform sampler2D now;
-layout(set=0,binding=2) writeonly buffer Groups { uint groups[3]; };
-const ivec2 kBlocks = ivec2(16, 8);
-shared vec3 old[128];
-shared vec3 fresh[128];
-shared uint changed;
-void main() {
- int me = int(gl_LocalInvocationIndex);
- ivec2 block = ivec2(me % kBlocks.x, me / kBlocks.x);
- vec3 a = vec3(0.0), b = vec3(0.0);
- for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
-  vec2 uv = (vec2(block) + (vec2(x, y) + 0.5) / 8.0) / vec2(kBlocks);
-  a += textureLod(before, uv, 0.0).rgb;
-  b += textureLod(now, uv, 0.0).rgb;
- }
- old[me] = a / 64.0;
- fresh[me] = b / 64.0;
- if (me == 0) changed = 0u;
- memoryBarrierShared();
- barrier();
- float least = 1.0;
- for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-  ivec2 near = clamp(block + ivec2(x, y), ivec2(0), kBlocks - 1);
-  vec3 d = abs(fresh[me] - old[near.y * kBlocks.x + near.x]);
-  least = min(least, max(d.r, max(d.g, d.b)));
- }
- if (least > 0.1) atomicAdd(changed, 1u);
- memoryBarrierShared();
- barrier();
- if (me == 0) {
-  uvec2 size = uvec2(textureSize(now, 0));
-  groups[0] = changed >= 48u ? (size.x + 7u) / 8u : 0u;
-  groups[1] = (size.y + 7u) / 8u;
-  groups[2] = 1u;
- }
-}
-)glsl";
+const uint32_t kCompare[] = {
+#include "cut_compare.comp.inc"
+};
 
-const char* kCopy = R"glsl(#version 450
-layout(local_size_x=8, local_size_y=8) in;
-layout(set=0,binding=0) uniform sampler2D before;
-layout(set=0,binding=1, rgba8) writeonly uniform image2D made;
-void main() {
- ivec2 at = ivec2(gl_GlobalInvocationID.xy);
- if (all(lessThan(at, imageSize(made)))) imageStore(made, at, texelFetch(before, at, 0));
-}
-)glsl";
+const uint32_t kCopy[] = {
+#include "cut_copy.comp.inc"
+};
 
 struct Program {
     VkDescriptorSetLayout sets = VK_NULL_HANDLE;
@@ -80,7 +31,7 @@ struct State {
     size_t frames = 0;
 } S;
 
-bool make(Program& p, const char* src, const std::vector<VkDescriptorType>& types) {
+bool make(Program& p, std::span<const uint32_t> shader, const std::vector<VkDescriptorType>& types) {
     std::vector<VkDescriptorSetLayoutBinding> b;
     for (size_t i = 0; i < types.size(); i++) b.push_back({(uint32_t)i, types[i], 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
     VkDescriptorSetLayoutCreateInfo dl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -91,26 +42,15 @@ bool make(Program& p, const char* src, const std::vector<VkDescriptorType>& type
     pl.pSetLayouts = &p.sets;
     if (vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &p.sets) != VK_SUCCESS || vkCreatePipelineLayout(R.device, &pl, nullptr, &p.layout) != VK_SUCCESS)
         return false;
-    std::vector<uint32_t> spirv;
-    std::string log;
-    if (!compile_glsl_stage(src, EShLangCompute, spirv, log)) {
-        LOG("[fg] scene cut shader failed: %s", log.c_str());
-        return false;
-    }
-    VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-    mi.codeSize = spirv.size() * 4;
-    mi.pCode = spirv.data();
-    const uint64_t moduleId = compile_journal::module_id(spirv.data(), mi.codeSize), pipelineId = compile_journal::pipeline_id(&moduleId, 1);
-    if (compile_journal::left_out(compile_journal::kModule, moduleId) || compile_journal::left_out(compile_journal::kPipeline, pipelineId)) return false;
+    const uint64_t moduleId = compile_journal::module_id(shader.data(), shader.size_bytes()), pipelineId = compile_journal::pipeline_id(&moduleId, 1);
+    if (compile_journal::left_out(compile_journal::kPipeline, pipelineId)) return false;
     VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
     ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
     ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
     ci.stage.pName = "main";
     ci.layout = p.layout;
-    {
-        compile_journal::Scope journal(compile_journal::kModule, moduleId);
-        if (vkCreateShaderModule(R.device, &mi, nullptr, &ci.stage.module) != VK_SUCCESS) return false;
-    }
+    ci.stage.module = create_module(shader.data(), shader.size_bytes());
+    if (!ci.stage.module) return false;
     VkResult r;
     {
         compile_journal::Scope journal(compile_journal::kPipeline, pipelineId);

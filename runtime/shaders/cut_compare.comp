@@ -1,0 +1,39 @@
+#version 450
+layout(local_size_x=128) in;
+layout(set=0,binding=0) uniform sampler2D before;
+layout(set=0,binding=1) uniform sampler2D now;
+layout(set=0,binding=2) writeonly buffer Groups { uint groups[3]; };
+const ivec2 kBlocks = ivec2(16, 8);
+shared vec3 old[128];
+shared vec3 fresh[128];
+shared uint changed;
+void main() {
+ int me = int(gl_LocalInvocationIndex);
+ ivec2 block = ivec2(me % kBlocks.x, me / kBlocks.x);
+ vec3 a = vec3(0.0), b = vec3(0.0);
+ for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+  vec2 uv = (vec2(block) + (vec2(x, y) + 0.5) / 8.0) / vec2(kBlocks);
+  a += textureLod(before, uv, 0.0).rgb;
+  b += textureLod(now, uv, 0.0).rgb;
+ }
+ old[me] = a / 64.0;
+ fresh[me] = b / 64.0;
+ if (me == 0) changed = 0u;
+ memoryBarrierShared();
+ barrier();
+ float least = 1.0;
+ for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+  ivec2 near = clamp(block + ivec2(x, y), ivec2(0), kBlocks - 1);
+  vec3 d = abs(fresh[me] - old[near.y * kBlocks.x + near.x]);
+  least = min(least, max(d.r, max(d.g, d.b)));
+ }
+ if (least > 0.1) atomicAdd(changed, 1u);
+ memoryBarrierShared();
+ barrier();
+ if (me == 0) {
+  uvec2 size = uvec2(textureSize(now, 0));
+  groups[0] = changed >= 48u ? (size.x + 7u) / 8u : 0u;
+  groups[1] = (size.y + 7u) / 8u;
+  groups[2] = 1u;
+ }
+}

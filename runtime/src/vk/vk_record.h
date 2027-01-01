@@ -54,8 +54,6 @@ struct Stream {
 void use(bool on);  // before the device is made
 bool enabled();
 VkCommandBuffer virtual_command_buffer();
-size_t next_command();
-void replace_render_pass(size_t begin, VkRenderPass pass);
 void begin();
 Stream finish();
 void recycle(Stream&& stream);
@@ -64,16 +62,12 @@ void replay(const Stream& stream, VkCommandBuffer cmd);
 void CmdBeginRenderPass(VkCommandBuffer, const VkRenderPassBeginInfo*, VkSubpassContents);
 void CmdEndRenderPass(VkCommandBuffer);
 void CmdBindPipeline(VkCommandBuffer, VkPipelineBindPoint, VkPipeline);
-void bind_unfinished_pipeline(VkPipeline (*finish)(void*), void* what);
 void CmdBindDescriptorSets(VkCommandBuffer, VkPipelineBindPoint, VkPipelineLayout, uint32_t, uint32_t,
                            const VkDescriptorSet*, uint32_t, const uint32_t*);
 void CmdBindVertexBuffers(VkCommandBuffer, uint32_t, uint32_t, const VkBuffer*, const VkDeviceSize*);
 void CmdBindIndexBuffer(VkCommandBuffer, VkBuffer, VkDeviceSize, VkIndexType);
 void CmdSetViewport(VkCommandBuffer, uint32_t, uint32_t, const VkViewport*);
 void CmdSetScissor(VkCommandBuffer, uint32_t, uint32_t, const VkRect2D*);
-void CmdSetBlendConstants(VkCommandBuffer, const float[4]);
-void CmdSetDepthBias(VkCommandBuffer, float, float, float);
-void CmdSetLineWidth(VkCommandBuffer, float);
 // VK_EXT_extended_dynamic_state, all four at once
 struct CullAndDepth {
     VkCullModeFlags cull;
@@ -81,9 +75,6 @@ struct CullAndDepth {
     VkCompareOp compare;
 };
 void CmdSetCullAndDepth(VkCommandBuffer, const CullAndDepth&);
-void CmdSetStencilCompareMask(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
-void CmdSetStencilReference(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
-void CmdSetStencilWriteMask(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
 void CmdPushConstants(VkCommandBuffer, VkPipelineLayout, VkShaderStageFlags, uint32_t, uint32_t, const void*);
 void CmdDraw(VkCommandBuffer, uint32_t, uint32_t, uint32_t, uint32_t);
 void CmdDrawIndexed(VkCommandBuffer, uint32_t, uint32_t, uint32_t, int32_t, uint32_t);
@@ -93,23 +84,18 @@ void CmdPipelineBarrier(VkCommandBuffer, VkPipelineStageFlags, VkPipelineStageFl
                         uint32_t, const VkMemoryBarrier*, uint32_t, const VkBufferMemoryBarrier*,
                         uint32_t, const VkImageMemoryBarrier*);
 void CmdCopyImage(VkCommandBuffer, VkImage, VkImageLayout, VkImage, VkImageLayout, uint32_t, const VkImageCopy*);
-void CmdCopyImage2(VkCommandBuffer, const VkCopyImageInfo2*);
 void CmdBlitImage(VkCommandBuffer, VkImage, VkImageLayout, VkImage, VkImageLayout, uint32_t, const VkImageBlit*, VkFilter);
 void CmdCopyBuffer(VkCommandBuffer, VkBuffer, VkBuffer, uint32_t, const VkBufferCopy*);
 void CmdCopyBufferToImage(VkCommandBuffer, VkBuffer, VkImage, VkImageLayout, uint32_t, const VkBufferImageCopy*);
 void CmdCopyImageToBuffer(VkCommandBuffer, VkImage, VkImageLayout, VkBuffer, uint32_t, const VkBufferImageCopy*);
 void CmdClearColorImage(VkCommandBuffer, VkImage, VkImageLayout, const VkClearColorValue*, uint32_t,
                         const VkImageSubresourceRange*);
-void CmdClearDepthStencilImage(VkCommandBuffer, VkImage, VkImageLayout, const VkClearDepthStencilValue*, uint32_t,
-                               const VkImageSubresourceRange*);
 void CmdClearAttachments(VkCommandBuffer, uint32_t, const VkClearAttachment*, uint32_t, const VkClearRect*);
 void CmdResetQueryPool(VkCommandBuffer, VkQueryPool, uint32_t, uint32_t);
 void CmdWriteTimestamp(VkCommandBuffer, VkPipelineStageFlagBits, VkQueryPool, uint32_t);
-void CmdBeginQuery(VkCommandBuffer, VkQueryPool, uint32_t, VkQueryControlFlags);
-void CmdEndQuery(VkCommandBuffer, VkQueryPool, uint32_t);
 
 bool crumbs_enabled();
-void crumb_pipeline(VkPipeline pipeline, uint64_t vsKey, uint64_t psKey);
+void crumb_pipeline(VkPipeline pipeline, const char* kind, uint64_t state);  // `kind`: a literal; those without a name are "(own)"
 void crumbs_submitted();  // record thread, after the stream's vkQueueSubmit
 void crumbs_report();
 
@@ -124,12 +110,6 @@ void crumbs_report();
 #define vkCmdBindIndexBuffer gfx::rec::CmdBindIndexBuffer
 #define vkCmdSetViewport gfx::rec::CmdSetViewport
 #define vkCmdSetScissor gfx::rec::CmdSetScissor
-#define vkCmdSetBlendConstants gfx::rec::CmdSetBlendConstants
-#define vkCmdSetDepthBias gfx::rec::CmdSetDepthBias
-#define vkCmdSetLineWidth gfx::rec::CmdSetLineWidth
-#define vkCmdSetStencilCompareMask gfx::rec::CmdSetStencilCompareMask
-#define vkCmdSetStencilReference gfx::rec::CmdSetStencilReference
-#define vkCmdSetStencilWriteMask gfx::rec::CmdSetStencilWriteMask
 #define vkCmdPushConstants gfx::rec::CmdPushConstants
 #define vkCmdDraw gfx::rec::CmdDraw
 #define vkCmdDrawIndexed gfx::rec::CmdDrawIndexed
@@ -137,16 +117,12 @@ void crumbs_report();
 #define vkCmdDispatchIndirect gfx::rec::CmdDispatchIndirect
 #define vkCmdPipelineBarrier gfx::rec::CmdPipelineBarrier
 #define vkCmdCopyImage gfx::rec::CmdCopyImage
-#define vkCmdCopyImage2 gfx::rec::CmdCopyImage2
 #define vkCmdBlitImage gfx::rec::CmdBlitImage
 #define vkCmdCopyBuffer gfx::rec::CmdCopyBuffer
 #define vkCmdCopyBufferToImage gfx::rec::CmdCopyBufferToImage
 #define vkCmdCopyImageToBuffer gfx::rec::CmdCopyImageToBuffer
 #define vkCmdClearColorImage gfx::rec::CmdClearColorImage
-#define vkCmdClearDepthStencilImage gfx::rec::CmdClearDepthStencilImage
 #define vkCmdClearAttachments gfx::rec::CmdClearAttachments
 #define vkCmdResetQueryPool gfx::rec::CmdResetQueryPool
 #define vkCmdWriteTimestamp gfx::rec::CmdWriteTimestamp
-#define vkCmdBeginQuery gfx::rec::CmdBeginQuery
-#define vkCmdEndQuery gfx::rec::CmdEndQuery
 #endif

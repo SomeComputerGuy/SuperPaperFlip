@@ -21,10 +21,9 @@ namespace {
 
 enum class Op : uint16_t {
     BeginRenderPass, EndRenderPass, BindPipeline, BindDescriptorSets, BindVertexBuffers, BindIndexBuffer,
-    SetViewport, SetScissor, SetBlendConstants, SetDepthBias, SetStencilCompareMask, SetStencilReference,
-    SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, DispatchIndirect, PipelineBarrier, CopyImage, CopyImage2,
-    BlitImage, CopyBuffer, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
-    WriteTimestamp, ClearAttachments, SetLineWidth, SetCullAndDepth, BeginQuery, EndQuery, BindUnfinishedPipeline,
+    SetViewport, SetScissor, PushConstants, Draw, DrawIndexed, Dispatch, DispatchIndirect, PipelineBarrier, CopyImage,
+    BlitImage, CopyBuffer, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ResetQueryPool,
+    WriteTimestamp, ClearAttachments, SetCullAndDepth,
 };
 
 struct Header { Op op; uint16_t reserved; uint32_t size; };
@@ -102,13 +101,10 @@ struct Reader {
 bool deferred(VkCommandBuffer cmd) { return enabled() && cmd == virtual_command_buffer(); }
 
 struct BindPipeline { VkPipelineBindPoint point; VkPipeline pipeline; };
-struct BindUnfinishedPipeline { VkPipeline (*finish)(void*); void* what; };
 struct BindDescriptorSets { VkPipelineBindPoint point; VkPipelineLayout layout; uint32_t first, sets, offsets; };
 struct BindVertexBuffers { uint32_t first, count; };
 struct BindIndexBuffer { VkBuffer buffer; VkDeviceSize offset; VkIndexType type; };
 struct Range { uint32_t first, count; };
-struct DepthBias { float constant, clamp, slope; };
-struct Stencil { VkStencilFaceFlags face; uint32_t value; };
 struct PushConstants { VkPipelineLayout layout; VkShaderStageFlags stages; uint32_t offset, size; };
 struct Draw { uint32_t vertices, instances, firstVertex, firstInstance; };
 struct DrawIndexed { uint32_t indices, instances, firstIndex; int32_t vertexOffset; uint32_t firstInstance; };
@@ -121,11 +117,8 @@ struct CopyBuffers { VkBuffer src, dst; uint32_t count; };
 struct CopyBufferImage { VkBuffer buffer; VkImage image; VkImageLayout layout; uint32_t count; };
 struct CopyImageBuffer { VkImage image; VkImageLayout layout; VkBuffer buffer; uint32_t count; };
 struct ClearColor { VkImage image; VkImageLayout layout; VkClearColorValue color; uint32_t count; };
-struct ClearDepth { VkImage image; VkImageLayout layout; VkClearDepthStencilValue value; uint32_t count; };
 struct ResetQuery { VkQueryPool pool; uint32_t first, count; };
 struct Timestamp { VkPipelineStageFlagBits stage; VkQueryPool pool; uint32_t query; };
-struct BeginQuery { VkQueryPool pool; uint32_t query; VkQueryControlFlags flags; };
-struct EndQuery { VkQueryPool pool; uint32_t query; };
 
 }  // namespace
 
@@ -167,11 +160,6 @@ void CmdBeginRenderPass(VkCommandBuffer cmd, const VkRenderPassBeginInfo* info, 
     Writer w(Op::BeginRenderPass, sizeof(copy) + sizeof(contents) + sizeof(VkClearValue) * info->clearValueCount);
     w.put(copy); w.put(contents); w.array(info->pClearValues, info->clearValueCount);
 }
-size_t next_command() { return g_stream.data.size(); }
-void replace_render_pass(size_t begin, VkRenderPass pass) {
-    const size_t info = align_up(begin + sizeof(Header), alignof(VkRenderPassBeginInfo));
-    memcpy(g_stream.data.data() + info + offsetof(VkRenderPassBeginInfo, renderPass), &pass, sizeof pass);
-}
 void CmdEndRenderPass(VkCommandBuffer cmd) {
     if (!deferred(cmd)) {
         vkCmdEndRenderPass(cmd);
@@ -183,9 +171,6 @@ void CmdEndRenderPass(VkCommandBuffer cmd) {
 void CmdBindPipeline(VkCommandBuffer cmd, VkPipelineBindPoint point, VkPipeline pipeline) {
     if (!deferred(cmd)) return vkCmdBindPipeline(cmd, point, pipeline);
     Writer w(Op::BindPipeline, sizeof(BindPipeline)); w.put(BindPipeline{point, pipeline});
-}
-void bind_unfinished_pipeline(VkPipeline (*finish)(void*), void* what) {
-    Writer w(Op::BindUnfinishedPipeline, sizeof(BindUnfinishedPipeline)); w.put(BindUnfinishedPipeline{finish, what});
 }
 void CmdBindDescriptorSets(VkCommandBuffer cmd, VkPipelineBindPoint point, VkPipelineLayout layout, uint32_t first,
                            uint32_t setCount, const VkDescriptorSet* sets, uint32_t offsetCount, const uint32_t* offsets) {
@@ -211,14 +196,6 @@ void CmdSetScissor(VkCommandBuffer cmd, uint32_t first, uint32_t count, const Vk
     if (!deferred(cmd)) return vkCmdSetScissor(cmd, first, count, values);
     Writer w(Op::SetScissor, sizeof(Range) + sizeof(VkRect2D) * count); w.put(Range{first, count}); w.array(values, count);
 }
-void CmdSetBlendConstants(VkCommandBuffer cmd, const float values[4]) {
-    if (!deferred(cmd)) return vkCmdSetBlendConstants(cmd, values);
-    Writer w(Op::SetBlendConstants, sizeof(float) * 4); w.array(values, 4);
-}
-void CmdSetDepthBias(VkCommandBuffer cmd, float constant, float clamp, float slope) {
-    if (!deferred(cmd)) return vkCmdSetDepthBias(cmd, constant, clamp, slope);
-    Writer w(Op::SetDepthBias, sizeof(DepthBias)); w.put(DepthBias{constant, clamp, slope});
-}
 static void set_cull_and_depth(VkCommandBuffer cmd, const CullAndDepth& s) {
     vkCmdSetCullModeEXT(cmd, s.cull);
     vkCmdSetDepthTestEnableEXT(cmd, s.test);
@@ -229,33 +206,19 @@ void CmdSetCullAndDepth(VkCommandBuffer cmd, const CullAndDepth& s) {
     if (!deferred(cmd)) return set_cull_and_depth(cmd, s);
     Writer w(Op::SetCullAndDepth, sizeof s); w.put(s);
 }
-void CmdSetLineWidth(VkCommandBuffer cmd, float width) {
-    if (!deferred(cmd)) return vkCmdSetLineWidth(cmd, width);
-    Writer w(Op::SetLineWidth, sizeof(float)); w.put(width);
-}
-void CmdSetStencilCompareMask(VkCommandBuffer cmd, VkStencilFaceFlags face, uint32_t value) {
-    if (!deferred(cmd)) return vkCmdSetStencilCompareMask(cmd, face, value);
-    Writer w(Op::SetStencilCompareMask, sizeof(Stencil)); w.put(Stencil{face, value});
-}
-void CmdSetStencilReference(VkCommandBuffer cmd, VkStencilFaceFlags face, uint32_t value) {
-    if (!deferred(cmd)) return vkCmdSetStencilReference(cmd, face, value);
-    Writer w(Op::SetStencilReference, sizeof(Stencil)); w.put(Stencil{face, value});
-}
-void CmdSetStencilWriteMask(VkCommandBuffer cmd, VkStencilFaceFlags face, uint32_t value) {
-    if (!deferred(cmd)) return vkCmdSetStencilWriteMask(cmd, face, value);
-    Writer w(Op::SetStencilWriteMask, sizeof(Stencil)); w.put(Stencil{face, value});
-}
 void CmdPushConstants(VkCommandBuffer cmd, VkPipelineLayout layout, VkShaderStageFlags stages, uint32_t offset,
                       uint32_t size, const void* values) {
     if (!deferred(cmd)) return vkCmdPushConstants(cmd, layout, stages, offset, size, values);
     Writer w(Op::PushConstants, sizeof(PushConstants) + size); w.put(PushConstants{layout, stages, offset, size}); w.bytes(values, size);
 }
 void CmdDraw(VkCommandBuffer cmd, uint32_t vertices, uint32_t instances, uint32_t firstVertex, uint32_t firstInstance) {
+    prof_draw(cmd);
     if (!deferred(cmd)) return vkCmdDraw(cmd, vertices, instances, firstVertex, firstInstance);
     Writer w(Op::Draw, sizeof(Draw)); w.put(Draw{vertices, instances, firstVertex, firstInstance});
 }
 void CmdDrawIndexed(VkCommandBuffer cmd, uint32_t indices, uint32_t instances, uint32_t firstIndex,
                     int32_t vertexOffset, uint32_t firstInstance) {
+    prof_draw(cmd);
     if (!deferred(cmd)) return vkCmdDrawIndexed(cmd, indices, instances, firstIndex, vertexOffset, firstInstance);
     Writer w(Op::DrawIndexed, sizeof(DrawIndexed)); w.put(DrawIndexed{indices, instances, firstIndex, vertexOffset, firstInstance});
 }
@@ -294,16 +257,6 @@ void CmdCopyImage(VkCommandBuffer cmd, VkImage src, VkImageLayout srcLayout, VkI
     } else {
         Writer w(Op::CopyImage, sizeof(CopyImage) + sizeof(VkImageCopy) * count);
         w.put(CopyImage{src, srcLayout, dst, dstLayout, count}); w.array(regions, count);
-    }
-    prof_op_end(cmd);
-}
-void CmdCopyImage2(VkCommandBuffer cmd, const VkCopyImageInfo2* info) {
-    prof_op_begin(cmd, "copy", info->regionCount ? info->pRegions[0].extent.width : 0, info->regionCount ? info->pRegions[0].extent.height : 0);
-    if (!deferred(cmd)) {
-        vkCmdCopyImage2(cmd, info);
-    } else {
-        VkCopyImageInfo2 copy = *info; copy.pNext = nullptr; copy.pRegions = nullptr;
-        Writer w(Op::CopyImage2, sizeof(copy) + sizeof(VkImageCopy2) * info->regionCount); w.put(copy); w.array(info->pRegions, info->regionCount);
     }
     prof_op_end(cmd);
 }
@@ -367,17 +320,6 @@ void CmdClearAttachments(VkCommandBuffer cmd, uint32_t count, const VkClearAttac
     Writer w(Op::ClearAttachments, sizeof(Range) + sizeof(VkClearAttachment) * count + sizeof(VkClearRect) * rectCount);
     w.put(Range{count, rectCount}); w.array(atts, count); w.array(rects, rectCount);
 }
-void CmdClearDepthStencilImage(VkCommandBuffer cmd, VkImage image, VkImageLayout layout,
-                               const VkClearDepthStencilValue* value, uint32_t count, const VkImageSubresourceRange* ranges) {
-    prof_op_begin(cmd, "clear depth");
-    if (!deferred(cmd)) {
-        vkCmdClearDepthStencilImage(cmd, image, layout, value, count, ranges);
-    } else {
-        Writer w(Op::ClearDepthStencilImage, sizeof(ClearDepth) + sizeof(VkImageSubresourceRange) * count);
-        w.put(ClearDepth{image, layout, *value, count}); w.array(ranges, count);
-    }
-    prof_op_end(cmd);
-}
 void CmdResetQueryPool(VkCommandBuffer cmd, VkQueryPool pool, uint32_t first, uint32_t count) {
     if (!deferred(cmd)) return vkCmdResetQueryPool(cmd, pool, first, count);
     Writer w(Op::ResetQueryPool, sizeof(ResetQuery)); w.put(ResetQuery{pool, first, count});
@@ -385,14 +327,6 @@ void CmdResetQueryPool(VkCommandBuffer cmd, VkQueryPool pool, uint32_t first, ui
 void CmdWriteTimestamp(VkCommandBuffer cmd, VkPipelineStageFlagBits stage, VkQueryPool pool, uint32_t query) {
     if (!deferred(cmd)) return vkCmdWriteTimestamp(cmd, stage, pool, query);
     Writer w(Op::WriteTimestamp, sizeof(Timestamp)); w.put(Timestamp{stage, pool, query});
-}
-void CmdBeginQuery(VkCommandBuffer cmd, VkQueryPool pool, uint32_t query, VkQueryControlFlags flags) {
-    if (!deferred(cmd)) return vkCmdBeginQuery(cmd, pool, query, flags);
-    Writer w(Op::BeginQuery, sizeof(BeginQuery)); w.put(BeginQuery{pool, query, flags});
-}
-void CmdEndQuery(VkCommandBuffer cmd, VkQueryPool pool, uint32_t query) {
-    if (!deferred(cmd)) return vkCmdEndQuery(cmd, pool, query);
-    Writer w(Op::EndQuery, sizeof(EndQuery)); w.put(EndQuery{pool, query});
 }
 
 namespace {
@@ -410,7 +344,11 @@ VkBuffer g_crumb_buf = VK_NULL_HANDLE;
 VmaAllocation g_crumb_alloc = nullptr;
 volatile uint32_t* g_crumb_word = nullptr;
 std::mutex g_crumb_pipe_mutex;
-std::unordered_map<VkPipeline, std::pair<uint64_t, uint64_t>> g_crumb_pipes;
+struct CrumbPipe {
+    const char* kind;
+    uint64_t state;
+};
+std::unordered_map<VkPipeline, CrumbPipe> g_crumb_pipes;
 // the render pass being replayed
 struct CrumbPass {
     bool open = false;
@@ -489,13 +427,12 @@ void crumb_end_pass(VkCommandBuffer cmd) {
         for (uint32_t i = 0; i < p.nPipes && n < sizeof pipes - 40; i++) {
             auto it = g_crumb_pipes.find(p.pipes[i]);
             if (it != g_crumb_pipes.end())
-                n += snprintf(pipes + n, sizeof pipes - n, " %016llx/%016llx", (unsigned long long)it->second.first,
-                              (unsigned long long)it->second.second);
+                n += snprintf(pipes + n, sizeof pipes - n, " %s %016llx", it->second.kind, (unsigned long long)it->second.state);
             else
                 n += snprintf(pipes + n, sizeof pipes - n, " (own)");
         }
     }
-    crumb_mark(cmd, "pass %ux%u rp %p, %u draws, vs/ps%s%s", p.w, p.h, (void*)p.rp, p.draws, pipes, p.more ? " …" : "");
+    crumb_mark(cmd, "pass %ux%u rp %p, %u draws, states%s%s", p.w, p.h, (void*)p.rp, p.draws, pipes, p.more ? " …" : "");
     p = CrumbPass{};
 }
 }  // namespace
@@ -505,10 +442,10 @@ bool crumbs_enabled() {
     return on;
 }
 
-void crumb_pipeline(VkPipeline pipeline, uint64_t vsKey, uint64_t psKey) {
+void crumb_pipeline(VkPipeline pipeline, const char* kind, uint64_t state) {
     if (!crumbs_enabled()) return;
     std::lock_guard<std::mutex> lk(g_crumb_pipe_mutex);
-    g_crumb_pipes[pipeline] = {vsKey, psKey};
+    g_crumb_pipes[pipeline] = {kind, state};
 }
 
 void crumbs_submitted() {
@@ -541,11 +478,8 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
             if (crumbs) g_crumb_pass = CrumbPass{true, v.renderArea.extent.width, v.renderArea.extent.height, 0, v.renderPass};
             break; }
         case Op::EndRenderPass: vkCmdEndRenderPass(cmd); if (crumbs) crumb_end_pass(cmd); break;
-        case Op::BindUnfinishedPipeline:
         case Op::BindPipeline: {
-            BindPipeline v{VK_PIPELINE_BIND_POINT_GRAPHICS, VK_NULL_HANDLE};
-            if (h.op == Op::BindPipeline) v = r.get<BindPipeline>();
-            else { auto u = r.get<BindUnfinishedPipeline>(); v.pipeline = u.finish(u.what); }
+            auto v = r.get<BindPipeline>();
             drawable = v.pipeline != VK_NULL_HANDLE;
             if (!drawable) break;
             vkCmdBindPipeline(cmd, v.point, v.pipeline);
@@ -563,13 +497,7 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::BindIndexBuffer: { auto v = r.get<BindIndexBuffer>(); vkCmdBindIndexBuffer(cmd, v.buffer, v.offset, v.type); break; }
         case Op::SetViewport: { auto v = r.get<Range>(); vkCmdSetViewport(cmd, v.first, v.count, r.array<VkViewport>(v.count)); break; }
         case Op::SetScissor: { auto v = r.get<Range>(); vkCmdSetScissor(cmd, v.first, v.count, r.array<VkRect2D>(v.count)); break; }
-        case Op::SetBlendConstants: vkCmdSetBlendConstants(cmd, r.array<float>(4)); break;
-        case Op::SetDepthBias: { auto v = r.get<DepthBias>(); vkCmdSetDepthBias(cmd, v.constant, v.clamp, v.slope); break; }
         case Op::SetCullAndDepth: set_cull_and_depth(cmd, r.get<CullAndDepth>()); break;
-        case Op::SetLineWidth: vkCmdSetLineWidth(cmd, r.get<float>()); break;
-        case Op::SetStencilCompareMask: { auto v = r.get<Stencil>(); vkCmdSetStencilCompareMask(cmd, v.face, v.value); break; }
-        case Op::SetStencilReference: { auto v = r.get<Stencil>(); vkCmdSetStencilReference(cmd, v.face, v.value); break; }
-        case Op::SetStencilWriteMask: { auto v = r.get<Stencil>(); vkCmdSetStencilWriteMask(cmd, v.face, v.value); break; }
         case Op::PushConstants: { auto v = r.get<PushConstants>(); vkCmdPushConstants(cmd, v.layout, v.stages, v.offset, v.size, r.bytes(v.size)); break; }
         case Op::Draw: { auto v = r.get<Draw>(); if (!drawable) break; vkCmdDraw(cmd, v.vertices, v.instances, v.firstVertex, v.firstInstance); g_crumb_pass.draws++; break; }
         case Op::DrawIndexed: { auto v = r.get<DrawIndexed>(); if (!drawable) break; vkCmdDrawIndexed(cmd, v.indices, v.instances, v.firstIndex, v.vertexOffset, v.firstInstance); g_crumb_pass.draws++; break; }
@@ -583,17 +511,13 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
             auto b = r.array<VkBufferMemoryBarrier>(v.buf); auto i = r.array<VkImageMemoryBarrier>(v.img);
             vkCmdPipelineBarrier(cmd, v.src, v.dst, v.deps, v.mem, m, v.buf, b, v.img, i); break; }
         case Op::CopyImage: { auto v = r.get<CopyImage>(); if (v.count) vkCmdCopyImage(cmd, v.src, v.srcLayout, v.dst, v.dstLayout, v.count, r.array<VkImageCopy>(v.count)); break; }
-        case Op::CopyImage2: { auto v = r.get<VkCopyImageInfo2>(); v.pRegions = r.array<VkImageCopy2>(v.regionCount); vkCmdCopyImage2(cmd, &v); break; }
         case Op::BlitImage: { auto v = r.get<BlitImage>(); vkCmdBlitImage(cmd, v.src, v.srcLayout, v.dst, v.dstLayout, v.count, r.array<VkImageBlit>(v.count), v.filter); break; }
         case Op::CopyBuffer: { auto v = r.get<CopyBuffers>(); vkCmdCopyBuffer(cmd, v.src, v.dst, v.count, r.array<VkBufferCopy>(v.count)); break; }
         case Op::CopyBufferToImage: { auto v = r.get<CopyBufferImage>(); vkCmdCopyBufferToImage(cmd, v.buffer, v.image, v.layout, v.count, r.array<VkBufferImageCopy>(v.count)); break; }
         case Op::CopyImageToBuffer: { auto v = r.get<CopyImageBuffer>(); vkCmdCopyImageToBuffer(cmd, v.image, v.layout, v.buffer, v.count, r.array<VkBufferImageCopy>(v.count)); break; }
         case Op::ClearColorImage: { auto v = r.get<ClearColor>(); vkCmdClearColorImage(cmd, v.image, v.layout, &v.color, v.count, r.array<VkImageSubresourceRange>(v.count)); break; }
-        case Op::ClearDepthStencilImage: { auto v = r.get<ClearDepth>(); vkCmdClearDepthStencilImage(cmd, v.image, v.layout, &v.value, v.count, r.array<VkImageSubresourceRange>(v.count)); break; }
         case Op::ResetQueryPool: { auto v = r.get<ResetQuery>(); vkCmdResetQueryPool(cmd, v.pool, v.first, v.count); break; }
         case Op::WriteTimestamp: { auto v = r.get<Timestamp>(); vkCmdWriteTimestamp(cmd, v.stage, v.pool, v.query); break; }
-        case Op::BeginQuery: { auto v = r.get<BeginQuery>(); vkCmdBeginQuery(cmd, v.pool, v.query, v.flags); break; }
-        case Op::EndQuery: { auto v = r.get<EndQuery>(); vkCmdEndQuery(cmd, v.pool, v.query); break; }
         case Op::ClearAttachments: {
             auto v = r.get<Range>();  // first = attachments, count = rects
             const VkClearAttachment* atts = r.array<VkClearAttachment>(v.first);
@@ -602,9 +526,9 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         }
         }
         if (crumbs && !g_crumb_pass.open) {
-            static const char* const kNames[] = {"copy image", "copy image", "blit", "upload (buffer to image)",
-                                                 "readback (image to buffer)", "clear color", "clear depth"};
-            if (h.op >= Op::CopyImage && h.op <= Op::ClearDepthStencilImage)
+            static const char* const kNames[] = {"copy image", "blit", "copy buffer", "upload (buffer to image)",
+                                                 "readback (image to buffer)", "clear color"};
+            if (h.op >= Op::CopyImage && h.op <= Op::ClearColorImage)
                 crumb_mark(cmd, "%s", kNames[(int)h.op - (int)Op::CopyImage]);
         }
         at += h.size;

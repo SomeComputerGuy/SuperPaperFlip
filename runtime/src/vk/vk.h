@@ -142,7 +142,7 @@ void prof_cmd_begin();
 void prof_cmd_end();
 void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth, uint32_t addr);
 void prof_pass_end();
-void prof_draw(uint32_t ps);
+void prof_draw(VkCommandBuffer cmd);
 void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w = 0, uint32_t h = 0);
 void prof_op_end(VkCommandBuffer cmd);
 bool prof_timed();
@@ -187,11 +187,6 @@ float dynres_scale(float setting, double fps);  // the scale to draw the next fr
 int dynamic_resolution_level();
 int dynamic_resolution_lowest();
 float dynamic_resolution_level_factor(int level);
-
-// ---- shaders (vk_shader.cpp)
-void shader_compiler_init();
-// GLSL (Vulkan flavour) -> SPIR-V; false and a log message on errors
-bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log);
 
 // ---- debugging (vk_device.cpp)
 void dump_texture(Image& img, const char* name, bool async, bool srgbEncode, const VkRect2D* part = nullptr);

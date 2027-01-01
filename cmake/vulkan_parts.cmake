@@ -2,7 +2,7 @@ include(FetchContent)
 if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()
-# GLSL -> SPIR-V for shaders made at run time
+# GLSL -> SPIR-V for the shaders of ncnn (redraw.cmake)
 set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
 set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
 set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)

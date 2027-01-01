@@ -31,7 +31,7 @@ std::unordered_set<uint64_t> g_bad;
 std::atomic<bool> g_any{false};
 uint64_t key_of(uint32_t type, uint64_t id) { return id ^ uint64_t(type) * 0x9E3779B97F4A7C15ull; }
 const char* name(uint32_t type) {
-    return type == kModule ? "shader module" : type == kGlslang ? "shader translation (glslang)" : type == kTranslation ? "shader translation" : "pipeline";
+    return type == kModule ? "shader module" : "pipeline";
 }
 }
 size_t open(const std::string& dir, const std::string& key) {
