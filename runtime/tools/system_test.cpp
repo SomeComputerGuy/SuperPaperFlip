@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The console below the game, tried out without a game: the state at the start, the clock, interrupts, threads, and the
 // answers of the devices.
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -8,6 +9,8 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
+#include <set>
 #include <semaphore>
 #include <string>
 #include <thread>
@@ -24,6 +27,7 @@
 #include "system/aside.h"
 #include "system/boot.h"
 #include "system/clock.h"
+#include "system/disc_reader.h"
 #include "system/ios.h"
 #include "system/machine.h"
 #include "system/natives.h"
@@ -290,6 +294,95 @@ static void requests() {
     check(files, "renaming files and folders");
 }
 
+// A disc with one file, of which the next `broken` reads fail.
+struct Disc final : disc::Partition {
+    static constexpr uint64_t kFile = 0x10000;
+    explicit Disc(uint32_t size, uint8_t with = 0) : with(with) { parts_[kFile] = {"file", size}; }
+    bool read_part(uint64_t, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
+        if (broken && broken--) return false;
+        for (uint32_t i = 0; i < size; i++) to[i] = (uint8_t)(from + i + with);
+        return true;
+    }
+    const uint8_t with;
+    std::atomic<int> broken{0};
+};
+
+static void lost_disc() {
+    using namespace console;
+    Cpu c = new_console();
+    Disc disc(0x200);
+    ios_start(&disc, 0x52385050);
+    strcpy((char*)ppc_ptr(kData), "/dev/di");
+    const auto send = [&](uint32_t at, std::initializer_list<uint32_t> words) {
+        put_code(at, words);
+        register_write(&c, 0xCD000000, at & 0x3FFFFFFF, 4);
+        register_write(&c, 0xCD000004, 0x31, 4);
+        register_write(&c, 0xCD000004, 0x32, 4);
+    };
+    const auto taken = [&] { register_write(&c, 0xCD000004, 0x34, 4); };
+    const auto wait = [&] { skip_to_next(&c), run_events(&c); };
+    send(kData + 0x100, {1, 0, 0, kData & 0x3FFFFFFF, 0});
+    wait();
+    const uint32_t drive = ld32(kData + 0x104);
+    taken();
+    // 0x20 bytes from `from` of the file to kData + to
+    const auto ask = [&](uint32_t at, uint32_t from, uint32_t to) {
+        put_code(at + 0x40, {0x71000000, 0x20, (uint32_t)(Disc::kFile + from) >> 2});
+        send(at, {6, 0, drive, 0x71, (at + 0x40) & 0x3FFFFFFF, 0x20, (kData + to) & 0x3FFFFFFF, 0x20});
+    };
+    const auto has = [&](uint32_t to, uint8_t first) {
+        for (uint32_t i = 0; i < 0x20; i++) if (ld8(kData + to + i) != (uint8_t)(first + i)) return false;
+        return true;
+    };
+    disc.broken = 1;
+    ask(kData + 0x200, 0x40, 0x1000);
+    for (int i = 0; i < 4 && ld32(kData + 0x200) != 8; i++) wait();
+    check(ld32(kData + 0x200) == 8 && ld32(kData + 0x204) == 1 && has(0x1000, 0x40) && !disc_reader::lost(), "a read that fails once is tried again");
+    taken();
+
+    disc.broken = 1000;
+    ask(kData + 0x200, 0x60, 0x1100), ask(kData + 0x300, 0x80, 0x1200);
+    const uint64_t before = now(&c);
+    for (int i = 0; i < 40; i++) wait();
+    check(disc_reader::lost() && ld32(kData + 0x200) == 6 && ld32(kData + 0x300) == 6 && now(&c) - before < kTicksPerSecond, "while the drive is gone, the requests stay open");
+    const bool other = disc.renew(std::make_unique<Disc>(0x204)), same = disc.renew(std::make_unique<Disc>(0x200, 1));
+    check(!other && same, "only a disc with the same files takes its place");
+    disc_reader::again();
+    for (int i = 0; i < 40 && (ld32(kData + 0x200) != 8 || ld32(kData + 0x300) != 8); i++) wait(), taken();
+    check(ld32(kData + 0x200) == 8 && ld32(kData + 0x300) == 8 && has(0x1100, 0x61) && has(0x1200, 0x81) && !disc_reader::lost(), "and the game gets what it asked for when the drive is back");
+    ios_start(nullptr, 0x52385050);
+}
+
+// A changed copy of the game is only played when everything that we write over is where a known version has it.
+static void changed_programs() {
+    const auto maps = console::all_maps();
+    bool whole = !maps.empty(), noticed = true, all_changes = true, all_natives = true;
+    for (const console::Map& map : maps) {
+        recomp::Program program;
+        program.add({0x80004000, true, Bytes(0x400000)});
+        program.add({guestmap::kModuleBase, true, Bytes(0x100000)});
+        const auto word = [&](uint32_t at) -> uint32_t& {
+            for (auto& area : program.areas) if (at >= area.lo && at < area.hi) return area.words[(at - area.lo) >> 2];
+            fatal("%08X is not in the program", at);
+            exit(1);
+        };
+        std::set<uint32_t> places;
+        for (const console::Place& p : console::places(map)) word(p.address) = p.code, places.insert(p.address);
+        whole &= console::fits(program, map);
+        for (const console::Place& p : console::places(map)) {
+            const uint32_t was = std::exchange(word(p.address), ~p.code);
+            noticed &= !console::fits(program, map);
+            word(p.address) = was;
+        }
+        for (const auto& w : console::changes(map, true).writes) all_changes &= places.contains(w.addr);
+        for (const auto& [name, at] : map)
+            if (name != "KPADCalibrateDPD") for (const auto& n : console::find_natives({{name, at}})) all_natives &= places.contains(n.address);
+    }
+    check(whole && noticed, "a program that differs where ours is written over it is no known one");
+    check(all_changes, "every place that we change is compared");
+    check(all_natives, "and the start of every function that ours take the place of (natives.cpp, kStarts)");
+}
+
 // ---- code of a guest, interpreted
 
 std::vector<uint32_t> g_log;
@@ -478,6 +571,8 @@ int main(int argc, char** argv) {
     hardware::connect(&pipe);
     clock_and_registers();
     requests();
+    lost_disc();
+    changed_programs();
     input_tests();
     sound_tests();
     save_tests(std::string(argv[1]) + "/saves");

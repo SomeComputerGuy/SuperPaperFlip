@@ -395,6 +395,11 @@
     <string name="cs_offer_yes">Configurer</string>
     <string name="pad_lost_title">Manette déconnectée</string>
     <string name="pad_lost_text">Rallumez-la pour continuer à jouer.</string>
+    <string name="disc_lost_title">Le fichier du jeu ne peut pas être lu</string>
+    <string name="disc_lost_text">Le disque ou la carte contenant votre jeu a-t-il été retiré, ou un disque réseau éteint ? Rebranchez-le, puis choisissez « Réessayer ».\n\nLe jeu attend et reprend là où il s\'est arrêté.</string>
+    <string name="disc_lost_still">Il ne peut toujours pas être lu.</string>
+    <string name="disc_lost_other">C\'est un autre jeu que celui auquel vous jouez. Branchez le disque qui contient ce dernier.</string>
+    <string name="disc_trying">Lecture du fichier du jeu...</string>
     <string name="cs_face_text">Comment les quatre boutons de droite doivent-ils fonctionner ?\n\nPar position : celui de droite saute et confirme, celui du bas utilise le Pixel et annule. Celui de gauche ouvre le menu rapide, celui du haut active le système D.\n\nPar lettres : A saute et confirme, B utilise le Pixel et annule, X active le système D et Y ouvre le menu rapide.</string>
     <string name="cs_face_letters">Par lettres</string>
     <string name="cs_face_position">Par position</string>
@@ -837,6 +842,7 @@
     <string name="check_ok">Le jeu est complet et intact.</string>
     <string name="check_read_only">Tout le jeu est lisible. Ce type de fichier n\'a pas de sommes de contrôle : de petits dégâts ne peuvent pas être détectés.</string>
     <string name="check_damaged">Le jeu est endommagé ou incomplet. Cette partie ne peut pas être lue correctement :\n%1$s\n\nLe jeu peut planter à cause de cela. Choisissez une copie intacte de votre jeu. Votre sauvegarde reste.</string>
+    <string name="check_not_opened">Le jeu n\'a pas pu être vérifié, car son fichier ne peut pas être ouvert :\n%1$s</string>
     <string name="game_in_use">Version du jeu : %1$s</string>
     <string name="opt_remove_game_hint">Libère l\'espace que SuperPaperFlip utilise pour votre jeu. Votre propre fichier du jeu et votre sauvegarde restent.</string>
     <string name="remove_game_text">Cela supprime ce que SuperPaperFlip a créé à partir de votre jeu : le code préparé, les images redessinées, le cache de shaders et vos états.\n\nVotre propre fichier du jeu n\'est pas touché. Restent aussi : votre sauvegarde, les réglages, les journaux de plantage et les pilotes graphiques.\n\nLe jeu s\'arrête et l\'installation s\'ouvre : vous pouvez y choisir votre jeu à nouveau.</string>

@@ -24,6 +24,7 @@
 | Korea | Now |
 | RVZ, WBFS, ISO, WIA, CISO, GCZ and NFS | Now |
 | Disc images inside archives | Now |
+| When the drive with the game is taken out or switched off while you play, the game waits and goes on once it is back | Now, not tried yet |
 | “Load anyway” for a copy whose program was changed but still fits a known version; the save from before is kept | Now, tried on Linux only until such a copy began to start |
 
 ## Screens

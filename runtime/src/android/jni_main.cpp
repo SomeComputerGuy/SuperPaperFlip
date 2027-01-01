@@ -242,7 +242,7 @@ JNI_FN(jobjectArray, checkGame)(JNIEnv* env, jclass, jstring path) {
         g_checked = (int)(done * 100 / std::max<uint64_t>(all, 1));
         return !g_stop_check;
     });
-    return words(env, {c.whole ? "1" : "", c.sums ? "1" : "", c.stopped ? "1" : "", c.part});
+    return words(env, {c.whole ? "1" : "", c.sums ? "1" : "", c.stopped ? "1" : "", c.part, c.why});
 }
 JNI_FN(jint, checked)(JNIEnv*, jclass) { return g_checked; }
 JNI_FN(void, stopCheck)(JNIEnv*, jclass) { g_stop_check = true; }
@@ -644,6 +644,13 @@ JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leav
 JNI_FN(jboolean, saving)(JNIEnv*, jclass) { return g_started && live::saving(); }
 JNI_FN(jboolean, inRoom)(JNIEnv*, jclass) { return (scenes::state() & scenes::kInRoom) != 0; }
 JNI_FN(void, toTitle)(JNIEnv*, jclass) { scenes::to_title(); }
+JNI_FN(jboolean, discLost)(JNIEnv*, jclass) { return live::disc_lost(); }
+// openGame() for the running game, whose file could not be read any more; it goes on then. null: done; else the name of a text
+JNI_FN(jstring, renewGame)(JNIEnv* env, jclass, jstring path) {
+    const std::string why = g_game->renew(jstr(env, path));
+    if (why.empty()) live::disc_back();
+    return why.empty() ? nullptr : env->NewStringUTF(why.c_str());
+}
 // bits of live::news()
 JNI_FN(jint, waitForNews)(JNIEnv*, jclass, jint known) { return (jint)live::wait_for_news((uint32_t)known); }
 // ---- the player's settings; the running game takes them on at once

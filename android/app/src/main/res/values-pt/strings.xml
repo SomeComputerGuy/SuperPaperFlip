@@ -395,6 +395,11 @@
     <string name="cs_offer_yes">Configurar</string>
     <string name="pad_lost_title">Comando desligado</string>
     <string name="pad_lost_text">Volta a ligá-lo para continuares a jogar.</string>
+    <string name="disc_lost_title">Não é possível ler o ficheiro do jogo</string>
+    <string name="disc_lost_text">A unidade ou o cartão com o teu jogo foi retirado, ou uma unidade de rede foi desligada? Volta a ligá-la e escolhe “Tentar de novo”.\n\nO jogo espera e continua onde parou.</string>
+    <string name="disc_lost_still">Ainda não é possível lê-lo.</string>
+    <string name="disc_lost_other">Este é um jogo diferente daquele que estás a jogar. Liga a unidade que tem o teu.</string>
+    <string name="disc_trying">A ler o ficheiro do jogo...</string>
     <string name="cs_face_text">Como devem funcionar os quatro botões da direita?\n\nPor posição: o da direita salta e confirma, o de baixo usa o Pixl e cancela. O da esquerda abre o menu rápido, o de cima muda entre 2D e 3D.\n\nPor letras: A salta e confirma, B usa o Pixl e cancela, X muda entre 2D e 3D e Y abre o menu rápido.</string>
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posição</string>
@@ -837,6 +842,7 @@
     <string name="check_ok">O jogo está completo e sem danos.</string>
     <string name="check_read_only">Todo o jogo pode ser lido. Este tipo de ficheiro não tem somas de verificação, por isso pequenos danos não se conseguem encontrar.</string>
     <string name="check_damaged">O jogo está danificado ou incompleto. Esta parte não pode ser lida corretamente:\n%1$s\n\nO jogo pode falhar por causa disso. Escolhe uma cópia sem danos do teu jogo. O teu jogo guardado fica.</string>
+    <string name="check_not_opened">Não foi possível verificar o jogo, porque o ficheiro não pode ser aberto:\n%1$s</string>
     <string name="game_in_use">Versão do jogo: %1$s</string>
     <string name="opt_remove_game_hint">Liberta o espaço que o SuperPaperFlip usa para o teu jogo. O teu próprio ficheiro do jogo e o teu jogo guardado ficam.</string>
     <string name="remove_game_text">Isto apaga o que o SuperPaperFlip criou a partir do teu jogo: o código preparado, as imagens redesenhadas, a cache de shaders e os teus estados guardados.\n\nO teu próprio ficheiro do jogo não é alterado. Também ficam: o teu jogo guardado, as definições, os registos de falhas e os controladores gráficos.\n\nO jogo fecha e abre-se a configuração inicial, onde podes escolher o jogo outra vez.</string>

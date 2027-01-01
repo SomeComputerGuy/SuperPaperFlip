@@ -395,6 +395,11 @@
     <string name="cs_offer_yes">Einrichten</string>
     <string name="pad_lost_title">Controller getrennt</string>
     <string name="pad_lost_text">Schalte ihn wieder ein, um weiterzuspielen.</string>
+    <string name="disc_lost_title">Die Datei des Spiels kann nicht gelesen werden</string>
+    <string name="disc_lost_text">Wurde das Laufwerk oder die Karte mit deinem Spiel entfernt oder ein Netzlaufwerk ausgeschaltet? Verbinde es wieder und wähle dann „Erneut versuchen“.\n\nDas Spiel wartet und geht dort weiter, wo es stehen geblieben ist.</string>
+    <string name="disc_lost_still">Sie kann noch immer nicht gelesen werden.</string>
+    <string name="disc_lost_other">Das ist ein anderes Spiel als das, das du gerade spielst. Verbinde das Laufwerk mit diesem.</string>
+    <string name="disc_trying">Die Datei des Spiels wird gelesen...</string>
     <string name="cs_face_text">Wie sollen die vier Tasten rechts belegt sein?\n\nNach Lage: Die rechte springt und bestätigt, die untere setzt den Pixl ein und geht zurück. Die linke öffnet das Schnellmenü, die obere dreht.\n\nNach Buchstaben: A springt und bestätigt, B setzt den Pixl ein und geht zurück, X dreht und Y öffnet das Schnellmenü.</string>
     <string name="cs_face_letters">Nach Buchstaben</string>
     <string name="cs_face_position">Nach Lage</string>
@@ -837,6 +842,7 @@
     <string name="check_ok">Das Spiel ist vollständig und unbeschädigt.</string>
     <string name="check_read_only">Das ganze Spiel lässt sich lesen. Diese Art von Datei hat keine Prüfsummen, kleine Schäden lassen sich deshalb nicht finden.</string>
     <string name="check_damaged">Das Spiel ist beschädigt oder unvollständig. Dieser Teil lässt sich nicht richtig lesen:\n%1$s\n\nDadurch kann das Spiel abstürzen. Wähle eine unbeschädigte Kopie deines Spiels. Dein Spielstand bleibt.</string>
+    <string name="check_not_opened">Das Spiel konnte nicht geprüft werden, weil sich seine Datei nicht öffnen lässt:\n%1$s</string>
     <string name="game_in_use">Spielversion: %1$s</string>
     <string name="opt_remove_game_hint">Gibt den Speicher frei, den SuperPaperFlip für dein Spiel belegt. Deine eigene Spieldatei und dein Spielstand bleiben.</string>
     <string name="remove_game_text">Das löscht, was SuperPaperFlip aus deinem Spiel gemacht hat: den vorbereiteten Spielcode, die neu gezeichneten Bilder, den Shader-Cache und deine Speicherstände.\n\nDeine eigene Spieldatei wird nicht angerührt. Auch das bleibt: dein Spielstand, Einstellungen, Absturzprotokolle und Grafiktreiber.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du dein Spiel wieder auswählen.</string>

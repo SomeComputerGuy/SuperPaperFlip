@@ -395,6 +395,11 @@
     <string name="cs_offer_yes">Configurar</string>
     <string name="pad_lost_title">Mando desconectado</string>
     <string name="pad_lost_text">Vuelve a encenderlo para seguir jugando.</string>
+    <string name="disc_lost_title">No se puede leer el archivo del juego</string>
+    <string name="disc_lost_text">¿Se ha retirado la unidad o la tarjeta con tu juego, o se ha apagado una unidad de red? Vuelve a conectarla y elige «Reintentar».\n\nEl juego espera y sigue donde se detuvo.</string>
+    <string name="disc_lost_still">Sigue sin poder leerse.</string>
+    <string name="disc_lost_other">Este es otro juego, no el que estás jugando. Conecta la unidad que contiene el tuyo.</string>
+    <string name="disc_trying">Leyendo el archivo del juego...</string>
     <string name="cs_face_text">¿Cómo deben funcionar los cuatro botones de la derecha?\n\nPor posición: el de la derecha salta y confirma, el de abajo usa el pixelito y cancela. El de la izquierda abre el menú rápido y el de arriba cambia entre 2D y 3D.\n\nPor letras: A salta y confirma, B usa el pixelito y cancela, X cambia entre 2D y 3D e Y abre el menú rápido.</string>
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posición</string>
@@ -837,6 +842,7 @@
     <string name="check_ok">El juego está completo y sin daños.</string>
     <string name="check_read_only">Se puede leer todo el juego. Este tipo de archivo no tiene sumas de comprobación, así que no se pueden detectar daños pequeños.</string>
     <string name="check_damaged">El juego está dañado o incompleto. Esta parte no se puede leer bien:\n%1$s\n\nEl juego puede fallar por eso. Elige una copia sin daños de tu juego. Tu partida se conserva.</string>
+    <string name="check_not_opened">No se ha podido comprobar el juego porque su archivo no se puede abrir:\n%1$s</string>
     <string name="game_in_use">Versión del juego: %1$s</string>
     <string name="opt_remove_game_hint">Libera el espacio que SuperPaperFlip usa para tu juego. Tu propio archivo del juego y tu partida se conservan.</string>
     <string name="remove_game_text">Esto borra lo que SuperPaperFlip ha creado a partir de tu juego: el código preparado, las imágenes redibujadas, la caché de shaders y tus estados guardados.\n\nTu propio archivo del juego no se toca. También se conservan tu partida, los ajustes, los registros de fallos y los controladores gráficos.\n\nEl juego se cierra y se abre la configuración inicial, donde puedes volver a elegir tu juego.</string>

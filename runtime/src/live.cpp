@@ -27,6 +27,7 @@
 #include "states.h"
 #include "system/aside.h"
 #include "system/devices.h"
+#include "system/disc_reader.h"
 #include "system/machine.h"
 #include "system/mods.h"
 #include "system/rate.h"
@@ -209,12 +210,17 @@ bool file_open() {
     return false;
 }
 
+void tell() {
+    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0) | (gfx::between::trouble() != gfx::between::Trouble::None ? kNoneBetween : 0) | (disc_lost() ? kDiscLost : 0);
+    if (g_news.exchange(now) != now) g_news.notify_all();
+}
+
 void rest() {
     static uint32_t quiet = kSaveSteps;
     quiet = file_open() ? 0 : std::min(quiet, 1000u) + 1;
     g_saving = g_drawn && quiet <= kSaveSteps;
     std::unique_lock<std::mutex> lock(g_mutex);
-    const bool paused = g_paused;
+    const bool paused = g_paused || disc_lost();
     lock.unlock();
     states::played(paused);
     lock.lock();
@@ -223,9 +229,10 @@ void rest() {
     static uint32_t late = 0;
     late = paused && quiet <= kSaveSteps ? late + 1 : 0;
     const bool writes = late && late < kLongestSave;
-    const auto goes_on = [writes] { return writes || states::wanted() || g_stopping || (!g_paused && !states::holds()); };
+    const auto goes_on = [writes] { return writes || states::wanted() || g_stopping || (!g_paused && !disc_lost() && !states::holds()); };
     if (!goes_on()) {
         lock.unlock();
+        if (disc_lost()) tell();  // the usual place is behind the rest
         g_graphics->wait_until_drawn(g_graphics->position());
         g_stands = true;
         lock.lock();
@@ -277,11 +284,6 @@ void before_picture(int part, int parts) {
     wait_for_drawing();
     if (g_options.paced && g_drawn) std::this_thread::sleep_until(g_due + field_time() * part / parts);
     g_game.waited += Clock::now() - came;
-}
-
-void tell() {
-    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0) | (gfx::between::trouble() != gfx::between::Trouble::None ? kNoneBetween : 0);
-    if (g_news.exchange(now) != now) g_news.notify_all();
 }
 
 // a crash log says where the player was
@@ -381,6 +383,10 @@ void connect(const Options& options) {
     console::g_cache_dropped = [](uint32_t address, uint32_t size) { g_graphics->will_read(address, size); };
     console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
+    console::disc_reader::g_on_lost = [] {  // the game may stand still already
+        g_news |= kDiscLost;
+        g_news.notify_all();
+    };
     rate::g_before_picture = before_picture;
     console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
 }
@@ -432,6 +438,14 @@ void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_paused = g_pausing = on;
     g_changed.notify_all();
+}
+
+bool disc_lost() { return console::disc_reader::lost(); }
+
+void disc_back() {
+    console::disc_reader::again();
+    if (g_news.fetch_and(~kDiscLost) & kDiscLost) g_news.notify_all();
+    look_again();
 }
 
 bool stands_still() { return g_stands; }

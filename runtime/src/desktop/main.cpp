@@ -44,6 +44,7 @@
 #include "display_keeper.h"
 #include "last_session.h"
 #include "lossless.h"
+#include "lost_disc.h"
 #include "menu.h"
 #include "menu_audio.h"
 #include "options.h"
@@ -409,7 +410,8 @@ int run(int argc, char** argv) {
             if (gfx::game_shown()) {
                 windows::show();
                 covered = gfx::frames_finished() + kCovered;
-            } else stage.show(starting());
+            } else if (live::disc_lost() && !states::waits_at_start()) open &= lost_disc::at_start(stage);
+            else stage.show(starting());
         } else if (stage.is_open()) {
             if (gfx::frames_finished() >= covered) stage.close();
         } else {

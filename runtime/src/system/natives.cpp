@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <span>
 #include <sstream>
 
 #include "../guest_map.h"
@@ -176,16 +177,75 @@ std::vector<Map> all_maps() {
     return all;
 }
 
+// What we change in the program itself: an instruction of a function, as all known versions have it (the bits of `mask`), and ours.
+struct Change { const char* function; uint32_t offset, was, mask, now; };
+
+// The title screen's sky is 460 lines high in the middle of 480: 10 at the top stay black, which televisions of the time
+// did not show. It is the first pane of the layout: where the game looks for two others, it now makes this one 480 high.
+// The room comes from two addresses that were loaded twice.
+static constexpr Change kTitle[] = {
+    {"seqTitleInitLayout", 0x2DC, 0x806D0000, 0xFFFF0000, 0x3FA043F0},  // lis r29, 480.0f
+    {"seqTitleInitLayout", 0x2E0, 0x90030094, ~0u, 0x90040094},         // stw r0, 148(r4): as before, with r4 for r3
+    {"seqTitleInitLayout", 0x318, 0x3FC00000, 0xFFFF0000, 0x38A00001},  // li r5, 1: these four as before, two places earlier
+    {"seqTitleInitLayout", 0x31C, 0x3BDE0000, 0xFFFF0000, 0x8063002C},  // lwz r3, 44(r3): the layout
+    {"seqTitleInitLayout", 0x320, 0x38A00001, ~0u, 0x389E00CC},         // addi r4, r30, 204: "pushu_2"
+    {"seqTitleInitLayout", 0x324, 0x8063002C, ~0u, 0x80630010},         // lwz r3, 16(r3): its root pane
+    {"seqTitleInitLayout", 0x328, 0x389E00CC, ~0u, 0x81830014},         // lwz r12, 20(r3): the first pane in it, from its link at 4 on
+    {"seqTitleInitLayout", 0x32C, 0x80630010, ~0u, 0x93AC004C},         // stw r29, 76(r12): its height, at 80
+};
+// "-" opens and closes the menu of "+". It goes on being "-": on the blue stones of 1-3 a script waits for "-" and 1, and there the game
+// does not open the page of "-".
+static constexpr Change kMenu[] = {
+    {"pausewinUpdate", 0xFC, 0x48000001, 0xFC000003, 0x38600000},        // li r3, 0: Piccolo in use does not stop "+" either
+    {"pausewinUpdate", 0x178, 0x48000001, 0xFC000003, 0x48000028},       // b +0x28: to where "+" opens its menu
+    {"pausewinGetOpenButtonMask", 0, 0x38600010, ~0u, 0x38601000},       // li r3, 0x1000
+    {"pluswinMain", 0x1C0, 0x546006F7, ~0u, 0x546004E7},                 // this one and the others: rlwinm. r0, r3, 0, 19, 19: "-" for "+"
+    {"pluswinKeyItemMain", 0x764, 0x546006F7, ~0u, 0x546004E7},
+    {"pluswinChapterCtrlMain", 0xC8, 0x546006F7, ~0u, 0x546004E7},
+    {"pluswinCardBgMain", 0x27C, 0x546006F7, ~0u, 0x546004E7},
+    {"pluswinRecipesMain", 0x9C, 0x546006F7, ~0u, 0x546004E7},
+    {"pluswinMapsMain", 0x268, 0x546006F7, ~0u, 0x546004E7},
+    {"minigameRanking", 0x58, 0x546006F7, ~0u, 0x546004E7},
+    {"minigameRanking", 0x350, 0x546006F7, ~0u, 0x546004E7},
+    {"minigameRanking", 0xA3C, 0x546006F7, ~0u, 0x546004E7},
+};
+
+// How the functions that ours take the place of begin, as far as all known versions agree. KPADCalibrateDPD differs, and not every version
+// has all of them.
+static constexpr struct { const char* function; uint32_t code, mask = ~0u; } kStarts[] = {
+    {"SelectThread", 0x9421FFF0}, {"OSLoadContext", 0x3C808027}, {"OSLink", 0x38A00000}, {"DCFlushRange", 0x28040000}, {"DCFlushRangeNoSync", 0x28040000}, {"DCInvalidateRange", 0x28040000},
+    {"memcpy", 0x7C041840}, {"strcmp", 0x88A30000}, {"hitNameToPtr", 0x9421FFD0}, {"charPixlItemWinOpen", 0x9421FFC0}, {"RealMode", 0x546300BE}, {"OSPanic", 0x9421F770}, {"__assert2", 0x9421FB70},
+    {"OSFatal", 0x9421FFD0},
+    {"__ieee754_sqrt", 0x9421FFE0}, {"PSMTXConcat", 0x9421FFC0}, {"PSMTXMultVec", 0xE0040000}, {"PSMTXMultVecArray", 0xE1A30000}, {"PSMTX44MultVecArray", 0x9421FFF0}, {"HandleReverb", 0x9421FF90},
+    {"KPADDisableDPD", 0x1C030500, 0xFFFFFF00}, {"KPADEnableDPD", 0x1C030500, 0xFFFFFF00}, {"KPADInit", 0x9421FF00, 0xFFFFFF00}, {"KPADRead", 0x9421FF40},
+    {"KPADSetAccParam", 0x1C030500, 0xFFFFFF00}, {"KPADSetBtnRepeat", 0xC0020000, 0xFFFF0000}, {"KPADSetDistParam", 0x1C030500, 0xFFFFFF00}, {"KPADSetFSStickClamp", 0x7C630774},
+    {"KPADSetHoriParam", 0x1C030500, 0xFFFFFF00}, {"KPADSetPosParam", 0x1C030500, 0xFFFFFF00}, {"WPADCanSendStreamData", 0x9421FFE0}, {"WPADControlDpd", 0x9421FB90},
+    {"WPADControlMotor", 0x9421FFF0}, {"WPADControlSpeaker", 0x9421FA00}, {"WPADDisconnect", 0x9421FFE0}, {"WPADEnableMotor", 0x9421FFF0}, {"WPADGetDataFormat", 0x9421FFF0},
+    {"WPADGetInfoAsync", 0x9421FF00, 0xFFFFFF00}, {"WPADGetRadioSensitivity", 0x9421FFF0}, {"WPADGetSensorBarPosition", 0x9421FFF0}, {"WPADGetSpeakerVolume", 0x9421FFF0},
+    {"WPADIsDpdEnabled", 0x9421FFF0}, {"WPADIsMotorEnabled", 0x9421FFF0}, {"WPADIsSpeakerEnabled", 0x9421FFF0}, {"WPADProbe", 0x9421FFF0}, {"WPADRead", 0x9421FFE0},
+    {"WPADRegisterAllocator", 0x48000000, 0xFFFF0000}, {"WPADSaveConfig", 0x9421FFE0}, {"WPADSendStreamData", 0x9421FF80}, {"WPADSetAutoSleepTime", 0x9421FFF0},
+    {"WPADSetConnectCallback", 0x9421FFF0}, {"WPADSetDataFormat", 0x9421FFE0}, {"WPADSetExtensionCallback", 0x9421FFF0}, {"WPADSetSpeakerVolume", 0x9421FFF0},
+    {"WPADSetSyncDeviceCallback", 0x48000000, 0xFFFF0000}, {"WPADStartSimpleSync", 0x48000000, 0xFFFF0000}, {"WPADStopSimpleSync", 0x48000000, 0xFFFF0000},
+};
+
+std::vector<Place> places(const Map& map) {
+    std::vector<Place> all;
+    for (const std::span<const Change> changes : {std::span<const Change>(kTitle), std::span<const Change>(kMenu)})
+        for (const Change& c : changes) {
+            const auto it = map.find(c.function);
+            if (it == map.end()) return {};
+            all.push_back({it->second + c.offset, c.was, c.mask});
+        }
+    for (const auto& s : kStarts)
+        if (const auto it = map.find(s.function); it != map.end()) all.push_back({it->second, s.code, s.mask});
+    return all;
+}
+
 bool fits(const recomp::Program& program, const Map& map) {
-    constexpr struct { const char* function; uint32_t offset, mask, code; } kWords[] = {
-        {"seqTitleInitLayout", 0x2E0, ~0u, 0x90030094}, {"seqTitleInitLayout", 0x320, ~0u, 0x38A00001}, {"seqTitleInitLayout", 0x324, ~0u, 0x8063002C}, {"seqTitleInitLayout", 0x328, ~0u, 0x389E00CC},
-        {"seqTitleInitLayout", 0x32C, ~0u, 0x80630010}, {"pausewinUpdate", 0xFC, 0xFC000003, 0x48000001}, {"pausewinUpdate", 0x178, 0xFC000003, 0x48000001}, {"pausewinGetOpenButtonMask", 0, ~0u, 0x38600010},
-        {"pluswinMain", 0x1C0, ~0u, 0x546006F7}, {"pluswinKeyItemMain", 0x764, ~0u, 0x546006F7}, {"pluswinChapterCtrlMain", 0xC8, ~0u, 0x546006F7}, {"pluswinCardBgMain", 0x27C, ~0u, 0x546006F7},
-        {"pluswinRecipesMain", 0x9C, ~0u, 0x546006F7}, {"pluswinMapsMain", 0x268, ~0u, 0x546006F7}};
-    for (const auto& w : kWords) {
-        const auto it = map.find(w.function);
-        if (it == map.end() || !program.inText(it->second + w.offset) || (program.word(it->second + w.offset) & w.mask) != w.code) return false;
-    }
+    const std::vector<Place> all = places(map);
+    if (all.empty()) return false;
+    for (const Place& p : all)
+        if (!program.inText(p.address) || (program.word(p.address) & p.mask) != p.code) return false;
     for (const recomp::Native& n : find_natives(map))
         if (!program.inText(n.address)) return false;
     return true;
@@ -228,32 +288,14 @@ std::vector<recomp::Native> find_natives(const Map& map) {
 
 recomp::CodePatch changes(const Map& map, bool own_options) {
     recomp::CodePatch patch;
-    const auto title = map.find("seqTitleInitLayout");
-    if (title == map.end()) return patch;
-    const auto write = [&](uint32_t at, uint32_t code) { patch.writes.push_back({at, {uint8_t(code >> 24), uint8_t(code >> 16), uint8_t(code >> 8), uint8_t(code)}}); };
-    // The title screen's sky is 460 lines high in the middle of 480: 10 at the top stay black, which televisions of the time
-    // did not show. It is the first pane of the layout: where the game looks for two others, it now makes this one 480 high.
-    // The room comes from two addresses that were loaded twice.
-    write(title->second + 0x2DC, 0x3FA043F0);  // lis r29, 480.0f
-    write(title->second + 0x2E0, 0x90040094);  // stw r0, 148(r4): as before, with r4 for r3
-    write(title->second + 0x318, 0x38A00001);  // li r5, 1: these four as before, two places earlier
-    write(title->second + 0x31C, 0x8063002C);  // lwz r3, 44(r3): the layout
-    write(title->second + 0x320, 0x389E00CC);  // addi r4, r30, 204: "pushu_2"
-    write(title->second + 0x324, 0x80630010);  // lwz r3, 16(r3): its root pane
-    write(title->second + 0x328, 0x81830014);  // lwz r12, 20(r3): the first pane in it, from its link at 4 on
-    write(title->second + 0x32C, 0x93AC004C);  // stw r29, 76(r12): its height, at 80
+    if (!map.contains("seqTitleInitLayout")) return patch;
+    const auto write = [&](std::span<const Change> all) {
+        for (const Change& c : all) patch.writes.push_back({map.at(c.function) + c.offset, {uint8_t(c.now >> 24), uint8_t(c.now >> 16), uint8_t(c.now >> 8), uint8_t(c.now)}});
+    };
+    write(kTitle);
     patch.key = "title screen 1";
     if (!own_options) return patch;
-    // "-" opens and closes the menu of "+". It goes on being "-": on the blue stones of 1-3 a script waits for "-" and 1, and there the game
-    // does not open the page of "-".
-    const uint32_t opens = map.at("pausewinUpdate");
-    write(opens + 0xFC, 0x38600000);                               // li r3, 0: Piccolo in use does not stop "+" either
-    write(opens + 0x178, 0x48000028);                              // b +0x28: to where "+" opens its menu
-    write(map.at("pausewinGetOpenButtonMask"), 0x38601000);        // li r3, 0x1000
-    constexpr struct { const char* function; uint32_t offset; } kCloses[] = {
-        {"pluswinMain", 0x1C0}, {"pluswinKeyItemMain", 0x764}, {"pluswinChapterCtrlMain", 0xC8}, {"pluswinCardBgMain", 0x27C}, {"pluswinRecipesMain", 0x9C},
-        {"pluswinMapsMain", 0x268}, {"minigameRanking", 0x58}, {"minigameRanking", 0x350}, {"minigameRanking", 0xA3C}};
-    for (const auto& c : kCloses) write(map.at(c.function) + c.offset, 0x546004E7);  // rlwinm. r0, r3, 0, 19, 19: "-" for "+"
+    write(kMenu);
     patch.key += ", menu on - 1";
     return patch;
 }

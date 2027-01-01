@@ -422,6 +422,15 @@ void check_tests(const std::string& folder) {
     const disc::Checked bad = look(disc);
     check("one wrong bit is found: " + bad.part, at != disc.end() && !bad.whole && bad.sums && bad.part == "rel/relF.bin");
     check("it can be stopped", disc::check(folder + "/checked.iso", "", [](uint64_t, uint64_t) { return false; }).stopped);
+    const disc::Checked none = disc::check(folder + "/missing.iso", folder + "/check", [](uint64_t, uint64_t) { return true; });
+    check("a file that is not there is not called damaged: " + none.why, !none.whole && !none.stopped && none.part.empty() && !none.why.empty());
+    const Bytes zip = make_zip("game.iso", make_disc(kMain, module));
+    std::ofstream(folder + "/checked.zip", std::ios::binary).write((const char*)zip.data(), (std::streamsize)zip.size());
+    int asked = 0;
+    const disc::Checked unpacking = disc::check(folder + "/checked.zip", folder + "/check", [&](uint64_t, uint64_t) { return asked++, false; });
+    check("it can be stopped while an archive is unpacked", unpacking.stopped && asked == 1 && unpacking.why.empty() && !fs::exists(folder + "/check"));
+    const disc::Checked packed = disc::check(folder + "/checked.zip", folder + "/check", [](uint64_t, uint64_t) { return true; });
+    check("one in an archive is read", packed.whole && packed.why.empty());
 }
 
 void disc_tests(const std::string& folder) {

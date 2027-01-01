@@ -55,21 +55,28 @@ void insert(const IosState::Reply& reply) {
     s.replies[i] = reply;
 }
 
+// the next answer comes a little later
+void put_off(Cpu* c) {
+    IosState& s = state();
+    IosState::Reply& next = s.replies[s.waiting];
+    IosState::Reply later = next;
+    later.at = now(c) + 10 * kAnswerTicks;
+    memmove(&next, &next + 1, sizeof next * (--s.reply_count - s.waiting));
+    insert(later);
+    schedule_reply(c);
+}
+
 void reply_due(Cpu* c, uint64_t) {
     IosState& s = state();
-    if (IosState::Reply& next = s.replies[s.waiting]; next.request == g_changes_device) {
-        if (nand::on_its_way()) {
-            IosState::Reply later = next;
-            later.at = now(c) + 10 * kAnswerTicks;
-            memmove(&next, &next + 1, sizeof next * (--s.reply_count - s.waiting));
-            insert(later);
-            return schedule_reply(c);
-        }
+    IosState::Reply& next = s.replies[s.waiting];
+    if (next.request == g_changes_device) {
+        if (nand::on_its_way()) return put_off(c);
         g_changes_device = 0;
         if (!nand::settle()) next.result = nand::kBroken;
     }
+    // while the disc is lost, the game stands still from its next retrace on (live.cpp)
+    if (next.length && !disc_reader::take(next.offset, next.length, ppc_ptr(next.target))) return put_off(c);
     const IosState::Reply& r = s.replies[s.waiting++];
-    if (r.length && !disc_reader::take(r.offset, r.length, ppc_ptr(r.target))) fatal("cannot read the disc at %llX", (unsigned long long)r.offset);
     if (r.length) own_words::loaded(r.offset, r.length, r.target);
     if (r.length && g_cache_written) g_cache_written(r.target, r.length);
     schedule_reply(c);

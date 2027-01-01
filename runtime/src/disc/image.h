@@ -42,7 +42,8 @@ std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std:
 // Reads all of the game, from an image or an unpacked disc. An image has a checksum for each 1024 bytes, unless it was made without.
 struct Checked {
     bool whole = false, sums = false, stopped = false;
-    std::string part;  // the first file that is damaged; "" and not whole: the image cannot be opened
+    std::string part;  // the first file that is damaged
+    std::string why;   // not "": the game cannot be opened
 };
 using GoesOn = std::function<bool(uint64_t done, uint64_t all)>;
 Checked check(std::string path, const std::string& work, const GoesOn& goes_on);  // `work` as for open_any()

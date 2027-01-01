@@ -40,5 +40,3 @@ struct mallinfo {
 struct mallinfo mallinfo();
 
 int mkdir(const char* path, int mode);
-void fsync_later(int fd);
-void sync();

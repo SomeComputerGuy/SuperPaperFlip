@@ -41,7 +41,7 @@ bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
     if (it != parts_.begin()) --it;
     for (; it != parts_.end() && it->first < at + size; ++it) {
         const uint64_t from = std::max(at, it->first), end = std::min(at + size, it->first + it->second.size);
-        if (from < end && !read_part(it->first, it->second, (uint32_t)(from - it->first), (uint32_t)(end - from), to + (from - at))) return false;
+        if (from < end && !source().read_part(it->first, it->second, (uint32_t)(from - it->first), (uint32_t)(end - from), to + (from - at))) return false;
         if (from == at && from < end) break;  // it reads this file, and past its end if at all
     }
     return true;
@@ -50,8 +50,15 @@ bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
 bool Partition::file(const std::string& name, std::vector<uint8_t>& out) {
     const std::scoped_lock lock(reading_);
     for (const auto& [start, part] : parts_)
-        if (part.name == name) return out.resize(part.size), read_part(start, part, 0, part.size, out.data());
+        if (part.name == name) return out.resize(part.size), source().read_part(start, part, 0, part.size, out.data());
     return false;
+}
+
+bool Partition::renew(std::unique_ptr<Partition> fresh) {
+    if (fresh->parts_ != parts_) return false;
+    const std::scoped_lock lock(reading_);
+    fresh_ = std::move(fresh);
+    return true;
 }
 
 std::vector<std::string> Partition::names(const std::string& start, const std::string& end) const {

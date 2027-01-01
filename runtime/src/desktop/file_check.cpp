@@ -21,6 +21,8 @@ public:
             done_ = (int)(done * 100 / std::max<uint64_t>(all, 1));
             return !stop_;
         });
+        std::error_code e;
+        gone_ = !found_.why.empty() && !std::filesystem::exists(game_, e);
         finished_ = true;
     }) {}
     ~Check() {
@@ -33,7 +35,9 @@ public:
     bool stopped() const { return found_.stopped; }
     std::string result() const {
         if (found_.whole) return text(found_.sums ? "check_ok" : "check_read_only");
-        return text("check_damaged", {found_.part.empty() ? std::filesystem::path(game_).filename().string() : found_.part});
+        const std::string name = std::filesystem::path(game_).filename().string();
+        if (!found_.why.empty()) return gone_ ? text("game_gone", {name}) : text("check_not_opened", {found_.why});
+        return text("check_damaged", {found_.part.empty() ? name : found_.part});
     }
 
 private:
@@ -41,6 +45,7 @@ private:
     std::atomic<bool> stop_{false}, finished_{false};
     std::atomic<int> done_{0};
     disc::Checked found_;
+    bool gone_ = false;  // the file is not there
     std::thread thread_;
 };
 

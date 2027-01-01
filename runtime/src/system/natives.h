@@ -19,7 +19,10 @@ bool read_map(const std::string& text, Map& map, std::string& err);
 // The map of the program with this hash (recomp::Program::sha256), from system/maps. false: an unknown one
 bool map_of(const std::string& program, Map& map);
 std::vector<Map> all_maps();
-// Whether what changes() writes over, and the functions that ours take the place of, are where this map says.
+// Whether the program has, where this map says, the instructions that changes() writes over and the functions that ours take the place of.
+// Of those the first instruction is compared, as far as it is the same in all known versions.
+struct Place { uint32_t address, code, mask; };
+std::vector<Place> places(const Map& map);  // those instructions; empty if the map lacks a function that changes() needs
 bool fits(const recomp::Program& program, const Map& map);
 
 bool find_addresses(const Map& map, Addresses& addresses, std::string& err);
