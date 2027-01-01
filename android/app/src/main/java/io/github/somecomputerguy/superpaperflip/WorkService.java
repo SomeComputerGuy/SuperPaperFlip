@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
@@ -31,6 +32,9 @@ public final class WorkService extends Service {
     private static final int ID = 1;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable update = this::update;
+    private static final int AWAKE_MS = 10 * 60_000;
+    private PowerManager.WakeLock awake;  // the display may go off; as long as the work gets on
+    private long before = -1;
 
     /** The one long job that may run, shared by every MainActivity instance. */
     static final class Work {
@@ -170,6 +174,24 @@ public final class WorkService extends Service {
     }
 
     @Override
+    public void onCreate() {
+        super.onCreate();
+        awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "superpaperflip:work");
+        awake.setReferenceCounted(false);
+        awake.acquire(AWAKE_MS);
+    }
+
+    /** What is done of the work that runs, in its own measure. */
+    private static long done() {
+        switch (Work.running()) {
+            case Work.OPEN: return Native.unpacked()[0];
+            case Work.COPY: return Native.folderProgress()[0];
+            case Work.UPDATE: return Updater.progress()[0];
+            default: return 0;
+        }
+    }
+
+    @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         started = startId;
         if (forStates && !opens()) show(this, notification(this, R.string.quit_saving, "", 0));
@@ -219,6 +241,9 @@ public final class WorkService extends Service {
             removedActivity = null;
             return;
         }
+        final long done = done();
+        if (done != before) awake.acquire(AWAKE_MS);
+        before = done;
         if (Work.running() == Work.OPEN) update(this, opening(this));
         if (loads) update(this, updating());
         if (copies) update(this, copying());
@@ -275,6 +300,7 @@ public final class WorkService extends Service {
     public void onDestroy() {
         handler.removeCallbacks(update);
         if (bound) unbindService(prepare);
+        awake.release();
         super.onDestroy();
     }
 

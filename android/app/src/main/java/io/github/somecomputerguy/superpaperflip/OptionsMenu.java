@@ -1873,7 +1873,7 @@ final class OptionsMenu extends Dialog {
         values.put(value, all);
         float[] at = {-1};  // a finger on the left half of the value goes back
         r.setOnTouchListener((v, e) -> {
-            at[0] = e.getX() - value.getLeft();
+            at[0] = e.getActionMasked() == MotionEvent.ACTION_CANCEL ? -1 : e.getX() - value.getLeft();
             return false;
         });
         r.addView(value, new LinearLayout.LayoutParams(-2, valueH()));
