@@ -18,12 +18,18 @@ State at(const char* room, int story) {
 void set(State& s, uint32_t flag) { s.flags[flag / 32] |= 1u << flag % 32; }
 
 void known() {
-    check(chapter_room("he1_01") >= 0 && chapter_room("mac_02") >= 0 && chapter_room("tst_01") < 0 && chapter_room("sp4_09") < 0, "the rooms of the story, without what is not in use");
-    check(chapter_page(chapter_room("he1_04")).size() == 6 && chapter_page(chapter_room("mac_12")).size() == 7 && chapter_page(chapter_room("mac_02")).size() == 9, "each part has a page, and each town");
+    check(chapter_room("he1_01") >= 0 && chapter_room("mac_02") >= 0 && chapter_room("tst_01") < 0 && chapter_room("sp4_09") < 0 && chapter_room("mac_22") < 0, "the rooms of the story, without what is not in use");
+    check(chapter_page(chapter_room("he1_04")).size() == 6 && chapter_page(chapter_room("mac_12")).size() > 10 && chapter_page(chapter_room("mac_02")).size() > 10, "each part has a page, and each town");
     check(chapter_page(chapter_room("wa1_05")).empty() && chapter_page(chapter_room("dan_21")).empty() && chapter_page(-1).empty(), "not where all rooms are alike");
-    const auto open = [](const char* room, int story) { return chapter_open(chapter_room(room), at(room, story)).size(); };
+    const auto open = [](const char* room, int story) { return chapter_open(chapter_room(room), at(room, story), 0).size(); };
     check(open("he1_01", 12) == 5 && open("he1_01", 14) == 6, "Bestovius' house comes with the story");
-    check(open("he4_01", 40) < open("he4_01", 60) && open("he4_01", 421) == 12, "so do the rooms behind locked doors");
+    check(open("he4_01", 40) < open("he4_01", 60) && open("he4_01", 421) == chapter_page(chapter_room("he4_01")).size(), "so do the rooms behind locked doors");
+    const float street[3] = {350, 0, -300}, tower[3] = {-375, 1500, -150}, outside[3] = {0, 0, 1500};
+    const int a = chapter_room("mac_02", street), b = chapter_room("mac_02", tower), c = chapter_room("mac_02", outside);
+    check(a != b && b != c && a != c && !strcmp(chapter_room_name(b), "mac_02"), "the street, the tower and the outskirts are three places of one room");
+    check(chapter_floor("mac_02", "mac_01") == 1 && chapter_floor("mac_02", "mac_09") == -1 && chapter_floor("mac_09", "mac_02") == 1 && chapter_floor("mac_02", "he1_01") == 0, "up is up");
+    check(chapter_label("mac_02", tower, "ta1_01") == "3" && chapter_label("mac_02", street, "mac_09") == "place_town_01" && chapter_label("mac_06", street, "mac_02") == "place_town_02_out" && chapter_label("he1_01", street, "he1_02").empty(), "what is written at a way");
+    check(chapter_person("mac_02", "dearu", at("mac_02", 20)) && !chapter_person("mac_02", "dearu", at("mac_02", 177)) && !chapter_person("mac_02", "man", at("mac_02", 20)) && !chapter_person("mac_01", "dodon", at("mac_01", 421)), "who is looked for");
 }
 
 void marks() {
@@ -45,9 +51,35 @@ void marks() {
     check(least < more && more < all && hidden, "each step for spoilers tells more " + std::to_string(least) + " " + std::to_string(more) + " " + std::to_string(all));
 }
 
+// Every page as the player has it at the end of the story, small and large: all of it on the field, nothing on top of each other, no name over a sign.
+void pages() {
+    const auto dot = [](auto&&) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; };
+    std::string cramped;
+    for (const char* room : {"he1_01", "he2_01", "he3_01", "he4_01", "mi1_01", "mi2_01", "mi3_01", "mi4_01", "ta1_01", "ta2_01", "ta3_01", "ta4_01", "sp1_01", "sp2_01", "sp3_01", "sp4_01", "gn1_01", "gn2_01", "gn3_01", "gn4_01", "an1_01", "an2_01", "an3_01", "an4_01",
+                             "ls1_01", "ls2_01", "ls3_01", "ls4_01", "mac_02", "mac_12"}) {
+        State s = at(room, 421);
+        for (uint32_t& f : s.flags) f = ~0u;
+        for (const auto& [w, h] : {std::pair{1192.0f, 272.0f}, {590.0f, 556.0f}, {1192.0f, 400.0f}}) {
+            if (const auto [wide, high] = chapter_size(chapter_room(room), s, 2); (w / wide < h / high) != (w < 600)) continue;  // the other arrangement is the one for it
+            ChapterMap map([&](const std::string&, std::vector<uint8_t>&) { return false; }, dot, dot, [](const std::string&) { return std::string("1st Floor Outskirts"); });
+            std::vector<Sprite> all;
+            for (int i = 0; i < 2; i++) all = map.show(room, s, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, w, h, 1, 2, ~0u), map.finish();
+            check(!all.empty(), std::string("a page for ") + room);
+            for (const Sprite& p : all) {
+                check(p.x >= -1 && p.y >= -1 && p.x + p.w <= w + 1 && p.y + p.h <= h + 1, std::string(room) + ": inside of the field " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.w));
+                if (!p.text.empty()) check(p.h >= 24, std::string(room) + ": a name is large enough to read");
+                else if (p.h < 25) cramped += std::string(" ") + room + ":" + std::to_string((int)p.h) + "x" + std::to_string((int)p.w);
+                for (const Sprite& o : all)
+                    if (&o != &p && &o != &all[0] && &p != &all[0]) check(std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x) < 2 || std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y) < 2, std::string(room) + ": two signs or names on top of each other at " + std::to_string((int)p.x) + " " + std::to_string((int)p.y));
+            }
+        }
+    }
+    check(cramped.empty(), "signs that are too small to read:" + cramped);
+}
+
 void picture() {
     int asked = 0;
-    ChapterMap map([&](const std::string&, std::vector<uint8_t>&) { return asked++, false; }, [](art::Sign) { return Image::straight(4, 4, std::vector<uint8_t>(64, 255)); });
+    ChapterMap map([&](const std::string&, std::vector<uint8_t>&) { return asked++, false; }, [](art::Sign) { return Image::straight(4, 4, std::vector<uint8_t>(64, 255)); }, [](const std::string&) { return nullptr; });
     const Tones tones{0x4A7AD6, 0xBED4FA, 0x1E3C8C};
     State s = at("he1_02", 12);
     std::vector<Sprite> all;
@@ -75,5 +107,6 @@ void picture() {
 void hud_chapter_tests() {
     known();
     marks();
+    pages();
     picture();
 }

@@ -6,6 +6,8 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../art/signs.h"
@@ -14,14 +16,24 @@
 
 namespace hud {
 
-struct ChapterRoom {
+struct ChapterRoom {  // a room, or a part of one that has its own place on the page
+    enum : uint8_t { Start = 1, Above = 2 };  // where one comes in; seen from above
     const char *name, *file;  // the file of its shapes: some rooms share one
     float depth;              // in 2D: where most of its ground is
-    int8_t column, row;       // its place on the page
+    int8_t page;              // the rooms that are shown together; -1: none
+    uint8_t what;
+    float x, y, w, h;         // its place on the page from the lower left, in a measure of the page's own
+    int16_t low[3], high[3];  // what of the room it is, in the game's measure
+    const char* label;        // the message with its name, for those that the player knows by it
 };
 struct ChapterLink {
-    int16_t a, b;      // from one room to another
-    int8_t x, y;       // to that side, 0: it doesn't say
+    enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;
+    enum : uint8_t { OneWay = 1, Secret = 2 };
+    int16_t a, b;      // from one room to another; b -1: to another page
+    uint8_t what;
+    float ax, ay, bx, by;  // where it begins and ends
+    int8_t bend;       // 0: straight. 1: across, up or down at x `at`, across. 2: up or down, across at y `at`, up or down
+    float at;
     int16_t from, to;  // shut while the story is there; -1: never
     int16_t flag;      // shut until this GSWF is set; -1: none
 };
@@ -32,14 +44,23 @@ struct ChapterMark {
     int16_t from, to;         // it is there while the story is
     int16_t done, needs;      // GSWF that says that it is done, that has to be set before; -1: none
     int16_t item;             // what it is or holds, 0: not known
+    int8_t at;                // how far from the left end of its room, in hundredths; -1: not known
+    art::Sign sign;
+    const char *name, *figure;  // of a person, as the game calls them, and their file in a/
 };
 struct ChapterCard { int16_t room, card; };  // the first room of the part where an enemy has it, or where it lies
 
-int chapter_room(const char* name);                              // its number, or -1
+int chapter_room(const char* name);                              // its number, or -1; of one with parts the first
+int chapter_room(const char* name, const float (&place)[3]);     // the part that this place is in
 const char* chapter_room_name(int room);
 const std::vector<int>& chapter_page(int room);                  // all rooms on the page of this one
-std::vector<int> chapter_open(int room, const State& s);         // those of them that the player can have come to
-using Counts = std::array<int, art::kFirstHead>;                 // by art::Sign
+std::vector<int> chapter_open(int room, const State& s, int spoilers);  // those of them that the player can have come to
+std::pair<float, float> chapter_size(int room, const State& s, int spoilers);  // how wide and high these are together
+const ChapterMark* chapter_person(const char* room, std::string_view name, const State& s);  // one that the player needs now, or who serves; null: nobody to look for
+int chapter_floor(const char* room, const char* to);             // does a lift to the other room go up (1) or down (-1)? 0: not known
+// What is written beside a way from this place to another room: the message with the name of a part of the town, the number of a chapter, or nothing.
+std::string chapter_label(const char* room, const float (&place)[3], const char* to);
+using Counts = std::array<int, art::kFirstHead>;                 // by art::group()
 Counts chapter_counts(int room, const State& s, int spoilers);   // what is still there
 std::vector<int> chapter_cards(int room, const State& s);          // the Catch Cards of this part that the player does not know yet, by item
 int chapter_fortune(const State& s);                            // which of the fortune teller's texts says what to do now, -1: none
@@ -47,8 +68,8 @@ bool chapter_hides(int room, const State& s, int spoilers);      // more than ch
 
 class ChapterMap {
 public:
-    // `file`: a file of the disc, asked on the map's own thread. `sign`: RoomMap::sign
-    ChapterMap(std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file, std::function<ImagePtr(art::Sign)> sign);
+    // `file`: a file of the disc, asked on the map's own thread. `sign`, `person`: RoomMap's
+    ChapterMap(std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file, std::function<ImagePtr(art::Sign)> sign, std::function<ImagePtr(const std::string& figure)> person, Words words = {});
     ~ChapterMap();
     // The app's thread, for each picture, as RoomMap::show(). `signs`: a bit for each art::Sign that is shown. Nothing: this room has no such page, or it isn't drawn yet.
     std::vector<Sprite> show(const char* room, const State& s, const Tones& tones, float w, float h, float unit, int spoilers, uint32_t signs);

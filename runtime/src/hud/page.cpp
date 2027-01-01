@@ -23,11 +23,12 @@ namespace {
 constexpr float kEdge = 24, kGap = 12, kRound = 16;
 // A finger needs 7 mm. That is 115 of these units on the smallest display there is for the page (1240 x 1080 on 3.9 inches), so nothing to touch is smaller,
 // and none of the app's own words is smaller than kWord (names from the disc may be, LevelPage.java); the arrangement that gives the largest unit is the one for a display.
-constexpr float kHeadTall = 72, kCounterTall = 120, kTouch = 120, kButtonsTall = 128, kSmallField = 212;
+constexpr float kHeadTall = 72, kCounterTall = 120, kTouch = 120, kButtonsTall = 128;
+constexpr float kSmallShare = 0.5f, kLargeShare = 0.76f, kLargestAcross = 190, kLargestDown = 150;  // of the chapter's map: its part of the field, and how large its measure gets there
 constexpr struct Arrangement { float wide, tall; int keys, across, down, card_across, card_down; } kUsual{1240, 1080, 5, 4, 3, 3, 5}, kLow{2320, 640, 5, 6, 2, 6, 3}, kHigh{970, 1560, 3, 3, 4, 2, 7};
 constexpr float kText = 52, kName = 46, kWord = 44;
 constexpr float kGround = 0.1f, kPlate = 0.2f, kChosen = 0.5f;  // how bright: the panel wears where a still picture shines
-constexpr uint32_t kLetters = 0xE6E6E6, kFaint = 0x9A9A9A, kHp = 0xD84848, kScore = 0x4C8CE0;
+constexpr uint32_t kInk = 0x2A1C10, kLight = 0xFFF6DC, kLetters = 0xE6E6E6, kFaint = 0x9A9A9A, kHp = 0xD84848, kScore = 0x4C8CE0;
 // by chapter; the first one is for all that is in none
 constexpr uint32_t kColours[] = {0x8C8C9C, 0x58B858, 0xB070D0, 0xE0A040, 0x5080E0, 0xC08050, 0xD05858, 0x60C0D0, 0x707080};
 constexpr float kHeld = 0.92f, kOpens = 0.15f, kArmed = 4, kTold = 2, kVeil = 0.12f, kLongestVeil = 0.6f;  // seconds
@@ -110,7 +111,7 @@ struct LevelPage::Body {
     std::unordered_map<int, ImagePtr> icons;
     Work work{"level page"};                  // the last one: its thread ends before anything else goes
 
-    explicit Body(From f) : from(std::move(f)), room(from.signs, from.figure), chapter(from.file, [this](art::Sign which) { return room.sign(which); }) {}
+    explicit Body(From f) : from(std::move(f)), room(from.signs, from.figure, [this](const std::string& key) { return words_of(key); }), chapter(from.file, [this](art::Sign which) { return room.sign(which); }, [this](const std::string& figure) { return room.person(figure); }, [this](const std::string& key) { return words_of(key); }) {}
 
     // ---- names and pictures
     const std::string& named(const std::string& key, auto&& ask) {
@@ -210,7 +211,8 @@ struct LevelPage::Body {
         }
     }
     Word shown_word(int sign) const { return signs() >> sign & 1 ? Word::Shown : Word::Hidden; }
-    size_t missing_cards() const { return chapter_cards(chapter_room(plan.room), s).size(); }
+    int here() const { return chapter_room(plan.room, s.place); }  // where the player is for the chapter's map
+    size_t missing_cards() const { return chapter_cards(here(), s).size(); }
     // Who can be there, from the left, and from the right what the maps show, each kind to be switched off; one that nothing is left of has no button.
     void people_and_filters(Rect r, float second_row = 0) {
         const float step = std::min(r.w / (second_row ? 6 : 10), 150.0f);
@@ -227,7 +229,7 @@ struct LevelPage::Body {
             x += step;
         }
         uint32_t kinds = room.kinds() | (uint32_t)stage_things << (int)art::Sign::Things;
-        for (const int one : chapter_open(chapter_room(plan.room), s)) {
+        for (const int one : chapter_open(here(), s, choices.spoilers)) {
             const Counts all = chapter_counts(one, s, choices.spoilers);
             for (size_t i = 0; i < all.size(); i++) kinds |= (uint32_t)(all[i] != 0) << i;
         }
@@ -298,6 +300,27 @@ struct LevelPage::Body {
     // ---- the maps
     Tones tones() const { return {mix(colour, 0, 0.2f), mix(colour, 0xFFFFFF, 0.5f), mix(colour, 0, 0.65f)}; }
     int floor() const { return !strncmp(plan.room, "dan_", 4) ? s.numbers[0] + 1 : 0; }  // of the two Pits: 1 to 200
+    // The name of a part of the town without that of the town, which stands over the map
+    std::string words_of(const std::string& text) {
+        if (!text.starts_with("place_") && !text.starts_with("dungeon_")) return text;
+        std::string name = message(text);
+        const bool other = text.starts_with("place_town_ura_");
+        const std::string &one = message(other ? "place_town_ura_02" : "place_town_02"), &two = message(other ? "place_town_ura_03" : "place_town_03");
+        size_t same = 0;
+        while (same < std::min(one.size(), two.size()) && one[same] == two[same]) same++;
+        while (same && (one[same] & 0xC0) == 0x80) same--;  // not in the middle of a letter
+        const std::string town = one.substr(0, std::min(same, one.find_first_of(" ,")));
+        const size_t at = town.empty() ? name.npos : name.find(town);
+        if (at == name.npos) return name;
+        size_t from = at;
+        if (at > 2 && at + town.size() < name.size())  // "de", "di" before it
+            if (const size_t gap = name.rfind(' ', at - 2); gap != name.npos && at - gap <= 4) from = gap;
+        name.erase(from, at - from + town.size());
+        constexpr const char* kBetween = " ,-:";
+        name.erase(0, name.find_first_not_of(kBetween));
+        name.erase(name.find_last_not_of(kBetween) + 1);
+        return name;
+    }
     // Paper with what is on it, and all of it is a button
     bool field(const Button& b, const Rect& r, const std::vector<Sprite>& all) {
         if (all.empty()) return false;
@@ -305,6 +328,13 @@ struct LevelPage::Body {
         Piece& clip = put(Piece::Field, r);
         clip.colour = kPaper, clip.size = kRound * unit;
         for (const Sprite& one : all) {
+            if (!one.text.empty()) {
+                const Rect at{r.x + one.x / unit, r.y + one.y / unit, one.w / unit, one.h / unit};
+                Piece& p = put(Piece::Plate, at, 0.9f * one.alpha);
+                p.colour = kLight, p.size = 8 * unit;
+                text(one.text, {at.x + 4, at.y, at.w - 8, at.h}, at.h * 0.92f, kInk, 0, one.alpha);
+                continue;
+            }
             Piece& p = pieces.emplace_back();
             p.kind = Piece::Picture, p.x = r.x * unit + one.x, p.y = r.y * unit + one.y, p.w = one.w, p.h = one.h, p.alpha = one.alpha, p.count = one.count, p.image = one.image, p.which = (int)one.image->id;
         }
@@ -347,14 +377,17 @@ struct LevelPage::Body {
             veiled += seconds;
         }
         const float numbers = stages(r);
-        const bool rooms = !chapter_page(chapter_room(plan.room)).empty(), beside = shape == &kLow && rooms;
+        const bool rooms = !chapter_page(here()).empty();
         Rect of_room = r, of_chapter = r;
-        if (beside) {
-            of_room.w = std::round((r.w - kGap) * (was_large ? 0.35f : 0.65f));
-            of_chapter.x = of_room.right() + kGap, of_chapter.w = r.right() - of_chapter.x;
-        } else {
-            const float below = numbers ? numbers : !rooms ? -kGap : was_large ? std::max(r.h - kSmallField, r.h / 2) - kGap : std::min(kSmallField, r.h / 2);
-            of_room.h = r.h - below - kGap, of_chapter.y = r.bottom() - below, of_chapter.h = below;
+        if (rooms) {
+            // The two maps lie beside or below each other, whichever lets the chapter's map be larger: a town is high, a part of the story mostly wide.
+            const auto [wide, high] = chapter_size(here(), s, choices.spoilers);
+            const float share = was_large ? kLargeShare : kSmallShare, across = std::round((r.w - kGap) * share), down = std::round((r.h - kGap) * share);
+            const auto size_of = [&, wide = wide, high = high](float w, float h) { return std::min({w / wide, kLargestAcross, h / high, kLargestDown}); };  // what is small there decides
+            if (size_of(across, r.h) > size_of(r.w, down)) of_chapter.w = across, of_chapter.x = r.right() - across, of_room.w = r.w - across - kGap;
+            else of_chapter.h = down, of_chapter.y = r.bottom() - down, of_room.h = r.h - down - kGap;
+        } else if (numbers) {
+            of_room.h = r.h - numbers - kGap;
         }
         const auto size = [&](float v) { return std::round(v * unit); };
         bool there = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs()));
@@ -444,7 +477,7 @@ struct LevelPage::Body {
     // The Catch Cards that this part of the story still has
     void cards(const Rect& r, float a) {
         const int kAcross = shape->card_across, kDown = shape->card_down, kEach = kAcross * kDown - 2;
-        const std::vector<int> all = chapter_cards(chapter_room(plan.room), s);
+        const std::vector<int> all = chapter_cards(here(), s);
         const int count = ((int)all.size() + kEach - 1) / kEach;
         card_page = count ? card_page % count : 0;
         const float w = (r.w - (float)(kAcross + 1) * kGap) / (float)kAcross, h = (r.h - (float)(kDown + 1) * kGap) / (float)kDown;

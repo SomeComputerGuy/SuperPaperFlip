@@ -126,10 +126,12 @@ void ways_and_things() {
     st32(doors + 0x36C, door), st32(doors + 0x370, 2), st32(doors + 0x474, 2), st32(door + 0x2C, m.word("A2_doa")), st32(door + 0x30, m.word("A3_doa"));
     st32(doors + 0x2DC, pipe), st32(doors + 0x2E0, 1), st32(doors + 0x364, 1), st32(pipe + 0x10, m.word("A2_dokan")), st32(pipe + 0x14, 0x12345678);
     st32(lifts + 4, 1), st32(lifts + 8, lift), st32(lift + 0x14, m.word("A2_ere")), st32(lift + 0x18, m.word("A2_ere"));
-    st32(shops, shop), st32(shops + 4, 2), st32(shop + 4, m.word("mise")), st32(shop + 24, m.word(""));
+    st32(shops, shop), st32(shops + 4, 2), st32(shop, 1), st32(shop + 4, m.word("yado")), st32(shop + 20, 16), st32(shop + 24, m.word("")), st32(shop + 32, m.word("A2D_counter"));
+    m.add("A2D_counter", 0, 300, 320, 0, 30, -10, 10);
+    st32(door + 0x24, m.word("doa2")), st32(door + 0x34, m.word("he1_02")), st32(door + 0x38, m.word("doa1"));
     st32(kPeople + 4, 3);
     const uint32_t keeper = kPeople + 0x100 + 0x748, enemy = keeper + 0x748;
-    st32(keeper + 8, 0x40000001), st32(keeper + 0x298, 5), st32(enemy + 0x298, 5), strcpy((char*)ppc_ptr(keeper + 0x24), "mise"), st32(enemy + 8, 1), st32(enemy + 0x49C, 125), strcpy((char*)ppc_ptr(enemy + 0x24), "npc_00000001");
+    st32(keeper + 8, 0x40000001), st32(keeper + 0x298, 5), st32(enemy + 0x298, 5), strcpy((char*)ppc_ptr(keeper + 0x24), "yado"), st32(enemy + 8, 1), st32(enemy + 0x49C, 125), strcpy((char*)ppc_ptr(enemy + 0x24), "npc_00000001");
     st32(m.at.objects, kObjects), st32(kObjects, 5), st32(kObjects + 4, kObjects + 0x10);
     const uint32_t runs[5] = {0x80006100, 0x80006104, 0x80006108, 0x8000610C, 0x80006100};
     for (uint32_t i = 0; i < 5; i++) st32(kObjects + 0x10 + i * 0x2A8, i < 4 ? 1 : 0x4001), st32(kObjects + 0x10 + i * 0x2A8 + 0x240, runs[i]), st32(kObjects + 0x10 + i * 0x2A8 + 0x254, (uint32_t)(-130000000 + 527));
@@ -137,9 +139,11 @@ void ways_and_things() {
     for (uint32_t i = 0; i < 3; i++) st32(items + 0x10 + i * 0x88, i == 1 ? 3 : 1), st32(items + 0x10 + i * 0x88 + 0x2C, i == 2 ? 0u : (uint32_t)(-130000000 + 611));
     const auto l = LiveReader().read(m.at, in_room());
     check(l->ways.size() == 3 && l->ways[0].kind == Live::Way::Door && l->ways[0].shape[0] == "A2_doa" && l->ways[0].shape[1] == "A3_doa" && l->ways[1].kind == Live::Way::Pipe && l->ways[1].shape[0] == "A2_dokan" && l->ways[1].shape[1].empty() && l->ways[2].shape[1] == "A2_ere", "the ways that are open");
+    check(l->ways[0].name == "doa2" && l->ways[0].room == "he1_02" && l->ways[0].to == "doa1", "where one of them leads");
     std::string all;
     for (const Live::Thing& t : l->things) all += std::to_string(t.kind) + ":" + std::to_string(t.flag) + " ";
-    check(all == "0:-1 1:-1 2:527 3:-1 4:-1 5:611 ", "a person, a shopkeeper, a chest, a save block, a place and an item: " + all);
+    check(l->things[0].sort == 16 && l->things[0].place[0] == 310 && l->things[2].sort == 1 && l->things[2].name == "yado" && l->things[5].sort == 8, "what each serves and which place it is");
+    check(all == "1:-1 0:-1 1:-1 2:527 3:-1 4:-1 5:611 ", "a tiny shop, a person, a shopkeeper, a chest, a save block, a place and an item: " + all);
 }
 
 void ground() {
@@ -196,7 +200,7 @@ void map() {
     }, [&](const std::string& name) {
         asked.push_back(name);
         art::Picture p;
-        if (name == "n_yogen") p.w = p.h = 8, p.pixels.assign(64, 0xFF00FF00);
+        if (name == "n_machi_dearle") p.w = p.h = 8, p.pixels.assign(64, 0xFF00FF00);
         return p;
     });
     const Tones tones{0x4A7AD6, 0xBED4FA, 0x1E3C8C};
@@ -230,16 +234,6 @@ void map() {
     check(map.drawn() == drawn + 1, "something new in the room is drawn, in the view that is seen");
     s.deep = false, shows("he1_01", 60), s.deep = true, shows("he1_01", 60);
     check(map.drawn() == drawn + 2, "and in the other when it is");
-    const uint32_t someone = kPeople + 0x100;
-    const auto meets = [&](const char* figure) {
-        st32(kPeople + 4, 1), strcpy((char*)ppc_ptr(someone + 0x48), figure);
-        for (int i = 0; i < 6; i++) l = reader.read(m.at, s);
-        shows("he1_01", 10);
-        return map.describe();
-    };
-    const std::string prophet = meets("n_yogen"), again = meets("n_yogen"), nobody = meets("n_nobody");
-    check(prophet.find(" people:n_yogen") != prophet.npos && again == prophet && asked == std::vector<std::string>{"n_yogen", "n_nobody"}, "a person looks as in the game, and is drawn once " + prophet);
-    check(nobody.find(" people") != nobody.npos && nobody.find(" people:") == nobody.npos, "without a figure it is a man of the town " + nobody);
     st32(kPeople + 4, 0);
     for (int i = 0; i < 6; i++) l = reader.read(m.at, s);
     s.place[0] = 5000;
@@ -254,6 +248,70 @@ void map() {
     check(!shows("mac_22"), "another room");
 }
 
+// What stands on the map of a room of the town for what the game has in it
+void signs() {
+    std::vector<std::string> asked;
+    RoomMap map([] {
+        art::Signs signs;
+        for (art::Picture& p : signs) p.w = p.h = 8, p.pixels.assign(64, 0xFF0000FF);
+        return signs;
+    }, [&](const std::string& name) {
+        asked.push_back(name);
+        art::Picture p;
+        if (name.starts_with("n_")) p.w = p.h = 8, p.pixels.assign(64, 0xFF00FF00);
+        return p;
+    });
+    State s = in_room();
+    strcpy(s.room, "mac_02"), s.story = 20, s.place[2] = -250;
+    auto l = std::make_shared<Live>();
+    strcpy(l->room, "mac_02"), l->look = 1;
+    const auto shape = [&](const char* name, float x, float y, bool on = true) {
+        auto one = std::make_shared<Shape>();
+        one->name = name, one->on = on;
+        const float corner[4][2] = {{x, y}, {x + 60, y}, {x + 60, y - 50}, {x, y - 50}};
+        for (int i = 0; i < 4; i++) {
+            const float *p = corner[i], *q = corner[(i + 1) % 4];
+            one->triangles.push_back({{{p[0], p[1], -300}, {p[0], p[1], -200}, {q[0], q[1], -300}}}), one->triangles.push_back({{{q[0], q[1], -300}, {p[0], p[1], -200}, {q[0], q[1], -200}}});
+        }
+        for (const Triangle& t : one->triangles) for (const auto& c : t.at) one->box.add(c);
+        l->shapes.push_back(one), l->moves.push_back(false), l->parents.push_back(-1);
+    };
+    for (int i = 0; i < 36; i++) shape("ground", -1100 + 60 * (float)i, 0);
+    std::string seen;
+    std::vector<Sprite> all;
+    const auto show = [&](uint32_t kinds = ~0u) {
+        l = std::make_shared<Live>(*l);
+        for (int i = 0; i < 9; i++) all = map.show(s.room, s, l, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, 1192, 768, 1, 1 / 60.0f, false, kinds), map.finish();
+        return seen = map.describe() + " ";
+    };
+    const auto has = [&](const char* what) { return seen.find(std::string(" ") + what + " ") != seen.npos; };
+    const auto person = [&](Live::Thing::Kind kind, float x, const char* name, const char* figure, int sort = 0) { l->things.push_back({kind, {x, 0, -300}, -1, name, figure, sort}); };
+    person(Live::Thing::Person, 0, "woman", "n_machi_woman01a"), person(Live::Thing::Person, 60, "man", "n_machi_man02a");
+    show();
+    check(!has("people") && seen.find("people") == seen.npos && asked.empty() && !(map.kinds() >> (int)art::Sign::People & 1), "nobody opens the map for a townsman " + seen);
+    person(Live::Thing::Person, 20, "dearu", "n_machi_dearle");
+    show();
+    check(has("people:n_machi_dearle") && asked == std::vector<std::string>{"n_machi_dearle"}, "Merlon among them is the one who is shown, as he looks " + seen);
+    s.story = 177, show();
+    check(!has("people:n_machi_dearle"), "not while the story has sent him away");
+    s.story = 20;
+    person(Live::Thing::Keeper, 350, "yado", "n_machi_madam01a", 1), person(Live::Thing::Keeper, -860, "mise", "n_machi_shop", 5), person(Live::Thing::Keeper, 900, "mistail", "n_stg2_mist", 2), person(Live::Thing::Keeper, 600, "roten", "n_machi_roten", 13);
+    show();
+    check(has("inn") && has("shop") && has("fortune") && has("shop:n_machi_roten"), "an inn is no shop, and who has no board stands there himself " + seen);
+    l->ways.push_back({Live::Way::Lift, {"up", "up"}, "elv2", "mac_01", "elv1"}), l->ways.push_back({Live::Way::Lift, {"down", "down"}, "elv1", "mac_09", "elv1"}), l->ways.push_back({Live::Way::Door, {"red", "red"}, "doa6_l", "he1_01", "doa1_l"});
+    l->ways.push_back({Live::Way::Pipe, {"back", "back"}, "dokan_3", "mac_02", "dokan_3"});
+    shape("up", 700, 0), shape("down", -700, 0), shape("red", -400, 1500), shape("back", 0, 1500), shape("A2_tou_doa", -100, 0), shape("A2_sui_03", -700, 1500), l->look++;
+    show();
+    check(has("up>place_town_03") && has("down>place_town_01") && has("door>1"), "a lift says whether it goes up or down, and where to " + seen);
+    check(has("up>place_town_tw") && has("down>place_town_02"), "the lift of the tower, which only a script knows " + seen);
+    check(!has("pipe"), "a pipe that only lets one out is no way");
+    check(std::ranges::any_of(all, [](const Sprite& p) { return p.text == "place_town_tw"; }), "its name is beside it");
+    const auto pictures = [&] { return std::ranges::count_if(all, [](const Sprite& p) { return p.text.empty(); }); };
+    const auto before = pictures();
+    show(~(1u << (int)art::Sign::Shop));
+    check(before - pictures() == 4, "the button for shops takes all services along");
+}
+
 }  // namespace
 
 void hud_map_tests() {
@@ -261,4 +319,5 @@ void hud_map_tests() {
     ways_and_things();
     ground();
     map();
+    signs();
 }
