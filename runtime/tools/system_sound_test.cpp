@@ -2,6 +2,8 @@
 // The mixer with voices whose result is known, and the way from the game's samples to a device whose clock is a little off.
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <utility>
 #include <vector>
 
 #include "audio_out.h"
@@ -102,6 +104,25 @@ void device() {
         set_mono(false);
         return std::pair(out[240][0], out[240][1]);
     };
+    // while the sound plays at a steady level: what is queued is dropped, and the sound switched off, without a click
+    const auto steepest_step = [](auto change) {
+        flush();
+        int16_t out[480][2];
+        queue::pull(out[0], 480), queue::pull(out[0], 480);
+        const std::vector<int16_t> level(2 * (2 * target_frames() + 1920), 9000);
+        queue::put(level.data(), (int)level.size() / 2);
+        queue::pull(out[0], 480), queue::pull(out[0], 480);
+        int before = out[479][0], most = before == 9000 ? 0 : 1 << 16;
+        change();
+        for (int i = 0; i < 2; i++) {
+            queue::pull(out[0], 480);
+            for (const auto& o : out) most = std::max(most, std::abs(o[0] - std::exchange(before, o[0])));
+        }
+        return before ? 1 << 16 : most;
+    };
+    check(steepest_step([] { flush(); }) < 100, "a jump to a save state fades the sound out");
+    check(steepest_step([] { set_muted(true); }) < 100, "switching it off, too");
+    set_muted(false);
     check(sides(false) == std::pair<int16_t, int16_t>(9000, -3000) && sides(true) == std::pair<int16_t, int16_t>(3000, 3000), "in mono both sides play both");
 }
 

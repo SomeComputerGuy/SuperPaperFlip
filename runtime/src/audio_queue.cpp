@@ -29,6 +29,7 @@ std::atomic<bool> g_muted{false}, g_mono{false};
 constexpr float kCeiling = 31000.0f;
 constexpr float kRelease = 2.1e-4f;
 float g_limit = 1.0f;
+float g_volume = 1.0f;  // consumer only: the last one; a new one comes within a fade
 
 std::atomic<uint64_t> g_gaps{0}, g_dropped{0};
 
@@ -76,13 +77,14 @@ void init() {
 
 void pull(int16_t* out, int frames) {
     uint32_t r = g_read.load(std::memory_order_relaxed), w = g_write.load(std::memory_order_acquire);
-    if (g_flush.exchange(false)) r = w;
+    const bool skips = g_flush.exchange(false);
+    if (skips && !g_playing) r = w;
     const uint32_t avail = w - r, wanted = (uint32_t)frames, target = (uint32_t)target_frames();
-    const bool quiet = g_quiet;
-    const bool starts = !g_playing && !quiet && avail >= target;
+    const bool quiet = g_quiet, stops = quiet || skips;
+    const bool starts = !g_playing && !stops && avail >= target;
     g_playing |= starts;
-    const bool ends = g_playing && (quiet || avail < wanted + kFade);
-    const uint32_t n = !g_playing ? 0 : std::min({avail, wanted, quiet ? kFade : wanted});
+    const bool ends = g_playing && (stops || avail < wanted + kFade);
+    const uint32_t n = !g_playing ? 0 : std::min({avail, wanted, stops ? kFade : wanted});
     // far too much, as after a device that stood still: goes on at the usual delay
     const uint32_t skip = g_playing && !ends && avail > 3 * target ? avail - target : 0;
     const uint32_t fade = std::min(n, kFade);
@@ -95,23 +97,26 @@ void pull(int16_t* out, int frames) {
     }
     if (g_mono.load(std::memory_order_relaxed))
         for (uint32_t i = 0; i < n; i++) out[i * 2] = out[i * 2 + 1] = (int16_t)((out[i * 2] + out[i * 2 + 1]) / 2);
-    if (ends) g_playing = false, g_gaps += !quiet;
+    if (ends) g_playing = false, g_gaps += !stops;
     g_silent = quiet && !g_playing;
     const float volume = g_muted.load(std::memory_order_relaxed) ? 0 : g_gain.load(std::memory_order_relaxed);
     const float boost = g_boost.load(std::memory_order_relaxed);
+    if (starts) g_volume = volume;
+    const auto volume_at = [&](uint32_t i) { return i < fade ? g_volume + (volume - g_volume) * (float)(i + 1) / (float)fade : volume; };
     if (boost != 1.0f) {
-        const float gain = volume * boost;
         for (uint32_t i = 0; i < n; i++) {
+            const float gain = volume_at(i) * boost;
             float l = out[i * 2] * gain, r = out[i * 2 + 1] * gain;
             float peak = std::max(std::fabs(l), std::fabs(r));
             g_limit = std::min(peak > kCeiling ? kCeiling / peak : 1.0f, g_limit + (1.0f - g_limit) * kRelease);
             out[i * 2] = (int16_t)(l * g_limit);
             out[i * 2 + 1] = (int16_t)(r * g_limit);
         }
-    } else if (volume != 1.0f)
-        for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * volume);
+    } else if (volume != 1.0f || g_volume != 1.0f)
+        for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * volume_at(i / 2));
+    g_volume = volume;
     memset(out + n * 2, 0, (wanted - n) * 4);
-    g_read.store(r + skip + n, std::memory_order_release);
+    g_read.store(skips ? w : r + skip + n, std::memory_order_release);
 }
 
 void dump(const int16_t* stereo, int frames) {
