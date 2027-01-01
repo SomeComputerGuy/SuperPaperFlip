@@ -35,51 +35,68 @@ There there(const std::string& path) {
     return e ? There::Unknown : yes ? There::Yes : There::No;
 }
 
-// the numbers of the backups of a file, in order: those that go in time, or those that stay
-std::vector<uint32_t> backups(const std::string& folder, const std::string& name, bool stay) {
-    std::vector<uint32_t> numbers;
-    std::error_code e;
+struct Backup {
+    uint32_t number;
+    bool stays;
+};
+// Those of a file, the oldest first.
+std::vector<Backup> backups(const std::string& folder, const std::string& name) {
+    std::vector<Backup> all;
+    std::error_code e, unknown;
     for (fs::directory_iterator it(folder + kFolder, e), end; !e && it != end; it.increment(e)) {
         const std::string file = it->path().filename().string();
-        if (!file.starts_with(name + ".")) continue;
+        if (!file.starts_with(name + ".") || it->is_directory(unknown)) continue;
         std::string number = file.substr(name.size() + 1);
-        if (number.ends_with(kStays) != stay) continue;
-        if (stay) number.resize(number.size() - strlen(kStays));
-        if (!number.empty() && number.size() < 10 && std::all_of(number.begin(), number.end(), [](char c) { return c >= '0' && c <= '9'; })) numbers.push_back((uint32_t)atoi(number.c_str()));
+        const bool stays = number.ends_with(kStays);
+        if (stays) number.resize(number.size() - strlen(kStays));
+        if (!number.empty() && number.size() < 10 && std::all_of(number.begin(), number.end(), [](char c) { return c >= '0' && c <= '9'; })) all.push_back({(uint32_t)atoi(number.c_str()), stays});
     }
-    std::sort(numbers.begin(), numbers.end());
-    return numbers;
+    std::sort(all.begin(), all.end(), [](const Backup& a, const Backup& b) { return a.number < b.number; });
+    return all;
 }
 
-// A new game over a long one, or an old one brought back: ten more saves and the long one would be gone.
-bool loses_play(const std::vector<uint8_t>& now, const std::vector<uint8_t>& next) {
-    const save_file::Look a = save_file::look(now), b = save_file::look(next);
+// A new game over a long one, or an old one brought back.
+bool loses_play(const std::vector<uint8_t>& before, const std::vector<uint8_t>& after) {
+    const save_file::Look a = save_file::look(before), b = save_file::look(after);
     return a.state == save_file::State::Used && a.minutes > kMuchPlay + (b.state == save_file::State::Used ? b.minutes : 0);
 }
 
-// Keeps the file as it is now, before `next` takes its place. True also when there is nothing to keep.
-bool back_up(const std::string& folder, const std::string& name, const std::vector<uint8_t>& next) {
+// Only the last ones stay, and each that has much more play than the one after it. What cannot be read or renamed is
+// left for the next time.
+void thin_out(const std::string& base, std::vector<Backup> all) {
+    const auto path = [&](const Backup& b) { return base + std::to_string(b.number) + (b.stays ? kStays : ""); };
+    size_t spare = std::count_if(all.begin(), all.end(), [](const Backup& b) { return !b.stays; });
+    std::vector<uint8_t> contents, other;
+    for (size_t i = 0; i + 1 < all.size() && spare > kBackups; i++) {
+        if (all[i].stays) continue;
+        spare--;
+        const std::string file = path(all[i]);
+        if (!read_file(file, contents) || !read_file(path(all[i + 1]), other)) continue;
+        const bool stays = loses_play(contents, other) &&
+                           std::none_of(all.begin(), all.end(), [&](const Backup& b) { return b.stays && read_file(path(b), other) && other == contents; });
+        if (!stays) unlink(file.c_str());
+        else if (rename_for_good(file, file + kStays)) all[i].stays = true;
+        else LOG("[saves] %s could not be renamed", file.c_str());
+    }
+}
+
+// Keeps the file as it is now, before another takes its place. True also when there is nothing to keep.
+bool back_up(const std::string& folder, const std::string& name) {
     std::vector<uint8_t> now, last;
     std::error_code e;
     if (const There now = there(folder + "/" + name); now != There::Yes) return now == There::No;
     if (!read_file(folder + "/" + name, now)) return false;
-    std::vector<uint32_t> old = backups(folder, name, false);
-    const std::vector<uint32_t> stay = backups(folder, name, true);
+    std::vector<Backup> all = backups(folder, name);
     const std::string base = folder + kFolder + name + ".";
     // the last one is the same when the write after it did not end
-    if (old.empty() || !read_file(base + std::to_string(old.back()), last) || last != now) {
+    if (all.empty() || !read_file(base + std::to_string(all.back().number) + (all.back().stays ? kStays : ""), last) || last != now) {
         if (fs::create_directories(folder + kFolder, e) && !write_folder(folder)) return false;
-        old.push_back(std::max(old.empty() ? 0 : old.back(), stay.empty() ? 0 : stay.back()) + 1);
-        const std::string copy = base + std::to_string(old.back());
+        all.push_back({all.empty() ? 1 : all.back().number + 1, false});
+        const std::string copy = base + std::to_string(all.back().number);
         if (!write_file(copy, now)) return false;
         if (const auto time = fs::last_write_time(folder + "/" + name, e); !e) fs::last_write_time(copy, time, e);  // when the player saved
     }
-    if (loses_play(now, next)) {
-        const std::string last_one = base + std::to_string(old.back());
-        if (rename_for_good(last_one, last_one + kStays)) old.pop_back();
-        else LOG("[saves] %s goes in time", last_one.c_str());
-    }
-    for (size_t i = 0; i + kBackups < old.size(); i++) unlink((base + std::to_string(old[i])).c_str());
+    thin_out(base, all);
     return true;
 }
 
@@ -185,7 +202,7 @@ bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>
 
 bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents) {
     const std::lock_guard lock(g_one);
-    if (back_up(folder, name, contents) && write_file(folder + "/" + name, contents)) return true;
+    if (back_up(folder, name) && write_file(folder + "/" + name, contents)) return true;
     LOG("[saves] %s could not be written to %s", name.c_str(), folder.c_str());
     return false;
 }
@@ -194,7 +211,7 @@ bool remove(const std::string& folder, const std::string& name) {
     const std::lock_guard lock(g_one);
     const There now = there(folder + "/" + name);
     if (now == There::No) return true;
-    if (now == There::Unknown || !back_up(folder, name, {}) || unlink((folder + "/" + name).c_str()) != 0 || !write_folder(folder))
+    if (now == There::Unknown || !back_up(folder, name) || unlink((folder + "/" + name).c_str()) != 0 || !write_folder(folder))
         return LOG("[saves] %s could not be deleted", name.c_str()), false;
     return true;
 }
