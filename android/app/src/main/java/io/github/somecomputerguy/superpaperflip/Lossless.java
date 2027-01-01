@@ -183,23 +183,25 @@ final class Lossless {
             if (problem == null && !part.renameTo(to)) problem = "Lossless.dll";
             if (problem != null) part.delete();
             return problem == null ? "" : problem;
-        }, problem -> {
-            if (problem == null || !problem.isEmpty()) {
-                apply();  // the one from before goes on
-                say(a.getString(R.string.fg_bad_dll, problem));
-                return;
-            }
-            final int[] rates = rates();
-            int now = rate(rates);
-            for (int r : rates) if (!FrameRate.lossless(now) && FrameRate.lossless(r)) now = r;
-            if (!FrameRate.lossless(now)) {
-                done();
-                return;
-            }
-            choose(now, () -> {
-                if (FrameRate.lossless(rate())) say(a.getString(tested() ? R.string.fg_dll_ok : R.string.fg_dll_untested));
-                else done();
-            });
+        }, (now, problem) -> now.lossless.taken(problem));
+    }
+
+    private void taken(String problem) {
+        if (problem == null || !problem.isEmpty()) {
+            apply();  // the one from before goes on
+            say(a.getString(R.string.fg_bad_dll, problem));
+            return;
+        }
+        final int[] rates = rates();
+        int now = rate(rates);
+        for (int r : rates) if (!FrameRate.lossless(now) && FrameRate.lossless(r)) now = r;
+        if (!FrameRate.lossless(now)) {
+            done();
+            return;
+        }
+        choose(now, () -> {
+            if (FrameRate.lossless(rate())) say(a.getString(tested() ? R.string.fg_dll_ok : R.string.fg_dll_untested));
+            else done();
         });
     }
 

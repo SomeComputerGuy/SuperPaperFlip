@@ -219,8 +219,10 @@ final class CrashReport {
             Pattern.compile("(?<![\\d.])((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\d.])")};
     private static final String[] PERSONAL_AS = {"content://...", "<email>", "<mac>", "<ip>"};
 
+    private static final Pattern FOLDERS = Pattern.compile("(/[^\\s/:,;)\"']+)+/([^\\s/:,;)\"']+)");
+
     static String scrub(String l) {
         for (int i = 0; i < PERSONAL.length; i++) l = PERSONAL[i].matcher(l).replaceAll(PERSONAL_AS[i]);
-        return l.replaceAll("(/[^\\s/:,;)\"']+)+/([^\\s/:,;)\"']+)", ".../$2");
+        return FOLDERS.matcher(l).replaceAll(".../$2");
     }
 }

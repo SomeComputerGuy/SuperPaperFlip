@@ -12,6 +12,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 final class CrashLogs {
     private static final int KEEP = 10;
@@ -66,26 +67,28 @@ final class CrashLogs {
         return out;
     }
 
-    static boolean offerNew(Activity a, SharedPreferences prefs, boolean inFront, Runnable then, Runnable safe, Runnable reset) {
+    static boolean offerNew(MainActivity a, boolean inFront) {
+        final SharedPreferences prefs = a.prefs;
         List<File> logs = list(a, prefs);
         if (logs.isEmpty()) return false;
         File newest = logs.get(0);
         if (!inFront && newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
         prefs.edit().putLong("crash_seen_ms", newest.lastModified()).apply();
-        showOffer(a, prefs, newest, then, safe, reset);
+        a.ask(now -> showOffer(now, newest));
         return true;
     }
 
-    private static void showOffer(Activity a, SharedPreferences prefs, File log, Runnable then, Runnable safe, Runnable reset) {
+    private static void showOffer(MainActivity a, File log) {
+        final SharedPreferences prefs = a.prefs;
         boolean tv = MainActivity.isTv(a);
-        Runnable again = () -> showOffer(a, prefs, log, then, safe, reset);
+        Consumer<MainActivity> again = now -> now.ask(x -> showOffer(x, log));
         GameDialog d = new GameDialog(a).title(R.string.crash_title).message(a.getString(tv ? R.string.crash_info : R.string.crash_text_report) + "\n\n" + a.getString(R.string.crash_reset_text)).cancelable(false).centred();
         if (!tv) d.info(() -> details(a, R.string.crash_info));
-        d.button(R.string.crash_start_game, then).primary().button(R.string.crash_safe_mode, safe).button(R.string.crash_reset, reset)
-                .button(R.string.opt_check_game, () -> GameCheck.ask((MainActivity) a, again))
-                .button(tv ? R.string.crash_save : R.string.crash_share, () -> share(a, prefs, List.of(log), then, again));
-        if (!tv) d.button(R.string.crash_github, () -> reportOnGitHub(a, prefs, () -> read(log), false, again, then));
-        d.button(R.string.opt_quit, ((MainActivity) a)::quitApp).destructive().show();
+        d.button(R.string.crash_start_game, a::answered).primary().button(R.string.crash_safe_mode, a::startSafe).button(R.string.crash_reset, a::startWithPictureReset)
+                .button(R.string.opt_check_game, () -> GameCheck.ask(a, () -> again.accept(a)))
+                .button(tv ? R.string.crash_save : R.string.crash_share, () -> share(a, prefs, List.of(log), MainActivity::answered, again));
+        if (!tv) d.button(R.string.crash_github, () -> reportOnGitHub(a, prefs, () -> read(log), false, () -> again.accept(a), a::answered));
+        d.button(R.string.opt_quit, a::quitApp).destructive().show();
     }
 
     private static void details(Activity a, int text) {
@@ -372,10 +375,10 @@ final class CrashLogs {
     }
 
     /** Android's share menu with these logs attached and the app and device in the text */
-    static void share(Activity a, SharedPreferences prefs, List<File> logs, Runnable then, Runnable cancelled) {
+    static void share(MainActivity a, SharedPreferences prefs, List<File> logs, Consumer<MainActivity> then, Consumer<MainActivity> cancelled) {
         if (logs.isEmpty()) return;
         if (MainActivity.isTv(a)) {
-            ((MainActivity) a).saveFiles(logs, false, then, cancelled);
+            a.saveFiles(logs, false, then, cancelled);
             return;
         }
         ArrayList<Uri> uris = new ArrayList<>();
@@ -413,7 +416,7 @@ final class CrashLogs {
                 new Intent(ACTION_SHARED).setPackage(a.getPackageName()),
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
         a.startActivity(Intent.createChooser(send, a.getString(R.string.crash_share), picked.getIntentSender()));
-        then.run();
+        then.accept(a);
     }
 
     /**
@@ -452,7 +455,7 @@ final class CrashLogs {
                     return;
                 }
                 if (MainActivity.isTv(a)) {
-                    ((MainActivity) a).saveFiles(List.of(zip), saves, () -> {}, () -> {});
+                    ((MainActivity) a).saveFiles(List.of(zip), saves, x -> {}, x -> {});
                     return;
                 }
                 Uri u = CrashLogProvider.uri(zip);
