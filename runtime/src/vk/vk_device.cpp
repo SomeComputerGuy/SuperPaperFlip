@@ -1481,7 +1481,18 @@ VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_p
 template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) { return create_module(spv, sizeof spv); }
 
 constexpr uint32_t kBetweenImages = 5;
-constexpr int kPresentNumbers = 20, kBetweenNumbers = 28;  // the push constants of present.frag, and with a moment between two pictures
+// The push constants of present.vert and present.frag; what begins with `cells` only for a moment between two pictures.
+struct PresentNumbers {
+    float rect[4] = {0, 0, 1, 1};  // x, y, width, height within the window, 0..1
+    float srgb = 0, sharpness = 0, unused[2] = {};
+    float turn[2] = {1, 0}, unused_too[2] = {};  // cosine, sine
+    float part[4] = {};  // x, y, width, height of the picture that are shown, in pixels
+    float television = 0, lines = 0, shown[2] = {};
+    float cells[2] = {}, step[2] = {};
+    float time = 0, before[2] = {}, all_looked_up = 0;
+};
+constexpr uint32_t kPresentBytes = offsetof(PresentNumbers, cells);
+static_assert(offsetof(PresentNumbers, turn) == 32 && offsetof(PresentNumbers, part) == 48 && offsetof(PresentNumbers, television) == 64 && kPresentBytes == 80 && sizeof(PresentNumbers) == 112);
 struct {
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -1498,7 +1509,7 @@ void create_present_objects() {
     dl.bindingCount = 1;
     dl.pBindings = &b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g_present_dsl));
-    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * kPresentNumbers};
+    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, kPresentBytes};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1;
     pl.pSetLayouts = &g_present_dsl;
@@ -1590,7 +1601,7 @@ bool create_between_pipelines(PresentPipelines& to, VkRenderPass pass) {
         VkDescriptorSetLayoutCreateInfo dl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         dl.bindingCount = kBetweenImages, dl.pBindings = b;
         VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g.dsl));
-        const VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * kBetweenNumbers};
+        const VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PresentNumbers)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = 1, pl.pSetLayouts = &g.dsl, pl.pushConstantRangeCount = 1, pl.pPushConstantRanges = &pc;
         VK_CHECK(vkCreatePipelineLayout(R.device, &pl, nullptr, &g.layout));
@@ -2023,9 +2034,9 @@ struct Shot {
     bool operator==(const Shot& o) const { return view == o.view && time == o.time; }
 };
 void draw_shot(VkCommandBuffer cmd, const PresentPipelines& pipelines, const Shot& scr, VkDescriptorSet set, float shape, const ScreenRect& r, VkExtent2D ext, int mode, int turn, bool game) {
-    float pc[kBetweenNumbers] = {};
+    PresentNumbers pc;
     const bool between = scr.time < 1;
-    fit(r, shape, pc, ext, mode);
+    fit(r, shape, pc.rect, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
         if (r.w > 0 && r.h > 0) {
@@ -2036,29 +2047,29 @@ void draw_shot(VkCommandBuffer cmd, const PresentPipelines& pipelines, const Sho
         sc = turned(sc, ext, turn);
         vkCmdSetScissor(cmd, 0, 1, &sc);
     }
-    pc[4] = scr.srgb ? 1.0f : 0.0f;
+    pc.srgb = scr.srgb ? 1.0f : 0.0f;
     constexpr float kTurn[4] = {1, 0, -1, 0};
-    pc[8] = kTurn[turn], pc[9] = turn ? kTurn[turn - 1] : 0;
-    pc[12] = (float)scr.part.offset.x, pc[13] = (float)scr.part.offset.y;
-    pc[14] = (float)scr.part.extent.width, pc[15] = (float)scr.part.extent.height;
+    pc.turn[0] = kTurn[turn], pc.turn[1] = turn ? kTurn[turn - 1] : 0;
+    pc.part[0] = (float)scr.part.offset.x, pc.part[1] = (float)scr.part.offset.y;
+    pc.part[2] = (float)scr.part.extent.width, pc.part[3] = (float)scr.part.extent.height;
     if (game && looks::television() > 0) {
-        pc[16] = looks::television();
-        pc[18] = pc[2] * (float)ext.width, pc[19] = pc[3] * (float)ext.height;
-        pc[17] = std::min(240.0f, std::floor(pc[19] / 3));
+        pc.television = looks::television();
+        pc.shown[0] = pc.rect[2] * (float)ext.width, pc.shown[1] = pc.rect[3] * (float)ext.height;
+        pc.lines = std::min(240.0f, std::floor(pc.shown[1] / 3));
     }
-    const bool enlarged = std::max(pc[14] / (pc[2] * ext.width), pc[15] / (pc[3] * ext.height)) < 0.95f;  // as in present.frag
+    const bool enlarged = std::max(pc.part[2] / (pc.rect[2] * ext.width), pc.part[3] / (pc.rect[3] * ext.height)) < 0.95f;  // as in present.frag
     const bool sharpened = enlarged && !raspberry_pi4();  // the sampler alone enlarges too, softer and four times faster
-    pc[5] = sharpened ? kUpscaleSharpness : 0;
+    pc.sharpness = sharpened ? kUpscaleSharpness : 0;
     if (between) {
-        pc[20] = scr.cells[0], pc[21] = scr.cells[1];
-        pc[22] = 1 / (16 * scr.size[0]), pc[23] = 1 / (16 * scr.size[1]);
-        pc[24] = scr.time, pc[25] = (float)scr.offset_before.x, pc[26] = (float)scr.offset_before.y;
-        pc[27] = pc[16] > 0;  // the lines of a television stay where they are
+        pc.cells[0] = scr.cells[0], pc.cells[1] = scr.cells[1];
+        pc.step[0] = 1 / (16 * scr.size[0]), pc.step[1] = 1 / (16 * scr.size[1]);
+        pc.time = scr.time, pc.before[0] = (float)scr.offset_before.x, pc.before[1] = (float)scr.offset_before.y;
+        pc.all_looked_up = pc.television > 0;  // the lines of a television stay where they are
     }
-    const bool full = sharpened || scr.srgb || pc[16] > 0;
+    const bool full = sharpened || scr.srgb || pc.television > 0;
     const VkPipelineLayout layout = between ? g_between_gpu.layout : g_present_layout;
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * (between ? kBetweenNumbers : kPresentNumbers), pc);
+    vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, between ? sizeof pc : kPresentBytes, &pc);
     if (between) {
         const PresentPipelines::Tiles& p = full ? pipelines.between : pipelines.betweenPlain;
         for (const VkPipeline one : {p.calm, p.rough}) {
@@ -2591,9 +2602,10 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
         if (g_tv_rect.w >= 0) draw_shot(cmd, noClear ? g_sc.pipelineNoClear : g_sc.pipeline, img, set, shape, g_tv_rect, g_sc.extent, fit_mode(), 0, true);
     } else if (VkPipeline pipe = (noClear ? g_sc.pipelineNoClear : g_sc.pipeline).copy()) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[kPresentNumbers] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height};  // the whole window; already display encoded
+    PresentNumbers pc;  // the whole window; already display encoded
+    pc.part[2] = (float)g_sc.extent.width, pc.part[3] = (float)g_sc.extent.height;
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
+    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, kPresentBytes, &pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
