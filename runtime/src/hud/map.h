@@ -39,6 +39,7 @@ public:
     uint32_t kinds() const;  // a bit for each art::Sign that this room has, shown or not
     ImagePtr sign(art::Sign which) const;  // null: it isn't there yet, or not on the disc
     ImagePtr person(const std::string& figure);  // the same of a file in a/
+    bool none() const;              // the room has no map, and gets none
     void finish();                  // waits for what is being drawn (tools)
     std::string describe() const;   // in words what is seen (tools)
     int drawn() const;              // how many maps were drawn so far (tools)

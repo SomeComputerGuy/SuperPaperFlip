@@ -652,6 +652,8 @@ std::string RoomMap::describe() const {
     return out;
 }
 
+bool RoomMap::none() const { return page_->room[0] && !has_map(page_->room); }
+
 std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole, uint32_t signs) {
     Page& p = *page_;
     p.whole = whole, p.signs = signs;

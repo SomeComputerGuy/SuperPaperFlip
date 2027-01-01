@@ -82,6 +82,7 @@ struct LevelPage::Body {
     bool whole = false;                       // the room's map shows all of it, not what is around the player
     bool there = true;                        // all maps are as they have to be
     bool large = false, was_large = false;    // the chapter's map is the large one; as it is drawn
+    int was_bosses = 0;                       // whose bars the maps, as they are drawn, leave room for
     float veil = 0, veiled = 0;               // over both maps while they change places
 
     // of now
@@ -282,11 +283,23 @@ struct LevelPage::Body {
         counter(last, Word::Coins, std::to_string(f.coins), 0, 0);
     }
     // Takes its room from that of the maps
-    void bosses(Rect& r) {
-        const auto count = std::ranges::count_if(s.bosses, [](const auto& b) { return b.card != 0; });
-        if (!choices.boss_hp || !count) return;
-        const bool beside = shape == &kLow, below = shape == &kHigh && r.h > 1000;  // the one or the others
+    int boss_count() const { return choices.boss_hp ? (int)std::ranges::count_if(s.bosses, [](const auto& b) { return b.card != 0; }) : 0; }
+    bool bosses_below(const Rect& r) const { return shape == &kHigh && r.h > 1000; }  // one below the other
+    Rect beside_bosses(Rect r, int count) const {  // what their bars leave of it
+        if (!count) return r;
+        if (shape == &kLow) return r.w -= 560 + kGap, r;
+        const float took = (bosses_below(r) ? (float)count : 1) * (kCounterTall + kGap);
+        return r.y += took, r.h -= took, r;
+    }
+    void bosses(const Rect& r) {
+        const int count = boss_count();
+        if (!count) return;
+        const bool beside = shape == &kLow, below = bosses_below(r);
         const float w = beside ? 560 : below ? r.w : (r.w - (float)(count - 1) * kGap) / (float)count, h = beside ? std::min(kCounterTall, (r.h - 2 * kGap) / 3) : kCounterTall;
+        if (was_bosses != count) {  // the maps still lie there
+            const Rect left = beside_bosses(r, count);
+            plate(beside ? Rect{left.right(), r.y, r.right() - left.right(), r.h} : Rect{r.x, r.y, r.w, left.y - r.y}, colour, kGround, 1, 0);
+        }
         for (int i = 0; i < count; i++) {
             const auto& b = s.bosses[i];
             const Rect at{beside ? r.right() - w : r.x + (below ? 0 : (float)i * (w + kGap)), r.y + (beside || below ? (float)i * (h + kGap) : 0), w, h};
@@ -296,9 +309,6 @@ struct LevelPage::Body {
             text(std::to_string(b.hp) + " / " + std::to_string(b.most_hp), {at.x + 18, at.y + h * 0.44f, w - 36, h * 0.42f}, kWord, kLetters, 1);
             bar(at, kHp, (float)b.hp / (float)b.most_hp);
         }
-        if (beside) return void(r.w -= w + kGap);
-        const float took = (below ? (float)count : 1) * (h + kGap);
-        r.y += took, r.h -= took;
     }
     // ---- the maps
     Tones tones() const { return {mix(colour, 0, 0.2f), mix(colour, 0xFFFFFF, 0.5f), mix(colour, 0, 0.65f)}; }
@@ -368,12 +378,14 @@ struct LevelPage::Body {
         }
         return 0;
     }
-    void maps(const Rect& r, const std::shared_ptr<const Live>& live, float seconds) {
-        if (large != was_large) {
-            if ((veil += seconds / kVeil) >= 1) was_large = large, veil = 1, veiled = 0;
+    void maps(const Rect& all, const std::shared_ptr<const Live>& live, float seconds) {
+        const auto as_drawn = [&] { return large == was_large && boss_count() == was_bosses; };
+        if (!as_drawn()) {
+            if ((veil += seconds / kVeil) >= 1) was_large = large, was_bosses = boss_count(), veil = 1, veiled = 0;
         } else if (veil > 0) {
             veiled += seconds;
         }
+        const Rect r = beside_bosses(all, was_bosses);
         const float numbers = stages(r);
         const bool rooms = !chapter_page(here()).empty();
         Rect of_room = r, of_chapter = r;
@@ -388,9 +400,10 @@ struct LevelPage::Body {
             of_room.h = r.h - numbers - kGap;
         }
         const auto size = [&](float v) { return std::round(v * unit); };
-        there = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs()));
+        const bool drawn = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs()));
+        there = drawn || room.none();
         if (rooms) there &= field({Button::Chapter}, of_chapter, chapter.show(plan.room, s, tones(), size(of_chapter.w), size(of_chapter.h), unit, choices.spoilers, signs()));
-        if (large == was_large && veil > 0 && (there || veiled > kLongestVeil)) veil = std::max(0.0f, veil - seconds / kVeil);
+        if (as_drawn() && veil > 0 && (there || veiled > kLongestVeil)) veil = std::max(0.0f, veil - seconds / kVeil);
         if (veil > 0) plate({r.x - 4, r.y - 4, r.w + 8, r.h + 8}, colour, kGround, veil, 0);
     }
     // One of the row below: a picture with a word
@@ -562,8 +575,8 @@ struct LevelPage::Body {
         Rect map{all.x, all.y + top + kGap, all.w, all.h - top - below - 2 * kGap};
         // the lists take the room of what isn't needed meanwhile
         const Rect over{map.x, low ? all.y : map.y, map.w, low ? map.bottom() - all.y : all.bottom() - (high ? 2 * kButtonsTall : kButtonsTall) - kGap - map.y};
-        bosses(map);
         maps(map, live, seconds);
+        bosses(map);
         const float row = all.bottom() - below;
         if (low) {
             const float side = std::clamp(all.w * 0.48f, 1106.0f, 1500.0f);

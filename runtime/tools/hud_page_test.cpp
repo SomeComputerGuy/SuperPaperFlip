@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // The level's page on the second screen: what is on it and what a touch does.
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <fstream>
 #include <map>
 #include <set>
 #include <sstream>
+#include <thread>
 
 #include "hud/page.h"
 #include "system/mods.h"
@@ -212,6 +214,28 @@ void bosses() {
     check(t.says("12 / 20") && t.says("item 453"), "with its name");
     t.s.bosses[0] = {}, t.run(2);
     check(!t.says("item 453"), "and goes with it");
+    t.run(60);
+    // The maps change their size beside the bars: what is seen of them never vanishes at once.
+    const auto seen = [&] {
+        float veil = 0;
+        bool map = false;
+        for (const Piece& p : t.all) map |= p.kind == Piece::Field, veil = p.kind == Piece::Plate && map && p.w > 1000 && p.h > 300 ? std::max(veil, p.alpha) : veil;
+        return map ? 1 - veil : 0;
+    };
+    float before = seen(), most = 0;
+    check(before == 1, "a map is there");
+    for (const int hp : {12, 0}) {
+        t.s.bosses[0] = {hp ? 453 : 0, hp, 20};
+        for (int i = 0; i < 90; i++, before = seen()) {
+            t.plan = next(t.plan, t.device, t.s, 1 / 60.0f), t.all = t.page.show(t.plan, t.s, nullptr, 1240, 1080, 1 / 60.0f);
+            most = std::max(most, before - seen());
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        check(before == 1, "and there again");
+    }
+    check(most < 0.2f, "the maps go slowly, not at once: " + std::to_string(most));
+    strcpy(t.s.room, "bos_01"), t.run(30);
+    check(t.page.there(), "a room without a map waits for none");
 }
 
 // ---- is it large enough to read and to touch?
