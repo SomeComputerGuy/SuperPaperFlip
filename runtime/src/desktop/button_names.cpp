@@ -86,11 +86,13 @@ Pad like(Style style) {
     return p;
 }
 
-pad_map::Map usual(const Pad& pad) { return pad_map::usual(!pad.key.empty() && !pad.one_stick); }
+pad_map::Map by_place(const Pad& pad) { return pad_map::by_place(!pad.key.empty() && !pad.one_stick); }
 
-pad_map::Map by_letters(const Pad& pad) {
+pad_map::Map usual(const Pad& pad) {
+    if (pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT) return by_place(pad);  // arrows, and on a Switch the right one is A
     std::array<int, 4> at;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 4; i++) at[i] = kFace[i];
+    for (int i = 0; i < 4 && std::ranges::find(pad.face, kLetters[0]) != std::end(pad.face); i++) {
         const auto* found = std::ranges::find(pad.face, kLetters[i]);
         at[i] = found == std::end(pad.face) ? kNone : kFace[found - pad.face];
     }

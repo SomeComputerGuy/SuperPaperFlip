@@ -162,10 +162,15 @@ static void buttons(Check check) {
     button_names::Pad pad;
     pad.key = "browse test";
     const auto is = [](const controls::Choosing& c, int choose, int back) { return c.choose == choose && c.back == back; };
-    check(is(controls::at_start(pad), SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST) && is(controls::in_menu(pad), SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH), "before the game the lower button chooses, until the controller is set");
-    pad.face[1] = SDL_GAMEPAD_BUTTON_LABEL_A;
-    check(is(controls::at_start(pad), SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH), "on one of Nintendo's it is the one with the A");
-    check(controls::choosing_hint({}, controls::at_start({})).empty() && controls::choosing_hint(pad, controls::at_start(pad)) == "pick_buttons", "without a controller no buttons are named");
+    check(is(controls::in_menu(pad), SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST), "the lower button chooses if nothing is known about the letters");
+    for (const auto style : {button_names::Style::Xbox, button_names::Style::PlayStation, button_names::Style::Nintendo}) {
+        pad = button_names::like(style);
+        pad.key = "browse test";
+        const pad_map::Map usual = button_names::usual(pad);
+        if (style != button_names::Style::Nintendo) check(is(controls::in_menu(pad), SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST) && usual.code[pad_map::kFlip] == SDL_GAMEPAD_BUTTON_WEST && usual.code[pad_map::kQuick] == SDL_GAMEPAD_BUTTON_NORTH, "Xbox and PlayStation: A or the cross chooses and jumps, X or the square flips");
+        else check(is(controls::in_menu(pad), SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH) && usual == button_names::by_place(pad), "on one of Nintendo's it is the one with the A");
+    }
+    check(controls::choosing_hint({}, controls::in_menu({})).empty() && controls::choosing_hint(pad, controls::in_menu(pad)) == "pick_buttons", "without a controller no buttons are named");
 }
 
 void browsing(Check check) {

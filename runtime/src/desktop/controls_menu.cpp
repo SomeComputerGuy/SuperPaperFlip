@@ -164,7 +164,7 @@ std::string use(int button) {
     return button_names::mark(g_pad, button) + ": " + (f == kNone ? text("cs_nothing") : button_names::functions()[f]);
 }
 
-bool letters_differ() { return button_names::by_letters(g_pad) != button_names::usual(g_pad); }
+bool letters_differ() { return !button_names::is_sony(g_pad) && button_names::by_place(g_pad) != button_names::usual(g_pad); }
 
 ui::Dialog try_page() {
     const std::string done = button_names::mark(g_pad, SDL_GAMEPAD_BUTTON_START);
@@ -200,16 +200,16 @@ void try_it() {
 void layout() {
     g_mode = Mode::None;
     if (!letters_differ()) return try_it();
-    const Map usual = button_names::usual(g_pad), letters = button_names::by_letters(g_pad), now = controls::map(g_pad);
+    const Map usual = button_names::usual(g_pad), place = button_names::by_place(g_pad), now = controls::map(g_pad);
     ui::Dialog p;
     p.title = text("cs_title");
     p.text = g_pad.name + "\n\n" + text("cs_face_text");
     p.buttons = {{text("cs_face_letters"), Button::Normal}, {text("cs_face_position"), Button::Normal}};
-    p.first = now.code[pad_map::kJump] == letters.code[pad_map::kJump] ? 0 : 1;
+    p.first = now.code[pad_map::kJump] == usual.code[pad_map::kJump] ? 0 : 1;
     p.cancel = -1;
     g_view.ask(std::move(p), [=](int i) {
         if (i < 0) return end();
-        controls::keep(g_pad, pad_map::with_faces(now, i == 0 ? letters : usual, usual));
+        controls::keep(g_pad, pad_map::with_faces(now, i == 0 ? usual : place, usual));
         try_it();
     });
 }

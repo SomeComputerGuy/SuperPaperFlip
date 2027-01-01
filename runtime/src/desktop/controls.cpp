@@ -407,10 +407,6 @@ Choosing in_menu(const Pad& pad) {
     return pad_map::selects(m, SDL_GAMEPAD_BUTTON_SOUTH) ? Choosing{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST} : Choosing{SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH};
 }
 
-Choosing at_start(const Pad& pad) {
-    const bool set = pad.face[1] == SDL_GAMEPAD_BUTTON_LABEL_A || options::number(setting(kAsked, pad), 0) || !options::word(setting(kButtons, pad)).empty();
-    return set ? in_menu(pad) : Choosing{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST};
-}
 
 std::string choosing_hint(const Pad& pad, const Choosing& b) {
     return pad.key.empty() ? "" : ui::text("pick_buttons", {button_names::mark(pad, b.choose), button_names::mark(pad, b.back)});

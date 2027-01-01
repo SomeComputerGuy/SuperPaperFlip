@@ -14,7 +14,6 @@ import java.util.Set;
 /** The guide for one controller: whether its letters or the places of its buttons count, then a picture of it to try every button. */
 final class ControllerSetup {
     private static final Set<String> offered = new HashSet<>();  // each once while the app runs
-    private static String running;  // the controller that is being set up
 
     private final MainActivity a;
     private final InputDevice dev;
@@ -25,7 +24,6 @@ final class ControllerSetup {
         this.a = a;
         this.dev = dev;
         this.done = done;
-        running = dev.getDescriptor();
         a.holdForDialog(true);
     }
 
@@ -35,9 +33,6 @@ final class ControllerSetup {
     static boolean isNew(MainActivity a, InputDevice d) {
         return !offered.contains(d.getDescriptor()) && !a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false) && !chosen(a, d);
     }
-
-    /** it is new, or the question or the guide is on the screen and no buttons are chosen yet */
-    static boolean undecided(MainActivity a, InputDevice d) { return isNew(a, d) || d.getDescriptor().equals(running) && !chosen(a, d); }
 
     /** "Set it up?" for a controller used for the first time (Later: asked again when the app next starts) */
     static void offer(MainActivity a, InputDevice dev, Runnable done) {
@@ -61,7 +56,6 @@ final class ControllerSetup {
     private void asked() { a.prefs.edit().putBoolean("pad_asked@" + dev.getDescriptor(), true).apply(); }
 
     private void end() {
-        running = null;
         a.holdForDialog(false);
         done.run();
     }
@@ -87,7 +81,7 @@ final class ControllerSetup {
 
     private boolean lettersDiffer() {
         final InputMapper m = mapper();
-        return !java.util.Arrays.equals(m.byLetters(), m.map.usual);
+        return !m.sony() && !java.util.Arrays.equals(m.byPlace(), m.map.usual);
     }
 
     private void layout() {
@@ -96,7 +90,7 @@ final class ControllerSetup {
             return;
         }
         final InputMapper m = mapper();
-        final boolean letters = m.map.code[InputMapper.JUMP] == m.byLetters()[InputMapper.JUMP];
+        final boolean letters = m.map.code[InputMapper.JUMP] == m.map.usual[InputMapper.JUMP];
         final GameDialog d = new GameDialog(a).title(R.string.cs_title).message(dev.getName() + "\n\n" + a.getString(R.string.cs_face_text));
         d.button(R.string.cs_face_letters, then(() -> choose(true)));
         if (letters) d.primary();
@@ -106,7 +100,7 @@ final class ControllerSetup {
 
     private void choose(boolean letters) {
         final InputMapper m = mapper();
-        m.map.setFaces(letters ? m.byLetters() : m.map.usual);
+        m.map.setFaces(letters ? m.map.usual : m.byPlace());
         m.save(a.prefs);
         a.pads().changed();
         tryIt();

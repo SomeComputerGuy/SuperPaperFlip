@@ -118,6 +118,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Android:** install the APK and open it.
   - **On a TV:** sideload the APK, for example with `adb install`.
   - **TV controls:** you need a controller to play. The remote only works in the menus.
+  - **TV game mode (ALLM):** the app asks the TV to switch to its game mode, so that your button presses show up sooner. This works if your TV and your device support it (new, not tried yet).
 - **Windows:** unpack the whole folder and start `SuperPaperFlip.exe`.
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable and start it.
@@ -263,14 +264,14 @@ This is the current button layout. It may still change.
 | − | + | The game's menu |
 | Home | | Opens the options, and closes them on computers |
 
-**Xbox and PlayStation:** the buttons follow their place on the controller, whatever is printed on them.
+**Xbox and PlayStation:** A is the button with the A on it. On PlayStation it is Cross.
 
 | Wii Remote | Xbox | PlayStation |
 | --- | --- | --- |
-| 2 | B | Circle |
-| 1 | A | Cross |
-| 1 and 2 together | X | Square |
-| A | Y or RB | Triangle or R1 |
+| 2 | A | Cross |
+| 1 | B | Circle |
+| 1 and 2 together | Y | Triangle |
+| A | X or RB | Square or R1 |
 | Shake | LT or RT | L2 or R2 |
 | + (the game's menu) | Select | Create or Select |
 | The options | Start | Options or Start |

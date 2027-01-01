@@ -27,7 +27,7 @@ void browsing(void (*check)(bool ok, const char* what));  // browse_test.cpp
 
 int main() {
     using namespace pad_map;
-    const Map usual = pad_map::usual(true), one_stick = pad_map::usual(false);
+    const Map usual = pad_map::by_place(true), one_stick = pad_map::by_place(false);
     check(usual.function(SDL_GAMEPAD_BUTTON_START) == kOptions && bits(kOptions) == 0, "Start is the app's, the game does not hear it");
     check(bits(usual.function(SDL_GAMEPAD_BUTTON_BACK)) == input::kSelect, "Select is the game's menu");
     check(usual.function(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == kNone && one_stick.function(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == kPointer, "the pointer has a button only without a right stick");

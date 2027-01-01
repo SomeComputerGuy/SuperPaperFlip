@@ -114,6 +114,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
             setCancelable(false);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             getWindow().setBackgroundDrawableResource(android.R.color.black);
+            getWindow().setPreferMinimalPostProcessing(true);  // a TV's game mode
             Lossless.ask(getWindow(), activity.lossless.mode(getDisplay()));
             final SurfaceView picture = new SurfaceView(getContext());
             holder = picture.getHolder();

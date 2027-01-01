@@ -46,7 +46,7 @@ std::vector<int> numbers(const std::string& s) {
 
 }  // namespace
 
-Map usual(bool right_stick) {
+Map by_place(bool right_stick) {
     Map m = with({{kJump, SDL_GAMEPAD_BUTTON_EAST}, {kPixl, SDL_GAMEPAD_BUTTON_SOUTH}, {kFlipToo, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER}, {kQuick, SDL_GAMEPAD_BUTTON_WEST}, {kFlip, SDL_GAMEPAD_BUTTON_NORTH},
                   {kShake, kLeftTrigger}, {kShakeToo, kRightTrigger}, {kPointer, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {kOptions, SDL_GAMEPAD_BUTTON_START}, {kPlus, SDL_GAMEPAD_BUTTON_BACK},
                   {kUp, SDL_GAMEPAD_BUTTON_DPAD_UP}, {kDown, SDL_GAMEPAD_BUTTON_DPAD_DOWN}, {kLeft, SDL_GAMEPAD_BUTTON_DPAD_LEFT}, {kRight, SDL_GAMEPAD_BUTTON_DPAD_RIGHT}});
@@ -55,7 +55,7 @@ Map usual(bool right_stick) {
 }
 
 Map by_letters(bool right_stick, const std::array<int, 4>& letter) {
-    Map m = usual(right_stick);
+    Map m = by_place(right_stick);
     if (std::ranges::find(letter, kNone) != letter.end()) return m;
     constexpr Function kABXY[] = {kJump, kPixl, kFlip, kQuick};
     for (int i = 0; i < 4; i++) m.code[kABXY[i]] = letter[i];

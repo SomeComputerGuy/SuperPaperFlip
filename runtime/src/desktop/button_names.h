@@ -24,8 +24,8 @@ bool is_sony(const Pad& pad);
 enum class Style { Xbox, PlayStation, Nintendo };
 Pad like(Style style);  // the usual one of that kind
 
-pad_map::Map usual(const Pad& pad);
-pad_map::Map by_letters(const Pad& pad);
+pad_map::Map usual(const Pad& pad);     // the four on the right by what is printed on them; PlayStation's signs and unknown ones: A at the bottom
+pad_map::Map by_place(const Pad& pad);  // as on Nintendo's controllers
 
 std::string short_mark(const Pad& pad, int button);  // as it is printed; empty: it has no such button, or no name
 std::string mark(const Pad& pad, int button);        // as it stands in a sentence

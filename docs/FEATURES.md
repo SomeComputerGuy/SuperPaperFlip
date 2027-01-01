@@ -36,6 +36,7 @@
 | Two screens: the game's characters on the lower one while the game is prepared, then a still picture | Now, not tried yet |
 | Two screens: the game on top, below maps of the room and of the whole level, drawn as it lies in the game (floors above each other, lifts and pipes up and down), with what is still to be found, the services by their own boards and the people the story needs (each kind can be hidden), HP, score, coins, the HP of bosses and the fortune teller's advice; tap to change characters and Pixls and to use items; the game's cast while the app's menu is open | Now |
 | TV over USB-C: the game there, the controls here with the page of the level (that off at first), or nothing (menus then need Android's screen mirroring) | Now, tried in an Android emulator only |
+| Asks a TV to switch to its game mode by itself (ALLM; Android, if TV and device support it) | Now, not tried yet |
 | Unfolded phones and tablets of about 4:3: the game above, the page of the level below it | Now, off at first, not tried yet |
 
 ## Graphics

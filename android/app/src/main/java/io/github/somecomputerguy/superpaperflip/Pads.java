@@ -52,12 +52,10 @@ final class Pads {
     /** the two buttons that work in the app's pages, dialogs and options: one selects, the other goes back */
     static boolean menuButton(int code) { return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B; }
 
-    /** Does this one select? The one that jumps in the game does, which is the right one, or the lower one if the player has changed that.
-     *  Until the player has answered whether to set up a new controller both do: its player may be used to the lower one. */
+    /** Does this one select? The one that jumps in the game does. */
     static boolean selects(InputDevice d, int code) {
         final MainActivity a = MainActivity.instance;
-        if (a == null) return code == KeyEvent.KEYCODE_BUTTON_B;
-        if (isPad(d) && !InputMapper.nintendo(d) && !InputMapper.letters(d) && ControllerSetup.undecided(a, d)) return true;
+        if (a == null) return code == KeyEvent.KEYCODE_BUTTON_A;
         return (code == KeyEvent.KEYCODE_BUTTON_A) == (new InputMapper(a.prefs, d).map.code[InputMapper.JUMP] == KeyEvent.KEYCODE_BUTTON_A);
     }
 

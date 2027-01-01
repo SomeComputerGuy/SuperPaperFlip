@@ -220,7 +220,7 @@ void controllers(void (*check)(bool ok, const char* what)) {
     const SDL_JoystickID own = plug(0x045E, 0x0B12), fresh = plug(0x054C, 0x0CE6), pro = plug(0x057E, 0x2009);
     loop(100ms);
     button_names::Pad pad;
-    g_options["buttons@" + key_of(own)] = pad_map::write(pad_map::usual(true));
+    g_options["buttons@" + key_of(own)] = pad_map::write(pad_map::by_place(true));
     press(own, SDL_GAMEPAD_BUTTON_NORTH);
     check(!controls::take_new(pad), "a controller whose buttons the player has chosen is not new");
     press(fresh, SDL_GAMEPAD_BUTTON_NORTH);
@@ -232,13 +232,13 @@ void controllers(void (*check)(bool ok, const char* what)) {
     press(pro, SDL_GAMEPAD_BUTTON_NORTH);
     check(!controls::take_new(pad), "once");
 
-    pad_map::Map m = pad_map::usual(true);
-    m.assign(pad_map::kOptionsToo, SDL_GAMEPAD_BUTTON_RIGHT_STICK, pad_map::usual(true));
-    m.assign(pad_map::kFast, SDL_GAMEPAD_BUTTON_START, pad_map::usual(true));
+    pad_map::Map m = pad_map::by_place(true);
+    m.assign(pad_map::kOptionsToo, SDL_GAMEPAD_BUTTON_RIGHT_STICK, pad_map::by_place(true));
+    m.assign(pad_map::kFast, SDL_GAMEPAD_BUTTON_START, pad_map::by_place(true));
     controls::keep(controls::last(), m);
     check(controls::settings_in_use() == "R3", "the button that opens the settings is named, also the second one");
 
-    controls::keep(controls::last(), pad_map::usual(true));  // of the Pro Controller, which was used last
+    controls::keep(controls::last(), pad_map::by_place(true));  // of the Pro Controller, which was used last
     const auto shown = [](int pictures) {
         g_options["button_pictures"] = std::to_string(pictures);
         controls::show_marks();

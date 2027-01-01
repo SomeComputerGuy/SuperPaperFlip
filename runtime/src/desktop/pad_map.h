@@ -44,7 +44,7 @@ struct Map {
 private:
     void give_back(int function);
 };
-Map usual(bool right_stick);  // the right stick points: no button does
+Map by_place(bool right_stick);  // the right stick points: no button does
 // The four on the right by what is printed on them: `letter[i]` is the button with the A, B, X and Y.
 Map by_letters(bool right_stick, const std::array<int, 4>& letter);
 // The four on the right as they are in `faces`. The player's other changes and shortcuts stay; what had one of the four gets the one

@@ -48,30 +48,32 @@ final class InputMapper {
         loadSticks(p.getString(STICKS + own, p.getString(STICKS, "")));
     }
 
+    /** the four on the right by what is printed on them; PlayStation's signs and unknown ones: A at the bottom */
     private int[] usual() {
         final int[] u = new int[FUNCTIONS];
-        System.arraycopy(new int[] {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L2,
+        System.arraycopy(new int[] {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L2,
                 KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, 0, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT}, 0, u, 0, ButtonMap.OLDER);
-        if (letters) {  // its key codes say what is printed on the buttons instead of where they are: A is on the right
-            u[JUMP] = KeyEvent.KEYCODE_BUTTON_A;
-            u[PIXL] = KeyEvent.KEYCODE_BUTTON_B;
-            u[QUICK] = KeyEvent.KEYCODE_BUTTON_Y;
-            u[FLIP] = KeyEvent.KEYCODE_BUTTON_X;
+        final int a = marked("A"), b = marked("B"), x = marked("X"), y = marked("Y");
+        if (a != 0 && b != 0 && x != 0 && y != 0) {
+            u[JUMP] = a;
+            u[PIXL] = b;
+            u[FLIP] = x;
+            u[QUICK] = y;
         }
         if (rightStick) u[POINTER] = 0;  // the stick points
         return u;
     }
 
-    /** the usual map, but the four on the right by what is printed on them */
-    int[] byLetters() {
+    /** the usual map, but the four on the right by their places on Nintendo's controllers */
+    int[] byPlace() {
         final int[] m = map.usual.clone();
-        final int a = marked("A"), b = marked("B"), x = marked("X"), y = marked("Y");
-        if (a == 0 || b == 0 || x == 0 || y == 0) return m;
-        m[JUMP] = a;
-        m[PIXL] = b;
-        m[FLIP] = x;
-        m[QUICK] = y;
+        final int[] function = new int[4];
+        function[EAST] = JUMP;
+        function[SOUTH] = PIXL;
+        function[NORTH] = FLIP;
+        function[WEST] = QUICK;
+        for (int code : FACE) m[function[place(code)]] = code;
         return m;
     }
 

@@ -23,7 +23,6 @@ constexpr Uint64 kPicture = SDL_NS_PER_SECOND / 60, kSlack = SDL_NS_PER_MS;
 constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3, kDrag = 10;
 constexpr Uint64 kUnseen = 1000, kSeen = 1000;  // ms: a wait shorter than the first shows no page, and one that came stays for the second
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 80;
-constexpr Uint16 kNintendo = 0x057E;
 constexpr float kFade = 400;
 constexpr ui::Color kDim = 0x99203448;
 
@@ -216,20 +215,14 @@ int Stage::event(const SDL_Event& e) {
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         pad_ = e.gbutton.which;
-        if (page_.list && !dialog_) {
-            const controls::Choosing on = list_buttons();
-            if (e.gbutton.button == on.choose) return press();
-            if (e.gbutton.button == on.back) return kBack;
-        }
+        if (const controls::Choosing on = pad_buttons(); e.gbutton.button == on.choose) return press();
+        else if (e.gbutton.button == on.back) return kBack;
         switch (e.gbutton.button) {
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT: hold(-1, 0); break;
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: hold(1, 0); break;
         case SDL_GAMEPAD_BUTTON_DPAD_UP: hold(0, -1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: hold(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
-        case SDL_GAMEPAD_BUTTON_EAST: return press();  // which jumps in the game, the lower one cancels
-        // Players of other controllers than Nintendo's are used to selecting with it (Android's Pads.pageKey).
-        case SDL_GAMEPAD_BUTTON_SOUTH: return SDL_GetGamepadVendorForID(e.gbutton.which) == kNintendo ? kBack : press();
         case SDL_GAMEPAD_BUTTON_BACK: return kBack;
         default: break;
         }
@@ -391,7 +384,7 @@ int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::W
     return look_for(title, walk, path);
 }
 
-controls::Choosing Stage::list_buttons() const { return controls::at_start(button_names::describe(SDL_GetGamepadFromID(pad_))); }
+controls::Choosing Stage::pad_buttons() const { return controls::in_menu(button_names::describe(SDL_GetGamepadFromID(pad_))); }
 
 std::string Stage::list_hint() const {
     SDL_Gamepad* pad = SDL_GetGamepadFromID(pad_);
@@ -400,7 +393,7 @@ std::string Stage::list_hint() const {
     if (count > 0) pad = SDL_GetGamepadFromID(all[0]);
     SDL_free(all);
     const button_names::Pad about = button_names::describe(pad);
-    return controls::choosing_hint(about, controls::at_start(about));
+    return controls::choosing_hint(about, controls::in_menu(about));
 }
 
 int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& path) {
