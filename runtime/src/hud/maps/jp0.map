@@ -1,3 +1,4 @@
+npcTribes data 803D14F0
 camPtrTbl data 8049D880
 marioWork data 804A2758
 seqWork data 804A4660
@@ -38,6 +39,7 @@ evt_mobj_thako func 800F5DCC
 evt_mobj_eria_block func 800F929C
 evt_mobj_hip_kui func 800FA370
 evt_mobj_save_blk func 800FAD2C
+evt_npc_set_property func 801042B4
 evt_shop_set_defs func 801112D8
 marioKeyOffChk func 80122120
 seqMain func 8017B2B0

@@ -7,6 +7,7 @@
 #include "hud/live.h"
 #include "hud/plan.h"
 #include "runtime.h"
+#include "system/health_bars.h"
 #include "system/remote.h"
 #include "system_test.h"
 
@@ -52,15 +53,32 @@ struct Memory {
 void bosses() {
     Memory m;
     st32(m.at.people = m.block(4), m.block(12));
-    const uint32_t work = ld32(m.at.people), list = m.block(6 * 0x748);
+    const uint32_t work = ld32(m.at.people), list = m.block(6 * 0x748), tribes = m.at.tribes = m.block(535 * 0x68);
+    for (uint32_t i = 0; i < 535; i++) st32(tribes + 0x68 * i + 8, 1000 + i);
     st32(work + 4, 6), st32(work + 8, list);
-    const auto put = [&](uint32_t i, uint32_t flags, uint32_t tribe, int32_t most, int32_t hp) {
+    const auto put = [&](uint32_t i, uint32_t tribe, int32_t most, int32_t hp) {
         const uint32_t e = list + i * 0x748;
-        st32(e + 8, 1), st32(e + 0x46C, flags), st32(e + 0x49C, tribe), st32(e + 0x4EC, most), st32(e + 0x4F0, hp);
+        return memset(ppc_ptr(e), 0, 0x748), st32(e + 8, 1), st32(e + 0x49C, tribe), st32(e + 0x4EC, most), st32(e + 0x4F0, hp), e;
     };
-    put(0, 0, 7, 10, 5), put(1, 0, 270, 20, 20), put(2, 0x20000, 286, 30, 10), put(3, 0, 313, 99, 50), put(4, 0, 318, 40, 33), put(5, 0, 318, 40, 0);
-    const State s = read(m.at);
-    check(s.bosses[0].card == 464 && s.bosses[0].hp == 33 && s.bosses[0].most_hp == 40 && !s.bosses[1].card, "only a boss that was hit, is there, and has HP of its own");
+    put(0, 7, 10, 5), put(1, 270, 20, 20), st32(put(2, 286, 30, 10) + 0x46C, 0x20000), put(3, 293, 80, 50), put(4, 318, 40, 33), put(5, 318, 40, 0);
+    State s = read(m.at);
+    check(s.bosses[0].card == 1318 && s.bosses[0].hp == 33 && s.bosses[0].most_hp == 40 && !s.bosses[1].card, "only a boss that was hit and is seen, not its copies");
+    st32(put(0, 313, 99, 99) + 0x51C, 4), st32(put(1, 280, 99, 99) + 0x51C, 2), put(2, 325, 16, 9), put(4, 7, 10, 5);
+    s = read(m.at);
+    check(s.bosses[0].hp == 4 && s.bosses[0].most_hp == 9 && s.bosses[1].hp == 4 && s.bosses[1].most_hp == 6 && s.bosses[2].hp == 9, "those who count hits, and the heads of the Underchomp");
+    st32(work + 4, 1);
+    std::string differ;
+    int all = 0;
+    for (uint32_t tribe = 257; tribe <= 337; tribe++) {
+        const uint32_t e = put(0, tribe, 50, 20);
+        st32(e + 0x510, 1), st32(e + 0x51C, 3), st32(e + 0x52C, 1);
+        const health_bars::Health bar = health_bars::health(e);
+        s = read(m.at);
+        const bool page = s.bosses[0].card, same = page ? s.bosses[0].hp == bar.now && s.bosses[0].most_hp == bar.most && s.bosses[0].card == 1000 + (int)tribe : !bar.now || !health_bars::is_boss(tribe);
+        all += page;
+        if (!same) differ += ' ' + std::to_string(tribe);
+    }
+    check(differ.empty() && all == 31, "the page and the bars in the picture agree on all of them: " + std::to_string(all) + differ);
 }
 
 void counters() {
@@ -207,7 +225,7 @@ void addresses() {
     small("levelUpWp", 0x80500030, "levelUpCheck", 0x10), small("charmWp", 0x80500034, "charmCheck", 0x14), small("caseWp", 0x80500038, "sceneCheck", 0x18), small("evtDoorWp", 0x8050003C, "doorMoving", 0);
     small("windowWp", 0x80500040, "windowCheckOpen", 0), small("hudWp", 0x80500044, "hudMain", 0x168), small("fadeWp", 0x80500048, "fadeIsFinish", 0), small("acWp", 0x8050004C, "acRunning", 0);
     small("npcWp", 0x80500050, "npcGetWorkPtr", 0), small("mobjWp", 0x80500054, "mobjReset", 0x10), small("itemWp", 0x80500058, "itemNameToPtr", 0x18);
-    small("shopWp", 0x80500060, "evt_shop_set_defs", 0x3C), wide("liftWp", 0x818E53D8, "evt_machi_set_elv_descs", 0x58, 0x60);
+    small("shopWp", 0x80500060, "evt_shop_set_defs", 0x3C), wide("liftWp", 0x818E53D8, "evt_machi_set_elv_descs", 0x58, 0x60), wide("npcTribes", 0x803FC290, "evt_npc_set_property", 0x154, 0x15C);
     uint32_t runs = 0x80006100;
     for (const auto& [name, many] : {std::pair{"evt_mobj_thako", 1}, {"evt_mobj_save_blk", 1}, {"evt_mobj_zyo", 1}, {"evt_mobj_eria_block", 1}, {"evt_mobj_hip_kui", 1}, {"evt_mobj_hunmer_blk", 1}, {"evt_mobj_jumpstand", 1}, {"evt_mobj_jump_kumo", 2}, {"evt_mobj_sui", 2}}) {
         const uint32_t f = map.insert({name, 0x80007000 + 0x400 * (uint32_t)map.size()}).first->second;
