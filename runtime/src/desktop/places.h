@@ -12,6 +12,8 @@ bool by_launcher();  // RecompLauncher started this program and brings its new v
 const std::filesystem::path& portable();
 std::filesystem::path app_image();  // the AppImage this program runs from, or nothing
 bool from_hidden_copy();
+bool in_flatpak();
+bool out_of_reach(const std::filesystem::path& file);  // a file dropped on the window of a Flatpak can be one it may not see
 
 // The folders of the save files, the save states and the settings, which may be the player's own.
 folders::Places& all();

@@ -14,6 +14,7 @@
     <string name="folder_not_opened">Non è stato possibile aprire la cartella. Aprila nel tuo gestore di file.</string>
     <string name="portable_hidden">Una cartella «portable» accanto a SuperPaperFlip non viene usata? Esci, sposta solo SuperPaperFlip in un\'altra cartella con il Finder, metti lì accanto «portable» e riavvialo.</string>
     <string name="pc_update_folder">Questa copia di SuperPaperFlip non può sostituire i propri file qui:\n%1$s\n\nPuoi scaricare la nuova versione da GitHub:\n%2$s</string>
+    <string name="pc_update_flatpak">SuperPaperFlip è installato come Flatpak, quindi è il sistema a sostituirlo. Scarica il nuovo file .flatpak da GitHub, chiudi SuperPaperFlip e apri il file per installarlo:\n%1$s\n\nIl gioco, i salvataggi e le impostazioni restano.</string>
     <string name="pc_update_move">macOS avvia l\'app da una copia nascosta, quindi non può ancora aggiornarsi.\n\nChiudila, sposta SuperPaperFlip.app nella cartella Applicazioni dal Finder e aprila da lì. Ti proporrà di nuovo l\'aggiornamento.</string>
     <string name="pc_update_info">La nuova versione proviene dalla pagina del progetto su GitHub. Prima di installarla, SuperPaperFlip controlla che il file sia completo e uguale a quello pubblicato lì.</string>
     <string name="pc_update_page">Puoi scaricare la nuova versione da GitHub:\n%1$s</string>
@@ -41,6 +42,7 @@
     <string name="pc_update_curl">Per cercare aggiornamenti, SuperPaperFlip ha bisogno della libreria di sistema libcurl, che non è stata trovata. Installala oppure scarica le nuove versioni da GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher tiene aggiornato SuperPaperFlip.</string>
     <string name="pc_no_chooser">Impossibile aprire la selezione dei file.</string>
+    <string name="pc_out_of_reach">SuperPaperFlip non può aprirlo, perché un Flatpak non ha accesso a quella posizione:\n%1$s\n\nSceglilo con il pulsante invece di trascinarlo sulla finestra.</string>
     <string name="pc_import_more">Vanno bene anche file singoli: quelli del gioco (da wiimario00 a wiimario03), data.bin di una Wii o slot1–5.state e .png degli stati. Sceglili insieme.</string>
     <string name="folder_open">Apri cartella</string>
     <string name="folder_no_chooser">Non è stato possibile aprire la selezione cartelle del sistema.</string>

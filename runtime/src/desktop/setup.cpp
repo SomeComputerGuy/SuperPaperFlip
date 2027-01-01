@@ -90,7 +90,10 @@ std::unique_ptr<game::Game> setup(Stage& stage, const std::string& given) {
             if (pressed == 0 && stage.ask(about()) == Stage::kClosed) return nullptr;
             if (pressed == Stage::kDropped) {
                 path = stage.dropped();
-                break;
+                if (!places::out_of_reach(path)) break;
+                page.words = text("pc_out_of_reach", {path});
+                page.problem = true;
+                path.clear();
             }
             if (pressed != 2) continue;
             [[maybe_unused]] const bool window = choose(stage, page, path);

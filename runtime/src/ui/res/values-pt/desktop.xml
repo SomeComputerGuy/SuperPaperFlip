@@ -14,6 +14,7 @@
     <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>
     <string name="portable_hidden">Uma pasta “portable” ao lado do SuperPaperFlip não é usada? Sai, move só o SuperPaperFlip para outra pasta no Finder, põe “portable” ao lado dele e volta a abri-lo.</string>
     <string name="pc_update_folder">Esta cópia do SuperPaperFlip não consegue substituir os seus próprios ficheiros aqui:\n%1$s\n\nPodes transferir a nova versão do GitHub:\n%2$s</string>
+    <string name="pc_update_flatpak">O SuperPaperFlip está instalado como Flatpak, por isso é o sistema que o substitui. Transfere o novo ficheiro .flatpak do GitHub, fecha o SuperPaperFlip e abre o ficheiro para o instalar:\n%1$s\n\nO teu jogo, as gravações e as definições mantêm-se.</string>
     <string name="pc_update_move">O macOS executa a aplicação a partir de uma cópia escondida, por isso ainda não se pode atualizar.\n\nFecha-a, move SuperPaperFlip.app para a pasta Aplicações no Finder e abre-a aí. Ela volta a oferecer a atualização.</string>
     <string name="pc_update_info">A nova versão vem da página do projeto no GitHub. Antes de a instalar, o SuperPaperFlip verifica se o ficheiro está completo e é igual ao que lá foi publicado.</string>
     <string name="pc_update_page">Podes transferir a nova versão do GitHub:\n%1$s</string>
@@ -41,6 +42,7 @@
     <string name="pc_update_curl">Para procurar atualizações, o SuperPaperFlip precisa da biblioteca de sistema libcurl, que não foi encontrada. Instala-a ou transfere as novas versões do GitHub:\n%1$s</string>
     <string name="update_launcher">O RecompLauncher mantém o SuperPaperFlip atualizado.</string>
     <string name="pc_no_chooser">Não foi possível abrir o seletor de ficheiros.</string>
+    <string name="pc_out_of_reach">O SuperPaperFlip não consegue abrir isto, porque um Flatpak não tem acesso a esse local:\n%1$s\n\nEscolhe-o com o botão em vez de o largares na janela.</string>
     <string name="pc_import_more">Também servem ficheiros soltos: os do próprio jogo (wiimario00 a wiimario03), data.bin de uma Wii, ou slot1–5.state e .png de estados guardados. Escolhe-os juntos.</string>
     <string name="folder_open">Abrir pasta</string>
     <string name="folder_no_chooser">Não foi possível abrir o seletor de pastas do sistema.</string>

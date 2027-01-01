@@ -14,6 +14,7 @@
     <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>
     <string name="portable_hidden">SuperPaperFlipのとなりの「portable」フォルダが使われていませんか？終了し、FinderでSuperPaperFlipだけを別のフォルダに移動して、そのとなりに「portable」を置き、もう一度起動してください。</string>
     <string name="pc_update_folder">この場所ではSuperPaperFlipのファイルを入れかえることができません:\n%1$s\n\n新しいバージョンはGitHubからダウンロードできます:\n%2$s</string>
+    <string name="pc_update_flatpak">SuperPaperFlipはFlatpakとしてインストールされているため、システムが入れかえます。GitHubから新しい.flatpakファイルをダウンロードし、SuperPaperFlipを終了してから、ファイルを開いてインストールしてください:\n%1$s\n\nゲーム、セーブデータ、設定はそのまま残ります。</string>
     <string name="pc_update_move">macOSがアプリを隠れたコピーから動かしているため、まだ更新できません。\n\nアプリを終了し、FinderでSuperPaperFlip.appを「アプリケーション」フォルダに移動して、そこから開いてください。もう一度更新をお知らせします。</string>
     <string name="pc_update_info">新しいバージョンはGitHubのプロジェクトのページから届きます。インストールの前に、ファイルが完全で、公開されているものと同じかを確認します。</string>
     <string name="pc_update_page">新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
@@ -41,6 +42,7 @@
     <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>
     <string name="update_launcher">SuperPaperFlipのアップデートはRecompLauncherが行います。</string>
     <string name="pc_no_chooser">ファイルの選択画面を開けませんでした。</string>
+    <string name="pc_out_of_reach">これは開けません。Flatpakはこの場所を見られません:\n%1$s\n\nウィンドウにドロップするのではなく、ボタンで選んでください。</string>
     <string name="pc_import_more">ゲームのセーブファイル（wiimario00～wiimario03）、Wiiのdata.bin、途中セーブ（slot1–5.stateと.png）のファイルも使えます。まとめて選んでください。</string>
     <string name="folder_open">フォルダを開く</string>
     <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>

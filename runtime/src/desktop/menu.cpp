@@ -738,7 +738,9 @@ void event(const SDL_Event& e) {
         if (e.button.windowID == own && e.button.button == SDL_BUTTON_LEFT) point(e.button.x, e.button.y, e.button.down);
         break;
     case SDL_EVENT_DROP_FILE:
-        if (e.drop.data) lossless::dropped(e.drop.data);
+        if (!e.drop.data) break;
+        if (places::out_of_reach(e.drop.data)) tell_now(text("pc_out_of_reach", {e.drop.data}));
+        else lossless::dropped(e.drop.data);
         break;
     case SDL_EVENT_MOUSE_WHEEL: g_view.wheel(e.wheel.y); break;
     case SDL_EVENT_KEY_DOWN:

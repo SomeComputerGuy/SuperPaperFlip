@@ -14,6 +14,7 @@
     <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>
     <string name="portable_hidden">Wordt een map “portable” naast SuperPaperFlip niet gebruikt? Stop, verplaats alleen SuperPaperFlip in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>
     <string name="pc_update_folder">Deze kopie van SuperPaperFlip kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
+    <string name="pc_update_flatpak">SuperPaperFlip is geïnstalleerd als Flatpak, dus je systeem vervangt het. Download het nieuwe .flatpak-bestand van GitHub, sluit SuperPaperFlip en open het bestand om het te installeren:\n%1$s\n\nJe spel, saves en instellingen blijven staan.</string>
     <string name="pc_update_move">macOS start de app vanuit een verborgen kopie, dus kan hij zichzelf nog niet bijwerken.\n\nSluit de app, verplaats SuperPaperFlip.app in de Finder naar de map Programma\'s en open hem daar. Dan biedt hij de update opnieuw aan.</string>
     <string name="pc_update_info">De nieuwe versie komt van de GitHub-pagina van het project. Voor het installeren controleert SuperPaperFlip of het bestand compleet is en hetzelfde is als het bestand dat daar staat.</string>
     <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
@@ -41,6 +42,7 @@
     <string name="pc_update_curl">Om naar updates te zoeken heeft SuperPaperFlip de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>
     <string name="update_launcher">RecompLauncher houdt SuperPaperFlip up-to-date.</string>
     <string name="pc_no_chooser">De bestandskiezer kon niet worden geopend.</string>
+    <string name="pc_out_of_reach">SuperPaperFlip kan dit niet openen, want een Flatpak mag daar niet kijken:\n%1$s\n\nKies het met de knop in plaats van het op het venster te slepen.</string>
     <string name="pc_import_more">Losse bestanden kan ook: die van het spel zelf (wiimario00 tot wiimario03), data.bin van een Wii, of slot1–5.state en .png van save states. Kies ze samen.</string>
     <string name="folder_open">Map openen</string>
     <string name="folder_no_chooser">De mapkiezer van je systeem kon niet worden geopend.</string>

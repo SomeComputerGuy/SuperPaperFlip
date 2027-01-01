@@ -1,6 +1,9 @@
 #include "places.h"
 
 #include <SDL3/SDL.h>
+#ifdef __linux__
+#include <sys/xattr.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -89,7 +92,35 @@ bool from_hidden_copy() {
 #endif
 }
 
-std::string shown(const fs::path& path) { return fs::path(path).make_preferred().string(); }
+bool in_flatpak() {
+    static const bool flatpak = SDL_GetSandbox() == SDL_SANDBOX_FLATPAK;
+    return flatpak;
+}
+
+bool out_of_reach(const fs::path& file) {
+    std::error_code e;
+    return in_flatpak() && !fs::exists(file, e);
+}
+
+std::string shown(const fs::path& path) {
+#ifdef __linux__
+    // what the player chose is /run/user/ID/doc/NUMBER/NAME in a Flatpak; the portal tells where it really is.
+    // Not asked for NUMBER itself: there portal 1.18 answers with whatever is in its memory.
+    if (in_flatpak() && path.is_absolute()) {
+        fs::path at = path.lexically_normal(), below;
+        if (!at.has_filename()) at = at.parent_path();
+        for (char real[4096]; at.has_relative_path() && at.parent_path().filename() != "doc"; at = at.parent_path()) {
+            const ssize_t n = getxattr(at.c_str(), "user.document-portal.host-path", real, sizeof real);
+            if (n > 0 && real[0] == '/') {
+                const fs::path found = std::string(real, strnlen(real, (size_t)n));
+                return (below.empty() ? found : found / below).string();
+            }
+            below = below.empty() ? at.filename() : at.filename() / below;
+        }
+    }
+#endif
+    return fs::path(path).make_preferred().string();
+}
 
 std::string label(Kind kind) {
     static const char* const names[] = {"folder_save", "opt_page_states", "backup_import_settings"};

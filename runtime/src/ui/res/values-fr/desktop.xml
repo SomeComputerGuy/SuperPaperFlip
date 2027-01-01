@@ -14,6 +14,7 @@
     <string name="folder_not_opened">Le dossier n\'a pas pu s\'ouvrir. Ouvrez-le dans votre gestionnaire de fichiers.</string>
     <string name="portable_hidden">Un dossier « portable » à côté de SuperPaperFlip n\'est pas utilisé ? Quittez, déplacez SuperPaperFlip seul dans un autre dossier avec le Finder, placez-y « portable » à côté, puis relancez-le.</string>
     <string name="pc_update_folder">Cette copie de SuperPaperFlip ne peut pas remplacer ses propres fichiers ici :\n%1$s\n\nVous pouvez télécharger la nouvelle version sur GitHub :\n%2$s</string>
+    <string name="pc_update_flatpak">SuperPaperFlip est installé en Flatpak : c\'est votre système qui le remplace. Téléchargez le nouveau fichier .flatpak sur GitHub, fermez SuperPaperFlip et ouvrez le fichier pour l\'installer :\n%1$s\n\nVotre jeu, vos sauvegardes et vos réglages restent en place.</string>
     <string name="pc_update_move">macOS lance l\'application depuis une copie cachée : elle ne peut pas encore se mettre à jour.\n\nFermez-la, déplacez SuperPaperFlip.app dans le dossier Applications avec le Finder et ouvrez-la à cet endroit. Elle proposera de nouveau la mise à jour.</string>
     <string name="pc_update_info">La nouvelle version vient de la page du projet sur GitHub. Avant de l\'installer, SuperPaperFlip vérifie que le fichier est complet et correspond à celui publié sur cette page.</string>
     <string name="pc_update_page">Vous pouvez télécharger la nouvelle version sur GitHub :\n%1$s</string>
@@ -41,6 +42,7 @@
     <string name="pc_update_curl">Pour rechercher des mises à jour, SuperPaperFlip a besoin de la bibliothèque système libcurl, qui est introuvable. Installez-la ou téléchargez les nouvelles versions sur GitHub :\n%1$s</string>
     <string name="update_launcher">RecompLauncher garde SuperPaperFlip à jour.</string>
     <string name="pc_no_chooser">Impossible d\'ouvrir le sélecteur de fichiers.</string>
+    <string name="pc_out_of_reach">SuperPaperFlip ne peut pas ouvrir ceci, car un Flatpak n\'a pas accès à cet endroit :\n%1$s\n\nChoisissez-le avec le bouton au lieu de le déposer sur la fenêtre.</string>
     <string name="pc_import_more">Des fichiers seuls conviennent aussi : ceux du jeu (wiimario00 à wiimario03), data.bin d\'une Wii, ou slot1–5.state et .png des états. Choisissez-les ensemble.</string>
     <string name="folder_open">Ouvrir le dossier</string>
     <string name="folder_no_chooser">Le sélecteur de dossiers de votre système n\'a pas pu s\'ouvrir.</string>

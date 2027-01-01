@@ -98,6 +98,8 @@ std::string folder(const char* variable, const char* below_home, const char* nam
     if (!places::portable().empty()) return (places::portable() / name).string();
     const char* set = getenv(variable);
     const char* home = getenv("HOME");
+    // Flatpak before 1.14 does not set XDG_STATE_HOME
+    if (!set && places::in_flatpak() && getenv("XDG_DATA_HOME")) return (fs::path(getenv("XDG_DATA_HOME")).parent_path() / below_home / "superpaperflip").string();
     const fs::path base = set && *set == '/' ? fs::path(set) : fs::path(home && *home ? home : ".") / below_home;
     return (base / "superpaperflip").string();
 }

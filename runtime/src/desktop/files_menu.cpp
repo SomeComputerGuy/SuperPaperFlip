@@ -74,7 +74,7 @@ std::string write(const std::string& file, const Parts& parts) {
 void write_to(const std::string& file, const Parts& parts) {
     work("backup_exporting", [file, parts]() -> std::function<void()> {
         const std::string error = write(file, parts);
-        return [error, file] { error.empty() ? tell_now(text("backup_exported", {file}), "backup_title") : failed(error); };
+        return [error, file] { error.empty() ? tell_now(text("backup_exported", {places::shown(file)}), "backup_title") : failed(error); };
     });
 }
 
@@ -82,13 +82,13 @@ void choose_file() {
     chooser::save(window(), kZip, file_name(g_parts), [parts = g_parts](bool opened, const std::vector<std::string>& files) {
         if (!opened) return tell_now(text("pc_no_chooser"));
         if (files.empty()) return;
-        const backup::Target to = backup::target(files[0]);
+        const backup::Target to = places::in_flatpak() ? backup::Target{files[0], false} : backup::target(files[0]);  // a chosen file must keep its name there
         if (places::all().of_app(to.file))
             return ask("backup_title", text("backup_in_app"), {{text("opt_cancel"), ui::Button::Cancel}, {text("backup_save_file"), ui::Button::Main}}, [parts](int i) {
                 if (i == 1) g_parts = parts, choose_file();
             });
         if (!to.asks) return write_to(to.file, parts);
-        sure("backup_title", text("pc_backup_there", {to.file}), "pc_backup_replace", [=] { write_to(to.file, parts); });
+        sure("backup_title", text("pc_backup_there", {places::shown(to.file)}), "pc_backup_replace", [=] { write_to(to.file, parts); });
     });
 }
 

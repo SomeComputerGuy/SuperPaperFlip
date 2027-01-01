@@ -390,10 +390,13 @@ void images() {
 
 #endif
 
+std::string asset(const std::string& file, int size) {
+    return R"({"name":")" + file + R"(","state":"uploaded","size":)" + std::to_string(size) + R"(,"digest":"sha256:)" + std::string(64, 'a') + R"(","browser_download_url":"https://github.com/x"})";
+}
+
 std::string release(const std::string& tag, bool pre, bool draft, const std::string& notes, const std::string& file) {
     const auto yes = [](bool b) { return std::string(b ? "true" : "false"); };
-    return R"({"tag_name":")" + tag + R"(","draft":)" + yes(draft) + R"(,"prerelease":)" + yes(pre) + R"(,"body":")" + notes + R"(","assets":[{"name":")" + file +
-           R"(","state":"uploaded","size":5,"digest":"sha256:)" + std::string(64, 'a') + R"(","browser_download_url":"https://github.com/x"}]})";
+    return R"({"tag_name":")" + tag + R"(","draft":)" + yes(draft) + R"(,"prerelease":)" + yes(pre) + R"(,"body":")" + notes + R"(","assets":[)" + asset(file, 5) + "]}";
 }
 
 void answers() {
@@ -411,6 +414,10 @@ void answers() {
     check("the newest one without alphas", find(all, "0.0.1", package, false, r) == Found::Newer && r.version == "0.0.2" && r.prepares);
     check("nothing newer", find(all, "0.0.3-alpha", package, true, r) == Found::Nothing);
     check("no file for this system", find("[" + other + "]", "0.0.1", package, true, r) == Found::NoFile && r.version == "0.0.5");
+    const std::string linux_files = R"([{"tag_name":"v0.0.6","draft":false,"prerelease":false,"body":"","assets":[)" + asset("test-v0.0.6.AppImage", 7) + "," + asset("test-v0.0.6.flatpak", 8) + "," + asset("test-v0.0.6.tar.gz", 9) + "]}]";
+    bool own = true;
+    for (const auto& [ending, size] : {std::pair{".AppImage", 7u}, {".flatpak", 8u}, {".tar.gz", 9u}}) own &= find(linux_files, "0.0.1", {"test", ending, "abc"}, true, r) == Found::Newer && r.size == size;
+    check("an AppImage, a Flatpak and the plain program each find their own file", own);
     check("not an answer", find("<html>", "0.0.1", package, true, r) == Found::Unreadable);
 }
 
