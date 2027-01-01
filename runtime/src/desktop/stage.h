@@ -6,8 +6,10 @@
 #include <optional>
 #include <string>
 
+#include "../on_thread.h"
 #include "../ui/dialog.h"
 #include "../ui/setup_page.h"
+#include "../ui/texts.h"
 #include "browse.h"
 #include "controls.h"
 #include "desktop.h"
@@ -33,6 +35,12 @@ public:
     // Goes on drawing until done(): what is done by then reads from a drive that can be slow or switched off. A page comes only when it takes long.
     // 0: done. kBack: the player did not wait for it, or limit (ms) was over
     int wait(const std::function<bool()>& done, const std::function<std::string()>& words, Uint64 limit = 0, const windows::Options* options = nullptr);
+    // The same for what `work` returns, which runs on another thread. nothing: the player did not wait for it
+    template <class F> auto apart(F work, const windows::Options& options) -> std::optional<std::invoke_result_t<F&>> {
+        auto answer = on_thread(std::move(work));
+        if (wait([&] { return ready(answer); }, [] { return ui::text("pick_late"); }, 0, &options) != 0) return std::nullopt;
+        return answer.get();
+    }
     const std::string& dropped() const { return dropped_; }
     int ask(ui::Dialog dialog);
 

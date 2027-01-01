@@ -4,6 +4,9 @@
     <string name="pc_running">SuperPaperFlip è già in esecuzione.</string>
     <string name="pc_incomplete">Il gioco estratto non è completo: %1$s manca o è troppo corto. Estrai di nuovo il tuo disco.</string>
     <string name="pc_no_vulkan">Nessun driver grafico con Vulkan trovato. Installa o aggiorna il driver della tua scheda grafica, poi avvia di nuovo SuperPaperFlip.</string>
+    <string name="pc_no_window">Impossibile aprire la finestra del gioco. Riavvia il computer. Se non basta, installa o aggiorna il driver della tua scheda grafica, poi avvia di nuovo SuperPaperFlip.</string>
+    <string name="pc_fg_dll_ok">Lossless.dll è installata. La generazione di fotogrammi inizia quando il gioco riprende.</string>
+    <string name="pc_fg_dll_untested">Lossless.dll è installata. La generazione di fotogrammi inizia quando il gioco riprende. Questa versione non è stata testata con l\'app: i fotogrammi generati potrebbero apparire sbagliati. In tal caso seleziona un\'altra Lossless.dll. Il README dell\'app indica la versione testata.</string>
     <string name="pc_slow_graphics">SuperPaperFlip non può usare la tua scheda grafica. È stata trovata solo la lenta grafica software (%1$s).\n\nInstalla o aggiorna il driver della tua scheda grafica. Se è aggiornato, controlla che il tuo account utente possa usare la scheda grafica, poi avvia di nuovo SuperPaperFlip.</string>
     <string name="compile_info">Il gioco viene preparato per il tuo computer. Può richiedere diversi minuti, e alcune nuove versioni di SuperPaperFlip lo richiedono di nuovo.\n\nNel frattempo puoi usare altri programmi. In caso di interruzione, riprende da dove era arrivato.</string>
     <string name="pc_crash_text">È stato salvato un registro dell\'arresto anomalo. Allegalo se segnali il problema su GitHub:\n%1$s</string>

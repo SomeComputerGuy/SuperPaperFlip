@@ -31,6 +31,7 @@ using ui::text;
 
 constexpr uint64_t kMegabyte = 1 << 20;
 fs::path g_data;
+thread_local bool g_waits = true;
 constexpr auto kQuick = std::chrono::milliseconds(1000), kShown = std::chrono::milliseconds(1500), kStuck = std::chrono::milliseconds(10000);  // a page is shown for a longer copy, and then so long at least
 
 fs::path program_folder() {
@@ -155,15 +156,16 @@ void load(const fs::path& data, const std::vector<fs::path>& closed) {
     g_data = data;
     all().read(data / "folders", data, closed, !portable().empty());
     // other threads can wait for a drive, this one draws
-    folders::g_away = [](const fs::path& path) { return SDL_IsMainThread() && browse::away(path); };
+    folders::g_away = [](const fs::path& path) { return (!g_waits || SDL_IsMainThread()) && browse::away(path); };
 }
+
+void do_not_wait() { g_waits = false; }
 
 bool wait(Stage& stage, const windows::Options& options) {
     const std::vector<fs::path> needed = all().needed();
     const auto answered = [&] { return std::all_of(needed.begin(), needed.end(), browse::answered); };
     if (stage.wait(answered, [] { return text("pick_late"); }, browse::kGiveUp, &options) == Stage::kClosed) return false;
-    all().mend();
-    return true;
+    return at_start(stage, options, [] { return all().mend(), true; }).has_value();
 }
 
 fs::path unfinished_backup() { return g_data / "backup-unfinished"; }
@@ -180,13 +182,16 @@ bool lock() {
 
 bool reachable(Stage& stage, const windows::Options& options) {
     for (;;) {
-        std::vector<Kind> gone;
+        const auto missing = at_start(stage, options, [] {
+            std::vector<Kind> gone;
+            for (const Kind kind : {Kind::Save, Kind::States, Kind::Settings})
+                if (all().missing(kind)) gone.push_back(kind);
+            return gone;
+        });
+        if (!missing) return false;
+        const std::vector<Kind>& gone = *missing;
         std::string where;
-        for (const Kind kind : {Kind::Save, Kind::States, Kind::Settings})
-            if (all().missing(kind)) {
-                gone.push_back(kind);
-                where += (where.empty() ? "" : "\n") + label(kind) + ": " + shown(all().at(kind));
-            }
+        for (const Kind kind : gone) where += (where.empty() ? "" : "\n") + label(kind) + ": " + shown(all().at(kind));
         if (gone.empty()) return true;
         if (!stage.is_open() && !stage.open(options)) return false;
         const int i = ask(stage, "folder_missing_title", text("folder_missing_text", {where}),
@@ -204,15 +209,26 @@ bool reachable(Stage& stage, const windows::Options& options) {
         const int sure = ask(stage, "folder_missing_sure", words + text("folder_missing_back"), {{text("opt_back"), Button::Cancel}, {text("folder_usual"), Button::Normal}}, 0);
         if (sure == Stage::kClosed) return false;
         if (sure != 1) continue;
-        bool noted = true;
-        for (const Kind kind : gone) noted &= all().set(kind, all().standard(kind));
-        if (!noted && ask(stage, "folder_failed_title", text("folder_not_saved"), {{text("opt_ok"), Button::Main}}) == Stage::kClosed) return false;
+        const auto noted = at_start(stage, options, [gone] {
+            bool all_noted = true;
+            for (const Kind kind : gone) all_noted &= all().set(kind, all().standard(kind));
+            return all_noted;
+        });
+        if (!noted) return false;
+        if (!*noted && ask(stage, "folder_failed_title", text("folder_not_saved"), {{text("opt_ok"), Button::Main}}) == Stage::kClosed) return false;
     }
 }
 
 bool change(Stage& stage, const windows::Options& options) {
     folders::Job job;
-    const folders::Waits waits = all().take(job);
+    const auto taken = at_start(stage, options, [] {
+        folders::Job found;
+        const folders::Waits waits = all().take(found);
+        return std::pair(waits, found);
+    });
+    if (!taken) return false;
+    const folders::Waits waits = taken->first;
+    job = taken->second;
     if (waits == folders::Waits::Nothing) return true;
     const fs::path from = all().at(job.kind);
     const auto failed = [&](const std::string& why) {

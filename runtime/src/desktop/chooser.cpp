@@ -6,6 +6,7 @@
 
 #include "controls.h"
 #include "desktop.h"
+#include "files_menu.h"
 #include "rows.h"
 
 namespace desktop::chooser {
@@ -52,8 +53,10 @@ std::string buttons_hint() { return controls::choosing_hint(controls::last(), co
 void take(const Asked& asked, size_t depth, const std::filesystem::path& path) {
     g_places_at = 0;
     g_view.back_to(depth);
-    const std::filesystem::path at = browse::chosen(path);
-    asked.then({(asked.name.empty() ? at : at / asked.name).string()});
+    files_menu::look([asked, path]() -> Errands::Then {
+        const std::filesystem::path at = browse::chosen(path);
+        return [then = asked.then, file = (asked.name.empty() ? at : at / asked.name).string()] { then({file}); };
+    });
 }
 
 void show(const Asked& asked, size_t depth, std::filesystem::path folder) {

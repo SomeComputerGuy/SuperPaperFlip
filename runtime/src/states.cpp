@@ -234,7 +234,8 @@ bool remove(int slot) {
         g_writing = true;  // nothing else touches the files meanwhile
     }
     std::error_code e, no_picture;
-    const bool gone = std::filesystem::remove(path_of(slot, ".state"), e);
+    std::filesystem::remove(path_of(slot, ".state"), e);
+    const bool gone = !e;
     if (gone) std::filesystem::remove(path_of(slot, ".png"), no_picture);
     LOG("[states] slot %d: %s", slot, gone ? "deleted" : "could not be deleted");
     {

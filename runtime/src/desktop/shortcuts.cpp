@@ -1,10 +1,15 @@
 #include "shortcuts.h"
 
+#include <utility>
+
 #include "../audio_out.h"
 #include "../states.h"
 #include "../system/mods.h"
 #include "../ui/texts.h"
+#include "apart.h"
+#include "browse.h"
 #include "desktop.h"
+#include "menu.h"
 #include "menu_audio.h"
 #include "overlay.h"
 #include "pad_map.h"
@@ -13,14 +18,17 @@ namespace desktop::shortcuts {
 
 using ui::text;
 
+static Apart<bool> g_quick;  // whether there is a state to load
+static bool g_told = false;  // that its drive takes long
+
 void run(int function) {
     static bool silent = false;
     if (!windows::shown() || states::waits_at_start()) return;
     switch (function) {
     case pad_map::kSaveState: states::save(states::kQuickSlot); break;
     case pad_map::kLoadState:
-        if (states::slot(states::kQuickSlot).used) states::load(states::kQuickSlot);
-        else overlay::say(text("opt_quick_slot") + ": " + text("opt_slot_empty"));
+        g_quick.ask([] { return states::slot(states::kQuickSlot).used; });
+        g_told = false;
         break;
     case pad_map::kMute:
         silent = !silent;
@@ -33,6 +41,18 @@ void run(int function) {
     case pad_map::kNextPixl: mods::set_option("switch", mods::kNextPixl); break;
     default: break;
     }
+}
+
+void tick() {
+    if (!g_quick.waits()) return;
+    if (menu::is_open()) return g_quick.drop();
+    if (bool used = false; g_quick.done(used)) {
+        if (used) states::load(states::kQuickSlot);
+        else overlay::say(text("opt_quick_slot") + ": " + text("opt_slot_empty"));
+    } else if (g_quick.waited() > std::chrono::milliseconds(browse::kGiveUp)) {  // it would come as a surprise by now
+        g_quick.drop();
+        overlay::say(text("state_not_loaded", {text("opt_quick_slot")}));
+    } else if (g_quick.slow() && !std::exchange(g_told, true)) overlay::say(text("files_reading"));
 }
 
 }  // namespace desktop::shortcuts

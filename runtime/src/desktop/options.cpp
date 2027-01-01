@@ -1,6 +1,7 @@
 #include "options.h"
 
 #include <algorithm>
+#include <atomic>
 #include <charconv>
 #include <map>
 #include <optional>
@@ -38,7 +39,8 @@ const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"dyn_res", 0}, {
                                            {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"talk_on", 0}, {"hold_again", 0},
                                            {"cheats", 0}, {"hard", 0}, {"no_warning", 0}, {"hud_away", 0}, {"free_walk", 0}, {"other_enemies", 0}, {"health_bars", 0},
                                            {"sound_texts", 0}, {"slow_hint", 0}, {"smaa", 0}, {"fsr", 0}, {"paper_shadows", 0}, {"old_tv", 0}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100}, {"colours_apart", 0}};
-bool g_plain = false, g_exchanged = false;
+bool g_plain = false;
+std::atomic<bool> g_exchanged{false};
 
 void apply(const std::string& name) {
     const auto number = [](const std::string& n, int usual) { return in_use(n, usual); };
@@ -77,7 +79,7 @@ void load(const std::string& file) {
 bool empty() { return g_file.empty(); }
 
 int number(const std::string& name, int otherwise) {
-    const std::string* value = g_file.find(name);
+    const std::optional<std::string> value = g_file.find(name);
     return value ? whole(*value).value_or(otherwise) : otherwise;
 }
 
@@ -92,7 +94,7 @@ bool is_plain() { return g_plain; }
 void forget(const std::string& name) { g_file.forget(name); }
 
 std::string word(const std::string& name, const std::string& otherwise) {
-    const std::string* value = g_file.find(name);
+    const std::optional<std::string> value = g_file.find(name);
     return value ? *value : otherwise;
 }
 
@@ -119,6 +121,8 @@ bool clear() {
     if (!accepted.empty()) set("game_accepted", accepted);
     return set("game", game) && written;
 }
+
+bool written(std::chrono::milliseconds patience) { return g_file.written(patience); }
 
 bool copy_to(const std::string& file) { return g_file.copy_to(file); }
 bool take(const std::string& file) { return g_file.take(file) && (g_exchanged = true); }

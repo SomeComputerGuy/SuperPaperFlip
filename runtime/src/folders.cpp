@@ -619,12 +619,13 @@ bool Places::note_orders(const std::vector<Old>& orders) const {
     return !e;
 }
 
-bool Places::order(Kind kind) {
+bool Places::order(Kind kind, const std::function<bool()>& stopped) {
     std::vector<Old> all = orders();
     all.push_back({kind, at(kind)});
-    for (const Old& o : old())
-        if (kind == Kind::States && o.kind == kind && !o.newer) all.push_back(o);
-    return note_orders(all);
+    if (kind == Kind::States)
+        for (const Old& o : old())
+            if (o.kind == kind && !o.newer) all.push_back(o);
+    return !(stopped && stopped()) && note_orders(all);
 }
 
 bool Places::order(const Old& old) {

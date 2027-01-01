@@ -13,7 +13,8 @@ int fps();          // that are shown, with them
 void apply();       // the display or a setting is another one
 std::optional<ui::Row> rate_row();  // nothing when there is no choice
 ui::Row row();
+std::string trouble();  // once, while the game runs: the text that says why Lossless Scaling could not begin, or nothing
 std::string name();  // of the rate in use, empty at 60
-bool dropped(const std::string& file);  // onto the menu
+void dropped(const std::string& file);  // onto the menu
 
 }  // namespace desktop::lossless

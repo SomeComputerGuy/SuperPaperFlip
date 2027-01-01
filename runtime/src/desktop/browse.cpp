@@ -209,6 +209,8 @@ bool has_ending(const fs::path& file, const std::vector<std::string>& endings) {
     return std::any_of(endings.begin(), endings.end(), [&](const std::string& e) { return name == e || name.ends_with("." + e); });
 }
 
+bool is_archive(const fs::path& file) { return has_ending(file, kArchives); }
+
 bool is_disc(const fs::path& folder) {
     std::error_code e;
     return fs::is_regular_file(folder / "sys" / "boot.bin", e) || fs::is_regular_file(folder / "content" / "hif_000000.nfs", e);
