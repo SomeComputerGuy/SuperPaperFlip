@@ -24,7 +24,7 @@ constexpr float kStoreyFade = 0.35f, kStoreyWait = 0.25f, kFaint = 0.35f, kSure 
 constexpr size_t kKept = 4;  // from the side and from above, and one more of each: another storey, or how it was before something moved
 constexpr uint32_t kWhite = 0xFFFFFF;
 
-enum Icon : int { kPipe = art::kSigns, kUp, kDown, kLift, kHole, kIcons };
+enum Icon : int { kPipe = art::kSigns, kUp, kDown, kLift, kHole, kWarp, kIcons };
 using Icons = std::array<ImagePtr, kIcons>;
 
 // Rooms whose shapes are no place to walk in, or whose map would tell too much
@@ -68,8 +68,8 @@ ImagePtr door() {
     return to.take();
 }
 
-// Something to fall or to be drawn into
-ImagePtr hole() {
+// Something to be drawn into, or with an arrow to fall into
+ImagePtr hole(bool falls) {
     Raster to(130, 130);
     Outline rim, dark, arrow{{{65, 97, 33}, {104, 66, 66}}};
     constexpr int n = 40;
@@ -78,7 +78,8 @@ ImagePtr hole() {
         for (const auto& [shape, r] : {std::pair{&rim, 60.0f}, {&dark, 48.0f}}) shape->push_back({{65, 65 + r * std::cos(a), 65 + r * std::cos(b)}, {65, 65 + r * std::sin(a), 65 + r * std::sin(b)}});
     }
     rectangle(arrow, 52, 28, 26, 42);
-    to.fill(to.mask(rim), 0x8C7CC8), to.fill(to.mask(dark), 0x241C40), to.fill(to.mask(arrow), kWhite);
+    to.fill(to.mask(rim), 0x8C7CC8), to.fill(to.mask(dark), 0x241C40);
+    if (falls) to.fill(to.mask(arrow), kWhite);
     return to.take();
 }
 
@@ -87,6 +88,9 @@ ImagePtr hole() {
 constexpr struct { const char *room, *flat, *deep; int icon; const char* to; } kScripted[] = {  // `to`: a message, or a room
     {"mac_02", "A2_tou_doa", "A3_tou_doa", kUp, "place_town_tw"}, {"mac_02", "A2_sui_03", "A3_sui_03", kDown, "place_town_02"},  // the lift of the tower
     {"mac_12", "A2_tou_doa", "A3_tou_doa", kUp, "place_town_ura_tw"}, {"mac_12", "A2_sui_03", "A3_sui_03", kDown, "place_town_ura_02"},
+    // the gate and the passages to the outskirts: of two rows with one shape it is the one that leads where the player is not
+    {"mac_02", "A2_mon", "A3_mon", 0, "place_town_02_out"}, {"mac_02", "A2_mon", "A3_mon", 0, "place_town_02"}, {"mac_12", "A2_hasi_yuka", "A3_hashihashi", 0, "place_town_ura_02_out"}, {"mac_12", "A2_hasi_yuka", "A3_hashihashi", 0, "place_town_ura_02"},
+    {"mac_05", "A2_hasi", "A3_hasi", 0, "place_town_b2_out"}, {"mac_05", "A2_hasi", "A3_hasi", 0, "place_town_b2"}, {"mac_15", "A2_hasi", "A3_hasi", 0, "place_town_ura_b2_out"}, {"mac_15", "A2_hasi", "A3_hasi", 0, "place_town_ura_b2"},
     {"he2_03", "A2D_doa_0_h", "", 0, "he2_04"}, {"he2_03", "A2D_doa_5_h", "", 0, "he2_05"}, {"he2_04", "A2D_doa_1_N", "A3D_doa_0_N", 0, "he2_03"}, {"he2_05", "A2D_doa_1_N", "A3D_doa_1_N", 0, "he2_03"},
     {"gn2_02", "A2_hai_yama_01", "", kHole, "gn2_06"}, {"gn3_15", "A2_hasigo", "", kUp, "gn3_16"}, {"ta1_01", "A2D_idou", "A3D_idou", kHole, "ta1_03"}, {"ta4_04", "A2D_d_ana_1", "", kHole, ""}, {"ta4_04", "A2D_d_ana_2", "", kHole, ""},
     {"ta4_11", "A2D_E_doa_01", "A3D_E_doa_01", kUp, "ta4_11"}, {"ta4_11", "A2D_E_doa_02", "A3D_E_doa_02", kDown, "ta4_11"}, {"sp3_05", "A2D_doa_01", "", 0, ""}, {"mi3_01", "A2_kinko_doa", "", 0, ""},
@@ -118,6 +122,19 @@ struct View {  // a drawn map
     bool hides(float x, float y, float z) const;
     bool floor_between(float x, float above, float below) const;  // in the side view: is there ground that one stands on?
 };
+
+// Where doors are in the walls or in the ceiling, high above all ground, the field is as high as the room
+Rect with_walls(const Ground& ground, const Rect& e, const std::vector<float>& ways) {
+    constexpr float kHigh = 15;
+    if (std::ranges::none_of(ways, [&](float one) { return one < e.y - kHigh; })) return e;
+    float top = e.y;
+    for (size_t i = 0; i < ground.kinds.size(); i++) {
+        const float* f = &ground.floor[9 * i];
+        if (std::max({f[0], f[3], f[6]}) >= e.x && std::min({f[0], f[3], f[6]}) <= e.right()) top = std::min({top, f[2], f[5], f[8]});
+    }
+    for (const float one : ways) top = std::min(top, one);
+    return {e.x, top, e.w, e.bottom() - top};
+}
 
 // Is it in a part of the room that is drawn pale?
 bool View::hides(float x, float y, float z) const {
@@ -163,6 +180,7 @@ struct Marker {
     int n = 1, storey = 0, kind = 0;  // kind: of the icons
     bool faint = false, numbered = false;  // numbered: one of the doors of the chapters, side by side
     std::string text;  // what it leads to
+    Point from{};  // where it is in the room
     bool way() const { return !kind || kind >= art::kSigns; }
     float wide() const { return tall * (float)icon->w / (float)icon->h; }
 };
@@ -202,6 +220,7 @@ struct RoomMap::Page {
     bool building = false, off_map = false;
     bool whole = false;
     uint32_t signs = ~0u;
+    int spoilers = 0;
     bool hidden(const Marker& k) const {
         return kind_of(k) > 0 && !(signs >> kind_of(k) & 1);
     }
@@ -279,12 +298,14 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
     const auto last = std::ranges::find(kept, std::pair(now.deep, now.turned), [](const auto& v) { return std::pair(v->deep, v->turned); });
     const std::optional<Rect> was = last != kept.end() ? std::optional((*last)->extent) : std::nullopt;
     std::vector<Stand> stands;  // over a way there has to be room for the head of who is at it
+    std::vector<float> ways;    // how high they are
     for (const Want& one : wants(false, now.deep)) {
         const Point at = on_map(now.deep, now.turned, one.place);
         stands.push_back({at.x, at.z, (kSignTall + 2 * kInside) * unit});
+        if (one.icon == (int)art::Sign::Door || one.icon >= art::kSigns) ways.push_back(at.z);
         if (is_chapter(one.text)) stands.back().tall += (kHeadTall - (1 - kNumbered) * kSignTall) * unit;
     }
-    work.run([this, live = live, s = now, was, stands = std::move(stands), to, entry = entered, w = w, h = h, unit = unit, tones = tones, same = std::move(same)]() -> std::function<void()> {
+    work.run([this, live = live, s = now, was, stands = std::move(stands), ways = std::move(ways), to, entry = entered, w = w, h = h, unit = unit, tones = tones, same = std::move(same)]() -> std::function<void()> {
         auto v = std::make_shared<View>();
         v->look = live->look, v->deep = s.deep, v->turned = s.turned, v->depth = s.deep ? 0 : depth_key(*live, s.place[2]);
         std::vector<uint8_t> fate;
@@ -296,6 +317,7 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
             v->storeys = s.deep ? std::make_shared<const Storeys>(v->ground) : std::make_shared<const Storeys>();
         }
         v->extent = extent(v->ground);
+        if (!s.deep && v->extent.w > 0) v->extent = with_walls(v->ground, v->extent, ways);
         if (was && v->extent.w > 0) {
             const float x = std::min(was->x, v->extent.x), y = std::min(was->y, v->extent.y);
             v->extent = {x, y, std::max(was->right(), v->extent.right()) - x, std::max(was->bottom(), v->extent.bottom()) - y};
@@ -362,19 +384,23 @@ std::vector<Want> RoomMap::Page::wants(bool persons, bool deep) const {
                 icon = up > 0 ? (int)kUp : up < 0 ? (int)kDown : (int)kLift;
             }
             const float place[3] = {b.middle(0), b.low[1], b.middle(2)};
-            put(icon, place, {}, w.room == room ? std::string() : chapter_label(room, place, w.room.c_str()));
+            if (ChapterWay way = chapter_way(now, spoilers, room, place, w.room.c_str()); way.shown) put(icon, place, {}, way.text);
         }
-        for (const auto& w : kScripted) {
+        const std::string here = chapter_title(room, now.place);
+        for (size_t i = 0; i < std::size(kScripted); i++) {
+            const auto& w = kScripted[i];
             if (strcmp(w.room, room)) continue;
-            if (const Box b = at({w.flat, w.deep}); b.there()) {
-                const float place[3] = {b.middle(0), b.low[1], b.middle(2)};
-                put(w.icon, place, {}, chapter_room(w.to) < 0 ? w.to : chapter_label(room, place, w.to));
-            }
+            const bool first = i + 1 < std::size(kScripted) && !strcmp(w.room, kScripted[i + 1].room) && !strcmp(w.flat, kScripted[i + 1].flat), second = i && !strcmp(w.room, kScripted[i - 1].room) && !strcmp(w.flat, kScripted[i - 1].flat);
+            if ((first && here == w.to) || (second && here != kScripted[i - 1].to)) continue;
+            const Box b = at({w.flat, w.deep});
+            if (!b.there()) continue;
+            const float place[3] = {b.middle(0), b.low[1], b.middle(2)};
+            if (ChapterWay way = w.to[0] ? chapter_way(now, spoilers, room, place, w.to) : ChapterWay{true, {}}; way.shown) put(w.icon, place, {}, way.text);
         }
         for (const auto& shape : live->shapes)
             if (is_hole(room, shape->name) && shape->on && shape->box.there()) {
                 const float place[3] = {shape->box.middle(0), shape->box.middle(1), shape->box.middle(2)};
-                put(kHole, place, {}, chapter_label(room, place));
+                if (ChapterWay way = chapter_way(now, spoilers, room, place, nullptr); way.shown) put(kWarp, place, {}, way.text);
             }
     }
     for (const Thing& t : live->things) {
@@ -408,7 +434,9 @@ void RoomMap::Page::mark() {
         Marker k;
         k.icon = icon, k.kind = one.icon, k.text = one.text, k.numbered = is_chapter(one.text), k.tall = tall, k.reach = tall / 2;
         const float half = k.wide() / 2, x = within(p.px(at.x), half + edge, w), y = within(p.py(at.z) - kFoot * tall, tall / 2 + edge, h);
-        const auto same = std::ranges::find_if(markers, [&](const Marker& o) { return o.icon == k.icon && o.text == k.text && std::hypot(o.x - x, o.y - y) < tall * 0.8f; });
+        constexpr float kWide = 12;  // a door is ten wide: what is farther away is another one
+        k.from = at;
+        const auto same = std::ranges::find_if(markers, [&](const Marker& o) { return o.icon == k.icon && o.text == k.text && std::hypot(o.x - x, o.y - y) < tall * 0.8f && (!k.way() || std::hypot(o.from.x - at.x, o.from.z - at.z) < kWide); });
         if (same != markers.end()) {
             same->n += !k.way();  // a way in beside the way out is one way
             continue;
@@ -421,7 +449,13 @@ void RoomMap::Page::mark() {
             const float try_x = x + spots[turn][0] * tall, try_y = y + spots[turn][1] * tall;
             if (turn && (try_x < half + edge || try_y < tall / 2 + edge || try_x > w - half - edge || try_y > h - tall / 2 - edge)) continue;
             float cost = view->deep ? (float)turn : 20 * (std::fabs(spots[turn][0]) + std::fabs(spots[turn][1]));  // in hundredths of a sign covered
-            for (const Marker& o : markers) cost += covered(o, try_x, try_y, k.wide(), tall);
+            for (const Marker& o : markers) {
+                cost += covered(o, try_x, try_y, k.wide(), tall);
+                if (!o.numbered || k.numbered) continue;
+                Marker number = o;  // it stands at the foot of its door
+                number.y += number.tall;
+                cost += covered(number, try_x, try_y, k.wide(), tall);
+            }
             if (cost >= least) continue;
             least = cost, k.x = try_x, k.y = try_y;
         }
@@ -636,7 +670,7 @@ RoomMap::RoomMap(std::function<art::Signs()> signs, std::function<art::Picture(c
         const art::Signs from = signs();
         for (size_t i = 0; i < from.size(); i++)
             if (ImagePtr one = image_of(from[i])) (*all)[i] = i < art::kFirstHead || i > (size_t)art::Sign::Hint ? rimmed(one, (float)one->h / 22) : one;
-        (*all)[0] = rimmed(door(), 5), (*all)[kPipe] = rimmed(pipe(), 5), (*all)[kUp] = rimmed(lift(true, false), 5), (*all)[kDown] = rimmed(lift(false, true), 5), (*all)[kLift] = rimmed(lift(true, true), 5), (*all)[kHole] = rimmed(hole(), 5);
+        (*all)[0] = rimmed(door(), 5), (*all)[kPipe] = rimmed(pipe(), 5), (*all)[kUp] = rimmed(lift(true, false), 5), (*all)[kDown] = rimmed(lift(false, true), 5), (*all)[kLift] = rimmed(lift(true, true), 5), (*all)[kHole] = rimmed(hole(true), 5), (*all)[kWarp] = rimmed(hole(false), 5);
         return [page, all] { page->icons = std::move(*all), page->marked = nullptr, page->peopled = nullptr; };
     });
 }
@@ -659,7 +693,7 @@ int RoomMap::drawn() const { return page_->drawn; }
 std::string RoomMap::describe() const {
     const Page& p = *page_;
     if (!has_map(p.room) || !p.view || !p.view->plan.image) return "no map";
-    constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "hint", "inn", "fortune", "cards", "cook", "bar", "goal", "lock", "peg", "block", "spring", "cloud", "pipe", "up", "down", "lift", "hole"};
+    constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "hint", "inn", "fortune", "cards", "cook", "bar", "goal", "lock", "peg", "block", "spring", "cloud", "pipe", "up", "down", "lift", "hole", "warp"};
     const View& v = *p.view;
     const Point at = on_map(v.deep, v.turned, p.now.place);
     std::string out = std::string(v.deep ? "3D" : "2D") + " drawn " + std::to_string(p.drawn) + " faces " + std::to_string(v.ground.kinds.size()) + " pale " + std::to_string(std::ranges::count(v.plan.fate, Storeys::Other)) + " storey " + std::to_string(p.storey) + " of " +
@@ -677,9 +711,9 @@ std::string RoomMap::describe() const {
 
 bool RoomMap::none() const { return page_->room[0] && !has_map(page_->room); }
 
-std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole, uint32_t signs) {
+std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole, uint32_t signs, int spoilers) {
     Page& p = *page_;
-    p.whole = whole, p.signs = signs;
+    p.whole = whole, p.signs = signs, p.spoilers = spoilers;
     p.work.take();
     if (strcmp(room, p.room) != 0 || w != p.w || h != p.h || unit != p.unit) p.w = w, p.h = h, p.unit = unit, p.enter(room);
     if (!has_map(p.room)) return {};

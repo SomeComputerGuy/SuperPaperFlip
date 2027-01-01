@@ -36,8 +36,8 @@ struct ChapterRoomName {
 };
 struct ChapterLink {
     enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;
-    enum : uint8_t { OneWay = 1, Secret = 2, Line = 4 };  // Line: it is drawn from room to room; else only the number at the door says where it leads
-    int16_t a, b;      // from one room to another; b -1: to another page
+    enum : uint8_t { OneWay = 1, Secret = 2, Line = 4, Near = 8 };  // Line: it is drawn from room to room; else only the number at the door says where it leads. Near: both ends lie so close together that only the room's map has them
+    int16_t a, b;      // from one room to another, or to another door of the same; b -1: to another page
     uint8_t what;
     float ax, ay, bx, by;  // the foot of the door in each of the rooms
     float from_x, from_y, to_x, to_y;  // the line: from edge to edge
@@ -45,7 +45,8 @@ struct ChapterLink {
     float at;
     int16_t from, to;  // shut while the story is there; -1: never
     int16_t flag;      // shut until this GSWF is set; -1: none
-    const char* out;   // the town that it leads to, if that is on no page of this part: "town" or "town_ura"
+    int16_t found;     // of a hidden one: the step of the story from which on everybody has used it; -1: none
+    const char* out;   // the town that it leads to, if that is on no page of this part: "town" or "town_ura". Within a room: what stands at both ends
 };
 struct ChapterMark {
     enum Kind : uint8_t { Chest, Item, Card, Key, Save, Heal, Shop, Person, Lock, Star, Pillar, Boss, Joins, Task, Hidden, Treasure } kind;
@@ -71,9 +72,11 @@ std::vector<int> chapter_open(int room, const State& s, int spoilers);  // those
 std::pair<float, float> chapter_size(int room, const State& s, int spoilers);  // how wide and high these are together
 const ChapterMark* chapter_person(const char* room, std::string_view name, const State& s);  // one that the player needs now, or who serves; null: nobody to look for
 int chapter_floor(const char* room, const char* to);             // does a lift to the other room go up (1) or down (-1)? 0: not known
-// What is written beside a way from this place to another room: the message with its name, its number on the level's page, the number of a chapter, or nothing.
-std::string chapter_label(const char* room, const float (&place)[3], const char* to);
-std::string chapter_label(const char* room, const float (&place)[3]);  // the same of the way that begins at this place
+// A way from this place to another room, or to the part of a town with this name: does a map show it? Hidden ones only once they are found, the others once they are open.
+// And what is written beside it: the message with a name, a number on the level's page, the number of a chapter, or nothing. `to` null: the hole that begins at this place.
+struct ChapterWay { bool shown; std::string text; };
+ChapterWay chapter_way(const State& s, int spoilers, const char* room, const float (&place)[3], const char* to);
+uint64_t chapter_found(const State& before, const State& now);   // the hidden ways that the player can have come by from one state to the next, as State::found
 using Counts = std::array<int, art::kFirstHead>;                 // by art::group()
 Counts chapter_counts(int room, const State& s, int spoilers);   // what is still there
 std::vector<int> chapter_cards(int room, const State& s);          // the Catch Cards of this part that the player does not know yet, by item

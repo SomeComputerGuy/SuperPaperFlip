@@ -71,6 +71,8 @@ struct State {
     uint32_t flags[42];           // GSWF
     uint8_t numbers[512];         // GSW, from 1 on
 
+    uint64_t found;               // not of the game: the hidden ways that the player was seen to go, kept by the page (chapter.h)
+
     bool flag(uint32_t n) const { return n < 32 * 42 && flags[n / 32] >> n % 32 & 1; }
     bool in_room() const { return sequence == kGame && stage >= 1 && room[0]; }
     // 1 to 8 and 1 to 4, for 1-1 to 8-4; 0: the room belongs to none

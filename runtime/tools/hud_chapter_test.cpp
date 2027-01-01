@@ -6,6 +6,7 @@
 #include <tuple>
 
 #include "hud/chapter.h"
+#include "hud/page.h"
 #include "system_test.h"
 
 namespace {
@@ -32,9 +33,38 @@ void known() {
     const int a = chapter_room("mac_02", street), b = chapter_room("mac_02", tower), c = chapter_room("mac_02", outside);
     check(a != b && b != c && a != c && !strcmp(chapter_room_name(b), "mac_02"), "the street, the tower and the outskirts are three places of one room");
     check(chapter_floor("mac_02", "mac_01") == 1 && chapter_floor("mac_02", "mac_09") == -1 && chapter_floor("mac_09", "mac_02") == 1 && chapter_floor("mac_02", "he1_01") == 0, "up is up");
-    check(chapter_label("mac_02", tower, "ta1_01") == "3" && chapter_label("mac_02", street, "mac_09") == "place_town_01" && chapter_label("mac_06", street, "mac_02") == "place_town_02_out" && chapter_label("he1_01", street, "he1_02") == kRooms[chapter_room("he1_02")].number, "what is written at a way");
+    const auto label = [](const State& s, const char* room, const float (&place)[3], const char* to) { return chapter_way(s, 0, room, place, to).text; };
+    const State late = at("mac_02", 421);
+    check(label(late, "mac_02", tower, "ta1_01") == "3" && label(late, "mac_02", street, "mac_09") == "place_town_01" && label(late, "mac_06", street, "mac_02") == "place_town_02_out" && label(late, "he1_01", street, "he1_02") == kRooms[chapter_room("he1_02")].number, "what is written at a way: " + label(late, "mac_02", tower, "ta1_01") + " " + label(late, "mac_02", street, "mac_09") + " " + label(late, "mac_06", street, "mac_02") + " " + label(late, "he1_01", street, "he1_02"));
+    check(!chapter_way(at("mac_02", 8), 0, "mac_02", tower, "he1_01").shown && chapter_way(at("mac_02", 20), 0, "mac_02", tower, "he1_01").shown && !chapter_way(at("mac_02", 20), 0, "mac_02", tower, "mi1_01").shown, "the door to a chapter is there once its Pure Heart is");
+    const float gate[3] = {0, 0, 95};
+    check(!chapter_way(at("mac_02", 63), 0, "mac_02", gate, "place_town_02_out").shown && chapter_way(at("mac_02", 64), 0, "mac_02", gate, "place_town_02_out").shown, "the gate to the outskirts opens with the story");
+    const float guard[3] = {0, 0, 0};
+    check(label(at("wa2_03", 276), "wa2_03", guard, "wa2_02") == "26" && label(at("wa2_03", 421), "wa2_03", guard, "wa2_02") == "27", "the gates have the numbers that their guards say");
     check(chapter_person("mac_02", "dearu", at("mac_02", 20)) && !chapter_person("mac_02", "dearu", at("mac_02", 177)) && !chapter_person("mac_02", "man", at("mac_02", 20)) && !chapter_person("mac_01", "dodon", at("mac_01", 421)), "who is looked for");
     check(chapter_title("mac_02", tower) == "place_town_tw" && chapter_title("mac_02", street) == "place_town_02" && chapter_title("wa1_05", street).empty() && chapter_title("he1_01", street).empty(), "the title and the map call a place the same");
+}
+
+// A hidden way is on no map before it is found, and then on both.
+void hidden() {
+    const float pipe[3] = {260, 30, 0}, in[3] = {0, 0, 0};
+    const auto seen = [](const State& s, const char* room) { return std::ranges::binary_search(chapter_open(chapter_room(s.room), s, 0), chapter_room(room)); };
+    const auto shown = [&](const State& s) { return chapter_way(s, 0, "he2_03", pipe, "he2_06").shown; };
+    State s = at("he2_03", 20);
+    check(!shown(s) && !seen(s, "he2_06") && chapter_way(s, kSpoilers - 1, "he2_03", pipe, "he2_06").shown, "nobody hears of a hidden way before it is found, but who wants to");
+    State behind = at("he2_06", 20);
+    check(shown(behind) && seen(behind, "he2_06"), "who stands behind it has found it");
+    s.found |= chapter_found(s, behind);
+    check(s.found && shown(s) && seen(s, "he2_06"), "and it stays when they come back");
+    check(shown(at("he2_03", 24)), "so it does once nobody can have come so far without it");
+    check(!chapter_found(at("he2_03", 20), at("he2_04", 20)) && !chapter_found(at("he2_03", 20), at("he2_03", 20)), "a door that everybody sees is no find");
+    for (const char* room : {"he2_06", "mi2_03", "ta4_02", "ta3_06", "sp4_04", "sp4_07", "ta4_12"}) {
+        const State last = at(room, 421);
+        const std::vector<int> open = chapter_open(chapter_room(room), last, 0);
+        check(std::ranges::any_of(kLinks, [&](const ChapterLink& l) { return l.b >= 0 && l.what & ChapterLink::Secret && (!strcmp(kRooms[l.a].name, room) || !strcmp(kRooms[l.b].name, room)) && l.found >= 0 && std::ranges::binary_search(open, (int)l.a) && std::ranges::binary_search(open, (int)l.b); }), std::string("the main way to ") + room + " is there at the end");
+    }
+    for (const ChapterLink& l : kLinks) check(l.found < 0 || l.what & ChapterLink::Secret, "only hidden ways have to be found");
+    check(!seen(at("ls2_01", 371), "ls2_03") && seen(at("ls2_01", 373), "ls2_03") && !seen(at("ls4_11", 410), "ls4_12"), "a trap and the end of the story are not told before");
 }
 
 // The tables of the pages: a line begins at its door and runs over no room, and where there is none the numbers say where the door leads.
@@ -44,6 +74,10 @@ void ways() {
         const ChapterRoom& a = kRooms[w.a];
         const std::string name = std::string(a.name) + " to " + (w.b < 0 ? w.out : kRooms[w.b].name);
         if (w.b < 0) continue;
+        if (w.a == w.b) {
+            check(w.out[0] >= 'a' && w.out[0] <= 'z' && !w.out[1] && !(w.what & ChapterLink::Line), name + ": both ends have the same letter");
+            continue;
+        }
         const ChapterRoom& b = kRooms[w.b];
         if (!(w.what & ChapterLink::Line)) {
             check((a.number[0] || a.title[0]) && (b.number[0] || b.title[0]), name + ": both are marked");
@@ -108,12 +142,22 @@ void pages() {
             std::vector<Sprite> all;
             for (int i = 0; i < 2; i++) all = map.show(room, s, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, w, h, 1, 2, ~0u), map.finish();
             check(!all.empty(), std::string("a page for ") + room);
+            ChapterMap named([&](const std::string&, std::vector<uint8_t>&) { return false; }, dot, dot, [](const std::string&) { return std::string("Red Apple"); });
+            for (int i = 0; i < 2; i++) named.show(room, s, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, w, h, 1, 2, ~0u), named.finish();
+            check(named.describe().find(" astray:") == std::string::npos, std::string(room) + ": each number is at its own door " + named.describe());
             for (const Sprite& p : all) {
                 check(p.x >= -1 && p.y >= -1 && p.x + p.w <= w + 1 && p.y + p.h <= h + 1, std::string(room) + ": inside of the field " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.w));
                 if (!p.text.empty()) check(p.h >= 24, std::string(room) + ": a name is large enough to read");
                 else if (p.h < 25) cramped += std::string(" ") + room + ":" + std::to_string((int)p.h) + "x" + std::to_string((int)p.w);
-                for (const Sprite& o : all)
-                    if (&o != &p && &o != &all[0] && &p != &all[0]) check(std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x) < (o.text.empty() && p.text.empty() ? -2 : 2) || std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y) < 2, std::string(room) + ": two signs or names on top of each other: " + tell(p) + tell(o));
+                for (const Sprite& o : all) {
+                    if (&o == &p || &o == &all[0] || &p == &all[0]) continue;
+                    if ((&p == &all[1] || &o == &all[1]) && o.text.empty() && p.text.empty()) {  // what is there may stand a little behind the player
+                        const float over = std::max(0.0f, std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x)) * std::max(0.0f, std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y));
+                        check(over < 0.5f * std::min(o.w * o.h, p.w * p.h), std::string(room) + ": a sign behind the player " + tell(p) + tell(o));
+                        continue;
+                    }
+                    check(std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x) < (o.text.empty() && p.text.empty() ? -2 : 2) || std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y) < 2, std::string(room) + ": two signs or names on top of each other: " + tell(p) + tell(o));
+                }
             }
         }
     }
@@ -180,6 +224,7 @@ void picture() {
 
 void hud_chapter_tests() {
     known();
+    hidden();
     ways();
     marks();
     pages();

@@ -75,7 +75,7 @@ struct LevelPage::Body {
 
     // of now
     Plan plan;
-    State s{};
+    State s{}, was{};                         // was: when the player was last in a room
     const Arrangement* shape = &kUsual;
     float unit = 1, wide = kUsual.wide, tall = kUsual.tall;  // of the design; it grows with a display of another shape
     uint32_t colour = 0;
@@ -409,7 +409,7 @@ struct LevelPage::Body {
             of_room.h = r.h - numbers - kGap;
         }
         const auto size = [&](float v) { return std::round(v * unit); };
-        const bool drawn = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs()));
+        const bool drawn = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs(), choices.spoilers));
         there = drawn || room.none();
         if (rooms) there &= field({Button::Chapter}, of_chapter, chapter.show(plan.room, s, tones(), size(of_chapter.w), size(of_chapter.h), unit, choices.spoilers, signs()));
         if (as_drawn() && veil > 0 && (there || veiled > kLongestVeil)) veil = std::max(0.0f, veil - seconds / kVeil);
@@ -693,7 +693,12 @@ const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, cons
     if (plan.loads != b.plan.loads) b.names.clear();
     if (strcmp(plan.room, b.plan.room)) b.whole = false;
     if (strcmp(plan.room, b.plan.room) || plan.touch == Touch::None) b.open = Body::None, b.held.reset(), b.told = -1;
-    b.plan = plan, b.s = s;
+    const State& before = b.s;
+    const bool other = s.loads != before.loads || s.sequence == kTitle || s.sequence == kFiles;
+    if (other) b.was = {};
+    const uint64_t found = other ? 0 : before.found | chapter_found(b.was, s);
+    b.plan = plan, b.s = s, b.s.found = found;
+    if (s.in_room()) b.was = s;
     const auto unit = [&](const Arrangement& a) { return std::min(w / a.wide, h / a.tall); };
     b.shape = &kUsual;
     for (const Arrangement* a : {&kLow, &kHigh}) if (unit(*a) > unit(*b.shape)) b.shape = a;

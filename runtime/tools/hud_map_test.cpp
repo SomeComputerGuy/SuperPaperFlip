@@ -320,7 +320,7 @@ void signs() {
     check(before - pictures() == 4, "the button for shops takes all services along");
 
     // The top of the tower: seven doors side by side, and who stands there
-    l->ways.clear(), l->things.clear(), s.story = 8, s.place[1] = 1500;
+    l->ways.clear(), l->things.clear(), s.story = 360, s.place[1] = 1500;
     constexpr const char* kTo[] = {"he1_01", "mi1_01", "ta1_01", "sp1_01", "gn1_01", "wa1_01", "an1_01"};
     for (int i = 0; i < 7; i++) {
         const std::string name = "red" + std::to_string(i);

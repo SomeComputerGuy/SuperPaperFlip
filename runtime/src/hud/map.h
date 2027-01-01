@@ -35,8 +35,8 @@ public:
     explicit RoomMap(std::function<art::Signs()> signs, std::function<art::Picture(const std::string& name)> figure = {}, Words words = {});  // asked once, and once for each person, on the map's own thread
     ~RoomMap();
     // The app's thread, for each picture. `room`: whose page it is, empty: none. `unit`: a pixel of the page's design in pixels of the display.
-    // `whole`: all of the room is seen at once, not the part around the player. `signs`: a bit for each art::Sign that is shown. Nothing comes back if there is no map.
-    std::vector<Sprite> show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole = false, uint32_t signs = ~0u);
+    // `whole`: all of the room is seen at once, not the part around the player. `signs`: a bit for each art::Sign that is shown. `spoilers`: as for the chapter's map. Nothing comes back if there is no map.
+    std::vector<Sprite> show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole = false, uint32_t signs = ~0u, int spoilers = 0);
     uint32_t kinds() const;  // a bit for each art::Sign that this room has, shown or not
     ImagePtr sign(art::Sign which) const;  // null: it isn't there yet, or not on the disc
     ImagePtr person(const std::string& figure);  // the same of a file in a/

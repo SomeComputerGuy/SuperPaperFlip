@@ -22,6 +22,7 @@ namespace {
 #include "chapters.inc"
 
 constexpr int kRoomCount = (int)std::size(kRooms);
+static_assert(std::ranges::count_if(kLinks, [](const ChapterLink& l) { return (l.what & ChapterLink::Secret) != 0; }) <= 64);  // State::found has a bit for each
 constexpr float kPi = 3.14159265f;
 constexpr uint32_t kHalo = 0xFFFAEB;
 constexpr float kWidest = 190, kHighest = 150;  // of the page's own measure, in units of the design
@@ -38,10 +39,71 @@ const std::map<int, std::vector<int>>& pages() {
     return all;
 }
 
-// A hidden way for which the game keeps no note of its own is shown only to who wants to see everything.
+// The rooms of the disc by number: all parts of one have the number of the first
+const std::array<int, kRoomCount>& whole_rooms() {
+    static const auto all = [] {
+        std::array<int, kRoomCount> to{};
+        for (int i = 0; i < kRoomCount; i++) to[(size_t)i] = chapter_room(kRooms[i].name);
+        return to;
+    }();
+    return all;
+}
+
+// What shows that a hidden way was found: what lies behind it and can be reached by no other.
+struct HiddenWay {
+    int link = 0;
+    std::vector<int> behind;
+    std::vector<const ChapterMark*> taken;  // things there; who has one was there
+};
+const std::vector<HiddenWay>& hidden_ways() {
+    static const auto all = [] {
+        const auto reached = [](int page, const ChapterLink* without) {
+            std::set<int> seen;
+            for (const int i : pages().at(page)) if (kRooms[i].what & ChapterRoom::Start) seen.insert(i);
+            for (bool more = true; more;) {
+                more = false;
+                for (const ChapterLink& l : kLinks) {
+                    if (l.b < 0 || kRooms[l.a].page != page || (without && l.what & ChapterLink::Secret && std::minmax(l.a, l.b) == std::minmax(without->a, without->b))) continue;
+                    if (seen.contains(l.a) && seen.insert(l.b).second) more = true;
+                    if (!(l.what & ChapterLink::OneWay) && seen.contains(l.b) && seen.insert(l.a).second) more = true;
+                }
+            }
+            return seen;
+        };
+        std::vector<HiddenWay> to;
+        for (int i = 0; i < (int)std::size(kLinks); i++) {
+            const ChapterLink& l = kLinks[i];
+            if (!(l.what & ChapterLink::Secret)) continue;
+            HiddenWay& one = to.emplace_back();
+            one.link = i;
+            if (l.a == l.b || l.b < 0) continue;
+            const std::set<int> with = reached(kRooms[l.a].page, nullptr), without = reached(kRooms[l.a].page, &l);
+            std::ranges::set_difference(with, without, std::back_inserter(one.behind));
+            for (const ChapterMark& m : kMarks)
+                if (m.done >= 0 && (m.kind == ChapterMark::Chest || m.kind == ChapterMark::Item || m.kind == ChapterMark::Card || m.kind == ChapterMark::Key) && std::ranges::binary_search(one.behind, (int)m.room)) one.taken.push_back(&m);
+        }
+        return to;
+    }();
+    return all;
+}
+bool is_found(const ChapterLink& l, const State& s) {
+    const std::vector<HiddenWay>& all = hidden_ways();
+    const auto i = std::ranges::lower_bound(all, (int)(&l - kLinks), {}, &HiddenWay::link);
+    return s.found >> (i - all.begin()) & 1 || (l.found >= 0 && s.story >= l.found) || std::ranges::any_of(i->taken, [&](const ChapterMark* m) { return s.flag((uint32_t)m->done); }) || (s.in_room() && std::ranges::binary_search(i->behind, chapter_room(s.room, s.place)));
+}
+
+// Both maps show a way by this: a hidden one once it is found, any other once it is open. A flag that opens a hidden way is set by who finds it.
 bool open(const ChapterLink& l, const State& s, int spoilers) {
-    if (l.what & ChapterLink::Secret && l.from < 0 && l.flag < 0 && spoilers < kSpoilers - 1) return false;
-    return !(l.from >= 0 && s.story >= l.from && s.story <= l.to) && (l.flag < 0 || s.flag((uint32_t)l.flag));
+    const bool secret = l.what & ChapterLink::Secret;
+    if (secret && is_found(l, s)) return true;
+    return !(l.from >= 0 && s.story >= l.from && s.story <= l.to) && (l.flag < 0 || s.flag((uint32_t)l.flag)) && (!secret || l.flag >= 0 || spoilers >= kSpoilers - 1);
+}
+constexpr int kWorldEnds = 280;  // in 6-2
+const char* number_of(int room, int story) {
+    if (story < kWorldEnds)
+        for (const auto& one : kEarlyNumbers)
+            if (one.room == room) return one.number;
+    return kRooms[room].number;
 }
 Rect around(const std::vector<int>& rooms) {
     float left = kMost, low = kMost, right = kLeast, high = kLeast;
@@ -53,7 +115,7 @@ Rect around(const std::vector<int>& rooms) {
 }
 bool in_town(int room) { return !strncmp(kRooms[room].name, "mac_", 4); }
 // What is written at a way: the parts of a town are known by their names, other rooms by their numbers
-const char* written(int from, int to) { return kRooms[to].title[0] && (!kRooms[to].number[0] || in_town(from) || in_town(to)) ? kRooms[to].title : kRooms[to].number; }
+const char* written(int from, int to, int story) { return kRooms[to].title[0] && (!kRooms[to].number[0] || in_town(from) || in_town(to)) ? kRooms[to].title : number_of(to, story); }
 // Under which button it is
 art::Sign kind_of(const ChapterMark& m) {
     return m.kind == ChapterMark::Shop ? art::Sign::Shop : m.sign == art::Sign::Hint ? art::Sign::Places : art::group(m.sign);
@@ -96,6 +158,9 @@ Outline rounded(const Rect& r, float round) {
 }
 
 struct Spot { float x, y; };
+float gap_between(const Rect& a, const Rect& b) { return std::hypot(std::max({a.x - b.right(), b.x - a.right(), 0.0f}), std::max({a.y - b.bottom(), b.y - a.bottom(), 0.0f})); }
+// How clearly something belongs to a door: of two that it touches to the one that it stands over
+float away(const Rect& a, const Rect& door) { return gap_between(a, door) + 0.3f * std::hypot(a.x + a.w / 2 - door.x - door.w / 2, a.y + a.h / 2 - door.y - door.h / 2); }
 float between(const Spot& a, const Spot& b) { return std::hypot(b.x - a.x, b.y - a.y); }
 void bar(Outline& to, const Spot& a, const Spot& b, float half) {  // a line with square ends
     const float far = std::max(0.01f, between(a, b)), dx = (b.x - a.x) / far * half, dy = (b.y - a.y) / far * half;
@@ -118,10 +183,10 @@ void way(Raster& to, const ChapterLink& l, const std::vector<Spot>& line, float 
         for (size_t i = 0; i + 1 < line.size(); i++) bar(all, line[i], line[i + 1], half * u);
         to.fill(to.mask(all), rgb);
     };
-    const auto along = [&](float step, auto&& each) {  // at even distances, from the middle of the first step
+    const auto along = [&](float step, auto&& each, int fewest = 1) {  // at even distances, from the middle of the first step
         float all = 0, done = 0;
         for (size_t i = 0; i + 1 < line.size(); i++) all += between(line[i], line[i + 1]);
-        const int n = std::max(1, (int)(all / (step * u)));
+        const int n = std::max(fewest, (int)(all / (step * u)));
         int k = 0;
         for (size_t i = 0; i + 1 < line.size(); i++) {
             const float far = between(line[i], line[i + 1]);
@@ -142,7 +207,7 @@ void way(Raster& to, const ChapterLink& l, const std::vector<Spot>& line, float 
                 const float far = std::max(0.01f, between(a, b)), dx = (b.x - a.x) / far * 6 * u, dy = (b.y - a.y) / far * 6 * u;
                 if (k & 1) tip(marks, {p.x + dx, p.y + dy}, {p.x - dx, p.y - dy}, 10 * u);
                 else tip(marks, {p.x - dx, p.y - dy}, {p.x + dx, p.y + dy}, 10 * u);
-            });
+            }, 2);  // every lift goes both ways
             to.fill(to.mask(marks), 0xFFFFFF);
             return;
         case ChapterLink::Pipe:
@@ -178,7 +243,7 @@ std::pair<float, float> mouth_size(ChapterLink::Kind kind) {
         default: return {20, 20};
     }
 }
-void mouth(Raster& to, ChapterLink::Kind kind, const Rect& r, bool up, float u) {
+void mouth(Raster& to, ChapterLink::Kind kind, const Rect& r, float u) {
     Outline dark, light, more;
     const float x = r.x, y = r.y, w = r.w, h = r.h;
     switch (kind) {
@@ -191,7 +256,7 @@ void mouth(Raster& to, ChapterLink::Kind kind, const Rect& r, bool up, float u) 
             to.fill(to.mask(dark, 1.5f * u), kHalo), to.fill(to.mask(dark), kPipeDark), to.fill(to.mask(light), kPipeGreen);
             return;
         case ChapterLink::Lift:
-            box(dark, x, y, w, h), tip(light, {x + w / 2, up ? y + h : y}, {x + w / 2, up ? y + 6 * u : y + h - 6 * u}, 10 * u);
+            box(dark, x, y, w, h), tip(light, {x + w / 2, y + h}, {x + w / 2, y + 3 * u}, 8 * u), tip(light, {x + w / 2, y}, {x + w / 2, y + h - 3 * u}, 8 * u);
             to.fill(to.mask(dark, 1.5f * u), kHalo), to.fill(to.mask(dark), kLiftBlue), to.fill(to.mask(light), 0xFFFFFF);
             return;
         case ChapterLink::Steps:
@@ -296,33 +361,66 @@ int chapter_floor(const char* room, const char* to) {
     return 0;
 }
 
-std::string chapter_label(const char* room, const float (&place)[3], const char* to) {
-    const int here = chapter_room(room, place), there = chapter_room(to);
-    if (here < 0 || there < 0) return {};
+namespace {
+
+// How far a place is from the door at one end of a way, as the page of the room has them
+float from_door(const ChapterLink& l, bool at_b, const float (&place)[3]) {
+    const ChapterRoom& r = kRooms[at_b ? l.b : l.a];
+    const auto part = [&](int axis) { return (place[axis] - (float)r.low[axis]) / std::max(1.0f, (float)(r.high[axis] - r.low[axis])); };
+    const float x = r.what & ChapterRoom::Turned ? 1 - part(0) : part(0), y = r.what & ChapterRoom::Above ? 1 - part(2) : part(1);
+    return std::hypot(r.x + r.w * x - (at_b ? l.bx : l.ax), r.y + r.h * y - (at_b ? l.by : l.ay));
+}
+
+}  // namespace
+
+ChapterWay chapter_way(const State& s, int spoilers, const char* room, const float (&place)[3], const char* to) {
+    const int here = chapter_room(room, place), there = to ? chapter_room(to) : -1;
+    if (here < 0) return {true, {}};
     constexpr const char* kChapters[] = {"he", "mi", "ta", "sp", "gn", "wa", "an", "ls"};
-    for (int i = 0; i < 8 && in_town(here); i++)
-        if (!strncmp(to, kChapters[i], 2)) return std::to_string(i + 1);
-    // Of a room with parts the one that the way from this part goes to
+    constexpr int kDoorsFrom[] = {11, 66, 101, 129, 179, 225, 307, 0};  // the door to a chapter comes with its Pure Heart
+    for (int i = 0; i < 8 && to && in_town(here); i++)
+        if (!strncmp(to, kChapters[i], 2)) return {s.story >= kDoorsFrom[i], std::to_string(i + 1)};
+    const std::array<int, kRoomCount>& whole = whole_rooms();
+    const int from = whole[(size_t)here];
+    const ChapterRoom& r = kRooms[here];
+    const ChapterLink* best = nullptr;
+    float least = to ? kMost : 0.2f * std::max(r.w, r.h);
+    bool from_b = false;
+    for (const ChapterLink& l : kLinks) {
+        if (!to && l.kind != ChapterLink::Warp && l.kind != ChapterLink::Hole) continue;
+        for (const bool at_b : {false, true}) {
+            const int own = at_b ? l.b : l.a, other = at_b ? l.a : l.b;
+            if (own < 0 || whole[(size_t)own] != from) continue;
+            if (to && (there >= 0 ? other < 0 ? !l.out[0] || !in_town(there) || kRooms[there].page == r.page || !strcmp(l.out, "town_ura") != !strncmp(kRooms[there].title, "place_town_ura", 14) : whole[(size_t)other] != there : other < 0 || strcmp(kRooms[other].title, to))) continue;
+            if (const float far = from_door(l, at_b, place); far < least) least = far, best = &l, from_b = at_b;
+        }
+    }
+    if (!best) return {true, there >= 0 && (in_town(here) || in_town(there)) ? kRooms[there].title : to && there < 0 ? to : ""};
+    const int other = from_b ? best->a : best->b;
+    return {open(*best, s, spoilers), best->a == best->b || other < 0 ? best->out : written(from_b ? best->b : best->a, other, s.story)};
+}
+uint64_t chapter_found(const State& before, const State& now) {
+    if (!before.in_room() || !now.in_room()) return 0;
+    const int was = chapter_room(before.room, before.place), is = chapter_room(now.room, now.place);
+    if (was < 0 || is < 0) return 0;
+    const std::array<int, kRoomCount>& whole = whole_rooms();
+    const bool same = whole[(size_t)was] == whole[(size_t)is];
+    const auto moved = [&] { return std::fabs(now.place[0] - before.place[0]) + std::fabs(now.place[1] - before.place[1]) + std::fabs(now.place[2] - before.place[2]); };
+    constexpr float kJump = 60;  // nobody walks so far from one look to the next
+    if (same && was == is && moved() < kJump) return 0;
+    const ChapterLink* best = nullptr;
+    float least = same && was == is ? 0.3f : kMost;
     for (const ChapterLink& l : kLinks) {
         if (l.b < 0) continue;
-        if (l.a == here && !strcmp(kRooms[l.b].name, to)) return written(here, l.b);
-        if (l.b == here && !strcmp(kRooms[l.a].name, to)) return written(here, l.a);
+        for (const bool back : {false, true}) {
+            const int from = back ? l.b : l.a, to = back ? l.a : l.b;
+            if ((back && l.what & ChapterLink::OneWay) || (same ? from != was || to != is : whole[(size_t)from] != whole[(size_t)was] || whole[(size_t)to] != whole[(size_t)is])) continue;
+            if (const float far = from_door(l, back, before.place) + (same && was == is ? from_door(l, !back, now.place) : 0); far < least) least = far, best = &l;
+        }
     }
-    return in_town(here) || in_town(there) ? kRooms[there].title : "";
-}
-std::string chapter_label(const char* room, const float (&place)[3]) {
-    const int here = chapter_room(room, place);
-    if (here < 0) return {};
-    const ChapterRoom& r = kRooms[here];
-    const float x = r.x + r.w * (place[0] - (float)r.low[0]) / std::max(1.0f, (float)(r.high[0] - r.low[0])), y = r.y + r.h * (place[1] - (float)r.low[1]) / std::max(1.0f, (float)(r.high[1] - r.low[1]));
-    float least = 0.2f * std::max(r.w, r.h);
-    const char* best = "";
-    for (const ChapterLink& l : kLinks) {
-        if (l.b < 0 || (l.a != here && l.b != here)) continue;
-        const float far = l.a == here ? std::hypot(l.ax - x, l.ay - y) : std::hypot(l.bx - x, l.by - y);
-        if (far < least) least = far, best = written(here, l.a == here ? l.b : l.a);
-    }
-    return best;
+    if (!best || !(best->what & ChapterLink::Secret)) return 0;
+    const std::vector<HiddenWay>& all = hidden_ways();
+    return uint64_t{1} << (std::ranges::lower_bound(all, (int)(best - kLinks), {}, &HiddenWay::link) - all.begin());
 }
 
 Counts chapter_counts(int room, const State& s, int spoilers) {
@@ -414,16 +512,59 @@ struct ChapterMap::Page {
             if (all.size() > 2 && between(all[i - 1], all[i]) < 0.5f) all.erase(all.begin() + (long)i - (i + 1 == all.size()));
         return all;
     }
-    // What stands at one of its ends, and nothing where a town's lift or street goes on right at the edge
+    // What stands at the ends of the ways, in the order of the table
+    struct Mouth {
+        int link, room;
+        bool at_b;
+        Rect at;
+        float own;   // where its middle would be if it were the only one
+        int same;    // the first of those that are one door: each of them leads elsewhere
+        bool operator==(const Mouth&) const = default;
+    };
+    // Nothing where a town's lift or street goes on right at the edge
     static std::optional<Rect> mouth_of(const Frame& f, const ChapterLink& l, bool at_b, float u) {
         const int room = at_b ? l.b : l.a;
-        if (room < 0 || (l.what & ChapterLink::Line && (in_town(room) || l.kind == ChapterLink::Path)) || (l.b < 0 && !l.out[0])) return std::nullopt;
+        if (room < 0 || l.what & ChapterLink::Near || (l.what & ChapterLink::Line && (in_town(room) || l.kind == ChapterLink::Path)) || (l.b < 0 && !l.out[0])) return std::nullopt;
         if (at_b && l.what & ChapterLink::OneWay) return std::nullopt;  // there one only comes out
         const Rect c = f.of(room);
         const auto [w, h] = mouth_size(l.kind);
         const Spot p = at_b ? f.at(l.bx, l.by) : f.at(l.ax, l.ay);
         const float x = std::clamp(p.x - w * u / 2, c.x + 2 * u, std::max(c.x + 2 * u, c.right() - (w + 2) * u)), y = std::clamp(p.y - h * u, c.y + 2 * u, std::max(c.y + 2 * u, c.bottom() - (h + 1) * u));
         return Rect{x, y, w * u, h * u};
+    }
+    static std::vector<Mouth> mouths_of(const Key& k, const Frame& f) {
+        const float u = k.unit, gap = 2 * u;
+        std::vector<Mouth> all;
+        for (int i = 0; i < (int)std::size(kLinks); i++)
+            for (const bool end : {false, true}) {
+                const auto at = k.links[(size_t)i] ? mouth_of(f, kLinks[i], end, u) : std::nullopt;
+                if (!at) continue;
+                const int room = end ? kLinks[i].b : kLinks[i].a;
+                const auto same = std::ranges::find_if(all, [&](const Mouth& o) { return o.room == room && kLinks[o.link].kind == kLinks[i].kind && std::fabs(o.at.x - at->x) < u && std::fabs(o.at.y - at->y) < u; });
+                all.push_back({i, room, end, *at, at->x + at->w / 2, same == all.end() ? (int)all.size() : same->same});
+            }
+        // Doors that would stand on each other move aside, in their order; one with a line above or below it stays over it
+        const auto weight = [&](const Mouth& m) { return kLinks[m.link].what & ChapterLink::Line && kLinks[m.link].bend == 0 ? 0.15f : 1.0f; };
+        for (int turn = 0; turn < 60; turn++) {
+            bool moved = false;
+            for (size_t i = 0; i < all.size(); i++) {
+                for (size_t n = i + 1; n < all.size(); n++) {
+                    Mouth &a = all[i], &b = all[n];
+                    if (a.room != b.room || a.same != (int)i || b.same != (int)n) continue;
+                    const float over = std::min(a.at.right(), b.at.right()) + gap - std::max(a.at.x, b.at.x);
+                    if (over < 0.1f || std::min(a.at.bottom(), b.at.bottom()) + gap / 2 <= std::max(a.at.y, b.at.y)) continue;
+                    const float right = b.own > a.own || (b.own == a.own && b.at.x >= a.at.x) ? 1.0f : -1.0f, all_of = weight(a) + weight(b);
+                    const float far = right * (b.at.x + b.at.w / 2 - a.at.x - a.at.w / 2) < 0 ? std::min(over, 4 * u) : over;
+                    const Rect c = f.of(a.room);
+                    const auto put = [&](Rect& r, float by) { r.x = std::clamp(r.x + by, c.x + u, std::max(c.x + u, c.right() - r.w - u)); };
+                    put(a.at, -right * far * weight(a) / all_of), put(b.at, right * far * weight(b) / all_of);
+                    moved = true;
+                }
+            }
+            if (!moved) break;
+        }
+        for (Mouth& m : all) m.at = all[(size_t)m.same].at;
+        return all;
     }
 
     std::shared_ptr<const Live> shapes(int room) {
@@ -498,15 +639,13 @@ struct ChapterMap::Page {
             if (!k.links[i]) continue;
             if (l.what & ChapterLink::Line) way(to, l, line_of(f, l), k.unit);
         }
-        for (size_t i = 0; i < std::size(kLinks); i++)
-            for (const bool end : {false, true})
-                if (const auto at = k.links[i] ? mouth_of(f, kLinks[i], end, k.unit) : std::nullopt) mouth(to, kLinks[i].kind, *at, (kLinks[i].by > kLinks[i].ay) != end, k.unit);
+        for (const Mouth& m : mouths_of(k, f)) mouth(to, kLinks[m.link].kind, m.at, k.unit);
         out->image = to.take();
         return out;
     }
 
     struct Shown { ImagePtr image; float x, up, tall; int count; std::string name; };
-    std::vector<Shown> signs_of(int room, float high, uint32_t signs) {  // `high`: of the room, in units of the design
+    std::vector<Shown> signs_of(int room, float wide, float high, uint32_t signs) {  // of the room, in units of the design
         std::vector<Shown> all;
         for (const ChapterMark& m : kMarks) {
             if (m.room != room || !is_there(m, now) || !shown(m, now, spoilers) || !(signs >> (int)kind_of(m) & 1)) continue;
@@ -529,7 +668,7 @@ struct ChapterMap::Page {
             if (!image) continue;
             const float x = m.at < 0 ? 0.5f : (float)m.at / 100, up = (float)m.up / 100;
             // Several of a kind are one sign with a number: these rooms are small here, the room's own map has each.
-            if (const auto same = std::ranges::find_if(all, [&](const Shown& o) { return o.name == what && std::fabs(o.up - up) * high < 45; }); same != all.end()) same->x = (same->x * (float)same->count + x * (float)m.count) / (float)(same->count + m.count), same->up = std::min(same->up, up), same->count += m.count;
+            if (const auto same = std::ranges::find_if(all, [&](const Shown& o) { return o.name == what && std::fabs(o.up - up) * high < 45 && std::fabs(o.x - x) * wide < 45; }); same != all.end()) same->x = (same->x * (float)same->count + x * (float)m.count) / (float)(same->count + m.count), same->up = std::min(same->up, up), same->count += m.count;
             else all.push_back({image, x, up, even(*image), m.count, what});
         }
         if (spoilers == 1 && chapter_hides(room, now, 1))
@@ -546,11 +685,13 @@ struct ChapterMap::Page {
         int count, room;
         std::string number;  // of a room, and `text` is this with its name: what is left where that finds no place
         bool own = false;
+        int mouth = -1, also = -1;  // of what stands at a door: which of Under::mouths, and the last of those beside it that lead there too
         bool operator==(const Item&) const = default;
     };
     struct Under {  // what is there already
         Rect field;
-        std::vector<Rect> rooms, mouths, lines;
+        std::vector<Rect> rooms, lines;
+        std::vector<Mouth> mouths;
     };
     // All of it but the player: made on the thread, and then it stays as it is
     struct Placed {
@@ -568,13 +709,13 @@ struct ChapterMap::Page {
 
         int index(int room) const { return (int)(std::ranges::lower_bound(key.open, room) - key.open.begin()); }
         bool shortens(size_t i, const std::vector<bool>& in) const { return i < plates && !in[i] && !wanted[i].number.empty() && wanted[i].number != wanted[i].text; }
-        Item sized(size_t i, const std::vector<bool>& in) const {
+        Item sized(size_t i, const std::vector<bool>& in, int less = 0) const {
             Item one = wanted[i];
             if (i < plates) {
                 if (in[i]) one.text = one.number, one.h = number, one.w = wide_of(one.text, number);
                 return one;
             }
-            const float tall = kSigns[(size_t)fits[(size_t)index(one.room)]];
+            const float tall = kSigns[std::min((size_t)(fits[(size_t)index(one.room)] + less), std::size(kSigns) - 1)];
             one.w *= tall, one.h *= tall, one.y -= one.h / 2 + 2 * key.unit;
             return one;
         }
@@ -587,6 +728,7 @@ struct ChapterMap::Page {
         uint32_t signs = 0;
         std::array<uint32_t, sizeof State::flags / 4> flags{};
         std::array<uint32_t, 2> treasure_maps{};
+        uint64_t found = 0;
         bool operator==(const Asked&) const = default;
     };
     Asked asked;
@@ -615,19 +757,29 @@ Rect ChapterMap::Page::spot(const Item& i, const Under& g, int own, const std::v
     // what it wants may be over the edge
     const float mid_x = std::clamp(i.x, std::min(room.x + i.w / 2 + gap, room.x + room.w / 2), std::max(room.right() - i.w / 2 - gap, room.x + room.w / 2)), mid_y = std::clamp(i.y, std::min(room.y + i.h / 2 + gap, room.y + room.h / 2), std::max(room.bottom() - i.h / 2 - gap / 2, room.y + room.h / 2));
     Rect best{std::clamp(mid_x - i.w / 2, 0.0f, std::max(0.0f, g.field.w - i.w)), std::clamp(mid_y - i.h / 2, 0.0f, std::max(0.0f, g.field.h - i.h)), i.w, i.h};
-    cost = 4000;
+    cost = 9000;
     for (const Step& s : steps) {
         if (s.far >= cost) break;
         const Rect r{mid_x + s.x * unit - i.w / 2, mid_y + s.y * unit - i.h / 2, i.w, i.h};
         if (r.x < 0 || r.y < 0 || r.right() > g.field.w || r.bottom() > g.field.h) continue;
         float c = s.far;
-        if (r.x < room.x - gap || r.y < room.y - gap || r.right() > room.right() + gap || r.bottom() > room.bottom() + gap) c += both(r, room, 0) ? 40 : 60;
+        if (r.x < room.x - gap || r.y < room.y - gap || r.right() > room.right() + gap || r.bottom() > room.bottom() + gap) c += both(r, room, 0) ? (i.image ? 80 : 40) : i.image ? 250 : 60;
         for (size_t k = 0; k < g.rooms.size() && c < cost; k++) c += (int)k != own && both(r, g.rooms[k], 0) ? 300 : 0;
-        for (const Rect& o : taken) if (c < cost) c += both(r, o, gap) ? 1500 : 0;
+        for (const Rect& o : taken) if (c < cost) c += both(r, o, gap) ? 5000 : 0;
         if (i.own && !both(r, room, 4 * gap) && !(head && both(*head, room, 0) && both(r, *head, 4 * gap))) c += 300;  // it would seem to be that of another one
         if (i.own && r.y > room.y + room.h / 2) c += r.bottom() > room.bottom() + gap ? 150 : 30;  // there it would seem to be that of what is below
-        if (head && both(r, *head, gap)) c += 1500;
-        for (const Rect& o : g.mouths) if (c < cost) c += both(r, o, 0) ? 70 : 0;
+        if (head && !i.image && both(r, *head, gap)) c += 1500;
+        if (head && i.image && both(r, *head, 0)) c += 60 + 400 * (std::min(r.right(), head->right()) - std::max(r.x, head->x)) * (std::min(r.bottom(), head->bottom()) - std::max(r.y, head->y)) / (r.w * r.h);  // rather half behind the player than in another place
+        for (size_t k = 0; k < g.mouths.size() && c < cost; k++) {
+            const Mouth& m = g.mouths[k];
+            if (m.same != (int)k) continue;
+            if (i.mouth == (int)k && both(r, m.at, 0)) c += 30 + 350 * (std::min(r.right(), m.at.right()) - std::max(r.x, m.at.x)) * (std::min(r.bottom(), m.at.bottom()) - std::max(r.y, m.at.y)) / (m.at.w * m.at.h);  // a little of its own door it may cover
+            else if (both(r, m.at, 0)) c += i.image ? 150 : 250;
+            else if (i.mouth < 0 && m.room == i.room && !(kLinks[m.link].what & ChapterLink::Line) && both(r, {m.at.x, m.at.y - 24 * unit, m.at.w, 24 * unit}, 0)) c += 90;  // the door's own number stands there
+            if (i.mouth >= 0 && (int)k != i.mouth && (int)k != i.also && m.room == i.room && away(r, m.at) <= away(r, g.mouths[(size_t)i.mouth].at) + 0.5f * unit) c += 500;  // it would seem to be that of the other door
+            // A sign stays on its side of each door of its floor
+            if (i.image && m.room == i.room && i.y - i.h < m.at.bottom() && i.y + i.h > m.at.y && std::fabs(i.x - m.own) > 3 * unit && (i.x < m.own) != (r.x + r.w / 2 < m.at.x + m.at.w / 2)) c += 60;
+        }
         for (const Rect& o : g.lines) if (c < cost) c += both(r, o, 0) ? 25 : 0;
         if (c < cost) cost = c, best = r;
     }
@@ -661,35 +813,46 @@ std::shared_ptr<ChapterMap::Page::Placed> ChapterMap::Page::want(const Key& k, u
     std::ranges::nth_element(highs, highs.begin() + (long)highs.size() / 2);
     const float least = kLabelLeast * unit;
     p.number = std::clamp(0.35f * highs[highs.size() / 2], least, kNumberMost * unit);
-    // The names of rooms first, then the numbers of the doors, then those of the rooms, then the signs
-    for (size_t i = 0; i < std::size(kLinks); i++) {
-        const ChapterLink& l = kLinks[i];
-        if (!k.links[i] || l.what & ChapterLink::Line) continue;
-        for (const bool end : {false, true}) {
-            const auto at = mouth_of(f, l, end, unit);
-            if (!at) continue;
-            std::string text = l.b >= 0 ? kRooms[end ? l.a : l.b].number : name_of(l.out);
-            if (text.empty()) continue;
-            const float wide = wide_of(text, p.number);
-            Item one{nullptr, std::move(text), at->x + at->w / 2, at->y - p.number / 2 - kApart * unit, wide, p.number, 1, end ? l.b : l.a, {}};
-            if (std::ranges::none_of(p.wanted, [&](const Item& o) { return o.room == one.room && o.text == one.text && std::hypot(o.x - one.x, o.y - one.y) < 40 * unit; })) p.wanted.push_back(std::move(one));
+    // The names of rooms first, then their numbers, then those of the doors, then the signs
+    std::vector<Item> doors;
+    const std::vector<Mouth> mouths = mouths_of(k, f);
+    for (int i = 0; i < (int)mouths.size(); i++) {
+        const Mouth& m = mouths[(size_t)i];
+        const ChapterLink& l = kLinks[m.link];
+        if (l.what & ChapterLink::Line) continue;
+        std::string text = l.a == l.b ? std::string(l.out) : l.b >= 0 ? number_of(m.at_b ? l.a : l.b, now.story) : name_of(l.out);
+        if (text.empty() || std::ranges::any_of(doors, [&](const Item& o) { return o.mouth == m.same && o.text == text; })) continue;
+        // Doors side by side to the same place have one plate between them
+        if (const auto beside = std::ranges::find_if(doors, [&](const Item& o) { const Rect& r = mouths[(size_t)o.mouth].at; return o.room == m.room && o.text == text && std::fabs(r.y - m.at.y) < 6 * unit && std::max(r.x, m.at.x) - std::min(r.right(), m.at.right()) < 4 * unit; }); beside != doors.end()) {
+            beside->x = (beside->x + m.at.x + m.at.w / 2) / 2, beside->also = m.same;
+            continue;
         }
+        if (const auto one = std::ranges::find_if(doors, [&](const Item& o) { return o.mouth == m.same; }); one != doors.end()) {  // a pipe that is moved leads now here, now there
+            if (one->text.find(text) == std::string::npos) one->text += '/' + text, one->w = wide_of(one->text, p.number);
+            continue;
+        }
+        const float wide = wide_of(text, p.number);
+        doors.push_back({nullptr, std::move(text), m.at.x + m.at.w / 2, m.at.y - p.number / 2 - kApart * unit, wide, p.number, 1, m.room, {}, false, m.same});
     }
     size_t names = 0;  // these are the widest and have the least choice
     for (size_t i = 0; i < p.rooms.size(); i++) {
         const int one = k.open[i];
-        const std::string figure = kRooms[one].number, name = !kRooms[one].title[0] ? std::string() : name_of(kRooms[one].title);
+        const std::string name = !kRooms[one].title[0] ? std::string() : name_of(kRooms[one].title);
+        std::string figure = number_of(one, now.story);
+        // The letter of a place with a name is only for the doors that it stands at
+        if (!name.empty() && !figure.empty() && figure[0] >= 'A' && std::ranges::none_of(doors, [&](const Item& o) { return o.text == figure; })) figure.clear();
         if (figure.empty() && name.empty()) continue;
         const std::string text = figure.empty() ? name : name.empty() ? figure : figure + "  " + name;
         const float tall = name.empty() ? p.number : in_town(one) ? std::clamp(0.38f * p.rooms[i].h, least, kLabelMost * unit) : least;
         p.wanted.insert(name.empty() ? p.wanted.end() : p.wanted.begin() + (long)names++, {nullptr, text, p.rooms[i].x, p.rooms[i].y, wide_of(text, tall), tall, 1, one, figure, true});
     }
+    std::ranges::move(doors, std::back_inserter(p.wanted));
     p.plates = p.wanted.size();
     for (size_t i = 0; i < p.rooms.size(); i++) {
         const int one = k.open[i];
         const Rect& c = p.rooms[i];
-        p.told += std::string(" ") + kRooms[one].name + (one == k.room ? "!" : "") + (kRooms[one].number[0] ? std::string("#") + kRooms[one].number : "") + ":";
-        for (const Shown& s : signs_of(one, c.h / unit, signs)) {
+        p.told += std::string(" ") + kRooms[one].name + (one == k.room ? "!" : "") + (number_of(one, now.story)[0] ? std::string("#") + number_of(one, now.story) : "") + ":";
+        for (const Shown& s : signs_of(one, c.w / unit, c.h / unit, signs)) {
             const float high = s.tall * unit;  // of a sign one unit high, until it is known how high they get
             p.wanted.push_back({s.image, {}, c.x + s.x * c.w, c.bottom() - s.up * c.h, high * (float)s.image->w / (float)s.image->h, high, s.count, one, {}});
             p.told += s.name + (s.count > 1 ? "*" + std::to_string(s.count) : "") + ",";
@@ -704,36 +867,44 @@ void ChapterMap::Page::Placed::place() {
     const Frame f = frame(key);
     const float unit = key.unit;
     brief.assign(plates, false), fits.assign(rooms.size(), 0);
-    under = {{0, 0, key.w, key.h}, rooms, {}, {}};
+    under = {{0, 0, key.w, key.h}, rooms, {}, mouths_of(key, f)};
     for (size_t i = 0; i < std::size(kLinks); i++) {
         if (!key.links[i]) continue;
-        for (const bool end : {false, true})
-            if (const auto at = mouth_of(f, kLinks[i], end, unit)) under.mouths.push_back(*at);
         if (!(kLinks[i].what & ChapterLink::Line)) continue;
         const std::vector<Spot> line = line_of(f, kLinks[i]);
         const float half = 7 * unit;
         for (size_t k = 0; k + 1 < line.size(); k++) under.lines.push_back({std::min(line[k].x, line[k + 1].x) - half, std::min(line[k].y, line[k + 1].y) - half, std::fabs(line[k].x - line[k + 1].x) + 2 * half, std::fabs(line[k].y - line[k + 1].y) + 2 * half});
     }
     float cost = 0;
-    for (size_t i = 0; i < plates; i++) {
+    put.assign(wanted.size(), {});
+    std::vector<Rect> taken;
+    const auto plate = [&](size_t i) {
         const int own = index(wanted[i].room);
-        Rect best = spot(wanted[i], under, own, put, nullptr, unit, cost);
-        if (cost >= kNoPlace && shortens(i, brief)) brief[i] = true, best = spot(sized(i, brief), under, own, put, nullptr, unit, cost);
-        put.push_back(best);
-    }
+        put[i] = spot(wanted[i], under, own, taken, nullptr, unit, cost);
+        if (cost >= kNoPlace && shortens(i, brief)) brief[i] = true, put[i] = spot(sized(i, brief), under, own, taken, nullptr, unit, cost);
+        taken.push_back(put[i]);
+    };
+    const auto wordy = [&](size_t i) { return wanted[i].w > 3 * wanted[i].h; };
+    // Whose the rooms are first, then what is in them, and last the numbers of the doors: these can stand outside over their door. With many doors that is too far away for some
+    const auto many = [&](size_t i) { return std::ranges::count_if(wanted, [&](const Item& o) { return o.mouth >= 0 && o.room == wanted[i].room; }) > 2; };
+    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth >= 0 && many(i)) plate(i);
+    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth < 0) plate(i);
+    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth >= 0 && !many(i) && wordy(i)) plate(i);
     for (size_t i = plates; i < wanted.size();) {
         size_t to = i;
         while (to < wanted.size() && wanted[to].room == wanted[i].room) to++;
         const int own = index(wanted[i].room);
         int& fit = fits[(size_t)own];
+        const size_t before = taken.size();
         for (fit = 0;; fit++) {
             bool good = true;
-            for (size_t k = i; k < to; k++) put.push_back(spot(sized(k, brief), under, own, put, nullptr, unit, cost)), good &= cost < 40;
+            for (size_t k = i; k < to; k++) taken.push_back(put[k] = spot(sized(k, brief), under, own, taken, nullptr, unit, cost)), good &= cost < 40;
             if (good || fit + 1 == (int)std::size(kSigns)) break;
-            put.resize(i);
+            taken.resize(before);
         }
         i = to;
     }
+    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth >= 0 && !many(i) && !wordy(i)) plate(i);
 }
 
 std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Tones& tones, float w, float h, float unit, int spoilers, uint32_t signs) {
@@ -743,7 +914,7 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
     if (s.in_room() && !strcmp(s.room, name)) p.now = s, p.spoilers = spoilers;
     if (!p.now.in_room()) return {};
     const int room = chapter_room(name, p.now.place);
-    Page::Asked asked{room, p.spoilers, p.now.story, w, h, unit, tones, signs, {}, {}};
+    Page::Asked asked{room, p.spoilers, p.now.story, w, h, unit, tones, signs, {}, {}, p.now.found};
     std::ranges::copy(p.now.flags, asked.flags.begin()), std::ranges::copy(p.now.maps_owned, asked.treasure_maps.begin());
     if (asked != p.asked || !p.whole) {
         p.asked = asked;
@@ -775,7 +946,8 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         const Rect c = Page::frame(there.key).of(room);
         const bool above = r.what & ChapterRoom::Above;
         const auto part = [&](int axis) { return std::clamp((p.now.place[axis] - (float)r.low[axis]) / std::max(1.0f, (float)(r.high[axis] - r.low[axis])), 0.0f, 1.0f); };
-        const float x = r.what & ChapterRoom::Turned ? 1 - part(0) : part(0), up = above ? 1 - part(2) : part(1);
+        const bool behind = r.what & ChapterRoom::Turned && (p.now.turned || (p.now.deep && p.now.place[2] < 0));  // the front of such a room is seen as any other
+        const float x = behind ? 1 - part(0) : part(0), up = above ? 1 - part(2) : part(1);
         const float tall = std::clamp(0.6f * c.h, kHeadLeast * unit, kHeadMost * unit) * even(*head), wide = tall * (float)head->w / (float)head->h;
         const Rect me{std::clamp(c.x + x * c.w - wide / 2, 0.0f, w - wide), std::clamp(c.bottom() - up * c.h - tall, 0.0f, h - tall), wide, tall};
         for (size_t i = 0; i < at.size(); i++) {
@@ -784,6 +956,10 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
             others.erase(others.begin() + (long)i);
             float cost = 0;
             at[i] = Page::spot(there.sized(i, brief), there.under, there.index(there.wanted[i].room), others, &me, unit, cost);
+            for (int less = 1; i >= there.plates && cost >= 60 && less < (int)std::size(kSigns); less++) {
+                float other = 0;
+                if (const Rect smaller = Page::spot(there.sized(i, brief, less), there.under, there.index(there.wanted[i].room), others, &me, unit, other); other < cost) cost = other, at[i] = smaller;
+            }
             if (cost >= kNoPlace && there.shortens(i, brief)) brief[i] = true, at[i] = Page::spot(there.sized(i, brief), there.under, there.index(there.wanted[i].room), others, &me, unit, cost);
         }
         out.push_back({head, me.x, me.y, me.w, me.h});
@@ -793,6 +969,10 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         const Page::Item one = there.sized(i, brief);
         out.push_back({one.image, at[i].x, at[i].y, at[i].w, at[i].h, 1, one.count, one.text, one.own});
         if (i < there.plates && brief[i]) p.told += " unnamed:" + there.wanted[i].text;
+        if (one.mouth >= 0 && std::ranges::any_of(there.under.mouths, [&](const Page::Mouth& m) { return m.room == one.room && m.same != one.mouth && m.same != one.also && away(at[i], m.at) < away(at[i], there.under.mouths[(size_t)one.mouth].at) && std::ranges::none_of(there.wanted, [&](const Page::Item& o) { return o.mouth == m.same && o.text == one.text; }); }))
+            p.told += std::string(" astray:") + kRooms[one.room].name + ">" + one.text;
+        if (one.mouth >= 0 && gap_between(at[i], there.under.mouths[(size_t)one.mouth].at) > 30 * unit) p.told += std::string(" far:") + kRooms[one.room].name + ">" + one.text;
+        if (one.image && gap_between(at[i], there.rooms[(size_t)there.index(one.room)]) > 0) p.told += std::string(" outside:") + kRooms[one.room].name;
     }
     return out;
 }
