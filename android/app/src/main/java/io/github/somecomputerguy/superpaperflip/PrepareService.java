@@ -287,7 +287,7 @@ public final class PrepareService extends Service {
         Native.setOption("redrawn", what.getBoolean(REDRAWN) ? 1 : 0);
         Native.acceptGame(what.getString(ACCEPTED));
         String image = what.getString(IMAGE);
-        if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != 0 : Native.openGame(image, "") != null) return stopping ? "" : "why_unread";
+        if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != null : Native.openGame(image, "") != null) return stopping ? "" : "why_unread";
         return stopping ? "" : Native.prepare();
     }
 

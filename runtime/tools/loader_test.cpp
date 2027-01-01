@@ -376,6 +376,52 @@ Bytes make_zip(const std::string& name, const Bytes& data) {
     return b;
 }
 
+// a tar file with one entry, of which only the first bytes are there: the header says that it has `size`
+Bytes make_tar(const std::string& name, uint64_t size) {
+    Bytes b(1024);
+    std::copy(name.begin(), name.end(), b.begin());
+    const auto text = [&](size_t at, const char* s) { std::copy(s, s + strlen(s), b.begin() + (ptrdiff_t)at); };
+    text(100, "0000644"), text(108, "0000000"), text(116, "0000000"), text(136, "00000000000"), text(148, "        "), text(257, "ustar"), text(263, "00");
+    b[124] = 0x80;  // not in octal digits
+    for (int i = 0; i < 8; i++) b[135 - i] = (uint8_t)(size >> 8 * i);
+    b[156] = '0';
+    unsigned sum = 0;
+    for (size_t i = 0; i < 512; i++) sum += b[i];
+    char digits[8];
+    snprintf(digits, sizeof digits, "%06o", sum);
+    text(148, digits), b[154] = 0;
+    return b;
+}
+
+Bytes locked(Bytes zip) {
+    const Bytes entry = {'P', 'K', 1, 2};
+    zip[6] |= 1;
+    *(std::search(zip.begin(), zip.end(), entry.begin(), entry.end()) + 8) |= 1;
+    return zip;
+}
+
+// why a good archive can't be used is not that it is damaged
+void why_tests(const std::string& folder, const Bytes& disc) {
+    const auto says = [&](const Bytes& archive) {
+        const std::string path = folder + "/why";
+        std::ofstream(path, std::ios::binary).write((const char*)archive.data(), (std::streamsize)archive.size());
+        std::string file = path, err, why;
+        bool other = false;
+        const bool open = disc::open_game(file, folder + "/why-work", err, other, nullptr, nullptr, &why) != nullptr;
+        const std::string checked = disc::check(path, folder + "/why-work", [](uint64_t, uint64_t) { return true; }).why;
+        if (open || other || (checked != why && (checked != "game_unreadable" || !why.empty()) && !checked.starts_with("space "))) return "not the same: " + why + ", " + checked;
+        return why;
+    };
+    constexpr uint64_t kHuge = 1ull << 50;
+    for (const Bytes& archive : {make_tar("game.iso", kHuge), make_zip("game.tar", make_tar("game.iso", kHuge))}) {
+        const std::string why = says(archive);
+        unsigned long long need = 0, free = 0;
+        check("no room for what is in an archive: " + why, sscanf(why.c_str(), "space %llu %llu", &need, &free) == 2 && need > kHuge && free < need);
+    }
+    for (const Bytes& archive : {locked(make_zip("game.iso", disc)), make_zip("game.zip", locked(make_zip("game.iso", disc)))}) check("an archive with a password", says(archive) == "game_locked");
+    check("one without a disc image", says(make_zip("note.txt", Bytes(5000, 'x'))).empty());
+}
+
 void kept_tests(const std::string& folder, const std::string& packed, const std::string& other, const std::string& plain) {
     const std::string work = folder + "/work";
     std::string err, first = packed, second = packed, third = packed;
@@ -471,6 +517,7 @@ void disc_tests(const std::string& folder) {
     std::string half = save("cut.zip", cut);
     check("an archive that ends too early is refused", !disc::open_any(half, folder + "/work", err) && !err.empty());
     check("nothing unpacked stays when no disc image is found", !fs::exists(folder + "/work"));
+    why_tests(folder, disc);
     kept_tests(folder, save("again.zip", kinds[3].second), save("other.zip", make_zip("game.iso", disc)), save("plain.iso", disc));
     std::string lost = folder + "/missing.iso";
     check("a missing file is refused", !disc::open_any(lost, folder + "/work", err) && !err.empty());

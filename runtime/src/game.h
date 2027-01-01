@@ -30,7 +30,7 @@ struct Game {
 };
 
 // The disc reader: opens the player's copy of the game. nullptr: it can't be played, and `why` is
-// the name of the text that tells the player (android/app/src/main/res/values/strings.xml); `file` is what it names.
+// the name of the text that tells the player (android/app/src/main/res/values/strings.xml), or "space <bytes needed> <bytes free>"; `file` is what it names.
 // `stopped`: asked while an archive is unpacked; true ends it.
 std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file = nullptr, const std::function<bool()>& stopped = nullptr);
 

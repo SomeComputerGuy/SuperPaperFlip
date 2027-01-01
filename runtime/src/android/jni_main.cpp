@@ -206,7 +206,7 @@ JNI_FN(jlongArray, unpacked)(JNIEnv* env, jclass) {
     return a;
 }
 
-// A path, or "fd:" and the number of an open file, which stays open. null: it can be played; else the name of a text.
+// A path, or "fd:" and the number of an open file, which stays open. null: it can be played; else what game::open() says.
 JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     config::language = jstr(env, language);
     preparing::allow();
@@ -253,7 +253,6 @@ JNI_FN(jobjectArray, checkGame)(JNIEnv* env, jclass, jstring path) {
         g_checked = (int)(done * 100 / std::max<uint64_t>(all, 1));
         return !g_stop_check;
     });
-    if (!c.why.empty()) LOG("[game] can't be checked: %s", c.why.c_str());
     return words(env, {c.whole ? "1" : "", c.sums ? "1" : "", c.stopped ? "1" : "", c.part, c.why});
 }
 JNI_FN(jint, checked)(JNIEnv*, jclass) { return g_checked; }

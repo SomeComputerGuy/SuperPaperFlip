@@ -15,10 +15,13 @@ namespace {
 
 constexpr uint64_t kMost = 2 * 8'511'160'320;  // written for one archive: two Wii discs with two layers
 constexpr uint64_t kKeepFree = 128 << 20;
+constexpr uint64_t kWiiDisc = 4'699'979'776;
 
-bool has_room(const std::string& dest, uint64_t bytes) {
+// else `free` is what there is
+bool has_room(const std::string& dest, uint64_t bytes, uint64_t& free) {
     std::error_code e;
     const auto space = std::filesystem::space(dest, e);
+    free = space.available;
     return e || (space.available >= kKeepFree && space.available - kKeepFree >= bytes);
 }
 
@@ -58,7 +61,7 @@ struct Shown {
 
 Unpacking g_unpacking;
 
-std::string unpack(int fd, const std::string& dest, const std::function<bool()>& stopped) {
+std::string unpack(int fd, const std::string& dest, const std::function<bool()>& stopped, std::string* why) {
     archive* a = archive_read_new();
     archive_read_support_format_zip(a);
     archive_read_support_format_rar(a);
@@ -78,21 +81,30 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
     archive_entry* e;
     char buf[1 << 16];
     int r;
-    uint64_t total = 0;
+    uint64_t total = 0, free = 0;
+    // what was written goes away again and counts as free. One packed file mostly does not say how large it is: as large as a disc then
+    const auto no_space = [&](uint64_t size) {
+        if (why) *why = "space " + std::to_string((size ? size : std::max(total, kWiiDisc)) + kKeepFree) + " " + std::to_string(free + total);
+    };
+    const auto locked = [&] {
+        if (why) *why = "game_locked";
+        return "the archive is password protected";
+    };
     while ((r = archive_read_next_header(a, &e)) == ARCHIVE_OK || r == ARCHIVE_WARN) {
         if (archive_format(a) == ARCHIVE_FORMAT_RAW && archive_filter_code(a, 0) == ARCHIVE_FILTER_NONE) {
             err = kNotAnArchive;
             break;
         }
         if (archive_entry_is_encrypted(e)) {
-            err = "the archive is password protected";
+            err = locked();
             break;
         }
         if (archive_entry_filetype(e) != AE_IFREG) continue;  // folders come with their files; no links
         std::string name = safe_name(archive_entry_pathname(e) ? archive_entry_pathname(e) : "");
         if (name.empty()) continue;
         const uint64_t size = archive_entry_size_is_set(e) ? (uint64_t)archive_entry_size(e) : 0;
-        if (!has_room(dest, size)) {
+        if (!has_room(dest, size, free)) {
+            no_space(size ? total + size : 0);
             err = "not enough free space to unpack a file" + (size ? " of " + std::to_string(size >> 20) + " MB" : std::string());
             break;
         }
@@ -103,6 +115,7 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
             err = "cannot create a file";
             break;
         }
+        const uint64_t earlier = total;
         la_ssize_t n;
         bool written = true;
         while ((n = archive_read_data(a, buf, sizeof buf)) > 0) {
@@ -111,7 +124,7 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
             g_unpacking.read = (uint64_t)std::max<la_int64_t>(archive_filter_bytes(a, -1), 0);
             if (stopped && stopped()) err = "stopped";
             else if (total > kMost) err = "the archive's contents are too large";
-            else if (total >> 26 != before >> 26 && !has_room(dest, 0)) err = "not enough free space to unpack the rest";
+            else if (total >> 26 != before >> 26 && !has_room(dest, 0, free)) err = "not enough free space to unpack the rest", no_space(size ? earlier + size : 0);
             written = err.empty() && fwrite(buf, 1, (size_t)n, f) == (size_t)n;
             if (!written) break;
         }
@@ -124,10 +137,12 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
         }
         if (!written) {
             err = "cannot write a file (storage full or I/O error)";
+            if (!has_room(dest, 0, free)) no_space(size ? earlier + size : 0);
             break;
         }
     }
-    if (err.empty() && r != ARCHIVE_EOF) err = std::string("damaged archive: ") + aerr();
+    // one whose list of files is encrypted, too, has no entries to ask
+    if (err.empty() && r != ARCHIVE_EOF) err = archive_read_has_encrypted_entries(a) > 0 ? locked() : "damaged archive: " + aerr();
     archive_read_free(a);
     return err;
 }

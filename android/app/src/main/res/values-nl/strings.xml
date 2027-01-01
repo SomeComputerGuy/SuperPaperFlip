@@ -37,6 +37,7 @@
     <string name="setup_choose">Kies je schijfkopie</string>
     <string name="game_wrong">Dit is niet Super Paper Mario voor de Wii.</string>
     <string name="game_unreadable">Het spel kan niet uit dit bestand worden gelezen. Misschien is het beschadigd of onvolledig, of geen schijfkopie.</string>
+    <string name="game_locked">Dit bestand heeft een wachtwoord. Pak het uit in een andere app of op een computer en kies dan de schijfkopie die erin zat.</string>
     <string name="game_gone">“%1$s” is niet meer te vinden. Het bestand is verplaatst of verwijderd, of de schijf is niet verbonden. Kies je spel opnieuw.</string>
     <string name="game_unknown">SuperPaperFlip kent deze versie van het spel niet.</string>
     <string name="game_changed_title">Deze kopie van het spel is aangepast</string>

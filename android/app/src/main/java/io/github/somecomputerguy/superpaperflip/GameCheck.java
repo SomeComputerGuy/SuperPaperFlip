@@ -22,19 +22,17 @@ final class GameCheck {
         };
         box.getWindow().getDecorView().postDelayed(look, 500);
         new Thread(() -> {
-            String[] found = {"", "", "", "", "no file"};
-            boolean gone = false;
+            String[] found = {"", "", "", "", "game_unreadable"};
             try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(game, "r")) {
                 if (f != null) found = Native.checkGame("fd:" + f.getFd());
             } catch (java.io.FileNotFoundException | SecurityException e) {
                 android.util.Log.w("superpaperflip", "the check of the game: " + CrashReport.kind(e));
-                gone = true;
+                found[4] = "game_gone";
             } catch (java.io.IOException | RuntimeException e) {
                 android.util.Log.w("superpaperflip", "the check of the game: " + CrashReport.kind(e));
             }
             final String[] r = found;
             if (r[0].isEmpty() && r[3].isEmpty()) r[3] = MainActivity.fileName(a, game);
-            final boolean lost = gone;
             a.runOnUiThread(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
                 box.dismiss();
@@ -42,7 +40,7 @@ final class GameCheck {
                     then.run();
                     return;
                 }
-                final String text = lost ? a.getString(R.string.game_gone, a.prefs.getString(MainActivity.GAME_NAME, "")) : !r[4].isEmpty() ? a.getString(R.string.game_unreadable) : r[0].isEmpty() ? a.getString(R.string.check_damaged, r[3])
+                final String text = !r[4].isEmpty() ? a.notOpened(r[4], a.prefs.getString(MainActivity.GAME_NAME, "")) : r[0].isEmpty() ? a.getString(R.string.check_damaged, r[3])
                         : a.getString(r[1].isEmpty() ? R.string.check_read_only : R.string.check_ok);
                 new GameDialog(a).title(R.string.opt_check_game).message(text).cancelable(false).button(R.string.opt_ok, then).show();
             });

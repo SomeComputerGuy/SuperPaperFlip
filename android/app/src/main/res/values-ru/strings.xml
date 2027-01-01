@@ -37,6 +37,7 @@
     <string name="setup_choose">Выбрать образ диска</string>
     <string name="game_wrong">Это не Super Paper Mario для Wii.</string>
     <string name="game_unreadable">Не удаётся прочитать игру из этого файла. Возможно, он повреждён, неполон или не является образом диска.</string>
+    <string name="game_locked">Этот файл защищён паролем. Распакуйте его в другом приложении или на компьютере, а затем выберите образ диска, который в нём был.</string>
     <string name="game_gone">Файл «%1$s» больше не найден. Он перемещён или удалён, либо его накопитель не подключён. Выберите игру ещё раз.</string>
     <string name="game_unknown">SuperPaperFlip не знает эту версию игры.</string>
     <string name="game_changed_title">Эта копия игры изменена</string>

@@ -480,18 +480,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             SharedPreferences p = app.getSharedPreferences("settings", MODE_PRIVATE);
             tried = file;
             Native.acceptGame(accepted != null ? accepted : p.getString(ACCEPTED, ""));
-            int why = openGame(app, file, language);
+            String why = openGame(app, file, language);
             if (WorkService.Work.stopping()) return null;
-            if (why == 0 && accepted != null) {
+            if (why == null && accepted != null) {
                 if (Native.keepSave()) p.edit().putString(ACCEPTED, accepted).commit();
-                else why = R.string.save_not_kept;
-            } else if (why == 0 && Native.changedGame().isEmpty()) p.edit().remove(ACCEPTED).commit();  // the next time with a changed copy the save from then is kept, too
-            if (why == 0) {
+                else why = "save_not_kept";
+            } else if (why == null && Native.changedGame().isEmpty()) p.edit().remove(ACCEPTED).commit();  // the next time with a changed copy the save from then is kept, too
+            if (why == null) {
                 ready = Native.isPrepared();
                 complete = Native.isComplete();
                 p.edit().putString(GAME, file.toString()).putString(GAME_NAME, fileName(app, file)).commit();
             }
-            return why == 0 ? null : why + " " + (file.toString().equals(p.getString(GAME, "")) && p.contains(GAME_NAME) ? p.getString(GAME_NAME, "") : fileName(app, file));
+            return why == null ? null : why + "\n" + (file.toString().equals(p.getString(GAME, "")) && p.contains(GAME_NAME) ? p.getString(GAME_NAME, "") : fileName(app, file));
         })) chosen = null;
         else chosen = file;
         showWorkScreen(WorkService.Work.OPEN);
@@ -508,25 +508,31 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return s == null ? "" : s.substring(Math.max(s.lastIndexOf('/'), s.lastIndexOf(':')) + 1);
     }
 
-    /** 0: it is open; else the text that tells the player why not */
-    static int openGame(Context c, Uri file, String language) {
+    /** null: it is open; else why not, for notOpened() */
+    static String openGame(Context c, Uri file, String language) {
         try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(file, "r")) {
-            if (f == null) return R.string.game_unreadable;
-            final String why = Native.openGame("fd:" + f.getFd(), language);
-            if (why == null) return 0;
-            switch (why) {
-                case "game_wrong": return R.string.game_wrong;
-                case "game_unknown": return R.string.game_unknown;
-                case "game_changed": return R.string.game_changed;
-                default: return R.string.game_unreadable;
-            }
+            return f == null ? "game_unreadable" : Native.openGame("fd:" + f.getFd(), language);
         } catch (FileNotFoundException | SecurityException e) {
             Log.w(TAG, "the game's file: " + CrashReport.kind(e));
-            return R.string.game_gone;
+            return "game_gone";
         } catch (IOException | RuntimeException e) {  // also what the app that holds the file threw
             Log.w(TAG, "the game's file: " + CrashReport.kind(e));
-            return R.string.game_unreadable;
+            return "game_unreadable";
         }
+    }
+
+    /** the text for it; `file`: the name of the game's file */
+    String notOpened(String why, String file) {
+        if (why.startsWith("space ")) return getString(R.string.space_title) + "\n\n" + spaceText(why);
+        return getString(switch (why) {
+            case "game_gone" -> R.string.game_gone;
+            case "game_wrong" -> R.string.game_wrong;
+            case "game_unknown" -> R.string.game_unknown;
+            case "game_changed" -> R.string.game_changed;
+            case "game_locked" -> R.string.game_locked;
+            case "save_not_kept" -> R.string.save_not_kept;
+            default -> R.string.game_unreadable;
+        }, file);
     }
 
     private void runCompile() {
@@ -561,6 +567,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return getString(R.string.space_text, needs, has, Math.max(1, needs - has));
     }
 
+    /** of "space <bytes needed> <bytes free>", as the native side says it (prepare.h) */
+    private String spaceText(String why) {
+        final String[] bytes = why.split(" ");
+        return spaceText(Long.parseLong(bytes[1]), Long.parseLong(bytes[2]));
+    }
+
     /** A job of WorkService.Work finished (called on the main thread, possibly in a later activity). */
     void workFinished(int kind, String err, boolean cancelled) {
         if (stopDialog != null) {
@@ -575,10 +587,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             else if (cancelled) {
                 if (setupPage == null || setupPage != screenRoot) showSetup(null);
             } else {
-                String[] why = err.split(" ", 2);  // the text, and the file's name
-                final String text = getString(Integer.parseInt(why[0]), why[1]);
+                String[] why = err.split("\n", 2);  // what openGame() said, and the file's name
+                final String text = notOpened(why[0], why[1]);
                 showSetup(text);
-                if (Integer.parseInt(why[0]) == R.string.game_changed && tried != null) askChanged(text);
+                if (why[0].equals("game_changed") && tried != null) askChanged(text);
             }
         } else if (err == null) {
             complete = true;
@@ -1284,10 +1296,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** The game can start, but `why` tells what kept some of its pictures from being redrawn. */
     private void showPicturesLeft(String why) {
-        if (why.startsWith("space ")) {  // prepare.h
-            String[] bytes = why.split(" ");
-            why = spaceText(Long.parseLong(bytes[1]), Long.parseLong(bytes[2]));
-        } else why = getString(why(why));
+        why = why.startsWith("space ") ? spaceText(why) : getString(why(why));
         setupMusic(null);
         LinearLayout box = card();
         box.addView(cardText(getString(R.string.pictures_failed, why)));

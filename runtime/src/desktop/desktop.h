@@ -44,6 +44,7 @@ SDL_Renderer* renderer(SDL_Window* window);  // for a note over the game
 class Stage;
 std::unique_ptr<game::Game> setup(Stage& stage, const std::string& data, const std::string& path);
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);  // false: the end, or without the option "game" another copy
+std::string not_opened(const std::string& why, const std::string& file = "");  // what game::open() said, for the player
 ui::Dialog about();
 #ifdef __linux__
 void watch_display();  // the program ends when the X server is gone or refuses something

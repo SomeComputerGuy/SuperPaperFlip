@@ -330,7 +330,7 @@ private:
                     continue;
                 }
             }
-            next = refuse(path, text(o.why.empty() ? "game_unreadable" : o.why, {o.file}));
+            next = refuse(path, not_opened(o.why, o.file));
             return false;
         }
     }

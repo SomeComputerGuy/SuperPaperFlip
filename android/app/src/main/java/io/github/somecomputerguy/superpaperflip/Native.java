@@ -14,7 +14,7 @@ final class Native {
 
     static native void stopOpening(boolean on);  // openGame() ends soon; false before the next one
     static native long[] unpacked();             // bytes read of an archive, of; 0, 0: none is unpacked
-    static native String openGame(String path, String language);
+    static native String openGame(String path, String language);  // null: it is open; else why not, see MainActivity.notOpened()
     // after openGame() said "game_changed": the number of the changed program ("" after an original one was opened); openGame() opens it after acceptGame() with that
     static native String changedGame();
     static native void acceptGame(String program);
@@ -29,7 +29,7 @@ final class Native {
     static native int prepared();
     static native void cancelPreparing();
 
-    static native String[] checkGame(String path);  // "1" if it is whole, "1" with checksums, "1" when stopped, the damaged part, not "" if it can't be opened
+    static native String[] checkGame(String path);  // "1" if it is whole, "1" with checksums, "1" when stopped, the damaged part, and why it can't be opened, as openGame() says it
     static native int checked();                    // of 100
     static native void stopCheck();
 

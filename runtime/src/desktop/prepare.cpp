@@ -20,10 +20,10 @@ int try_again(Stage& stage, const std::string& why) {
     return stage.ask(page);
 }
 
-// what preparing::run() says about the pictures, for the player
-std::string told(const std::string& why) {
+// for the player: the text of this name, or that there is no room (prepare.h)
+std::string told(const std::string& why, const std::string& file = "") {
     unsigned long long needed, free;
-    if (sscanf(why.c_str(), "space %llu %llu", &needed, &free) != 2) return ui::text(why);
+    if (sscanf(why.c_str(), "space %llu %llu", &needed, &free) != 2) return ui::text(why, {file});
     const unsigned long long needs = (needed + (1 << 20) - 1) >> 20, has = free >> 20;
     return ui::text("space_text", {std::to_string(needs), std::to_string(has), std::to_string(std::max(1ull, needs - std::min(needs, has)))});
 }
@@ -39,6 +39,10 @@ int ask_for_pictures(Stage& stage, const std::string& why) {
 }
 
 }  // namespace
+
+std::string not_opened(const std::string& why, const std::string& file) {
+    return (why.starts_with("space ") ? ui::text("space_title") + ". " : "") + told(why.empty() ? "game_unreadable" : why, file);
+}
 
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game) {
     preparing::want_pictures(options::in_use("redrawn", 1));

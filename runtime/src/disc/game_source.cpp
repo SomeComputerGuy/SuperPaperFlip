@@ -6,7 +6,7 @@
 
 namespace disc {
 
-std::unique_ptr<Partition> open_game(std::string& path, const std::string& work, std::string& err, bool& other, std::string* incomplete, const std::function<bool()>& stopped) {
+std::unique_ptr<Partition> open_game(std::string& path, const std::string& work, std::string& err, bool& other, std::string* incomplete, const std::function<bool()>& stopped, std::string* why) {
     std::unique_ptr<Partition> disc;
     std::unique_ptr<Image> image;
     std::string id(3, 0);
@@ -15,7 +15,7 @@ std::unique_ptr<Partition> open_game(std::string& path, const std::string& work,
         if (!disc) return nullptr;
         disc->read(0, (uint32_t)id.size(), (uint8_t*)id.data());
     } else {
-        image = open_any(path, work, err, stopped);
+        image = open_any(path, work, err, stopped, why);
         if (!image) return nullptr;
         id = image->game_id();
     }

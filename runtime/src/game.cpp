@@ -132,7 +132,7 @@ public:
 private:
     static std::unique_ptr<disc::Partition> open_disc(std::string& path, std::string& error, std::string& why, std::string* incomplete, const std::function<bool()>& stopped) {
         bool other = false;
-        auto disc = disc::open_game(path, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error, other, incomplete, stopped);
+        auto disc = disc::open_game(path, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error, other, incomplete, stopped, &why);
         if (other) why = "game_wrong";
         return disc;
     }

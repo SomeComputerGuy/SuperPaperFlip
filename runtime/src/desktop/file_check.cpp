@@ -36,7 +36,6 @@ void read(Check& c) {
         return !c.stop;
     });
     std::error_code e;
-    if (!c.found.why.empty()) LOG("[game] can't be checked: %s", c.found.why.c_str());
     c.gone = !c.found.why.empty() && !std::filesystem::exists(c.game, e);
 }
 
@@ -52,7 +51,7 @@ std::shared_ptr<Check> begin(const std::string& game) {
 std::string result(const Check& c) {
     if (c.found.whole) return text(c.found.sums ? "check_ok" : "check_read_only");
     const std::string name = std::filesystem::path(c.game).filename().string();
-    if (!c.found.why.empty()) return c.gone ? text("game_gone", {name}) : text("game_unreadable");
+    if (!c.found.why.empty()) return c.gone ? text("game_gone", {name}) : not_opened(c.found.why);
     return text("check_damaged", {c.found.part.empty() ? name : c.found.part});
 }
 

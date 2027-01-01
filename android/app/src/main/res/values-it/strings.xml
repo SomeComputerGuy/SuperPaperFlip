@@ -37,6 +37,7 @@
     <string name="setup_choose">Scegli l\'immagine del disco</string>
     <string name="game_wrong">Questo non è Super Paper Mario per Wii.</string>
     <string name="game_unreadable">Non è possibile leggere il gioco da questo file. Potrebbe essere danneggiato o incompleto, oppure non essere un\'immagine del disco.</string>
+    <string name="game_locked">Questo file ha una password. Estrailo in un\'altra app o su un computer, poi scegli l\'immagine del disco che conteneva.</string>
     <string name="game_gone">“%1$s” non si trova più. È stato spostato o eliminato, oppure la sua unità non è collegata. Scegli di nuovo il tuo gioco.</string>
     <string name="game_unknown">SuperPaperFlip non conosce questa versione del gioco.</string>
     <string name="game_changed_title">Questa copia del gioco è stata modificata</string>

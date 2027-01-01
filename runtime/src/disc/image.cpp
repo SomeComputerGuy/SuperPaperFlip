@@ -168,24 +168,26 @@ std::unique_ptr<Image> open_kept(const std::string& mark, const std::string& wor
 }
 
 // Unpacks archives in archives until there is an image; `folder` is where it is then.
-bool unpack_image(int fd, const std::string& work, int depth, std::string& folder, std::string& err, const std::function<bool()>& stopped) {
+bool unpack_image(int fd, const std::string& work, int depth, std::string& folder, std::string& err, std::string& why, const std::function<bool()>& stopped) {
     std::error_code e;
     folder = work + "/" + std::to_string(depth);
     fs::remove_all(folder, e);
     fs::create_directories(folder, e);
-    const std::string why = unpack(fd, folder, stopped);
-    if (why == kNotAnArchive) return false;  // and `err` says what is wrong with it as an image
-    if (!why.empty()) return err = why, false;
-    err = "no disc image in this archive";
+    const std::string problem = unpack(fd, folder, stopped, &why);
+    if (problem == kNotAnArchive) return false;  // and `err` says what is wrong with it as an image
+    if (!problem.empty()) return err = problem, false;
+    const std::string none = "no disc image in this archive";
+    err = none;
     for (const auto& [size, name] : files_in(folder)) {
         std::string inner, reason;
         if (Image::open(name, reason)) return true;
         const int packed = depth < 2 ? ::open(name.c_str(), O_RDONLY | O_CLOEXEC) : -1;
         if (packed < 0) continue;
-        const bool found = unpack_image(packed, work, depth + 1, inner, reason, stopped);
+        const bool found = unpack_image(packed, work, depth + 1, inner, reason, why, stopped);
         ::close(packed);
         if (found) return folder = inner, true;
-        if (stopped && stopped()) return err = reason, false;
+        if (!why.empty() || (stopped && stopped())) return err = reason, false;
+        if (err == none) err += ": " + reason;  // of the largest file
     }
     return false;
 }
@@ -282,9 +284,9 @@ Checked check(std::string path, const std::string& work, const GoesOn& goes_on) 
     std::unique_ptr<Partition> game;
     const auto stopped = [&] { return result.stopped || (result.stopped = !goes_on(0, 1)); };
     if (fs::exists(path + "/sys/boot.bin", e)) game = open_folder(path, err, &result.part);
-    else if ((image = open_any(path, work, err, stopped))) game = image->partition(err);
+    else if ((image = open_any(path, work, err, stopped, &result.why))) game = image->partition(err);
     if (!game) {
-        if (!result.stopped && result.part.empty()) result.why = err.empty() ? "unknown error" : err;
+        if (!result.stopped && result.part.empty()) result.why = result.why.empty() ? "game_unreadable" : result.why;
         LOG("[check] the game cannot be opened: %s", err.c_str());
         return result;
     }
@@ -303,8 +305,11 @@ Checked check(std::string path, const std::string& work, const GoesOn& goes_on) 
         return true;
     });
     // its drive may be gone since: then that part is not damaged
-    if (std::string gone; !result.part.empty() && !(image ? Image::open(path, gone) != nullptr : open_folder(path, gone) != nullptr)) result.part = "", result.why = gone;
-    if (!result.why.empty()) return LOG("[check] the game can't be opened any more: %s", result.why.c_str()), result;
+    if (std::string gone; !result.part.empty() && !(image ? Image::open(path, gone) != nullptr : open_folder(path, gone) != nullptr)) {
+        LOG("[check] the game can't be opened any more: %s", gone.c_str());
+        result.part = "", result.why = "game_unreadable";
+        return result;
+    }
     result.whole = result.part.empty() && !result.stopped;
     LOG("[check] the game is %s%s%s", result.stopped ? "not checked to the end" : result.whole ? "whole" : "damaged: ", result.part.c_str(), result.sums ? "" : ", without checksums");
     return result;
@@ -316,7 +321,7 @@ std::unique_ptr<Partition> Image::partition(std::string& err) const {
     return partition;
 }
 
-std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err, const std::function<bool()>& stopped) {
+std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err, const std::function<bool()>& stopped, std::string* why) {
     std::error_code e;
     if (auto image = Image::open(path, err)) {
         if (!work.empty() && !path.starts_with(work + "/")) fs::remove_all(work, e);
@@ -332,12 +337,13 @@ std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std:
         fs::remove_all(work, e);
         lseek(fd, 0, SEEK_SET);
         const std::string unfinished = work + "/unfinished";
-        std::string folder;
-        if (unpack_image(fd, unfinished, 0, folder, err, stopped)) {
+        std::string folder, known;
+        if (unpack_image(fd, unfinished, 0, folder, err, known, stopped)) {
             fs::rename(folder, work + "/" + kept_name(mark, folder), e);
             if (!e) image = open_kept(mark, work, path);
             if (!image) err = "cannot write to " + work;
         }
+        if (why && !known.empty()) *why = known;
         fs::remove_all(image ? unfinished : work, e);
     }
     ::close(fd);
