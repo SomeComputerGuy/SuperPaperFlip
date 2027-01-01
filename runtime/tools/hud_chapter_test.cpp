@@ -153,9 +153,9 @@ void picture() {
     const auto other = [&](bool there) {
         ChapterMap map([](const std::string&, std::vector<uint8_t>&) { return false; }, [](art::Sign) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; }, [](const std::string&) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; },
                        [&](const std::string& key) { return names++, std::string(!there ? "" : key.starts_with("room_") ? kNameless : "Nom"); });
-        for (int i = 0; i < 3; i++) map.show("mi4_01", at("mi4_01", 421), tones, 590, 556, 1, 2, ~0u), map.finish();
+        for (int i = 0; i < 3; i++) map.show("mi3_01", at("mi3_01", 421), tones, 590, 556, 1, 2, ~0u), map.finish();
         const int before = names;
-        map.show("mi4_01", at("mi4_01", 421), tones, 590, 556, 1, 2, ~0u);
+        map.show("mi3_01", at("mi3_01", 421), tones, 590, 556, 1, 2, ~0u);
         return names - before;
     };
     check(other(true) == 0, "no name is asked for again");
