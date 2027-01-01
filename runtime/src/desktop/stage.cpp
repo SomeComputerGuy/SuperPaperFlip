@@ -188,10 +188,12 @@ int Stage::event(const SDL_Event& e) {
         case SDLK_ESCAPE:
             if (!e.key.repeat) return kBack;
             break;
-        case SDLK_F11: toggle_fullscreen(); break;
+        case SDLK_F11:
+            if (!e.key.repeat) toggle_fullscreen();
+            break;
         case SDLK_RETURN:
             if (e.key.mod & SDL_KMOD_ALT) {
-                toggle_fullscreen();
+                if (!e.key.repeat) toggle_fullscreen();
                 break;
             }
             [[fallthrough]];
