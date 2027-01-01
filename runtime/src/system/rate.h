@@ -9,7 +9,6 @@
 
 #include "../recomp/program.h"
 #include "../recomp/source.h"
-#include "natives.h"
 
 namespace rate {
 
@@ -26,8 +25,7 @@ float left();             // how much of the way of this step what moves still h
 void retrace(Cpu* c);     // the console's
 void state_loaded();
 
-// Adds the instructions of this program, which is one that we know or was made from it (`map`). One that was changed at these places
-// stays at 60.
-bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err);
+// Adds the instructions of this program. One that is not as we know it at these places stays at 60.
+bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites, std::string& err);
 
 }  // namespace rate

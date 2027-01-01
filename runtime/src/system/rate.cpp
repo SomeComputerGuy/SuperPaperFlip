@@ -259,7 +259,7 @@ struct Place {
     uint32_t code, mask, to_code, to_mask;  // the instructions here and where it goes on; not in the mask: how far away something is
     uint32_t at[7];
 };
-enum Variable : int32_t { kGlobals = 100, kCameraNumber, kVariables, kCamera = kVariables, kLoop, kDisc };  // up to kVariables: at an instruction that uses it
+enum Variable : int32_t { kGlobals = 100, kCameraNumber, kVariables, kCamera = kVariables, kLoop };  // up to kVariables: at an instruction that uses it
 #include "rate_places.inc"
 
 }  // namespace
@@ -285,24 +285,25 @@ void state_loaded() {
     g_drawings.clear(), g_cameras.clear();
 }
 
-bool find_sites(const recomp::Program& program, const console::Map& map, std::vector<recomp::Site>& sites, std::string& err) {
-    const auto drawing = std::ranges::find_if(kPlaces, [](const Place& p) { return p.to == kDisc; });
-    const auto its = map.find("dispDraw");
-    const size_t disc = its == map.end() ? std::size(drawing->at) : (size_t)(std::ranges::find(drawing->at, its->second) - drawing->at);
-    if (disc == std::size(drawing->at)) return err = "the places for more than 60 pictures a second are not known in this program", false;
+bool find_sites(const recomp::Program& program, std::vector<recomp::Site>& sites, std::string& err) {
     const auto word = [&](uint32_t at) { return program.inText(at) ? program.word(at) : 0; };
     uint32_t small[2] = {};  // r2 and r13: set in the start-up code by lis and ori
     for (uint32_t i = 0; i < 2; i++)
         for (uint32_t at = program.entry, r = i ? 13 : 2; at < program.entry + 0x1000 && !small[i]; at += 4)
             if (word(at) >> 16 == (0x3C00 | r << 5) && word(at + 4) >> 16 == (0x6000 | r << 5 | r)) small[i] = word(at) << 16 | (word(at + 4) & 0xFFFF);
-    g_possible = small[0] && small[1] && std::ranges::all_of(kPlaces, [&](const Place& p) {
-        const uint32_t at = p.at[disc];
-        return !at || ((word(at) & p.mask) == p.code && (!p.to_mask || (word(at + p.to) & p.to_mask) == p.to_code));
-    });
+    const auto fits = [&](size_t disc) {
+        return std::ranges::all_of(kPlaces, [&](const Place& p) {
+            const uint32_t at = p.at[disc];
+            return !at || ((word(at) & p.mask) == p.code && (!p.to_mask || (word(at + p.to) & p.to_mask) == p.to_code) &&
+                           (p.to != kLoop || std::ranges::all_of(std::array{4u, 12u}, [&](uint32_t i) { return (word(at + i) & 0xFC000003) == 0x48000001; })));
+        });
+    };
+    size_t disc = 0;
+    while (disc < std::size(kPlaces[0].at) && !fits(disc)) disc++;
+    g_possible = small[0] && small[1] && disc < std::size(kPlaces[0].at);
     if (!g_possible) return LOG("[rate] the program was changed where more than 60 pictures a second need it as it was"), true;
     for (auto& list : g_lists) list.clear();
-    uint32_t disc_at;
-    uint32_t* const variables[] = {&g_at.globals, &g_at.camera, &g_call.camera, &g_call.loop, &disc_at};
+    uint32_t* const variables[] = {&g_at.globals, &g_at.camera, &g_call.camera, &g_call.loop};
     for (const Place& p : kPlaces) {
         const uint32_t at = p.at[disc];
         if (!at) continue;
@@ -311,7 +312,6 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         else if (p.to >= kGlobals) *variables[p.to - kGlobals] = small[(word(at) >> 16 & 31) == 13] + (uint32_t)(int16_t)word(at);
         else g_lists[p.to].push_back(at);
     }
-    if (!std::ranges::all_of(std::array{0u, 4u, 12u}, [&](uint32_t i) { return (word(g_call.loop + i) & 0xFC000003) == 0x48000001; })) return err = "the program's loop is not as expected", false;
     const auto called = [&](uint32_t at) { return at + ((int32_t)(word(at) << 6) >> 6 & ~3); };
     g_call.before = called(g_call.loop), g_call.draw = called(g_call.loop + 4), g_call.done = called(g_call.loop + 12);
     for (auto& list : g_lists) std::ranges::sort(list);
