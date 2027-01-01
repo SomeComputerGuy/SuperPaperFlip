@@ -31,11 +31,11 @@ Part drawn(const Drawing& d, Part p) {
 
 Enlarger::Enlarger() = default;
 Enlarger::~Enlarger() {
-    net_.reset();
+    chip_.reset();
     ncnn::destroy_gpu_instance();
 }
-bool Enlarger::reads_bc7() const { return net_->vulkan_device()->info.physicalDevicefeatures().textureCompressionBC; }
-bool Enlarger::reads_astc() const { return net_->vulkan_device()->info.physicalDevicefeatures().textureCompressionASTC_LDR; }
+bool Enlarger::reads_bc7() const { return ncnn::get_gpu_info().physicalDevicefeatures().textureCompressionBC; }
+bool Enlarger::reads_astc() const { return ncnn::get_gpu_info().physicalDevicefeatures().textureCompressionASTC_LDR; }
 
 // The driver that the app brings can't drive every chip.
 static int chips() {
@@ -85,16 +85,20 @@ static bool right(const ncnn::Net& chip) {
     return true;
 }
 
-std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
+std::unique_ptr<Enlarger> Enlarger::open() {
     std::unique_ptr<Enlarger> e(new Enlarger);
-    if (chips() < 1) return nullptr;
-    if (!(e->net_ = load(true))) {
-        error = "the network can't be loaded";
-        return nullptr;
-    }
-    if (!right(*e->net_)) return nullptr;
-    return e;
+    return chips() < 1 ? nullptr : std::move(e);
 }
+
+bool Enlarger::use_chip(std::string& error) {
+    // PowerVR's driver crashes in it (Pixel 11), and on others of its chips ncnn's results are wrong now and then: https://github.com/Tencent/ncnn/issues/6935
+    constexpr uint32_t kImagination = 0x1010;
+    if (ncnn::get_gpu_info().vendor_id() == kImagination) return false;
+    if (!(chip_ = load(true))) error = "the network can't be loaded";
+    else if (!right(*chip_)) chip_.reset();
+    return by_chip();
+}
+void Enlarger::leave_chip() { chip_.reset(); }
 
 // Asked once: several threads want to know it, and ncnn has one instance for all of them.
 std::string Enlarger::chip() {
@@ -110,12 +114,13 @@ std::string Enlarger::chip() {
     return known;
 }
 
-std::vector<Color> Enlarger::run(const std::vector<Color>& colors, const Drawing& d) {
+static std::vector<Color> enlarged(const ncnn::Net& net, const std::vector<Color>& colors, const Drawing& d, const std::function<bool()>& stop) {
     const int w = d.w, h = d.h, wide = w * kTimes, across = (w + kTile - 1) / kTile, down = (h + kTile - 1) / kTile;
     std::vector<Color> out(size_t(wide) * h * kTimes);
     for (int y = 0; y < h * kTimes; y++)
         for (int x = 0; x < wide; x++) out[size_t(y) * wide + x] = colors[size_t(y / kTimes) * w + x / kTimes];
     for (int n = 0; n < across * down; n++) {
+        if (stop && stop()) return {};
         const int column = n % across, row = n / across;
         const Part all{w * column / across, h * row / down, w * (column + 1) / across, h * (row + 1) / down}, p = drawn(d, all);
         if (p.x0 >= p.x1 || p.y0 >= p.y1) continue;
@@ -130,7 +135,7 @@ std::vector<Color> Enlarger::run(const std::vector<Color>& colors, const Drawing
                 const Color* from = &colors[size_t(std::clamp(p.y0 + y - above, 0, h - 1)) * w];
                 for (int x = 0; x < in.w; x++) to[x] = from[std::clamp(p.x0 + x - left, 0, w - 1)][c] / 255;
             }
-        ncnn::Extractor e = net_->create_extractor();
+        ncnn::Extractor e = net.create_extractor();
         ncnn::Mat result;
         if (e.input("data", in) || e.extract("output", result) || result.w != in.w * kTimes || result.h != in.h * kTimes || result.c != 3) return {};
         for (int c = 0; c < 3; c++)
@@ -141,6 +146,12 @@ std::vector<Color> Enlarger::run(const std::vector<Color>& colors, const Drawing
             }
     }
     return out;
+}
+
+std::vector<Color> Enlarger::run(const std::vector<Color>& colors, const Drawing& d) const { return enlarged(*chip_, colors, d, {}); }
+std::vector<Color> Enlarger::run_by_processor(const std::vector<Color>& colors, const Drawing& d, const std::function<bool()>& stop) {
+    std::call_once(loaded_, [&] { processor_ = load(false); });
+    return processor_ ? enlarged(*processor_, colors, d, stop) : std::vector<Color>();
 }
 
 }  // namespace redraw

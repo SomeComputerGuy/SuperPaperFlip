@@ -320,10 +320,30 @@ void faults(const std::string& path) {
         check(p->ended_by(chip) == n && p->deaths(7) == n, "each end is counted, whatever the player wants");
         p->trying(chip), p->begin(7);
     }
-    check(!make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "a driver that ends the app is given up");
-    try_again(path);
-    check(!done(path, "A") && make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A"), "unless the player wants it tried again");
+    const auto all_there = [&] { return make_pictures(disc, path, "A", limits, progress, never).empty() && done(path, "A") && Pictures::open(path)->count() == 2 * Disc::kFiles; };
+    check(all_there() && Pictures::open(path)->gave_up(chip), "where the driver ends the app, the processor draws them all");
     check(!Pictures::open(path)->ended_by(chip), "a whole run leaves no note");
+    // as good as the chip's: a driver that fails at once, against none that does
+    const std::string other = path + "-chip";
+    Pictures::remove(other);
+    check(make_pictures(disc, other, "A", limits, progress, never).empty() && !Pictures::open(other)->gave_up(chip), "here the chip draws them");
+    Pictures::remove(path);
+    for (int n = 0; n < 2; n++) check(Pictures::make(path, Pictures::open(other)->packing())->trying("opening, " + chip), "it ended as the chip was tried");
+    check(all_there() && Pictures::open(path)->gave_up(chip) && !Pictures::open(path)->ended_by("opening, " + chip), "after the second time the processor does it");
+    {
+        const auto by_processor = Pictures::open(path), by_chip = Pictures::open(other);
+        size_t same = 0, bytes = 0;
+        for (const uint64_t texture : by_chip->textures()) {
+            const auto a = by_processor->find(texture), b = by_chip->find(texture);
+            check(a && b && a->w == b->w && a->h == b->h && a->smaller == b->smaller, "both have the same pictures");
+            if (!a || !b) continue;
+            const std::vector<uint8_t> x = by_processor->read(*a), y = by_chip->read(*b);
+            check(!x.empty() && x.size() == y.size(), "of the same size");
+            for (size_t i = 0; i < std::min(x.size(), y.size()); i++) same += x[i] == y[i], bytes++;
+        }
+        printf("processor and chip: %zu of %zu packed bytes are the same\n", same, bytes);
+    }
+    Pictures::remove(other);
     Pictures::remove(path);
     {
         const auto p = Pictures::make(path, std::nullopt);
@@ -331,10 +351,10 @@ void faults(const std::string& path) {
             std::vector<uint8_t> f;
             art::Picture picture;
             check(disc.file("f_" + std::to_string(n) + ".tpl", f) && art::picture(art::Bytes(f), 0, picture), "the made-up file is right");
-            for (int times = 0; times < 2; times++) p->trying(chip), p->begin(picture.texture);
+            for (int times = 0; times < (n ? 4 : 2); times++) p->begin(picture.texture);
         }
     }
-    check(make_pictures(disc, path, "A", limits, progress, never).empty() && Pictures::open(path)->count() == 2 * Disc::kFiles - 2, "two pictures that the app died of are left out, no others");
+    check(make_pictures(disc, path, "A", limits, progress, never).empty() && Pictures::open(path)->count() == 2 * Disc::kFiles - 1, "a picture that the app died of without the chip, too, is left out, no others");
 }
 
 // `specks` of 2 x 2 texels in another colour: no simple shape, however many
