@@ -11,6 +11,7 @@ import android.util.Log;
 
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 /** The pages and questions about the folders of the player's own. */
 final class FolderPage {
@@ -27,11 +28,7 @@ final class FolderPage {
 
     String place(int kind) { return kind == Folders.SETTINGS && !Folders.custom(kind) ? a.getString(R.string.folder_in_app) : shown(at(kind)); }
 
-    String shown(File f) {
-        StorageVolume v = a.getSystemService(StorageManager.class).getStorageVolume(f);
-        File top = v == null ? null : v.getDirectory();
-        return top != null && (f.equals(top) || f.getPath().startsWith(top.getPath() + "/")) ? v.getDescription(a) + f.getPath().substring(top.getPath().length()) : f.getPath();
-    }
+    String shown(File f) { return FilePage.shown(a, f); }
 
     private String day(long at) {
         java.util.Locale l = a.getResources().getConfiguration().getLocales().get(0);
@@ -61,11 +58,9 @@ final class FolderPage {
                 .button(R.string.opt_cancel, null).primary();
     }
 
-    void changeTo(int kind, File to) {
-        a.apart(() -> look(kind, to), l -> change(kind, l));
-    }
+    void changeTo(int kind, File to) { a.read(() -> look(kind, to), (now, l) -> now.folderPage.change(kind, l)); }
 
-    private void tell(CharSequence text) { new GameDialog(a).title(R.string.folders_title).message(text).button(R.string.opt_ok, null).show(); }
+    private void tell(CharSequence text) { a.showHeld(new GameDialog(a).title(R.string.folders_title).message(text).button(R.string.opt_ok, null)); }
 
     private void tell(int text) { tell(a.getText(text)); }
 
@@ -81,11 +76,7 @@ final class FolderPage {
         if (kind == Folders.SETTINGS)
             new GameDialog(a).title(R.string.folder_change_title).message(a.getString(R.string.folder_settings_back, shown(at(kind))))
                     .button(R.string.opt_cancel, null)
-                    .button(R.string.folder_change, () -> {
-                        if (Folders.use(a, kind, standard(kind))) Folders.load(a);
-                        else tell(R.string.folder_not_saved);
-                        a.folderMenu.run();
-                    }).show();
+                    .button(R.string.folder_change, () -> changeSettings(() -> Folders.use(a, kind, standard(kind)))).show();
         else changeTo(kind, standard(kind));
     }
 
@@ -132,7 +123,7 @@ final class FolderPage {
             tell(R.string.folder_not_local);
             return;
         }
-        a.apart(() -> look(kind, Folders.in(kind, new File(Native.folderBase(kind, f.getPath())))), l -> change(kind, l));
+        a.read(() -> look(kind, Folders.in(kind, new File(Native.folderBase(kind, f.getPath())))), (now, l) -> now.folderPage.change(kind, l));
     }
 
     private File path(Uri tree) {
@@ -165,18 +156,31 @@ final class FolderPage {
         return new GameDialog(a).message(words + "\n\n" + a.getString(R.string.folder_restart)).button(R.string.opt_cancel, null);
     }
 
-    private void use(int kind, File to) {
-        if (Folders.use(a, kind, to)) a.restartFresh();
-        else tell(R.string.folder_not_saved);
+    private void use(int kind, File to) { changeAndRestart(() -> Folders.use(a, kind, to), R.string.folder_not_saved); }
+
+    private void copyTo(int kind, File to) { changeAndRestart(() -> Folders.copyLater(a, kind, to), R.string.folder_not_saved); }
+
+    private void changeAndRestart(Callable<Boolean> work, int failed) {
+        a.change(work, (now, done) -> {
+            if (Boolean.TRUE.equals(done)) now.restartFresh();
+            else now.folderPage.tell(failed);
+        });
     }
 
-    private void copyTo(int kind, File to) {
-        if (Folders.copyLater(a, kind, to)) a.restartFresh();
-        else tell(R.string.folder_not_saved);
+    /** They are at another place then. */
+    private void changeSettings(Callable<Boolean> work) {
+        a.change(() -> {
+            final boolean done = work.call();
+            if (done) Folders.load(a);
+            return done;
+        }, (now, done) -> {
+            if (!Boolean.TRUE.equals(done)) now.folderPage.tell(R.string.folder_not_saved);
+            now.folderMenu.run();
+        });
     }
 
     private void change(int kind, Look l) {
-        if (!fits(l)) return;
+        if (l == null || !fits(l)) return;
         final File to = l.to, now = l.now;
         if (kind == Folders.SETTINGS) {
             changeSettings(l);
@@ -185,39 +189,31 @@ final class FolderPage {
         final boolean there = l.there, mine = l.mine;
         String use = a.getString(R.string.folder_use, shown(to));
         if (!there && !mine) {
-            question(use).title(R.string.folder_change_title).button(R.string.folder_change, () -> use(kind, to)).show();
+            a.showHeld(question(use).title(R.string.folder_change_title).button(R.string.folder_change, () -> use(kind, to)));
         } else if (!there) {
             long mb = (l.size + (1 << 20) - 1) >> 20;
-            question(use + "\n\n" + a.getString(R.string.folder_copied, String.valueOf(mb)) + " " + a.getString(R.string.folder_old_stay, shown(now)))
-                    .title(R.string.folder_change_title).button(R.string.folder_change, () -> copyTo(kind, to)).show();
+            a.showHeld(question(use + "\n\n" + a.getString(R.string.folder_copied, String.valueOf(mb)) + " " + a.getString(R.string.folder_old_stay, shown(now)))
+                    .title(R.string.folder_change_title).button(R.string.folder_change, () -> copyTo(kind, to)));
         } else if (!mine) {
-            question(a.getString(R.string.folder_there_only, shown(to), day(l.changed))).title(R.string.folder_change_title)
-                    .button(R.string.folder_use_those, () -> use(kind, to)).show();
+            a.showHeld(question(a.getString(R.string.folder_there_only, shown(to), day(l.changed))).title(R.string.folder_change_title)
+                    .button(R.string.folder_use_those, () -> use(kind, to)));
         } else {
-            both(l, shown(now), "\n\n" + a.getString(R.string.folder_restart))
-                    .button(R.string.folder_use_those, () -> use(kind, to)).button(R.string.folder_copy_mine, () -> copyTo(kind, to)).show();
+            a.showHeld(both(l, shown(now), "\n\n" + a.getString(R.string.folder_restart))
+                    .button(R.string.folder_use_those, () -> use(kind, to)).button(R.string.folder_copy_mine, () -> copyTo(kind, to)));
         }
     }
 
     private void changeSettings(Look l) {
         final File to = l.to;
-        Runnable mine = () -> {
-            boolean ok = Folders.moveSettings(a, to);
-            if (ok) Folders.load(a);
-            else tell(R.string.folder_not_saved);
-            a.folderMenu.run();
-        };
+        final Runnable mine = () -> changeSettings(() -> Folders.moveSettings(a, to));
         if (!l.there) {
-            new GameDialog(a).title(R.string.folder_change_title).message(a.getString(R.string.folder_use, shown(to)) + "\n\n" + a.getString(R.string.folder_settings_info))
-                    .button(R.string.opt_cancel, null).button(R.string.folder_change, mine).show();
+            a.showHeld(new GameDialog(a).title(R.string.folder_change_title).message(a.getString(R.string.folder_use, shown(to)) + "\n\n" + a.getString(R.string.folder_settings_info))
+                    .button(R.string.opt_cancel, null).button(R.string.folder_change, mine));
             return;
         }
-        both(l, place(Folders.SETTINGS), "")
-                .button(R.string.folder_use_those, () -> {
-                    if (Folders.takeSettings(a, to)) a.restartFresh();
-                    else tell(R.string.folder_settings_bad);
-                })
-                .button(R.string.folder_copy_mine, mine).show();
+        a.showHeld(both(l, place(Folders.SETTINGS), "")
+                .button(R.string.folder_use_those, () -> changeAndRestart(() -> Folders.takeSettings(a, to), R.string.folder_settings_bad))
+                .button(R.string.folder_copy_mine, mine));
     }
 
     void deleteOld(int kind, File old) {
@@ -239,9 +235,10 @@ final class FolderPage {
     }
 
     void tryAgain() {
-        a.apart(() -> Folders.missing(CrashLogs.work(a)), missing -> {
-            if (missing.isEmpty()) a.restartFresh();
-            else a.showFoldersMissing(missing);
+        a.read(() -> Folders.missing(CrashLogs.work(a)), (now, missing) -> {
+            if (missing == null) return;
+            if (missing.isEmpty()) now.restartFresh();
+            else now.showFoldersMissing(missing);
         });
     }
 
@@ -253,12 +250,11 @@ final class FolderPage {
         }
         new GameDialog(a).title(R.string.folder_missing_sure).message(words + a.getString(R.string.folder_missing_back))
                 .button(R.string.opt_back, null)
-                .button(R.string.folder_usual, () -> {
+                .button(R.string.folder_usual, () -> changeAndRestart(() -> {
                     boolean ok = true;
                     for (int kind : missing) ok &= Folders.use(a, kind, standard(kind));
-                    if (ok) a.restartFresh();
-                    else tell(R.string.folder_not_saved);
-                }).show();
+                    return ok;
+                }, R.string.folder_not_saved)).show();
     }
 
     void copy(int kind) {
@@ -275,7 +271,7 @@ final class FolderPage {
     private static long mb(long bytes) { return (bytes + (1 << 20) - 1) >> 20; }
 
     void copied(String err) {
-        a.placeFolders();
+        MainActivity.placeFolders(a);
         if (err == null) {
             a.checkAndStart();
             return;

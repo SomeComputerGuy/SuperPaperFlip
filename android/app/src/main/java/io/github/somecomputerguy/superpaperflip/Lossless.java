@@ -27,7 +27,6 @@ final class Lossless {
 
     Lossless(MainActivity a) { this.a = a; }
 
-
     static File dll(Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
     boolean there() { return dll(a).isFile(); }
@@ -166,30 +165,20 @@ final class Lossless {
     }
 
     void take(Uri file) {
-        final File to = dll(a), part = new File(to.getParentFile(), "Lossless.dll.new");
+        a.fetch(R.string.folder_copying, file, LARGEST, (now, copy, why) -> {
+            if (copy != null) now.lossless.take(copy);
+            else now.lossless.taken(why.equals("too_large") ? "why_dll" : why);
+        }, now -> {});
+    }
+
+    private void take(File copy) {
+        final File to = dll(a);
         a.withProgress(R.string.folder_copying, () -> {
-            String problem = "why_file";
             to.getParentFile().mkdirs();
-            try (InputStream in = a.getContentResolver().openInputStream(file); OutputStream out = new FileOutputStream(part)) {
-                if (in == null) throw new FileNotFoundException("no data");
-                final byte[] some = new byte[1 << 16];
-                long size = 0;
-                while (size <= LARGEST) {
-                    problem = "why_file";
-                    final int n = in.read(some);
-                    problem = "why_not_written";
-                    if (n <= 0) break;
-                    out.write(some, 0, n);
-                    size += n;
-                }
-                out.flush();
-                problem = size > LARGEST ? "why_dll" : Native.checkFrameGenDll(part.getAbsolutePath());
-            } catch (IOException | SecurityException e) {
-                Log.w("superpaperflip", "Lossless.dll", e);
-            }
+            String problem = Native.checkFrameGenDll(copy.getAbsolutePath());
             if (problem == null) Native.applyFrameGen(false, "", false, 1, 2, true);  // it has read the one from before
-            if (problem == null && !part.renameTo(to)) problem = "why_not_written";
-            if (problem != null) part.delete();
+            if (problem == null && !copy.renameTo(to)) problem = "why_not_written";
+            if (problem != null && !copy.delete()) Log.w("superpaperflip", "not deleted: " + copy);
             return problem == null ? "" : problem;
         }, (now, problem) -> now.lossless.taken(problem));
     }
@@ -208,7 +197,7 @@ final class Lossless {
             return;
         }
         choose(now, () -> {
-            if (FrameRate.lossless(rate())) say(a.getString(tested() ? R.string.fg_dll_ok : R.string.fg_dll_untested));
+            if (FrameRate.lossless(rate())) say(a.getString(tested() ? R.string.fg_dll_ok : R.string.fg_dll_untested));  // whether it runs is known with the next picture: state()
             else done();
         });
     }

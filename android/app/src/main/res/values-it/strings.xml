@@ -154,8 +154,8 @@
     <string name="opt_fg_remove_dll">Rimuovi Lossless.dll</string>
     <string name="opt_fg_remove_confirm">Rimuovere Lossless.dll dall\'app? La generazione di fotogrammi resta disattivata finché non la selezioni di nuovo.</string>
     <string name="fg_bad_dll">Questo file non si può usare: %1$s</string>
-    <string name="fg_dll_ok">Lossless.dll è pronta e la generazione di fotogrammi è attiva.</string>
-    <string name="fg_dll_untested">Lossless.dll è installata e la generazione di fotogrammi è attiva, ma questa versione non è stata testata con l\'app: i fotogrammi generati potrebbero apparire sbagliati. In tal caso seleziona un\'altra Lossless.dll. Il README dell\'app indica la versione testata.</string>
+    <string name="fg_dll_ok">Lossless.dll è pronta. La generazione di fotogrammi inizia quando il gioco riprende.</string>
+    <string name="fg_dll_untested">Lossless.dll è installata e la generazione di fotogrammi inizia quando il gioco riprende, ma questa versione non è stata testata con l\'app: i fotogrammi generati potrebbero apparire sbagliati. In tal caso seleziona un\'altra Lossless.dll. Il README dell\'app indica la versione testata.</string>
     <string name="fg_risk_title">Generazione di fotogrammi su questa GPU</string>
     <string name="fg_risk_text">Su questa GPU (%1$s) la generazione di fotogrammi può bloccare la GPU. Il gioco può chiudersi e, in rari casi, l\'intero dispositivo può bloccarsi o riavviarsi.</string>
     <string name="fg_risk_accept">Attiva comunque</string>

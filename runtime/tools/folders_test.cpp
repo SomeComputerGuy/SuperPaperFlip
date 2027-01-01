@@ -152,6 +152,13 @@ static void cut_short(const fs::path& at) {
     places(data);
     fs::rename(at / "away", card);
     check(places(data).old().empty() && read(there) == "theirs", "also when the card comes back later");
+    start();
+    const std::string before = read(data / "folders");
+    static int asked = 0;
+    folders::g_away = [](const fs::path& path) { return path.generic_string().find("/card/save") != std::string::npos && asked++ > 0; };
+    places(data);
+    folders::g_away = nullptr;
+    check(read(data / "folders") == before, "a drive that is given up meanwhile: the list stays as it is");
 
     fs::remove_all(at);
     for (const char* name : {"slot5.state", "auto1.state", "auto2.png", "last.state", "slot1.state.new", "slot2.new.png", "last.state.new", "slot3.state.old", "slot3.old.png", "slot6.state", "notes.txt"}) put(data / "states" / name, name);

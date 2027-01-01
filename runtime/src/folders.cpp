@@ -496,6 +496,7 @@ void Places::mend() {
         std::erase_if(now, [](const auto& l) { return l.first == kAside; });
         if (!aside.empty() && fs::exists(aside, e)) note_copy(now, kind, aside);
         if (fs::exists(unfinished(made), e)) forget_unfinished(made);
+        if (away(made)) return;  // since then: another folder may have been chosen
         if (!fs::exists(unfinished(made), e) && fs::exists(fs::path(made).parent_path(), e)) store(std::move(now));
     }
 }

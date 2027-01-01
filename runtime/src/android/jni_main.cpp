@@ -266,14 +266,21 @@ JNI_FN(jstring, backupWriteTo)(JNIEnv* env, jclass, jstring file, jint parts, js
 JNI_FN(void, backupRemoveUnfinished)(JNIEnv* env, jclass, jstring note) { backup::remove_unfinished(jstr(env, note)); }
 JNI_FN(jboolean, backupHasRoom)(JNIEnv*, jclass, jint file, jlong size) { return backup::has_room(file, (uint64_t)size); }
 JNI_FN(jboolean, backupCopyOver)(JNIEnv*, jclass, jint whole, jint file) { return backup::copy_over(whole, file); }
+static std::atomic<bool> g_stop_backup{false};
+JNI_FN(void, backupStop)(JNIEnv*, jclass) { g_stop_backup = true; }
+static bool backup_stopped() { return g_stop_backup; }
 JNI_FN(jobjectArray, backupRead)(JNIEnv* env, jclass, jobjectArray names, jintArray fds) {
     std::vector<jint> open((size_t)env->GetArrayLength(fds));
     env->GetIntArrayRegion(fds, 0, (jsize)open.size(), open.data());
     std::vector<backup::File> files;
     for (size_t i = 0; i < open.size(); i++) files.push_back({jstr(env, (jstring)env->GetObjectArrayElement(names, (jsize)i)), open[i]});
-    return found(env, backup::read(files));
+    g_stop_backup = false;
+    return found(env, backup::read(files, backup_stopped));
 }
-JNI_FN(jobjectArray, backupReadFolder)(JNIEnv* env, jclass, jstring folder) { return found(env, backup::read_folder(jstr(env, folder))); }
+JNI_FN(jobjectArray, backupReadFolder)(JNIEnv* env, jclass, jstring folder) {
+    g_stop_backup = false;
+    return found(env, backup::read_folder(jstr(env, folder), backup_stopped));
+}
 JNI_FN(jobjectArray, backupReadKept)(JNIEnv* env, jclass, jstring id) { return found(env, backup::read_kept(jstr(env, id))); }
 JNI_FN(jobjectArray, backupRestore)(JNIEnv* env, jclass, jint parts, jstring settings) {
     std::vector<std::string> all;
@@ -483,7 +490,7 @@ JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
     else if (g_second.plan.page == hud::Page::Files) page_scene(1).place_files(w, h);
     else page_scene(1).place_alone(w, h, g_started);
 }
-// Its pictures are read beside the game, which takes seconds: it is made in the black of the game's start, long before the first level.
+// Its pictures are read beside the game, which takes seconds: it is made in the black of the game's start, or anew when a lost disc is back.
 void level_page() {
     if (g_second.page) return;
     g_second.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); }, art::read_icons(g_game->disc(), larger()),
@@ -495,6 +502,7 @@ void level_page() {
 static struct Fades {
     enum State { None, Reading, There, Failed };  // Failed: until the disc is back
     std::atomic<State> state{None};
+    std::atomic<bool> again{false};  // the disc is back: a read from before that fails now is tried once more
     std::array<art::Picture, 3> shapes;
     void read(std::shared_ptr<disc::Partition> disc) {
         if (state != None) return;
@@ -508,14 +516,16 @@ static struct Fades {
                 for (uint32_t& v : shapes[i].pixels) v = (v & 0xFF) * 0x01010101;  // as a bitmap has it: multiplied
             }
             state = good ? There : Failed;
+            look_again();
         }).detach();
     }
+    void look_again() { if (state == Failed && again.exchange(false)) state = None; }
 } g_fades;
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
     const bool back = g_second.disc_back.exchange(false);
-    if (back && g_fades.state == Fades::Failed) g_fades.state = Fades::None;
+    if (back) g_fades.again = true, g_fades.look_again();
     if (back && g_second.page) {
         g_second.pieces = nullptr;
         std::thread([old = std::move(g_second.page)] {}).detach();  // its end waits for what it is reading
@@ -664,6 +674,7 @@ JNI_FN(jint, frameRate)(JNIEnv*, jclass) { return live::frame_rate(); }
 JNI_FN(jboolean, statesWorking)(JNIEnv*, jclass) { return g_started && states::working(); }
 JNI_FN(void, holdStart)(JNIEnv*, jclass, jboolean on) { states::hold_start(on); }
 JNI_FN(jboolean, waitsAtStart)(JNIEnv*, jclass) { return states::waits_at_start(); }
+JNI_FN(jboolean, readsState)(JNIEnv*, jclass) { return states::reads(); }
 JNI_FN(jint, newestState)(JNIEnv*, jclass) { return states::newest(); }
 JNI_FN(void, saveOnLeave)(JNIEnv*, jclass) { if (g_started) states::save_on_leave(); }
 // the game writes a file now

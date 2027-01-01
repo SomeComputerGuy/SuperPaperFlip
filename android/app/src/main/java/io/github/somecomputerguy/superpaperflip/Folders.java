@@ -25,7 +25,7 @@ final class Folders {
     private static final long WRITE_AFTER_MS = 500;
 
     private static final String[] chosen = new String[NAMES.length];
-    private static boolean loaded, settingsRead, copyTried;
+    private static boolean loaded, copyTried;
     private static int job = -1;
 
     private Folders() {}
@@ -81,6 +81,13 @@ final class Folders {
 
     static boolean allowed() { return Environment.isExternalStorageManager(); }
 
+    /** the kinds with a folder of the player's own */
+    static List<Integer> customOnes() {
+        List<Integer> l = new ArrayList<>();
+        for (int k = 0; k < NAMES.length; k++) if (custom(k)) l.add(k);
+        return l;
+    }
+
     static List<Integer> missing(File base) {
         List<Integer> l = new ArrayList<>();
         for (int k = 0; k < NAMES.length; k++) {
@@ -130,25 +137,25 @@ final class Folders {
 
     private static SharedPreferences state(Context c) { return c.getSharedPreferences("folders", Context.MODE_PRIVATE); }
 
-    static void readSettings(Context c) {
-        if (settingsRead) return;
-        settingsRead = true;
-        loadOnce(c);
-        if (!custom(SETTINGS) || !allowed() || state(c).getBoolean(UNWRITTEN, false)) return;
+    /** Those in a file of the player's own, which are to be used from this start on, or null. */
+    static Properties ownSettings(Context c) {
+        if (!custom(SETTINGS) || !allowed() || state(c).getBoolean(UNWRITTEN, false)) return null;
         File f = at(null, SETTINGS);
-        if (f.isFile()) read(c, f);
+        return f.isFile() ? read(f) : null;
     }
 
-    static boolean read(Context c, File f) {
+    private static Properties read(File f) {
         Properties p = new Properties();
         try (java.io.InputStream in = Files.newInputStream(f.toPath())) {
             p.load(in);
         } catch (IOException | IllegalArgumentException e) {
             Log.w("superpaperflip", "settings in " + f, e);
-            return false;
+            return null;
         }
-        return p.isEmpty() || p.equals(Backup.settings(prefs(c))) || Backup.use(p, prefs(c));
+        return p;
     }
+
+    static boolean take(Context c, Properties p) { return p.isEmpty() || p.equals(Backup.settings(prefs(c))) || Backup.use(p, prefs(c)); }
 
     static boolean write(Context c, File f) {
         Properties p = Backup.settings(prefs(c));
@@ -204,7 +211,8 @@ final class Folders {
             writer.removeCallbacksAndMessages(null);
             if (state(c).getBoolean(UNWRITTEN, false)) writeSettings(c);
             final Properties before = Backup.settings(prefs(c));
-            if (!read(c, from)) return false;
+            final Properties theirs = read(from);
+            if (theirs == null || !take(c, theirs)) return false;
             if (!use(c, SETTINGS, from)) {
                 Backup.use(before, prefs(c));
                 return false;

@@ -154,8 +154,8 @@
     <string name="opt_fg_remove_dll">Удалить Lossless.dll</string>
     <string name="opt_fg_remove_confirm">Удалить Lossless.dll из приложения? Генерация кадров будет выключена, пока вы не выберете его снова.</string>
     <string name="fg_bad_dll">Этот файл нельзя использовать: %1$s</string>
-    <string name="fg_dll_ok">Lossless.dll готов, генерация кадров включена.</string>
-    <string name="fg_dll_untested">Lossless.dll установлен и генерация кадров включена, но эта версия не проверялась с приложением: сгенерированные кадры могут выглядеть неправильно. Если так — выберите другой Lossless.dll. Проверенная версия названа в README приложения.</string>
+    <string name="fg_dll_ok">Lossless.dll готов. Генерация кадров начнётся, когда игра продолжится.</string>
+    <string name="fg_dll_untested">Lossless.dll установлен и генерация кадров начнётся, когда игра продолжится, но эта версия не проверялась с приложением: сгенерированные кадры могут выглядеть неправильно. Если так — выберите другой Lossless.dll. Проверенная версия названа в README приложения.</string>
     <string name="fg_risk_title">Генерация кадров на этом GPU</string>
     <string name="fg_risk_text">На этом GPU (%1$s) генерация кадров может подвесить GPU. Игра может упасть, а в редких случаях всё устройство зависнет или перезагрузится.</string>
     <string name="fg_risk_accept">Всё равно включить</string>

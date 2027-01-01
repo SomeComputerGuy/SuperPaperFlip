@@ -45,8 +45,9 @@ void set_auto(int minutes);  // of play between two automatic states, 0: none
 bool working();              // something is still being written: the app should not end yet
 
 // The last session. With hold_start(true) before the game runs it waits at its first retrace, until hold_start(false) or a
-// state is loaded.
+// state is loaded. hold_start(false) also gives up a load() whose file is still read: a drive may never answer.
 void hold_start(bool on);
+bool reads();  // such a file
 bool waits_at_start();
 // While it waits there: the newest state that belongs to the player's save files as they are, 0: none
 int newest();

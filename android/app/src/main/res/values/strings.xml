@@ -157,8 +157,8 @@
     <string name="opt_fg_remove_dll">Remove Lossless.dll</string>
     <string name="opt_fg_remove_confirm">Remove Lossless.dll from the app? Frame generation stays off until you select it again.</string>
     <string name="fg_bad_dll">This file can\'t be used: %1$s</string>
-    <string name="fg_dll_ok">Lossless.dll is ready and frame generation is on.</string>
-    <string name="fg_dll_untested">Lossless.dll is installed and frame generation is on, but this version hasn\'t been tested with the app: generated frames may look wrong. If they do, select another Lossless.dll. The app\'s README names the tested version.</string>
+    <string name="fg_dll_ok">Lossless.dll is ready. Frame generation starts when the game goes on.</string>
+    <string name="fg_dll_untested">Lossless.dll is installed and frame generation starts when the game goes on, but this version hasn\'t been tested with the app: generated frames may look wrong. If they do, select another Lossless.dll. The app\'s README names the tested version.</string>
     <string name="fg_risk_title">Frame generation on this GPU</string>
     <string name="fg_risk_text">On this GPU (%1$s), frame generation can make the GPU hang. The game may crash, and in rare cases the whole device may freeze or restart.</string>
     <string name="fg_risk_accept">Turn on anyway</string>

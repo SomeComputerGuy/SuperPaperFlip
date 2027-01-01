@@ -154,8 +154,8 @@
     <string name="opt_fg_remove_dll">Lossless.dll entfernen</string>
     <string name="opt_fg_remove_confirm">Lossless.dll aus der App entfernen? Die Bildgenerierung bleibt aus, bis du sie wieder auswählst.</string>
     <string name="fg_bad_dll">Diese Datei ist nicht nutzbar: %1$s</string>
-    <string name="fg_dll_ok">Lossless.dll ist bereit und die Bildgenerierung an.</string>
-    <string name="fg_dll_untested">Lossless.dll ist installiert und die Bildgenerierung an, aber diese Version wurde nicht mit der App getestet: Generierte Bilder können falsch aussehen. Dann wähle eine andere Lossless.dll. Die README der App nennt die getestete Version.</string>
+    <string name="fg_dll_ok">Lossless.dll ist bereit. Die Bildgenerierung beginnt, wenn das Spiel weitergeht.</string>
+    <string name="fg_dll_untested">Lossless.dll ist installiert, und die Bildgenerierung beginnt, wenn das Spiel weitergeht. Aber diese Version wurde nicht mit der App getestet: Generierte Bilder können falsch aussehen. Dann wähle eine andere Lossless.dll. Die README der App nennt die getestete Version.</string>
     <string name="fg_risk_title">Bildgenerierung auf dieser GPU</string>
     <string name="fg_risk_text">Auf dieser GPU (%1$s) kann die Bildgenerierung die GPU hängen lassen. Das Spiel kann abstürzen, und in seltenen Fällen kann das ganze Gerät einfrieren oder neu starten.</string>
     <string name="fg_risk_accept">Trotzdem einschalten</string>
