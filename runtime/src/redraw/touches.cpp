@@ -67,7 +67,35 @@ bool light_at_rim(uint64_t texture) {
     return std::ranges::find(all, texture) != all.end();
 }
 
-bool loses_lines(uint64_t texture) { return texture == 0xA6AF6FEA79DCA9E2; }  // map/an2_08, a wall of bricks
+bool loses_lines(uint64_t texture) {
+    static constexpr std::array<uint64_t, 12> all = {
+        0x4B27ED99C0E99FFE,  // map/mi3_01 16
+        0x54495A0F96DC2632,  // map/he1_01 12
+        0x75A6A9255FE215CA,  // map/mi3_06 14
+        0x7B07EEB0EE6E8DDD,  // map/aa2_01 5
+        0x82E5AFC97E93EED9,  // map/mac_30 1
+        0xA6AF6FEA79DCA9E2,  // map/an2_08, a wall of bricks
+        0xA9BAA9548E4E9457,  // map/aa2_01 2
+        0xB9811584C6A92079,  // map/sp1_01 6
+        0xC48F8D9BE1155806,  // a/e_dmen 53
+        0xE09F6609D01D20FB,  // a/OFF_house_01 0
+        0xEA37B99EBA8A3C02,  // map/aa2_01 1
+        0xFCBE50D53F558807,  // map/aa2_01 4
+    };
+    return std::ranges::find(all, texture) != all.end();
+}
+
+bool loses_rim(uint64_t texture) {
+    static constexpr std::array<uint64_t, 6> all = {
+        0x59FE18AF02F36ECE,  // map/mac_09 18
+        0x6B51F9001441E045,  // map/ta4_11 2
+        0x75A6A9255FE215CA,  // map/mi3_06 14
+        0xC48F8D9BE1155806,  // a/e_dmen 53
+        0xDB1BD7E8576D71B8,  // map/kri_00 10
+        0xDDA83AD3034132B9,  // a/e_nokoteki_j_2 12
+    };
+    return std::ranges::find(all, texture) != all.end();
+}
 
 Fine too_fine_for_shapes(uint64_t texture) {
     if (texture == 0xCDBA224115D77ECC || texture == 0xCC29AA3AFCD23EFE) return Fine::Other;  // wicon.tpl 330, a mask with a light on it, and 278, noodles

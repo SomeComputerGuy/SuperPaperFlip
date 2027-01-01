@@ -70,6 +70,11 @@ void correct_colors(std::vector<Color>& large, const std::vector<Color>& origina
 bool loses_lines(uint64_t texture);
 void bring_back(const Drawing& d, const std::vector<Color>& cleaned, std::vector<Color>& large);
 
+// The smooth edge shows places whose texels the disc left empty. In some drawings the network makes up colours for them: loses_rim().
+// Those get the colours of the drawing beside them; `edge` as outline() has it.
+bool loses_rim(uint64_t texture);
+void fill_edge(const Drawing& d, const std::vector<uint8_t>& edge, std::vector<Color>& large);
+
 // A round shape with a soft edge that only just reaches the edge of its picture is cut straight there, as nothing of the
 // softness is left. It gets the bow back that the next two lines of texels tell.
 void round_off(Drawing& d);

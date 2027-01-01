@@ -542,4 +542,65 @@ void bring_back(const Drawing& d, const std::vector<Color>& cleaned, std::vector
     }
 }
 
+void fill_edge(const Drawing& d, const std::vector<uint8_t>& edge, std::vector<Color>& large) {
+    constexpr int kAround = 2, kFew = 16;       // places of the large drawing that may have such a colour
+    constexpr float kOther = 40, kSeen = 64;    // of 255
+    const int w = d.w, h = d.h, wide = w * kTimes, high = h * kTimes;
+    // the nearest of the colours between those that the disc has around a texel
+    const auto own = [&](const Color& c, int x, int y, int around) {
+        Color low{255, 255, 255}, top{}, out = c;
+        bool any = false;
+        for (int v = std::max(y - around, 0); v <= std::min(y + around, h - 1); v++)
+            for (int u = std::max(x - around, 0); u <= std::min(x + around, w - 1); u++)
+                if (const uint32_t t = d.texels[size_t(v) * w + u]; t >> 31) {
+                    any = true;
+                    for (int k = 0; k < 3; k++) low[k] = std::min(low[k], float(t >> 8 * k & 255)), top[k] = std::max(top[k], float(t >> 8 * k & 255));
+                }
+        for (int k = 0; any && k < 3; k++) out[k] = std::clamp(c[k], low[k], top[k]);
+        return out;
+    };
+    const auto drawn = [&](int x, int y) { return bool(d.texels[size_t(y / kTimes) * w + x / kTimes] >> 31); };
+    const auto off = [&](int x, int y) {
+        const Color &c = large[size_t(y) * wide + x], n = own(c, x / kTimes, y / kTimes, kAround);
+        return std::max({std::abs(c[0] - n[0]), std::abs(c[1] - n[1]), std::abs(c[2] - n[2])}) > kOther;
+    };
+    int other = 0;
+    for (int y = 0; y < high; y++)
+        for (int x = 0; x < wide; x++) other += edge[size_t(y) * wide + x] >= kSeen && !drawn(x, y) && off(x, y);
+    if (other <= kFew) return;
+    // from what is drawn outwards, one place further each time; the network has let the empty ones in there too
+    std::vector<uint8_t> known(large.size());
+    for (int y = 0; y < high; y++)
+        for (int x = 0; x < wide; x++) {
+            if (!drawn(x, y)) continue;
+            const int u = x / kTimes, v = y / kTimes;
+            bool rim = false;
+            for (int b = std::max(v - 1, 0); b <= std::min(v + 1, h - 1); b++)
+                for (int a = std::max(u - 1, 0); a <= std::min(u + 1, w - 1); a++) rim |= !(d.texels[size_t(b) * w + a] >> 31);
+            Color& c = large[size_t(y) * wide + x];
+            if (rim) c = own(c, u, v, 1);
+            known[size_t(y) * wide + x] = 1;
+        }
+    for (int n = 0; n < kAround * kTimes; n++) {
+        std::vector<std::pair<size_t, Color>> now;
+        for (int y = 0; y < high; y++)
+            for (int x = 0; x < wide; x++) {
+                if (known[size_t(y) * wide + x]) continue;
+                Color sum{};
+                float count = 0;
+                for (int v = std::max(y - 1, 0); v <= std::min(y + 1, high - 1); v++)
+                    for (int u = std::max(x - 1, 0); u <= std::min(x + 1, wide - 1); u++) {
+                        const size_t j = size_t(v) * wide + u;
+                        if (!known[j]) continue;
+                        for (int k = 0; k < 3; k++) sum[k] += large[j][k];
+                        count++;
+                    }
+                if (!count) continue;
+                for (float& c : sum) c /= count;
+                now.push_back({size_t(y) * wide + x, sum});
+            }
+        for (const auto& [at, color] : now) large[at] = color, known[at] = 1;
+    }
+}
+
 }  // namespace redraw

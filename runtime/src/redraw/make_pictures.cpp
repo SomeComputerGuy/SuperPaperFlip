@@ -209,6 +209,7 @@ std::vector<uint32_t> draw(Job& j, const Stop& stop) {
     if (loses_lines(j.texture)) bring_back(j.drawing, j.clean, j.large);
     if (edge.empty()) edge = outline(j.drawing);
     if (edge.empty()) return {};
+    if (loses_rim(j.texture)) fill_edge(j.drawing, edge, j.large);
     if (j.emblem) put_on(*j.emblem, j.drawing, j.large);
     heart_glare(j.texture, j.drawing.w, j.drawing.h, j.large);
     cardboard(j.texture, j.drawing.w, j.drawing.h, j.large);

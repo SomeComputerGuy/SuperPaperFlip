@@ -591,6 +591,25 @@ void take_off(const Emblem& e, Drawing& d) {
             }
         return dark / all;
     };
+    // a glove behind the hat's dark line is as grey as the emblem's rim, but is not reached from there
+    std::vector<uint8_t> beside_it(e.colors.size());
+    std::vector<size_t> reached;
+    const auto reach = [&](int x, int y) {
+        const size_t i = e.place(x, y);
+        if (beside_it[i] || !e.drawn[i] || most(e.colors[i]) <= 72) return;
+        beside_it[i] = 1;
+        reached.push_back(i);
+    };
+    for (int y = 0; y < e.h; y++)
+        for (int x = 0; x < e.w; x++)
+            if (e.oval.inside(x + .5, y + .5) > 0) reach(x, y);
+    for (size_t n = 0; n < reached.size(); n++) {
+        const int x = int(reached[n]) % e.w, y = int(reached[n]) / e.w;
+        if (x) reach(x - 1, y);
+        if (x + 1 < e.w) reach(x + 1, y);
+        if (y) reach(x, y - 1);
+        if (y + 1 < e.h) reach(x, y + 1);
+    }
     for (int y = 0; y < e.h; y++)
         for (int x = 0; x < e.w; x++) {
             const size_t i = e.place(x, y);
@@ -606,7 +625,7 @@ void take_off(const Emblem& e, Drawing& d) {
             if (in > -1.6 && cut > -.6 && below < 3) what[i] = side;
             else if (on_line) what[i] = most(c) < 90 && below < .5 && near_dark(x, y, 90) > .66 ? Line : side;
             else if (cut < .3 && cut > -5 && in > -7 && below < .3 && (in > -1 || difference(c, e.ink) < 85 || near_dark(x, y, 95) > .3)) what[i] = Line;
-            else if (mixed && most(c) > 72 && (in > -6 || std::abs(below) < 5)) what[i] = near_dark(x, y, 72) > .62 ? Line : side;
+            else if (mixed && most(c) > 72 && (beside_it[i] || below > 0) && (in > -6 || std::abs(below) < 5)) what[i] = near_dark(x, y, 72) > .62 ? Line : side;
             else if (in > -3.6 && below < 0 && most(c) > 120 && near_dark(x, y, 95) < .3) what[i] = Above;
             else if (pure && std::abs(in) < 26 && near_dark(x, y, 95) < .12) tells[i] = in < -2.2 && below < -1.2 ? Above : below > .5 ? Below : Stays;
         }
