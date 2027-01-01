@@ -22,6 +22,7 @@ void Frame::clear() {
     views.clear();
     textures.clear();
     draws.clear();
+    beside.clear();
     copies.clear();
     triangles = 0;
 }

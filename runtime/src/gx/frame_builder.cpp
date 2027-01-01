@@ -594,7 +594,11 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     case Textures::Failed: return fail(why_);
     }
     // only now: the textures of what is beside the picture are ready when it comes into it
-    if (box && !reader.matrix_bits && topology == Topology::Triangles && outside(r, *box)) return;
+    if (box && !reader.matrix_bits && topology == Topology::Triangles && outside(r, *box)) {
+        const Beside b{pipeline_number_, uint32_t(frame_.textures.size()) - 1};
+        if (frame_.beside.empty() || frame_.beside.back() != b) frame_.beside.push_back(b);
+        return;
+    }
     update_view(r);
     update_matrices(r, reader.matrix_bits);
     update_state(r, reader.matrix_bits);

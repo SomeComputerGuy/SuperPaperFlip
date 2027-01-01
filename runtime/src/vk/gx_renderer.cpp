@@ -753,6 +753,10 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
             n += join++->count - 1;
         } else expect(n);
     }
+    for (const gx::Beside& b : f.beside) {
+        const gx::Pipeline& p = pipelines[b.pipeline];
+        if (!culls_all(p)) pipelines_->expect(b.pipeline, p, f.textures[b.textures], has_six_bits(p), options_.shaders);
+    }
     for (const Join& j : joins_) {
         const gx::Pipeline& p = pipelines[f.draws[j.first].pipeline];
         bool general;

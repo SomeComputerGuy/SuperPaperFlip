@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -457,6 +458,11 @@ bool GxPipelines::write_known(const char* path) {
     for (const auto& words : kKnown) {
         Key& key = keys.emplace_back();
         std::memcpy(static_cast<void*>(&key), words, sizeof key);
+        const uint32_t layers = key.options / Key::kLayers & 15;
+        if (layers && layers != uint32_t(std::popcount((key.textures | key.textures >> 1) & 0x5555))) {
+            std::fprintf(stderr, "state %zu: for %u layers, but not with as many textures\n", size_t(&words - kKnown), layers);
+            return false;
+        }
         key.options |= short_options(key);
         if (!finer_as_float(key.state)) continue;
         Key rounds = key;
@@ -953,7 +959,7 @@ GxPipelines::Fast& GxPipelines::used(uint32_t number, const Pipeline& state, con
 }
 
 void GxPipelines::expect(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers) {
-    if (waits(shaders)) used(number, state, textures, six_bits, shaders, layers, true);
+    if (shaders != Shaders::General) used(number, state, textures, six_bits, shaders, layers, true);
 }
 
 VkPipeline GxPipelines::find(uint32_t number, const Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, bool& is_general, uint32_t layers) {

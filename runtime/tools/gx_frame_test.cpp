@@ -920,7 +920,10 @@ void test_textures_beside_the_picture() {
         r.run(Stream().bp(0x88, 7 | 7 << 10 | uint32_t(TextureFormat::I8) << 20).bp(0x94, 0x1000 >> 5).xf(xf::kMatrices, words({0.0001f, 0, 0, x, 0, 0.0001f, 0, 0, 0, 0, 0.0001f, -10}))
                   .xf(xf::kProjection, words({1, 0, 1, 0, -0.01f, -0.5f})).xf(xf::kProjection + 6, {1}).call(0x80000100, uint32_t(list.size())).bp(bp::kCopy, 0x4000));
         CHECK(r.frames.size() == 1);
-        return std::pair(r.frames[0].objects.size(), r.frames[0].new_textures.size());
+        const Frame& f = r.frames[0];
+        CHECK(f.beside.size() == (f.draws.empty() ? 1 : 0));
+        if (f.draws.empty()) CHECK(f.beside[0].pipeline < r.f.pipelines().size() && f.textures.at(f.beside[0].textures).used == 1);
+        return std::pair(f.objects.size(), f.new_textures.size());
     };
     CHECK(drawn(5) == std::pair(size_t(0), size_t(1)));
     for (int i = 0; i < 400; ++i) CHECK(drawn(5) == std::pair(size_t(0), size_t(0)));
