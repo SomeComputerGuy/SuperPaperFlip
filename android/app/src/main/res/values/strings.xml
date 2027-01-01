@@ -200,11 +200,11 @@
     <string name="opt_page_boss_hp">HP of bosses</string>
     <string name="opt_page_boss_hp_hint">On the level page, as soon as you have hit them.</string>
     <string name="opt_page_spoilers">Secrets on the level page</string>
-    <string name="opt_page_spoilers_hint">How much its maps tell that the game itself does not show</string>
+    <string name="opt_page_spoilers_hint">What the maps show beyond the game itself. Some: tasks, bosses, and where more is hidden. All: also what is hidden there, and secret ways.</string>
     <string-array name="page_spoilers">
         <item>None</item>
-        <item>Tasks, bosses, and where more is hidden</item>
-        <item>Everything</item>
+        <item>Some</item>
+        <item>All</item>
     </string-array>
     <string name="opt_both">Page below the game</string>
     <string name="opt_both_hint">The game above, below it maps of the room and of the whole level with what is still to be found, and HP, score and coins. Tap there to change characters and Pixls and to use items.</string>
@@ -384,6 +384,7 @@
     <string name="opt_keys_hint">Which key or mouse button does what in the game</string>
     <string name="opt_keys_press">Press the key or mouse button for %1$s, or turn the wheel (now: %2$s).\n\nEsc or Cancel keeps it as it is.</string>
     <string name="keys_note">Choose an action, then press the key for it. If that key is already in use, the two swap; if one would be left without a key, you are asked first. Esc always opens the settings.</string>
+    <string name="keys_also">Also: %1$s</string>
     <string name="mouse_note">The mouse works too: the right, middle and side buttons and the wheel. The left button always points at the picture.</string>
     <string name="mouse_right">Right mouse button</string>
     <string name="mouse_middle">Middle mouse button</string>

@@ -52,9 +52,9 @@ final class KeyMap {
         return -1;
     }
 
-    /** the names of everything that does it */
-    String names(Context c, int function) {
-        final List<String> all = new ArrayList<>(List.of(name(c, map.code[function])));
+    /** the names of what does it, too; "": nothing */
+    String more(Context c, int function) {
+        final List<String> all = new ArrayList<>();
         for (int[] m : MORE) if (m[0] == function && map.owner(m[1]) < 0) all.add(name(c, m[1]));
         return String.join(", ", all);
     }
