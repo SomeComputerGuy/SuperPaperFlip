@@ -40,7 +40,7 @@ float dynamic_resolution_min() { return g_min; }
 bool dynamic_resolution_on() { return g_min > 0 && !g_held; }
 void hold_dynamic_resolution(bool on) { g_held = on; }
 
-// a command buffer's GPU time (vk_profile.cpp, render thread)
+// a command buffer's GPU time: of the render thread (vk_profile.cpp), and with pictures in between of the present thread (fg_present())
 void dynres_gpu_interval(double startNs, double endNs) {
     if (!dynamic_resolution_on()) return;
     std::lock_guard<std::mutex> lk(g_busy_mu);

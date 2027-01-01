@@ -2,6 +2,7 @@
 // If a copy of the MPL was not distributed with this file, obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <algorithm>
+#include <vector>
 
 namespace dynres {
 
@@ -131,17 +132,32 @@ struct MemoryGuard {
     bool tight(int headroomMb, int lineMb) const { return headroomMb >= 0 && headroomMb < 2 * lineMb; }
 };
 
+// How long the graphics chip was busy. Two threads tell its work, each in order, but one later than the other: what ended
+// less than kLate before the newest waits for the next take().
 struct BusyUnion {
-    double lastEnd = 0;
-    double busyNs = 0;
-    void add(double startNs, double endNs) {
-        if (!(endNs > startNs)) return;
-        if (endNs + 1e9 < lastEnd) lastEnd = 0;
-        if (startNs < lastEnd) startNs = lastEnd;
-        if (endNs > startNs) busyNs += endNs - startNs;
-        if (endNs > lastEnd) lastEnd = endNs;
+    static constexpr double kLate = 0.25e9;
+    struct Span { double start, end; };
+    std::vector<Span> spans;
+    double newest = 0, counted = 0;  // counted: up to here
+
+    void add(double start, double end) {
+        if (!(end > start)) return;
+        if (end + 1e9 < newest) *this = {};  // the chip's clock began again
+        spans.push_back({start, end});
+        newest = std::max(newest, end);
     }
-    double take() { double b = busyNs; busyNs = 0; return b; }
+    double take() {
+        std::sort(spans.begin(), spans.end(), [](const Span& a, const Span& b) { return a.end < b.end; });
+        const auto late = std::find_if(spans.begin(), spans.end(), [&](const Span& s) { return s.end > newest - kLate; });
+        std::sort(spans.begin(), late, [](const Span& a, const Span& b) { return a.start < b.start; });
+        double busy = 0;
+        for (auto s = spans.begin(); s != late; ++s) {
+            busy += std::max(0.0, s->end - std::max(s->start, counted));
+            counted = std::max(counted, s->end);
+        }
+        spans.erase(spans.begin(), late);
+        return busy;
+    }
 };
 
 }

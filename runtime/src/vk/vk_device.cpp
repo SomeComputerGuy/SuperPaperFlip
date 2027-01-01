@@ -2311,7 +2311,8 @@ struct PresentSlot {
     VkFence fence = VK_NULL_HANDLE;
     VkSemaphore acquire = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE, between = VK_NULL_HANDLE;
-    float timed = -1;  // times the picture in between that it had; the `area` of between::took()
+    float timed = -1;  // times the picture that it had; the `area` of between::took()
+    bool in_between = false;  // that one
 };
 VkQueryPool g_fg_clock = VK_NULL_HANDLE;
 std::atomic<bool> g_between_refused{false};
@@ -2478,8 +2479,12 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
         VK_CHECK(vkAllocateDescriptorSets(R.device, &ai, &set));
     }
     if (uint64_t t[2]; ps.timed >= 0 && vkGetQueryPoolResults(R.device, g_fg_clock, 2 * slot, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && t[1] > t[0])
-        between::took(float(double(t[1] - t[0]) * R.props.limits.timestampPeriod * 1e-6), ps.timed);
-    ps.timed = -1;
+    {
+        const double period = R.props.limits.timestampPeriod;
+        if (ps.in_between) between::took(float(double(t[1] - t[0]) * period * 1e-6), ps.timed);
+        dynres_gpu_interval((double)t[0] * period, (double)t[1] * period);
+    }
+    ps.timed = -1, ps.in_between = between;
     const bool finished = !img.part.extent.width;
     if (between) show_between_in(set, img);
     else show_in(set, img.view, finished ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
@@ -2507,7 +2512,7 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
         rb.clearValueCount = 1;
         rb.pClearValues = &clear;
     }
-    if (between && gpu_timestamps()) {
+    if (gpu_timestamps()) {
         if (!g_fg_clock) {
             VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
             qi.queryType = VK_QUERY_TYPE_TIMESTAMP, qi.queryCount = 2 * std::size(g_fg_slots);

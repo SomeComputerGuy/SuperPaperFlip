@@ -5,6 +5,7 @@
 #include <functional>
 
 #include "best_search.h"
+#include "dynres_core.h"
 #include "field_rate.h"
 #include "last_pictures.h"
 
@@ -359,12 +360,30 @@ void displays() {
     speed("an unknown display", 0, kConsole);
 }
 
+// What dynamic resolution goes by: the work of two threads, one of which tells it a few pictures later.
+void busy_chip() {
+    dynres::BusyUnion busy;
+    double sum = 0;
+    for (int i = 0; i < 300; i++) {
+        const double at = 1e9 + i * 16e6;
+        busy.add(at, at + 10e6);
+        if (i >= 6) busy.add(at - 6 * 16e6 + 8e6, at - 6 * 16e6 + 13e6);  // 2 of its 5 ms beside the other's
+        if (i % 30 == 29) sum += busy.take();
+    }
+    const double pictures = 300 - dynres::BusyUnion::kLate / 16e6;
+    const double got = sum / 1e6 / pictures;
+    const bool ok = std::abs(got - 13) < 0.2;
+    printf("the chip's work of two threads: %.2f ms a picture: %s\n", got, ok ? "ok" : "WRONG");
+    g_bad += !ok;
+}
+
 }  // namespace
 
 int main() {
     known_cases();
     last_pictures();
     displays();
+    busy_chip();
     Random random;
     for (int i = 0; i < 200000; i++) any_device(i, random);
     printf("answers:");
