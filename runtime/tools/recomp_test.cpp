@@ -35,12 +35,15 @@
 #include "recomp/interpreter.h"
 #include "recomp/loader.h"
 #include "recomp/missed.h"
+#include "recomp/plan.h"
 #include "recomp/program.h"
 #include "recomp_table.h"
 #include "sha256.h"
 #include "runtime.h"
 
 namespace fs = std::filesystem;
+
+extern "C" const char superpaperflip_ops_bc[], superpaperflip_ops_bc_end[];
 
 void log_msg(const char* format, ...) {
     va_list a;
@@ -60,8 +63,7 @@ void fatal(const char* format, ...) {
 
 namespace {
 
-constexpr uint32_t kText = 0x80004000, kData = 0x80500000, kStack = 0x817F0000, kList = 0x80510000, kSlots = 0xC0000000;
-constexpr const char* kImports[] = {"TestTick", "TestThrow"};
+constexpr uint32_t kText = 0x80004000, kData = 0x80500000, kStack = 0x817F0000, kList = 0x80510000;
 int g_failed = 0;
 unsigned g_ticks = 0, g_entries = 0, g_interrupts = 0;
 std::vector<uint32_t> g_clock;  // ppc_clock: the stack pointer and how far the budget was exceeded
@@ -87,7 +89,6 @@ public:
     void pointer(uint32_t r, const char* name) { pointers_.push_back({here(), name}), load(r, 0); }
     void branch(const char* name, bool link) { jumps_.push_back({words_.size(), name}), put(18u << 26 | link); }
     void branch_if(uint32_t bo, uint32_t bit, const char* name, bool link = false) { jumps_.push_back({words_.size(), name}), put(16u << 26 | bo << 21 | bit << 16 | link); }
-    void import(uint32_t n) { calls_.push_back({here(), n}), put(18u << 26 | 1); }
     void enter() { d(37, 1, 1, -32), put(0x7C0802A6), d(36, 0, 1, 36), d(36, 31, 1, 28), d(36, 30, 1, 24); }
     void leave() { d(32, 31, 1, 28), d(32, 30, 1, 24), d(32, 0, 1, 36), put(0x7C0803A6), d(14, 1, 1, 32), put(0x4E800020); }
     bool fill(recomp::Program& p, std::string& err);
@@ -98,13 +99,10 @@ private:
     std::map<std::string, uint32_t> labels_;
     std::vector<std::pair<size_t, std::string>> jumps_;
     std::vector<std::pair<uint32_t, std::string>> pointers_;
-    std::vector<std::pair<uint32_t, uint32_t>> calls_;
 };
 
 bool Code::fill(recomp::Program& p, std::string& err) {
     for (auto& [at, name] : jumps_) words_[at] |= (labels_.at(name) - (kText + 4 * (uint32_t)at)) & (words_[at] >> 26 == 18 ? 0x03FFFFFC : 0xFFFC);
-    for (size_t i = 0; i < std::size(kImports); i++) p.imports[kSlots + 8 * (uint32_t)i] = {"test", kImports[i], true};
-    for (auto& [at, n] : calls_) p.importCalls[at] = kSlots + 8 * n;
     for (auto& [at, name] : pointers_) {
         const uint32_t to = labels_.at(name), i = (at - kText) / 4;
         words_[i] |= to >> 16, words_[i + 1] |= to & 0xFFFF;
@@ -135,7 +133,7 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.branch_if(12, 2, "unseen_leaf");
     c.branch("work", true);
     c.d(14, 3, 0, 41);
-    c.import(0);
+    c.branch("tick", true);
     c.load(9, kData);
     c.d(36, 3, 9, 12);
     c.leave();
@@ -195,6 +193,8 @@ bool test_program(recomp::Program& p, std::string& err) {
     c.label("replaced");  // by our function "native"
     c.d(14, 3, 0, 1);
     c.put(0x4E800020);
+
+    for (const char* name : {"tick", "throws_out"}) c.label(name), c.put(0x4E800020);  // by ours as well
 
     c.label("sited");
     c.d(48, 1, 9, 16), c.d(11, 0, 3, 0);
@@ -363,7 +363,7 @@ bool test_program(recomp::Program& p, std::string& err) {
 
     c.label("thrower");
     c.enter();
-    c.import(1);
+    c.branch("throws_out", true);
     c.leave();
 
     c.label("faulter");
@@ -377,20 +377,22 @@ bool test_program(recomp::Program& p, std::string& err) {
 }
 
 void native(Cpu* c) { c->r[3] = 42; }
+void tick(Cpu* c) { c->r[3]++, g_ticks++; }
+void throws_out(Cpu*) { throw std::runtime_error("thrown"); }
 
 void take_branch(Cpu* c) { c->cr[2] = 1; }
 void triple(Cpu* c) { c->f[1].ps0 *= 3; }
 void add_one(Cpu* c) { c->r[3]++; }
 void jump(Cpu* c) { if (c->pc == g_labels.at("site_jump")) c->pc = 0; }
 
-recomp::Source g_source{"test", "test program 1", test_program, {}, {}};
+recomp::Source g_source{"test program 1", test_program, {}, {}};
 
-// finds out where the function "replaced" and the instructions of "sited" are
+// finds out where the functions that ours replace and the instructions of "sited" are
 void add_native() {
     recomp::Program p;
     std::string error;
     if (!test_program(p, error)) return;
-    g_source.natives = {{g_labels.at("replaced"), native}};
+    g_source.natives = {{g_labels.at("replaced"), native}, {g_labels.at("tick"), tick}, {g_labels.at("throws_out"), throws_out}};
     g_source.sites = {{g_labels.at("site_branch"), take_branch}, {g_labels.at("site_float"), triple}, {g_labels.at("site_jump"), jump, g_labels.at("site_end")},
                       {g_labels.at("site_end"), add_one, 0, kText}, {g_labels.at("site_off"), add_one, 0, kList + 0x1000}};
 }
@@ -416,7 +418,7 @@ void call(uint32_t mode, bool preempt, bool interpret = false) {
     c.preempt = preempt;
     c.msr = 0x9032;
     recomp::g_interpret_all = interpret;
-    if (interpret) return recomp::interpret(&c, g_labels.at("work")), (void)(g_msr = c.msr);
+    if (interpret) return recomp::interpret(&c, g_recomp_entry_point), (void)(g_msr = c.msr);
     for (unsigned i = 0; i < g_recomp_func_count; i++)
         if (g_recomp_funcs[i].addr == g_recomp_entry_point) return g_recomp_funcs[i].fn(&c), (void)(g_msr = c.msr);
     throw std::runtime_error("no entry");
@@ -640,6 +642,39 @@ bool run_again(const std::string& self, const std::string& folder, const std::st
     return system(command.c_str()) == 0;
 }
 
+// what a compile process on Windows gets from the one that started it; `objects`: what the code was made into
+void plan_tests(const std::string& folder, const std::vector<std::string>& objects) {
+    recomp::CompileOptions opt;
+    opt.source = g_source, opt.hooksText = recomp::hooks_text(g_source), opt.outDir = folder, opt.partKey = recomp::code_part_key();
+    opt.opsBitcode.assign(superpaperflip_ops_bc, superpaperflip_ops_bc_end);
+    recomp::Plan plan, copy;
+    plan.noted.hardware = {kText};
+    std::string error;
+    if (!plan.make(opt, error)) return check(("the plan is made " + error).c_str(), false);
+    const std::string all = plan.write(), sum = recomp::sha1_hex(all);
+    check("a plan is read as it was written", copy.read(all, sum) && copy.write() == all && copy.modules == plan.modules && copy.names == plan.names && copy.prog.entries == plan.prog.entries &&
+                                                  copy.prog.checked.count(kText) && copy.prog.noted.hardware == plan.noted.hardware);
+    recomp::Plan own, got;
+    bool same = own.make(opt, error) && got.read(own.write(), recomp::sha1_hex(own.write())) && got.modules.size() == objects.size();
+    for (size_t i = 0; same && i < objects.size(); i++) {
+        recomp::ModuleSlot s;
+        same = got.compile(opt, i, s) && s.kept && s.object == objects[i];
+    }
+    check("a plan that was read makes the same code", same);
+    bool refused = true;
+    for (size_t n = 0; n < all.size(); n++) {
+        const std::string part = all.substr(0, n);
+        recomp::Plan a, b;
+        refused &= !a.read(part, sum) && !b.read(part, recomp::sha1_hex(part));
+    }
+    check("a plan that is cut off is refused", refused);
+    std::string changed = all, other = all;
+    changed[all.size() / 2] ^= 1, other[4] ^= 1;  // the second: in the mark of the build, which is the first text
+    recomp::Plan a, b;
+    check("a plan with a changed byte is refused", !a.read(changed, sum));
+    check("a plan of another build is refused", !b.read(other, recomp::sha1_hex(other)));
+}
+
 int tests(const char* self, const std::string& folder) {
     uint8_t sum[32];
     shasum::Sha256 sha;
@@ -662,6 +697,7 @@ int tests(const char* self, const std::string& folder) {
     std::vector<std::string> again;
     error = recomp::compile_code(g_source, folder + "/code", again);
     check(("code that stays the same is kept " + error).c_str(), error.empty() && again == objects && fs::last_write_time(folder + "/code/" + objects[0]) == made);
+    plan_tests(folder + "/code", objects);
     const bool ready = start(folder);
     check("the code is linked in memory", ready);
     if (!ready) return 1;
@@ -682,7 +718,7 @@ int tests(const char* self, const std::string& folder) {
         check("single precision", read32(kData + 4) == 0x40100000);
         check("a sum halfway between two numbers, far smaller than its parts", read32(kData + 248) == std::bit_cast<uint32_t>(0x1p-22f));
         check("indirect call and loop", read32(kData + 8) == 500500);
-        check("call of the program", interpret || (read32(kData + 12) == 42 && g_ticks));
+        check("call of a function of ours", read32(kData + 12) == 42 && g_ticks);
         check("packed numbers", read32(kData + 40) >> 16 == 0x0507);
         bool kept = read32(kData + 64 + 48) == 2;
         for (uint32_t at = 8; at < 48; at += 8) kept &= read32(kData + 64 + at) == 2 && read32(kData + 64 + at + 4) == 1;
@@ -753,9 +789,7 @@ int tests(const char* self, const std::string& folder) {
 }
 
 extern "C" {
-void hle_unimplemented(Cpu*, const char* library, const char* name) { throw std::runtime_error(std::string(library) + " " + name); }
 void ppc_unimplemented(Cpu*, uint32_t, uint32_t) { throw std::runtime_error("ppc_unimplemented"); }
-void ppc_undef_call(Cpu*, uint32_t) { throw std::runtime_error("ppc_undef_call"); }
 void ppc_trap(Cpu*, uint32_t) { throw std::runtime_error("ppc_trap"); }
 uint64_t ppc_timebase(Cpu*) { return 0; }
 volatile uint32_t g_ppc_waiting = 0;
@@ -775,8 +809,6 @@ PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu*, uint32_t, uint32_t) {
     g_chain.pop_back();
     return at;
 }
-void imp_test_TestTick(Cpu* c) { c->r[3]++, g_ticks++; }
-void imp_test_TestThrow(Cpu*) { throw std::runtime_error("thrown"); }
 }
 
 namespace console {
@@ -789,7 +821,7 @@ void register_write(Cpu*, uint32_t address, uint32_t, uint32_t) {
 int main(int argc, char** argv) {
     add_native();
 #ifdef _WIN32
-    if (argc == 7 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(g_source, argv[4], argv[5], (size_t)atoll(argv[6])) ? 0 : 1;
+    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(argv[2], argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
 #endif
     const bool unseen = argc == 3 && !strncmp(argv[1], "--unseen", 8);
     if (unseen || (argc == 4 && !strcmp(argv[1], "--fault"))) {

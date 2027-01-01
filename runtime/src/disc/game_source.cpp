@@ -27,7 +27,6 @@ bool open_source(const std::string& given, const std::string& work, recomp::Sour
         sha1(b->data(), b->size(), sum);
         for (uint8_t x : sum) id += "0123456789abcdef"[x >> 4], id += "0123456789abcdef"[x & 15];
     }
-    out.path = path;
     out.id = id;
     out.load = [path](recomp::Program& program, std::string& why) {
         const auto again = Image::open(path, why);

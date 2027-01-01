@@ -1,11 +1,11 @@
-/* Semantics of the Espresso instructions that don't change control flow, one function per
+/* Semantics of the Broadway's instructions that don't change control flow, one function per
  * instruction form, for the on-device recompiler (recomp/emit.cpp).
  *
  * Each function decodes its operands from the instruction word `w` itself. The recompiler emits a
  * call per guest instruction with `w` (and `addr`) as constants; after inlining, LLVM folds the
- * decoding away, so the result is the same as tools/recomp/ppc2c.py's C (which this is a port
- * of; semantics follow Cemu's interpreter). This file is compiled to LLVM bitcode at APK build
- * time (runtime code, no game code) and natively for the interpreter (recomp/interpreter.cpp).
+ * decoding away. The semantics follow Cemu's interpreter. This file is compiled to LLVM bitcode
+ * when the app is built (runtime code, no game code) and natively for the interpreter
+ * (recomp/interpreter.cpp).
  *
  * Branches, calls, returns and indirect jumps are handled by the recompiler, not here.
  */
@@ -97,7 +97,7 @@ OP(addis) {
 OP(addic) { UNUSED; uint64_t t = (uint64_t)c->r[A] + SIMM; c->r[D] = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); if ((w >> 26) == 13) cr0_rc(c, c->r[D]); }
 OP(subfic) { UNUSED; uint64_t t = (uint64_t)(uint32_t)~c->r[A] + SIMM + 1; c->r[D] = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }
 /* unsigned: the same low 32 bits without signed overflow, which is undefined in C and lets the
-   compiler assume it never happens; the game overflows on purpose (original project defb89f) */
+   compiler assume it never happens; the game overflows on purpose */
 OP(mulli) { UNUSED; c->r[D] = c->r[A] * SIMM; }
 OP(cmpli) { UNUSED; cr_set_u(c, D >> 2, c->r[A], UIMM); }
 OP(cmpi) { UNUSED; cr_set_s(c, D >> 2, (int32_t)c->r[A], (int32_t)SIMM); }
@@ -310,7 +310,6 @@ OP(pipe_room) { UNUSED; if (__builtin_expect(c->pipe > PPC_PIPE_SIZE - w, 0)) c-
 OP(twi) { trap_if(c, D, c->r[A], SIMM, addr); }
 OP(tw) { trap_if(c, D, c->r[A], c->r[B], addr); }
 OP(unimplemented) { ppc_unimplemented(c, addr, w); }
-OP(undefcall) { (void)w; ppc_undef_call(c, addr); }
 
 /* ---- op 31: XO-form arithmetic ---- */
 OP(add) {

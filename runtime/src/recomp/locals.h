@@ -1,5 +1,4 @@
-// Guest registers in locals (an idea from the original project's PR #83, "guest registers in C
-// locals", there for its C recompiler): see locals.cpp.
+// Guest registers in locals instead of the Cpu struct: see locals.cpp.
 #pragma once
 #include <cstddef>
 #include <string>

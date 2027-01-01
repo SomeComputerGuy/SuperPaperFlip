@@ -20,7 +20,7 @@ set(SUPERPAPERFLIP_LLVM_COMPONENTS core bitreader bitwriter passes ${RECOMP_LLVM
     orcjit jitlink orcshared orctargetprocess executionengine)
 llvm_map_components_to_libnames(SUPERPAPERFLIP_LLVM_LIBS ${SUPERPAPERFLIP_LLVM_COMPONENTS})
 target_sources(superpaperflip PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
-                            runtime/src/recomp/codegen.cpp runtime/src/recomp/build_code.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
+                            runtime/src/recomp/codegen.cpp runtime/src/recomp/build_code.cpp runtime/src/recomp/plan.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
 set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
                             runtime/src/recomp/codegen.cpp runtime/src/update.cpp PROPERTIES
                             INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
@@ -31,7 +31,7 @@ target_link_libraries(superpaperflip PRIVATE ${SUPERPAPERFLIP_LLVM_LIBS})
 list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 with LLVM Exceptions|${SUPERPAPERFLIP_LLVM_DIR}/LICENSE.TXT")
 set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)
 add_custom_command(OUTPUT ${OPS_BC}
-  # relative paths: the bitcode records the source file name as given (embedded in the APK)
+  # relative paths: the bitcode records the source file name as given (embedded in the app)
   COMMAND ${OPS_CLANG} ${RECOMP_OPS_FLAGS} -ffile-compilation-dir=. -emit-llvm
           -c runtime/src/recomp/ops.c -Iruntime/include -o ${OPS_BC}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}

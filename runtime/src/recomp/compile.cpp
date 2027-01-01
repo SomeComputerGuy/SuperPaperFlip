@@ -39,12 +39,12 @@
 #include <thread>
 #include <vector>
 
-#include "../disc/crypto.h"
 #include "../platform.h"
 #include "codegen.h"
 #include "emit.h"
 #include "loader.h"
 #include "locals.h"
+#include "plan.h"
 #include "program.h"
 #include "target.h"
 
@@ -171,14 +171,6 @@ bool storage_full(const std::string& dir) {
 }
 #endif
 
-std::string sha1_hex(const std::string& s) {
-    uint8_t h[20];
-    disc::sha1((const uint8_t*)s.data(), s.size(), h);
-    char hex[41];
-    for (int k = 0; k < 20; k++) snprintf(hex + 2 * k, 3, "%02x", h[k]);
-    return hex;
-}
-
 std::string read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(f), {});
@@ -216,24 +208,6 @@ std::map<std::string, std::string> read_parts(const std::string& dir) {
     return parts;
 }
 
-struct ModuleSlot {
-    char object[64] = {};
-    bool kept = false;
-    EmitStats st;
-    LocalsStats ls;
-    ModuleProgress progress;
-    char err[1024] = {};
-};
-
-struct Plan {
-    Program prog;
-    Hooks hooks;
-    std::string cpu, features, tune;
-    std::vector<std::vector<uint32_t>> modules;
-    std::vector<std::string> names;
-    bool make(const CompileOptions& opt, std::string& err);
-    bool compile(const CompileOptions& opt, size_t i, ModuleSlot& s) const;
-};
 }
 
 void remove_damaged(const std::string& dir, const std::vector<std::string>& objects) {
@@ -256,7 +230,7 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
     tune = opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
 
     // Modules are cut in the unpatched executable, so patches (CodePatch) change only the
-    // modules that hold patched code; code caves get modules of their own.
+    // modules that hold patched code.
     const size_t moduleSize = opt.moduleSize ? opt.moduleSize : kModuleSize;
     std::vector<uint32_t> cuts;
     {
@@ -280,15 +254,7 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
         }
     }
     modules.resize(cuts.size());
-    size_t caveSize = 0;
     for (uint32_t a : prog.entries) {
-        if (a >= prog.caveLo && a < prog.caveHi) {
-            const size_t n = work_of(prog, a);
-            if (!caveSize || caveSize + n > moduleSize) modules.emplace_back(), caveSize = 0;
-            modules.back().push_back(a);
-            caveSize += n;
-            continue;
-        }
         auto it = std::upper_bound(cuts.begin(), cuts.end(), a);
         modules[(it == cuts.begin() ? 0 : it - cuts.begin() - 1)].push_back(a);
     }
@@ -298,8 +264,6 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
         std::string d = opt.baseKey + "\ncpu " + cpu + " " + features + " " + tune + " -O" + std::to_string(opt.optLevel) + "\n";
         auto put = [&](uint32_t v) { d.append((const char*)&v, 4); };
         auto isEntry = [&](uint32_t a) { return std::binary_search(prog.entries.begin(), prog.entries.end(), a); };
-        if (getenv("SUPERPAPERFLIP_PACK_TRACE") && atoi(getenv("SUPERPAPERFLIP_PACK_TRACE")) && modules[i][0] >= prog.caveLo && modules[i][0] < prog.caveHi)
-            d += "pack trace\n";  // emit.cpp, trace()
         std::vector<uint32_t> code = modules[i], copies = inline_copies(prog, hooks, modules[i]);
         code.insert(code.end(), copies.begin(), copies.end());
         for (uint32_t f : code) {
@@ -353,13 +317,24 @@ bool Plan::compile(const CompileOptions& opt, size_t i, ModuleSlot& s) const {
 }
 
 #ifdef _WIN32
-bool compile_part(const CompileOptions& opt, size_t index, const std::string& memory) {
-    auto* slots = (ModuleSlot*)platform::shared_memory(memory);
-    if (!slots) return false;
+namespace {
+// the memory shared with the compile processes: this, then a ModuleSlot for each module, then the plan
+struct alignas(ModuleSlot) Shared {
+    size_t modules, plan;
+    ModuleSlot* slots() { return (ModuleSlot*)(this + 1); }
+    char* plan_at() { return (char*)(slots() + modules); }
+    static size_t size(size_t modules, size_t plan) { return sizeof(Shared) + modules * sizeof(ModuleSlot) + plan; }
+};
+}
+
+bool compile_part(const CompileOptions& opt, const std::string& memory, const std::string& sum, size_t index) {
+    size_t size = 0;
+    auto* shared = (Shared*)platform::shared_memory(memory, size);
+    if (!shared || size < sizeof(Shared) || shared->modules > size / sizeof(ModuleSlot) || shared->plan > size || Shared::size(shared->modules, shared->plan) > size || index >= shared->modules) return false;
+    ModuleSlot& slot = shared->slots()[index];
     Plan plan;
-    std::string err;
-    if (plan.make(opt, err) && index < plan.modules.size()) return plan.compile(opt, index, slots[index]);
-    snprintf(slots[index].err, sizeof slots[index].err, "%s", err.c_str());
+    if (plan.read({shared->plan_at(), shared->plan}, sum) && plan.modules.size() == shared->modules) return plan.compile(opt, index, slot);
+    snprintf(slot.err, sizeof slot.err, "the plan for the compile processes is damaged");
     return false;
 }
 #endif
@@ -406,11 +381,14 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     std::stable_sort(todo.begin(), todo.end(), [&](size_t x, size_t y) { return est[x] > est[y]; });
     ModuleSlot* slots = nullptr;
 #ifdef _WIN32
-    std::string memory;
+    Shared* shared = nullptr;
+    std::string memory, sum;
 #endif
     if (!todo.empty()) {
 #ifdef _WIN32
-        void* m = platform::share_memory(sizeof(ModuleSlot) * modules.size(), memory);
+        const std::string written = plan.write();
+        sum = sha1_hex(written);
+        void* m = platform::share_memory(Shared::size(modules.size(), written.size()), memory);
         if (!m) {
 #else
         void* m = mmap(nullptr, sizeof(ModuleSlot) * modules.size(), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
@@ -419,7 +397,13 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             err = "cannot start the compile processes";
             return false;
         }
+#ifdef _WIN32
+        shared = new (m) Shared{modules.size(), written.size()};
+        memcpy(shared->plan_at(), written.data(), written.size());
+        slots = shared->slots();
+#else
         slots = (ModuleSlot*)m;
+#endif
         for (size_t i = 0; i < modules.size(); i++) new (slots + i) ModuleSlot();
     }
     struct Worker {
@@ -445,7 +429,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     auto start = [&](size_t i) {
 #ifdef _WIN32
         std::vector<std::string> arguments = opt.worker;
-        arguments.insert(arguments.end(), {memory, std::to_string(i)});
+        arguments.insert(arguments.end(), {memory, sum, std::to_string(i)});
         pid_t pid = platform::start_child(arguments, memory);
 #else
         pid_t pid = fork();
@@ -557,7 +541,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     for (auto& w : running) kill(w.pid, SIGKILL);
     for (auto& w : running) waitpid(w.pid, nullptr, 0);
 #ifdef _WIN32
-    if (slots) platform::end_shared_memory(slots, memory);
+    if (shared) platform::end_shared_memory(shared, memory);
 #else
     if (slots) munmap(slots, sizeof(ModuleSlot) * modules.size());
 #endif

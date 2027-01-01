@@ -1,4 +1,4 @@
-// Instruction classification (see decode.h); the same cases as tools/recomp/ppc2c.py.
+// Instruction classification (see decode.h).
 #include "decode.h"
 
 namespace recomp {

@@ -18,29 +18,30 @@ std::atomic<size_t> g_compile_done{0}, g_compile_total{0};
 std::atomic<unsigned> g_compile_progress{0};
 std::atomic<bool> g_compile_cancel{false};
 
-static CompileOptions options_for(const Source& source, const std::string& outDir) {
+// what compiling a module needs besides the plan
+static CompileOptions options_for(const std::string& outDir) {
     CompileOptions opt;
-    opt.source = source;
-    opt.hooksText = hooks_text(source);
     opt.opsBitcode.assign(superpaperflip_ops_bc, superpaperflip_ops_bc_end);
     opt.outDir = outDir;
-    opt.baseKey = code_base_key(source);
-    opt.cacheKey = code_cache_key(source, outDir);
     opt.partKey = code_part_key();
     if (const char* o = getenv("SUPERPAPERFLIP_RECOMPILE_OPT")) opt.optLevel = atoi(o);
     return opt;
 }
 
 #ifdef _WIN32
-bool compile_part(const Source& source, const std::string& outDir, const std::string& memory, size_t index) {
-    return compile_part(options_for(source, outDir), index, memory);
+bool compile_part(const std::string& outDir, const std::string& memory, const std::string& sum, size_t index) {
+    return compile_part(options_for(outDir), memory, sum, index);
 }
 #endif
 
 std::string compile_code(const Source& source, const std::string& outDir, std::vector<std::string>& objects) {
-    CompileOptions opt = options_for(source, outDir);
+    CompileOptions opt = options_for(outDir);
+    opt.source = source;
+    opt.hooksText = hooks_text(source);
+    opt.baseKey = code_base_key(source);
+    opt.cacheKey = code_cache_key(source, outDir);
 #ifdef _WIN32
-    opt.worker = {"--prepare-part", source.path, source.id, outDir};
+    opt.worker = {"--prepare-part", outDir};
 #endif
     const char* tv = getenv("SUPERPAPERFLIP_TV");
     opt.tv = tv && atoi(tv) == 1;

@@ -60,7 +60,7 @@ void trim_heap();
 void image_id(uint8_t out[16]);
 void on_fault(void (*report)(int signal, void* address, uintptr_t pc));
 void* share_memory(size_t size, std::string& name);
-void* shared_memory(const std::string& name);
+void* shared_memory(const std::string& name, size_t& size);
 void end_shared_memory(void* memory, const std::string& name);
 int start_child(const std::vector<std::string>& arguments, const std::string& memory);
 uint64_t free_space(const std::string& folder);

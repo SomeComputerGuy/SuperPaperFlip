@@ -1,5 +1,4 @@
-// LLVM IR for recompiled guest functions (the device-side counterpart of tools/recomp/recomp.py's
-// C output). Every guest function becomes `void f_XXXXXXXX(Cpu* noalias)`; instructions call the
+// LLVM IR for recompiled guest functions. Every guest function becomes `void f_XXXXXXXX(Cpu* noalias)`; instructions call the
 // ops.c functions (linked in from bitcode) with constant instruction words.
 #pragma once
 #include <cstdint>
@@ -25,9 +24,6 @@ struct Hooks {
     // hooks.txt syntax: one hex address per line ("@ADDR TO WHEN": instruction site), "#" comments
     bool parse(const std::string& text, std::string& err);
 };
-
-// symbol of an imported function: imp_<lib without .rpl>_<name> (as tools/recomp/recomp.py)
-std::string import_symbol(const Import& imp);
 
 struct EmitStats {
     size_t functions = 0, instructions = 0, unhandled = 0;

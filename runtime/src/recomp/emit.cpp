@@ -1,5 +1,4 @@
-// LLVM IR emission for recompiled guest functions (see emit.h). Control flow follows
-// tools/recomp/recomp.py's Ctx callbacks and ppc2c.py's branch translation.
+// LLVM IR emission for recompiled guest functions (see emit.h).
 #include "emit.h"
 
 #include "../guest_map.h"
@@ -14,7 +13,6 @@
 #include <llvm/Support/MemoryBuffer.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <cstdio>
 #include <map>
@@ -112,13 +110,6 @@ std::string hex8(uint32_t v) {
     return b;
 }
 
-std::string c_ident(const std::string& s) {
-    std::string o = s;
-    for (char& ch : o)
-        if (!isalnum((unsigned char)ch) && ch != '_') ch = '_';
-    return o;
-}
-
 class FunctionEmitter {
 public:
     FunctionEmitter(llvm::Module& m, const Program& p, const Hooks& h, EmitStats& st)
@@ -161,10 +152,10 @@ public:
     }
 
 private:
-    // no calls (and no instruction hooks or traces, which call): see emit. Hooks that seldom run are left to the copy.
+    // no calls (and no instruction hooks, which call): see emit. Hooks that seldom run are left to the copy.
     bool leaf() const {
         static const bool on = !getenv("SUPERPAPERFLIP_RECOMP_LEAF_SPLIT") || atoi(getenv("SUPERPAPERFLIP_RECOMP_LEAF_SPLIT")) != 0;
-        if (!on || (cur >= P.caveLo && cur < P.caveHi)) return false;
+        if (!on) return false;
         for (uint32_t a = cur; a < end; a += 4) {
             if (const auto s = H.sites.find(a); s != H.sites.end() && !s->second.when) return false;
             Decoded d = decode(P.word(a));
@@ -185,7 +176,6 @@ private:
     void emit_function(llvm::Function* fn, llvm::Function* fastTo) {
         F = fn;
         const uint32_t start = cur;
-        if (start >= P.caveLo && start < P.caveHi) F->addFnAttr("superpaperflip-noeabi");
         for (auto [r, value] : {std::pair{2u, P.sda2}, std::pair{13u, P.sda}})
             if (value && !writes(r)) F->addFnAttr("superpaperflip-r" + std::to_string(r), std::to_string(value));
         c = F->getArg(0);
@@ -196,7 +186,7 @@ private:
         auto* copy = B.CreateAlloca(llvm::ArrayType::get(i8, sizeof(Cpu)), nullptr, kLocalCpuName);
         copy->setAlignment(llvm::Align(16));
         regs = copy;
-        // the entry check (trace, preemption); its slow path may also say where to continue: at once
+        // the entry check (preemption); its slow path may also say where to continue: at once
         // back to the caller, or after one of the function's calls (a save state's call chain is
         // rebuilt: the thread enters each function of the chain at its call, see threads.cpp)
         resumes.clear();
@@ -227,13 +217,8 @@ private:
             if (it != blocks.end()) {
                 if (!B.GetInsertBlock()->hasTerminator()) B.CreateBr(it->second);
                 B.SetInsertPoint(it->second);
-                if (loopHeads.count(a)) {
-                    loop_barrier();
-                }
-                trace(a);
-            } else if (a == start) {
-                trace(a);
-            } else if (B.GetInsertBlock()->hasTerminator()) {
+                if (loopHeads.count(a)) loop_barrier();
+            } else if (a != start && B.GetInsertBlock()->hasTerminator()) {
                 B.SetInsertPoint(llvm::BasicBlock::Create(C, "", F));  // unreachable code after a jump
             }
             if (const auto s = H.sites.find(a); s != H.sites.end() && !fastTo) site(a, s->second);
@@ -241,7 +226,7 @@ private:
             if (!fastTo) S.instructions++;  // (a function split in two: counted once)
         }
         if (!B.GetInsertBlock()->hasTerminator()) {  // falls through into the next function
-            if (std::binary_search(P.entries.begin(), P.entries.end(), end)) {  // (a code cave's data: no)
+            if (std::binary_search(P.entries.begin(), P.entries.end(), end)) {
                 std::string next = "f_" + sym(end) + (H.functions.count(end) ? "_orig" : "");
                 tail(guest(next));
             } else {
@@ -293,17 +278,10 @@ private:
         }
         return f;
     }
-    void trace(uint32_t a) {
-        static const bool on = getenv("SUPERPAPERFLIP_PACK_TRACE") && atoi(getenv("SUPERPAPERFLIP_PACK_TRACE")) != 0;
-        if (!on || a < P.caveLo || a >= P.caveHi) return;
-        llvm::FunctionCallee f = M.getOrInsertFunction("superpaperflip_pack_trace", llvm::FunctionType::get(llvm::Type::getVoidTy(C), {ptrTy, i32}, false));
-        B.CreateCall(f, {c, B.getInt32(a)});
-    }
     llvm::Function* external(const std::string& name) {
         llvm::Function* f = M.getFunction(name);
         return f ? f : llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, name, M);
     }
-    std::string import_name(uint32_t slot) { return import_symbol(P.imports.at(slot)); }
 
     // ---- Cpu fields
     llvm::Value* field(size_t off) { return B.CreateConstInBoundsGEP1_64(i8, regs, off); }
@@ -393,7 +371,7 @@ private:
             if (const auto s = H.sites.find(a); s != H.sites.end() && s->second.to) label(s->second.to);
             uint32_t w = P.word(a), op = w >> 26;
             uint32_t t = 0xFFFFFFFFu;
-            if (op == 18 && !(w & 1) && !P.importCalls.count(a)) t = (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);
+            if (op == 18 && !(w & 1)) t = (uint32_t)sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : a);
             if (op == 16 && !(w & 1)) t = (uint32_t)sext(w & 0xFFFC, 16) + (w & 2 ? 0 : a);
             if (t >= cur && t < end && !P.dataWords.count(t)) {
                 label(t);
@@ -422,15 +400,8 @@ private:
         resumes[a + 4] = bb;
     }
 
-    // ---- control flow (recomp.py's Ctx callbacks)
+    // ---- control flow
     void branch(uint32_t addr, uint32_t tgt) {
-        auto ic = P.importCalls.find(addr);
-        if (ic != P.importCalls.end()) return tail(external(import_name(ic->second)));
-        if (P.undefCalls.count(addr)) {
-            call_op("undefcall", 0, addr);
-            B.CreateRetVoid();
-            return;
-        }
         if (P.dataWords.count(tgt)) return;
         if (tgt >= cur && tgt < end) {
             B.CreateBr(blocks.at(tgt));
@@ -440,15 +411,6 @@ private:
         dispatch(B.getInt32(tgt), true);
     }
     void call(uint32_t addr, uint32_t tgt) {
-        auto ic = P.importCalls.find(addr);
-        if (ic != P.importCalls.end()) {
-            B.CreateCall(external(import_name(ic->second)), {c});
-            return;
-        }
-        if (P.undefCalls.count(addr)) {
-            call_op("undefcall", 0, addr);
-            return;
-        }
         if (tgt == addr + 4) {
             if ((P.word(addr) >> 26) == 18 && tgt == end) {
                 if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
@@ -543,9 +505,7 @@ private:
         Decoded d = decode(w);
         switch (d.kind) {
         case Kind::Op: {
-            auto ov = P.immOverride.find(a);  // relocated immediate of a data import
-            if (ov != P.immOverride.end()) w = (w & 0xFFFF0000u) | ov->second;
-            else if (to_pipe(a)) return pipe_room(a), call_op((std::string(d.op) + "_pipe").c_str(), w, a);
+            if (to_pipe(a)) return pipe_room(a), call_op((std::string(d.op) + "_pipe").c_str(), w, a);
             else if ((P.hardware.count(a) || P.checked.count(cur) || isSlow) && has_op(d.op, "_checked")) return call_op((std::string(d.op) + "_checked").c_str(), w, a);
             else if (split_multiple(w, a)) return;
             call_op(d.op, w, a);
@@ -607,19 +567,12 @@ private:
 
 }  // namespace
 
-std::string import_symbol(const Import& i) {
-    std::string lib = i.lib;
-    size_t rpl = lib.find(".rpl");
-    if (rpl != std::string::npos) lib.erase(rpl, 4);
-    return "imp_" + c_ident(lib) + "_" + c_ident(i.name);
-}
-
 // a function without calls that is small enough to take into every part that calls it, from however far
 static bool is_tiny_leaf(const Program& prog, const Hooks& hooks, uint32_t f, uint32_t maxBytes) {
     const uint32_t end = prog.funcEnd(f);
     if (end - f > maxBytes) return false;
     for (uint32_t a = f; a < end; a += 4) {
-        if (hooks.sites.count(a) || prog.importCalls.count(a) || prog.undefCalls.count(a)) return false;
+        if (hooks.sites.count(a)) return false;
         const Kind k = decode(prog.word(a)).kind;
         if ((k == Kind::Branch || k == Kind::BranchCond || k == Kind::BranchLr || k == Kind::BranchCtr) && (prog.word(a) & 1)) return false;
     }
@@ -635,10 +588,10 @@ std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, con
         work.pop_back();
         for (uint32_t a = f; a < end; a += 4) {
             const uint32_t w = prog.word(a), op = w >> 26;
-            if ((op != 18 && op != 16) || prog.importCalls.count(a) || prog.undefCalls.count(a) || prog.dataWords.count(a)) continue;
+            if ((op != 18 && op != 16) || prog.dataWords.count(a)) continue;
             const uint32_t t = (uint32_t)(op == 18 ? sext(w & 0x03FFFFFC, 26) : sext(w & 0xFFFC, 16)) + (w & 2 ? 0 : a);
             if (t >= f && t < end) continue;
-            if (!std::binary_search(prog.entries.begin(), prog.entries.end(), t) || (t >= prog.caveLo && t < prog.caveHi)) continue;
+            if (!std::binary_search(prog.entries.begin(), prog.entries.end(), t)) continue;
             const bool near = t + kReach >= functions.front() && t <= functions.back() + kReach;
             if (near ? prog.funcEnd(t) - t > kMaxBytes : !is_tiny_leaf(prog, hooks, t, kMaxBytes)) continue;
             if (hooks.functions.count(t) || !seen.insert(t).second) continue;

@@ -211,12 +211,9 @@ bool try_again(Stage& stage, const windows::Options& options, const char* title,
 int run(int argc, char** argv) {
     if (const int result = display_keeper::run(argc, argv); result >= 0) return result;
 #ifdef _WIN32
-    if (argc == 7 && !strcmp(argv[1], "--prepare-part")) {
+    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) {
         (void)freopen("NUL", "w", stderr);
-        std::string why;
-        game::accept(argv[3]);
-        const auto game = game::open(argv[2], why);
-        return game && recomp::compile_part(game->source(), argv[4], argv[5], (size_t)atoll(argv[6])) ? 0 : 1;
+        return recomp::compile_part(argv[2], argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
     }
 #endif
     Arguments a = read(argc, argv);

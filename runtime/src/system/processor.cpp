@@ -54,4 +54,3 @@ void ppc_mtspr(Cpu* c, uint32_t spr, uint32_t v, uint32_t) {
 
 void ppc_trap(Cpu*, uint32_t addr) { fatal("the game stops itself at %08X", addr); }
 void ppc_unimplemented(Cpu*, uint32_t addr, uint32_t insn) { fatal("unknown instruction %08X at %08X", insn, addr); }
-void ppc_undef_call(Cpu*, uint32_t addr) { fatal("the game calls a function that does not exist, at %08X", addr); }

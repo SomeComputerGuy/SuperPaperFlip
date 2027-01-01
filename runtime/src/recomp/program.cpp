@@ -39,11 +39,7 @@ uint32_t Program::funcOf(uint32_t a) const {
 
 uint32_t Program::funcEnd(uint32_t start) const {
     const Area* x = area(start);
-    uint32_t regionEnd = x ? x->hi : 0;
-    if (inCave(start)) {  // a cave function ends where its instructions do
-        regionEnd = start + 4;
-        while (regionEnd < caveHi && caveIsCode[(regionEnd - caveLo) >> 2]) regionEnd += 4;
-    }
+    const uint32_t regionEnd = x ? x->hi : 0;
     auto it = std::upper_bound(entries.begin(), entries.end(), start);
     return it == entries.end() || *it > regionEnd ? regionEnd : *it;
 }
@@ -51,11 +47,6 @@ uint32_t Program::funcEnd(uint32_t start) const {
 void Program::forget_code() {
     sections = std::vector<Section>();
     areas = std::vector<Area>();
-    caveWords = std::vector<uint32_t>();
-    caveIsCode = std::vector<bool>();
-    importCalls.clear();
-    undefCalls.clear();
-    immOverride.clear();
     jumpTables.clear();
     dataWords.clear();
 }
