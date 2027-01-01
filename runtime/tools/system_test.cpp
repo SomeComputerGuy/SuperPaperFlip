@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 #include <semaphore>
 #include <string>
 #include <thread>
@@ -290,6 +291,36 @@ static void requests() {
     check(files, "renaming files and folders");
 }
 
+// A changed copy of the game is only played when everything that we write over is where a known version has it.
+static void changed_programs() {
+    const auto maps = console::all_maps();
+    bool whole = !maps.empty(), noticed = true, all_changes = true, all_natives = true;
+    for (const console::Map& map : maps) {
+        recomp::Program program;
+        program.add({0x80004000, true, Bytes(0x400000)});
+        program.add({guestmap::kModuleBase, true, Bytes(0x100000)});
+        const auto word = [&](uint32_t at) -> uint32_t& {
+            for (auto& area : program.areas) if (at >= area.lo && at < area.hi) return area.words[(at - area.lo) >> 2];
+            fatal("%08X is not in the program", at);
+            exit(1);
+        };
+        std::set<uint32_t> places;
+        for (const console::Place& p : console::places(map)) word(p.address) = p.code, places.insert(p.address);
+        whole &= console::fits(program, map);
+        for (const console::Place& p : console::places(map)) {
+            const uint32_t was = std::exchange(word(p.address), ~p.code);
+            noticed &= !console::fits(program, map);
+            word(p.address) = was;
+        }
+        for (const auto& w : console::changes(map, true).writes) all_changes &= places.contains(w.addr);
+        for (const auto& [name, at] : map)
+            if (name != "KPADCalibrateDPD") for (const auto& n : console::find_natives({{name, at}})) all_natives &= places.contains(n.address);
+    }
+    check(whole && noticed, "a program that differs where ours is written over it is no known one");
+    check(all_changes, "every place that we change is compared");
+    check(all_natives, "and the start of every function that ours take the place of (natives.cpp, kStarts)");
+}
+
 // ---- code of a guest, interpreted
 
 std::vector<uint32_t> g_log;
@@ -478,6 +509,7 @@ int main(int argc, char** argv) {
     hardware::connect(&pipe);
     clock_and_registers();
     requests();
+    changed_programs();
     input_tests();
     sound_tests();
     save_tests(std::string(argv[1]) + "/saves");
