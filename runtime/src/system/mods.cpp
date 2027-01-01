@@ -2,6 +2,7 @@
 #include "mods.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cctype>
@@ -20,6 +21,7 @@
 #include "clock.h"
 #include "health_bars.h"
 #include "item_names.h"
+#include "machine.h"
 #include "scenes.h"
 
 namespace mods {
@@ -194,19 +196,24 @@ uint32_t g_next = 0;  // the character, Pixl or item that shall come now, during
 constexpr int kPatience = 15;  // steps
 std::atomic<bool> g_refused{false};  // the player shall hear it
 
-// A function of the game; what is interpreted finds it by pc.
-void run_function(Cpu* c, uint32_t address) {
-    c->pc = address;
-    g_ppc_text_table[(address - guestmap::kTextBase) / 4](c);
+// A function of the game that the running one does not know of: it gets its registers back. What belongs to the host goes on: the clock, a thread
+// or a save state that waits, the bytes for the graphics chip.
+uint32_t aside(Cpu* c, uint32_t address, const std::array<uint32_t, 6>& arguments = {}) {
+    hardware::flush_pipe(c);
+    const Cpu before = *c;
+    std::ranges::copy(arguments, c->r + 3);
+    console::call_game(c, address);
+    const uint32_t answer = c->r[3], preempt = c->preempt, pipe = c->pipe;
+    const int32_t budget = c->budget;
+    *c = before;
+    c->budget = budget, c->preempt = preempt, c->pipe = pipe;
+    return answer;
 }
 // The game's sound for a choice that is not possible
 void refusal(Cpu* c) {
     constexpr uint32_t kName = guestmap::kModBase + 0x20;
-    const Cpu before = *c;
     memcpy(ppc_ptr(kName), "SFX_SYS_SELECT_NG1", 19);
-    c->r[3] = kName, c->r[4] = c->r[5] = ~0u, c->r[6] = c->r[7] = c->r[8] = 0;
-    run_function(c, g_sound);
-    *c = before;
+    aside(c, g_sound, {kName, ~0u, ~0u});
 }
 std::atomic<int> g_waited{0};  // how long the wish for another character is there
 
@@ -400,11 +407,7 @@ uint32_t wanted(uint32_t want) {
 }
 // The game's own answer, which its menu asks for: not while the one that is out can't be seen, for example.
 bool pixl_can_change(Cpu* c) {
-    const Cpu before = *c;
-    run_function(c, g_can_change);
-    const bool can = c->r[3];
-    *c = before;
-    return can;
+    return aside(c, g_can_change);
 }
 void quick_buttons(Cpu* c) {  // "Were 1 and 2 pressed?" Then the game sees if the player may change now and pauses.
     g_next = 0;

@@ -28,9 +28,9 @@ uint32_t at(const console::Map& map, const char* function, uint32_t offset) { re
 
 bool g_can = true;
 int g_heard = 0;
-uint32_t g_sound_at = 0, g_can_at = 0;
-void heard(Cpu* c) { g_heard += c->pc == g_sound_at && !strcmp((const char*)ppc_ptr(c->r[3]), "SFX_SYS_SELECT_NG1"), c->r[3] = c->r[4] = 77; }
-void can_change(Cpu* c) { c->r[3] = g_can && c->pc == g_can_at, c->r[31] = c->f[1].ps0 = 77; }  // the game's answer; it uses registers
+uint32_t g_sound_at = 0, g_can_at = 0, g_bytes = 0;
+void heard(Cpu* c) { g_heard += c->pc == g_sound_at && !strcmp((const char*)ppc_ptr(c->r[3]), "SFX_SYS_SELECT_NG1") && console::nested_calls() == 1, c->r[3] = c->r[4] = 77, c->budget -= 50, c->preempt |= 1, c->pipe = g_bytes; }
+void can_change(Cpu* c) { c->r[3] = g_can && c->pc == g_can_at, c->r[31] = c->f[1].ps0 = 77, c->budget -= 50, c->preempt |= 1; }  // the game's answer; it uses registers
 
 void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     Cpu c = {};
@@ -141,6 +141,14 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     run("pouchMain", 0);
     check(taken && waits && ld16(kPouch + 0x70) == 65 && ld16(kPouch + 0x72) == 65 && mods::items()[0].held == 2 && !mods::give_item(65), "an item comes into the bag while there is room");
     check(item_names::from_japanese("\x83\x7E\x83\x80\x82\xA0\x81\x5B\x90\x46\x82\x52\x82\x6F") == "ミムあー色３Ｐ", "Japanese names");
+    int letters = 0, unknown = 0;
+    for (int first = 0x88; first <= 0xEA; first++)
+        for (int second = 0x40; second <= 0xFC; second++) {
+            const int row = 2 * (first - (first < 0xA0 ? 0x81 : 0xC1)) + (second >= 0x9F) + 1;  // 16 to 47 and 48 to 84 are full, but for the ends
+            if (second == 0x7F || (first >= 0xA0 && first < 0xE0) || row < 16 || (row == 47 && second > 0x72) || (row == 84 && second > 0xA4)) continue;
+            letters++, unknown += item_names::from_japanese(std::string{(char)first, (char)second}) == "?";
+        }
+    check(letters == 6355 && !unknown && item_names::from_japanese("\x88\x9F\x98\x72\xEA\xA4\x81\x60\xB1\x81\x5C\x85\x40\x81") == "亜腕熙～ｱ―??", "all letters of the Japanese discs " + std::to_string(letters) + ' ' + std::to_string(unknown));
 
     // sounds as text: a camera that sees x from -10 to 10
     const auto text_for = [](const char* s) { const char* t = captions::text_for(s); return std::string(t ? t : ""); };
@@ -327,6 +335,21 @@ void cheats(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     check(refused(), "a wish that the game never took is heard, too");
     mods::set_option("refused", 1);
     check(refused() && !refused(), "the sound alone");
+
+    const auto keeps = [&](auto&& what) {  // what belongs to the host goes on, the rest is as it was
+        c.budget = 1000, c.preempt = 0, c.pipe = 0;
+        for (int i = 14; i < 32; i++) c.r[i] = i, c.f[i].ps0 = i;
+        what();
+        bool same = true;
+        for (int i = 14; i < 32; i++) same &= c.r[i] == (uint32_t)i && c.f[i].ps0 == i;
+        return same && c.budget == 950 && c.preempt == 1;
+    };
+    mods::set_option("refused", 1), g_bytes = 4;
+    check(keeps([&] { run("pouchMain", 0); }) && std::exchange(c.pipe, 0) == 4 && std::exchange(g_heard, 0) == 1, "the clock and a thread that waits go on after the sound");
+    g_bytes = 0;
+    mods::set_option("switch", mods::kNextPixl);
+    check(keeps([&] { run("pausewinUpdate", 0x250); }) && mods::switching(), "and after the question whether the Pixl can change");
+    run("pouchMain", 0), c.preempt = 0;
 }
 
 void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
