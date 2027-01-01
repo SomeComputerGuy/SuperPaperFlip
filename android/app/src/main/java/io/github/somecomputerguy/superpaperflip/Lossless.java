@@ -22,8 +22,8 @@ final class Lossless {
 
     private final MainActivity a;
     private Runnable filled;
-    private long stamp = -1;
-    private boolean tested;
+    private static volatile long known = -1;  // the file that `tested` is about
+    private static volatile boolean tested;
 
     Lossless(MainActivity a) { this.a = a; }
 
@@ -31,13 +31,18 @@ final class Lossless {
 
     boolean there() { return dll(a).isFile(); }
 
-    boolean tested() {
-        final File f = dll(a);
-        final long now = f.lastModified() * 31 + f.length();
-        if (now != stamp) {
-            tested = Native.frameGenDllTested(f.getAbsolutePath());
-            stamp = now;
-        }
+    private static long stamp(Context c) { return dll(c).lastModified() * 31 + dll(c).length(); }
+
+    /** tested() can say it without test() */
+    static boolean known(Context c) { return stamp(c) == known; }
+
+    static boolean tested() { return tested; }
+
+    /** Is it a version that was tried? Reads all of the file: not on the main thread. */
+    static boolean test(Context c) {
+        final long now = stamp(c);
+        tested = Native.frameGenDllTested(dll(c).getAbsolutePath());
+        known = now;
         return tested;
     }
 
@@ -179,6 +184,7 @@ final class Lossless {
             if (problem == null) Native.applyFrameGen(false, "", false, 1, 2, true);  // it has read the one from before
             if (problem == null && !copy.renameTo(to)) problem = "why_not_written";
             if (problem != null && !copy.delete()) Log.w("superpaperflip", "not deleted: " + copy);
+            if (problem == null) test(a);
             return problem == null ? "" : problem;
         }, (now, problem) -> now.lossless.taken(problem));
     }

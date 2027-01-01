@@ -798,6 +798,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     <T> void read(Callable<T> files, BiConsumer<MainActivity, T> done) { read(files, done, a -> {}); }
 
+    /** The same for what the page can show later: the player sees nothing of it and goes on. */
+    <T> void readLater(Callable<T> files, BiConsumer<MainActivity, T> done) { jobs.start(0, 0, files, done, a -> {}); }
+
     /** The same for a change of files that takes no time where the drive answers. It is always finished, and only one is made at a time. */
     <T> void change(Callable<T> work, BiConsumer<MainActivity, T> done) { withProgress(R.string.files_reading, work, done); }
 

@@ -58,6 +58,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -825,7 +826,12 @@ final class OptionsMenu extends Dialog {
         if (!fits) dimLast();
     }
 
-    private int dllHint() { return !a.lossless.there() ? R.string.fg_not_installed : a.lossless.tested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint; }
+    private int dllHint() {
+        if (!a.lossless.there()) return R.string.fg_not_installed;
+        if (Lossless.known(a)) return Lossless.tested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint;
+        a.readLater(() -> Lossless.test(a), ifShown(tested -> fill()));
+        return R.string.files_reading;
+    }
 
     private void losslessPage() {
         pageTitle(R.string.fg_title);
@@ -1569,10 +1575,12 @@ final class OptionsMenu extends Dialog {
     private java.util.List<Object[]> oldFolders = java.util.List.of();  // Folders.old()
 
     /** `then` only if the same page is still shown */
-    private <T> void read(Callable<T> files, Consumer<T> then) {
+    private <T> void read(Callable<T> files, Consumer<T> then) { a.read(files, ifShown(then)); }
+
+    private <T> BiConsumer<MainActivity, T> ifShown(Consumer<T> then) {
         final Runnable on = page;
         final int of = tab;
-        a.read(files, (now, got) -> { if (got != null && isShowing() && !closing && page == on && tab == of) then.accept(got); });
+        return (now, got) -> { if (got != null && isShowing() && !closing && page == on && tab == of) then.accept(got); };
     }
 
     private void readFolders(Runnable then) {
