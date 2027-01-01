@@ -392,6 +392,11 @@
     <string name="cs_offer_yes">Instellen</string>
     <string name="pad_lost_title">Controller losgekoppeld</string>
     <string name="pad_lost_text">Zet hem weer aan om verder te spelen.</string>
+    <string name="disc_lost_title">Het bestand van het spel kan niet worden gelezen</string>
+    <string name="disc_lost_text">Is de schijf of kaart met je spel verwijderd, of is een netwerkschijf uitgeschakeld? Sluit die weer aan en kies dan “Opnieuw proberen”.\n\nHet spel wacht en gaat verder waar het is gestopt.</string>
+    <string name="disc_lost_still">Het kan nog steeds niet worden gelezen.</string>
+    <string name="disc_lost_other">Dit is een ander spel dan het spel dat je speelt. Sluit de schijf met dat spel aan.</string>
+    <string name="disc_trying">Het bestand van het spel wordt gelezen...</string>
     <string name="cs_face_text">Hoe moeten de vier knoppen rechts werken?\n\nOp positie: de rechter springt en bevestigt, de onderste gebruikt de Pixl en annuleert. De linker opent het snelmenu, de bovenste wisselt 2D/3D.\n\nOp letters: A springt en bevestigt, B gebruikt de Pixl en annuleert, X wisselt 2D/3D en Y opent het snelmenu.</string>
     <string name="cs_face_letters">Op letters</string>
     <string name="cs_face_position">Op positie</string>

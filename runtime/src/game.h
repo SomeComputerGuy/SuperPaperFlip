@@ -18,6 +18,9 @@ struct Game {
     virtual std::string version() const = 0;
     // the player's copy, for the music of the pages (setup_songs.h)
     virtual std::shared_ptr<disc::Partition> disc() const = 0;
+    // Opens that copy once more, from `path` as open() does, and reads it from there on: its drive was gone, and what was open before stays
+    // dead. "": done; else the name of a text. While the game runs, and not on its thread.
+    virtual std::string renew(const std::string& path) = 0;
     // the console below the game (system/system.h); the game's code is loaded
     virtual void prepare() = 0;
     // starts the game's first thread and draws its pictures (live.h) until stop(); on the render thread

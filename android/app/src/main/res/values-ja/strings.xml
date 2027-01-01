@@ -392,6 +392,11 @@
     <string name="cs_offer_yes">設定する</string>
     <string name="pad_lost_title">コントローラーの接続が切れました</string>
     <string name="pad_lost_text">もう一度電源を入れると続けられます。</string>
+    <string name="disc_lost_title">ゲームのファイルを読み込めません</string>
+    <string name="disc_lost_text">ゲームの入ったドライブやカードが外れたか、ネットワークドライブの電源が切れていませんか？もう一度つないでから「もう一度試す」を選んでください。\n\nゲームは止まったまま待ち、続きから再開します。</string>
+    <string name="disc_lost_still">まだ読み込めません。</string>
+    <string name="disc_lost_other">これはプレイ中のゲームとは別のゲームです。プレイ中のゲームが入ったドライブをつないでください。</string>
+    <string name="disc_trying">ゲームのファイルを読み込んでいます…</string>
     <string name="cs_face_text">右側の4つのボタンの働きを選んでください。\n\n位置で合わせる：右がジャンプ・けってい、下がフェアリンを使う・キャンセル、左がべんりメニュー、上が次元ワザ\n\n文字で合わせる：Aがジャンプ・けってい、Bがフェアリンを使う・キャンセル、Xが次元ワザ、Yがべんりメニュー</string>
     <string name="cs_face_letters">文字で合わせる</string>
     <string name="cs_face_position">位置で合わせる</string>

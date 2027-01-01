@@ -47,15 +47,9 @@ public:
     static std::unique_ptr<PaperGame> open(const std::string& path, std::string& why, std::string* file, const std::function<bool()>& stopped) {
         auto game = std::make_unique<PaperGame>();
         std::string error, incomplete, found = path;
-        std::error_code e;
-        if (std::filesystem::exists(path + "/sys/boot.bin", e)) {
-            game->disc_ = disc::open_folder(path, error, &incomplete);
-        } else {
-            const auto image = disc::open_any(found, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error, stopped);
-            if (image && image->game_id().compare(0, 3, "R8P")) return why = "game_wrong", nullptr;
-            if (image) game->disc_ = image->partition(error);
-        }
         why = "game_unreadable";
+        game->disc_ = open_disc(found, error, why, &incomplete, stopped);
+        if (why == "game_wrong") return nullptr;
         if (game->disc_ && !game->load(found, error, why)) game->disc_ = nullptr;
         if (game->disc_) {
             crash_info::set("game", "game files: " + game->version());
@@ -76,6 +70,25 @@ public:
         return std::string(head, head + 6) + ", revision " + std::to_string(head[7]);
     }
     std::shared_ptr<disc::Partition> disc() const override { return disc_; }
+
+    std::string renew(const std::string& path) override {
+        std::string error, why = "game_unreadable", found = path;
+        auto fresh = open_disc(found, error, why, nullptr, nullptr);
+        wii::Bytes main, packed;
+        if (!fresh || !fresh->file("/main.dol", main) || !fresh->file("rel/relF.bin", packed)) {
+            LOG("[game] %s still can't be read: %s", path.c_str(), error.c_str());
+            return why;
+        }
+        recomp::Program program;
+        program.patch = nullptr;
+        // the same program, and every file where the running game looks for it
+        if (!wii::load_program(main, packed, program, error) || program.sha256 != program_.sha256 || !disc_->renew(std::move(fresh))) {
+            LOG("[game] %s is another game now", path.c_str());
+            return "disc_lost_other";
+        }
+        LOG("[game] %s can be read again", path.c_str());
+        return "";
+    }
 
     void prepare() override {
         live::Options options;
@@ -110,6 +123,15 @@ public:
     }
 
 private:
+    // `path` becomes the image in an archive. nullptr: it can't be read, or `why` is "game_wrong"
+    static std::unique_ptr<disc::Partition> open_disc(std::string& path, std::string& error, std::string& why, std::string* incomplete, const std::function<bool()>& stopped) {
+        std::error_code e;
+        if (std::filesystem::exists(path + "/sys/boot.bin", e)) return disc::open_folder(path, error, incomplete);
+        const auto image = disc::open_any(path, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error, stopped);
+        if (image && image->game_id().compare(0, 3, "R8P")) return why = "game_wrong", nullptr;
+        return image ? image->partition(error) : nullptr;
+    }
+
     bool load(const std::string& path, std::string& error, std::string& why) {
         recomp::set_code_patch(nullptr);  // that of a copy opened before
         program_.patch = nullptr;

@@ -35,6 +35,7 @@
 #include "folders_menu.h"
 #include "last_session.h"
 #include "lossless.h"
+#include "lost_disc.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
 #include "overlay.h"
@@ -680,7 +681,8 @@ void ask_next() {
 
 }  // namespace
 
-void prepare(const game::Game& game, art::Larger larger) {
+void prepare(game::Game& game, art::Larger larger) {
+    lost_disc::use(game);
     g_disc = game.disc();
     g_file = game.source().path;
     g_version = game.version();
@@ -763,7 +765,10 @@ Wish tick() {
     watch_saves();
     if (!is_open()) {
         watch_results();
-        if (g_wanted && windows::shown() && !states::waits_at_start()) {
+        if (lost_disc::wants() && windows::shown() && !states::waits_at_start()) {
+            show(true);
+            lost_disc::ask();
+        } else if (g_wanted && windows::shown() && !states::waits_at_start()) {
             g_wanted = false;
             show(!g_pending.empty());
             ask_next();
@@ -798,6 +803,7 @@ Wish tick() {
     update_menu::tick();
     files_menu::tick();
     file_check::tick();
+    lost_disc::tick();
     best_menu::tick();
     if (!g_view.asking()) ask_next();
     const bool opened = !unseen && g_view.unseen();

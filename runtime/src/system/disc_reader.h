@@ -11,7 +11,12 @@ namespace console::disc_reader {
 void start(disc::Partition* disc);  // forgets all reads
 void forget();                      // all reads
 void ask(uint64_t at, uint32_t size);
-// The data of the first read that was asked for and not taken. false: the disc cannot be read
+// The data of a read that was asked for. false: the disc cannot be read now (lost()); it can be taken after again()
 bool take(uint64_t at, uint32_t size, uint8_t* to);
+
+// A read failed several times in a row. Nothing is read until again(), which goes on with that one. Any thread.
+bool lost();
+extern void (*g_on_lost)();  // when that happens, on the thread that reads
+void again();
 
 }  // namespace console::disc_reader

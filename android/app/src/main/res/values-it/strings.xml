@@ -392,6 +392,11 @@
     <string name="cs_offer_yes">Configura</string>
     <string name="pad_lost_title">Controller scollegato</string>
     <string name="pad_lost_text">Riaccendilo per continuare a giocare.</string>
+    <string name="disc_lost_title">Non è possibile leggere il file del gioco</string>
+    <string name="disc_lost_text">L\'unità o la scheda con il tuo gioco è stata rimossa, o un\'unità di rete è stata spenta? Ricollegala, poi scegli “Riprova”.\n\nIl gioco aspetta e riprende da dove si è fermato.</string>
+    <string name="disc_lost_still">Non è ancora possibile leggerlo.</string>
+    <string name="disc_lost_other">Questo è un gioco diverso da quello a cui stai giocando. Collega l\'unità che contiene il tuo.</string>
+    <string name="disc_trying">Lettura del file del gioco...</string>
     <string name="cs_face_text">Come devono funzionare i quattro tasti a destra?\n\nPer posizione: quello a destra salta e conferma, quello in basso usa il Pixl e annulla. Quello a sinistra apre il menu veloce, quello in alto è la svolta.\n\nPer lettere: A salta e conferma, B usa il Pixl e annulla, X è la svolta e Y apre il menu veloce.</string>
     <string name="cs_face_letters">Per lettere</string>
     <string name="cs_face_position">Per posizione</string>

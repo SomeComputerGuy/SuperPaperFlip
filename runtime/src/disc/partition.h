@@ -29,6 +29,8 @@ public:
         for (const auto& [at, part] : parts_)
             if (!each(part.name, at, part.size)) return;
     }
+    // Reads from `fresh` from now on: the same disc, opened anew because its drive was gone meanwhile. false: its files are not the same
+    bool renew(std::unique_ptr<Partition> fresh);
     // the partition's title metadata, which names the system version the game was made for
     const std::vector<uint8_t>& title_metadata() const { return metadata_; }
 
@@ -36,6 +38,7 @@ protected:
     struct Part {
         std::string name;  // of a file; the parts in front of the files are "/boot.bin", "/bi2.bin" and so on
         uint32_t size;
+        bool operator==(const Part&) const = default;
     };
     // Where everything is, from the start of the partition (boot.bin) and its file table (fst.bin).
     bool lay_out(const std::vector<uint8_t>& boot, const std::vector<uint8_t>& table, uint32_t loader_size, uint32_t program_size, std::string& err);
@@ -46,6 +49,9 @@ protected:
     std::vector<uint8_t> metadata_;
 
 private:
+    Partition& source() { return fresh_ ? *fresh_ : *this; }
+
+    std::unique_ptr<Partition> fresh_;
     std::mutex reading_;  // the pages' music may still fade out while the game starts
 };
 

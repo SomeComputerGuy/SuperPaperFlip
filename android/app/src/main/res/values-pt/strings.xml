@@ -392,6 +392,11 @@
     <string name="cs_offer_yes">Configurar</string>
     <string name="pad_lost_title">Comando desligado</string>
     <string name="pad_lost_text">Volta a ligá-lo para continuares a jogar.</string>
+    <string name="disc_lost_title">Não é possível ler o ficheiro do jogo</string>
+    <string name="disc_lost_text">A unidade ou o cartão com o teu jogo foi retirado, ou uma unidade de rede foi desligada? Volta a ligá-la e escolhe “Tentar de novo”.\n\nO jogo espera e continua onde parou.</string>
+    <string name="disc_lost_still">Ainda não é possível lê-lo.</string>
+    <string name="disc_lost_other">Este é um jogo diferente daquele que estás a jogar. Liga a unidade que tem o teu.</string>
+    <string name="disc_trying">A ler o ficheiro do jogo...</string>
     <string name="cs_face_text">Como devem funcionar os quatro botões da direita?\n\nPor posição: o da direita salta e confirma, o de baixo usa o Pixl e cancela. O da esquerda abre o menu rápido, o de cima muda entre 2D e 3D.\n\nPor letras: A salta e confirma, B usa o Pixl e cancela, X muda entre 2D e 3D e Y abre o menu rápido.</string>
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posição</string>

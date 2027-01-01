@@ -46,10 +46,12 @@ bool set_look(const std::string& name, int value);  // see vk/looks.h; false: no
 void set_redrawn(bool on);  // false: the game's own pictures; the redrawn ones are kept
 bool saving();        // the game writes a file: it should not be held now
 // What the running game wants to show beside its picture.
-enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4, kSlow = 8, kNoneBetween = 16 };  // kSlow: "Find the best settings" is offered; kNoneBetween: no pictures in between, although they were chosen (vk/between.h)
+enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4, kSlow = 8, kNoneBetween = 16, kDiscLost = 32 };  // kSlow: "Find the best settings" is offered; kNoneBetween: no pictures in between, although they were chosen (vk/between.h); kDiscLost: disc_lost()
 uint32_t news();
 uint32_t wait_for_news(uint32_t known);  // until it is something else than that
 void pause(bool on);  // the game stands still from its next retrace on
+bool disc_lost();     // the player's copy of the game can't be read: the game stands still until disc_back()
+void disc_back();     // it can again (game::Game::renew), and the game goes on
 bool stands_still();  // it does, and everything it had drawn is on the screen
 void show_page();     // draws the page over the game (gfx::set_page) as it is now, whether the game runs or not
 void look_again();    // states::wanted() or states::holds() has changed

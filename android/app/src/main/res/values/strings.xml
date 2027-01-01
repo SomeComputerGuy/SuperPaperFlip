@@ -395,6 +395,11 @@
     <string name="cs_offer_yes">Set up</string>
     <string name="pad_lost_title">Controller disconnected</string>
     <string name="pad_lost_text">Switch it on again to go on playing.</string>
+    <string name="disc_lost_title">The game\'s file can\'t be read</string>
+    <string name="disc_lost_text">Was the drive or card with your game taken out, or a network drive switched off? Connect it again, then choose “Try again”.\n\nThe game waits and goes on where it stopped.</string>
+    <string name="disc_lost_still">It still can\'t be read.</string>
+    <string name="disc_lost_other">This is another game than the one you are playing. Connect the drive with that one.</string>
+    <string name="disc_trying">Reading the game\'s file...</string>
     <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: the right one jumps and confirms, the bottom one uses the Pixl and cancels. The left one opens the Quick Menu, the top one flips.\n\nBy letters: A jumps and confirms, B uses the Pixl and cancels, X flips and Y opens the Quick Menu.</string>
     <string name="cs_face_letters">By letters</string>
     <string name="cs_face_position">By position</string>

@@ -13,7 +13,7 @@ namespace desktop::menu {
 
 enum class Wish { None, Quit, Restart };
 
-void prepare(const game::Game& game, art::Larger larger);
+void prepare(game::Game& game, art::Larger larger);
 std::string game_version();           // "USA (R8PE01, revision 0)", empty before a game is open
 void open();                          // as soon as it can
 void open_with(std::function<void()> ask);  // the same, with only what this asks

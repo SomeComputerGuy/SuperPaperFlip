@@ -1335,6 +1335,56 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (none && !noneBetween) tell(getString(R.string.fg_error, Native.betweenError()));
         noneBetween = none;
         showSounds();
+        if (here && lostDisc == null && Native.discLost()) askLostDisc(null);
+    }
+
+    // ---- the game's file can't be read any more: its drive is gone
+
+    private static final long TRYING_MS = 3000;
+    private GameDialog lostDisc;  // the game is held for it until the file can be read again
+
+    /** `why`: the text for what came of the last try, null before the first one */
+    private void askLostDisc(Integer why) {
+        if (lostDisc == null) holdForDialog(true);
+        final GameDialog before = lostDisc;
+        lostDisc = new GameDialog(this).title(R.string.disc_lost_title).message((why == null ? "" : getString(why) + "\n\n") + getString(R.string.disc_lost_text)).cancelable(false)
+                .button(R.string.opt_quit, this::quitApp).button(R.string.folder_try_again, this::tryLostDisc);
+        lostDisc.show();
+        if (before != null) before.dismiss();
+    }
+
+    private void tryLostDisc() {
+        // the button comes late: a second press of "Try again" must not end the game
+        final GameDialog trying = new GameDialog(this).title(R.string.disc_lost_title).message(R.string.disc_trying).cancelable(false).button(R.string.opt_quit, this::quitApp, false);
+        trying.show();
+        lostDisc = trying;
+        handler.postDelayed(() -> { if (trying.isShowing()) trying.enable(0, true); }, TRYING_MS);
+        final Context app = getApplicationContext();
+        final Uri file = Uri.parse(prefs.getString(GAME, ""));
+        new Thread(() -> {
+            final Integer why = renewGame(app, file);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || !trying.isShowing()) return;
+                if (why != null) {
+                    askLostDisc(why);
+                    return;
+                }
+                trying.dismiss();
+                lostDisc = null;
+                holdForDialog(false);
+            });
+        }, "disc").start();
+    }
+
+    /** null: the game goes on */
+    private static Integer renewGame(Context c, Uri file) {
+        try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(file, "r")) {
+            final String why = f == null ? "" : Native.renewGame("fd:" + f.getFd());
+            return why == null ? null : why.equals("disc_lost_other") || why.equals("game_wrong") ? R.string.disc_lost_other : R.string.disc_lost_still;
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "the game's file", e);
+            return R.string.disc_lost_still;
+        }
     }
 
     private void showFastScene(int state) {

@@ -392,6 +392,11 @@
     <string name="cs_offer_yes">Настроить</string>
     <string name="pad_lost_title">Геймпад отключился</string>
     <string name="pad_lost_text">Включите его снова, чтобы продолжить игру.</string>
+    <string name="disc_lost_title">Не удаётся прочитать файл игры</string>
+    <string name="disc_lost_text">Накопитель или карта с игрой извлечены, либо сетевой диск выключен? Подключите его снова и выберите «Повторить».\n\nИгра ждёт и продолжится с того же места.</string>
+    <string name="disc_lost_still">Файл всё ещё не читается.</string>
+    <string name="disc_lost_other">Это не та игра, в которую вы играете. Подключите накопитель с нужной игрой.</string>
+    <string name="disc_trying">Чтение файла игры...</string>
     <string name="cs_face_text">Как должны работать четыре кнопки справа?\n\nПо расположению: правая — прыжок и выбор, нижняя — пиксл и отмена. Левая открывает быстрое меню, верхняя переключает 2D/3D.\n\nПо буквам: A — прыжок и выбор, B — пиксл и отмена, X переключает 2D/3D, Y открывает быстрое меню.</string>
     <string name="cs_face_letters">По буквам</string>
     <string name="cs_face_position">По положению</string>
