@@ -2516,9 +2516,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         super.onDestroy();
         if (!playing || !isFinishing()) return;
-        // the game cannot start twice in a process
-        Native.stop();
-        System.exit(0);
+        Native.stop();  // and the process: the game cannot start twice in one
     }
 
     @Override

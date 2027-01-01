@@ -757,7 +757,7 @@ JNI_FN(void, applyFrameGen)(JNIEnv* env, jclass, jboolean on, jstring dll, jbool
 // The game stops for good; a save that is being written is finished.
 JNI_FN(void, stop)(JNIEnv*, jclass) {
     if (g_started) g_game->stop();
-    log_flush();
+    end_process(0);  // at once: a thread may hang in a read of a drive that is gone
 }
 
 // the game log's head: the GPU, how long the game has run, and what a crash log says of the app

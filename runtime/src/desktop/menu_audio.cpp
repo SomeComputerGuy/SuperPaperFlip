@@ -47,6 +47,7 @@ public:
     // `again`: the same song without an end, else the others follow
     Music(std::shared_ptr<disc::Partition> disc, int song, uint64_t at, bool again) : disc_(std::move(disc)), song_(song), at_(at), again_(again), thread_([this](std::stop_token stop) { run(stop); }) {}
     void fade_out() { leaves_ = true; }
+    void hush() { silent_ = true; }
     bool leaves() const { return leaves_; }
     int song() const { return song_; }
     // the frame that is heard now
@@ -91,7 +92,7 @@ private:
             }
             while (!stop.stop_requested() && !silent_ && waits() > (size_t)rate * 2) SDL_Delay(20);
         }
-        for (int i = 0; i < 50 && silent_ && SDL_GetAudioStreamAvailable(out.get()) > 0; i++) SDL_Delay(10);
+        for (int i = 0; i < 50 && silent_ && !stop.stop_requested() && SDL_GetAudioStreamAvailable(out.get()) > 0; i++) SDL_Delay(10);
     }
 
     size_t waits() {
@@ -146,7 +147,19 @@ private:
     std::jthread thread_;
 };
 
-std::unique_ptr<Music> g_music;
+std::atomic<int> g_ending{0};
+// It is silent at once; its end waits for what it is reading, which a sleeping drive can hold up.
+struct EndMusic {
+    void operator()(Music* m) const {
+        m->hush();
+        g_ending++;
+        std::thread([m] {
+            delete m;
+            g_ending--;
+        }).detach();
+    }
+};
+std::unique_ptr<Music, EndMusic> g_music;
 std::shared_ptr<disc::Partition> g_disc;  // of the running game
 std::vector<std::vector<uint8_t>> g_waves;
 std::future<std::vector<std::vector<uint8_t>>> g_loading;
@@ -158,7 +171,7 @@ void start(const std::shared_ptr<disc::Partition>& disc, bool again) {
     const int song = g_music ? g_music->song() : setup_songs::after(*disc, -1);
     const uint64_t at = g_music ? g_music->at() : 0;
     g_music.reset();
-    if (song >= 0) g_music = std::make_unique<Music>(disc, song, at, again);
+    if (song >= 0) g_music.reset(new Music(disc, song, at, again));
 }
 
 }  // namespace
@@ -233,6 +246,7 @@ void set_muted(bool on) { g_muted = on; }
 
 void end() {
     g_music.reset();
+    for (int i = 0; i < 100 && g_ending; i++) SDL_Delay(10);  // SDL_Quit() comes next
     g_streams.clear();
 }
 
