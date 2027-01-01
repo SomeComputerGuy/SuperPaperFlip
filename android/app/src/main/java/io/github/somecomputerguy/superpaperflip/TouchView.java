@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** The buttons on the screen (kTouchLayout in runtime/src/input/layout.h), and the one that opens the options. A finger beside them
- *  points at the picture, or steers if the directions come to it (the flexible style). */
+ *  points at the picture, or steers if the directions come to it (the flexible style). The left mouse button always points. */
 final class TouchView extends FrameLayout {
     private static final int NOBODY = -1;
     private static final float WIDE = 1.6f;  // the button of the options, for its height
@@ -70,7 +70,7 @@ final class TouchView extends FrameLayout {
     private int mode, menuPlace;
     private float size, opacity;
     private final View menu;
-    private final Runnable changed;
+    private final Runnable mouse, changed;
     private final java.util.function.BooleanSupplier optionsOpen;
 
     /** The button that opens the options; what the picture has beside its ring lies outside the button's height. */
@@ -103,10 +103,11 @@ final class TouchView extends FrameLayout {
         }
     }
 
-    /** `changed`: they are shown or hidden, or the player's hand goes to the screen or away from it */
-    TouchView(MainActivity a, Runnable changed) {
+    /** `mouse`: it points; `changed`: they are shown or hidden, or the player's hand goes to the screen or away from it */
+    TouchView(MainActivity a, Runnable mouse, Runnable changed) {
         super(a);
         rumble = a.rumble();
+        this.mouse = mouse;
         this.changed = changed;
         optionsOpen = a::menuIsOpen;
         setWillNotDraw(false);
@@ -307,12 +308,14 @@ final class TouchView extends FrameLayout {
             release();
             return true;
         }
-        if (started) use(true);
+        final boolean byMouse = KeyMap.ofMouse(e);
+        if (started && byMouse) mouse.run();
+        if (started) use(!byMouse);
         if (action == MotionEvent.ACTION_POINTER_DOWN && onMenu == NOBODY && overMenu(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) {
             onMenu = finger;
             menu.setPressed(true);
-        } else if (started && at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0) {
-            if (steers(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) steering = finger;
+        } else if (started && (byMouse || at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0)) {
+            if (!byMouse && steers(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) steering = finger;
             else if (pointing == NOBODY) pointing = finger;
         }
         int now = 0;
@@ -329,7 +332,7 @@ final class TouchView extends FrameLayout {
             } else if (e.getPointerId(i) == steering) {
                 if (gone) letGo();
                 else steer(e.getX(i), e.getY(i));
-            } else if (!gone) {
+            } else if (!gone && !byMouse) {
                 now |= at(e.getX(i), e.getY(i));
             }
         }

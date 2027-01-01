@@ -2501,7 +2501,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         picture.getHolder().addCallback(this);
         surface = picture.getHolder();
         sizeSurface();
-        touch = new TouchView(this, this::handsChanged);
+        touch = new TouchView(this, pads::mousePoints, this::handsChanged);
         pagePlace = new FrameLayout(this);
         pagePlace.setBackgroundColor(0xFF000000);
         pagePlace.setVisibility(View.GONE);
@@ -2786,7 +2786,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override
-    public boolean dispatchGenericMotionEvent(MotionEvent e) { return playing && (pads.motion(e) || pads.mouse(e)) || super.dispatchGenericMotionEvent(e); }
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (playing && pads.motion(e)) return true;
+        if (!playing || !pads.mouse(e)) return super.dispatchGenericMotionEvent(e);
+        touch.use(false);
+        return true;
+    }
 
     private boolean ownClick;  // of the mouse, until the button is up again
 

@@ -197,11 +197,11 @@
     <string name="opt_page_boss_hp">Здоровье боссов</string>
     <string name="opt_page_boss_hp_hint">На странице уровня, как только вы по ним попали.</string>
     <string name="opt_page_spoilers">Секреты на странице уровня</string>
-    <string name="opt_page_spoilers_hint">Насколько карты раскрывают то, чего не показывает сама игра</string>
+    <string name="opt_page_spoilers_hint">Что карты показывают сверх самой игры. Часть: задания, боссы и где спрятано что-то ещё. Все: также что именно там спрятано и тайные пути.</string>
     <string-array name="page_spoilers">
         <item>Нет</item>
-        <item>Задания, боссы и где спрятано что-то ещё</item>
-        <item>Всё</item>
+        <item>Часть</item>
+        <item>Все</item>
     </string-array>
     <string name="opt_both">Страница под игрой</string>
     <string name="opt_both_hint">Сверху игра, под ней карты комнаты и всего уровня с тем, что ещё не найдено, а также здоровье, очки и монеты. Нажимайте там, чтобы сменить персонажа или пиксла и использовать предметы.</string>
@@ -381,6 +381,7 @@
     <string name="opt_keys_hint">Что делает каждая клавиша или кнопка мыши в игре</string>
     <string name="opt_keys_press">Нажмите клавишу или кнопку мыши для %1$s либо покрутите колесо (сейчас: %2$s).\n\nEsc или «Отмена» — оставить как есть.</string>
     <string name="keys_note">Выберите действие, затем нажмите клавишу для него. Если клавиша уже занята, они меняются местами; если что-то останется без клавиши, сначала будет вопрос. Esc всегда открывает настройки.</string>
+    <string name="keys_also">Также: %1$s</string>
     <string name="mouse_note">Мышь тоже подходит: правая, средняя и боковые кнопки и колесо. Левая кнопка всегда указывает на картинку.</string>
     <string name="mouse_right">Правая кнопка мыши</string>
     <string name="mouse_middle">Средняя кнопка мыши</string>
@@ -410,6 +411,7 @@
     <string name="cs_try_title">Проверка</string>
     <string name="cs_try_text">Нажмите любую кнопку, чтобы увидеть, что она делает; когда закончите, нажмите %1$s, а чтобы изменить кнопки — %2$s.</string>
     <string name="cs_try_only">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, нажмите %1$s.</string>
+    <string name="cs_try_hold">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, удерживайте любую из них.</string>
     <string name="cs_change">Изменить</string>
     <string name="cs_done">Готово</string>
     <string name="cs_nothing">ничего</string>

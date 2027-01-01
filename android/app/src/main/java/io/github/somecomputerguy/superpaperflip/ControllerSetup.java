@@ -1,8 +1,17 @@
 package io.github.somecomputerguy.superpaperflip;
 
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -29,9 +38,14 @@ final class ControllerSetup {
 
     private static boolean chosen(MainActivity a, InputDevice d) { return a.prefs.contains(InputMapper.SETTING + "@" + d.getDescriptor()); }
 
-    /** nobody has been asked about it, and it has no buttons that the player chose */
+    private static boolean has(InputDevice d, int... codes) {
+        for (boolean one : d.hasKeys(codes)) if (one) return true;
+        return false;
+    }
+
+    /** Nobody has been asked about it, it has no buttons that the player chose, and the picture shows some of its buttons: simple ones only have numbers. */
     static boolean isNew(MainActivity a, InputDevice d) {
-        return !offered.contains(d.getDescriptor()) && !a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false) && !chosen(a, d);
+        return has(d, PadPicture.CODES) && !offered.contains(d.getDescriptor()) && !a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false) && !chosen(a, d);
     }
 
     /** "Set it up?" for a controller used for the first time (Later: asked again when the app next starts) */
@@ -109,7 +123,8 @@ final class ControllerSetup {
     private void tryIt() {
         final InputMapper m = mapper();
         final boolean change = lettersDiffer();
-        final String start = m.name(a, KeyEvent.KEYCODE_BUTTON_START), select = m.shortMark(KeyEvent.KEYCODE_BUTTON_SELECT).isEmpty() ? "" : m.name(a, KeyEvent.KEYCODE_BUTTON_SELECT);
+        final boolean byStart = has(dev, KeyEvent.KEYCODE_BUTTON_START), bySelect = change && has(dev, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BACK) && !m.shortMark(KeyEvent.KEYCODE_BUTTON_SELECT).isEmpty();
+        final String start = m.name(a, KeyEvent.KEYCODE_BUTTON_START), select = m.name(a, KeyEvent.KEYCODE_BUTTON_SELECT);
         final LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         final PadPicture picture = new PadPicture(a, m);
@@ -127,10 +142,13 @@ final class ControllerSetup {
             box.addView(r);
             rows.put(code, r);
         }
-        final GameDialog d = new GameDialog(a).title(R.string.cs_try_title).message(change && !select.isEmpty() ? a.getString(R.string.cs_try_text, start, select) : a.getString(R.string.cs_try_only, start)).content(box);
+        final GameDialog d = new GameDialog(a).title(R.string.cs_try_title).content(box)
+                .message(!byStart ? a.getString(R.string.cs_try_hold) : bySelect ? a.getString(R.string.cs_try_text, start, select) : a.getString(R.string.cs_try_only, start));
         if (change) d.button(R.string.cs_change, then(this::layout));
         d.button(R.string.cs_done, null);
+        final Hold hold = byStart ? null : new Hold(d, change ? 1 : 0);
         d.watchKeys(dev, (code, down) -> {
+            if (hold != null) hold.key(code, down);
             // taken when it is let go, so that the game or the menu does not hear it
             if (!down && picture.held.contains(code)) {
                 if (code == KeyEvent.KEYCODE_BUTTON_START) d.press(change ? 1 : 0);
@@ -145,6 +163,73 @@ final class ControllerSetup {
             if (down) r.requestRectangleOnScreen(new Rect(0, 0, r.getWidth(), r.getHeight()));
         });
         step(d);
+    }
+
+    /** Any button that is held presses one of the dialog's, which fills up meanwhile. */
+    private static final class Hold extends Drawable implements Runnable {
+        private static final long TIME = 1200, REST = 150;
+        private final GameDialog dialog;
+        private final int index;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path pill = new Path();
+        private View button;
+        private int code;
+        private long since;
+
+        Hold(GameDialog dialog, int index) {
+            this.dialog = dialog;
+            this.index = index;
+            paint.setColor(0x66FFFFFF);
+        }
+
+        void key(int key, boolean down) {
+            if (!down && key != code) return;
+            stop();
+            if (!down) return;
+            code = key;
+            since = SystemClock.uptimeMillis();
+            button = dialog.buttonView(index);
+            button.setForeground(this);
+            button.postOnAnimation(this);
+        }
+
+        private void stop() {
+            if (button == null) return;
+            button.removeCallbacks(this);
+            button.setForeground(null);
+            button = null;
+        }
+
+        private long held() { return SystemClock.uptimeMillis() - since; }
+
+        @Override
+        public void run() {
+            if (button == null || !dialog.isShowing()) return;
+            if (held() >= TIME) {
+                stop();
+                dialog.press(index);
+                return;
+            }
+            invalidateSelf();
+            button.postOnAnimation(this);
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            final long t = held();
+            if (t < REST) return;
+            final Rect b = getBounds();
+            pill.rewind();
+            pill.addRoundRect(new RectF(b), b.height() / 2f, b.height() / 2f, Path.Direction.CW);
+            c.save();
+            c.clipPath(pill);
+            c.drawRect(b.left, b.top, b.left + b.width() * Math.min(1f, (float) t / TIME), b.bottom, paint);
+            c.restore();
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter f) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     private int px(float v) { return GameUi.px(a, v); }

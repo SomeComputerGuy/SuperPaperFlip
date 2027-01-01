@@ -250,6 +250,13 @@ final class Pads {
         return true;
     }
 
+    /** its left button points at the picture, which TouchView sees to */
+    void mousePoints() {
+        if (keysUsed) return;
+        keysUsed = true;
+        show();
+    }
+
     // notches of the wheel still to be pressed, the first one is being pressed
     private final ArrayDeque<Integer> wheel = new ArrayDeque<>();
     private static final int NOTCHES = 3;

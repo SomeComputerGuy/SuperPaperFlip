@@ -197,11 +197,11 @@
     <string name="opt_page_boss_hp">PC des boss</string>
     <string name="opt_page_boss_hp_hint">Sur la page du niveau, dès que vous les avez touchés.</string>
     <string name="opt_page_spoilers">Secrets sur la page du niveau</string>
-    <string name="opt_page_spoilers_hint">Ce que les cartes révèlent et que le jeu ne montre pas</string>
+    <string name="opt_page_spoilers_hint">Ce que les cartes montrent en plus du jeu. Certains : tâches, boss et où se cache autre chose. Tous : aussi ce qui s\'y cache et les passages secrets.</string>
     <string-array name="page_spoilers">
         <item>Aucun</item>
-        <item>Tâches, boss et où se cache autre chose</item>
-        <item>Tout</item>
+        <item>Certains</item>
+        <item>Tous</item>
     </string-array>
     <string name="opt_both">Page sous le jeu</string>
     <string name="opt_both_hint">Le jeu en haut, en dessous les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixel et utiliser des objets.</string>
@@ -381,6 +381,7 @@
     <string name="opt_keys_hint">Ce que fait chaque touche ou bouton de la souris dans le jeu</string>
     <string name="opt_keys_press">Appuyez sur la touche ou le bouton de la souris pour %1$s, ou tournez la molette (actuellement : %2$s).\n\nÉchap ou Annuler ne change rien.</string>
     <string name="keys_note">Choisissez une action, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées ; si l\'une devait rester sans touche, on vous le demande d\'abord. Échap ouvre toujours les réglages.</string>
+    <string name="keys_also">Aussi : %1$s</string>
     <string name="mouse_note">La souris convient aussi : les boutons droit, central et latéraux et la molette. Le bouton gauche pointe toujours sur l\'image.</string>
     <string name="mouse_right">Bouton droit de la souris</string>
     <string name="mouse_middle">Bouton central de la souris</string>
@@ -410,6 +411,7 @@
     <string name="cs_try_title">Essayer</string>
     <string name="cs_try_text">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé, ou sur %2$s pour changer les boutons.</string>
     <string name="cs_try_only">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé.</string>
+    <string name="cs_try_hold">Appuyez sur un bouton pour voir ce qu\'il fait, puis maintenez-en un enfoncé quand vous avez terminé.</string>
     <string name="cs_change">Modifier</string>
     <string name="cs_done">Terminé</string>
     <string name="cs_nothing">rien</string>

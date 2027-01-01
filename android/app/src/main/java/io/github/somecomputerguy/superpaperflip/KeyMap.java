@@ -52,9 +52,9 @@ final class KeyMap {
         return -1;
     }
 
-    /** the names of everything that does it */
-    String names(Context c, int function) {
-        final List<String> all = new ArrayList<>(List.of(name(c, map.code[function])));
+    /** the names of what does it, too; "": nothing */
+    String more(Context c, int function) {
+        final List<String> all = new ArrayList<>();
         for (int[] m : MORE) if (m[0] == function && map.owner(m[1]) < 0) all.add(name(c, m[1]));
         return String.join(", ", all);
     }
@@ -65,7 +65,7 @@ final class KeyMap {
                 && code != KeyEvent.KEYCODE_META_LEFT && code != KeyEvent.KEYCODE_META_RIGHT && !Pads.isPad(e.getDevice()) && !KeyEvent.isGamepadButton(code);
     }
 
-    private static boolean ofMouse(MotionEvent e) { return e.isFromSource(InputDevice.SOURCE_MOUSE); }
+    static boolean ofMouse(MotionEvent e) { return e.isFromSource(InputDevice.SOURCE_MOUSE); }
 
     /** the button other than the left one that the event presses or releases, 0: none */
     static int mouseButton(MotionEvent e) {

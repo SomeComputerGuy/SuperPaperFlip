@@ -197,11 +197,11 @@
     <string name="opt_page_boss_hp">PV dos chefes</string>
     <string name="opt_page_boss_hp_hint">Na página do nível, assim que os atingires.</string>
     <string name="opt_page_spoilers">Segredos na página do nível</string>
-    <string name="opt_page_spoilers_hint">Quanto os mapas revelam do que o jogo não mostra</string>
+    <string name="opt_page_spoilers_hint">O que os mapas mostram além do próprio jogo. Alguns: tarefas, chefes e onde se esconde mais alguma coisa. Todos: também o que lá se esconde e os caminhos secretos.</string>
     <string-array name="page_spoilers">
         <item>Nenhum</item>
-        <item>Tarefas, chefes e onde se esconde mais alguma coisa</item>
-        <item>Tudo</item>
+        <item>Alguns</item>
+        <item>Todos</item>
     </string-array>
     <string name="opt_both">Página por baixo do jogo</string>
     <string name="opt_both_hint">Em cima o jogo, por baixo mapas da sala e do nível inteiro com o que falta encontrar, e ainda PV, pontos e moedas. Toca lá para trocar de personagem e de Pixl e usar itens.</string>
@@ -381,6 +381,7 @@
     <string name="opt_keys_hint">O que faz cada tecla ou botão do rato no jogo</string>
     <string name="opt_keys_press">Prime a tecla ou o botão do rato para %1$s, ou roda a roda do rato (agora: %2$s).\n\nEsc ou Cancelar deixa como está.</string>
     <string name="keys_note">Escolhe uma ação e prime a tecla para ela. Se essa tecla já estiver em uso, as duas trocam; se algo ficasse sem tecla, és avisado antes. Esc abre sempre as definições.</string>
+    <string name="keys_also">Também: %1$s</string>
     <string name="mouse_note">O rato também serve: os botões direito, do meio e laterais e a roda. O botão esquerdo aponta sempre para a imagem.</string>
     <string name="mouse_right">Botão direito do rato</string>
     <string name="mouse_middle">Botão do meio do rato</string>
@@ -410,6 +411,7 @@
     <string name="cs_try_title">Experimenta</string>
     <string name="cs_try_text">Prime qualquer botão para ver o que faz e depois %1$s quando terminares, ou %2$s para mudar os botões.</string>
     <string name="cs_try_only">Prime qualquer botão para ver o que faz e depois %1$s quando terminares.</string>
+    <string name="cs_try_hold">Prime qualquer botão para ver o que faz e mantém um deles premido quando terminares.</string>
     <string name="cs_change">Mudar</string>
     <string name="cs_done">Concluído</string>
     <string name="cs_nothing">nada</string>

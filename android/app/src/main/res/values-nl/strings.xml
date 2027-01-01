@@ -197,11 +197,11 @@
     <string name="opt_page_boss_hp">HP van bazen</string>
     <string name="opt_page_boss_hp_hint">Op de levelpagina, zodra je ze hebt geraakt.</string>
     <string name="opt_page_spoilers">Geheimen op de levelpagina</string>
-    <string name="opt_page_spoilers_hint">Hoeveel de kaarten verklappen dat het spel zelf niet toont</string>
+    <string name="opt_page_spoilers_hint">Wat de kaarten meer tonen dan het spel zelf. Enkele: taken, bazen en waar nog iets verborgen is. Alle: ook wat daar verborgen is en geheime wegen.</string>
     <string-array name="page_spoilers">
         <item>Geen</item>
-        <item>Taken, bazen en waar nog iets verborgen is</item>
-        <item>Alles</item>
+        <item>Enkele</item>
+        <item>Alle</item>
     </string-array>
     <string name="opt_both">Pagina onder het spel</string>
     <string name="opt_both_hint">Boven het spel, daaronder kaarten van de kamer en van het hele level met wat er nog te vinden is, en HP, punten en munten. Tik daar om van personage en Pixl te wisselen en items te gebruiken.</string>
@@ -381,6 +381,7 @@
     <string name="opt_keys_hint">Wat elke toets of muisknop in het spel doet</string>
     <string name="opt_keys_press">Druk op de toets of muisknop voor %1$s, of draai aan het muiswiel (nu: %2$s).\n\nMet Esc of Annuleren blijft het zoals het is.</string>
     <string name="keys_note">Kies een actie en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee; zou iets zonder toets blijven, dan wordt het je eerst gevraagd. Esc opent altijd de instellingen.</string>
+    <string name="keys_also">Ook: %1$s</string>
     <string name="mouse_note">De muis kan ook: de rechter-, middelste en zijknoppen en het muiswiel. De linkerknop wijst altijd naar het beeld.</string>
     <string name="mouse_right">Rechtermuisknop</string>
     <string name="mouse_middle">Middelste muisknop</string>
@@ -410,6 +411,7 @@
     <string name="cs_try_title">Probeer het</string>
     <string name="cs_try_text">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent, of op %2$s om de knoppen te wijzigen.</string>
     <string name="cs_try_only">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent.</string>
+    <string name="cs_try_hold">Druk op een knop om te zien wat hij doet en houd er een ingedrukt als je klaar bent.</string>
     <string name="cs_change">Wijzigen</string>
     <string name="cs_done">Klaar</string>
     <string name="cs_nothing">niets</string>

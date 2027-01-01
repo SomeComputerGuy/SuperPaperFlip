@@ -197,10 +197,10 @@
     <string name="opt_page_boss_hp">ボスのHP</string>
     <string name="opt_page_boss_hp_hint">一度こうげきを当てると、ステージ画面に表示します。</string>
     <string name="opt_page_spoilers">ステージ画面のひみつ</string>
-    <string name="opt_page_spoilers_hint">ゲームが教えてくれないことを、マップにどこまで表示するか</string>
+    <string name="opt_page_spoilers_hint">ゲームが教えてくれないことを、マップにどこまで表示するか。一部：しかけ、ボス、まだ何かがかくされている場所。すべて：そこにかくされているものと、ひみつの通り道も。</string>
     <string-array name="page_spoilers">
         <item>表示しない</item>
-        <item>しかけ、ボス、まだ何かがかくされている場所</item>
+        <item>一部</item>
         <item>すべて</item>
     </string-array>
     <string name="opt_both">ゲームの下のページ</string>
@@ -381,6 +381,7 @@
     <string name="opt_keys_hint">各キーやマウスボタンの働き</string>
     <string name="opt_keys_press">%1$sに割り当てるキーかマウスボタンを押すか、ホイールを回してください（現在：%2$s）。\n\nEscかキャンセルでそのままにします。</string>
     <string name="keys_note">操作を選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わります。キーのない操作ができる場合は、先に確認します。Escは常に設定を開きます。</string>
+    <string name="keys_also">ほかに：%1$s</string>
     <string name="mouse_note">マウスも使えます（右、中央、横のボタンとホイール）。左ボタンは常に画面を指します。</string>
     <string name="mouse_right">マウスの右ボタン</string>
     <string name="mouse_middle">マウスの中央ボタン</string>
@@ -410,6 +411,7 @@
     <string name="cs_try_title">ためし押し</string>
     <string name="cs_try_text">ボタンを押してはたらきを確かめ、終わったら%1$s、ボタンを変えるときは%2$sを押してください。</string>
     <string name="cs_try_only">ボタンを押してはたらきを確かめ、終わったら%1$sを押してください。</string>
+    <string name="cs_try_hold">ボタンを押してはたらきを確かめ、終わったらどれかのボタンを長押ししてください。</string>
     <string name="cs_change">やり直す</string>
     <string name="cs_done">完了</string>
     <string name="cs_nothing">なし</string>

@@ -197,11 +197,11 @@
     <string name="opt_page_boss_hp">PC de los jefes</string>
     <string name="opt_page_boss_hp_hint">En la página del nivel, en cuanto los golpees.</string>
     <string name="opt_page_spoilers">Secretos en la página del nivel</string>
-    <string name="opt_page_spoilers_hint">Cuánto revelan los mapas de lo que el juego no muestra</string>
+    <string name="opt_page_spoilers_hint">Lo que los mapas muestran además del propio juego. Algunos: tareas, jefes y dónde se oculta algo más. Todos: también qué se oculta allí y los caminos secretos.</string>
     <string-array name="page_spoilers">
         <item>Ninguno</item>
-        <item>Tareas, jefes y dónde se oculta algo más</item>
-        <item>Todo</item>
+        <item>Algunos</item>
+        <item>Todos</item>
     </string-array>
     <string name="opt_both">Página debajo del juego</string>
     <string name="opt_both_hint">Arriba el juego y debajo mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de pixelito y para usar objetos.</string>
@@ -381,6 +381,7 @@
     <string name="opt_keys_hint">Qué hace cada tecla o botón del ratón en el juego</string>
     <string name="opt_keys_press">Pulsa la tecla o el botón del ratón para %1$s, o gira la rueda (ahora: %2$s).\n\nEsc o Cancelar lo deja como está.</string>
     <string name="keys_note">Elige una acción y pulsa la tecla que quieras para ella. Si esa tecla ya se usa, las dos se intercambian; si algo se quedara sin tecla, se te pregunta antes. Esc abre siempre los ajustes.</string>
+    <string name="keys_also">También: %1$s</string>
     <string name="mouse_note">El ratón también sirve: los botones derecho, central y laterales y la rueda. El botón izquierdo siempre apunta a la imagen.</string>
     <string name="mouse_right">Botón derecho del ratón</string>
     <string name="mouse_middle">Botón central del ratón</string>
@@ -410,6 +411,7 @@
     <string name="cs_try_title">Probar</string>
     <string name="cs_try_text">Pulsa cualquier botón para ver qué hace y luego %1$s cuando termines, o %2$s para cambiar los botones.</string>
     <string name="cs_try_only">Pulsa cualquier botón para ver qué hace y luego %1$s cuando termines.</string>
+    <string name="cs_try_hold">Pulsa cualquier botón para ver qué hace y mantén pulsado uno de ellos cuando termines.</string>
     <string name="cs_change">Cambiar</string>
     <string name="cs_done">Listo</string>
     <string name="cs_nothing">nada</string>

@@ -814,8 +814,10 @@ final class OptionsMenu extends Dialog {
         final int now = MenuRules.at(rates, a.lossless.rate(rates));
         if (rates.length > 1) {
             String[] names = new String[rates.length];
-            for (int i = 0; i < names.length; i++) names[i] = a.lossless.shownName(rates[i]);
-            choice(R.string.opt_frame_rate, R.string.opt_frame_rate_hint, names, now, 0, i -> a.lossless.choose(rates[i], this::showAgain));
+            for (int i = 0; i < names.length; i++) names[i] = Lossless.name(a, rates[i]);
+            final String error = FrameRate.builtin(rates[now]) ? Native.betweenError() : "";
+            final String wrong = error.isEmpty() ? "" : a.getString(R.string.fg_error, a.getString(MainActivity.why(error))) + "\n";
+            choice(rowText(a.getString(R.string.opt_frame_rate), wrong + a.getString(R.string.opt_frame_rate_hint)), names, now, 0, true, i -> a.lossless.choose(rates[i], this::showAgain));
         }
         indentNext = rates.length > 1;
         final int most = Math.round(FrameRate.fastest(a.lossless.display()));
@@ -1346,8 +1348,8 @@ final class OptionsMenu extends Dialog {
         note(a.getString(R.string.shortcuts_note));
     }
 
-    private void functionRow(String name, String button, Runnable pick) {
-        LinearLayout r = rowText(name, null);
+    private void functionRow(String name, String hint, String button, Runnable pick) {
+        LinearLayout r = rowText(name, hint);
         TextView b = valueButton(button, false, true);
         values.put(b, new String[] {button});
         r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
@@ -1364,7 +1366,7 @@ final class OptionsMenu extends Dialog {
         String[] names = InputMapper.names(a);
         for (final int n : InputMapper.ORDER) {
             functionHead(n);
-            functionRow(names[n], m.inUse(a, n), () -> pickButton(n, names));
+            functionRow(names[n], null, m.inUse(a, n), () -> pickButton(n, names));
         }
         if (!m.map.isUsual())
             submenu(row(R.string.opt_buttons_reset, 0), () -> {
@@ -1398,8 +1400,8 @@ final class OptionsMenu extends Dialog {
         for (final int n : InputMapper.ORDER) {
             if (n == InputMapper.OPTIONS || n == InputMapper.OPTIONS_TOO) continue;
             functionHead(n);
-            String now = keys.names(a, n);
-            functionRow(names[n], now, () -> new GameDialog(getContext()).title(names[n]).message(a.getString(R.string.opt_keys_press, names[n], now))
+            String now = KeyMap.name(a, keys.map.code[n]), more = keys.more(a, n);
+            functionRow(names[n], more.isEmpty() ? null : a.getString(R.string.keys_also, more), now, () -> new GameDialog(getContext()).title(names[n]).message(a.getString(R.string.opt_keys_press, names[n], more.isEmpty() ? now : now + ", " + more))
                     .button(R.string.opt_cancel, null)
                     .captureKey((code, from) -> take(keys.map, n, code, names, c -> KeyMap.name(a, c), () -> keys.save(a.prefs)))
                     .show());

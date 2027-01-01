@@ -197,11 +197,11 @@
     <string name="opt_page_boss_hp">PV dei boss</string>
     <string name="opt_page_boss_hp_hint">Sulla pagina del livello, appena li hai colpiti.</string>
     <string name="opt_page_spoilers">Segreti sulla pagina del livello</string>
-    <string name="opt_page_spoilers_hint">Quanto le mappe rivelano di ciò che il gioco non mostra</string>
+    <string name="opt_page_spoilers_hint">Ciò che le mappe mostrano in più rispetto al gioco. Alcuni: compiti, boss e dove si nasconde altro. Tutti: anche che cosa si nasconde lì e i passaggi segreti.</string>
     <string-array name="page_spoilers">
         <item>Nessuno</item>
-        <item>Compiti, boss e dove si nasconde altro</item>
-        <item>Tutto</item>
+        <item>Alcuni</item>
+        <item>Tutti</item>
     </string-array>
     <string name="opt_both">Pagina sotto il gioco</string>
     <string name="opt_both_hint">Sopra il gioco, sotto le mappe della stanza e di tutto il livello con ciò che resta da trovare, oltre a PV, punti e monete. Tocca lì per cambiare personaggio e Pixl e usare oggetti.</string>
@@ -381,6 +381,7 @@
     <string name="opt_keys_hint">Che cosa fa ogni tasto o pulsante del mouse nel gioco</string>
     <string name="opt_keys_press">Premi il tasto o il pulsante del mouse per %1$s, oppure gira la rotellina (ora: %2$s).\n\nEsc o Annulla lo lascia com\'è.</string>
     <string name="keys_note">Scegli un\'azione, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano; se qualcosa restasse senza tasto, ti viene chiesto prima. Esc apre sempre le impostazioni.</string>
+    <string name="keys_also">Anche: %1$s</string>
     <string name="mouse_note">Va bene anche il mouse: i pulsanti destro, centrale e laterali e la rotellina. Il pulsante sinistro punta sempre sull\'immagine.</string>
     <string name="mouse_right">Pulsante destro del mouse</string>
     <string name="mouse_middle">Pulsante centrale del mouse</string>
@@ -410,6 +411,7 @@
     <string name="cs_try_title">Prova</string>
     <string name="cs_try_text">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito, o %2$s per cambiare i tasti.</string>
     <string name="cs_try_only">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito.</string>
+    <string name="cs_try_hold">Premi un tasto qualsiasi per vedere cosa fa e tienine premuto uno quando hai finito.</string>
     <string name="cs_change">Cambia</string>
     <string name="cs_done">Fatto</string>
     <string name="cs_nothing">niente</string>
