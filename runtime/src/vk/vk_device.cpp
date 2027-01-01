@@ -1553,8 +1553,8 @@ VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, u
     pi.pDynamicState = &ds;
     pi.layout = layout;
     pi.renderPass = pass;
-    const uint64_t stageIds[2]{compile_journal::module_id(kPresentVS, sizeof kPresentVS), fragmentId};
-    const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
+    const uint64_t ids[3]{tiles ? compile_journal::module_id(kTilesVS, sizeof kTilesVS) : compile_journal::module_id(kPresentVS, sizeof kPresentVS), fragmentId, rough};
+    const uint64_t journalId = compile_journal::pipeline_id(ids, tiles ? 3 : 2);
     if (compile_journal::left_out(compile_journal::kPipeline, journalId)) return VK_NULL_HANDLE;
     VkPipeline p = VK_NULL_HANDLE;
     VkResult r;
@@ -1591,13 +1591,17 @@ bool create_between_pipelines(PresentPipelines& to, VkRenderPass pass) {
         si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &g.exact));
     }
-    static const bool refused = getenv("SUPERPAPERFLIP_BETWEEN_NO_SHADERS") != nullptr;  // for tests
-    if (refused || !g.vs) return false;
-    to.between = {create_present_pipeline(pass, g_present_fs, compile_journal::module_id(kPresentFS, sizeof kPresentFS), g.layout, g.vs, false),
-                  create_present_pipeline(pass, g.fs, compile_journal::module_id(kBetweenFS, sizeof kBetweenFS), g.layout, g.vs, true)};
-    to.betweenPlain = {create_present_pipeline(pass, g_present_plain_fs, compile_journal::module_id(kPresentPlainFS, sizeof kPresentPlainFS), g.layout, g.vs, false),
-                       create_present_pipeline(pass, g.plain_fs, compile_journal::module_id(kBetweenPlainFS, sizeof kBetweenPlainFS), g.layout, g.vs, true)};
-    return to.between.calm && to.between.rough && to.betweenPlain.calm && to.betweenPlain.rough;
+    static const bool refused = getenv("SUPERPAPERFLIP_BETWEEN_NO_SHADERS") != nullptr;  // for tests: the driver takes all but one
+    const uint64_t full = compile_journal::module_id(kPresentFS, sizeof kPresentFS), plain = compile_journal::module_id(kPresentPlainFS, sizeof kPresentPlainFS);
+    const PresentPipelines::Tiles sharp = {create_present_pipeline(pass, g_present_fs, full, g.layout, g.vs, false),
+                                           refused ? VK_NULL_HANDLE : create_present_pipeline(pass, g.fs, compile_journal::module_id(kBetweenFS, sizeof kBetweenFS), g.layout, g.vs, true)};
+    const PresentPipelines::Tiles copied = {create_present_pipeline(pass, g_present_plain_fs, plain, g.layout, g.vs, false),
+                                            create_present_pipeline(pass, g.plain_fs, compile_journal::module_id(kBetweenPlainFS, sizeof kBetweenPlainFS), g.layout, g.vs, true)};
+    const bool all = g.vs && sharp.calm && sharp.rough && copied.calm && copied.rough;
+    if (all) to.between = sharp, to.betweenPlain = copied;
+    else
+        for (const VkPipeline one : {sharp.calm, sharp.rough, copied.calm, copied.rough}) vkDestroyPipeline(R.device, one, nullptr);
+    return all;
 }
 
 void destroy_swapchain_objects(Swapchain& sc) {
@@ -2465,7 +2469,8 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
     request_display_rate(g_sc.window, false);
     if (!img) return FgShow::FAILED;
     const bool between = img.time < 1;
-    if (between && !g_sc.pipeline.between.calm && !(create_between_pipelines(g_sc.pipeline, g_sc.pass) && create_between_pipelines(g_sc.pipelineNoClear, g_sc.passNoClear))) {
+    const auto made = [](PresentPipelines& p, VkRenderPass pass) { return p.between.calm || create_between_pipelines(p, pass); };
+    if (between && (g_between_refused || !made(g_sc.pipeline, g_sc.pass) || !made(g_sc.pipelineNoClear, g_sc.passNoClear))) {
         g_between_refused = true;
         return FgShow::FAILED;
     }
@@ -3191,7 +3196,6 @@ static void show_soon(uint32_t window) {
 }
 
 static void replace_window(ANativeWindow* w) {
-    fg_wait_present(true);
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (w == g_sc.window) {
         g_sc.stale = true;  // same window, new size

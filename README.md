@@ -216,7 +216,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
 - **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
-- **Frame rate:** 60 fps, also with a European disc; 120, 180 or 240 fps on a display that can show it, drawn by the game itself or with pictures calculated in between, by the app or by Lossless Scaling, if you have it (new, not tried on a device yet)
+- **Frame rate:** 60 fps, also with a European disc; 120, 180 or 240 fps on a display that can show it, drawn by the game itself or with pictures calculated in between, by the app or by Lossless Scaling, if you have it (new, not tried on a display above 60 Hz yet)
 - **Your disc image:** read directly, in all common formats; a changed copy of the game can be loaded anyway, after a warning
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
@@ -373,7 +373,7 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
-- **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways. All are new and not tried on a device yet.
+- **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways. All are new; no display above 60 Hz has been tried yet.
   - The list has what your display can show: 120 fps from about 120 Hz on, 240 fps from about 240 Hz on. 180 fps is there only where every picture stands equally long, for example at 180 or 360 Hz.
   - On displays with 144 or 165 Hz, 120 fps are slightly uneven: some pictures stand longer than others.
   - The game itself always runs 60 times a second, as on the Wii, so the buttons do not react faster either. Known fault of Native: the gauges of some action commands (waking up, thawing, getting free, fire items) fill too fast at 120 fps and more.
