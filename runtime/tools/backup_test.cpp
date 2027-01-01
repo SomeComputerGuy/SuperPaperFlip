@@ -352,9 +352,16 @@ static void unreadable() {
     start();
     fs::remove_all(g_at / "states");
     check(write(zip, {true, true, false}) == "backup_unreadable" && write(zip, {true, false, false}).empty(), "nor without the save states");
+    start();
+    write(zip, {true, true, true});
+    check(!backup::write_to(zip.string(), {}, "", (g_at / "note").string()).empty() && read_files({zip}).parts.save, "nor one of nothing, which leaves the one from before");
+    check(!write(g_at / "nothing.zip", {}).empty(), "nor of nothing into an open file");
     check(backup::read_kept("before-20260101-000000").error == "restore_unreadable", "an earlier save that is gone cannot be brought back");
 #ifndef _WIN32
-    if (geteuid() == 0) return;
+    if (geteuid() == 0) {
+        printf("NOT TESTED as root: folders that are closed\n");
+        return;
+    }
     start();
     fs::permissions(g_at / "save/R8PE", fs::perms::none);
     check(write(zip, {true, false, true}) == "backup_unreadable" && backup::there().save, "nor from a folder that cannot be read");

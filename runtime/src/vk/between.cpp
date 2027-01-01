@@ -231,7 +231,7 @@ bool make_pictures(VkExtent2D size) {
 
 void draw_rough(Target& t) {
     const VkDescriptorSet set = alloc_descriptor_set(g_gpu.rough_image);
-    const VkDescriptorImageInfo motion{g_gpu.exact, make_view(t.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, t.image.aspect), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    const VkDescriptorImageInfo motion{g_gpu.exact, whole_view(t.image), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     w.dstSet = set, w.descriptorCount = 1, w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, w.pImageInfo = &motion;
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);

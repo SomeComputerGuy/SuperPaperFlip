@@ -21,10 +21,12 @@
 #include <thread>
 #include <vector>
 
+#include "../audio_out.h"
 #include "../backup.h"
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
+#include "../folders.h"
 #include "../live.h"
 #include "../platform.h"
 #include "../recomp/build_code.h"
@@ -250,13 +252,18 @@ int run(int argc, char** argv) {
     Stage stage(a.prepare);
     std::error_code e;
     const fs::path code = places::portable().empty() ? cache / "code" : cache / "code" / recomp::machine_name();
+    const auto cannot_write = [&](const fs::path& p) {
+        const fs::path& own = places::portable();
+        if (!own.empty() && !places::by_launcher() && !folders::writable(own)) return ui::text("portable_read_only", {own.string()});
+        return ui::text("pc_cannot_write", {p.string()});
+    };
     for (const fs::path& p : {data, cache / "shaders", code, state}) {
         fs::create_directories(p, e);
-        if (e) return say(stage, a.windows, ui::text("pc_cannot_write", {p.string()}));
+        if (e) return say(stage, a.windows, cannot_write(p));
     }
     if (std::ifstream letters(cache / "shaders" / "pages" / "lettering.ttf", std::ios::binary); letters) ui::use_game_font({std::istreambuf_iterator<char>(letters), {}});
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
-    if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
+    if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, cannot_write(data));
     options::use_own((data / "this-computer").string(), (data / "settings").string());
     places::load(data, {cache, state, data / "game", data / "game-copying", data / "game-before-copy", data / "game-left"});
     if (!places::wait(stage, a.windows)) leave();
@@ -382,6 +389,7 @@ int run(int argc, char** argv) {
         SDL_UpdateJoysticks();
         if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : controls::connected() ? 3 : windows::shown() ? 50 : 15)) {
             do {
+                if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED && !event.adevice.recording) audio::output_added();
                 if (overlay::event(event)) continue;
                 controls::event(event);
                 if (menu::is_open()) menu::event(event);

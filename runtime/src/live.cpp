@@ -10,6 +10,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "best_settings.h"
 #include "crash_info.h"
@@ -48,7 +49,7 @@ constexpr float kWidth = 608, kHeight = 480;         // of the game's picture
 constexpr double kShape = gfx::kPictureShape;
 constexpr uint32_t kLongestSave = 900;               // sixtieths that a pause waits for one
 constexpr uint32_t kSaveSteps = 10;                  // sixtieths between the steps of a save
-constexpr auto kLongestStop = std::chrono::seconds(3);
+constexpr auto kLongestStop = std::chrono::seconds(3), kLongestWriting = std::chrono::seconds(60);
 constexpr int kFaster = 8;                           // a scene, at most
 constexpr auto kFastPicture = std::chrono::milliseconds(50);  // then the time between two pictures that are shown
 
@@ -512,7 +513,9 @@ void stop() {
     g_stopping = true;
     g_changed.notify_all();
     // the drawing goes on as long as the game does, which may wait for it
-    if (g_changed.wait_for(lock, kLongestStop, [] { return g_stopped; })) g_graphics->stop();
+    const auto stopped = [] { return g_stopped; };
+    if (g_changed.wait_for(lock, kLongestStop, stopped) || (g_saving && g_changed.wait_for(lock, kLongestWriting, stopped))) g_graphics->stop();
+    else LOG("[live] the game did not stop%s", g_saving ? ": its save is not written yet" : "");
 }
 
 }  // namespace live

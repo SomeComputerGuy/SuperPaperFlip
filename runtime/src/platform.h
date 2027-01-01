@@ -1,4 +1,4 @@
-// Host OS services that differ between macOS and Android (Linux).
+// Host OS services that differ between Linux, Android, macOS and Windows.
 #pragma once
 #include <pthread.h>
 
@@ -23,8 +23,6 @@ void set_thread_high_priority();
 void prefer_big_cores();
 int thread_id();
 void set_background_priority(int thread, bool background);
-void set_game_priority();
-void set_audio_priority();
 class LowPriority {
 public:
     LowPriority();
@@ -40,8 +38,6 @@ private:
 // once per frame of the game (render thread): reports the frame's CPU work of the game, render and present
 // threads to Android's performance hint session (no-op elsewhere)
 void perf_hint_frame(int64_t step_ns);  // from one of the game's pictures to the next
-// CPU time consumed by a thread so far, in microseconds (0 if unavailable)
-uint64_t thread_cpu_us(pthread_t t);
 
 // reserve `size` bytes at exactly `addr`, where every access faults; false if the range is taken (last_error)
 bool reserve(void* addr, size_t size);
@@ -82,7 +78,7 @@ bool memory_short();
 void log_line(const char* line);
 
 // the process's memory mappings (and the system's limit), threads and memory, as one line into buf;
-// async-signal-safe (reads /proc with plain syscalls). Issue #30: a GPU driver failed to mprotect a
+// async-signal-safe (reads /proc with plain syscalls). A GPU driver has failed to mprotect a
 // new thread's stack with "out of memory", which may be the mapping limit rather than RAM.
 int process_numbers(char* buf, int size);
 

@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <new>
 #include <thread>
 
 #include "platform.h"
@@ -102,7 +103,9 @@ void end_process(int status) {
 }
 void log_crash_flush() {
     if (log_sync()) return;
-    std::string rec;
+    // never freed: the thread that crashed may hold the lock of the memory
+    alignas(std::string) static char room[sizeof(std::string)];
+    std::string& rec = *new (room) std::string;
     if (!log_queue().try_take(rec) || rec.empty()) return;
     logq::Queue::each(rec, [&](const char* s, size_t n) {
 #ifdef __ANDROID__

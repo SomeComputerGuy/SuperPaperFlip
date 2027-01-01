@@ -8,6 +8,7 @@
 #include <ctime>
 #include <filesystem>
 #include <future>
+#include <utility>
 
 #include "../backup.h"
 #include "../on_thread.h"
@@ -29,6 +30,7 @@ const std::vector<std::string> kLoose = {"wiimario00", "wiimario01", "wiimario02
 const std::vector<SDL_DialogFileFilter> kZip = {{"SuperPaperFlip .zip", "zip"}}, kAny = {{"*", "*"}};
 
 std::future<std::function<void()>> g_job;
+std::function<void()> g_next;  // begins when the job that was stopped has ended
 bool g_looks = false, g_can_stop = false;
 std::atomic<bool> g_stop{false};
 Parts g_parts, g_has;
@@ -249,8 +251,14 @@ std::vector<ui::Row> rows() {
             {.kind = Row::Open, .label = text("opt_import"), .hint = text("opt_import_hint"), .act = [](int) { g_view.open(restore_page); }}};
 }
 
+void after(std::function<void()> then) {
+    if (!g_job.valid()) return then();
+    g_next = std::move(then);
+    ask(nullptr, text("pick_late"), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { g_next = nullptr; });
+}
+
 void work(const char* status, std::function<std::function<void()>()> job, bool can_stop) {
-    if (g_job.valid()) return;
+    if (g_job.valid()) return after([=] { work(status, job, can_stop); });
     g_stop = g_looks = false;
     g_can_stop = can_stop;
     if (can_stop) ask(nullptr, text(status), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { g_stop = true; });
@@ -259,7 +267,7 @@ void work(const char* status, std::function<std::function<void()>()> job, bool c
 }
 
 void look(std::function<std::function<void()>()> job) {
-    if (g_job.valid()) return;
+    if (g_job.valid()) return after([=] { look(job); });
     g_stop = false;
     g_looks = true;
     g_job = on_thread(std::move(job));
@@ -274,6 +282,10 @@ void tick() {
     chooser::tick();
     if (!g_job.valid() || g_job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     const auto then = g_job.get();
+    if (const auto next = std::exchange(g_next, nullptr)) {
+        g_view.dismiss();
+        return next();
+    }
     if (g_stop) return;
     g_view.dismiss();
     if (then) then();
@@ -282,6 +294,7 @@ void tick() {
 void reset() {
     chooser::forget();
     g_stop = true;
+    g_next = nullptr;
     if (!g_looks && g_can_stop && g_job.valid()) return;  // nothing else begins until it has ended
     if (!g_looks && g_job.valid()) g_job.wait();
     g_job = {};

@@ -189,7 +189,7 @@
     </string-array>
     <string name="opt_level_page">Página de nivel en la segunda pantalla</string>
     <string name="opt_level_page_here">Página de nivel en este dispositivo</string>
-    <string name="opt_level_page_hint">Muestra allí, mientras juegas, mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
+    <string name="opt_level_page_hint">Muestra allí, mientras juegas, mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de pixelito y para usar objetos.</string>
     <string name="opt_page_boss_hp">PC de los jefes</string>
     <string name="opt_page_boss_hp_hint">En la página del nivel, en cuanto los golpees.</string>
     <string name="opt_page_spoilers">Secretos en la página del nivel</string>
@@ -200,11 +200,11 @@
         <item>Todo</item>
     </string-array>
     <string name="opt_both">Página debajo del juego</string>
-    <string name="opt_both_hint">Arriba el juego y debajo mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
+    <string name="opt_both_hint">Arriba el juego y debajo mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de pixelito y para usar objetos.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Puntos</string>
     <string name="page_coins">Monedas</string>
-    <string name="page_pixls">Pixl</string>
+    <string name="page_pixls">Pixelito</string>
     <string name="page_items">Objetos</string>
     <string name="page_game_menu">Menú</string>
     <string name="page_settings">Opciones</string>
@@ -364,7 +364,7 @@
     <string name="act_load_state">Cargar ese estado</string>
     <string name="act_mute">Quitar y poner el sonido</string>
     <string name="act_next_character">Personaje siguiente</string>
-    <string name="act_next_pixl">Pixl siguiente</string>
+    <string name="act_next_pixl">Pixelito siguiente</string>
     <string name="act_fast">Avance rápido (mantener)</string>
     <string name="sound_off">Sin sonido</string>
     <string name="sound_on">Con sonido</string>
@@ -523,9 +523,9 @@
     <string name="opt_no_warning">Sin aviso de pocos PC</string>
     <string name="opt_no_warning_hint">No suena el aviso cuando te quedan pocos PC.</string>
     <string name="opt_hud_away">Ocultar marcador</string>
-    <string name="opt_hud_away_hint">La barra de PV, puntos y monedas se retira tras 4 segundos sin cambios. Vuelve con cada cambio y se queda cuando quedan pocos PV.</string>
-    <string name="opt_health_bars">Barras de PV de enemigos</string>
-    <string name="opt_health_bars_hint">Una barra bajo cada enemigo muestra los PV que le quedan. No aparece en los que caen de un solo golpe.</string>
+    <string name="opt_hud_away_hint">La barra de PC, puntos y monedas se retira tras 4 segundos sin cambios. Vuelve con cada cambio y se queda cuando quedan pocos PC.</string>
+    <string name="opt_health_bars">Barras de PC de enemigos</string>
+    <string name="opt_health_bars_hint">Una barra bajo cada enemigo muestra los PC que le quedan. No aparece en los que caen de un solo golpe.</string>
     <string name="opt_sound_texts">Sonidos como texto</string>
     <string name="opt_sound_texts_hint">Los sonidos que te dicen algo aparecen abajo como texto: puertas, enemigos, explosiones, avisos. « y » muestran de qué lado vienen.</string>
     <string name="opt_cheat_light">Sin oscuridad en 7-2</string>

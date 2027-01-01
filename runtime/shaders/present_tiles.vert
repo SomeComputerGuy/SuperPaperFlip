@@ -4,7 +4,7 @@
 layout(constant_id = 0) const int kTile = 8;
 layout(constant_id = 1) const bool kRough = false;
 layout(push_constant) uniform PC {
-    vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv;
+    vec4 rect; vec4 opts; vec2 turn; vec2 unused; vec4 part; vec4 tv;
     vec4 between;
     vec4 moment;  // w: 1: all tiles are looked up
 } pc;

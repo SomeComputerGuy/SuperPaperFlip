@@ -16,7 +16,6 @@ import java.util.List;
 final class FolderPage {
     static final int[] LABELS = {R.string.folder_save, R.string.opt_page_states, R.string.backup_import_settings};
     private static final long PAGE_AFTER_MS = 1000;
-    private static int asked = -1;
 
     private final MainActivity a;
 
@@ -82,39 +81,42 @@ final class FolderPage {
     }
 
     private void choose(int kind) {
-        asked = kind;
-        if (Folders.allowed()) pick();
+        if (Folders.allowed()) pick(kind);
         else new GameDialog(a).title(R.string.folder_allow_title).message(R.string.folder_allow_text)
                 .button(R.string.opt_cancel, null)
-                .button(R.string.folder_allow, this::askAccess).show();
+                .button(R.string.folder_allow, () -> askAccess(kind)).show();
     }
 
-    private void pick() {
+    /** above a request's number: 0 is for none of them */
+    private static int with(int kind) { return kind + 1 << MainActivity.WITH; }
+
+    private void pick(int kind) {
         try {
             if (a.hasTreePicker()) {
-                a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.PICK_FOLDER);
+                a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.PICK_FOLDER | with(kind));
                 return;
             }
         } catch (android.content.ActivityNotFoundException e) {
             Log.w("superpaperflip", "no folder chooser", e);
         }
-        a.pickPlace(R.string.folders_title, f -> back(true, Uri.fromFile(f)));
+        a.pickPlace(R.string.folders_title, f -> back(true, kind, Uri.fromFile(f)));
     }
 
-    void askAccess() {
-        if (!FilePage.openAccess(a, MainActivity.ALLOW_FOLDERS, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) tell(R.string.folder_no_access_page);
+    void askAccess() { askAccess(-1); }
+
+    private void askAccess(int kind) {
+        if (!FilePage.openAccess(a, MainActivity.ALLOW_FOLDERS | with(kind), Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) tell(R.string.folder_no_access_page);
     }
 
-    void back(boolean picked, Uri tree) {
-        int kind = asked;
+    /** `kind`: -1 when access was asked for the folders in use */
+    void back(boolean picked, int kind, Uri tree) {
         if (!picked) {
             if (kind < 0) {
                 if (Folders.allowed()) tryAgain();
-            } else if (Folders.allowed()) pick();
+            } else if (Folders.allowed()) pick(kind);
             else tell(R.string.folder_not_allowed);
             return;
         }
-        asked = -1;
         if (tree == null || kind < 0) return;
         File f = path(tree);
         if (f == null) {
@@ -212,9 +214,9 @@ final class FolderPage {
     void deleteOld(int kind, File old) {
         new GameDialog(a).title(R.string.folder_old_title).message(a.getString(R.string.folder_old_text, shown(old)))
                 .button(R.string.opt_cancel, null)
-                .button(R.string.delete_save_go, () -> a.withProgress(R.string.folder_deleting, () -> Folders.dropOld(a, kind, old) ? "" : "!", r -> {
-                    a.folderMenu.run();
-                    if (!r.isEmpty()) tell(R.string.folder_not_deleted);
+                .button(R.string.delete_save_go, () -> a.withProgress(R.string.folder_deleting, () -> Folders.dropOld(a, kind, old), (now, deleted) -> {
+                    now.folderMenu.run();
+                    if (!Boolean.TRUE.equals(deleted)) now.folderPage.tell(R.string.folder_not_deleted);
                 })).destructive().show();
     }
 

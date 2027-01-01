@@ -303,13 +303,11 @@ void set_thread_high_priority() {
 #ifdef __APPLE__
 int thread_id() { return 0; }
 void set_background_priority(int, bool) {}
-void set_game_priority() {}
-void set_audio_priority() {}
 LowPriority::LowPriority() {}
 void LowPriority::end() {}
 #else
 namespace {
-constexpr int kAudioNice = -16, kGameNice = -8, kBackgroundNice = 10;
+constexpr int kGameNice = -8, kBackgroundNice = 10;
 bool may_set_nice(int lowest) {
     static const int least = [] {
         rlimit limit{};
@@ -324,12 +322,6 @@ int thread_id() { return (int)syscall(SYS_gettid); }
 void set_background_priority(int thread, bool background) {
     if (may_set_nice(kGameNice)) set_nice(thread, background ? kBackgroundNice : kGameNice);
 }
-void set_game_priority() {
-    if (!getenv("SUPERPAPERFLIP_NO_QOS")) set_nice(thread_id(), kGameNice);
-}
-void set_audio_priority() {
-    if (may_set_nice(kAudioNice)) set_nice(thread_id(), kAudioNice);
-}
 LowPriority::LowPriority() : before_(getpriority(PRIO_PROCESS, (id_t)thread_id())) {
     if (before_ >= kBackgroundNice || !may_set_nice(before_)) return;
     set_nice(thread_id(), kBackgroundNice);
@@ -339,22 +331,6 @@ void LowPriority::end() {
     if (std::exchange(lowered_, false)) set_nice(thread_id(), before_);
 }
 #endif
-
-uint64_t thread_cpu_us(pthread_t t) {
-#ifdef __APPLE__
-    mach_port_t port = pthread_mach_thread_np(t);
-    thread_basic_info_data_t info;
-    mach_msg_type_number_t cnt = THREAD_BASIC_INFO_COUNT;
-    if (thread_info(port, THREAD_BASIC_INFO, (thread_info_t)&info, &cnt) != KERN_SUCCESS) return 0;
-    return (uint64_t)info.user_time.seconds * 1000000 + info.user_time.microseconds +
-           (uint64_t)info.system_time.seconds * 1000000 + info.system_time.microseconds;
-#else
-    clockid_t cid;
-    timespec ts;
-    if (pthread_getcpuclockid(t, &cid) != 0 || clock_gettime(cid, &ts) != 0) return 0;
-    return (uint64_t)ts.tv_sec * 1000000 + (uint64_t)ts.tv_nsec / 1000;
-#endif
-}
 
 std::string last_error() { return strerror(errno); }
 

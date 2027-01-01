@@ -110,8 +110,8 @@ static void crash_write(const char* buf, int n) {
     if (n > 0) g_crash_redactor.write(g_crash_fd, std::string_view(buf, (size_t)n), raw_crash_write);
 }
 
-// " in libfoo.so+0x1A2A01 [symbol+0x12]" for a host address inside a loaded module (as the official
-// project's crash_addr.cpp; dladdr is not async-signal-safe, the same exposure as the backtrace)
+// " in libfoo.so+0x1A2A01 [symbol+0x12]" for a host address inside a loaded module (dladdr is not
+// async-signal-safe, the same exposure as the backtrace)
 static int describe_host(char* buf, size_t cap, uintptr_t addr) {
     Dl_info di{};
     uint32_t gf, off;
@@ -228,7 +228,6 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 #endif
 
 static void crash_report(int sig, void* address, uintptr_t pc) {
-    log_crash_flush();
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
     if (superpaperflip_compile_journal_on_crash) superpaperflip_compile_journal_on_crash();
     uintptr_t a = (uintptr_t)address;
@@ -244,6 +243,7 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
     else
         n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at host address %p\n", sig, address);
     crash_write(buf, n);
+    log_crash_flush();
     crash_log_details();
     {
         char pn[200];

@@ -1,5 +1,6 @@
 #pragma once
 #include <pthread.h>
+#include <signal.h>
 
 #include <cstdlib>
 #include <functional>
@@ -16,6 +17,13 @@ inline pthread_t deep_thread(std::function<void()> work) {
     auto* held = new std::function<void()>(std::move(work));
     pthread_t thread;
     if (pthread_create(&thread, &attr, [](void* p) -> void* {
+#if !defined(_WIN32) && !defined(__ANDROID__)  // Android gives each thread one
+            // where the crash handler runs when this thread has used up its stack
+            alignas(16) char room[1 << 16];
+            stack_t signals{};
+            signals.ss_sp = room, signals.ss_size = sizeof room;
+            sigaltstack(&signals, nullptr);
+#endif
             auto* work = static_cast<std::function<void()>*>(p);
             (*work)();
             delete work;

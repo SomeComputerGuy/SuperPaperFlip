@@ -7,6 +7,7 @@ namespace audio {
 constexpr int kRate = 48000;
 
 void init();                                    // opens the default output device (safe to call twice)
+void output_added();                            // computers: another one is there now, which counts if there was none
 // What the game plays, `rate` pairs of samples a second (console::g_on_sound). The game's clock follows that of this device, not
 // that of the sound output: the speed is changed a little so that the queue stays at its target.
 void play(const int16_t* pairs, uint32_t count, uint32_t rate);
