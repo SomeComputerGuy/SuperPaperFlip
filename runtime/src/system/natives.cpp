@@ -217,6 +217,7 @@ static constexpr struct { const char* function; uint32_t code, mask = ~0u; } kSt
     {"memcpy", 0x7C041840}, {"strcmp", 0x88A30000}, {"hitNameToPtr", 0x9421FFD0}, {"charPixlItemWinOpen", 0x9421FFC0}, {"RealMode", 0x546300BE}, {"OSPanic", 0x9421F770}, {"__assert2", 0x9421FB70},
     {"OSFatal", 0x9421FFD0},
     {"__ieee754_sqrt", 0x9421FFE0}, {"PSMTXConcat", 0x9421FFC0}, {"PSMTXMultVec", 0xE0040000}, {"PSMTXMultVecArray", 0xE1A30000}, {"PSMTX44MultVecArray", 0x9421FFF0}, {"HandleReverb", 0x9421FF90},
+    {"hitGetMapEntryBbox", 0x9421FFB0}, {"compareDepths", 0x80630000}, {"sortDrawn", 0x9421FFD0}, {"hitCheckVecFilter", 0x9421FF70}, {"animPoseMain", 0x9421FFA0}, {"hitRays", 0x9421F520},
     {"KPADDisableDPD", 0x1C030500, 0xFFFFFF00}, {"KPADEnableDPD", 0x1C030500, 0xFFFFFF00}, {"KPADInit", 0x9421FF00, 0xFFFFFF00}, {"KPADRead", 0x9421FF40},
     {"KPADSetAccParam", 0x1C030500, 0xFFFFFF00}, {"KPADSetBtnRepeat", 0xC0020000, 0xFFFF0000}, {"KPADSetDistParam", 0x1C030500, 0xFFFFFF00}, {"KPADSetFSStickClamp", 0x7C630774},
     {"KPADSetHoriParam", 0x1C030500, 0xFFFFFF00}, {"KPADSetPosParam", 0x1C030500, 0xFFFFFF00}, {"WPADCanSendStreamData", 0x9421FFE0}, {"WPADControlDpd", 0x9421FB90},
