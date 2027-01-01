@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include "android/unpack.h"
 #include "disc/crypto.h"
 #include "disc/game_source.h"
 #include "disc/image.h"
@@ -357,27 +358,31 @@ Bytes make_ciso(const Bytes& disc) {
     return b;
 }
 
-// a zip file with stored contents
-Bytes make_zip(const std::string& name, const Bytes& data) {
+// a zip file with stored contents; `flags`: 0x800 says that the names are UTF-8
+Bytes make_zip(const std::vector<std::pair<std::string, Bytes>>& files, uint32_t flags = 0) {
     const auto le = [](Bytes& b, uint32_t v, int n) {
         for (int i = 0; i < n; i++) b.push_back((uint8_t)(v >> 8 * i));
     };
-    uint32_t crc = ~0u;
-    for (uint8_t x : data) {
-        crc ^= x;
-        for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+    Bytes b, list;
+    for (const auto& [name, data] : files) {
+        uint32_t crc = ~0u;
+        for (uint8_t x : data) {
+            crc ^= x;
+            for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+        }
+        crc = ~crc;
+        const uint32_t at = (uint32_t)b.size(), size = (uint32_t)data.size(), length = (uint32_t)name.size();
+        Bytes common;
+        le(common, 10, 2), le(common, flags, 2), le(common, 0, 2), le(common, 0, 4), le(common, crc, 4), le(common, size, 4), le(common, size, 4), le(common, length, 2), le(common, 0, 2);
+        le(b, 0x04034B50, 4), put(b, b.size(), common), b.insert(b.end(), name.begin(), name.end()), put(b, b.size(), data);
+        le(list, 0x02014B50, 4), le(list, 10, 2), put(list, list.size(), common), le(list, 0, 2), le(list, 0, 4), le(list, 0, 4), le(list, at, 4), list.insert(list.end(), name.begin(), name.end());
     }
-    crc = ~crc;
-    const uint32_t size = (uint32_t)data.size(), length = (uint32_t)name.size();
-    Bytes b, common;
-    le(common, 10, 2), le(common, 0, 4), le(common, 0, 4), le(common, crc, 4), le(common, size, 4), le(common, size, 4), le(common, length, 2), le(common, 0, 2);
-    le(b, 0x04034B50, 4), put(b, b.size(), common), b.insert(b.end(), name.begin(), name.end()), put(b, b.size(), data);
-    const uint32_t directory = (uint32_t)b.size();
-    le(b, 0x02014B50, 4), le(b, 10, 2), put(b, b.size(), common), le(b, 0, 2), le(b, 0, 4), le(b, 0, 4), le(b, 0, 4), b.insert(b.end(), name.begin(), name.end());
-    const uint32_t end = (uint32_t)b.size();
-    le(b, 0x06054B50, 4), le(b, 0, 4), le(b, 1, 2), le(b, 1, 2), le(b, end - directory, 4), le(b, directory, 4), le(b, 0, 2);
+    const uint32_t directory = (uint32_t)b.size(), count = (uint32_t)files.size();
+    put(b, b.size(), list);
+    le(b, 0x06054B50, 4), le(b, 0, 4), le(b, count, 2), le(b, count, 2), le(b, (uint32_t)list.size(), 4), le(b, directory, 4), le(b, 0, 2);
     return b;
 }
+Bytes make_zip(const std::string& name, const Bytes& data) { return make_zip({{name, data}}); }
 
 // a tar file with one entry, of which only the first bytes are there: the header says that it has `size`
 Bytes make_tar(const std::string& name, uint64_t size) {
@@ -401,6 +406,42 @@ Bytes locked(Bytes zip) {
     zip[6] |= 1;
     *(std::search(zip.begin(), zip.end(), entry.begin(), entry.end()) + 8) |= 1;
     return zip;
+}
+
+// the files of one game find each other by their names
+void name_tests(const std::string& folder) {
+    namespace fs = std::filesystem;
+    const auto names = [&](const Bytes& archive) {
+        const std::string path = folder + "/names", to = folder + "/names-work";
+        fs::create_directories(to);
+        std::ofstream(path, std::ios::binary).write((const char*)archive.data(), (std::streamsize)archive.size());
+#ifdef _WIN32
+        const int fd = open(path.c_str(), O_RDONLY | O_BINARY);
+#else
+        const int fd = open(path.c_str(), O_RDONLY);
+#endif
+        std::string all = unpack(fd, to);
+        close(fd);
+        std::set<std::string> found;
+        for (const auto& f : fs::recursive_directory_iterator(to))
+            if (f.is_regular_file()) found.insert(f.path().lexically_relative(to).generic_string());
+        for (const std::string& f : found) all += f + "|";
+        fs::remove_all(to);
+        return all;
+    };
+    const Bytes some(100, 'x');
+    const std::string two = "_/code/htk.bin|_/content/hif_000000.nfs|";
+    const auto game = [&](const std::string& outer, uint32_t flags) { return make_zip({{outer + "/content/hif_000000.nfs", some}, {outer + "/code/htk.bin", some}}, flags); };
+    for (const uint32_t flags : {0u, 0x800u}) {
+        const std::string is = names(game("\u30de\u30ea\u30aa\u00e9", flags));
+        check("the files of a game stay together under Japanese names: " + is, is == two);
+    }
+    std::string is = names(game("\x83\x7c\x83\x50", 0));
+    check("old Japanese names, with a letter that Windows does not allow: " + is, is == "_P/code/htk.bin|_P/content/hif_000000.nfs|");
+    std::string longest;
+    for (int i = 0; i < 90; i++) longest += "\u30de";
+    is = names(make_zip({{longest + ".iso", some}, {"a:b?.iso", some}, {"\u30ea.iso", some}, {"../c.iso", some}}));
+    check("names that are long, not allowed, the same or unsafe: " + is, is == "3/_.iso|_.iso|a_b_.iso|");
 }
 
 // why a good archive can't be used is not that it is damaged
@@ -527,6 +568,7 @@ void disc_tests(const std::string& folder) {
     std::string half = save("cut.zip", cut);
     check("an archive that ends too early is refused", !disc::open_any(half, folder + "/work", err) && !err.empty());
     check("nothing unpacked stays when no disc image is found", !fs::exists(folder + "/work"));
+    name_tests(folder);
     why_tests(folder, disc);
     kept_tests(folder, save("again.zip", kinds[5].second), save("other.zip", make_zip("game.iso", disc)), save("plain.iso", disc));
     std::string lost = folder + "/missing.iso";

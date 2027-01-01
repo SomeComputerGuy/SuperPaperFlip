@@ -1,11 +1,16 @@
 // Unpacking an archive (zip, RAR, 7z, tar) or one packed file with libarchive into a folder.
 #include <archive.h>
 #include <archive_entry.h>
+#include <locale.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 
@@ -28,6 +33,36 @@ bool has_room(const std::string& dest, uint64_t bytes, uint64_t& free) {
 void make_dirs(const std::string& path) {
     for (size_t i = 1; i < path.size(); i++)
         if (path[i] == '/') mkdir(path.substr(0, i).c_str(), 0755);
+}
+
+// This thread reads and writes UTF-8 meanwhile: libarchive gives no name whose letters the program's character set does not have, and on
+// Linux that is "C", whatever the player's language is. (Windows has UTF-8 from the program's manifest.)
+class Utf8 {
+#ifndef _WIN32
+public:
+    Utf8() {
+        for (const char* name : {"C.UTF-8", "en_US.UTF-8"})
+            if ((utf8_ = newlocale(LC_CTYPE_MASK, name, (locale_t)0))) break;
+        if (utf8_) before_ = uselocale(utf8_);
+    }
+    ~Utf8() {
+        if (utf8_) uselocale(before_), freelocale(utf8_);
+    }
+    Utf8(const Utf8&) = delete;
+
+private:
+    locale_t utf8_, before_;
+#endif
+};
+
+// Nobody sees these names, but the parts of a game find each other by them, so what is plain in them stays. The rest can be in any character
+// set, and not every system takes all of it: one "_" for each row of it.
+std::string plain(const std::string& name) {
+    std::string out;
+    for (const char c : name)
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr("/\\._- ", c)) out += c;
+        else if (out.empty() || out.back() != '_') out += '_';
+    return out;
 }
 
 // "" when the entry name is unsafe (absolute, "..", empty parts)
@@ -62,6 +97,7 @@ struct Shown {
 Unpacking g_unpacking;
 
 std::string unpack(int fd, const std::string& dest, const std::function<bool()>& stopped, std::string* why) {
+    [[maybe_unused]] const Utf8 letters;
     archive* a = archive_read_new();
     archive_read_support_format_zip(a);
     archive_read_support_format_rar(a);
@@ -104,11 +140,8 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
         files++;
         const char* given = archive_entry_pathname_utf8(e);
         if (!given) given = archive_entry_pathname(e);
-        // Old archives have names in any character set, and some cannot be read here at all. Nobody sees them: only plain letters are kept
-        std::string name = given ? safe_name(given) : "file";
+        std::string name = given ? safe_name(plain(given)) : "file";
         if (name.empty()) continue;
-        for (char& c : name)
-            if ((unsigned char)c >= 0x80) c = '_';
         std::error_code none;
         if (std::filesystem::exists(dest + "/" + name, none)) name = std::to_string(files) + "/" + name;
         const uint64_t size = archive_entry_size_is_set(e) ? (uint64_t)archive_entry_size(e) : 0;
