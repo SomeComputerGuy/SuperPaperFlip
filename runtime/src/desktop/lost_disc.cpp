@@ -18,8 +18,10 @@ std::future<std::string> g_trying;
 Uint64 g_since = 0;    // it does
 bool g_slow = false;   // it has taken so long that the player may quit instead
 
-std::future<std::string> try_again() {
-    return on_thread([game = g_game] {
+void try_again() {
+    g_since = SDL_GetTicks();
+    g_slow = false;
+    g_trying = on_thread([game = g_game] {
         const std::string why = game->renew(game->source().path);
         if (why.empty()) live::disc_back();
         return why;
@@ -52,9 +54,7 @@ void ask_about(const std::string& why) {
     g_view.ask(question(why), [why](int i) {
         if (i < 0) return ask_about(why);  // Back answers nothing here
         if (i == 0) return want(Wish::Quit);
-        g_trying = try_again();
-        g_since = SDL_GetTicks();
-        g_slow = false;
+        try_again();
         wait_for_it();
     });
 }
@@ -81,13 +81,15 @@ void tick() {
 }
 
 bool at_start(Stage& stage) {
-    for (std::string why; live::disc_lost();) {
-        if (const int pressed = stage.ask(question(why)); pressed == Stage::kClosed || pressed == 0) return false;
-        else if (pressed != 1) continue;
-        auto trying = try_again();
-        const int waited = stage.wait([&] { return ready(trying); }, [] { return text("disc_trying"); });
-        if (waited == Stage::kClosed) return false;
-        if (waited == 0) why = trying.get();
+    const auto over = [] { return windows::in_front() || (g_trying.valid() && ready(g_trying)); };
+    for (std::string why; live::disc_lost() && !windows::in_front();) {
+        const int pressed = stage.ask(question(why), [&] { return !over(); });
+        if (pressed == Stage::kClosed || pressed == 0) return false;
+        if (windows::in_front()) return true;
+        if (pressed != 1 && !over()) continue;
+        if (!g_trying.valid()) try_again();
+        if (stage.wait(over, [] { return text("disc_trying"); }) == Stage::kClosed) return false;
+        if (ready(g_trying)) why = g_trying.get();
     }
     return true;
 }

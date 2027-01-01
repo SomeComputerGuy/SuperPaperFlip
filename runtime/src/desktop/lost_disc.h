@@ -9,6 +9,6 @@ void use(game::Game& game);
 bool wants();                 // it has something to ask
 void ask();                   // in the menu, which is open with nothing else
 void tick();                  // while the menu is open
-bool at_start(Stage& stage);  // before the game's first picture. false: the player quits
+bool at_start(Stage& stage);  // while the start page is in front. false: the player quits
 
 }  // namespace desktop::lost_disc

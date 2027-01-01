@@ -3550,6 +3550,7 @@ static void dump_between() {
 
 // ---------------------------------------------------------------- swap
 uint64_t frames_submitted() { return g_frames_submitted.load(); }
+bool window_used() { return g_presents.load(); }
 
 uint64_t frames_finished() { return g_frames_completed.load(); }
 

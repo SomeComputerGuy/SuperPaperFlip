@@ -311,14 +311,14 @@ int Stage::ask(const ui::SetupPage& page, bool takes_file, const std::function<b
         else if (const int result = frame(page); result != kNothing && (result != kDropped || takes_file)) return result;
 }
 
-int Stage::ask(ui::Dialog dialog) {
+int Stage::ask(ui::Dialog dialog, const std::function<bool()>& goes_on) {
     if (windowless_) return say(dialog.title + ": " + dialog.text), kClosed;
     dialog.within = true;
     over_.open(dialog);
     dialog_ = std::move(dialog);
     told_ = false;
     int result = kNothing;
-    while (result == kNothing || result == kDropped) result = frame(page_);
+    while ((result == kNothing || result == kDropped) && (!goes_on || goes_on())) result = frame(page_);
     dialog_.reset();
     return result;
 }

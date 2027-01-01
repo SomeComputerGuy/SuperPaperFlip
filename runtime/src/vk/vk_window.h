@@ -56,6 +56,7 @@ void set_game_step(int64_t ns);  // the time between two of the game's frames
 bool game_shown();
 uint64_t frames_submitted();
 uint64_t frames_finished();
+bool window_used();  // the window has been given a picture, be it an empty one
 bool vsync();
 void set_vsync(bool v);
 void forget_vsync();              // back to what is usual

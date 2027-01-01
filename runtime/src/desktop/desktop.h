@@ -19,6 +19,7 @@ Graphics graphics(std::string& name);
 bool open(const Options& options);
 void show();
 bool shown();
+bool in_front();  // the game's window is over the start page: on Wayland from its first picture on, even if that is not one to show yet
 bool fullscreen();
 void set_fullscreen(bool on);
 void match_display_soon(Uint64 ms);  // to the resolution of the game (display_mode.h)

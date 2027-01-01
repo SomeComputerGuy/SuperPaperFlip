@@ -429,7 +429,7 @@ int run(int argc, char** argv) {
         start_goes_on(windows::shown());
         const bool wanted = controls::options_wanted();
         if (!windows::shown()) {
-            if (gfx::game_shown()) {
+            if (gfx::game_shown() || (live::disc_lost() && windows::in_front())) {
                 windows::show();
                 covered = gfx::frames_finished() + kCovered;
             } else if (live::disc_lost() && !states::waits_at_start()) open &= lost_disc::at_start(stage);

@@ -299,6 +299,8 @@ void show() {
 
 bool shown() { return g_shown; }
 
+bool in_front() { return g_shown || (!(flags() & SDL_WINDOW_HIDDEN) && gfx::window_used()); }
+
 bool fullscreen() { return SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_FULLSCREEN; }
 
 void set_fullscreen(bool on) {

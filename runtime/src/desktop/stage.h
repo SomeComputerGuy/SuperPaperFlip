@@ -42,7 +42,7 @@ public:
         return answer.get();
     }
     const std::string& dropped() const { return dropped_; }
-    int ask(ui::Dialog dialog);
+    int ask(ui::Dialog dialog, const std::function<bool()>& goes_on = nullptr);
 
     enum class Work { Done, Cancelled, Closed };
     struct Job {
