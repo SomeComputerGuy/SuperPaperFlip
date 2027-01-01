@@ -75,10 +75,15 @@ Open* find(SDL_JoystickID id) {
 
 std::string setting(const char* name, const Pad& pad) { return pad.key.empty() ? name : std::string(name) + "@" + pad.key; }
 
+void forget_sensors() {
+    g_sensing = 0, g_sensed = 0;
+    live::controls().no_motion();
+}
 
 void use(SDL_JoystickID id) {
     const bool same = !g_keys_used && g_last == id;
     g_last = id, g_keys_used = false;
+    if (g_sensing && g_sensing != id) forget_sensors();
     if (!same) show_marks();
 }
 
@@ -202,7 +207,7 @@ void remove(SDL_JoystickID id) {
         g_last = g_pads.empty() ? 0 : g_pads.back().about.id;
         show_marks();
     }
-    if (id == g_sensing) g_sensing = 0, g_sensed = 0, live::controls().no_motion();
+    if (id == g_sensing) forget_sensors();
     send();
 }
 
@@ -235,13 +240,15 @@ void drop_mouse() {
     g_wheel.clear();
 }
 
+// The Remote is turned with the controller in use, not with one that lies on the table.
 void sense(const SDL_GamepadSensorEvent& e) {
-    if (g_held) return;
+    if (g_held || (g_last && g_last != e.which)) return;
+    if (g_sensing && g_sensing != e.which) forget_sensors();
     if (e.sensor == SDL_SENSOR_ACCEL) {
-        if (!g_sensing || g_sensing == e.which) for (int i = 0; i < 3; i++) g_felt[i] = e.data[i] / kStandardGravity;
+        for (int i = 0; i < 3; i++) g_felt[i] = e.data[i] / kStandardGravity;
         return;
     }
-    if (e.sensor != SDL_SENSOR_GYRO || (g_sensing && g_sensing != e.which)) return;
+    if (e.sensor != SDL_SENSOR_GYRO) return;
     g_sensing = e.which;
     float turning[3];
     for (int i = 0; i < 3; i++) turning[i] = e.data[i] * 180 / std::numbers::pi_v<float>;
