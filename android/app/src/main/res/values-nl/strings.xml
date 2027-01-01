@@ -126,7 +126,7 @@
     <string name="opt_aspect">Beeldverhouding</string>
     <string name="opt_aspect_hint">Origineel: 16:9 met zwarte balken. Meer tonen: meer van de omgeving in plaats van de balken, op schermen die niet 16:9 zijn. Uitrekken: vult het scherm, maar alles lijkt breder of hoger. Bijsnijden: vult het scherm, maar de randen vallen weg.</string>
     <string name="opt_frame_rate">Framerate</string>
-    <string name="opt_frame_rate_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend, waardoor alles ongeveer één beeld later te zien is. Het spel zelf loopt altijd op 60, dus knoppen reageren niet sneller</string>
+    <string name="opt_frame_rate_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend, waardoor alles ongeveer één beeld later te zien is. Het spel zelf loopt altijd op 60, dus knoppen reageren niet sneller. Bij 144 of 165 Hz is 120 iets onregelmatig</string>
     <string name="fps_native">Native %1$d</string>
     <string name="fps_builtin">Geïnterpoleerd %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
