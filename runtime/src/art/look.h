@@ -72,7 +72,8 @@ public:
     // Menu: only the figures that Scene::place_menu() shows, others each time, and of the backdrop the cross
     enum class For { Pages, Menu };
     // `larger`: the game's pictures as the app has redrawn them, all of them, or nothing while it has not
-    Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages, Larger larger = {});
+    // Whoever lets go of the last one doesn't wait: it ends by itself once it has read what it is at.
+    static std::shared_ptr<Studio> open(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages, Larger larger = {});
     bool redrawn() const { return (bool)larger_; }
     ~Studio();
     std::shared_ptr<const Backdrop> backdrop();  // nullptr: not yet, or never; once it is there, so are the figures of a whole page
@@ -89,6 +90,7 @@ public:
     std::vector<int> shared();
 
 private:
+    Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what, Larger larger);
     using Queue = std::deque<std::shared_ptr<const Walker>>;
     std::shared_ptr<const Walker> next(Queue& from);
     void work();

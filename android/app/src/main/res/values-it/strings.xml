@@ -402,6 +402,7 @@
     <string name="disc_lost_other">Questo è un gioco diverso da quello a cui stai giocando. Collega l\'unità che contiene il tuo.</string>
     <string name="disc_lost_damaged">Il file c\'è, ma una parte non si legge. È danneggiato o non è stato copiato per intero.\n\nEsci e scegli una copia integra del tuo gioco, oppure mettine una al suo posto e scegli “Riprova”. Il tuo salvataggio resta.</string>
     <string name="disc_trying">Lettura del file del gioco...</string>
+    <string name="files_reading">Lettura dei file...</string>
     <string name="cs_face_text">Come devono funzionare i quattro tasti a destra?\n\nPer posizione: quello a destra salta e conferma, quello in basso usa il Pixl e annulla. Quello a sinistra apre il menu veloce, quello in alto è la svolta.\n\nPer lettere: A salta e conferma, B usa il Pixl e annulla, X è la svolta e Y apre il menu veloce.</string>
     <string name="cs_face_letters">Per lettere</string>
     <string name="cs_face_position">Per posizione</string>

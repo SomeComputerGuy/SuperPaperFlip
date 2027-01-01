@@ -402,6 +402,7 @@
     <string name="disc_lost_other">Este é um jogo diferente daquele que estás a jogar. Liga a unidade que tem o teu.</string>
     <string name="disc_lost_damaged">O ficheiro está lá, mas uma parte não pode ser lida. Está danificado ou não foi copiado por completo.\n\nSai e escolhe uma cópia sem danos do teu jogo, ou põe uma no lugar dele e escolhe “Tentar de novo”. O teu jogo guardado fica.</string>
     <string name="disc_trying">A ler o ficheiro do jogo...</string>
+    <string name="files_reading">A ler os ficheiros...</string>
     <string name="cs_face_text">Como devem funcionar os quatro botões da direita?\n\nPor posição: o da direita salta e confirma, o de baixo usa o Pixl e cancela. O da esquerda abre o menu rápido, o de cima muda entre 2D e 3D.\n\nPor letras: A salta e confirma, B usa o Pixl e cancela, X muda entre 2D e 3D e Y abre o menu rápido.</string>
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posição</string>

@@ -494,7 +494,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 failed = true;
                 char at[16];
                 snprintf(at, sizeof at, "%08X", modules[done.module].front());
-                err = "the compile process ended (signal " + std::to_string(w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ", game code from " + at + ")";
+                const int signal = w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0;
+                err = (signal == SIGKILL ? kMemoryFull : "the compile process ended") + (" (signal " + std::to_string(signal) + ", game code from " + at + ")");
             }
         }
 #ifdef _WIN32

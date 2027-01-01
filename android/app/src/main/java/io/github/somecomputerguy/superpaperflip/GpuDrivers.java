@@ -196,10 +196,15 @@ final class GpuDrivers {
         f.delete();
     }
 
-    /** Unpacks a driver package; returns its id. Throws with a message for the user if it isn't one. */
+    /** its message is for the player */
+    static final class Refused extends IOException {
+        Refused(String why) { super(why); }
+    }
+
+    /** Unpacks a driver package; returns its id. Throws Refused if it isn't one. */
     static String install(Context c, Uri uri) throws IOException {
         try (InputStream in = c.getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException(c.getString(R.string.gpu_driver_not_package));
+            if (in == null) throw new Refused(c.getString(R.string.gpu_driver_not_package));
             return installZip(c, in, null);
         }
     }
@@ -207,7 +212,7 @@ final class GpuDrivers {
     private static String installZip(Context c, InputStream in, String fixedId) throws IOException {
         File tmp = new File(root(c), ".install");
         deleteTree(tmp);
-        if (!tmp.mkdirs()) throw new IOException(c.getString(R.string.files_not_written));
+        if (!tmp.mkdirs()) throw new Refused(c.getString(R.string.files_not_written));
         long total = 0, before;
         java.util.HashSet<String> seen = new java.util.HashSet<>();
         try {
@@ -217,15 +222,23 @@ final class GpuDrivers {
                 String n = e.getName();
                 before = total;
                 if (!seen.add(n) || seen.size() > 4096 || e.isDirectory() || n.contains("/") || n.contains("\\") || n.contains(":") || !belongs(n))
-                    throw new IOException(c.getString(R.string.gpu_driver_not_package));
+                    throw new Refused(c.getString(R.string.gpu_driver_not_package));
                 try (OutputStream out = new FileOutputStream(new File(tmp, n))) {
                     for (int k; (k = zip.read(buf)) > 0; ) {
                         total += k;
-                        if (total - before > (128L << 20) || total > (512L << 20)) throw new IOException(c.getString(R.string.gpu_driver_not_package));
-                        out.write(buf, 0, k);
+                        if (total - before > (128L << 20) || total > (512L << 20)) throw new Refused(c.getString(R.string.gpu_driver_not_package));
+                        try {
+                            out.write(buf, 0, k);
+                        } catch (IOException full) {
+                            android.util.Log.w("superpaperflip", "the driver package", full);
+                            throw new Refused(c.getString(R.string.files_not_written));
+                        }
                     }
                 }
             }
+        } catch (java.io.EOFException | java.util.zip.ZipException e) {  // cut off or damaged
+            deleteTree(tmp);
+            throw new Refused(c.getString(R.string.gpu_driver_not_package));
         } catch (IOException e) {
             deleteTree(tmp);
             throw e;
@@ -233,11 +246,11 @@ final class GpuDrivers {
         Driver d = read(tmp);
         if (d == null) {
             deleteTree(tmp);
-            throw new IOException(c.getString(R.string.gpu_driver_not_package));
+            throw new Refused(c.getString(R.string.gpu_driver_not_package));
         }
         if (d.minApi > android.os.Build.VERSION.SDK_INT) {
             deleteTree(tmp);
-            throw new IOException(c.getString(R.string.gpu_driver_newer_android));
+            throw new Refused(c.getString(R.string.gpu_driver_newer_android));
         }
         String id = fixedId;
         if (id == null) {
@@ -249,7 +262,7 @@ final class GpuDrivers {
         deleteTree(dest);
         if (!tmp.renameTo(dest)) {
             deleteTree(tmp);
-            throw new IOException(c.getString(R.string.files_not_written));
+            throw new Refused(c.getString(R.string.files_not_written));
         }
         return id;
     }

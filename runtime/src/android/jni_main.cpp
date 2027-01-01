@@ -356,7 +356,7 @@ static std::vector<int> leave(int at, const std::shared_ptr<art::Studio>& its, c
 JNI_FN(jint, scene)(JNIEnv*, jclass) {
     look_at_disc();
     if (g_page.disc && !g_page.studio) {
-        g_page.studio = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages, larger());
+        g_page.studio = art::Studio::open(g_page.disc, config::cache_dir + "/pages", g_started ? art::Studio::For::Menu : art::Studio::For::Pages, larger());
         g_page.number++;
     }
     if (!g_started && g_page.coming && g_page.coming->backdrop()) {
@@ -370,7 +370,7 @@ JNI_FN(jint, scene)(JNIEnv*, jclass) {
 // The pictures were redrawn meanwhile: the pages show them, too.
 JNI_FN(void, picturesDone)(JNIEnv*, jclass) {
     if (g_started || !g_page.studio || g_page.studio->redrawn()) return;
-    if (art::Larger now = larger()) g_page.coming = std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, std::move(now));
+    if (art::Larger now = larger()) g_page.coming = art::Studio::open(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, std::move(now));
 }
 // the same for the second screen, which has Pixls and hearts while the menu of the running game has its own few figures
 JNI_FN(jboolean, secondScene)(JNIEnv* env, jclass self) {
@@ -380,7 +380,7 @@ JNI_FN(jboolean, secondScene)(JNIEnv* env, jclass self) {
         const auto before = std::exchange(g_page.second, std::move(g_page.coming));
         g_page.at[1].left = leave(1, before, g_page.studio);
     }
-    if (g_page.disc && !g_page.second) g_page.second = g_started ? std::make_shared<art::Studio>(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, larger()) : g_page.studio;
+    if (g_page.disc && !g_page.second) g_page.second = g_started ? art::Studio::open(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, larger()) : g_page.studio;
     return g_page.second && g_page.second->backdrop();
 }
 JNI_FN(jboolean, sceneFailed)(JNIEnv*, jclass) { return g_page.studio && g_page.studio->failed(); }  // there will be none
@@ -493,7 +493,7 @@ void level_page() {
 }
 // The shapes of the game's fades. The app's main thread draws them and must not wait for the disc.
 static struct Fades {
-    enum State { None, Reading, There };
+    enum State { None, Reading, There, Failed };  // Failed: until the disc is back
     std::atomic<State> state{None};
     std::array<art::Picture, 3> shapes;
     void read(std::shared_ptr<disc::Partition> disc) {
@@ -507,14 +507,16 @@ static struct Fades {
                 good = art::picture(art::Bytes(file), kWhich[i], shapes[i]);
                 for (uint32_t& v : shapes[i].pixels) v = (v & 0xFF) * 0x01010101;  // as a bitmap has it: multiplied
             }
-            state = good ? There : None;
+            state = good ? There : Failed;
         }).detach();
     }
 } g_fades;
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
-    if (g_second.disc_back.exchange(false) && g_second.page) {
+    const bool back = g_second.disc_back.exchange(false);
+    if (back && g_fades.state == Fades::Failed) g_fades.state = Fades::None;
+    if (back && g_second.page) {
         g_second.pieces = nullptr;
         std::thread([old = std::move(g_second.page)] {}).detach();  // its end waits for what it is reading
         level_page();

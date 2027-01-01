@@ -402,6 +402,7 @@
     <string name="disc_lost_other">Este es otro juego, no el que estás jugando. Conecta la unidad que contiene el tuyo.</string>
     <string name="disc_lost_damaged">El archivo está ahí, pero una parte no se puede leer. Está dañado o no se copió completo.\n\nSal y elige una copia sin daños de tu juego, o pon una en su lugar y elige «Reintentar». Tu partida se conserva.</string>
     <string name="disc_trying">Leyendo el archivo del juego...</string>
+    <string name="files_reading">Leyendo los archivos...</string>
     <string name="cs_face_text">¿Cómo deben funcionar los cuatro botones de la derecha?\n\nPor posición: el de la derecha salta y confirma, el de abajo usa el pixelito y cancela. El de la izquierda abre el menú rápido y el de arriba cambia entre 2D y 3D.\n\nPor letras: A salta y confirma, B usa el pixelito y cancela, X cambia entre 2D y 3D e Y abre el menú rápido.</string>
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posición</string>

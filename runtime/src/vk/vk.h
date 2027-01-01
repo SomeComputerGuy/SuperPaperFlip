@@ -140,7 +140,7 @@ void drop_still_window();
 
 void prof_cmd_begin();
 void prof_cmd_end();
-void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth, uint32_t addr);
+void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth);
 void prof_pass_end();
 void prof_draw(VkCommandBuffer cmd);
 void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w = 0, uint32_t h = 0);
@@ -181,12 +181,8 @@ void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
 bool dynamic_resolution_on();
 void hold_dynamic_resolution(bool on);
-float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
 void dynres_gpu_interval(double startNs, double endNs);
 float dynres_scale(float setting, double fps);  // the scale to draw the next frame at (once per frame), 1 = 720 lines; fps: that the game wants
-int dynamic_resolution_level();
-int dynamic_resolution_lowest();
-float dynamic_resolution_level_factor(int level);
 
 // ---- debugging (vk_device.cpp)
 void dump_texture(Image& img, const char* name, bool async, bool srgbEncode, const VkRect2D* part = nullptr);

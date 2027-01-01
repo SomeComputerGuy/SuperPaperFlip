@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "art/look.h"
 #include "disc/partition.h"
 #include "guest_map.h"
 #include "gx/pipe.h"
@@ -297,7 +298,7 @@ static void requests() {
 // A disc with one file, of which the next `broken` reads fail.
 struct Disc final : disc::Partition {
     static constexpr uint64_t kFile = 0x10000;
-    explicit Disc(uint32_t size, uint8_t with = 0) : with(with) { parts_[kFile] = {"file", size}; }
+    explicit Disc(uint32_t size, uint8_t with = 0, const char* name = "file") : with(with) { parts_[kFile] = {name, size}; }
     bool read_part(uint64_t, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
         if (broken && broken--) return false;
         if (slow) std::this_thread::sleep_for(std::chrono::milliseconds(slow.exchange(0)));
@@ -378,6 +379,18 @@ static void lost_disc() {
     check(stuck && renewed && disc_reader::take(Disc::kFile, 0x20, got.data()) && got[5] == 6, "the disc opened anew is read while the read before still hangs");
     disc_reader::g_longest = longest;
     ios_start(nullptr, 0x52385050);
+}
+
+// Who closes the menu doesn't wait for the disc that its figures are read from.
+static void figures_of_a_slow_disc() {
+    const auto disc = std::make_shared<Disc>(0x200, 0, "wicon.tpl");
+    disc->slow = 600;
+    auto studio = art::Studio::open(disc, "", art::Studio::For::Menu);
+    while (disc->slow) std::this_thread::yield();
+    const auto before = std::chrono::steady_clock::now();
+    studio = nullptr;
+    check(std::chrono::steady_clock::now() - before < std::chrono::milliseconds(300), "the menu's figures are let go of while the disc is read");
+    while (disc.use_count() > 1) std::this_thread::sleep_for(std::chrono::milliseconds(10));
 }
 
 // A changed copy of the game is only played when everything that we write over is where a known version has it.
@@ -599,6 +612,7 @@ int main(int argc, char** argv) {
     clock_and_registers();
     requests();
     lost_disc();
+    figures_of_a_slow_disc();
     changed_programs();
     input_tests();
     sound_tests();

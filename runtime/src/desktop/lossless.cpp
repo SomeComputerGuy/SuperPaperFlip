@@ -73,9 +73,21 @@ std::string name_of(const Rate& r) {
 // the same for the rate that is chosen, and whether it does not work here
 std::string shown_name(const Rate& r) { return name_of(r) + (r.builtin() && !gfx::between::last_error().empty() ? " (" + text("fg_not_working") + ")" : ""); }
 
-void choose(const Rate& r) {
+void set(const Rate& r) {
     options::set("frame_rate", r.drawn);
     options::set("between", r.between);
+    if (!r.lossless()) options::set("fg_risk_ok", 0);  // it is asked again the next time
+    g_view.refill();
+}
+
+bool risky() { return gfx::fg::risky_gpu() && !options::number("fg_risk_ok", 0); }
+
+void choose(const Rate& r) {
+    if (!r.lossless() || !risky()) return set(r);
+    sure("fg_risk_title", text("fg_risk_text", {gfx::gpu_name()}), "fg_risk_accept", [r] {
+        options::set("fg_risk_ok", 1);
+        set(r);
+    });
     g_view.refill();
 }
 
@@ -160,6 +172,7 @@ void apply() {
     mods::set_option("frame_rate", r.drawn);
     // nearly as many pictures as refreshes: without VSync the two drift past each other and pictures show twice in bursts. Not on a slower display, which would hold the game back
     gfx::set_vsync_by_rate(r.times() == 1 && r.drawn >= 90 && windows::refresh_rate() >= (float)r.drawn * 0.998f ? r.drawn : 0);
+    gfx::fg::set_risk_accepted(options::number("fg_risk_ok", 0) != 0);
     gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), options::number("fg_quality", 0) != 0, (float)options::number("fg_flow", 50) / 100, r.times(), options::number("fg_ui_detection", 1) != 0);
     gfx::between::set(r.builtin() ? r.times() : 0);
 }

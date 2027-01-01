@@ -543,7 +543,7 @@ void show(bool bare) {
     };
     g_view.text_scale = (float)kTextSizes[text_size()] / 100;
     g_view.bare = bare;
-    if (!bare) g_view.set_background(g_background, std::make_unique<art::Scene>(std::make_shared<art::Studio>(g_disc, config::cache_dir + "/pages", art::Studio::For::Menu, g_larger)));
+    if (!bare) g_view.set_background(g_background, std::make_unique<art::Scene>(art::Studio::open(g_disc, config::cache_dir + "/pages", art::Studio::For::Menu, g_larger)));
     g_view.start(g_tab);
     g_start = SDL_GetTicks();
     g_axis = 0;

@@ -402,6 +402,7 @@
     <string name="disc_lost_other">C\'est un autre jeu que celui auquel vous jouez. Branchez le disque qui contient ce dernier.</string>
     <string name="disc_lost_damaged">Le fichier est bien là, mais une partie ne peut pas être lue. Il est endommagé ou n\'a pas été copié entièrement.\n\nQuittez et choisissez une copie intacte de votre jeu, ou mettez-en une à sa place et choisissez « Réessayer ». Votre sauvegarde reste.</string>
     <string name="disc_trying">Lecture du fichier du jeu...</string>
+    <string name="files_reading">Lecture des fichiers...</string>
     <string name="cs_face_text">Comment les quatre boutons de droite doivent-ils fonctionner ?\n\nPar position : celui de droite saute et confirme, celui du bas utilise le Pixel et annule. Celui de gauche ouvre le menu rapide, celui du haut active le système D.\n\nPar lettres : A saute et confirme, B utilise le Pixel et annule, X active le système D et Y ouvre le menu rapide.</string>
     <string name="cs_face_letters">Par lettres</string>
     <string name="cs_face_position">Par position</string>

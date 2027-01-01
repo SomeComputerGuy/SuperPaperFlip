@@ -61,11 +61,15 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
@@ -504,7 +508,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } else if (ready && !cancelled) showPicturesLeft(err);
         else {
             String full = cancelled ? null : spaceText();
-            showCompileStopped(full != null ? full : cancelled || err.isEmpty() ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, err.equals("why_ended") || err.equals("why_unread") ? getString(err.equals("why_ended") ? R.string.why_ended : R.string.why_unread) : err));
+            showCompileStopped(full != null ? full : cancelled || err.isEmpty() ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, getString(why(err))));
         }
     }
 
@@ -661,6 +665,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean startWaits;  // for the job
 
     /** `done` gets the activity that is there by then, and what `work` returned, or null when it failed. Without a `message` the page stays as it is. */
+    private static final ExecutorService FILES = Executors.newSingleThreadExecutor();
+    private static final long SLOW_MS = 400;
+
+    /** `then` gets what `read` gives. That is read on another thread, for the files may lie on a drive that sleeps; if it takes longer, a dialog says so. */
+    <T> void apart(Supplier<T> read, Consumer<T> then) {
+        final GameDialog waits = new GameDialog(this).message(R.string.files_reading).cancelable(false);
+        final Runnable slow = () -> { if (!isFinishing() && !isDestroyed()) waits.show(); };
+        handler.postDelayed(slow, SLOW_MS);
+        FILES.execute(() -> {
+            final T got = read.get();
+            handler.post(() -> {
+                handler.removeCallbacks(slow);
+                if (isFinishing() || isDestroyed()) return;
+                if (waits.isShowing()) waits.dismiss();
+                then.accept(got);
+            });
+        });
+    }
+
     <T> void withProgress(int message, Callable<T> work, BiConsumer<MainActivity, T> done) {
         final Job<T> mine = new Job<>(message, done);
         job = mine;
@@ -1091,17 +1114,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showStopping();
     }
 
+    /** the text for a reason that the native side names, or PrepareService */
+    static int why(String name) {
+        return switch (name) {
+            case "why_chip" -> R.string.why_chip;
+            case "why_no_memory" -> R.string.why_no_memory;
+            case "why_not_written" -> R.string.why_not_written;
+            case "why_unread" -> R.string.why_unread;
+            case "why_file" -> R.string.why_file;
+            case "why_dll" -> R.string.why_dll;
+            default -> R.string.why_ended;
+        };
+    }
+
     /** The game can start, but `why` tells what kept some of its pictures from being redrawn. */
     private void showPicturesLeft(String why) {
         if (why.startsWith("space ")) {  // prepare.h
             String[] bytes = why.split(" ");
             why = spaceText(Long.parseLong(bytes[1]), Long.parseLong(bytes[2]));
-        } else why = getString(switch (why) {
-            case "why_chip" -> R.string.why_chip;
-            case "why_unread" -> R.string.why_unread;
-            case "why_not_written" -> R.string.why_not_written;
-            default -> R.string.why_ended;  // PrepareService
-        });
+        } else why = getString(why(why));
         setupMusic(null);
         LinearLayout box = card();
         box.addView(cardText(getString(R.string.pictures_failed, why)));
@@ -1435,7 +1466,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showFastScene(here ? news : 0);
         showSlowHint(here ? news : 0);
         final boolean none = (news & Native.NONE_BETWEEN) != 0;
-        if (none && !noneBetween) tell(getString(R.string.fg_error, getString(Lossless.why(Native.betweenError()))));
+        if (none && !noneBetween) tell(getString(R.string.fg_error, getString(why(Native.betweenError()))));
         noneBetween = none;
         showSounds();
         if (here && lostDisc == null && Native.discLost()) askLostDisc(null);
@@ -1701,8 +1732,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 whenStateDone(QUICK_SLOT, 0, 30000, () -> Native.saveState(QUICK_SLOT), r -> say(stateText(QUICK_SLOT, r == null ? STATE_NOT_SAVED : r[2])));
                 break;
             case InputMapper.LOAD_STATE:
-                if (Native.stateInfo(QUICK_SLOT)[0].equals("1")) loadState(QUICK_SLOT);
-                else say(stateLabel(QUICK_SLOT) + ": " + getString(R.string.opt_slot_empty));
+                apart(() -> Native.stateInfo(QUICK_SLOT)[0].equals("1"), there -> {
+                    if (there) loadState(QUICK_SLOT);
+                    else say(stateLabel(QUICK_SLOT) + ": " + getString(R.string.opt_slot_empty));
+                });
                 break;
             case InputMapper.MUTE:
                 muted = !muted;
@@ -1732,8 +1765,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     return;
                 }
                 toGoOn = false;
-                final int slot = Native.newestState();
-                final String made = slot == 0 ? "" : Native.stateInfo(slot)[2];
+                apart(() -> {
+                    final int slot = Native.newestState();
+                    return Map.entry(slot, slot == 0 ? "" : Native.stateInfo(slot)[2]);
+                }, newest -> goOn(newest.getKey(), newest.getValue()));
+            }
+
+            private void goOn(int slot, String made) {
                 if (slot == 0 || made.equals(prefs.getString("start_skip", ""))) {
                     Native.holdStart(false);
                 } else if (made.equals(prefs.getString("start_trying", ""))) {
@@ -1839,12 +1877,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                         restart(null, false);
                         return;
                     }
-                    final String before = Native.stateInfo(LAST_SESSION)[2];
-                    saveOnLeave();
-                    whenWritten(() -> whenInFront(() -> {
-                        if (Native.stateInfo(LAST_SESSION)[2].equals(before)) askRestartUnsaved();
-                        else restart(null, false);
-                    }));
+                    apart(() -> Native.stateInfo(LAST_SESSION)[2], before -> {
+                        saveOnLeave();
+                        whenWritten(() -> whenInFront(() -> apart(() -> Native.stateInfo(LAST_SESSION)[2], now -> {
+                            if (now.equals(before)) askRestartUnsaved();
+                            else restart(null, false);
+                        })));
+                    });
                 }).show();
     }
 
@@ -2063,7 +2102,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             try {
                 return GpuDrivers.install(this, file);
             } catch (IOException e) {
-                why[0] = e.getMessage();
+                Log.w(TAG, "the driver package", e);
+                why[0] = e instanceof GpuDrivers.Refused ? e.getMessage() : getString(R.string.why_file);
                 throw e;
             }
         }, (now, id) -> now.tellWithin(a -> {

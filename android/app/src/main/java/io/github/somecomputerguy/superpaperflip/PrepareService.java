@@ -255,7 +255,8 @@ public final class PrepareService extends Service {
             try {
                 err = work(what);
             } catch (RuntimeException e) {
-                err = String.valueOf(e);
+                Log.e("superpaperflip", "the preparation", e);
+                err = "why_ended";
             }
             final String result = err;
             handler.post(() -> ended(result));
@@ -269,7 +270,8 @@ public final class PrepareService extends Service {
         try (FileOutputStream f = new FileOutputStream(mark(this)); FileLock l = f.getChannel().lock()) {
             return prepare(what);
         } catch (IOException e) {
-            return String.valueOf(e);
+            Log.e("superpaperflip", "the preparation", e);
+            return "why_not_written";
         }
     }
 

@@ -28,7 +28,6 @@ bool g_started = false;
 clk::time_point g_window{}, g_mem_at{};
 int g_frames = 0;
 int g_logged_cap = 0;
-std::atomic<float> g_share{-1};
 
 double since(clk::time_point now, clk::time_point t) {
     return t == clk::time_point{} ? 1e9 : std::chrono::duration<double>(now - t).count();
@@ -40,7 +39,6 @@ void set_dynamic_resolution_min(float m) { g_min = m >= 0.25f && m <= 4.0f ? m :
 float dynamic_resolution_min() { return g_min; }
 bool dynamic_resolution_on() { return g_min > 0 && !g_held; }
 void hold_dynamic_resolution(bool on) { g_held = on; }
-float dynamic_resolution_busy() { return g_share; }
 
 // a command buffer's GPU time (vk_profile.cpp, render thread)
 void dynres_gpu_interval(double startNs, double endNs) {
@@ -140,7 +138,6 @@ float dynres_scale(float setting, double fps) {
             g_ctl.reset(0);
             g_mem = dynres::MemoryGuard{};
             g_logged_cap = 0;
-            g_share = -1;
             std::lock_guard<std::mutex> lk(g_busy_mu);
             g_busy = {};
         }
@@ -198,17 +195,10 @@ float dynres_scale(float setting, double fps) {
         g_window = now;
         g_frames = 0;
         const dynres::Decision d = g_ctl.decide(w);
-        if (w.busyMs > 0 && w.seconds > 0) g_share = (float)std::min(1.0, w.busyMs / (w.seconds * 1000.0));
         if (d.changed)
             LOG("[dynres] %.2fx -> %.2fx (game %.1f fps of %.0f, GPU busy %.0f%%, next step up after at least %.0f s)",
                 setting * before, setting * g_ctl.factor(), d.fps, w.targetFps, d.share * 100, g_ctl.hold);
     }
     return setting * g_ctl.factor();
-}
-
-int dynamic_resolution_level() { return g_ctl.level; }
-int dynamic_resolution_lowest() { return g_ctl.lowest; }
-float dynamic_resolution_level_factor(int level) {
-    return dynres::kLevels[std::clamp(level, 0, dynres::kLevelCount - 1)];
 }
 }  // namespace gfx

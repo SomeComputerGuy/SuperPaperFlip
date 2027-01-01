@@ -402,6 +402,7 @@
     <string name="disc_lost_other">これはプレイ中のゲームとは別のゲームです。プレイ中のゲームが入ったドライブをつないでください。</string>
     <string name="disc_lost_damaged">ファイルはありますが、一部を読み込めません。壊れているか、最後までコピーされていません。\n\n終了して壊れていないゲームのファイルを選ぶか、同じ場所に置きかえてから「もう一度試す」を選んでください。セーブデータは残ります。</string>
     <string name="disc_trying">ゲームのファイルを読み込んでいます…</string>
+    <string name="files_reading">ファイルを読み込んでいます...</string>
     <string name="cs_face_text">右側の4つのボタンの働きを選んでください。\n\n位置で合わせる：右がジャンプ・けってい、下がフェアリンを使う・キャンセル、左がべんりメニュー、上が次元ワザ\n\n文字で合わせる：Aがジャンプ・けってい、Bがフェアリンを使う・キャンセル、Xが次元ワザ、Yがべんりメニュー</string>
     <string name="cs_face_letters">文字で合わせる</string>
     <string name="cs_face_position">位置で合わせる</string>

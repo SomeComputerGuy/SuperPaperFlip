@@ -402,6 +402,7 @@
     <string name="disc_lost_other">Dit is een ander spel dan het spel dat je speelt. Sluit de schijf met dat spel aan.</string>
     <string name="disc_lost_damaged">Het bestand is er, maar een deel ervan is niet te lezen. Het is beschadigd of niet volledig gekopieerd.\n\nSluit af en kies een onbeschadigde kopie van je spel, of zet er een op dezelfde plaats en kies “Opnieuw proberen”. Je save blijft.</string>
     <string name="disc_trying">Het bestand van het spel wordt gelezen...</string>
+    <string name="files_reading">Bestanden worden gelezen...</string>
     <string name="cs_face_text">Hoe moeten de vier knoppen rechts werken?\n\nOp positie: de rechter springt en bevestigt, de onderste gebruikt de Pixl en annuleert. De linker opent het snelmenu, de bovenste wisselt 2D/3D.\n\nOp letters: A springt en bevestigt, B gebruikt de Pixl en annuleert, X wisselt 2D/3D en Y opent het snelmenu.</string>
     <string name="cs_face_letters">Op letters</string>
     <string name="cs_face_position">Op positie</string>

@@ -213,7 +213,7 @@ void prof_cmd_end() {
 }
 
 // a game render pass begins: its attachments describe it
-void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth, uint32_t addr) {
+void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth) {
     if (!passes_timed()) return;
     std::string label = std::to_string(w) + "x" + std::to_string(h);
     for (uint32_t i = 0; i < nColors; i++) {
@@ -224,9 +224,7 @@ void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nC
         const char* n = fmt_name(depth);
         label += std::string(" depth ") + (n ? n : std::to_string((int)depth));
     }
-    char at[16];
-    snprintf(at, sizeof at, " @%08X", addr);
-    begin_timed(label + at, false);
+    begin_timed(label, false);
 }
 
 // a draw is recorded (vk_record.cpp wrappers)

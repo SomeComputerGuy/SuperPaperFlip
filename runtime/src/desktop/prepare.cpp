@@ -67,7 +67,7 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
             continue;
         }
         if (finished) return true;
-        const int answer = try_again(stage, ui::text(result == Stage::Work::Cancelled ? "compile_cancelled" : "compile_failed", {error}));
+        const int answer = try_again(stage, ui::text(result == Stage::Work::Cancelled ? "compile_cancelled" : "compile_failed", {ui::text(error)}));
         if (answer == 1) options::forget("game");
         if (answer != 2) return false;
     }

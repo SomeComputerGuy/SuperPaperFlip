@@ -343,6 +343,10 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
 
 Studio::Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what, Larger larger) : disc_(std::move(disc)), folder_(std::move(folder)), for_(what), larger_(std::move(larger)), thread_([this] { work(); }) {}
 
+std::shared_ptr<Studio> Studio::open(std::shared_ptr<disc::Partition> disc, std::string folder, For what, Larger larger) {
+    return {new Studio(std::move(disc), std::move(folder), what, std::move(larger)), [](Studio* s) { std::thread([s] { delete s; }).detach(); }};
+}
+
 Studio::~Studio() {
     {
         const std::scoped_lock lock(mutex_);

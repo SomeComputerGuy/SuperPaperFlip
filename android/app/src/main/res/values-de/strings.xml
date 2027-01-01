@@ -402,6 +402,7 @@
     <string name="disc_lost_other">Das ist ein anderes Spiel als das, das du gerade spielst. Verbinde das Laufwerk mit diesem.</string>
     <string name="disc_lost_damaged">Die Datei ist da, aber ein Teil davon lässt sich nicht lesen. Sie ist beschädigt oder wurde nicht vollständig kopiert.\n\nBeende das Spiel und wähle eine unbeschädigte Kopie, oder lege eine an dieselbe Stelle und wähle „Erneut versuchen“. Dein Spielstand bleibt.</string>
     <string name="disc_trying">Die Datei des Spiels wird gelesen...</string>
+    <string name="files_reading">Dateien werden gelesen...</string>
     <string name="cs_face_text">Wie sollen die vier Tasten rechts belegt sein?\n\nNach Lage: Die rechte springt und bestätigt, die untere setzt den Pixl ein und geht zurück. Die linke öffnet das Schnellmenü, die obere dreht.\n\nNach Buchstaben: A springt und bestätigt, B setzt den Pixl ein und geht zurück, X dreht und Y öffnet das Schnellmenü.</string>
     <string name="cs_face_letters">Nach Buchstaben</string>
     <string name="cs_face_position">Nach Lage</string>

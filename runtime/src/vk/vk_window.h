@@ -72,11 +72,8 @@ void init();  // the device; once, on the render thread
 void swap();  // the end of a frame: its picture (show, vk.h) goes to the windows
 void flush();      // submit what is recorded
 void wait_idle();  // and wait until the GPU has done it
-bool picture_wanted();  // a window has nothing to show yet: show_again draws the last picture
-void show_again();
-uint64_t frame_count();
+void show_again();  // the last picture, for a window that has nothing to show yet
 uint64_t frames_completed();
-void wait_frames_completed(uint64_t frames, std::chrono::microseconds longest);
 void save_picture(const std::string& path);  // the last picture as a PNG file, between two frames
 int pictures_pending();                      // files that are being written
 

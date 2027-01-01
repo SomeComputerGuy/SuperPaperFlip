@@ -57,8 +57,10 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 
 /** The options in the game: tabs above, a card with rows, below it "Quit" and "Back"; behind them the game's own cast (PageScene). */
 final class OptionsMenu extends Dialog {
@@ -830,7 +832,7 @@ final class OptionsMenu extends Dialog {
         }
         final boolean live = FrameRate.lossless(a.lossless.rate());
         final String error = Native.frameGenError();
-        if (live && !error.isEmpty()) note(a.getString(R.string.fg_error, a.getString(Lossless.why(error))));
+        if (live && !error.isEmpty()) note(a.getString(R.string.fg_error, a.getString(MainActivity.why(error))));
         if (!live) note(a.getString(R.string.fg_needs_rate));
         choice(R.string.opt_fg_network, R.string.opt_fg_network_hint, new String[] {a.getString(R.string.fg_performance), a.getString(R.string.fg_quality)}, a.prefs.getBoolean("fg_quality", false) ? 1 : 0, 0, i -> {
             a.prefs.edit().putBoolean("fg_quality", i == 1).apply();
@@ -1492,7 +1494,7 @@ final class OptionsMenu extends Dialog {
 
     private void saves() {
         group(R.string.opt_group_saving);
-        pageRow(R.string.opt_page_states, 0, this::statesPage);
+        submenu(row(R.string.opt_page_states, 0), () -> readStates(() -> openPage(this::statesPage)));
         int minutes = a.prefs.getInt("auto_state", 0), cur = 0;
         for (int i = 0; i < AUTO_STATE_MINUTES.length; i++) if (AUTO_STATE_MINUTES[i] == minutes) cur = i;
         choice(R.string.opt_auto_state, R.string.opt_auto_state_hint, a.getResources().getStringArray(R.array.auto_state_modes), cur, 0, i -> {
@@ -1500,7 +1502,10 @@ final class OptionsMenu extends Dialog {
             SafeStart.option("auto_state", AUTO_STATE_MINUTES[i]);
         });
         toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, "leave_state", false);
-        pageRow(R.string.opt_kept_saves, R.string.opt_kept_saves_hint, this::keptPage);
+        submenu(row(R.string.opt_kept_saves, R.string.opt_kept_saves_hint), () -> read(Native::backupKept, all -> {
+            kept = all;
+            openPage(this::keptPage);
+        }));
         submenu(row(R.string.opt_title, R.string.opt_title_hint), () -> new GameDialog(getContext()).title(R.string.opt_title).message(R.string.restart_text)
                 .button(R.string.opt_cancel, null).button(R.string.opt_title_go, () -> {
                     Native.toTitle();
@@ -1551,9 +1556,32 @@ final class OptionsMenu extends Dialog {
         submenu(row(R.string.backup_dolphin, R.string.backup_dolphin_hint), a.backup::chooseFolder);
     }
 
+    private String[] kept = {};  // Native.backupKept(), and below Native.stateInfo() of each slot from 1 on, as they were read last
+    private String[][] states = {};
+
+    /** `then` only if the same page is still shown */
+    private <T> void read(Supplier<T> files, Consumer<T> then) {
+        final Runnable on = page;
+        final int of = tab;
+        a.apart(files, got -> { if (isShowing() && !closing && page == on && tab == of) then.accept(got); });
+    }
+
+    private void readStates(Runnable then) {
+        read(() -> {
+            final String[][] all = new String[ALL_SLOTS][];
+            for (int i = 0; i < ALL_SLOTS; i++) {
+                all[i] = Native.stateInfo(i + 1);
+                if (!all[i][0].isEmpty() && all[i][1].isEmpty()) all[i][2] = String.valueOf(new File(all[i][4].replace(".png", ".state")).lastModified() / 1000);
+            }
+            return all;
+        }, all -> {
+            states = all;
+            then.run();
+        });
+    }
+
     private void keptPage() {
         pageTitle(R.string.opt_kept_saves);
-        String[] kept = Native.backupKept();
         if (kept.length == 0) note(a.getString(R.string.kept_saves_none));
         for (int i = 0; i + 3 < kept.length; i += 4) {
             final String id = kept[i], when = date(Long.parseLong(kept[i + 1]));
@@ -1572,8 +1600,8 @@ final class OptionsMenu extends Dialog {
     private void statesPage() {
         pageTitle(R.string.opt_page_states);
         boolean any = false;
-        for (int slot = 1; slot <= ALL_SLOTS; slot++) {
-            String[] info = Native.stateInfo(slot);
+        for (int slot = 1; slot <= states.length; slot++) {
+            String[] info = states[slot - 1];
             any |= !info[0].isEmpty();
             if (slot <= OWN_SLOTS || !info[0].isEmpty()) stateRow(slot, info);
         }
@@ -1583,18 +1611,18 @@ final class OptionsMenu extends Dialog {
     private void deleteStatesPage() {
         pageTitle(R.string.opt_delete_state);
         boolean any = false;
-        for (int n = 1; n <= ALL_SLOTS; n++) {
+        for (int n = 1; n <= states.length; n++) {
             final int slot = n;
-            String[] info = Native.stateInfo(slot);
+            String[] info = states[slot - 1];
             if (info[0].isEmpty()) continue;
             any = true;
             String name = a.stateLabel(slot), about = about(info);
             deleteRow(rowText(name, about), name, R.string.delete_save_go, () -> new GameDialog(getContext()).title(R.string.delete_state_title)
                     .message(name + "\n" + about + "\n\n" + a.getString(R.string.delete_state_text)).button(R.string.opt_cancel, null)
-                    .button(R.string.delete_save_go, () -> {
-                        if (!Native.removeState(slot)) new GameDialog(getContext()).message(R.string.delete_state_failed).button(R.string.opt_ok, null).show();
-                        fill();
-                    }).destructive().show());
+                    .button(R.string.delete_save_go, () -> read(() -> Native.removeState(slot), gone -> {
+                        if (!gone) new GameDialog(getContext()).message(R.string.delete_state_failed).button(R.string.opt_ok, null).show();
+                        readStates(this::fill);
+                    })).destructive().show());
         }
         if (!any) note(a.getString(R.string.opt_slot_empty));
     }
@@ -1602,7 +1630,7 @@ final class OptionsMenu extends Dialog {
     private String about(String[] info) {
         if (!info[1].isEmpty()) return date(Long.parseLong(info[2])) + (info[3].isEmpty() ? "" : " · " + info[3]);
         return info[0].isEmpty() ? a.getString(R.string.opt_slot_empty)
-                : a.getString(R.string.opt_slot_incompatible, date(new File(info[4].replace(".png", ".state")).lastModified() / 1000));
+                : a.getString(R.string.opt_slot_incompatible, date(Long.parseLong(info[2])));
     }
 
     private void stateRow(int slot, String[] info) {
@@ -1652,7 +1680,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void saveTo(int slot) {
-        a.saveState(slot, this::showAgain);
+        a.saveState(slot, () -> readStates(this::fill));
     }
 
     private void showAgain() {

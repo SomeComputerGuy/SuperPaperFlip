@@ -1137,7 +1137,7 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     i.pClearValues = values;
     vkCmdBeginRenderPass(command_buffer(), &i, VK_SUBPASS_CONTENTS_INLINE);
     R.pass = i.renderPass;
-    prof_pass_begin(color_.width, color_.height, &color_.format, 1, depth_picture().format, 0);
+    prof_pass_begin(color_.width, color_.height, &color_.format, 1, depth_picture().format);
     if (!free && !clear_.rect.empty()) {
         VkClearAttachment a[2];
         uint32_t n = 0;
@@ -1271,7 +1271,7 @@ void GxRenderer::copy_picture(const gx::CopyShape& s, const gx::Copy& c, uint32_
     i.renderArea = {{0, 0}, {to.width, to.height}};
     vkCmdBeginRenderPass(cmd, &i, VK_SUBPASS_CONTENTS_INLINE);
     R.pass = copy_pass_;
-    prof_pass_begin(to.width, to.height, &to.format, 1, VK_FORMAT_UNDEFINED, 0);
+    prof_pass_begin(to.width, to.height, &to.format, 1, VK_FORMAT_UNDEFINED);
     const bool simple = kind == kDisplay && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] <= 64;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, simple ? display_pipeline_ : copy_pipeline_);
     const VkViewport all{0, 0, float(to.width), float(to.height), 0, 1};

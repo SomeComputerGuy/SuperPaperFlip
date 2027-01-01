@@ -405,6 +405,7 @@
     <string name="disc_lost_other">This is another game than the one you are playing. Connect the drive with that one.</string>
     <string name="disc_lost_damaged">The file is there, but a part of it can\'t be read. It is damaged or was not copied completely.\n\nQuit and choose an undamaged copy of your game, or put one in its place and choose “Try again”. Your save stays.</string>
     <string name="disc_trying">Reading the game\'s file...</string>
+    <string name="files_reading">Reading the files...</string>
     <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: the right one jumps and confirms, the bottom one uses the Pixl and cancels. The left one opens the Quick Menu, the top one flips.\n\nBy letters: A jumps and confirms, B uses the Pixl and cancels, X flips and Y opens the Quick Menu.</string>
     <string name="cs_face_letters">By letters</string>
     <string name="cs_face_position">By position</string>

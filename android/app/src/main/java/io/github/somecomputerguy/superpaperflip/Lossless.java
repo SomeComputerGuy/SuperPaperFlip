@@ -27,16 +27,6 @@ final class Lossless {
 
     Lossless(MainActivity a) { this.a = a; }
 
-    /** the text for a reason that the native side names, or take() */
-    static int why(String name) {
-        switch (String.valueOf(name)) {
-            case "why_chip": return R.string.why_chip;
-            case "why_no_memory": return R.string.why_no_memory;
-            case "why_not_written": return R.string.why_not_written;
-            case "why_dll": return R.string.why_dll;
-            default: return R.string.why_file;
-        }
-    }
 
     static File dll(Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
@@ -207,7 +197,7 @@ final class Lossless {
     private void taken(String problem) {
         if (problem == null || !problem.isEmpty()) {
             apply();  // the one from before goes on
-            say(a.getString(R.string.fg_bad_dll, a.getString(why(problem))));
+            say(a.getString(R.string.fg_bad_dll, a.getString(MainActivity.why(problem == null ? "why_file" : problem))));
             return;
         }
         final int[] rates = rates();

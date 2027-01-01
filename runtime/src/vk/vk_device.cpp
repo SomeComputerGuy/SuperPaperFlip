@@ -3674,19 +3674,6 @@ uint64_t frames_completed() {
     return strict ? done : std::min<uint64_t>(g_frames_submitted.load(), done + 1);
 }
 
-static std::mutex g_completed_mutex;
-static std::condition_variable g_completed_cv;
-void wait_frames_completed(uint64_t frames, std::chrono::microseconds longest) {
-    std::unique_lock<std::mutex> lk(g_completed_mutex);
-    g_completed_cv.wait_for(lk, longest, [=] { return frames_completed() >= frames; });
-}
-static void count_frame(std::atomic<uint64_t>& frames) {
-    {
-        std::lock_guard<std::mutex> lk(g_completed_mutex);
-        frames++;
-    }
-    g_completed_cv.notify_all();
-}
 
 // The game paces itself on frames finishing on the GPU (flips wait for them). Submissions are only
 // polled when the render thread submits again, which can be most of a frame later while the game
@@ -3726,7 +3713,7 @@ void frame_waiter_thread() {
         vkResetFences(R.device, 1, &f);
         g_frame_done_ns[g_frames_completed.load() % 16] = ns_of(Clock::now());
         frame_log::g_finished += ns_of(Clock::now()) - sent;
-        count_frame(g_frames_completed);
+        g_frames_completed++;
         std::lock_guard<std::mutex> lk(g_fw_mutex);
         g_fw_free.push_back(f);
     }
@@ -3772,7 +3759,6 @@ void signal_frame_end() {
 }  // namespace
 
 // dumps of the picture requested ahead of time (thumbnails and checks)
-uint64_t frame_count() { return __atomic_load_n(&R.frame, __ATOMIC_RELAXED); }
 void save_picture(const std::string& path) {
     if (!R.tv.img.image) return;
     dump_texture(R.tv.img, path.c_str(), true, R.tv.srgb, &R.tv.part);
@@ -3860,8 +3846,6 @@ void perf_stats(float out[kPerfStats]) {
         memcpy(out, g_perf, sizeof g_perf);
     }
 }
-
-bool picture_wanted() { return g_unshown.load() && g_show_tries.load() > 0; }
 
 // The game's first pictures are black. The page over the game stays until there is something to see, but not for ever.
 static std::atomic<bool> g_game_drawn{false};
@@ -4078,7 +4062,7 @@ void swap() {
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, true, window);
     }
     signal_frame_end();
-    count_frame(g_frames_submitted);
+    g_frames_submitted++;
     prof_frame();
     static bool detailed = false;
     static uint64_t reported = 0;
