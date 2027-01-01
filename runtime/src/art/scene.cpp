@@ -147,7 +147,7 @@ void Scene::place_menu(float w, float h, Place card, Place below, float gap) {
 
 void Scene::place_alone(float w, float h, bool calm) {
     if (calm && !calm_) leave();
-    menu_ = false;
+    menu_ = dark_ = false;
     alone_ = true;
     calm_ = calm;
     w_ = w;
@@ -171,6 +171,11 @@ void Scene::place_alone(float w, float h, bool calm) {
     sky_tall_ = std::max(0.0f, below_.feet - kFigureTall * k_ - sky_top_);
     logo_wide_ = std::min(kAloneWide * w, kAloneFill * sky_tall_ * (float)backdrop_->logo.w / (float)backdrop_->logo.h);
     logo_middle_ = sky_top_ + sky_tall_ / 2;
+}
+
+void Scene::place_dark(float w, float h) {
+    place_alone(w, h, true);
+    dark_ = true;
 }
 
 // where there is room at the left edge; the right one is given mirrored
@@ -578,6 +583,28 @@ void Scene::dash(float seconds, float x, float y, float wide, std::vector<Sprite
     figure(*backdrop_->dash, seconds * kFps, backdrop_->dash->walk, x, y, wide, 0, true);
 }
 
+// He drifts about, so that nothing of him stands still on the display, and now and then spreads his cape.
+void Scene::hovers() {
+    constexpr float kMist = 0.07f, kTall = 0.62f, kMostWide = 0.7f, kRound = 18, kSpreads = 9, kCloses = 14;
+    const Picture& mist = backdrop_->clouds;
+    const auto strip = [&](float middle, float size, float speed) {
+        const float wide = kCloudsWide * size * h_, tall = kCloudsTall * size * h_;
+        for (float x = -std::fmod(now_ * speed * h_, wide); x < w_; x += wide) out_->push_back({&mist, x + wide / 2, middle * h_, wide, tall, 0, kMist});
+    };
+    strip(0.25f, 1.5f, 0.012f), strip(0.8f, 2.2f, 0.02f);
+    const auto who = studio_->flyer();
+    if (!who) return;
+    const float wide = std::min(kTall * h_ * who->wide / who->tall, kMostWide * w_), at = std::fmod(now_, kRound);
+    const float x = w_ * (0.5f + 0.07f * std::sin(now_ * 2 * kPi / 47)), y = h_ * (0.5f + 0.05f * std::sin(now_ * 2 * kPi / 31) + 0.012f * std::sin(now_ * 2 * kPi / 5));
+    const Clip& opens = who->poses[kOpens];
+    const float takes = opens.frames / kFps;
+    if (at < kSpreads) figure(*who, now_ * kFps, who->poses[kClosed], x, y, wide);
+    else if (at < kSpreads + takes) figure(*who, (at - kSpreads) * kFps, opens, x, y, wide);
+    else if (at < kCloses) figure(*who, now_ * kFps, who->walk, x, y, wide);
+    else if (at < kCloses + takes) figure(*who, std::max(0.0f, opens.frames - (at - kCloses) * kFps - 1), opens, x, y, wide);
+    else figure(*who, now_ * kFps, who->poses[kClosed], x, y, wide);
+}
+
 void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& corners) {
     out.clear();
     corners.clear();
@@ -589,6 +616,7 @@ void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& c
         look_in();
         return stand();
     }
+    if (dark_) return hovers();
     const Backdrop& b = *backdrop_;
     out.push_back({&b.sky, w_ / 2, h_ / 2, w_, h_});
     const auto strip = [&](const Picture& p, float middle, float wide, float tall, float from, float alpha) {

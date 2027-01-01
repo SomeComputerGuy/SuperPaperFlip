@@ -309,8 +309,11 @@ void pages() {
     a.go(kGame, "ls4_12"), strcpy(a.s.door, "prorogue4"), a.run(0.2f);
     check(still && a.shows(Page::Title), "and while the title shows scenes of its own");
     a.s.door[0] = a.s.next[0] = 0;
-    for (const char* room : {"aa1_01", "aa2_02", "aa3_01", "xyz_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Black), std::string("black in ") + room);
-    for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp2_01", "gn4_01", "wa1_01", "an1_02", "ls1_01", "mac_02", "dan_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Level, room), std::string("the level's page in ") + room);
+    for (const char* room : {"aa3_01", "xyz_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Black), std::string("black in ") + room);
+    for (const auto& [room, story, dark] : {std::tuple{"aa1_01", 0, true}, {"ls4_11", 9, true}, {"ls1_06", 120, true}, {"ls1_01", 356, false}, {"ls4_11", 380, true}, {"ls4_11", 406, false}})
+        a.s.story = story, a.go(kGame, room), a.run(), check(a.shows(dark ? Page::Dark : Page::Level, dark ? "" : room), std::string(dark ? "a scene of the story in " : "played: ") + room + " " + std::to_string(story));
+    a.s.story = 0;
+    for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp2_01", "gn4_01", "wa1_01", "an1_02", "mac_02", "dan_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Level, room), std::string("the level's page in ") + room);
     a.go(kGame, "bos_01"), a.run();
     check(a.shows(Page::Level, "bos_01"), "also where only a boss is");
     a.go(kGame, "mg2_01"), a.run();

@@ -91,7 +91,7 @@ final class Native {
     /** What is read aloud of the last secondPieces(): SPOKEN numbers each, as secondPieces(). */
     static native int secondSpoken(float[] spoken);
     static final int PIECE = 11, SPOKEN = 9;
-    static final int PAGE_NONE = 0, PAGE_BLACK = 1, PAGE_TITLE = 2, PAGE_LEVEL = 3;
+    static final int PAGE_NONE = 0, PAGE_BLACK = 1, PAGE_TITLE = 2, PAGE_LEVEL = 3, PAGE_DARK = 4;
     static final int BLACK = 0, DIM = 1, SECOND_LOOK = 2;  // of `look`: how far it is covered by black, and how far it is at half its brightness
 
     static native float placeScene(float w, float h, float side, float[] taken, float cardWide, float cardTall);
