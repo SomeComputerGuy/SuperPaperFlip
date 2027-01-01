@@ -165,8 +165,11 @@ void picture() {
     const auto cut = [&](std::string_view message, const std::string& text) { found.clear(), chapter_names(ChapterRoomName::French, message, [&] { return text; }, found); };
     std::string text;
     for (int i = 0; i < 110; i++) text += "\u00e9";
-    cut("fortune_teller_007", text + "ville\nd'\u00e9t\u00e9s2, voil\u00e0");
-    check(found.size() == 1 && found["room_he2_03"] == "Ville d'\u00e9t\u00e9s2", "the name of a room is cut out of its message");
+    const std::string after = "vxpbe\nd'\u00e9ey3n, voil\u00e0";  // the name is no word, but has the sum of the disc's
+    cut("fortune_teller_007", text + after);
+    check(found.size() == 1 && found["room_he2_03"] == "Vxpbe d'\u00e9ey3n", "the name of a room is cut out of its message");
+    cut("fortune_teller_007", "Et " + text + after);
+    check(found.empty(), "a message with other words before the name has none");
     cut("fortune_teller_007", "court");
     check(found.empty(), "a message that is too short has none");
     cut("fortune_teller_999", text);

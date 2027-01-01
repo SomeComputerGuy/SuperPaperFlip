@@ -32,7 +32,7 @@ struct ChapterRoom {  // a room, or a part of one that has its own place on the 
 struct ChapterRoomName {
     enum Language { English, French, German, Italian, Spanish, Japanese, Korean, kLanguages };
     const char* room;
-    struct { const char* message; int16_t at, length; } in[kLanguages];  // no message: it has none in this language
+    struct { const char* message; int16_t at, length; uint32_t sum; } in[kLanguages];  // no message: it has none in this language. `sum`: FNV-1a of the name
 };
 struct ChapterLink {
     enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;

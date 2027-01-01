@@ -242,9 +242,11 @@ void chapter_names(ChapterRoomName::Language language, std::string_view message,
             if (letter >= place.at + place.length) break;
             if (letter >= place.at) name += c == '\n' ? ' ' : c;
         }
-        if (name.empty()) continue;  // a changed copy of the game
         // It may stand in the middle of a sentence
-        if (name[0] >= 'a' && name[0] <= 'z') name[0] = (char)(name[0] - 'a' + 'A');
+        if (!name.empty() && name[0] >= 'a' && name[0] <= 'z') name[0] = (char)(name[0] - 'a' + 'A');
+        uint32_t sum = 0x811C9DC5;
+        for (const char c : name) sum = (sum ^ (uint8_t)c) * 0x01000193;
+        if (sum != place.sum) continue;  // the texts of this copy are changed: something else can stand there
         out[one.room] = name;
     }
 }
