@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * A dialog: the box of the start pages over the dimmed screen (or in the place of theirs), the title on a plate,
  * a message that scrolls when long, ON/OFF rows and buttons. A controller's buttons press the selected
- * button and cancel as Pads.selects says, its right stick scrolls. On a TV or with a controller something is selected from the start.
+ * button and cancel as Pads.inMenu says, its right stick scrolls. On a TV or with a controller something is selected from the start.
  */
 final class GameDialog extends Dialog {
     interface Toggle { void set(boolean on); }

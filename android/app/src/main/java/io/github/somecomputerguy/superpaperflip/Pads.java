@@ -49,7 +49,7 @@ final class Pads {
         return false;
     }
 
-    /** IDLE: a button that Android would take for one of the two, and that must not do anything. */
+    /** IDLE: a button that Android would take for one of the two, or for a key that presses what is selected, and that must not do anything. */
     enum InMenu { SELECTS, GOES_BACK, IDLE, NONE }
 
     /** What a button does in the app's pages, dialogs and options: one selects, another one goes back. */
@@ -59,7 +59,11 @@ final class Pads {
         final InputMapper m = new InputMapper(a.prefs, d);
         if (code == m.selecting()) return InMenu.SELECTS;
         if (code == m.goingBack()) return InMenu.GOES_BACK;
-        return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B ? InMenu.IDLE : InMenu.NONE;
+        return switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_C, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_Z,
+                    KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR -> InMenu.IDLE;
+            default -> InMenu.NONE;
+        };
     }
 
     /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). */
