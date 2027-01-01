@@ -10,6 +10,10 @@ import java.io.BufferedReader;
 import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Numbers for the performance overlay. Android lets apps read little of the system's state: the
@@ -23,8 +27,12 @@ final class PerfStats {
     float gameFps, frameMs, frameMaxMs, shownFps, width, height;
     float avgFps = Float.NaN;  // since the overlay was switched on
     private float frames0 = -1, sec0;
-    float cpuPercent = -1, gpuPercent = -1;
-    float cpuTemp = Float.NaN, gpuTemp = Float.NaN, batteryTemp = Float.NaN, batteryPercent = Float.NaN, batteryWatts = Float.NaN;
+    // what is read from files: a driver may take its time to answer, so it comes from a thread of its own, one update later
+    volatile float cpuPercent = -1, gpuPercent = -1;
+    volatile float cpuTemp = Float.NaN, gpuTemp = Float.NaN, batteryTemp = Float.NaN, batteryPercent = Float.NaN, batteryWatts = Float.NaN;
+
+    private static final Executor READER = new ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, new LinkedBlockingQueue<>());  // the thread ends with the overlay
+    private volatile boolean reading;
 
     private final Context context;
     private final int cores = Runtime.getRuntime().availableProcessors();
@@ -54,6 +62,15 @@ final class PerfStats {
         } else if (n[6] - sec0 >= 1) {
             avgFps = (n[5] - frames0) / (n[6] - sec0);
         }
+        if (reading) return;
+        reading = true;
+        READER.execute(() -> {
+            read();
+            reading = false;
+        });
+    }
+
+    private void read() {
         readCpu();
         readGpu();
         if (cpuZones == null) findZones();
