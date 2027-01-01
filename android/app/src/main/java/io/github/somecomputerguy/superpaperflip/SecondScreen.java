@@ -4,6 +4,9 @@ import android.app.Presentation;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.Handler;
@@ -181,7 +184,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private final class Alive extends PageMotion.Pacer {
         private final View still, close, dark;
         private final LevelPage level;
-        private boolean there;
+        private boolean there, night;
+        private final Paint gloom = new Paint();
         private float last = PageMotion.seconds();
 
         Alive(Context c, View still, LevelPage level, View close, View dark) {
@@ -206,7 +210,12 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             level.setVisibility(page == Native.PAGE_LEVEL ? VISIBLE : INVISIBLE);
             close.setVisibility(page == Native.PAGE_TITLE && activity.optionsOnTop() ? VISIBLE : INVISIBLE);
             if (page == Native.PAGE_LEVEL) level.show(seconds);
-            if (page != Native.PAGE_TITLE) return;
+            if (page != Native.PAGE_TITLE && page != Native.PAGE_DARK) return;
+            if (night != (page == Native.PAGE_DARK)) {
+                night = !night;
+                invalidate();
+            }
+            if (night || !there) still.setVisibility(night ? INVISIBLE : VISIBLE);
             if (!there && Native.secondScene()) {
                 there = true;
                 setAlpha(0);
@@ -216,7 +225,13 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            gloom.setShader(new RadialGradient(w / 2f, h / 2f, Math.max(1, Math.max(w, h) * 0.65f), 0xFF2E1642, 0xFF07030D, Shader.TileMode.CLAMP));
+        }
+
+        @Override
         protected void onDraw(Canvas canvas) {
+            if (night) canvas.drawRect(0, 0, getWidth(), getHeight(), gloom);
             if (!Native.secondScene()) return;
             Native.placeSecondScene(getWidth(), getHeight());
             PageScene.draw(PageScene.SECOND, canvas, PageMotion.seconds());

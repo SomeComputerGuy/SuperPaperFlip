@@ -388,7 +388,6 @@ JNI_FN(jfloat, placeScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloat side,
     scene.place(w, h, side, all, cardWide, cardTall);
     return scene.card_top();
 }
-JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) { page_scene(1).place_alone(w, h, g_started); }
 // In place of placeScene(), behind the menu. `places`: x, y, width, height of its card, then of the room between the buttons below, and the least gap there.
 JNI_FN(void, placeMenuScene)(JNIEnv* env, jclass, jfloat w, jfloat h, jfloatArray places) {
     jfloat p[9];
@@ -474,6 +473,10 @@ static struct {
     const std::vector<hud::Piece>* pieces = nullptr;
     hud::Choices choices;
 } g_second;
+JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
+    if (g_second.plan.page == hud::Page::Dark) page_scene(1).place_dark(w, h);
+    else page_scene(1).place_alone(w, h, g_started);
+}
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;

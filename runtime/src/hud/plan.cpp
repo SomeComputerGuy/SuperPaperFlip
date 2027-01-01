@@ -24,6 +24,12 @@ bool idles(const State& s) {
 }
 bool arcade(const char* room) { return one_of(room, {"mg1_", "mg2_", "mg3_", "mg4_"}); }
 
+// The story goes there between the chapters, in the same rooms that are played in the last one.
+bool at_bleck(const State& s) {
+    constexpr int32_t kCastleOpens = 356, kLastPart = 405;
+    return one_of(s.room, {"aa1_", "aa2_"}) || (starts(s.room, "ls") && s.story < (one_of(s.room, {"ls4_11", "ls4_12"}) ? kLastPart : kCastleOpens));
+}
+
 Page page_of(const State& s, Page now) {
     switch (s.sequence) {
         case kNone: case kLogo: case kTitle: case kFiles: return Page::Title;
@@ -34,8 +40,9 @@ Page page_of(const State& s, Page now) {
     if (idles(s)) return Page::Title;
     if (!s.room[0]) return now == Page::None ? Page::Black : now;  // the first one is on its way
     if (arcade(s.room)) return Page::Title;
+    if (at_bleck(s)) return Page::Dark;
     if (starts(s.room, "mac_22") && !strcmp(s.door, "epi_00")) return Page::Black;  // the end
-    return one_of(s.room, {"he", "mi", "ta", "sp", "gn", "wa", "an", "ls", "mac_", "dan_", "bos_"}) ? Page::Level : Page::Black;  // the story before the game, the credits
+    return one_of(s.room, {"he", "mi", "ta", "sp", "gn", "wa", "an", "ls", "mac_", "dan_", "bos_"}) ? Page::Level : Page::Black;  // the credits
 }
 
 float towards(float from, float to, float most) { return from < to ? std::min(from + most, to) : std::max(from - most, to); }

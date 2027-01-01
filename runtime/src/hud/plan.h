@@ -11,7 +11,8 @@ enum class Page : uint8_t {
     None,   // there is no second display for the app: no window, no timer, nothing is read or drawn for one
     Black,
     Title,  // the logo with the cast; also while the app's own menu is open
-    Level   // of the running game
+    Level,  // of the running game
+    Dark    // Count Bleck over his void: the scenes at his castle before the player gets there
 };
 
 // What the device and the player's settings say.
