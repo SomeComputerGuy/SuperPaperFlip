@@ -19,6 +19,7 @@ namespace console::disc_reader {
 
 std::chrono::milliseconds g_longest{15000};  // a hard disk that sleeps needs up to about ten seconds
 void (*g_on_lost)() = nullptr;
+std::chrono::steady_clock::time_point (*g_until)() = nullptr;
 
 namespace {
 
@@ -26,6 +27,7 @@ struct Read {
     uint64_t at;
     std::vector<uint8_t> data;
     bool done = false;
+    std::chrono::steady_clock::time_point lost_at{};  // if it is not done by then; set when it is first to be taken
 };
 disc::Partition* g_disc = nullptr;
 std::mutex g_mutex;
@@ -99,7 +101,10 @@ bool take(uint64_t at, uint32_t size, uint8_t* to) {
     const auto it = std::ranges::find_if(g_reads, [&](const auto& r) { return r->at == at && r->data.size() == size; });
     if (it == g_reads.end()) fatal("nobody asked for the disc at %llX", (unsigned long long)at);
     const std::shared_ptr<Read> read = *it;
-    if (!g_done.wait_for(lock, g_longest, [&] { return read->done || g_lost; })) {
+    if (read->lost_at == std::chrono::steady_clock::time_point{}) read->lost_at = std::chrono::steady_clock::now() + g_longest;
+    const auto until = g_until ? std::min(g_until(), read->lost_at) : read->lost_at;
+    if (!g_done.wait_until(lock, until, [&] { return read->done || g_lost; })) {
+        if (std::chrono::steady_clock::now() < read->lost_at) return false;
         LOG("[disc] no answer for %zu bytes at %llX", read->data.size(), (unsigned long long)at);
         g_lost = true;
         lock.unlock();
@@ -127,6 +132,7 @@ bool can_read(disc::Partition& fresh) {
 void again() {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_lost = false;
+    for (const auto& r : g_reads) r->lost_at = {};
     if (g_reading) std::thread(work, ++g_thread).detach();  // the one before may hang for good
     g_asked.notify_one();
 }

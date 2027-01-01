@@ -280,6 +280,9 @@ void pace() {
     else std::this_thread::sleep_until(g_due);
 }
 
+// The game waits for the disc until its next picture is due and goes on without the data then, as on the console, whose drive is slow as well.
+Clock::time_point disc_until() { return g_options.paced && g_drawn ? g_due + field_time() : Clock::time_point::max(); }
+
 // No more than the last two pictures may wait to be drawn.
 void wait_for_drawing() {
     static uint64_t before[2] = {};
@@ -397,6 +400,7 @@ void connect(const Options& options) {
         g_news.notify_all();
     };
     rate::g_before_picture = before_picture;
+    console::disc_reader::g_until = disc_until;
     console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
 }
 

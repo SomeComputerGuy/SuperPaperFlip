@@ -74,7 +74,7 @@ void reply_due(Cpu* c, uint64_t) {
         g_changes_device = 0;
         if (!nand::settle()) next.result = nand::kBroken;
     }
-    // while the disc is lost, the game stands still from its next retrace on (live.cpp)
+    // not read yet; while the disc is lost, the game stands still from its next retrace on (live.cpp)
     if (next.length && !disc_reader::take(next.offset, next.length, ppc_ptr(next.target))) return put_off(c);
     const IosState::Reply& r = s.replies[s.waiting++];
     if (r.length) own_words::loaded(r.offset, r.length, r.target);

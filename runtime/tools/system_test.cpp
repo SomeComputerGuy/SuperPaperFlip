@@ -370,6 +370,13 @@ static void lost_disc() {
     disc_reader::again();
     check(!early && gone && disc_reader::take(Disc::kFile, 0x20, got.data()) && got[5] == 5, "a drive that does not answer counts as gone, and its answer is still taken later");
 
+    hangs.slow = 200;
+    disc_reader::g_until = [] { return std::chrono::steady_clock::now(); };
+    disc_reader::ask(Disc::kFile, 0x20);
+    const bool waited = disc_reader::take(Disc::kFile, 0x20, got.data()), still_there = !disc_reader::lost();
+    disc_reader::g_until = nullptr;
+    check(!waited && still_there && disc_reader::take(Disc::kFile, 0x20, got.data()) && got[5] == 5, "the game does not wait for a slow drive beyond its next picture, and gets the data later");
+
     hangs.slow = 1500;
     disc_reader::g_longest = std::chrono::milliseconds(20);
     disc_reader::ask(Disc::kFile, 0x20);
