@@ -371,6 +371,11 @@ struct ChapterMap::Page {
             in.add(f, g.kinds[i]);
         }
         if (in.kinds.empty()) return;
+        // A room whose walls fill all of it shows nothing by them
+        int full = 0;
+        constexpr int kTries = 12;
+        for (int i = 0; i < kTries * kTries; i++) full += in.near(left + wide * ((float)(i % kTries) + 0.5f) / kTries, top + high * stretch * ((float)(i / kTries) + 0.5f) / kTries);
+        if (full > 0.8f * kTries * kTries) return;
         if (of.what & ChapterRoom::Turned) turn_round(in, false), left = -left - wide;
         const RoomPlan plan = small_plan(in, {left, top, wide, high * stretch}, tones, r.w, r.h, unit);
         to.clip(to.mask(rounded(r, 7 * unit)));
@@ -398,7 +403,7 @@ struct ChapterMap::Page {
             if (!k.links[i]) continue;
             const Spot a = f.at(l.ax, l.ay), b = f.at(l.bx, l.by);
             if (l.b < 0) {
-                way_out(to, l, a, k.unit);
+                way_out(to, l, {a.x, std::max(a.y, f.of(l.a).y + 28 * k.unit)}, k.unit);  // inside of its room
                 continue;
             }
             way(to, l, line_of(f, l), k.unit);
