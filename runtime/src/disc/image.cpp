@@ -3,7 +3,9 @@
 #include <nod.h>
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
+#include <mutex>
 #include <optional>
 
 #include <cstdlib>
@@ -337,6 +339,10 @@ std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std:
     const std::optional<std::string> read = mark_of(fd);
     if (!read) return ::close(fd), err = "the archive cannot be read", nullptr;
     const std::string& mark = *read;
+    static std::timed_mutex one;  // what was stopped can still be unpacking to the same folder
+    std::unique_lock unpacks(one, std::defer_lock);
+    while (!unpacks.try_lock_for(std::chrono::milliseconds(100)))
+        if (stopped && stopped()) return ::close(fd), err = "stopped", nullptr;
     auto image = mark.empty() ? nullptr : open_kept(mark, work, path);
     if (!image) {
         fs::remove_all(work, e);

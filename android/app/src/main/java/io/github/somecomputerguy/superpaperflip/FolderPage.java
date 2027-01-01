@@ -258,6 +258,7 @@ final class FolderPage {
     }
 
     void copy(int kind) {
+        if (WorkService.Work.running() == 0) Native.folderStop(false);
         if (WorkService.Work.start(a, WorkService.Work.COPY, () -> {
             long[] r = Folders.copyNow(a.getApplicationContext());
             if (r[0] == Folders.DONE || r[0] == Folders.STOPPED) return null;

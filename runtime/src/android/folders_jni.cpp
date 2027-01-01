@@ -69,7 +69,6 @@ JNI_FN(jlongArray, folderCopyNow)(JNIEnv* env, jclass, jstring file, jstring bas
     folders::Job job;
     folders::Copy copy;
     g_done = g_total = 0;
-    g_stop = false;
     copy.progress = [](uint64_t done, uint64_t total) {
         g_done = (long long)done;
         g_total = (long long)total;
@@ -91,7 +90,8 @@ JNI_FN(jlongArray, folderProgress)(JNIEnv* env, jclass) {
     return a;
 }
 
-JNI_FN(void, folderStop)(JNIEnv*, jclass) { g_stop = true; }
+// Before folderCopyNow() with false; with true, at any time, it ends soon.
+JNI_FN(void, folderStop)(JNIEnv*, jclass, jboolean on) { g_stop = on; }
 
 JNI_FN(jobjectArray, foldersOld)(JNIEnv* env, jclass, jstring file, jstring base) {
     const auto old = places(env, file, base).old();

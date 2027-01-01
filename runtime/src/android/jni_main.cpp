@@ -68,8 +68,8 @@ std::string jstr(JNIEnv* env, jstring s) {
 std::unique_ptr<game::Game> g_game;  // the player's copy; there is one game in a process
 bool g_started = false;
 JavaVM* g_vm = nullptr;
-std::atomic<bool> g_stop_check{false}, g_stop_open{false};
-std::atomic<int> g_checked{0};
+std::atomic<bool> g_stop_open{false};
+std::atomic<int> g_checked{0}, g_check{0};  // the number of the check that may run
 
 std::mutex g_disc_mutex;
 std::shared_ptr<disc::Partition> g_disc;  // the same copy, for the thread that plays the pages' music
@@ -246,17 +246,22 @@ JNI_FN(jboolean, drawsPictures)(JNIEnv*, jclass) { return preparing::draws(); } 
 JNI_FN(void, tryPicturesAgain)(JNIEnv*, jclass) { preparing::try_pictures_again(); }  // the next prepare() does
 JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { preparing::cancel(); }
 
-JNI_FN(jobjectArray, checkGame)(JNIEnv* env, jclass, jstring path) {
-    g_stop_check = false;
+JNI_FN(jint, newCheck)(JNIEnv*, jclass) {
     g_checked = 0;
-    const disc::Checked c = disc::check(jstr(env, path), config::cache_dir + "/disc", [](uint64_t done, uint64_t all) {
+    return ++g_check;
+}
+JNI_FN(jobjectArray, checkGame)(JNIEnv* env, jclass, jstring path, jint check) {
+    const auto goes_on = [check](uint64_t done, uint64_t all) {
+        if (check != g_check) return false;
         g_checked = (int)(done * 100 / std::max<uint64_t>(all, 1));
-        return !g_stop_check;
-    });
-    return words(env, {c.whole ? "1" : "", c.sums ? "1" : "", c.stopped ? "1" : "", c.part, c.why});
+        return true;
+    };
+    disc::Checked c;
+    if (goes_on(0, 1)) c = disc::check(jstr(env, path), config::cache_dir + "/disc", goes_on);  // opening the file may have taken long
+    return words(env, {c.whole ? "1" : "", c.sums ? "1" : "", c.part, c.why});
 }
 JNI_FN(jint, checked)(JNIEnv*, jclass) { return g_checked; }
-JNI_FN(void, stopCheck)(JNIEnv*, jclass) { g_stop_check = true; }
+JNI_FN(void, stopCheck)(JNIEnv*, jclass) { ++g_check; }
 
 // ---- backups (backup.h)
 

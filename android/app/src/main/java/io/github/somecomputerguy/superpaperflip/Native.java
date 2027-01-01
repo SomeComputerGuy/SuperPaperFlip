@@ -29,9 +29,10 @@ final class Native {
     static native int prepared();
     static native void cancelPreparing();
 
-    static native String[] checkGame(String path);  // "1" if it is whole, "1" with checksums, "1" when stopped, the damaged part, and why it can't be opened, as openGame() says it
-    static native int checked();                    // of 100
-    static native void stopCheck();
+    static native int newCheck();                              // the number for checkGame(); before its work starts
+    static native String[] checkGame(String path, int check);  // "1" if it is whole, "1" with checksums, the damaged part, and why it can't be opened, as openGame() says it
+    static native int checked();                               // of 100
+    static native void stopCheck();                            // the newest one ends soon, also if it has not begun
 
     // folders of the player's own (runtime/src/folders.h): `file` is the list of them, `base` the app's folder
     static native void foldersStart(String file, String base);
@@ -41,7 +42,7 @@ final class Native {
     static native boolean folderCopyLater(String file, String base, int kind, String to);
     static native long[] folderCopyNow(String file, String base);  // the result, bytes needed, bytes free
     static native long[] folderProgress();                         // bytes done, of
-    static native void folderStop();
+    static native void folderStop(boolean on);                     // folderCopyNow() ends soon; false before the next one
     static native String[] foldersOld(String file, String base);   // kind, "+" if newer, path
     static native boolean folderDropOld(String file, String base, int kind, String at);
     static native boolean folderDeleteLater(String file, String base, int kind);  // the files in use, at the next start

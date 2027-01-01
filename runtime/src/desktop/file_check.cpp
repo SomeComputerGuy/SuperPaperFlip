@@ -3,12 +3,10 @@
 #include <atomic>
 #include <filesystem>
 #include <memory>
-#include <mutex>
 
 #include "../disc/image.h"
 #include "../on_thread.h"
 #include "../runtime.h"
-#include "browse.h"
 #include "rows.h"
 
 namespace desktop::file_check {
@@ -27,10 +25,6 @@ struct Check {
 };
 
 void read(Check& c) {
-    static std::timed_mutex unpacks;  // one that was left can still be unpacking to the same folder
-    std::unique_lock one(unpacks, std::defer_lock);
-    while (browse::is_archive(c.game) && !c.stop && !one.try_lock_for(std::chrono::milliseconds(100))) {}
-    if (c.stop) return;
     c.found = disc::check(c.game, config::cache_dir + "/disc", [&c](uint64_t done, uint64_t all) {
         c.done = (int)(done * 100 / std::max<uint64_t>(all, 1));
         return !c.stop;

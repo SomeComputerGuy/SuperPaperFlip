@@ -1276,7 +1276,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (WorkService.Work.running() == WorkService.Work.UPDATE) Updater.stop(this);
-        else if (WorkService.Work.running() == WorkService.Work.COPY) Native.folderStop();
+        else if (WorkService.Work.running() == WorkService.Work.COPY) Native.folderStop(true);
         else PrepareService.Job.stop();
         showStopping();
     }
