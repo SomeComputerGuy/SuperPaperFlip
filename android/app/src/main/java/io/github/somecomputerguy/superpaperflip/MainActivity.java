@@ -30,6 +30,7 @@ import android.os.Process;
 import android.os.StatFs;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.text.TextUtils;
@@ -135,6 +136,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void load() {
         if (loaded) return;
         loaded = true;
+        Backup.forgetOtherDevice(prefs, Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID));
         Folders.readSettings(this);
         Backup.inUse = prefs;
         setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
