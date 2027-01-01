@@ -375,14 +375,16 @@ Switch them on and off while you play. Back up your save first.
 - The game runs at 60 fps, as on the Wii, also with a European disc.
 - **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways. All are new and not tried on a device yet.
   - The list has what your display can show: 120 fps from about 120 Hz on, 240 fps from about 240 Hz on. 180 fps is there only where every picture stands equally long, for example at 180 or 360 Hz. At 144 or 165 Hz, 120 fps is slightly uneven: some pictures stand longer than others.
-  - The game itself always runs 60 times a second, as on the Wii. The further pictures only draw, so the game gets no faster, and the buttons do not react faster either.
+  - The game itself always runs 60 times a second, as on the Wii. It gets no faster, and the buttons do not react faster either.
 - **Native:** every picture is drawn completely. In those between two steps of the game, everything that moves, and the view, is drawn a part of its way further.
   - It looks the cleanest, but your device draws two, three or four times as much. What it cannot keep up with makes the game slower.
   - What you see 60 times a second comes at the same time as at 60 fps. So there is no further delay, and no shorter one.
   - Fades, colors, sliding textures and quick turns still change 60 times a second.
-  - Checked without a display, in about ten scenes of the American game and one of the European, each half a minute or less: talking, a shop, items, the menu, turning the world, a door and fights. What the further pictures write into the game's memory was followed, and none of it moves anything in the game. Positions, HP and coins were the same as at 60 fps; only characters that walk at random differed, as they do between two runs at 60 fps.
-  - Not checked: the small games, most rooms, long play and the other versions. An earlier build was compared in 80 rooms: in some, positions differed by less than a thousandth, or a sound or the start of a room came up to a sixtieth of a second earlier or later.
-  - A changed copy of the game may have drawing of its own that runs faster above 60 fps. Where it was changed in a place that this needs, only 60 fps are drawn.
+  - The further pictures leave nothing in the game: each is drawn while the game waits for the TV, and then the game's whole memory and its clock are put back as they were. So the game does the same at every rate, in the same order and at the same moment.
+  - Checked on a Raspberry Pi 4, without a display: about 30 scenes of the American game, from all eight chapters, each about 15 to 30 seconds long, at 120, 180 or 240 fps against the same at 60 fps. Among them are towns, a shop, menus, turning the world, fights, items with their action commands and rooms of bosses. The game's whole memory, looked at six times a second, its sound and the moment of everything that it did were equal to the last bit.
+  - Not checked: long play, most rooms, most of the small games and how it looks on a display. Of the other seven versions, only the start and one scene each.
+  - Where the game itself takes more than two sixtieths of a second for one picture, those in between are left out for a moment.
+  - A changed copy of the game may keep 60 fps only, if it was changed in a place that this needs.
 - **Interpolated:** the app calculates the pictures in between. It needs no other file.
   - A picture in between takes less of the graphics chip than one of the game.
   - It adds about one picture of delay. When the room changes or the view turns, the game's own picture stays for a moment longer instead.
