@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <optional>
 
 #include <cstdlib>
 #include <cstring>
@@ -130,15 +131,17 @@ std::vector<std::pair<uint64_t, std::string>> files_in(const std::string& folder
     return files;
 }
 
-// Tells archives apart: the size and samples from start to end, where archives have their lists and checksums. "": not possible.
-std::string mark_of(int fd) {
+// Tells archives apart: the size and samples from start to end, where archives have their lists and checksums. "": not
+// possible, it is a stream; nothing: it can't be read.
+std::optional<std::string> mark_of(int fd) {
     constexpr uint64_t kSamples = 64, kSample = 4096;
     struct stat s;
-    if (fstat(fd, &s) != 0 || s.st_size <= 0) return "";
+    if (fstat(fd, &s) != 0) return std::nullopt;
+    if (s.st_size <= 0) return "";
     const uint64_t size = (uint64_t)s.st_size, last = size > kSample ? size - kSample : 0;
     std::vector<uint8_t> samples(kSamples * kSample);
     for (uint64_t i = 0; i < kSamples; i++)
-        if (pread(fd, samples.data() + i * kSample, kSample, (off_t)(last * i / (kSamples - 1))) <= 0) return "";
+        if (pread(fd, samples.data() + i * kSample, kSample, (off_t)(last * i / (kSamples - 1))) <= 0) return std::nullopt;
     uint8_t sum[20];
     sha1(samples.data(), samples.size(), sum);
     std::string mark = std::to_string(size) + "-";
@@ -331,7 +334,9 @@ std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std:
     if (work.empty() || (given < 0 && !fs::is_regular_file(path, e))) return nullptr;
     const int fd = given < 0 ? ::open(path.c_str(), O_RDONLY | O_CLOEXEC) : dup(given);
     if (fd < 0) return err = "cannot read " + path, nullptr;
-    const std::string mark = mark_of(fd);
+    const std::optional<std::string> read = mark_of(fd);
+    if (!read) return ::close(fd), err = "the archive cannot be read", nullptr;
+    const std::string& mark = *read;
     auto image = mark.empty() ? nullptr : open_kept(mark, work, path);
     if (!image) {
         fs::remove_all(work, e);

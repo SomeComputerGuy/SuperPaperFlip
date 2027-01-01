@@ -11,6 +11,9 @@
 #include <string>
 #include <vector>
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include "disc/crypto.h"
 #include "disc/game_source.h"
 #include "disc/image.h"
@@ -444,6 +447,12 @@ void kept_tests(const std::string& folder, const std::string& packed, const std:
     fs::resize_file(first, fs::file_size(first) - 1);
     const auto whole = disc::open_any(third, work, err);
     check("one that is not whole any more is unpacked again", whole && third == first && fs::last_write_time(first) != written && folders() == 1);
+#ifndef _WIN32
+    const int unread = open(packed.c_str(), O_WRONLY);  // every read of it fails, as on a drive that has gone
+    std::string failing = "fd:" + std::to_string(unread);
+    check("an archive that can't be read leaves the unpacked image alone", !disc::open_any(failing, work, err) && fs::exists(first));
+    close(unread);
+#endif
     std::string next = other;
     check("another archive takes its place", disc::open_any(next, work, err) && next != first && !fs::exists(first) && folders() == 1);
     std::string inside = next;
