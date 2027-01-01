@@ -66,6 +66,17 @@ const uint8_t* Palettes::read(uint32_t place, uint32_t entries) {
     return joined_.data();
 }
 
+TextureLevels texture_levels(const Registers& r, unsigned slot, TextureFormat format, uint32_t width, uint32_t height) {
+    TextureLevels all{1, 0, 0};
+    if (bits(r.texture(slot, 0), 5, 2)) all.count = std::min(uint32_t(std::bit_width(std::max(width, height))), (bits(r.texture(slot, 1), 8, 8) + 15) / 16 + 1);
+    for (uint32_t l = 0; l < all.count; ++l) {
+        const uint32_t w = std::max(width >> l, 1u), h = std::max(height >> l, 1u);
+        all.bytes += texture_level_bytes(format, w, h);
+        all.texels += w * h;
+    }
+    return all;
+}
+
 uint32_t PreloadedTextures::load_bytes(uint32_t control) { return bits(control, 0, 15) * kLine * (bits(control, 15, 2) == 3 ? 2 : 1); }
 
 bool PreloadedTextures::load(const Memory& memory, const Registers& r, uint32_t control) {
@@ -169,15 +180,8 @@ uint32_t TextureCache::find(const Registers& r, unsigned slot, std::vector<NewTe
     if (!texture_format_exists(number_of_format)) return bad("this format does not exist");
     const TextureFormat format = TextureFormat(number_of_format);
 
-    // the smaller levels follow the largest one in memory
     const bool mipmaps = bits(r.texture(slot, 0), 5, 2) != 0;
-    const uint32_t levels = mipmaps ? std::min(uint32_t(std::bit_width(std::max(width, height))), (bits(r.texture(slot, 1), 8, 8) + 15) / 16 + 1) : 1;
-    uint32_t size = 0, count = 0;
-    for (uint32_t l = 0; l < levels; ++l) {
-        const uint32_t w = std::max(width >> l, 1u), h = std::max(height >> l, 1u);
-        size += texture_level_bytes(format, w, h);
-        count += w * h;
-    }
+    const auto [levels, size, count] = texture_levels(r, slot, format, width, height);
     const bool preloaded = gx::preloaded(r, slot);
     const uint8_t* data = preloaded ? preloaded_.read(r, slot, format, width, height, levels, size) : watch_.memory().at(address, size);
     if (!data) return bad(preloaded ? "not in texture memory" : "not in memory");

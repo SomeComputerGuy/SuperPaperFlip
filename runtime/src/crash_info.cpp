@@ -25,10 +25,12 @@ std::map<std::string, std::string> g_sections;
 char g_buf[2][16384];
 std::atomic<int> g_cur{-1};
 
+constexpr const char* kBetween = "/\\";  // Windows has both
+
 // "/a/b/c/" -> "c": paths say where the user keeps things; their last part is what helps
 std::string last_part(std::string v) {
-    while (v.size() > 1 && v.back() == '/') v.pop_back();
-    size_t s = v.find_last_of('/');
+    while (v.size() > 1 && strchr(kBetween, v.back())) v.pop_back();
+    size_t s = v.find_last_of(kBetween);
     return s == std::string::npos ? v : v.substr(s + 1);
 }
 
@@ -67,7 +69,7 @@ void capture_env() {
         const char* eq = strchr(s, '=');
         if (!eq) continue;
         std::string v(eq + 1);
-        vars[std::string(s, eq)] = v.find('/') != std::string::npos ? last_part(v) : v;
+        vars[std::string(s, eq)] = v.find_first_of(kBetween) != std::string::npos ? last_part(v) : v;
     }
     std::string text;
     for (auto& [k, v] : vars) text += k + "=" + v + "\n";

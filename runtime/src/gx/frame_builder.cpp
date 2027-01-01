@@ -396,10 +396,8 @@ FrameBuilder::Textures FrameBuilder::update_textures(const Registers& r) {
         t.address = bits(r.texture(i, 5), 0, 24) << 5;
         if (copies_.size() && !preloaded(r, i)) {
             const uint32_t format = bits(t.image, 20, 4), width = bits(t.image, 0, 10) + 1, height = bits(t.image, 10, 10) + 1;
-            const uint32_t levels = bits(t.mode0, 5, 2) ? 2 : 1;
             if (texture_format_exists(format)) {
-                // with smaller levels, all of them together are less than twice the largest
-                const uint32_t size = texture_level_bytes(TextureFormat(format), width, height) * levels;
+                const auto [levels, size, texels] = texture_levels(r, i, TextureFormat(format), width, height);
                 t.texture = copies_.find(t.address, size, TextureFormat(format), width, height, levels, frame_.old_textures);
                 if (t.texture != Copies::kNone) continue;
                 if (write_copies(t.address, size)) return Textures::NewFrame;

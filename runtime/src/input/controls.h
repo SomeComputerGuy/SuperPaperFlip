@@ -44,7 +44,6 @@ class Controls {
 public:
     Controls();
     ~Controls();
-    void set_mapping(const Mapping& mapping);
 
     void pad(const Pad& state);                   // when something changes
     void keys(uint32_t buttons, bool shake, bool point = false);  // the Remote's buttons that buttons on the screen hold down
@@ -63,7 +62,7 @@ public:
 private:
     struct Motion;
     std::mutex mutex_;
-    Mapping mapping_;
+    const Mapping mapping_;
     Pad pad_;
     uint32_t keys_ = 0;
     bool key_shake_ = false, key_point_ = false;

@@ -362,17 +362,6 @@ void check_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines,
             CHECK(s.lights == Object::kNone || s.lights < f.lights.size());
             CHECK((s.indirect == Object::kNone) == !p.indirect_stages && (s.indirect == Object::kNone || s.indirect < f.indirects.size()));
         }
-        // the other way to give vertices to a shader
-        std::vector<uint32_t> v, x;
-        gx::copy_vertices(f, d, p.layout, cached, v, x);
-        CHECK(x.size() == d.index_count);
-        for (uint32_t i = 0; i < d.index_count; ++i) {
-            const uint32_t k = f.indices[d.first_index + i];
-            const Object& o = f.objects[d.first_object + (k >> 16)];
-            const uint32_t* a = (d.vertices_in_frame ? f.vertices.data() : cached.data()) + o.vertices + size_t(k & 0xFFFF) * words;
-            const uint32_t* c = &v[size_t(x[i]) * (words + 1)];
-            CHECK(c[0] == k >> 16 && std::equal(a, a + words, c + 1));
-        }
     }
     CHECK(index == f.indices.size() && object == f.objects.size());
 }

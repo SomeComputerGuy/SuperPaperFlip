@@ -78,6 +78,10 @@ private:
     uint32_t version_ = 1;
 };
 
+// The levels of the texture in this slot, which follow each other in memory, the largest one first
+struct TextureLevels { uint32_t count, bytes, texels; };
+TextureLevels texture_levels(const Registers& r, unsigned slot, TextureFormat format, uint32_t width, uint32_t height);
+
 inline bool preloaded(const Registers& r, unsigned slot) { return r.texture(slot, 3) >> 21 & 1; }
 
 class TextureCache {

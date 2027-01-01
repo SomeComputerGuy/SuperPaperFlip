@@ -128,8 +128,8 @@ final class PerfStats {
         if (gpuFile.equals(KGSL)) {
             String[] f = s.trim().split("\\s+");
             if (f.length < 2) return;
-            long busy = Long.parseLong(f[0]), total = Long.parseLong(f[1]);
-            if (total > 0) gpuPercent = 100f * busy / total;
+            float busy = firstNumber(f[0]), total = firstNumber(f[1]);
+            if (busy >= 0 && total > 0) gpuPercent = 100f * busy / total;
         } else {
             float v = firstNumber(s);
             if (v >= 0 && v <= 100) gpuPercent = v;

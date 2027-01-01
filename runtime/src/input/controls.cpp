@@ -36,11 +36,6 @@ Mapping::Mapping() {
 Controls::Controls() : motion_(std::make_unique<Motion>()) {}
 Controls::~Controls() = default;
 
-void Controls::set_mapping(const Mapping& mapping) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    mapping_ = mapping;
-}
-
 void Controls::turn_pointer(bool steered) {
     pointer_on_ = !pointer_on_ && time_ >= pointer_until_;
     pointer_until_ = 0, steered_ = steered;

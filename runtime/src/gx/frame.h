@@ -3,7 +3,7 @@
 //
 // Each index is a vertex in the lower 16 bits, counted from the start of its object, and an object in the upper
 // 16, counted from the first one of the draw call. A vertex shader that fetches its vertices finds them at
-// objects[..].vertices; for a shader with vertex attributes there is copy_vertices().
+// objects[..].vertices.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -183,11 +183,5 @@ struct Frame {
     bool complete() const { return !copies.empty() && copies.back().to_display(); }
     void clear();  // keeps the memory
 };
-
-// The vertices of one draw call for a shader with vertex attributes: each has its object (counted from the first
-// one of the call) in a word before the decoded vertex. `cached` is VertexCache::words. Both are added to the end;
-// the indices count from the first vertex added.
-void copy_vertices(const Frame& frame, const DrawCall& draw, VertexLayout layout, const std::vector<uint32_t>& cached,
-                   std::vector<uint32_t>& vertices, std::vector<uint32_t>& indices);
 
 }  // namespace gx

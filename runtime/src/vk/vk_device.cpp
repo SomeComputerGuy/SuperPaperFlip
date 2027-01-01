@@ -633,7 +633,7 @@ void wait_idle() {
 
 
 // ---------------------------------------------------------------- image layouts
-static VkImageLayout layout_for(Use u, const Image& img) {
+static VkImageLayout layout_for(Use u) {
     switch (u) {
     case Use::SAMPLED: return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     case Use::COLOR: return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -722,7 +722,7 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
         b.dstAccessMask = use_accesses(use);
     }
     b.oldLayout = img.layout;
-    b.newLayout = layout_for(use, img);
+    b.newLayout = layout_for(use);
     b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     b.image = img.image;
     b.subresourceRange = {img.aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
