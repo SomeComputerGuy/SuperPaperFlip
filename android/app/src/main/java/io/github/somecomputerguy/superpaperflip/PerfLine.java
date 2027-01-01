@@ -38,10 +38,9 @@ final class PerfLine {
         }
         if ((items & (BATTERY | POWER | TEMP_BAT)) != 0) {
             String b = (items & POWER) != 0 && ok(batWatts) ? " " + f("%.1f", batWatts) + " W" : "";
-            if ((items & TEMP_BAT) != 0 || ((items & BATTERY) != 0 && ok(batPercent)) || !b.isEmpty()) {
-                String p = part("Bat", batPercent, (items & BATTERY) != 0, batTemp, (items & TEMP_BAT) != 0);
-                s.add(b.isEmpty() ? p : p.endsWith(" –") ? "Bat" + b : p + b);
-            }
+            String p = part("Bat", batPercent, (items & BATTERY) != 0, batTemp, (items & TEMP_BAT) != 0);
+            if (!p.endsWith(" –")) s.add(p + b);
+            else if (!b.isEmpty()) s.add("Bat" + b);
         }
         if ((items & SETTINGS) != 0 && settings != null) s.addAll(settings);
         return String.join(SEP, s);

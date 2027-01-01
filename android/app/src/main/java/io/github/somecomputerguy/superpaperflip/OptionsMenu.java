@@ -915,7 +915,7 @@ final class OptionsMenu extends Dialog {
         });
         final int[] bits = {PerfLine.FPS, PerfLine.FRAME, PerfLine.CPU, PerfLine.GPU, PerfLine.TEMP_CPU, PerfLine.TEMP_GPU, PerfLine.TEMP_BAT, PerfLine.BATTERY, PerfLine.POWER, PerfLine.SETTINGS};
         final int[] names = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu, R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_battery, R.string.perf_watts, R.string.perf_settings};
-        final boolean battery = !a.tv && PerfStats.hasBattery(a);
+        final boolean battery = PerfStats.hasBattery(a);
         final int now = a.prefs.getInt("perf_items", PerfLine.USUAL);
         final String[] onOff = {a.getString(R.string.opt_off), a.getString(R.string.opt_on)};
         for (int i = 0; i < bits.length; i++) {

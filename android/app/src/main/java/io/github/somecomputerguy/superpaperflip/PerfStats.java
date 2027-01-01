@@ -40,7 +40,12 @@ final class PerfStats {
     private long lastCpuTicks = -1, lastWallMs;
     private List<String> cpuZones, gpuZones;
 
-    PerfStats(Context context) { this.context = context; }
+    private final boolean battery;
+
+    PerfStats(Context context) {
+        this.context = context;
+        battery = hasBattery(context);
+    }
 
     /** the average starts again with the next numbers */
     void resetAverage() {
@@ -199,17 +204,19 @@ final class PerfStats {
     private static final long BATTERY_MS = 5000;
     private long batteryAt = -BATTERY_MS;
 
+    /** one to show: some TV boxes say that they have one */
     static boolean hasBattery(Context c) {
+        if (MainActivity.isTv(c)) return false;
         Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         return b != null && b.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false);
     }
 
     private void readBattery() {
         long now = SystemClock.elapsedRealtime();
-        if (now - batteryAt < BATTERY_MS) return;
+        if (!battery || now - batteryAt < BATTERY_MS) return;
         batteryAt = now;
         Intent b = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (b == null || !b.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false)) return;
+        if (b == null) return;
         int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), most = b.getIntExtra(BatteryManager.EXTRA_SCALE, 0);
         batteryPercent = level >= 0 && most > 0 ? 100f * level / most : Float.NaN;
         batteryWatts = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 ? Float.NaN
