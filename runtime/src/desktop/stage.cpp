@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <mutex>
 #include <utility>
 
 #include "../build_info.h"
@@ -19,7 +20,9 @@ namespace desktop {
 namespace {
 
 constexpr Uint64 kPicture = SDL_NS_PER_SECOND / 60, kSlack = SDL_NS_PER_MS;
-constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3;
+constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000, kWheel = 3, kDrag = 10;
+constexpr Uint64 kUnseen = 1000, kSeen = 1000;  // ms: a wait shorter than the first shows no page, and one that came stays for the second
+constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 80;
 constexpr Uint16 kNintendo = 0x057E;
 constexpr float kFade = 400;
 constexpr ui::Color kDim = 0x99203448;
@@ -129,30 +132,49 @@ int Stage::event(const SDL_Event& e) {
     ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
     const auto point = [&](float x, float y) {
         const float density = SDL_GetWindowPixelDensity(window_);
-        return on.at(x * density, y * density);
+        const int i = on.at(x * density, y * density);
+        return !dialog_ && i >= 0 && !view_.shows(x * density, y * density, i) ? -1 : i;
     };
     const auto move = [&](int dx, int dy) {
         const int was = std::exchange(on.focus, on.neighbour(on.focus, dx, dy));
         if (dialog_ && dy && on.focus == was) over_.scroll(kWheel * (float)dy);
+        view_.reveal();
+    };
+    const auto hold = [&](int dx, int dy) {
+        move(dx, dy);
+        held_x_ = dx;
+        held_y_ = dy;
+        repeat_at_ = page_.list ? SDL_GetTicks() + kRepeatAfter : 0;
     };
     const auto press = [&] { return on.focus >= 0 ? on.focus : kNothing; };
     switch (e.type) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED: return kClosed;
     case SDL_EVENT_MOUSE_MOTION:
+        if (!dialog_ && page_.list && on.pressed >= 0) {
+            const float moved = drag_ - e.motion.y;
+            if (!dragged_ && std::abs(moved) < kDrag) break;
+            dragged_ = true;
+            drag_ = e.motion.y;
+            view_.drag(moved * SDL_GetWindowPixelDensity(window_));
+            break;
+        }
         if (const int i = point(e.motion.x, e.motion.y); i >= 0 && on.pressed < 0) on.focus = i;
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        drag_ = e.button.y;
+        dragged_ = false;
         if (e.button.button == SDL_BUTTON_LEFT && (on.pressed = point(e.button.x, e.button.y)) >= 0) on.focus = on.pressed;
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP: {
         const int was = on.pressed;
         if (e.button.button == SDL_BUTTON_LEFT) on.pressed = -1;
-        if (e.button.button == SDL_BUTTON_LEFT && was >= 0 && point(e.button.x, e.button.y) == was) return was;
+        if (e.button.button == SDL_BUTTON_LEFT && was >= 0 && !dragged_ && point(e.button.x, e.button.y) == was) return was;
         break;
     }
     case SDL_EVENT_MOUSE_WHEEL:
         if (dialog_) over_.scroll(-kWheel * e.wheel.y);
+        else view_.scroll(-e.wheel.y);
         break;
     case SDL_EVENT_KEY_DOWN:
         switch (e.key.key) {
@@ -162,6 +184,7 @@ int Stage::event(const SDL_Event& e) {
         case SDLK_DOWN: move(0, 1); break;
         case SDLK_TAB:
             on.focus = on.next(on.focus, e.key.mod & SDL_KMOD_SHIFT ? -1 : 1);
+            view_.reveal();
             break;
         case SDLK_ESCAPE:
             if (!e.key.repeat) return kBack;
@@ -183,19 +206,26 @@ int Stage::event(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_ADDED: SDL_OpenGamepad(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY) break;
-        if (abs(e.gaxis.value) < kRest) axis_ = false;
-        else if (abs(e.gaxis.value) > kStick && !axis_) {
+        if (abs(e.gaxis.value) < kRest) {
+            if (axis_ == e.gaxis.axis) axis_ = -1, repeat_at_ = 0;
+        } else if (abs(e.gaxis.value) > kStick && axis_ < 0) {
             const int way = e.gaxis.value > 0 ? 1 : -1;
-            axis_ = true;
-            e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX ? move(way, 0) : move(0, way);
+            axis_ = e.gaxis.axis;
+            axis_ == SDL_GAMEPAD_AXIS_LEFTX ? hold(way, 0) : hold(0, way);
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        pad_ = e.gbutton.which;
+        if (page_.list && !dialog_) {
+            const controls::Choosing on = list_buttons();
+            if (e.gbutton.button == on.choose) return press();
+            if (e.gbutton.button == on.back) return kBack;
+        }
         switch (e.gbutton.button) {
-        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: move(-1, 0); break;
-        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: move(1, 0); break;
-        case SDL_GAMEPAD_BUTTON_DPAD_UP: move(0, -1); break;
-        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(0, 1); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: hold(-1, 0); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: hold(1, 0); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: hold(0, -1); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: hold(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
         case SDL_GAMEPAD_BUTTON_EAST: return press();  // which jumps in the game, the lower one cancels
         // Players of other controllers than Nintendo's are used to selecting with it (Android's Pads.pageKey).
@@ -204,6 +234,8 @@ int Stage::event(const SDL_Event& e) {
         default: break;
         }
         break;
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+    case SDL_EVENT_GAMEPAD_REMOVED: repeat_at_ = 0; break;
     case SDL_EVENT_DROP_FILE:
         dropped_ = e.drop.data ? e.drop.data : "";
         return dropped_.empty() ? kNothing : kDropped;
@@ -216,12 +248,18 @@ void Stage::turn_to(const ui::SetupPage& page) {
     page_ = page;
     std::string now = page.words;
     for (const ui::Button& b : page.buttons) now += "\n" + b.text;
+    for (const ui::SetupPage::Line& l : page.lines) now += "\n" + l.text + l.place;
     if (now == shown_) return;
     shown_ = now;
     view_.pressed = -1;
     view_.focus = page.buttons.empty() || page.buttons[0].look == ui::Button::Red ? -1 : 0;
     for (size_t i = 0; i < page.buttons.size(); i++)
         if (page.buttons[i].look == ui::Button::Main) view_.focus = (int)i;
+    if (!page.list) return;
+    repeat_at_ = 0;
+    if (!page.lines.empty()) view_.focus = (int)page.buttons.size() + std::clamp(page.line, 0, (int)page.lines.size() - 1);
+    view_.top();
+    view_.reveal();
 }
 
 void Stage::tell(ui::Dialog dialog) {
@@ -241,6 +279,12 @@ void Stage::tell_info() {
 int Stage::frame(const ui::SetupPage& page) {
     turn_to(page);
     int result = kNothing;
+    if (const Uint64 at = SDL_GetTicks(); repeat_at_ && at >= repeat_at_) {
+        ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
+        on.focus = on.neighbour(on.focus, held_x_, held_y_);
+        view_.reveal();
+        repeat_at_ = at + kRepeatEvery;
+    }
     SDL_Event e;
     while (result == kNothing && SDL_PollEvent(&e)) {
         result = event(e);
@@ -250,7 +294,7 @@ int Stage::frame(const ui::SetupPage& page) {
             dialog_.reset();
             told_ = false;
             if (result >= 0) result = kNothing;
-        } else if (result == kBack) result = kNothing;
+        } else if (result == kBack) result = page.back >= 0 ? page.back : kNothing;
         else if (view_.is_info(result)) {
             tell_info();
             result = kNothing;
@@ -266,10 +310,11 @@ int Stage::frame(const ui::SetupPage& page) {
     return kNothing;
 }
 
-int Stage::ask(const ui::SetupPage& page, bool takes_file) {
+int Stage::ask(const ui::SetupPage& page, bool takes_file, const std::function<bool()>& goes_on) {
     if (windowless_) return say(page.words), kClosed;
     for (;;)
-        if (const int result = frame(page); result != kNothing && (result != kDropped || takes_file)) return result;
+        if (goes_on && !goes_on()) return kNothing;
+        else if (const int result = frame(page); result != kNothing && (result != kDropped || takes_file)) return result;
 }
 
 int Stage::ask(ui::Dialog dialog) {
@@ -282,6 +327,114 @@ int Stage::ask(ui::Dialog dialog) {
     while (result == kNothing || result == kDropped) result = frame(page_);
     dialog_.reset();
     return result;
+}
+
+int Stage::wait(const std::function<bool()>& done, const std::function<std::string()>& words, Uint64 limit, const windows::Options* options) {
+    const Uint64 start = SDL_GetTicks();
+    const auto over = [&] { return limit && SDL_GetTicks() - start >= limit; };
+    while (!done() && !over() && (windowless_ || SDL_GetTicks() - start < kUnseen)) {
+        if (!visible_) SDL_Delay(1);
+        else if (frame(page_) == kClosed) return kClosed;
+    }
+    if (done() || windowless_) return done() ? 0 : kBack;
+    if (!window_ && (!options || !open(*options))) return kClosed;
+    ui::SetupPage page;
+    page.back = 0;
+    page.buttons = {{ui::text("opt_back"), ui::Button::Cancel}};
+    for (const Uint64 shown = SDL_GetTicks();;) {
+        page.words = words();
+        const auto ended = [&] { return done() ? SDL_GetTicks() - shown >= kSeen : over(); };
+        const int result = ask(page, false, [&] { return !ended() && words() == page.words; });
+        if (result == kClosed) return result;
+        if (result == 0) return kBack;
+        if (ended()) return done() ? 0 : kBack;
+    }
+}
+
+int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::Walk& walk, std::string& path) {
+    if (browse::only_ours()) return look_for(title, walk, path);
+    struct Choice {
+        std::mutex mutex;
+        bool done = false, failed = false;
+        std::string path;
+    };
+    auto* shared = new std::shared_ptr<Choice>(std::make_shared<Choice>());
+    const std::shared_ptr<Choice> choice = *shared;
+    const auto chosen = [](void* data, const char* const* files, int) {
+        auto* held = static_cast<std::shared_ptr<Choice>*>(data);
+        {
+            std::lock_guard lock((*held)->mutex);
+            (*held)->failed = !files;
+            if (files && files[0]) (*held)->path = files[0];
+            (*held)->done = true;
+        }
+        delete held;
+    };
+    const Uint64 start = SDL_GetTicks();
+    SDL_ShowOpenFileDialog(chosen, shared, window_, nullptr, 0, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
+    ui::SetupPage waiting;
+    waiting.words = ui::text(browse::kInstead ? "pick_waiting" : "pick_waiting_only");
+    waiting.buttons = {{ui::text("opt_cancel"), ui::Button::Cancel}};
+    if (browse::kInstead) waiting.buttons.push_back({ui::text("pick_here")});
+    waiting.back = 0;
+    for (;;) {
+        const bool late = SDL_GetTicks() - start >= browse::kLate;
+        const int result = frame(late ? waiting : page);
+        if (result == kClosed || result == kDropped || (late && result == 0)) return path = result == kDropped ? dropped_ : "", result == 0 ? kBack : result;
+        if (late && result == 1) return look_for(title, walk, path);
+        std::lock_guard lock(choice->mutex);
+        if (!choice->done) continue;
+        path = choice->path;
+        if (browse::kInstead && (choice->failed || (path.empty() && SDL_GetTicks() - start < browse::kNobody))) break;
+        return !path.empty() ? 0 : choice->failed ? kNothing : kBack;
+    }
+    return look_for(title, walk, path);
+}
+
+controls::Choosing Stage::list_buttons() const { return controls::at_start(button_names::describe(SDL_GetGamepadFromID(pad_))); }
+
+std::string Stage::list_hint() const {
+    SDL_Gamepad* pad = SDL_GetGamepadFromID(pad_);
+    int count = 0;
+    SDL_JoystickID* all = pad ? nullptr : SDL_GetGamepads(&count);
+    if (count > 0) pad = SDL_GetGamepadFromID(all[0]);
+    SDL_free(all);
+    const button_names::Pad about = button_names::describe(pad);
+    return controls::choosing_hint(about, controls::at_start(about));
+}
+
+int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& path) {
+    for (;;) {
+        const browse::Page found = walk.page();
+        const std::string hint = list_hint();
+        ui::SetupPage page;
+        page.list = true;
+        page.words = title;
+        for (const std::string& more : {found.where, found.note, hint})
+            if (!more.empty()) page.words += "\n" + more;
+        page.back = 0;
+        page.line = walk.line(found);
+        page.buttons = {{ui::text("opt_back"), ui::Button::Cancel}};
+        for (const browse::Entry& e : found.entries) page.lines.push_back({e.name, found.where.empty() ? e.path.string() : "", e.folder});
+        const int result = ask(page, true, [&, next = SDL_GetTicks() + browse::kAgain]() mutable {
+            if (found.late && walk.changed(found)) return false;
+            if (SDL_GetTicks() < next) return true;
+            next = SDL_GetTicks() + browse::kAgain;
+            return !walk.changed(found) && list_hint() == hint;
+        });
+        if (result == kClosed) return result;
+        if (result == kDropped) return path = dropped_, result;
+        if (result == kNothing) {
+            if (const int i = line(); i >= 0 && i < (int)found.entries.size()) walk.stay_at(found.entries[(size_t)i]);
+            continue;
+        }
+        if (result == 0) {
+            if (!walk.up()) return kBack;
+            continue;
+        }
+        const browse::Entry& e = found.entries[(size_t)result - 1];
+        if (walk.choose(result - 1, e)) return path = browse::chosen(e.path).string(), 0;
+    }
 }
 
 Stage::Work Stage::work(ui::SetupPage page, const Job& job) {

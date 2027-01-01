@@ -41,7 +41,7 @@ SDL_Renderer* renderer(SDL_Window* window);  // for a note over the game
 }  // namespace windows
 
 class Stage;
-std::unique_ptr<game::Game> setup(Stage& stage, const std::string& path);
+std::unique_ptr<game::Game> setup(Stage& stage, const std::string& data, const std::string& path);
 bool prepare(Stage& stage, const windows::Options& options, const game::Game& game);  // false: the end, or without the option "game" another copy
 ui::Dialog about();
 #ifdef __linux__

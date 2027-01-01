@@ -110,10 +110,7 @@ std::string installed() { return text(!there() ? "fg_not_installed" : g_tested ?
 
 Row choose_dll() {
     return {.kind = Row::Open, .label = text("opt_fg_choose_dll"), .hint = installed(), .act = [](int) {
-                chooser::open(window(), kDll, false, [](bool opened, const std::vector<std::string>& files) {
-                    if (!opened) tell_now(text("pc_no_chooser"));
-                    else if (!files.empty()) take(files[0]);
-                });
+                chooser::open(window(), text("opt_fg_choose_dll"), kDll, {.endings = {"dll"}, .also = {{"Steam", browse::home() / ".local/share/Steam/steamapps/common"}}}, [](const std::vector<std::string>& files) { take(files[0]); });
             }};
 }
 

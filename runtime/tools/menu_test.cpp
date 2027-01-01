@@ -23,6 +23,7 @@ static void check(bool ok, const char* what) {
 
 void controllers(void (*check)(bool ok, const char* what));  // menu_controls_test.cpp
 void window_places(void (*check)(bool ok, const char* what));  // frame_test.cpp
+void browsing(void (*check)(bool ok, const char* what));  // browse_test.cpp
 
 int main() {
     using namespace pad_map;
@@ -145,6 +146,7 @@ int main() {
     check(small.x == 0 && small.y == 0 && std::fabs(half.x - 0.5f) < 0.001f && all.y == -1, "nothing in the dead zone, everything at the full push");
     controllers(check);
     window_places(check);
+    browsing(check);
     printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed != 0;
 }

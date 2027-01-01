@@ -11,6 +11,7 @@
 #include "desktop/controls.h"
 #include "desktop/options.h"
 #include "desktop/shortcuts.h"
+#include "desktop/steam_overlay.h"
 #include "desktop/teach.h"
 #include "input/controls.h"
 #include "live.h"
@@ -24,6 +25,7 @@
 
 static std::map<std::string, std::string> g_options;
 static std::atomic<uint32_t> g_news{0};
+extern bool g_steam_open;  // browse_test.cpp
 
 namespace desktop::options {
 int number(const std::string& name, int otherwise) { return g_options.contains(name) ? std::stoi(g_options[name]) : otherwise; }
@@ -181,6 +183,34 @@ void lesson(void (*check)(bool ok, const char* what)) {
     controls::take_lost();
 }
 
+void steam(void (*check)(bool ok, const char* what), SDL_JoystickID id) {
+    SDL_SetEventFilter([](void*, SDL_Event* e) { return !g_steam_open || steam_overlay::passes(*e); }, nullptr);
+    SDL_Joystick* j = SDL_GetJoystickFromID(id);
+    const auto button = [&](bool down) { SDL_SetJoystickVirtualButton(j, SDL_GAMEPAD_BUTTON_EAST, down), loop(60ms); };
+    const auto stick = [&](bool right) { SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_LEFTX, right ? 32767 : 0), loop(60ms); };
+    uint64_t time = 0;
+    const auto held = [&] { return live::controls().read(time += 1000000).buttons != 0; };
+    held();
+    button(true);
+    const bool before = held();
+    g_steam_open = true;
+    loop(60ms);
+    held();
+    check(before && !held(), "what is held when Steam's menu opens is let go in the game");
+    button(false), button(true), stick(true);
+    check(!held(), "the menu has the controller for itself");
+    g_steam_open = false;
+    button(false);
+    const bool way = held();
+    stick(false);
+    held();
+    check(way && !held(), "the game has it again afterwards, without a button from the menu");
+    button(true);
+    check(held(), "and hears the next one");
+    button(false);
+    SDL_SetEventFilter(nullptr, nullptr);
+}
+
 }  // namespace
 
 void controllers(void (*check)(bool ok, const char* what)) {
@@ -245,6 +275,7 @@ void controllers(void (*check)(bool ok, const char* what)) {
     controls::hold(false);
     loop(100ms);
     check(still && g_started == 2 && g_stopped == 1, "the motor stands still behind the options and goes on after them");
+    steam(check, own);
     SDL_DetachVirtualJoystick(pro);
     loop(100ms);
     controls::end();

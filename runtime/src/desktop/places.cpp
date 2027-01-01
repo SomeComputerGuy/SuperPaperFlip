@@ -12,10 +12,14 @@
 #include <cstring>
 #include <ctime>
 #include <future>
+#include <memory>
+#include <optional>
 #include <thread>
 
+#include "../on_thread.h"
 #include "../platform.h"
 #include "../ui/texts.h"
+#include "browse.h"
 
 namespace desktop::places {
 namespace {
@@ -27,7 +31,7 @@ using ui::text;
 
 constexpr uint64_t kMegabyte = 1 << 20;
 fs::path g_data;
-constexpr auto kQuick = std::chrono::milliseconds(1000), kShown = std::chrono::milliseconds(1500);  // a page is shown for a longer copy, and then so long at least
+constexpr auto kQuick = std::chrono::milliseconds(1000), kShown = std::chrono::milliseconds(1500), kStuck = std::chrono::milliseconds(10000);  // a page is shown for a longer copy, and then so long at least
 
 fs::path program_folder() {
     const char* base = SDL_GetBasePath();
@@ -53,6 +57,15 @@ int ask(Stage& stage, const char* title, const std::string& words, std::vector<B
     q.first = first;
     q.cancel = -1;
     return stage.ask(std::move(q));
+}
+
+bool on_network(const fs::path& path) {
+    // What the portal passes on to a Flatpak looks like a network drive, so the place it has on the system counts.
+    // There, the desktop's own connections to network drives are below /run/user, which the Flatpak does not see
+    const fs::path at = shown(path);
+    const std::string where = at.string();
+    if (!in_flatpak() || !where.starts_with("/run/user/")) return browse::on_network(at);
+    return where.find("/doc/") == where.npos;  // still the portal's: it did not tell
 }
 
 std::string megabytes(uint64_t bytes) { return std::to_string((bytes + kMegabyte - 1) / kMegabyte); }
@@ -99,7 +112,7 @@ bool in_flatpak() {
 
 bool out_of_reach(const fs::path& file) {
     std::error_code e;
-    return in_flatpak() && !fs::exists(file, e);
+    return in_flatpak() && (browse::away(file) || !fs::exists(file, e));
 }
 
 std::string shown(const fs::path& path) {
@@ -122,6 +135,8 @@ std::string shown(const fs::path& path) {
     return fs::path(path).make_preferred().string();
 }
 
+bool to_copy(const fs::path& game) { return on_network(game) && !on_network(g_data); }
+
 std::string label(Kind kind) {
     static const char* const names[] = {"folder_save", "opt_page_states", "backup_import_settings"};
     return text(names[(int)kind]);
@@ -138,7 +153,17 @@ std::string day(int64_t at) {
 
 void load(const fs::path& data, const std::vector<fs::path>& closed) {
     g_data = data;
-    all().load(data / "folders", data, closed, !portable().empty());
+    all().read(data / "folders", data, closed, !portable().empty());
+    // other threads can wait for a drive, this one draws
+    folders::g_away = [](const fs::path& path) { return SDL_IsMainThread() && browse::away(path); };
+}
+
+bool wait(Stage& stage, const windows::Options& options) {
+    const std::vector<fs::path> needed = all().needed();
+    const auto answered = [&] { return std::all_of(needed.begin(), needed.end(), browse::answered); };
+    if (stage.wait(answered, [] { return text("pick_late"); }, browse::kGiveUp, &options) == Stage::kClosed) return false;
+    all().mend();
+    return true;
 }
 
 fs::path unfinished_backup() { return g_data / "backup-unfinished"; }
@@ -167,7 +192,10 @@ bool reachable(Stage& stage, const windows::Options& options) {
         const int i = ask(stage, "folder_missing_title", text("folder_missing_text", {where}),
                           {{text("opt_quit"), Button::Cancel}, {text("folder_usual"), Button::Normal}, {text("folder_try_again"), Button::Main}}, 2);
         if (i == Stage::kClosed || i == 0) return false;
-        if (i != 1) continue;
+        if (i != 1) {
+            if (!wait(stage, options)) return false;
+            continue;
+        }
         std::string words;
         if (std::find(gone.begin(), gone.end(), Kind::Save) != gone.end()) {
             const fs::path usual = all().standard(Kind::Save);
@@ -192,26 +220,31 @@ bool change(Stage& stage, const windows::Options& options) {
         return ask(stage, "folder_failed_title", why + "\n\n" + text("folder_failed_text", {shown(from)}), {{text("opt_ok"), Button::Main}}) != Stage::kClosed;
     };
     if (waits == folders::Waits::Stuck) return failed(text("folder_not_saved"));
-    folders::Copy copy;
-    std::atomic<float> done{0};
-    std::atomic<bool> stop{false};
-    copy.progress = [&](uint64_t at, uint64_t total) {
-        done = total ? (float)((double)at / (double)total) : 0;
-        return !stop;
+    struct Change {
+        folders::Copy copy = {};
+        std::atomic<float> done{0};
+        std::atomic<bool> stop{false};
     };
-    std::future<folders::Result> running = std::async(std::launch::async, [&] { return all().run(job, copy); });
+    const auto now = std::make_shared<Change>();
+    const folders::Copy& copy = now->copy;
+    now->copy.progress = [now = now.get()](uint64_t at, uint64_t total) {
+        now->done = total ? (float)((double)at / (double)total) : 0;
+        return !now->stop;
+    };
+    std::future<std::optional<folders::Result>> running = on_thread([now, job] { return std::optional(all().run(job, now->copy)); });
     if (running.wait_for(kQuick) != std::future_status::ready) {
-        if (!stage.is_open() && !stage.open(options)) return stop = true, false;
+        if (!stage.is_open() && !stage.open(options)) return now->stop = true, false;
         ui::SetupPage page;
         page.status = text("folder_copying");
-        const Stage::Work end = stage.work(page, {.info = text("folder_copy_info"), .stop_title = text("folder_stop_title"), .stop_text = text("folder_stop_text"), .progress = [&] { return done.load(); },
+        const Stage::Work end = stage.work(page, {.info = text("folder_copy_info"), .stop_title = text("folder_stop_title"), .stop_text = text("folder_stop_text"), .progress = [&] { return now->done.load(); },
             .work = [&] {
                 std::this_thread::sleep_for(kShown);
-                running.wait();
-            }, .cancel = [&] { stop = true; }});
-        if (end == Stage::Work::Closed) return false;
+                while (!ready(running) && !now->stop) running.wait_for(kShown);
+                running.wait_for(kStuck);
+            }, .cancel = [&] { now->stop = true; }});
+        if (end == Stage::Work::Closed || !ready(running)) return false;  // one that is stuck in a drive ends with the program
     }
-    const folders::Result result = running.get();
+    const folders::Result result = running.get().value_or(folders::Result::NotWritten);
     if (result == folders::Result::Done || result == folders::Result::Stopped) return true;
     const std::string why = result == folders::Result::NoSpace ? text("space_text", {megabytes(copy.need), megabytes(copy.free), megabytes(copy.need - std::min(copy.need, copy.free))})
                             : text(result == folders::Result::Different ? "folder_different" : result == folders::Result::NotNoted ? "folder_not_saved" : "folder_not_written");

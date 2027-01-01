@@ -123,6 +123,12 @@ You can also [build it yourself](docs/BUILD.md).
 - **Linux:** make the AppImage executable and start it.
   - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start SuperPaperFlip from the app menu. The first installation also downloads the runtime it needs from Flathub.
   - The Flatpak may read your home folder, your cards and drives, and network drives that your system has connected in your home folder or under `/run/media`, `/media` or `/mnt`, and write only to `Documents/SuperPaperFlip` there. For anything else, choose the file with the button instead of dropping it on the window.
+- **Steam Deck:** not yet tried on a real one.
+  - Switch to **Desktop Mode** and download the .flatpak file.
+  - Double-click it and choose **Install** in Discover.
+  - Right-click SuperPaperFlip in the app menu and choose **Add to Steam**.
+  - Go back to **Game Mode**. You find it in your library under **Non-Steam**.
+  - Start it there. It looks for your game by itself, or you pick it with the controller, from the internal storage or a microSD card that the Steam Deck has formatted. Then let it get ready.
 - **Mac:** unpack it and open `SuperPaperFlip`.
   - macOS blocks it the first time, because the app is not notarized by Apple. Click **Done**.
   - Then open **System Settings > Privacy & Security** and click **Open Anyway**.
@@ -133,6 +139,9 @@ You can also [build it yourself](docs/BUILD.md).
 <summary><b>4. Pick your game and play</b></summary>
 
 - **Pick the file:** choose your disc image. On a computer you can also drop it on the window.
+- **Network drive:** on a computer, a game that you choose in the app, or drop on its window, is copied to the computer once if it's on a network drive. After that, the drive isn't needed.
+  - The Flatpak only copies from drives it can see (see step 3). A game on any other drive is played from there.
+  - A game that SuperPaperFlip is started with, by a shortcut or a launcher, is played from where it is.
 - **First-time setup:** the app prepares the game for your device.
   - On the Shield TV Pro this took between 12 and 22 minutes in our tests.
   - You can stop it and go on later.

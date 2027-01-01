@@ -3,12 +3,14 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
 #include <future>
 
 #include "../backup.h"
+#include "../on_thread.h"
 #include "../runtime.h"
 #include "chooser.h"
 #include "places.h"
@@ -22,10 +24,16 @@ using backup::Found;
 using backup::Parts;
 namespace fs = std::filesystem;
 
+// Files that can belong together, for the list of our own, which has no choice of several: the whole folder is chosen there
+const std::vector<std::string> kLoose = {"wiimario00", "wiimario01", "wiimario02", "wiimario03", "data.bin", "state"};
 const std::vector<SDL_DialogFileFilter> kZip = {{"SuperPaperFlip .zip", "zip"}}, kAny = {{"*", "*"}};
 
 std::future<std::function<void()>> g_job;
+bool g_looks = false, g_can_stop = false;
+std::atomic<bool> g_stop{false};
 Parts g_parts, g_has;
+
+bool stopped() { return g_stop; }
 
 void part(ui::Dialog& d, const std::string& label, bool Parts::*which) {
     if (g_has.*which) d.toggles.push_back({label, g_parts.*which, [which](bool on) { g_parts.*which = on; }});
@@ -79,9 +87,7 @@ void write_to(const std::string& file, const Parts& parts) {
 }
 
 void choose_file() {
-    chooser::save(window(), kZip, file_name(g_parts), [parts = g_parts](bool opened, const std::vector<std::string>& files) {
-        if (!opened) return tell_now(text("pc_no_chooser"));
-        if (files.empty()) return;
+    chooser::save(window(), text("backup_save_file"), kZip, file_name(g_parts), [parts = g_parts](const std::vector<std::string>& files) {
         const backup::Target to = places::in_flatpak() ? backup::Target{files[0], false} : backup::target(files[0]);  // a chosen file must keep its name there
         if (places::all().of_app(to.file))
             return ask("backup_title", text("backup_in_app"), {{text("opt_cancel"), ui::Button::Cancel}, {text("backup_save_file"), ui::Button::Main}}, [parts](int i) {
@@ -139,18 +145,33 @@ void show_found(const Found& found) {
     choose_parts(std::move(d), "backup_import_go", put_back, backup::forget);
 }
 
-void look(std::function<Found()> how) {
+void show(std::function<Found()> how) {
     work("backup_scanning", [how]() -> std::function<void()> {
         const Found found = how();
         return [found] { show_found(found); };
-    });
+    }, true);
 }
 
-Found read_files(const std::vector<std::string>& names) {
+// what a player who can choose several files at once would take out of this folder
+std::vector<std::string> files_in(const std::string& folder) {
+    std::vector<std::string> out;
+    std::error_code e;
+    for (fs::directory_iterator it(folder, e), end; !e && it != end; it.increment(e)) {
+        std::error_code f;
+        std::string name = it->path().filename().string();
+        if (!it->is_regular_file(f)) continue;
+        if (browse::has_ending(name, kLoose) || SDL_strcasestr(name.c_str(), "key") || SDL_strncasecmp(name.c_str(), "slot", 4) == 0) out.push_back(it->path().string());
+    }
+    return out;
+}
+
+Found read_files(std::vector<std::string> names) {
+    std::error_code e;
+    if (names.size() == 1 && fs::is_directory(names[0], e)) names = files_in(names[0]);
     std::vector<backup::File> files;
     for (const std::string& name : names)
         if (const int f = ::open(name.c_str(), O_RDONLY); f >= 0) files.push_back({fs::path(name).filename().string(), f});
-    const Found found = backup::read(files);
+    const Found found = backup::read(files, stopped);
     for (const backup::File& f : files) ::close(f.fd);
     return found;
 }
@@ -158,18 +179,16 @@ Found read_files(const std::vector<std::string>& names) {
 void ask_files() {
     ask("opt_import", text("backup_import_how") + "\n\n" + text("pc_import_more"), {{text("opt_cancel"), ui::Button::Cancel}, {text("backup_choose_files"), ui::Button::Main}}, [](int i) {
         if (i != 1) return;
-        chooser::open(window(), kAny, true, [](bool opened, const std::vector<std::string>& files) {
-            if (!opened) tell_now(text("pc_no_chooser"));
-            else if (!files.empty()) look([files] { return read_files(files); });
-        });
+        browse::Question question{.want = browse::Want::FileOrFolder, .endings = kLoose, .loose = kLoose};
+        question.endings.push_back("zip");
+        chooser::open(window(), text("backup_choose_files"), kAny, std::move(question), [](const std::vector<std::string>& files) { show([files] { return read_files(files); }); });
     });
 }
 
 void ask_folder() {
-    chooser::folder(window(), [](bool opened, const std::vector<std::string>& chosen) {
-        if (!opened) tell_now(text("pc_no_chooser"));
-        else if (!chosen.empty()) look([folder = chosen[0]] { return backup::read_folder(folder); });
-    });
+    const fs::path home = browse::home();
+    chooser::folder(window(), text("backup_dolphin"), {.want = browse::Want::Folder, .also = {{"Dolphin", home / ".local/share/dolphin-emu"}, {"Dolphin (Flatpak)", home / ".var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu"}}},
+                    [](const std::vector<std::string>& chosen) { show([folder = chosen[0]] { return backup::read_folder(folder, stopped); }); });
 }
 
 std::vector<Row> restore_page() {
@@ -230,23 +249,41 @@ std::vector<ui::Row> rows() {
             {.kind = Row::Open, .label = text("opt_import"), .hint = text("opt_import_hint"), .act = [](int) { g_view.open(restore_page); }}};
 }
 
-void work(const char* status, std::function<std::function<void()>()> job) {
+void work(const char* status, std::function<std::function<void()>()> job, bool can_stop) {
     if (g_job.valid()) return;
-    ask(nullptr, text(status), {}, nullptr);
-    g_job = std::async(std::launch::async, std::move(job));
+    g_stop = g_looks = false;
+    g_can_stop = can_stop;
+    if (can_stop) ask(nullptr, text(status), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { g_stop = true; });
+    else ask(nullptr, text(status), {}, nullptr);
+    g_job = can_stop ? on_thread(std::move(job)) : std::async(std::launch::async, std::move(job));
+}
+
+void look(std::function<std::function<void()>()> job) {
+    if (g_job.valid()) return;
+    g_stop = false;
+    g_looks = true;
+    g_job = on_thread(std::move(job));
+    if (g_job.wait_for(std::chrono::milliseconds(150)) == std::future_status::ready) {
+        if (const auto then = g_job.get()) then();
+        return;
+    }
+    ask(nullptr, text("pick_late"), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { g_job = {}; });
 }
 
 void tick() {
     chooser::tick();
     if (!g_job.valid() || g_job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     const auto then = g_job.get();
+    if (g_stop) return;
     g_view.dismiss();
-    then();
+    if (then) then();
 }
 
 void reset() {
     chooser::forget();
-    if (g_job.valid()) g_job.wait();
+    g_stop = true;
+    if (!g_looks && g_can_stop && g_job.valid()) return;  // nothing else begins until it has ended
+    if (!g_looks && g_job.valid()) g_job.wait();
     g_job = {};
 }
 

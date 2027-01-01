@@ -36,8 +36,8 @@ private:
 // opens `path` as above; when it is an archive (zip, RAR, 7z, tar, or one file packed with gzip, bzip2, xz or
 // zstd), its contents go to the folder `work`, which must stay as long as the image is used, and `path`
 // becomes the image found there. They stay for the next time the same archive is opened, also by another process while
-// this one uses them, and go when another file is opened. "": without unpacking.
-std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err);
+// this one uses them, and go when another file is opened. "": without unpacking. `stopped` ends the unpacking.
+std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err, const std::function<bool()>& stopped = nullptr);
 
 // Reads all of the game, from an image or an unpacked disc. An image has a checksum for each 1024 bytes, unless it was made without.
 struct Checked {

@@ -10,6 +10,9 @@
 #include <ctime>
 #include <fstream>
 
+#define XXH_INLINE_ALL
+#define XXH_FORCE_MEMORY_ACCESS 0  // as in gx/hash.h
+#include "../third_party/zstd/lib/common/xxhash.h"
 #include "runtime.h"
 #include "state_names.h"
 #include "system/save_file.h"
@@ -45,6 +48,8 @@ std::vector<fs::path> tops(const fs::path& at, bool& ok) {
     return found;
 }
 
+bool away(const fs::path& path) { return g_away && g_away(path); }
+
 bool is_old(const std::string& key) { return key == kOld || key == kLeft; }
 
 size_t path_of(const std::string& key, const std::string& value) {
@@ -76,6 +81,7 @@ bool below(const fs::path& top, const fs::path& prefix, std::vector<fs::path>& o
 }
 
 bool list(Kind kind, const fs::path& at, std::vector<fs::path>& out) {
+    if (away(at)) return false;
     std::error_code e;
     bool ok = true;
     if (kind == Kind::Settings) {
@@ -143,14 +149,33 @@ struct Counter {
     }
 };
 
-Result copy_file(const fs::path& from, const fs::path& to, std::vector<char>& part, Counter& count) {
+// of a file before it is copied; sum is added then
+struct Source {
+    uint64_t size = 0, sum = 0;
+    fs::file_time_type time;
+};
+
+bool look(const fs::path& file, Source& out) {
+    std::error_code e, f;
+    out.size = fs::file_size(file, e);
+    out.time = fs::last_write_time(file, f);
+    return !e && !f;
+}
+
+Result copy_file(const fs::path& from, const fs::path& to, Source& source, std::vector<char>& part, Counter& count) {
     const File a(from, O_RDONLY);
     File b(to, O_WRONLY | O_CREAT | O_TRUNC);
     if (!a || !b) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
+#ifdef __APPLE__
+    fcntl(b.fd(), F_NOCACHE, 1);  // so that the check reads from the disk
+#endif
+    XXH64_state_t sum;
+    XXH64_reset(&sum, 0);
     for (;;) {
         const ssize_t n = a.read(part.data(), part.size());
         if (n < 0) return Result::NotWritten;
         if (!n) break;
+        XXH64_update(&sum, part.data(), (size_t)n);
         if (!b.write(part.data(), (size_t)n)) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
         if (!count.add((uint64_t)n)) return Result::Stopped;
     }
@@ -159,18 +184,24 @@ Result copy_file(const fs::path& from, const fs::path& to, std::vector<char>& pa
     posix_fadvise(b.fd(), 0, 0, POSIX_FADV_DONTNEED);
 #endif
     if (!b.close()) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
+    source.sum = XXH64_digest(&sum);
     std::error_code e;
-    if (const auto time = fs::last_write_time(from, e); !e) fs::last_write_time(to, time, e);
+    fs::last_write_time(to, source.time, e);
     return Result::Done;
 }
 
-Result compare(const fs::path& from, const fs::path& to, std::vector<char>& part, std::vector<char>& other, Counter& count) {
-    const File a(from, O_RDONLY), b(to, O_RDONLY);
-    if (!a || !b) return Result::Different;
+Result check(const fs::path& file, const Source& source, std::vector<char>& part, Counter& count) {
+    const File a(file, O_RDONLY);
+    if (!a) return Result::Different;
+    XXH64_state_t sum;
+    XXH64_reset(&sum, 0);
+    uint64_t size = 0;
     for (;;) {
-        const ssize_t n = a.read(part.data(), part.size()), m = b.read(other.data(), other.size());
-        if (n < 0 || n != m || memcmp(part.data(), other.data(), (size_t)n) != 0) return Result::Different;
-        if (!n) return Result::Done;
+        const ssize_t n = a.read(part.data(), part.size());
+        if (n < 0) return Result::Different;
+        if (!n) return size == source.size && XXH64_digest(&sum) == source.sum ? Result::Done : Result::Different;
+        XXH64_update(&sum, part.data(), (size_t)n);
+        size += (uint64_t)n;
         if (!count.add((uint64_t)n)) return Result::Stopped;
     }
 }
@@ -201,15 +232,13 @@ bool set_aside(const fs::path& at, const fs::path& aside, fs::path& kept) {
     return !e;
 }
 
-Result fill(Copy& job, const fs::path& made) {
-    std::vector<fs::path> files;
-    if (!list(job.kind, job.from, files)) return Result::NotWritten;
+Result copy_all(Copy& job, const fs::path& made, const std::vector<fs::path>& files) {
     std::error_code e;
     Counter count{job};
-    for (const fs::path& f : files) {
-        const uint64_t size = fs::file_size(in(job.from, f), e);
-        if (e) return Result::NotWritten;
-        count.total += size;
+    std::vector<Source> sources(files.size());
+    for (size_t i = 0; i < files.size(); i++) {
+        if (!look(in(job.from, files[i]), sources[i])) return Result::NotWritten;
+        count.total += sources[i].size;
     }
     const fs::path base = job.to.parent_path();
     job.need = count.total + kSpare;
@@ -219,22 +248,29 @@ Result fill(Copy& job, const fs::path& made) {
     if (job.free < job.need) return Result::NoSpace;
     count.total *= 2;
     if (job.kind != Kind::Settings && !fs::create_directory(made, e)) return Result::NotWritten;
-    std::vector<char> part(kBuffer), other(kBuffer);
-    for (const fs::path& f : files) {
-        const fs::path to = in(made, f);
+    std::vector<char> part(kBuffer);
+    for (size_t i = 0; i < files.size(); i++) {
+        const fs::path to = in(made, files[i]);
         fs::create_directories(to.parent_path(), e);
-        if (const Result r = copy_file(in(job.from, f), to, part, count); r != Result::Done) return r;
+        if (const Result r = copy_file(in(job.from, files[i]), to, sources[i], part, count); r != Result::Done) return r;
     }
     if (job.kind != Kind::Settings) {
         for (fs::recursive_directory_iterator it(made, e), end; !e && it != end; it.increment(e))
             if (it->is_directory(e)) sync(it->path());
         sync(made);
     }
-    std::vector<fs::path> now, copied;
-    if (!list(job.kind, job.from, now) || !list(job.kind, made, copied) || now != files || copied != files) return Result::Different;
-    for (const fs::path& f : files)
-        if (const Result r = compare(in(job.from, f), in(made, f), part, other, count); r != Result::Done) return r;
+    for (size_t i = 0; i < files.size(); i++)
+        if (const Result r = check(in(made, files[i]), sources[i], part, count); r != Result::Done) return r;
+    for (size_t i = 0; i < files.size(); i++)  // last: one that was changed meanwhile is not what was copied
+        if (Source now; !look(in(job.from, files[i]), now) || now.size != sources[i].size || now.time != sources[i].time) return Result::Different;
     return Result::Done;
+}
+
+Result fill(Copy& job, const fs::path& made) {
+    std::vector<fs::path> files, now, copied;
+    if (!list(job.kind, job.from, files)) return Result::NotWritten;
+    if (const Result r = copy_all(job, made, files); r != Result::Done) return r;
+    return list(job.kind, job.from, now) && list(job.kind, made, copied) && now == files && copied == files ? Result::Done : Result::Different;
 }
 
 // What is not the app's goes on to `to`; a folder that is empty then goes away.
@@ -250,6 +286,7 @@ void move_others(Kind kind, const fs::path& from, const fs::path& to) {
 
 // The app's own files, one by one where they are: others may be beside them. false: some are still there, or out of reach.
 bool clear(Kind kind, const fs::path& at) {
+    if (away(at)) return false;
     std::error_code e;
     if (!fs::exists(at, e)) return !e && fs::exists(at.parent_path(), e);  // a card that was taken out still has them
     if (kind == Kind::Settings) return fs::remove(at, e);
@@ -270,6 +307,8 @@ bool clear(Kind kind, const fs::path& at) {
 
 }  // namespace
 
+bool (*g_away)(const fs::path& path) = nullptr;
+
 const char* name(Kind kind) { return kNames[(int)kind]; }
 
 bool belongs(Kind kind, const fs::path& file) {
@@ -286,6 +325,7 @@ bool holds(Kind kind, const fs::path& at) {
 }
 
 bool same(const fs::path& a, const fs::path& b) {
+    if (away(a) || away(b)) return a.lexically_normal() == b.lexically_normal();
     std::error_code e;
     if (fs::equivalent(a, b, e) && !e) return true;
     const fs::path x = fs::weakly_canonical(a, e), y = fs::weakly_canonical(b, e);
@@ -294,7 +334,7 @@ bool same(const fs::path& a, const fs::path& b) {
 
 bool inside(const fs::path& path, const fs::path& folder) {
     std::error_code e;
-    fs::path at = fs::weakly_canonical(path, e);
+    fs::path at = away(path) ? fs::path() : fs::weakly_canonical(path, e);
     if (e || at.empty()) at = path.lexically_normal();
     for (;;) {
         if (same(at, folder)) return true;
@@ -325,6 +365,7 @@ uint64_t size_of(Kind kind, const fs::path& at) {
 }
 
 bool writable(const fs::path& folder) {
+    if (away(folder)) return false;
     std::error_code e;
     const fs::path probe = folder / ".superpaperflip-test";
     bool ok;
@@ -385,7 +426,14 @@ Result copy(Copy& job) {
     }
     if (r != Result::Done) forget_unfinished(job.to);
     LOG("[folders] %s to %s: %s", name(job.kind), job.to.string().c_str(),
-        r == Result::Done ? "copied and compared" : r == Result::Stopped ? "stopped" : r == Result::NoSpace ? "no space" : r == Result::Different ? "the copy is not the same" : "not written");
+        r == Result::Done ? "copied and checked" : r == Result::Stopped ? "stopped" : r == Result::NoSpace ? "no space" : r == Result::Different ? "the copy is not the same" : "not written");
+    return r;
+}
+
+Result copy_files(Copy& job, const std::vector<fs::path>& files) {
+    const Result r = copy_all(job, job.to, files);
+    std::error_code e;
+    if (r != Result::Done) fs::remove_all(job.to, e);
     return r;
 }
 
@@ -420,7 +468,7 @@ void sync(const fs::path& path) {
     if (f) fsync(f.fd());
 }
 
-void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed, bool relative) {
+void Places::read(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed, bool relative) {
     relative_ = relative;
     file_ = file;
     orders_ = file.parent_path() / kOrders;
@@ -434,11 +482,14 @@ void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs
             const size_t path = path_of(key, value);
             lines_.emplace_back(key, path == value.size() ? value : value.substr(0, path) + found(value.substr(path)).generic_string());
         }
-    in.close();
-    if (const std::string left = find(kPart); !left.empty()) {
+}
+
+void Places::mend() {
+    const std::string left = find(kPart);
+    const size_t bar = left.find('|');
+    const std::string kind = left.substr(0, bar), made = bar == left.npos ? "" : left.substr(bar + 1);
+    if (!left.empty() && !away(made)) {
         std::error_code e;
-        const size_t bar = left.find('|');
-        const std::string kind = left.substr(0, bar), made = bar == left.npos ? "" : left.substr(bar + 1);
         Lines now = lines_;
         std::erase_if(now, [](const auto& l) { return l.first == kPart; });
         // what was there goes back when the copy has not taken its place
@@ -449,6 +500,13 @@ void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs
         if (fs::exists(unfinished(made), e)) forget_unfinished(made);
         if (!fs::exists(unfinished(made), e) && fs::exists(fs::path(made).parent_path(), e)) store(std::move(now));
     }
+}
+
+std::vector<fs::path> Places::needed() const {
+    std::vector<fs::path> out;
+    for (const auto& [key, value] : lines_)
+        if (!is_old(key) && key != kPart && key != kAside) out.push_back(value.substr(path_of(key, value)));
+    return out;
 }
 
 void Places::note_copy(Lines& lines, const std::string& kind, const std::string& at, bool newer) const {
@@ -501,6 +559,7 @@ bool Places::missing(Kind kind) const {
     std::error_code e;
     if (!custom(kind)) return false;
     const fs::path here = at(kind);
+    if (away(here)) return true;
     if (kind == Kind::Settings) return !fs::is_regular_file(here, e) || !writable(here.parent_path());
     return !fs::is_directory(here, e) || !writable(here);
 }
@@ -580,6 +639,7 @@ bool Places::carry_out() {
     std::vector<Old> now = orders(), wait;
     const auto later = std::stable_partition(now.begin(), now.end(), [](const Old& o) {
         std::error_code e;
+        if (away(o.at)) return false;
         return fs::exists(o.at, e) || fs::exists(o.at.parent_path(), e);
     });
     wait.assign(later, now.end()), now.erase(later, now.end());
