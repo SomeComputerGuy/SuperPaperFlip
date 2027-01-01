@@ -34,7 +34,7 @@
 | While the game is prepared: its own logo, characters and music | Now, tried on Android TV and Linux |
 | Two screens: the game's characters on the lower one while the game is prepared, then a still picture | Now, not tried yet |
 | Two screens: the game on top, below maps of the room and of the whole level, drawn as it lies in the game (floors above each other, lifts and pipes up and down), with what is still to be found, the services by their own boards and the people the story needs (each kind can be hidden), HP, score, coins, the HP of bosses and the fortune teller's advice; tap to change characters and Pixls and to use items; the game's cast while the app's menu is open | Now |
-| TV over USB-C: the game there, the controls here with the page of the level (that off at first), or nothing (menus then need Android's screen mirroring) | Now, not tried yet |
+| TV over USB-C: the game there, the controls here with the page of the level (that off at first), or nothing (menus then need Android's screen mirroring) | Now, tried in an Android emulator only |
 | Unfolded phones and tablets of about 4:3: the game above, the page of the level below it | Now, off at first, not tried yet |
 
 ## Graphics
@@ -45,10 +45,10 @@
 | Turnip driver for Adreno, or the system's | Now, tried on the AYN Thor |
 | More of the scene instead of the bars on screens that are not 16:9, or stretched, or cut | Now, not tried on a device yet |
 | Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield TV Pro (2019), 4K held 60 fps in all rooms that were measured, apart from single late pictures in three of them, so Automatic draws 4K there, and 1440p on other TV boxes; fewer than 480 not tried on a device yet |
-| Dynamic resolution: lower while the graphics chip is too slow, back up when it can | Now, off by default; not tried on a device yet |
+| Dynamic resolution: lower while the graphics chip is too slow, back up when it can | Now, off by default; tried on the Shield TV Pro at 4K, where the town stayed at 4K with 60 fps; lowering it not tried on a device yet |
 | Match the display to the game's resolution in full screen (computers) | Now, not tried on a display yet |
 | Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now; tried on the Shield at 4K, the offer not yet |
-| Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |
+| Edge smoothing (SMAA) and enlarging with FSR 1 | Now; on the Shield TV Pro, edge smoothing is too slow for 60 fps at 4K; FSR 1 not tried on a device yet |
 | Sharpness, colors, brightness, contrast, gamma | Now, not tried on a device yet |
 | Colors moved apart for color-blind players (red, green or blue) | Now, by numbers only: not tried by such a player |
 | Paper shadows, old television | Now, not tried on a device yet |
@@ -84,7 +84,7 @@
 | Change any button | Now |
 | Keys and mouse buttons to choose, also on Android | Now, not tried yet |
 | Dead zones of the sticks | Now, not tried yet |
-| Shortcuts for save states, sound and more | Now, not tried yet |
+| Shortcuts for save states, sound and more | Now; saving and loading tried on the Shield TV Pro, the others not yet |
 | Guide for a new controller, and a notice when it is gone | Now, not tried yet |
 | Wii Remotes and Wii U Pro Controllers by Bluetooth on Windows and Mac, as a setting; Linux knows them by itself | Now, not tried with a real one yet |
 | Set up a controller that the computer does not know, by pressing its buttons one after another | Now, not tried with a real one yet |
