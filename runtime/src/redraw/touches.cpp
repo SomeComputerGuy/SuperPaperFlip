@@ -86,9 +86,7 @@ bool loses_lines(uint64_t texture) {
 }
 
 bool loses_rim(uint64_t texture) {
-    static constexpr std::array<uint64_t, 6> all = {
-        0x59FE18AF02F36ECE,  // map/mac_09 18
-        0x6B51F9001441E045,  // map/ta4_11 2
+    static constexpr std::array<uint64_t, 4> all = {
         0x75A6A9255FE215CA,  // map/mi3_06 14
         0xC48F8D9BE1155806,  // a/e_dmen 53
         0xDB1BD7E8576D71B8,  // map/kri_00 10

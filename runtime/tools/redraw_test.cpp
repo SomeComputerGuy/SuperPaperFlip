@@ -489,6 +489,12 @@ void shapes() {
             for (int x = 6; x < 147; x++) bar_in.texels[size_t(y) * 152 + x] = 0xFFFFFFFF;
         const std::vector<uint32_t> bar = plain ? rebuilt(*plain, bar_in, nullptr) : std::vector<uint32_t>();
         check(square.size() == 4096 && square[700] == 0xFF336699 && bar.size() == 152 * 56 * 16 && bar[size_t(28 * 4) * 608 + 304] == 0xFFFFFFFF && !(bar[0] >> 24), "squares stay squares, a plain bar is measured");
+        const Way* const shaded = way_of(0x12F7D689C2CF0773, 32, 32);
+        Drawing shades{32, 32, {}};  // three columns of shades, then another colour
+        for (int i = 0; i < 32 * 32; i++) shades.texels.push_back(i % 32 < 8 ? 0xFF404040 : i % 32 < 16 ? 0xFF505050 : 0xFFC0C0C0);
+        const std::vector<uint32_t> flowing = shaded ? rebuilt(*shaded, shades, nullptr) : std::vector<uint32_t>();
+        const auto grey = [&](int x) { return int(flowing[size_t(50 * 32 * kTimes + x)] & 255); };
+        check(flowing.size() == 128 * 128 && grey(29) == 0x40 && grey(31) > 0x40 && grey(32) > grey(31) && grey(32) < 0x50 && grey(63) == 0x50 && grey(64) == 0xC0, "shades go over into each other, colours do not");
         for (const uint64_t texture : {0xD28E6B2B3CB4C33Full, 0x60BF1C62E6833E23ull}) {  // one way each
             const int wide = texture == 0x60BF1C62E6833E23 ? 48 : 152;
             const Way* const way = way_of(texture, wide, 56);
@@ -627,6 +633,33 @@ void lost_lines() {
     check(large[level(28, 28)] == kPaper, "the rest stays as the network drew it");
 }
 
+// drawn with empty texels beside it: the network lets their colour into the last ones
+void lost_rim() {
+    constexpr int kSize = 16;
+    constexpr Color kPaper{200, 180, 90}, kNone{0, 0, 0};
+    Drawing d{kSize, kSize, std::vector<uint32_t>(kSize * kSize)};
+    for (int i = 0; i < kSize * kSize; i++)
+        if (i % kSize < 8) d.texels[size_t(i)] = 0xFF5AB4C8;
+    const auto place = [](int x, int y) { return size_t(y) * kSize * kTimes + size_t(x); };
+    std::vector<Color> large(d.texels.size() * kTimes * kTimes, kPaper);
+    std::vector<uint8_t> edge(large.size());
+    for (int y = 0; y < kSize * kTimes; y++)
+        for (int x = 0; x < kSize * kTimes; x++) {
+            edge[place(x, y)] = x < 8 * kTimes + 2 ? 255 : 0;
+            if (x >= 8 * kTimes - 2) large[place(x, y)] = kNone;
+        }
+    const std::vector<Color> before = large;
+    fill_edge(d, edge, large);
+    check(difference(large[place(8 * kTimes - 1, 20)], kPaper) < 1 && difference(large[place(8 * kTimes + 1, 20)], kPaper) < 1, "a rim that the network darkened has the drawing's colour");
+    check(large[place(2, 20)] == before[place(2, 20)], "what lies inside stays");
+    large = before;
+    for (int y = 0; y < kSize * kTimes; y++)
+        for (int x = 8 * kTimes - 2; x < 8 * kTimes + 2; x++) large[place(x, y)] = kPaper;
+    const std::vector<Color> right = large;
+    fill_edge(d, edge, large);
+    check(large == right, "a rim that is right stays as it is");
+}
+
 void button_pictures() {
     using namespace redraw::buttons;
     constexpr uint64_t kA = 0x42BCA1C8AB4B3DFB;  // 48 x 48
@@ -655,6 +688,7 @@ int main(int n, char** v) {
     shapes();
     drawn_rules();
     lost_lines();
+    lost_rim();
     button_pictures();
     half_files(path);
     outdated(path);
