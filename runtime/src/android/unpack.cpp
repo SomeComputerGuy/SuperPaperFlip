@@ -82,6 +82,7 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
     char buf[1 << 16];
     int r;
     uint64_t total = 0, free = 0;
+    int files = 0;
     // what was written goes away again and counts as free. One packed file mostly does not say how large it is: as large as a disc then
     const auto no_space = [&](uint64_t size) {
         if (why) *why = "space " + std::to_string((size ? size : std::max(total, kWiiDisc)) + kKeepFree) + " " + std::to_string(free + total);
@@ -100,8 +101,16 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
             break;
         }
         if (archive_entry_filetype(e) != AE_IFREG) continue;  // folders come with their files; no links
-        std::string name = safe_name(archive_entry_pathname(e) ? archive_entry_pathname(e) : "");
+        files++;
+        const char* given = archive_entry_pathname_utf8(e);
+        if (!given) given = archive_entry_pathname(e);
+        // Old archives have names in any character set, and some cannot be read here at all. Nobody sees them: only plain letters are kept
+        std::string name = given ? safe_name(given) : "file";
         if (name.empty()) continue;
+        for (char& c : name)
+            if ((unsigned char)c >= 0x80) c = '_';
+        std::error_code none;
+        if (std::filesystem::exists(dest + "/" + name, none)) name = std::to_string(files) + "/" + name;
         const uint64_t size = archive_entry_size_is_set(e) ? (uint64_t)archive_entry_size(e) : 0;
         if (!has_room(dest, size, free)) {
             no_space(size ? total + size : 0);

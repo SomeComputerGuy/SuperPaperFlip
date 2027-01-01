@@ -506,6 +506,7 @@ void disc_tests(const std::string& folder) {
         return game && disc::read_program(*game, main, packed, why) && wii::load_program(main, packed, p, why) && p.discover(why);
     };
     const std::pair<const char*, Bytes> kinds[] = {{"game.iso", disc}, {"game.ciso", make_ciso(disc)}, {"iso.zip", make_zip("a folder/game.iso", disc)},
+                                                   {"letters.zip", make_zip("\u30de\u30ea\u30aa \u00e9.iso", disc)}, {"old letters.zip", make_zip("\x83\x7d\x83\x8a\x83\x49.iso", disc)},
                                                    {"zip.zip", make_zip("game.zip", make_zip("game.ciso", make_ciso(disc)))}};
     std::string id;
     for (auto& [name, bytes] : kinds) {
@@ -527,7 +528,7 @@ void disc_tests(const std::string& folder) {
     check("an archive that ends too early is refused", !disc::open_any(half, folder + "/work", err) && !err.empty());
     check("nothing unpacked stays when no disc image is found", !fs::exists(folder + "/work"));
     why_tests(folder, disc);
-    kept_tests(folder, save("again.zip", kinds[3].second), save("other.zip", make_zip("game.iso", disc)), save("plain.iso", disc));
+    kept_tests(folder, save("again.zip", kinds[5].second), save("other.zip", make_zip("game.iso", disc)), save("plain.iso", disc));
     std::string lost = folder + "/missing.iso";
     check("a missing file is refused", !disc::open_any(lost, folder + "/work", err) && !err.empty());
     recomp::Program p;
