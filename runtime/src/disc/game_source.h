@@ -1,12 +1,20 @@
-// The game's program from the player's copy, for the recompiler.
+// The game on the player's copy of the disc.
 #pragma once
+#include <cstdint>
+#include <functional>
+#include <memory>
 #include <string>
+#include <vector>
 
-#include "../recomp/compile.h"
+#include "partition.h"
 
 namespace disc {
 
-// `path`: a disc image, a folder or an archive (image.h), `work`: a folder for what must be unpacked
-bool open_source(const std::string& path, const std::string& work, recomp::Source& out, std::string& err);
+// `path`: a disc image, an archive, which is unpacked to the folder `work` (`path` becomes the image in it, image.h), or an
+// unpacked disc. nullptr: `err`; `other`: because it is another game; `incomplete`: as for open_folder()
+std::unique_ptr<Partition> open_game(std::string& path, const std::string& work, std::string& err, bool& other, std::string* incomplete = nullptr, const std::function<bool()>& stopped = nullptr);
+
+// The main program and the packed module.
+bool read_program(Partition& disc, std::vector<uint8_t>& main, std::vector<uint8_t>& module, std::string& err);
 
 }  // namespace disc

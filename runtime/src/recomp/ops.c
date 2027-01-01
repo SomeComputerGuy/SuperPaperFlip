@@ -146,8 +146,7 @@ static inline uint32_t ld32p(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); r
 static inline void st32p(uint8_t* p, uint32_t v) { v = __builtin_bswap32(v); memcpy(p, &v, 4); }
 /* paired-single quantized loads and stores: the game's GQRs are almost always type 0 (plain
    floats), which is two 32-bit loads or stores. That path is inlined; the scaled integer types go
-   through the shared helpers (ppc.h), which LLVM kept out of line anyway (psq_load was ~5% of the
-   game thread on a Helio G85 when every psq_l called it). */
+   through the shared helpers (ppc.h), which LLVM keeps out of line anyway. */
 #define INLINE static inline __attribute__((always_inline))
 typedef float V2f __attribute__((vector_size(8)));
 typedef uint32_t V2u __attribute__((vector_size(8)));

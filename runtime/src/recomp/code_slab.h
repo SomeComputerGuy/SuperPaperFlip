@@ -19,10 +19,10 @@ namespace code_slab {
 
 class Slab {
 public:
-    bool reserve(size_t size, bool far_away = false) {
+    bool reserve(size_t size) {
         constexpr uintptr_t kStep = 16u << 20, kReach = 0x70000000;
         const uintptr_t exe = (uintptr_t)GetModuleHandleW(nullptr) & ~(kStep - 1);
-        for (uintptr_t d = far_away ? uintptr_t(64) << 30 : kStep; d < (far_away ? uintptr_t(128) << 30 : kReach - size); d += kStep) {
+        for (uintptr_t d = kStep; d < kReach - size; d += kStep) {
             const uintptr_t below = exe > d + size ? exe - d - size : 0, above = exe + d;
             for (uintptr_t at : {below, above})
                 if (at && (base_ = (uintptr_t)VirtualAlloc((void*)at, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE))) {

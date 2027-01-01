@@ -22,6 +22,7 @@ public:
             return !stop_;
         });
         std::error_code e;
+        if (!found_.why.empty()) LOG("[game] can't be checked: %s", found_.why.c_str());
         gone_ = !found_.why.empty() && !std::filesystem::exists(game_, e);
         finished_ = true;
     }) {}
@@ -36,7 +37,7 @@ public:
     std::string result() const {
         if (found_.whole) return text(found_.sums ? "check_ok" : "check_read_only");
         const std::string name = std::filesystem::path(game_).filename().string();
-        if (!found_.why.empty()) return gone_ ? text("game_gone", {name}) : text("check_not_opened", {found_.why});
+        if (!found_.why.empty()) return gone_ ? text("game_gone", {name}) : text("game_unreadable");
         return text("check_damaged", {found_.part.empty() ? name : found_.part});
     }
 

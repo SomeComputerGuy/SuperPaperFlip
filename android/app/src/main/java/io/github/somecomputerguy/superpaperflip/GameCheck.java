@@ -22,7 +22,7 @@ final class GameCheck {
         };
         box.getWindow().getDecorView().postDelayed(look, 500);
         new Thread(() -> {
-            String[] found = {"", "", "", "", "unknown error"};
+            String[] found = {"", "", "", "", "no file"};
             boolean gone = false;
             try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(game, "r")) {
                 if (f != null) found = Native.checkGame("fd:" + f.getFd());
@@ -41,7 +41,7 @@ final class GameCheck {
                     then.run();
                     return;
                 }
-                final String text = lost ? a.getString(R.string.game_gone, a.prefs.getString(MainActivity.GAME_NAME, "")) : !r[4].isEmpty() ? a.getString(R.string.check_not_opened, r[4]) : r[0].isEmpty() ? a.getString(R.string.check_damaged, r[3].isEmpty() ? MainActivity.fileName(a, game) : r[3])
+                final String text = lost ? a.getString(R.string.game_gone, a.prefs.getString(MainActivity.GAME_NAME, "")) : !r[4].isEmpty() ? a.getString(R.string.game_unreadable) : r[0].isEmpty() ? a.getString(R.string.check_damaged, r[3].isEmpty() ? MainActivity.fileName(a, game) : r[3])
                         : a.getString(r[1].isEmpty() ? R.string.check_read_only : R.string.check_ok);
                 new GameDialog(a).title(R.string.opt_check_game).message(text).cancelable(false).button(R.string.opt_ok, then).show();
             });

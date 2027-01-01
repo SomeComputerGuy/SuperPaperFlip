@@ -202,7 +202,6 @@ std::filesystem::path path_of(const std::string& s) { return (const char8_t*)s.c
 
 float Clip::at(float frame) const { return from + (loops ? std::fmod(std::max(frame, 0.0f), frames) : std::clamp(frame, 0.0f, frames)); }
 
-
 // written beside it first: a file that is there is whole
 static void keep(const std::string& folder, const std::string& file, const std::string& all) {
     const std::filesystem::path to = path_of(file), beside = path_of(file + ".new");

@@ -95,37 +95,6 @@ std::unique_ptr<Image> Image::open(const std::string& path, std::string& err) {
     return image;
 }
 
-bool Image::main_program(std::vector<uint8_t>& out, std::string& err) const {
-    NodPartitionMeta meta;
-    if (nod_partition_meta(game_.get(), &meta) != NOD_RESULT_OK) return err = nod_error(), false;
-    out.assign(meta.raw_dol.data, meta.raw_dol.data + meta.raw_dol.size);
-    return true;
-}
-
-bool Image::file(const std::string& name, std::vector<uint8_t>& out, std::string& err) const {
-    NodNodeKind kind = NOD_NODE_KIND_DIRECTORY;
-    uint32_t size = 0, index = NOD_FST_STOP;
-    if (!guarded([&] { index = nod_partition_find_file(game_.get(), name.c_str(), &kind, &size); }, err)) return false;
-    if (index == NOD_FST_STOP || kind != NOD_NODE_KIND_FILE || size > kMaxFile) return err = "the disc has no file " + name, false;
-    out.resize(size);
-    Handle f;  // closed after a panic as well
-    size_t at = 0;
-    int64_t n = -1;
-    if (!guarded([&] {
-        NodHandle* opened = nullptr;
-        if (nod_partition_open_file(game_.get(), index, &opened) != NOD_RESULT_OK) return;
-        f = own(opened);
-        n = 1;
-        while (at < size && n > 0) {
-            n = nod_read(f.get(), out.data() + at, size - at);
-            if (n > 0) at += (size_t)n;
-        }
-    }, err)) return false;
-    if (f && at == size) return true;
-    err = name + ": " + (n < 0 ? nod_error() : "the disc image ends too early");
-    return false;
-}
-
 namespace {
 
 class ImagePartition final : public Partition {

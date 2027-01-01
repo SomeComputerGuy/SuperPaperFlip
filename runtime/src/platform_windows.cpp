@@ -1,12 +1,10 @@
 #include <windows.h>
 
 #include <psapi.h>
-#include <winternl.h>
 
 #include <dlfcn.h>
 #include <pthread.h>
 #include <signal.h>
-#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -117,30 +115,11 @@ ssize_t pwrite(int fd, const void* in, size_t n, off_t at) {
     return WriteFile((HANDLE)_get_osfhandle(fd), in, (DWORD)std::min<size_t>(n, 1u << 30), &done, &o) ? (ssize_t)done : failed();
 }
 
-static bool writable(int fd) {
-    struct { ACCESS_MASK access; } info{};
-    IO_STATUS_BLOCK status;
-    constexpr auto kAccess = (FILE_INFORMATION_CLASS)8;
-    static const auto query = (decltype(&NtQueryInformationFile))GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationFile");
-    return !query || query((HANDLE)_get_osfhandle(fd), &status, &info, sizeof info, kAccess) != 0 || (info.access & (FILE_WRITE_DATA | FILE_APPEND_DATA));
-}
-
 int mkdir(const char* path, int) {
     if (_mkdir(path) == 0) return 0;
     const DWORD now = GetFileAttributesW(wide(path).c_str());
     if (now != INVALID_FILE_ATTRIBUTES && (now & FILE_ATTRIBUTE_DIRECTORY)) errno = EEXIST;
     return -1;
-}
-
-int fcntl(int fd, int) { return writable(fd) ? O_RDWR : O_RDONLY; }
-
-long sysconf(int name) { return name == _SC_PAGESIZE ? 4096 : (long)(platform::total_memory() / 4096); }
-
-struct mallinfo mallinfo() {
-    PROCESS_MEMORY_COUNTERS_EX m{};
-    m.cb = sizeof m;
-    GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&m, sizeof m);
-    return {m.PrivateUsage};
 }
 
 extern "C" {
@@ -308,15 +287,6 @@ int dladdr(const void* address, Dl_info* info) {
     *info = {name, m, nullptr, nullptr};
     return 1;
 }
-
-void* mmap(void*, size_t size, int, int, int fd, off_t offset) {
-    const HANDLE map = CreateFileMappingW((HANDLE)_get_osfhandle(fd), nullptr, PAGE_READONLY, 0, 0, nullptr);
-    if (!map) return MAP_FAILED;
-    void* p = MapViewOfFile(map, FILE_MAP_READ, (DWORD)((uint64_t)offset >> 32), (DWORD)offset, size);
-    CloseHandle(map);
-    return p ? p : MAP_FAILED;
-}
-int munmap(void* address, size_t) { return UnmapViewOfFile(address) ? 0 : failed(); }
 
 namespace {
 std::mutex g_children_m;
@@ -586,6 +556,7 @@ LONG WINAPI unhandled(EXCEPTION_POINTERS* e) {
 }
 
 void aborted(int) {
+    signal(SIGABRT, aborted);  // Windows takes it away before the call; another thread may abort as well
     begin_report(128 + SIGABRT);
     g_on_fault(SIGABRT, nullptr, 0);
     TerminateProcess(GetCurrentProcess(), 128 + SIGABRT);

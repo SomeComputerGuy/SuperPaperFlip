@@ -242,6 +242,7 @@ JNI_FN(jobjectArray, checkGame)(JNIEnv* env, jclass, jstring path) {
         g_checked = (int)(done * 100 / std::max<uint64_t>(all, 1));
         return !g_stop_check;
     });
+    if (!c.why.empty()) LOG("[game] can't be checked: %s", c.why.c_str());
     return words(env, {c.whole ? "1" : "", c.sums ? "1" : "", c.stopped ? "1" : "", c.part, c.why});
 }
 JNI_FN(jint, checked)(JNIEnv*, jclass) { return g_checked; }

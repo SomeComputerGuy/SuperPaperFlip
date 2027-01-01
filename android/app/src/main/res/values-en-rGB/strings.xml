@@ -16,4 +16,5 @@
     <string name="opt_colours_apart">For colour-blind players</string>
     <string name="opt_page_looks_hint">Sharpening, saturation, brightness, contrast, gamma, colour blindness</string>
     <string name="opt_colours_apart_hint">Colours that look alike to you are moved apart. Counters, texts and menus stay as they are.</string>
+    <string name="sound_elevator">Lift moves</string>
 </resources>

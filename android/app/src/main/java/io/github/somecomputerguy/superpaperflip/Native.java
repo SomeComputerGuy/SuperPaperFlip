@@ -27,7 +27,7 @@ final class Native {
     static native int prepared();
     static native void cancelPreparing();
 
-    static native String[] checkGame(String path);  // "1" if it is whole, "1" with checksums, "1" when stopped, the damaged part
+    static native String[] checkGame(String path);  // "1" if it is whole, "1" with checksums, "1" when stopped, the damaged part, not "" if it can't be opened
     static native int checked();                    // of 100
     static native void stopCheck();
 

@@ -388,7 +388,11 @@ void kept_tests(const std::string& folder, const std::string& packed, const std:
     const auto again = disc::open_any(second, work, err);
     check("and not again while it is used", again && second == first && fs::last_write_time(first) == written);
     std::vector<uint8_t> a, b;
-    check("both can read it", image->file("rel/relF.bin", a, err) && again && again->file("rel/relF.bin", b, err) && a == b && !a.empty());
+    const auto reads = [&](const auto& of, Bytes& to) {
+        const auto disc = of ? of->partition(err) : nullptr;
+        return disc && disc->file("rel/relF.bin", to);
+    };
+    check("both can read it", reads(image, a) && reads(again, b) && a == b && !a.empty());
     fs::create_directories(work + "/unfinished/0");  // left over from a process that was ended meanwhile
     fs::copy_file(first, work + "/unfinished/0/game.iso");
     fs::resize_file(first, fs::file_size(first) - 1);
@@ -439,18 +443,24 @@ void disc_tests(const std::string& folder) {
         std::ofstream(folder + "/" + name, std::ios::binary).write((const char*)b.data(), (std::streamsize)b.size());
         return folder + "/" + name;
     };
+    const auto opens = [&](std::string path, recomp::Program& p, std::string& why) {
+        bool other = false;
+        why.clear();
+        const auto game = disc::open_game(path, folder + "/work", why, other);
+        Bytes main, packed;
+        return game && disc::read_program(*game, main, packed, why) && wii::load_program(main, packed, p, why) && p.discover(why);
+    };
     const std::pair<const char*, Bytes> kinds[] = {{"game.iso", disc}, {"game.ciso", make_ciso(disc)}, {"iso.zip", make_zip("a folder/game.iso", disc)},
                                                    {"zip.zip", make_zip("game.zip", make_zip("game.ciso", make_ciso(disc)))}};
     std::string id;
     for (auto& [name, bytes] : kinds) {
         const std::string path = save(name, bytes);
         std::string err;
-        recomp::Source source;
         recomp::Program p;
-        const bool ok = disc::open_source(path, folder + "/work", source, err) && source.load(p, err);
+        const bool ok = opens(path, p, err);
         check(std::string("the program is read from ") + name + " " + err, ok && p.areas.size() == 2 && p.word(kText + 4) == kBlr);
-        if (id.empty()) id = source.id;
-        check("and is the same one", source.id == id && id.size() == 80);
+        if (id.empty()) id = p.sha256;
+        check("and is the same one", p.sha256 == id && id.size() == 64);
     }
     std::string err, note = save("note.txt", Bytes(5000, 'x'));
     check("another file is refused", !disc::open_any(note, folder + "/work", err) && !err.empty());
@@ -464,11 +474,11 @@ void disc_tests(const std::string& folder) {
     kept_tests(folder, save("again.zip", kinds[3].second), save("other.zip", make_zip("game.iso", disc)), save("plain.iso", disc));
     std::string lost = folder + "/missing.iso";
     check("a missing file is refused", !disc::open_any(lost, folder + "/work", err) && !err.empty());
-    recomp::Source source;
-    check("a disc whose module is empty is refused", !disc::open_source(save("empty.iso", make_disc(kMain, {})), folder + "/work", source, err) && !err.empty());
+    recomp::Program p;
+    check("a disc whose module is empty is refused", !opens(save("empty.iso", make_disc(kMain, {})), p, err) && !err.empty());
     bool refused = true;
     for (size_t n = 0; n < disc.size() - 0x4000; n += 0x3000)
-        refused &= !disc::open_source(save("cut.iso", Bytes(disc.begin(), disc.begin() + (ptrdiff_t)n)), folder + "/work", source, err) && !err.empty();
+        refused &= !opens(save("cut.iso", Bytes(disc.begin(), disc.begin() + (ptrdiff_t)n)), p, err) && !err.empty();
     check("disc images that end too early are refused", refused);
     // whatever is damaged: an error or a program, but no crash
     unsigned random = 1, opened = 0;
@@ -481,7 +491,7 @@ void disc_tests(const std::string& folder) {
             if (k < 2) damaged[(random >> 9) % 0x64] = (uint8_t)(random >> 3);
         }
         recomp::Program p;
-        opened += disc::open_source(save("damaged.iso", damaged), folder + "/work", source, err) && source.load(p, err);
+        opened += opens(save("damaged.iso", damaged), p, err);
     }
     check("damaged disc images do no harm (" + std::to_string(opened) + " of 300 still opened)", opened < 300);
 }

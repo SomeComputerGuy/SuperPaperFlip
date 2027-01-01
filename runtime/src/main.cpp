@@ -32,6 +32,7 @@ bool driver_fallback();
 #include "crash_info.h"
 #include "crash_redact.h"
 #include "hardware.h"
+#include "recomp/loader.h"
 #include "recomp/missed.h"
 #if defined(_WIN32) || defined(__APPLE__)
 #include <pthread.h>
@@ -229,6 +230,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 static void crash_report(int sig, void* address, uintptr_t pc) {
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
     if (superpaperflip_compile_journal_on_crash) superpaperflip_compile_journal_on_crash();
+    recomp::check_code_at_next_start();
     uintptr_t a = (uintptr_t)address;
     uint32_t ea;
     const bool guest = mem::guest_address(address, ea);

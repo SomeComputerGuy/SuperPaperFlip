@@ -32,11 +32,6 @@ void Program::change(const CodePatch& p) {
     }
 }
 
-uint32_t Program::funcOf(uint32_t a) const {
-    auto it = std::upper_bound(entries.begin(), entries.end(), a);
-    return it == entries.begin() ? 0 : *(it - 1);
-}
-
 uint32_t Program::funcEnd(uint32_t start) const {
     const Area* x = area(start);
     const uint32_t regionEnd = x ? x->hi : 0;

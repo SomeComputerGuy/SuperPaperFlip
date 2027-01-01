@@ -300,11 +300,12 @@ struct Disc final : disc::Partition {
     explicit Disc(uint32_t size, uint8_t with = 0) : with(with) { parts_[kFile] = {"file", size}; }
     bool read_part(uint64_t, const Part&, uint32_t from, uint32_t size, uint8_t* to) override {
         if (broken && broken--) return false;
+        if (slow) std::this_thread::sleep_for(std::chrono::milliseconds(slow.exchange(0)));
         for (uint32_t i = 0; i < size; i++) to[i] = (uint8_t)(from + i + with);
         return true;
     }
     const uint8_t with;
-    std::atomic<int> broken{0};
+    std::atomic<int> broken{0}, slow{0};
 };
 
 static void lost_disc() {
@@ -345,11 +346,26 @@ static void lost_disc() {
     const uint64_t before = now(&c);
     for (int i = 0; i < 40; i++) wait();
     check(disc_reader::lost() && ld32(kData + 0x200) == 6 && ld32(kData + 0x300) == 6 && now(&c) - before < kTicksPerSecond, "while the drive is gone, the requests stay open");
+    Disc still(0x200), back(0x200);
+    still.broken = 1;
+    check(!disc_reader::can_read(still) && disc_reader::can_read(back), "a copy with the same fault is told from one that can be read");
     const bool other = disc.renew(std::make_unique<Disc>(0x204)), same = disc.renew(std::make_unique<Disc>(0x200, 1));
     check(!other && same, "only a disc with the same files takes its place");
     disc_reader::again();
     for (int i = 0; i < 40 && (ld32(kData + 0x200) != 8 || ld32(kData + 0x300) != 8); i++) wait(), taken();
     check(ld32(kData + 0x200) == 8 && ld32(kData + 0x300) == 8 && has(0x1100, 0x61) && has(0x1200, 0x81) && !disc_reader::lost(), "and the game gets what it asked for when the drive is back");
+    taken();
+
+    Disc hangs(0x200);
+    hangs.slow = 300;
+    ios_start(&hangs, 0x52385050);
+    const auto longest = std::exchange(disc_reader::g_longest, std::chrono::milliseconds(20));
+    std::vector<uint8_t> got(0x20);
+    disc_reader::ask(Disc::kFile, 0x20);
+    const bool early = disc_reader::take(Disc::kFile, 0x20, got.data()), gone = disc_reader::lost();
+    disc_reader::g_longest = longest;
+    disc_reader::again();
+    check(!early && gone && disc_reader::take(Disc::kFile, 0x20, got.data()) && got[5] == 5, "a drive that does not answer counts as gone, and its answer is still taken later");
     ios_start(nullptr, 0x52385050);
 }
 

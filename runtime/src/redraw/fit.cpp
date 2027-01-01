@@ -433,7 +433,6 @@ Line border_of_polygon(const Line& l, const Line& p) {
 
 // ---- lines
 
-// A smooth line through points.
 // A point of a line, as a mixture of those that the line goes through.
 struct Mixed {
     std::array<size_t, 4> of{};
@@ -459,6 +458,7 @@ std::vector<Mixed> along(size_t count) {
     return out;
 }
 
+// A smooth line through points.
 Line through(const Line& l) {
     Line out;
     for (const Mixed& m : along(l.size())) {

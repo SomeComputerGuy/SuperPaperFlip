@@ -6,7 +6,7 @@
 
 #include "audio_out.h"
 #include "crash_info.h"
-#include "disc/image.h"
+#include "disc/game_source.h"
 #include "guest_map.h"
 #include "hud/state.h"
 #include "live.h"
@@ -15,6 +15,7 @@
 #include "runtime.h"
 #include "states.h"
 #include "system/devices.h"
+#include "system/disc_reader.h"
 #include "system/mods.h"
 #include "system/rate.h"
 #include "system/scenes.h"
@@ -75,14 +76,19 @@ public:
         std::string error, why = "game_unreadable", found = path;
         auto fresh = open_disc(found, error, why, nullptr, nullptr);
         wii::Bytes main, packed;
-        if (!fresh || !fresh->file("/main.dol", main) || !fresh->file("rel/relF.bin", packed)) {
+        if (!fresh || !disc::read_program(*fresh, main, packed, error)) {
             LOG("[game] %s still can't be read: %s", path.c_str(), error.c_str());
             return why;
         }
         recomp::Program program;
         program.patch = nullptr;
         // the same program, and every file where the running game looks for it
-        if (!wii::load_program(main, packed, program, error) || program.sha256 != program_.sha256 || !disc_->renew(std::move(fresh))) {
+        const bool same = wii::load_program(main, packed, program, error) && program.sha256 == program_.sha256, readable = same && console::disc_reader::can_read(*fresh);
+        if (same && !readable) {
+            LOG("[game] %s is there, but the same part can't be read", path.c_str());
+            return "disc_lost_damaged";
+        }
+        if (!same || !disc_->renew(std::move(fresh))) {
             LOG("[game] %s is another game now", path.c_str());
             return "disc_lost_other";
         }
@@ -123,13 +129,11 @@ public:
     }
 
 private:
-    // `path` becomes the image in an archive. nullptr: it can't be read, or `why` is "game_wrong"
     static std::unique_ptr<disc::Partition> open_disc(std::string& path, std::string& error, std::string& why, std::string* incomplete, const std::function<bool()>& stopped) {
-        std::error_code e;
-        if (std::filesystem::exists(path + "/sys/boot.bin", e)) return disc::open_folder(path, error, incomplete);
-        const auto image = disc::open_any(path, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error, stopped);
-        if (image && image->game_id().compare(0, 3, "R8P")) return why = "game_wrong", nullptr;
-        return image ? image->partition(error) : nullptr;
+        bool other = false;
+        auto disc = disc::open_game(path, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error, other, incomplete, stopped);
+        if (other) why = "game_wrong";
+        return disc;
     }
 
     bool load(const std::string& path, std::string& error, std::string& why) {
@@ -138,10 +142,9 @@ private:
         uint8_t id[4] = {};
         console::Region region;
         disc_->read(0, sizeof id, id);
-        if (memcmp(id, "R8P", 3)) return error = "another game", why = "game_wrong", false;
         if (!console::region_of((char)id[3], region)) return error = "unknown region " + std::to_string(id[3]), why = "game_unknown", false;
         wii::Bytes main, packed, module;
-        if (!disc_->file("/main.dol", main) || !disc_->file("rel/relF.bin", packed)) return error = "it has no program", why = "game_wrong", false;
+        if (!disc::read_program(*disc_, main, packed, error)) return false;
         if (!wii::load_program(main, packed, program_, error) || !wii::unpack_lz(packed, module, error) ||
             !wii::link_module(std::move(module), guestmap::kModuleBase, guestmap::kModuleBase + guestmap::kModuleSize, module_, error)) return false;
         const bool known = console::map_of(program_.sha256, map_);

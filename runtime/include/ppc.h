@@ -270,8 +270,7 @@ static inline void cr_set_f(Cpu* c, int f, double a, double b) {
     c->cr[4 * f + 0] = !un && a < b; c->cr[4 * f + 1] = !un && a > b;
     c->cr[4 * f + 2] = !un && a == b; c->cr[4 * f + 3] = (uint8_t)un;
     // FPSCR's FPCC (bits 12-15) is not updated: only mffs could read it, and the game compares through
-    // CR. It cost ~10 instructions per compare (~1.3% of the game thread); Dolphin leaves it out as well
-    // by default (FPRF emulation off).
+    // CR. Dolphin leaves it out as well by default (FPRF emulation off).
 }
 
 static inline uint64_t ppc_fctiwz(double d) {

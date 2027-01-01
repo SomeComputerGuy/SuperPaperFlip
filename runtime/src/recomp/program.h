@@ -77,17 +77,14 @@ struct Program {
     std::set<uint32_t> dataWords;  // words in the code that nothing reaches
 
     std::vector<uint32_t> entries;  // function entry points, sorted
-    uint32_t funcOf(uint32_t a) const;   // entry of the function containing a (0 if none)
     uint32_t funcEnd(uint32_t start) const;  // next entry or the end of its code region
     // after the loader has filled in the sections, and as entries the functions it knows: finds
     // the other function entries, the jump tables and the data between the functions (finder.cpp). false:
     // something doesn't fit, such as a jump table with fewer entries than its bounds check allows
     bool discover(std::string& err);
     struct Found {
-        int rounds = 0;
         size_t indirectJumps = 0;   // jumps to an address known only when the program runs
         size_t callsToNothing = 0;  // calls of an address without code
-        size_t registersPassed = 0;  // calls with the address of a register
     } found;
     void forget_code();
 

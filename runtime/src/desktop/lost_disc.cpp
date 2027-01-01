@@ -30,7 +30,8 @@ std::future<std::string> try_again() {
 ui::Dialog question(const std::string& why) {
     ui::Dialog d;
     d.title = text("disc_lost_title");
-    d.text = (why.empty() ? "" : text(why == "disc_lost_other" || why == "game_wrong" ? "disc_lost_other" : "disc_lost_still") + "\n\n") + text("disc_lost_text");
+    if (why == "disc_lost_damaged") d.text = text("disc_lost_damaged");
+    else d.text = (why.empty() ? "" : text(why == "disc_lost_other" || why == "game_wrong" ? "disc_lost_other" : "disc_lost_still") + "\n\n") + text("disc_lost_text");
     d.buttons = {{text("opt_quit"), ui::Button::Normal}, {text("folder_try_again"), ui::Button::Main}};
     d.first = 1;
     d.cancel = -1;

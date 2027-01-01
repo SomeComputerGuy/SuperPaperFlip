@@ -399,6 +399,7 @@
     <string name="disc_lost_text">ゲームの入ったドライブやカードが外れたか、ネットワークドライブの電源が切れていませんか？もう一度つないでから「もう一度試す」を選んでください。\n\nゲームは止まったまま待ち、続きから再開します。</string>
     <string name="disc_lost_still">まだ読み込めません。</string>
     <string name="disc_lost_other">これはプレイ中のゲームとは別のゲームです。プレイ中のゲームが入ったドライブをつないでください。</string>
+    <string name="disc_lost_damaged">ファイルはありますが、一部を読み込めません。壊れているか、最後までコピーされていません。\n\n終了して壊れていないゲームのファイルを選ぶか、同じ場所に置きかえてから「もう一度試す」を選んでください。セーブデータは残ります。</string>
     <string name="disc_trying">ゲームのファイルを読み込んでいます…</string>
     <string name="cs_face_text">右側の4つのボタンの働きを選んでください。\n\n位置で合わせる：右がジャンプ・けってい、下がフェアリンを使う・キャンセル、左がべんりメニュー、上が次元ワザ\n\n文字で合わせる：Aがジャンプ・けってい、Bがフェアリンを使う・キャンセル、Xが次元ワザ、Yがべんりメニュー</string>
     <string name="cs_face_letters">文字で合わせる</string>
@@ -842,7 +843,6 @@
     <string name="check_ok">ゲームはすべてそろっていて、壊れていません。</string>
     <string name="check_read_only">ゲーム全体を読み込めました。この形式のファイルにはチェックサムがないため、小さな破損は見つけられません。</string>
     <string name="check_damaged">ゲームが壊れているか、足りない部分があります。次の部分を正しく読み込めません：\n%1$s\n\nこのため、ゲームが強制終了することがあります。壊れていないゲームのファイルを選んでください。セーブデータは残ります。</string>
-    <string name="check_not_opened">ゲームのファイルを開けないため、確認できませんでした：\n%1$s</string>
     <string name="game_in_use">ゲームのバージョン：%1$s</string>
     <string name="opt_remove_game_hint">SuperPaperFlipがゲームのために使っている容量を空けます。元のゲームファイルとセーブデータは残ります。</string>
     <string name="remove_game_text">SuperPaperFlipがゲームから作ったものを削除します：準備済みのゲームコード、描き直した画像、シェーダーキャッシュ、途中セーブ。\n\n元のゲームファイルには触れません。セーブデータ、設定、クラッシュログ、グラフィックドライバーも残ります。\n\nゲームが終了してセットアップが開きます。そこでもう一度ゲームを選べます。</string>

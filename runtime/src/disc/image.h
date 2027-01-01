@@ -21,9 +21,6 @@ public:
     static std::unique_ptr<Image> open(const std::string& path, std::string& err);
 
     std::string game_id() const { return gameId_; }
-    bool main_program(std::vector<uint8_t>& out, std::string& err) const;
-    // a file of the game's partition, e.g. "rel/relF.bin"
-    bool file(const std::string& name, std::vector<uint8_t>& out, std::string& err) const;
     // the game's partition for the running game; the image must not be used beside it
     std::unique_ptr<Partition> partition(std::string& err) const;
 

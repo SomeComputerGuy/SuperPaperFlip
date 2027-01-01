@@ -83,7 +83,7 @@ std::unique_ptr<StateFile> StateFile::open(const std::string& path, uint64_t gam
     FullStateHeader h;
     StateFault fault;
     FILE* f = open_checked(path, game, h, fault);
-    if (!f) return nullptr;
+    if (!f) return why = words(fault), nullptr;
     std::unique_ptr<StateFile> s(new StateFile);
     Parts& p = *s->parts_;
     p.file = std::make_unique<FullStateFile>(f);

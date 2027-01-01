@@ -414,7 +414,6 @@ bool Finder::run(std::string& err) {
     constexpr int kMaxRounds = 200;
     for (int round = 1;; round++) {
         if (round > kMaxRounds) return err = "the search for functions does not end", false;
-        P.found.rounds = round;
         for (auto it = seeds.begin(); it != seeds.end(); ++it) {
             const uint32_t start = it->first;
             auto next = std::next(it);  // up to the next entry that is not weak
@@ -514,7 +513,6 @@ bool Finder::run(std::string& err) {
             if (!f.settled || !h.sure || it->second.address != h.address) it->second.sure = false;
             if (!h.address) P.checked.insert(start);
         }
-        P.found.registersPassed += f.passes.size();
         for (auto& [a, to] : f.passes)
             if (to) P.checked.insert(to);
         if (!f.settled && !f.hardware.empty()) P.checked.insert(start);

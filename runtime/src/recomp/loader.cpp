@@ -17,6 +17,7 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -181,18 +182,25 @@ std::string hooks_text(const Source& source) {
 }
 
 namespace {
-std::string manifest_path(const std::string& dir, const std::string& key) {
+std::string sum_of(const std::string& text) {
     uint8_t h[20];
-    disc::sha1((const uint8_t*)key.data(), key.size(), h);
-    return dir + "/set_" + hex(h, 20);
+    disc::sha1((const uint8_t*)text.data(), text.size(), h);
+    return hex(h, 20);
+}
+
+std::string manifest_path(const std::string& dir, const std::string& key) {
+    return dir + "/set_" + sum_of(key);
 }
 
 std::string functions_path(const std::string& manifest) { return manifest + ".functions"; }
 
+char g_check[1024];  // the file that asks for a check of the code at the next start
+
 bool read_functions(const std::string& path, const std::string& key, Program& prog) {
     const std::string all = read_file(path), end = "\n---\n" + key;
-    if (!all.ends_with(end)) return false;
-    std::istringstream in(all.substr(0, all.size() - end.size()));
+    const size_t line = all.find('\n');
+    if (!all.ends_with(end) || line == all.npos || all.substr(0, line) != sum_of(all.substr(line + 1))) return false;
+    std::istringstream in(all.substr(line + 1, all.size() - end.size() - line - 1));
     size_t entries = 0;
     in >> std::hex >> prog.sha256 >> prog.entry >> entries;
     for (uint32_t at; entries && in >> at; entries--) prog.entries.push_back(at);
@@ -207,7 +215,7 @@ void keep_functions(const std::string& dir, const std::string& key, const Progra
     out << std::hex << prog.sha256 << ' ' << prog.entry << ' ' << prog.entries.size();
     for (uint32_t at : prog.entries) out << '\n' << at;
     out << "\n---\n" << key;
-    if (!write_file(path + ".tmp", out.str()) || rename((path + ".tmp").c_str(), path.c_str()) != 0) unlink((path + ".tmp").c_str());
+    if (!write_file(path + ".tmp", sum_of(out.str()) + "\n" + out.str()) || rename((path + ".tmp").c_str(), path.c_str()) != 0) unlink((path + ".tmp").c_str());
 }
 
 namespace {
@@ -247,6 +255,10 @@ bool code_cache_ready(const std::string& dir, const std::string& key) {
     std::vector<std::string> objs;
     if (!manifest_objects(dir, key, objs)) return false;
     struct stat st;
+    if (stat((dir + "/check").c_str(), &st) == 0) {
+        if (remove_damaged(dir, objs)) log_msg("[recomp] damaged code is made anew");
+        unlink((dir + "/check").c_str());
+    }
     for (auto& o : objs)
         if (stat((dir + "/" + o).c_str(), &st) != 0) return false;
     keep_only(dir, manifest_path(dir, key), objs);
@@ -259,6 +271,10 @@ void begin_code_cache(const std::string& dir) {
     if (read_file(stamp_path(dir)) == stamp()) return;
     keep_only(dir, stamp_path(dir), {});
     write_file(stamp_path(dir), stamp());
+}
+
+void check_code_at_next_start() {
+    if (const int f = *g_check ? open(g_check, O_WRONLY | O_CREAT, 0600) : -1; f >= 0) close(f);
 }
 
 bool finish_code_cache(const std::string& dir, const std::string& key, const std::vector<std::string>& objects, std::string& err) {
@@ -368,6 +384,7 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     auto ms = [&] { return (long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
     static Program prog;  // the tables point into it
     const std::string key = code_cache_key(source, dir);
+    snprintf(g_check, sizeof g_check, "%s/check", dir.c_str());
     const bool known = read_functions(functions_path(manifest_path(dir, key)), key, prog);
     if (!known && !source.load(prog, err)) return false;
     crash_info::set("code", std::string("compiled on the device: recompiler ") + SUPERPAPERFLIP_RECOMP_VERSION + ", -O" +
@@ -497,7 +514,7 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     auto syms = es.lookup(llvm::orc::makeJITDylibSearchOrder(&jd), std::move(want));
     if (!syms) {
         err = "linking: " + llvm::toString(syms.takeError());
-        remove_damaged(dir, objectFiles);
+        if (!remove_damaged(dir, objectFiles)) unlink(manifest_path(dir, key).c_str()), unlink(functions_path(manifest_path(dir, key)).c_str());
         return false;
     }
 #ifdef _WIN32

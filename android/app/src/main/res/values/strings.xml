@@ -402,6 +402,7 @@
     <string name="disc_lost_text">Was the drive or card with your game taken out, or a network drive switched off? Connect it again, then choose “Try again”.\n\nThe game waits and goes on where it stopped.</string>
     <string name="disc_lost_still">It still can\'t be read.</string>
     <string name="disc_lost_other">This is another game than the one you are playing. Connect the drive with that one.</string>
+    <string name="disc_lost_damaged">The file is there, but a part of it can\'t be read. It is damaged or was not copied completely.\n\nQuit and choose an undamaged copy of your game, or put one in its place and choose “Try again”. Your save stays.</string>
     <string name="disc_trying">Reading the game\'s file...</string>
     <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: the right one jumps and confirms, the bottom one uses the Pixl and cancels. The left one opens the Quick Menu, the top one flips.\n\nBy letters: A jumps and confirms, B uses the Pixl and cancels, X flips and Y opens the Quick Menu.</string>
     <string name="cs_face_letters">By letters</string>
@@ -845,7 +846,6 @@
     <string name="check_ok">The game is complete and undamaged.</string>
     <string name="check_read_only">All of the game can be read. This kind of file has no checksums, so small damage can\'t be found.</string>
     <string name="check_damaged">The game is damaged or incomplete. This part can\'t be read correctly:\n%1$s\n\nThe game can crash because of this. Choose an undamaged copy of your game. Your save stays.</string>
-    <string name="check_not_opened">The game could not be checked, because its file can\'t be opened:\n%1$s</string>
     <string name="game_in_use">Game version: %1$s</string>
     <string name="opt_remove_game_hint">Frees the storage that SuperPaperFlip uses for your game. Your own game file and your save stay.</string>
     <string name="remove_game_text">This deletes what SuperPaperFlip made from your game: the prepared game code, the redrawn pictures, the shader cache and your save states.\n\nYour own game file isn\'t touched. Also kept: your game save, settings, crash logs and graphics drivers.\n\nThe game stops and the setup opens, where you can choose your game again.</string>
@@ -880,7 +880,7 @@
     <string name="sound_drums">Drum roll</string>
     <string name="sound_eating">Something is eaten</string>
     <string name="sound_electricity">Electricity crackles</string>
-    <string name="sound_elevator">Lift moves</string>
+    <string name="sound_elevator">Elevator moves</string>
     <string name="sound_enemy_appears">Enemy appears</string>
     <string name="sound_enemy_beaten">Enemy is beaten</string>
     <string name="sound_enemy_dash">Enemy charges</string>

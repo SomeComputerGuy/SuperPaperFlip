@@ -626,6 +626,11 @@ bool next_start(const std::string& folder) {
     std::string error = recomp::compile_code(g_source, code, objects);
     return error.empty() && recomp::finish_code_cache(code, key, objects, error) && start(folder);
 }
+// 0 if the code is loaded, and what of it is missing is made first, as the app does it
+int loads(const std::string& folder) {
+    const std::string code = folder + "/code";
+    return !(recomp::code_cache_ready(code, recomp::code_cache_key(g_source, code)) ? start(folder) : next_start(folder));
+}
 // 0 if the function noted by the first start is compiled now
 int second_start(const std::string& folder) {
     if (!next_start(folder)) return 1;
@@ -698,6 +703,25 @@ int tests(const char* self, const std::string& folder) {
     error = recomp::compile_code(g_source, folder + "/code", again);
     check(("code that stays the same is kept " + error).c_str(), error.empty() && again == objects && fs::last_write_time(folder + "/code/" + objects[0]) == made);
     plan_tests(folder + "/code", objects);
+    // files that a failing card changed
+    const auto with = [&](const std::string& end) {
+        for (const auto& f : fs::directory_iterator(folder + "/code")) if (f.path().string().ends_with(end)) return f.path().string();
+        return std::string();
+    };
+    const auto change = [](const std::string& path, size_t at) {
+        std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
+        f.seekg((std::streamoff)at);
+        const char c = (char)f.get();
+        f.seekp((std::streamoff)at), f.put((char)(c ^ 1));
+    };
+    const std::string listed = with(".functions"), whole = read_text(listed);
+    change(listed, whole.size() / 4);
+    check("a damaged list of the functions is made anew", run_again(self, folder, "--load") && read_text(listed) == whole);
+    const std::string object = folder + "/code/" + objects[0], code = read_text(object);
+    change(object, code.size() / 2);
+    std::ofstream(folder + "/code/check").put('1');
+    check("damaged code is found after a crash", !recomp::code_cache_ready(folder + "/code", key) && !fs::exists(object) && !fs::exists(folder + "/code/check"));
+    check("and made anew", run_again(self, folder, "--load") && read_text(object) == code);
     const bool ready = start(folder);
     check("the code is linked in memory", ready);
     if (!ready) return 1;
@@ -849,6 +873,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "--again")) return second_start(argv[2]);
+    if (argc == 3 && !strcmp(argv[1], "--load")) return loads(argv[2]);
     if (argc != 2) {
         fprintf(stderr, "usage: recomp_test NEW_FOLDER\n");
         return 2;

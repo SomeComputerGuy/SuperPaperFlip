@@ -1445,7 +1445,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void askLostDisc(Integer why) {
         if (lostDisc == null) holdForDialog(true);
         final GameDialog before = lostDisc;
-        lostDisc = new GameDialog(this).title(R.string.disc_lost_title).message((why == null ? "" : getString(why) + "\n\n") + getString(R.string.disc_lost_text)).cancelable(false)
+        lostDisc = new GameDialog(this).title(R.string.disc_lost_title).message(why != null && why == R.string.disc_lost_damaged ? getString(why) : (why == null ? "" : getString(why) + "\n\n") + getString(R.string.disc_lost_text)).cancelable(false)
                 .button(R.string.opt_quit, this::quitApp).button(R.string.folder_try_again, this::tryLostDisc);
         lostDisc.show();
         if (before != null) before.dismiss();
@@ -1478,7 +1478,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static Integer renewGame(Context c, Uri file) {
         try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(file, "r")) {
             final String why = f == null ? "" : Native.renewGame("fd:" + f.getFd());
-            return why == null ? null : why.equals("disc_lost_other") || why.equals("game_wrong") ? R.string.disc_lost_other : R.string.disc_lost_still;
+            return why == null ? null : why.equals("disc_lost_damaged") ? R.string.disc_lost_damaged : why.equals("disc_lost_other") || why.equals("game_wrong") ? R.string.disc_lost_other : R.string.disc_lost_still;
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "the game's file", e);
             return R.string.disc_lost_still;

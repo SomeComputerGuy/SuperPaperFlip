@@ -210,9 +210,11 @@ std::map<std::string, std::string> read_parts(const std::string& dir) {
 
 }
 
-void remove_damaged(const std::string& dir, const std::vector<std::string>& objects) {
+bool remove_damaged(const std::string& dir, const std::vector<std::string>& objects) {
+    bool any = false;
     for (const std::string& o : objects)
-        if (!object_whole(dir, o)) unlink((dir + "/" + o).c_str());
+        if (!object_whole(dir, o)) any = true, unlink((dir + "/" + o).c_str());
+    return any;
 }
 
 bool Plan::make(const CompileOptions& opt, std::string& err) {

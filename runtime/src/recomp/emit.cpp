@@ -104,12 +104,6 @@ std::string sym(uint32_t a) {
     return b;
 }
 
-std::string hex8(uint32_t v) {
-    char b[9];
-    snprintf(b, sizeof b, "%08X", v);
-    return b;
-}
-
 class FunctionEmitter {
 public:
     FunctionEmitter(llvm::Module& m, const Program& p, const Hooks& h, EmitStats& st)
@@ -134,8 +128,7 @@ public:
         llvm::Function* fn = guest(hooked ? "f_" + sym(start) + "_orig" : "f_" + sym(start));
         // A function without calls gets its slow entry path (ppc_entry) in a copy of its own (f_X_s, the
         // whole function as below), reached by a tail call: the fast path then needs no stack frame for
-        // the return address (the call in the rejoining slow path kept LLVM from shrink-wrapping it;
-        // saving and restoring it was ~3% of the game thread on a Helio G85). A crash report cannot name
+        // the return address (the call in the rejoining slow path keeps LLVM from shrink-wrapping it). A crash report cannot name
         // the copy, so a missed register access must not fault there: all its accesses are checked.
         if (leaf()) {
             llvm::Function* slow = llvm::Function::Create(fnTy, llvm::Function::InternalLinkage, fn->getName() + "_s", M);
@@ -389,12 +382,12 @@ private:
         }
     }
     void label(uint32_t a) {
-        if (!blocks.count(a)) blocks[a] = llvm::BasicBlock::Create(C, "L_" + hex8(a), F);
+        if (!blocks.count(a)) blocks[a] = llvm::BasicBlock::Create(C, "L_" + sym(a), F);
     }
 
     // a call at `a` starts a block of its own: resuming at its return address enters the call again
     void resume_point(uint32_t a) {
-        auto* bb = llvm::BasicBlock::Create(C, "R_" + hex8(a), F);
+        auto* bb = llvm::BasicBlock::Create(C, "R_" + sym(a), F);
         B.CreateBr(bb);
         B.SetInsertPoint(bb);
         resumes[a + 4] = bb;

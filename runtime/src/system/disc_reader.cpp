@@ -17,6 +17,7 @@
 
 namespace console::disc_reader {
 
+std::chrono::milliseconds g_longest{15000};  // a hard disk that sleeps needs up to about ten seconds
 void (*g_on_lost)() = nullptr;
 
 namespace {
@@ -105,7 +106,13 @@ bool take(uint64_t at, uint32_t size, uint8_t* to) {
     const auto it = std::ranges::find_if(g_reads, [&](const auto& r) { return r->at == at && r->data.size() == size; });
     if (it == g_reads.end()) fatal("nobody asked for the disc at %llX", (unsigned long long)at);
     const std::shared_ptr<Read> read = *it;
-    g_done.wait(lock, [&] { return read->done || g_lost; });
+    if (!g_done.wait_for(lock, g_longest, [&] { return read->done || g_lost; })) {
+        LOG("[disc] no answer for %zu bytes at %llX", read->data.size(), (unsigned long long)at);
+        g_lost = true;
+        lock.unlock();
+        if (g_on_lost) g_on_lost();
+        return false;
+    }
     if (!read->done) return false;
     std::erase(g_reads, read);
     memcpy(to, read->data.data(), size);
@@ -113,6 +120,16 @@ bool take(uint64_t at, uint32_t size, uint8_t* to) {
 }
 
 bool lost() { return g_lost; }
+
+bool can_read(disc::Partition& fresh) {
+    std::unique_lock<std::mutex> lock(g_mutex);
+    const auto it = std::ranges::find_if(g_reads, [](const auto& r) { return !r->done; });
+    if (it == g_reads.end()) return true;
+    const uint64_t at = (*it)->at;
+    std::vector<uint8_t> data((*it)->data.size());
+    lock.unlock();
+    return fresh.read(at, (uint32_t)data.size(), data.data());
+}
 
 void again() {
     const std::lock_guard<std::mutex> lock(g_mutex);
