@@ -1,0 +1,816 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "level_map.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <map>
+#include <optional>
+#include <set>
+
+#include "map_art.h"
+#include "rooms.h"
+#include "side_view.h"
+#include "work.h"
+
+namespace hud {
+
+namespace {
+
+#include "layouts.inc"
+
+constexpr uint32_t kOrange = 0xE8700C, kBlue = 0x2C62B8, kInk = 0x2A1C10;  // the way on, a letter, a line to where a sign belongs
+constexpr float kMargin = 12, kMostScale = 0.34f, kRoomMost = 1.1f, kRoomLeast = 0.385f, kPale = 0.45f, kTurn = 0.25f, kStoreyWait = 0.25f;
+constexpr float kGone = -900;
+
+// How large things are on a map, in units of the page's design
+struct Sizes { float door, disc, plate, sign, head; };
+constexpr Sizes kSmall{25, 27, 26, 34, 46}, kLarge{56, 40, 38, 54, 60};
+constexpr float kDoorTall = 26;  // of map_art.h's pictures
+
+const MapLevel* level_of(int room) {
+    if (room < 0) return nullptr;
+    const int page = chapter_tables().rooms[(size_t)room].page;
+    const auto i = std::ranges::find(kMapLevels, page, &MapLevel::page);
+    return i == std::end(kMapLevels) ? nullptr : i;
+}
+std::span<const MapRoom> rooms_of(const MapLevel& l) { return std::span(kMapRooms).subspan((size_t)l.room, (size_t)l.rooms); }
+const MapRoom* place_of(const MapLevel& l, int room) {
+    const auto all = rooms_of(l);
+    const auto i = std::ranges::find(all, room, &MapRoom::room);
+    return i == all.end() ? nullptr : &*i;
+}
+const ChapterRoom& row(int room) { return chapter_tables().rooms[(size_t)room]; }
+
+// A part of the game's measure on a field: `scale` pixels to one, `x` and `y` at its upper left corner. Zoom is another window.
+struct Window {
+    float scale = 1, x = 0, y = 0;
+    Spot at(float px, float py) const { return {(px - x) * scale, (y - py) * scale}; }
+    bool operator==(const Window&) const = default;
+};
+// A room's paper as it is seen: from the side, or from above with z going down
+struct Paper {
+    MapRoom at;
+    bool above = false, turned = false;
+    Spot world(float x, float y, float z) const {
+        const float in = std::clamp(above ? (float)at.up[1] - z : y - (float)at.up[0], 0.0f, (float)(at.up[1] - at.up[0]));
+        const float right = std::clamp(turned ? (float)at.across[1] - x : x - (float)at.across[0], 0.0f, (float)(at.across[1] - at.across[0]));
+        return {(float)at.x + right, (float)at.y + in * (float)at.h / (float)std::max(1, at.up[1] - at.up[0])};
+    }
+    Spot world(const int16_t (&p)[3]) const { return world((float)p[0], (float)p[1], (float)p[2]); }
+    Rect on(const Window& w) const {
+        const Spot p = w.at((float)at.x, (float)(at.y + at.h));
+        return {p.x, p.y, (float)(at.across[1] - at.across[0]) * w.scale, (float)at.h * w.scale};
+    }
+};
+Paper paper_of(const MapRoom& r) { return {r, (row(r.room).what & ChapterRoom::Above) != 0, (row(r.room).what & ChapterRoom::Turned) != 0}; }
+
+// What both maps show: everything that is asked of the state is asked here
+struct Facts {
+    struct Way {
+        const MapWay* row;
+        const ChapterLink* link;
+        bool open, on;    // on: it is on the way to where the story goes on
+        bool end[2];      // at which of its ends it is shown
+        bool operator==(const Way&) const = default;
+    };
+    struct Mark { const ChapterMark* row; int index; bool operator==(const Mark&) const = default; };
+    int here = -1, goal = -1;      // the player's room, and where the story goes on, if that is known
+    std::vector<int> known;
+    std::vector<Way> ways;
+    std::vector<Mark> marks;
+    bool other_town = false;       // it goes on there
+    bool operator==(const Facts&) const = default;
+};
+
+// Where the story goes on: of several things that are left the nearest; the way there through open ways, and up to the first that is shut
+void find_way(Facts& f, const MapLevel& level, const State& s, int spoilers) {
+    std::vector<int> goals;
+    const auto rows = std::span(kMapGoals).subspan((size_t)level.goal, (size_t)level.goals);
+    for (const bool flagged : {true, false})
+        for (const MapGoal& g : rows)
+            if (goals.empty() || (flagged && g.flag >= 0))
+                if ((g.flag >= 0) == flagged && s.story >= g.from && s.story <= g.to && (g.flag < 0 || !s.flag((uint32_t)g.flag))) goals.push_back(g.room);
+    if (goals.empty()) return;
+    const auto all = std::span(kMapWays).subspan((size_t)level.way, (size_t)level.ways);
+    constexpr float kFar = 1e6f;
+    struct Step { float far = kFar; int from = -1, by = -1; bool done = false; };
+    std::map<int, Step> steps;
+    for (const MapRoom& r : rooms_of(level)) steps[r.room] = {};
+    if (!steps.contains(f.here)) return;
+    steps[f.here].far = 0;
+    for (;;) {
+        int next = -1;
+        for (const auto& [room, step] : steps) if (!step.done && step.far < kFar && (next < 0 || step.far < steps[next].far)) next = room;
+        if (next < 0) break;
+        steps[next].done = true;
+        for (int i = 0; i < (int)all.size(); i++) {
+            const ChapterLink& l = chapter_tables().links[(size_t)all[(size_t)i].link];
+            if (l.b < 0 || (l.a != next && l.b != next) || (l.b == next && l.what & ChapterLink::OneWay)) continue;
+            const WayIs is = chapter_way_is(l, s, spoilers);
+            if (is == WayIs::Hidden) continue;
+            Step& to = steps[l.a == next ? l.b : l.a];
+            if (const float far = steps[next].far + (is == WayIs::Open ? 1.0f : 100.0f) + (l.what & ChapterLink::OneWay ? 3.0f : 0.0f); far < to.far) to = {far, next, i, false};
+        }
+    }
+    int best = -1, out = -1;
+    float least = kFar;
+    for (const int g : goals) {
+        if (g >= 0) {
+            if (steps[g].far < least) least = steps[g].far, best = g, out = -1;
+            continue;
+        }
+        for (int i = 0; i < (int)all.size(); i++) {
+            const ChapterLink& l = chapter_tables().links[(size_t)all[(size_t)i].link];
+            if (l.b >= 0 || chapter_way_is(l, s, spoilers) != WayIs::Open || steps[l.a].far >= least) continue;
+            least = steps[l.a].far, best = l.a, out = i;
+        }
+    }
+    if (best < 0) return;
+    std::vector<int> path;  // ways, from the player on
+    for (int room = best; room != f.here; room = steps[room].from) path.insert(path.begin(), steps[room].by);
+    if (out >= 0) path.push_back(out);
+    f.other_town = out >= 0;
+    f.goal = std::ranges::binary_search(f.known, best) ? best : -1;
+    for (const int i : path) {
+        const auto shown = std::ranges::find(f.ways, &all[(size_t)i], &Facts::Way::row);
+        if (shown != f.ways.end()) shown->on = true;
+        if (shown == f.ways.end() || !shown->open) break;
+    }
+}
+
+Facts facts_of(const State& s, int spoilers) {
+    Facts f;
+    f.here = chapter_room(s.room, s.place);
+    const MapLevel* const level = level_of(f.here);
+    if (!level) return f;
+    const ChapterTables all = chapter_tables();
+    f.known = chapter_open(f.here, s, spoilers);
+    std::erase_if(f.known, [&](int room) { return !place_of(*level, room); });
+    const auto known = [&](int room) { return room >= 0 && std::ranges::binary_search(f.known, room); };
+    for (const MapWay& w : std::span(kMapWays).subspan((size_t)level->way, (size_t)level->ways)) {
+        const ChapterLink& l = all.links[(size_t)w.link];
+        const WayIs is = chapter_way_is(l, s, spoilers);
+        const bool a = known(l.a), b = known(l.b), open = is == WayIs::Open && a && (b || l.b < 0);
+        if (is == WayIs::Hidden || (!open && !w.shut) || (!a && !b)) continue;
+        // Of a way that is shut, or whose other end nobody knows yet, no letter tells
+        f.ways.push_back({&w, &l, open, false, {a, b && (open || !(l.what & ChapterLink::OneWay))}});
+    }
+    for (int i = 0; i < (int)all.marks.size(); i++)
+        if (known(all.marks[(size_t)i].room) && chapter_there(all.marks[(size_t)i], s, spoilers)) f.marks.push_back({&all.marks[(size_t)i], i});
+    find_way(f, *level, s, spoilers);
+    return f;
+}
+
+std::optional<float> depth_of(int mark) {
+    const auto i = std::ranges::lower_bound(kMapDepths, mark, {}, &MapDepth::mark);
+    return i != std::end(kMapDepths) && i->mark == mark ? std::optional((float)i->z) : std::nullopt;
+}
+
+// Something that stands on a map with its foot at a place
+struct Placed {
+    Sprite sprite;
+    float x, foot;      // where it belongs
+    bool door = false;
+    int way = -1;
+    bool at_b = false;
+    bool walks = false;  // somebody where they are now: nothing goes aside for them, or it would move with each step
+};
+// Of two that would cover each other so that one could not be told, the sign goes aside, for a door is part of a way; of two alike both go. They keep their
+// order, none leaves the map, and a line says where they belong.
+void side_by_side(std::vector<Placed>& all, float w) {
+    constexpr float kMayCover = 0.2f;
+    std::vector<size_t> order;
+    for (size_t i = 0; i < all.size(); i++) if (!all[i].walks) order.push_back(i);
+    std::ranges::stable_sort(order, {}, [&](size_t i) { return all[i].x; });
+    for (int turn = 0; turn < 40; turn++) {
+        bool moved = false;
+        for (const size_t i : order) {
+            Sprite& one = all[i].sprite;
+            if (const float in = std::clamp(one.x, 0.0f, std::max(0.0f, w - one.w)); in != one.x) one.x = in, moved = true;
+        }
+        for (size_t i = 0; i < order.size(); i++)
+            for (size_t n = i + 1; n < order.size(); n++) {
+                Placed &left = all[order[i]], &right = all[order[n]];
+                Sprite &a = left.sprite, &b = right.sprite;
+                const float least = std::min(a.w, b.w), down = std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y), over = a.x + a.w - b.x - kMayCover * least;
+                if (down < 0.4f * std::min(a.h, b.h) || over < 0.5f || b.x + b.w < a.x) continue;
+                const float share = left.door == right.door ? 0.5f : left.door ? 0 : 1;  // of the left one
+                if (share > 0 && a.x - over * share < 0) b.x += over - a.x, a.x = 0;     // no space at the edge
+                else if (share < 1 && b.x + b.w + over * (1 - share) > w) a.x -= over - (w - b.w - b.x), b.x = w - b.w;
+                else a.x -= over * share, b.x += over * (1 - share);
+                moved = true;
+            }
+        if (!moved) break;
+    }
+}
+float cover(const Rect& a, const Rect& b) { return std::max(0.0f, std::min(a.right(), b.right()) - std::max(a.x, b.x)) * std::max(0.0f, std::min(a.bottom(), b.bottom()) - std::max(a.y, b.y)); }
+Rect rect_of(const Sprite& s) { return {s.x, s.y, s.w, s.h}; }
+
+ImagePtr plain(uint32_t rgb) { return std::make_shared<Image>(1, 1, std::vector<uint8_t>{(uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb, 255}); }
+
+// The ground of a room, in pixels of the field
+void paint(Raster& to, Ground in, const std::vector<uint8_t>* fate, const Paper& p, const Window& w, const Tones& tones, float unit) {
+    for (size_t i = 0; i < in.floor.size(); i += 3) {
+        const float x = in.floor[i] / kSmaller, v = in.floor[i + 2] / kSmaller;  // from the side v is how far down, from above z
+        const float right = p.turned ? (float)p.at.across[1] - x : x - (float)p.at.across[0], up = (p.above ? (float)p.at.up[1] - v : -v - (float)p.at.up[0]) * (float)p.at.h / (float)std::max(1, p.at.up[1] - p.at.up[0]);
+        const Spot at = w.at((float)p.at.x + right, (float)p.at.y + up);
+        in.floor[i] = at.x, in.floor[i + 2] = at.y;
+    }
+    paint_ground(to, in, 1, 0, 0, fate, tones, unit, !p.above);
+}
+void sheet(Raster& to, const Rect& r, const Tones& tones, bool here, float unit) {
+    const Outline shape = rounded(r, 7 * unit);
+    if (here) to.fill(to.mask(shape, 6.5f * unit), kHalo);
+    to.fill(to.mask(shape, (here ? 3.5f : 2) * unit), here ? tones[2] : mix(tones[2], kPaper, 0.35f));
+    to.fill(to.mask(shape), here ? kHalo : mix(kPaper, 0xFFFFFF, 0.62f));
+}
+Tones soft(const Tones& t) { return {mix(t[0], kPaper, 0.35f), mix(t[1], kPaper, 0.25f), mix(t[2], kPaper, 0.35f)}; }
+
+}  // namespace
+
+struct LevelMap::Body {
+    std::function<bool(const std::string&, std::vector<uint8_t>&)> file;
+    std::function<ImagePtr(art::Sign)> sign;
+    std::function<ImagePtr(const std::string&)> person;
+    Words words;
+    std::function<ImagePtr(int)> item;
+
+    State now{};
+    std::shared_ptr<const Live> live;
+    Tones tones{};
+    float unit = 1;
+    int spoilers = 0;
+    uint32_t signs = ~0u;
+    Facts facts;
+    struct Asked {  // what the facts are made from
+        int here = -1, story = -1, spoilers = 0;
+        std::array<uint32_t, sizeof State::flags / 4> flags{};
+        std::array<uint32_t, 2> maps{};
+        uint64_t found = 0;
+        bool operator==(const Asked&) const = default;
+    } asked;
+    bool arrives = false;  // the player is on the way to another room, and nothing is known of it
+    bool missing = false;  // a picture or a name was not there yet
+    struct { const void* image = nullptr; Facts facts; uint32_t signs = 0; std::vector<Sprite> all; } level_stands;  // the level's map but for the player
+    std::map<std::tuple<int, int, bool, bool>, ImagePtr> mouths;  // by kind, height, on, landing
+    std::map<int, std::pair<ImagePtr, ImagePtr>> things;  // the picture of an item, and the same with a rim
+    const ImagePtr dark = plain(kInk);
+
+    struct Field {  // a map as it is drawn
+        float w = 0, h = 0, unit = 0;
+        Window window;
+        Facts facts;
+        Tones tones{};
+        bool deep = false;
+        uint64_t look = 0;
+        int storey = -1;
+        MapRoom at{};
+        bool operator==(const Field& o) const {
+            return w == o.w && h == o.h && unit == o.unit && window == o.window && facts == o.facts && tones == o.tones && deep == o.deep && look == o.look && storey == o.storey && !std::memcmp(&at, &o.at, sizeof at);
+        }
+    };
+    struct Drawn {
+        Field field;
+        ImagePtr image;
+        std::shared_ptr<const Storeys> storeys;
+    };
+    std::optional<Field> wanted[2];  // of the level, of the room
+    std::shared_ptr<const Drawn> drawn[2], before;
+    std::map<int, std::shared_ptr<const Live>> shapes;  // of the thread's own
+    float fade = 1, waited = 0;
+    int storey = -1;
+    float mx = -1, my = 0;  // the player on the room's map
+    int of_room = -1;
+    std::string told[2];
+    uint32_t has = 0;
+    Work work{"level maps"};  // the last one: its thread ends before anything else goes
+
+    // ---- pictures and names
+    std::string name_of(const std::string& key) {
+        if (key.empty() || !words) return key;
+        std::string name = words(key);
+        if (name == kNameless) return {};
+        missing |= name.empty();
+        return name;
+    }
+    ImagePtr mouth_of(const ChapterLink& l, float tall, bool on, bool landing) {
+        ImagePtr& one = mouths[{l.kind, (int)std::lround(tall), on, landing}];
+        if (one) return one;
+        const auto [w, h] = mouth_size(l.kind);
+        const float u = tall / kDoorTall * 2, edge = 4 * u;  // drawn larger than it is shown
+        Raster to((int)std::ceil(w * u + 2 * edge), (int)std::ceil((landing ? 12 : h) * u + 2 * edge));
+        if (landing) {
+            Outline down;
+            tip(down, {w * u / 2 + edge, edge}, {w * u / 2 + edge, 12 * u + edge}, 12 * u);
+            to.fill(to.mask(down, 3 * u), 0xFFFFFF), to.fill(to.mask(down), on ? kOrange : kPath);
+        } else {
+            if (on) {
+                Outline around;
+                box(around, edge, edge, w * u, h * u);
+                to.fill(to.mask(around, 3.6f * u), kOrange);
+            }
+            mouth(to, l.kind, {edge, edge, w * u, h * u}, u);
+        }
+        return one = to.take();
+    }
+    ImagePtr picture_of(const ChapterMark& m) {
+        ImagePtr one = m.figure[0] ? person(m.figure) : sign(m.sign);
+        if (m.kind == ChapterMark::Key && m.item && item) {  // a key or what somebody waits for looks as it does in the bag
+            if (const ImagePtr own = item(m.item)) {
+                auto& [from, with] = things[m.item];
+                if (from != own) from = own, with = rimmed(own, (float)own->h / 22);
+                one = with;
+            } else missing = true;
+        }
+        missing |= !one;
+        return one;
+    }
+
+    // ---- what stands on a map, the same for both
+    struct Scene {
+        std::vector<Placed> stands;
+        std::vector<Sprite> out;     // what is written
+        std::string told;
+    };
+    static Sprite standing(const ImagePtr& image, const Spot& foot, float tall) {
+        const float h = tall * even(*image), w = h * (float)image->w / (float)image->h;
+        return {image, foot.x - w / 2, foot.y - h, w, h};
+    }
+    // `paper`: of a room that is on this map. `now_there`: people are where they are now, not where they belong
+    void stand(Scene& to, const Window& w, const Sizes& size, const std::function<std::optional<Paper>(int)>& paper, bool deep, bool now_there) {
+        for (size_t i = 0; i < facts.ways.size(); i++) {
+            const Facts::Way& f = facts.ways[i];
+            for (const bool at_b : {false, true}) {
+                if (!f.end[at_b]) continue;
+                const int room = at_b ? f.link->b : f.link->a;
+                const auto p = paper(room);
+                if (!p) continue;
+                const Spot world = p->world(f.row->ends[at_b]), at = w.at(world.x, world.y);
+                const bool landing = at_b && f.link->what & ChapterLink::OneWay;
+                const ImagePtr image = mouth_of(*f.link, size.door * unit, f.on, landing);
+                const float h = size.door * unit / kDoorTall * (float)image->h / (size.door * unit / kDoorTall * 2), wide = h * (float)image->w / (float)image->h, edge = 4 * size.door * unit / kDoorTall, foot = std::max(at.y, h - edge);  // the way up out of a room hangs from its ceiling
+                Placed s{{image, at.x - wide / 2, foot - h + edge, wide, h, f.open ? 1 : kPale}, at.x, foot, true, (int)i, at_b};
+                to.stands.push_back(s);
+            }
+        }
+        for (const Facts::Mark& m : facts.marks) {
+            const auto p = paper(m.row->room);
+            if (!p || !(signs >> (int)chapter_button(*m.row) & 1)) continue;
+            const ImagePtr image = picture_of(*m.row);
+            if (!image) continue;
+            const ChapterRoom& r = row(m.row->room);
+            const float right = m.row->at < 0 ? 0.5f : (float)m.row->at / 100, up = (float)m.row->up / 100;
+            const bool above = r.what & ChapterRoom::Above;
+            float x = lerp(r.low[0], r.high[0], r.what & ChapterRoom::Turned ? 1 - right : right), y = above ? 0 : lerp(r.low[1], r.high[1], up), z = above && !deep ? lerp(r.high[2], r.low[2], up) : depth_of(m.index).value_or((float)(r.low[2] + r.high[2]) / 2);
+            bool walks = false;
+            if (now_there && live && m.row->name[0])
+                for (const Live::Thing& t : live->things) if (t.name == m.row->name && t.place[1] > kGone && (t.kind == Live::Thing::Person || t.kind == Live::Thing::Keeper)) x = t.place[0], y = t.place[1], z = t.place[2], walks = t.kind == Live::Thing::Person;
+            const Spot world = p->world(x, y, z), at = w.at(world.x, world.y);
+            to.stands.push_back({standing(image, at, size.sign * unit), at.x, at.y});
+            to.stands.back().walks = walks;
+            if (Sprite& one = to.stands.back().sprite; one.y < 0) one.y = 0;
+            to.stands.back().sprite.count = m.row->count;
+            to.told += std::string(" ") + r.name + ":" + (m.row->figure[0] ? m.row->figure : std::to_string((int)m.row->sign)) + "@" + std::to_string(m.row->at);
+        }
+    }
+    void put(const Scene& scene, std::vector<Sprite>& out) const {
+        for (const Placed& s : scene.stands)
+            if (const float mid = s.sprite.x + s.sprite.w / 2; std::fabs(mid - s.x) > 0.3f * s.sprite.w) {
+                const float thick = 2.5f * unit, left = std::min(mid, s.x);
+                out.push_back({dark, left, s.foot - thick / 2, std::fabs(mid - s.x), thick}), out.push_back({dark, s.x - 2 * thick, s.foot - 2 * thick, 4 * thick, 4 * thick});
+            }
+        for (const Placed& s : scene.stands) if (s.walks) out.push_back(s.sprite);  // who stands before a way does not hide it
+        for (const bool door : {true, false})
+            for (const Placed& s : scene.stands) if (s.door == door && !s.walks) out.push_back(s.sprite);
+        out.insert(out.end(), scene.out.begin(), scene.out.end());
+    }
+    Sprite disc(const Facts::Way& f, float mid, float y, float tall) const { return {nullptr, mid - tall / 2, y, tall, tall, 1, 1, f.row->letter, false, f.on ? kOrange : kBlue, true}; }
+    Sprite plate(const std::string& text, float x, float y, float tall, bool on) const { return {nullptr, x, y, std::max(tall, wide_of(text, tall)), tall, 1, 1, text, true, on ? kOrange : 0}; }
+    // A room's number and name. In a town the name alone
+    std::string label(int room) {
+        const std::string number = chapter_number(room, now), name = row(room).title[0] ? name_of(row(room).title) : std::string();
+        if (!name.empty() && !std::strncmp(row(room).name, "mac_", 4)) return name;
+        return number.empty() || (number[0] >= 'A' && !std::strncmp(row(room).name, "mac_", 4)) ? name : name.empty() ? number : number + "  " + name;
+    }
+
+    // ---- drawing, on the thread
+    std::shared_ptr<const Live> shape_of(int room) {
+        const auto [one, first] = shapes.try_emplace(room);
+        if (first) {
+            std::vector<uint8_t> packed;
+            std::string err;
+            if (file(std::string("map/") + row(room).file + ".bin", packed)) one->second = read_room(row(room).file, packed, err);
+        }
+        return one->second;
+    }
+    // Only what is in this part of the room
+    static Ground part(const Live& live, const Paper& p, bool small) {
+        const ChapterRoom& of = row(p.at.room);
+        Live some = live;
+        const float wide = (float)(of.high[0] - of.low[0]), high = (float)std::max(1, of.high[1] - of.low[1]);
+        for (size_t i = 0; i < some.shapes.size(); i++) {
+            const Shape& s = *some.shapes[i];
+            if (!s.box.there()) continue;
+            constexpr float kSlack = 6;
+            if (s.box.high[2] < (float)of.low[2] - kSlack || s.box.low[2] > (float)of.high[2] + kSlack) some.moves[i] = true;
+            if (p.above || s.attributes & Shape::Ladder) continue;
+            const float w = s.box.high[0] - s.box.low[0], h = s.box.high[1] - s.box.low[1];
+            // Posts, poles and little bits of ground are no help to know a room by, where it is as small as on the level's map
+            if (small && (w < 0.03f * wide || (w < 0.12f * wide && h > 0.5f * high))) some.moves[i] = true;
+        }
+        std::vector<uint8_t> fate;
+        const Ground all = p.above ? ground_from_above(some) : side_view(some, of.depth, fate);
+        Ground in;
+        for (size_t i = 0; i < all.kinds.size(); i++) {
+            const float* f = &all.floor[9 * i];
+            const float left = std::min({f[0], f[3], f[6]}) / kSmaller, right = std::max({f[0], f[3], f[6]}) / kSmaller, top = std::min({f[2], f[5], f[8]}) / kSmaller, low = std::max({f[2], f[5], f[8]}) / kSmaller;
+            if (!p.above && (all.kinds[i] == Obstacle || (right - left > 0.85f * wide && low - top > 0.6f * high))) continue;  // walls, and one behind all of it
+            if (right < (float)of.low[0] - 50 || left > (float)of.high[0] + 50) continue;
+            in.add(*(const float(*)[9])f, all.kinds[i]);
+        }
+        return in;
+    }
+    // A passage between two ends that touch
+    void passage(Raster& to, const Field& k, const Facts::Way& f, const MapLevel& level) const {
+        if (!f.row->passage || !f.end[0] || !f.end[1]) return;
+        Spot p[2];
+        Rect r[2];
+        for (const bool b : {false, true}) {
+            const Paper paper = paper_of(*place_of(level, b ? f.link->b : f.link->a));
+            const Spot world = paper.world(f.row->ends[b]);
+            p[b] = k.window.at(world.x, world.y), r[b] = paper.on(k.window);
+        }
+        const float door = kSmall.door * k.unit;
+        std::vector<Spot> line;
+        if (f.row->passage == 1) {
+            const bool left = r[0].x < r[1].x;  // the first room is the left one
+            line = {{left ? r[0].right() : r[0].x, p[0].y - door / 2}, {left ? r[1].x : r[1].right(), p[1].y - door / 2}};
+        } else {
+            const bool low = p[0].y > p[1].y;
+            const float x = (p[0].x + p[1].x) / 2;
+            line = {{x, low ? p[0].y - door : p[0].y}, {x, low ? p[1].y : p[1].y - door}};
+        }
+        if (f.on) {
+            Outline wide;
+            bar(wide, line[0], line[1], 12 * k.unit);
+            to.fill(to.mask(wide), kOrange);
+        }
+        way(to, *f.link, line, k.unit);
+        if (!f.open) return;
+    }
+    std::shared_ptr<const Drawn> draw_level(const Field& k) {
+        auto out = std::make_shared<Drawn>();
+        out->field = k;
+        const MapLevel& level = *level_of(k.facts.here);
+        std::erase_if(shapes, [&](const auto& one) { return !place_of(level, one.first); });
+        Raster to((int)k.w, (int)k.h);
+        for (const int room : k.facts.known) {
+            const Paper p = paper_of(*place_of(level, room));
+            const Rect r = p.on(k.window);
+            sheet(to, r, k.tones, room == k.facts.here, k.unit);
+            const std::shared_ptr<const Live> from = shape_of(room);
+            if (!from) continue;
+            to.clip(to.mask(rounded(r, 7 * k.unit)));
+            paint(to, part(*from, p, true), nullptr, p, k.window, soft(k.tones), 0.5f * k.unit);
+            to.unclip();
+        }
+        for (const Facts::Way& f : k.facts.ways) passage(to, k, f, level);
+        out->image = to.take();
+        return out;
+    }
+    std::shared_ptr<const Drawn> draw_room(const Field& k, const Live& from, const State& s) const {
+        auto out = std::make_shared<Drawn>();
+        out->field = k;
+        Paper p = paper_of(k.at);
+        p.above |= k.deep;
+        const Rect r = p.on(k.window);
+        Raster to((int)k.w, (int)k.h);
+        sheet(to, r, k.tones, true, k.unit);
+        const Ground ground = part(from, p, false);
+        std::vector<uint8_t> fate;
+        if (k.deep) {
+            out->storeys = std::make_shared<const Storeys>(ground);
+            const int at = k.storey >= 0 ? k.storey : out->storeys->storey(s.place[0] * kSmaller, s.place[1] * kSmaller, s.place[2] * kSmaller, 0, 0);
+            out->field.storey = k.storey;
+            if (at < (int)out->storeys->cuts().size()) fate = out->storeys->fate(at);
+        }
+        to.clip(to.mask(rounded(r, 7 * k.unit)));
+        paint(to, ground, fate.empty() ? nullptr : &fate, p, k.window, k.tones, k.unit);
+        to.unclip();
+        out->image = to.take();
+        return out;
+    }
+    void order(int which, Field k) {
+        if (wanted[which] && *wanted[which] == k) return;
+        wanted[which] = k;
+        work.run([this, which, k = std::move(k), live = live, s = now]() -> std::function<void()> {
+            std::shared_ptr<const Drawn> made = which ? draw_room(k, *live, s) : draw_level(k);
+            return [this, which, made] {
+                if (!wanted[which] || !(*wanted[which] == made->field)) return;
+                if (which && drawn[1] && drawn[1]->field.at.room == made->field.at.room && drawn[1]->field.w == made->field.w) before = drawn[1], fade = 0;
+                drawn[which] = made;
+            };
+        });
+    }
+};
+
+LevelMap::LevelMap(std::function<bool(const std::string&, std::vector<uint8_t>&)> file, std::function<ImagePtr(art::Sign)> sign, std::function<ImagePtr(const std::string&)> person, Words words, std::function<ImagePtr(int)> item) : body_(std::make_unique<Body>()) {
+    body_->file = std::move(file), body_->sign = std::move(sign), body_->person = std::move(person), body_->words = std::move(words), body_->item = std::move(item);
+}
+LevelMap::~LevelMap() = default;
+void LevelMap::finish() { body_->work.finish(); }
+bool LevelMap::has(int room) { return level_of(room); }
+uint32_t LevelMap::kinds() const { return body_->has; }
+
+float LevelMap::level_height(int room, float w, float h, float unit, bool large) {
+    const MapLevel* const level = level_of(room);
+    if (!level) return 0;
+    if (large) return std::round(0.8f * h);
+    float left = kMost, right = kLeast, low = kMost, high = kLeast;
+    for (const MapRoom& r : rooms_of(*level)) left = std::min(left, (float)r.x), right = std::max(right, (float)(r.x + r.across[1] - r.across[0])), low = std::min(low, (float)r.y), high = std::max(high, (float)(r.y + r.h));
+    const float m = 2 * kMargin * unit, most = h - 210 * unit;  // the room's map needs that much for its signs and what is written over them
+    return std::round(std::clamp((high - low) * (w - m) / (right - left) + m + kSmall.plate * unit, 0.45f * h, std::max(0.45f * h, most)));
+}
+
+void LevelMap::look(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float unit, int spoilers, uint32_t signs) {
+    Body& b = *body_;
+    b.work.take();
+    b.arrives = std::strcmp(room, s.room) != 0;
+    b.tones = tones, b.unit = unit, b.signs = signs, b.spoilers = spoilers;
+    if (!s.in_room()) return;
+    b.now = s;
+    if (live && !std::strcmp(live->room, s.room)) b.live = live;
+    else if (b.live && std::strcmp(b.live->room, s.room)) b.live = nullptr;
+    Body::Asked asked{chapter_room(s.room, s.place), s.story, spoilers, {}, {}, s.found};
+    std::ranges::copy(s.flags, asked.flags.begin()), std::ranges::copy(s.maps_owned, asked.maps.begin());
+    if (asked != b.asked) b.asked = asked, b.facts = facts_of(s, spoilers);
+}
+
+std::vector<Sprite> LevelMap::level(float w, float h) {
+    Body& b = *body_;
+    const MapLevel* const level = level_of(b.facts.here);
+    if (!level || b.arrives || b.facts.known.empty()) return {};
+    const float unit = b.unit, m = kMargin * unit;
+    Body::Field k;
+    k.w = w, k.h = h, k.unit = unit, k.facts = b.facts, k.tones = b.tones;
+    float left = kMost, right = kLeast, low = kMost, high = kLeast;
+    for (const int room : b.facts.known) {
+        const MapRoom& r = *place_of(*level, room);
+        left = std::min(left, (float)r.x), right = std::max(right, (float)(r.x + r.across[1] - r.across[0])), low = std::min(low, (float)r.y), high = std::max(high, (float)(r.y + r.h));
+    }
+    const float top = m + kSmall.plate * unit / 2;  // a room's number stands out over its upper edge
+    k.window.scale = std::min({(w - 2 * m) / (right - left), (h - top - m) / (high - low), kMostScale * unit});
+    k.window.x = (left + right) / 2 - w / 2 / k.window.scale, k.window.y = (low + high) / 2 + (top + (h - top - m) / 2) / k.window.scale;
+    k.facts.marks.clear();  // they are no part of the picture
+    b.order(0, k);
+    if (!b.drawn[0] || b.drawn[0]->field.w != w || b.drawn[0]->field.h != h || level_of(b.drawn[0]->field.facts.here) != level) return {};
+    if (!(b.drawn[0]->field == k)) k = b.drawn[0]->field;
+    std::vector<Sprite> out;
+    const auto paper = [&](int room) { return std::optional(paper_of(*place_of(*level, room))); };
+    if (auto& made = b.level_stands; !b.missing && made.image == b.drawn[0].get() && made.facts == b.facts && made.signs == b.signs) {
+        out = made.all;
+    } else {
+        out = {{b.drawn[0]->image, 0, 0, w, h}};
+        b.missing = false;
+        Body::Scene scene;
+        b.stand(scene, k.window, kSmall, paper, false, false);
+        side_by_side(scene.stands, w);
+        std::vector<Rect> taken;
+        struct Disc { size_t at; std::array<Rect, 3> could; };  // a letter stands over its door, or right or left of it
+        std::vector<Disc> discs;
+        const auto settle = [&](const Disc& d, const auto& also) {
+            Sprite& one = scene.out[d.at];
+            float least = kMost;
+            for (size_t i = 0; i < d.could.size(); i++) {
+                const Rect& at = d.could[i];
+                float cost = i ? 0.15f * at.w * at.h : 0;
+                if (at.x < 0 || at.right() > w) continue;
+                for (const Placed& o : scene.stands) cost += cover(at, rect_of(o.sprite)) * (o.door ? 0.5f : 1);
+                for (const Disc& o : discs) if (o.at != d.at) cost += cover(at, rect_of(scene.out[o.at]));
+                for (const Rect& o : also) cost += cover(at, o);
+                if (cost < least) least = cost, one.x = at.x, one.y = at.y;
+            }
+        };
+        for (const Placed& s : scene.stands) {
+            taken.push_back(rect_of(s.sprite));
+            if (!s.door) continue;
+            const Facts::Way& f = b.facts.ways[(size_t)s.way];
+            if (!f.row->letter[0] || !f.open) continue;
+            const Sprite one = b.disc(f, s.sprite.x + s.sprite.w / 2, s.sprite.y - (kSmall.disc - 4) * unit, kSmall.disc * unit);
+            if (std::ranges::any_of(scene.out, [&](const Sprite& o) { return o.text == one.text && std::fabs(o.x - one.x) < 1.5f * one.w && std::fabs(o.y - one.y) < one.h; })) continue;  // two ways that end at one place
+            scene.out.push_back(one);
+            const float beside = s.sprite.y + (s.sprite.h - one.h) / 2;
+            const Disc disc{scene.out.size() - 1, {rect_of(one), {s.sprite.x + s.sprite.w - 3 * unit, beside, one.w, one.h}, {s.sprite.x - one.w + 3 * unit, beside, one.w, one.h}}};
+            discs.push_back(disc);
+        }
+        std::vector<Rect> plates;
+        for (const Disc& one : discs) settle(one, plates);
+        // A room's plate stands on its upper edge, from the left on where it covers nothing
+        std::vector<Rect> papers;
+        for (const int room : b.facts.known) papers.push_back(paper(room)->on(k.window));
+        for (size_t i = 0; i < papers.size(); i++) {
+            const int room = b.facts.known[i];
+            const std::string text = b.label(room);
+            scene.told += std::string(" ") + row(room).name + (room == b.facts.here ? "!" : "") + (room == b.facts.goal ? "^" : "") + "#" + text;
+            if (text.empty()) continue;
+            Sprite one = b.plate(text, papers[i].x + 4 * unit, papers[i].y - 0.55f * kSmall.plate * unit, kSmall.plate * unit, room == b.facts.goal);
+            float least = kMost;
+            Rect best = rect_of(one);
+            for (const bool below : {false, true})
+                for (float x = papers[i].x - one.w / 2; x <= papers[i].right() - one.w / 2; x += 4 * unit) {
+                    const Rect at{std::clamp(x, 0.0f, std::max(0.0f, w - one.w)), below ? papers[i].bottom() - 0.45f * one.h : one.y, one.w, one.h};
+                    // Over the edge at the left is where one looks for it; beside its room it has to be worth it
+                    float cost = std::fabs(x - one.x) * 0.02f * unit + (below ? 60 * unit * unit : 0) + 2 * one.h * std::max({0.0f, papers[i].x - x, x + one.w - papers[i].right()}) * 0.25f + (at.bottom() > h ? kMost : 0);
+                    for (const Rect& o : taken) cost += 2 * cover(at, o);
+                    for (const Disc& o : discs) cost += 0.7f * cover(at, rect_of(scene.out[o.at]));
+                    for (size_t n = 0; n < papers.size(); n++) if (n != i) cost += (below ? 3 : 1) * cover(at, papers[n]);  // over the edge between two it is taken for the lower one's
+                    if (cost < least) least = cost, best = at;
+                }
+            one.x = best.x, one.y = best.y;
+            taken.push_back(rect_of(one)), plates.push_back(rect_of(one)), scene.out.push_back(one);
+        }
+        for (const Disc& one : discs) settle(one, plates);
+        b.put(scene, out);
+        made = {b.drawn[0].get(), b.facts, b.signs, out};
+        b.told[0] = scene.told;
+    }
+    if (const ImagePtr head = b.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(b.now.character, 3)))) {
+        const Paper p = *paper(b.facts.here);
+        const Spot world = p.world(b.now.place[0], b.now.place[1], b.now.place[2]), at = k.window.at(world.x, world.y);
+        Sprite me = Body::standing(head, at, kSmall.head * unit);
+        me.x = std::clamp(me.x, 0.0f, w - me.w), me.y = std::max(0.0f, me.y);
+        out.push_back(me);
+    }
+    return out;
+}
+
+std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) {
+    Body& b = *body_;
+    const MapLevel* const level = level_of(b.facts.here);
+    if (!level || b.arrives || !b.live || b.facts.known.empty()) return {};
+    const float unit = b.unit, m = kMargin * unit;
+    const ChapterRoom& of = row(b.facts.here);
+    if (b.of_room != b.facts.here) b.of_room = b.facts.here, b.drawn[1] = b.before = nullptr, b.wanted[1].reset(), b.mx = -1, b.storey = -1;
+    Body::Field k;
+    k.w = w, k.h = h, k.unit = unit, k.tones = b.tones, k.deep = b.now.deep, k.look = b.live->look;
+    k.at = *place_of(*level, b.facts.here);
+    Paper p = paper_of(k.at);
+    p.above |= k.deep;
+    if (k.deep) k.at.up[0] = of.low[2], k.at.up[1] = of.high[2];
+    else if (!p.above) {  // who is over or under what the level shows of the room is still seen
+        constexpr int kStep = 150;
+        while (b.now.place[1] < (float)(k.at.up[0] - 30) && k.at.up[0] > of.low[1]) k.at.up[0] = (int16_t)std::max<int>(of.low[1], k.at.up[0] - kStep);
+        while (b.now.place[1] > (float)k.at.up[1] && k.at.up[1] < of.high[1]) k.at.up[1] = (int16_t)std::min<int>(of.high[1], k.at.up[1] + kStep);
+    }
+    k.at.x = k.at.y = 0, k.at.h = (int16_t)(k.at.up[1] - k.at.up[0]);
+    // As large as all of it can be; so small that signs cannot be told apart it does not get, then the map goes along with the player
+    const float wide = (float)(k.at.across[1] - k.at.across[0]), fits = std::min({(w - 2 * m) / wide, (h - 2 * m) / (float)k.at.h, kRoomMost * unit});
+    k.window.scale = whole ? fits : std::max(fits, std::min(kRoomLeast * unit, kRoomMost * unit));
+    if (!p.above && (float)k.at.h * k.window.scale < h - 2 * m) {  // the air over it, for what is written there
+        const int more = (int)((h - 2 * m) / k.window.scale) - k.at.h;
+        k.at.h = (int16_t)(k.at.h + more), k.at.up[1] = (int16_t)(k.at.up[1] + more);
+    }
+    p.at = k.at;
+    const Spot me = p.world(b.now.place[0], b.now.place[1], b.now.place[2]);
+    const float s = k.window.scale, all_w = wide * s + 2 * m, all_h = (float)k.at.h * s + 2 * m;
+    // The picture is all of the room; what of it is seen goes along
+    k.window.x = -m / s, k.window.y = (float)k.at.h + m / s;
+    k.w = std::ceil(std::max(all_w, 1.0f)), k.h = std::ceil(std::max(all_h, 1.0f));
+    k.facts.here = b.facts.here;
+    k.storey = b.storey;
+    if (k.deep && b.drawn[1] && b.drawn[1]->storeys) {
+        const Storeys& up = *b.drawn[1]->storeys;
+        const int at = up.storey(b.now.place[0] * kSmaller, b.now.place[1] * kSmaller, b.now.place[2] * kSmaller, std::max(0, b.storey), b.storey < 0 ? 0 : Storeys::kSlack);
+        b.waited = at == b.storey ? 0 : b.waited + seconds;
+        if (b.storey < 0 || b.waited > kStoreyWait) k.storey = b.storey = at, b.waited = 0;
+    } else if (!k.deep) k.storey = b.storey = -1;
+    b.order(1, k);
+    if (!b.drawn[1]) return {};
+    const Body::Drawn& d = *b.drawn[1];
+    const Window& win = d.field.window;
+    Paper seen = paper_of(d.field.at);
+    seen.above |= d.field.deep;
+    const Spot world = seen.world(b.now.place[0], b.now.place[1], b.now.place[2]), at = win.at(world.x, world.y);
+    const float quick = b.mx < 0 ? 1 : std::min(1.0f, seconds * 12);
+    b.mx = lerp(b.mx < 0 ? at.x : b.mx, at.x, quick), b.my = lerp(quick == 1 ? at.y : b.my, at.y, quick);
+    const auto shift = [](float middle, float field, float all) { return all <= field ? (field - all) / 2 : std::clamp(field / 2 - middle, field - all, 0.0f); };
+    const float dx = shift(b.mx, w, d.field.w), dy = shift(b.my - 40 * unit, h, d.field.h);
+    std::vector<Sprite> out;
+    if (b.before && b.fade < 1) {
+        b.fade = std::min(1.0f, b.fade + seconds / kTurn);
+        const Body::Field& f = b.before->field;
+        out.push_back({b.before->image, shift(b.mx, w, f.w), shift(b.my, h, f.h), f.w, f.h, 1 - b.fade});
+    } else b.before = nullptr;
+    out.push_back({d.image, dx, dy, d.field.w, d.field.h, b.before ? b.fade : 1});
+    for (size_t i = 0; i < b.live->shapes.size(); i++) {  // what moves
+        const Shape& one = *b.live->shapes[i];
+        if (!b.live->moves[i] || !one.counts(d.field.deep) || !one.box.there() || one.box.low[2] > (float)of.high[2] || one.box.high[2] < (float)of.low[2]) continue;
+        const Spot p0 = seen.world(one.box.low[0], one.box.low[1], one.box.low[2]), p1 = seen.world(one.box.high[0], one.box.high[1], one.box.high[2]), a = win.at(p0.x, p0.y), c = win.at(p1.x, p1.y);
+        const float wide_ = std::fabs(c.x - a.x), high = std::max(6 * unit, std::fabs(c.y - a.y));
+        if (wide_ >= 6 * unit) out.push_back({plain(mix(b.tones[0], b.tones[1], 0.8f)), dx + std::min(a.x, c.x), dy + std::min(a.y, c.y), wide_, high});
+    }
+    Body::Scene scene;
+    b.has = 0;
+    for (const Facts::Mark& one : b.facts.marks) if (one.row->room == b.facts.here) b.has |= 1u << (int)chapter_button(*one.row);
+    b.stand(scene, win, kLarge, [&](int room) { return room == b.facts.here ? std::optional(seen) : std::nullopt; }, d.field.deep, true);
+    // What only helps within the room: springs, clouds, pegs, blocks
+    for (const Live::Thing& t : b.live->things) {
+        constexpr art::Sign kHelp[] = {art::Sign::Door, art::Sign::Door, art::Sign::Peg, art::Sign::Block, art::Sign::Spring, art::Sign::Cloud, art::Sign::Cloud, art::Sign::Places, art::Sign::Places};
+        if (t.kind != Live::Thing::Place || t.sort < 2 || t.place[1] < kGone || (t.flag >= 0 && b.now.flag((uint32_t)t.flag)) || t.place[2] < (float)of.low[2] - 6 || t.place[2] > (float)of.high[2] + 6) continue;
+        b.has |= 1u << (int)art::Sign::Places;
+        const ImagePtr image = b.signs >> (int)art::Sign::Places & 1 ? b.sign(kHelp[t.sort]) : nullptr;
+        if (!image) continue;
+        const Spot place = seen.world(t.place[0], t.place[1], t.place[2]), on = win.at(place.x, place.y);
+        scene.stands.push_back({Body::standing(image, on, kLarge.sign * unit), on.x, on.y});
+    }
+    // The doors to the chapters stand side by side on the tower
+    const bool town = !std::strncmp(of.name, "mac_", 4);
+    struct Door { Sprite sprite; std::string number; bool on; };
+    std::vector<Door> doors;
+    if (town)
+        for (const Live::Way& one : b.live->ways) {
+            Box box = b.live->box(one.shape[d.field.deep]);
+            if (!box.there()) box = b.live->box(one.shape[!d.field.deep]);
+            if (!box.there()) continue;
+            const float place[3] = {box.middle(0), box.low[1], box.middle(2)};
+            if (chapter_room(of.name, place) != b.facts.here) continue;
+            const ChapterWay way = chapter_way(b.now, b.spoilers, b.now.room, place, one.room.c_str());
+            if (!way.shown || way.text.size() != 1 || way.text[0] > '9') continue;
+            const Spot spot = seen.world(place[0], place[1], place[2]), on = win.at(spot.x, spot.y);
+            static const ChapterLink kDoor{ChapterLink::Door};
+            doors.push_back({Body::standing(b.mouth_of(kDoor, kLarge.door * unit, false, false), on, 0.8f * kLarge.door * unit), way.text, false});
+        }
+    if (!doors.empty() && b.facts.goal == b.facts.here && b.now.story > 10) std::ranges::max_element(doors, {}, &Door::number)->on = true;
+    side_by_side(scene.stands, d.field.w);
+    // What is written at the doors: the letter that stands on the level's map too, and the number or the name of the room behind. Over the door, one higher where there is no space
+    std::vector<Rect> taken;
+    std::optional<Sprite> title;  // which room this is, as it stands on the level's map
+    if (const std::string text = b.label(b.facts.here); !text.empty()) title = b.plate(text, 6 * unit, 6 * unit, kLarge.plate * unit, b.facts.goal == b.facts.here), taken.push_back({title->x - dx, title->y - dy, title->w, title->h});
+    for (const Placed& one : scene.stands) if (!one.door && !one.walks) taken.push_back(rect_of(one.sprite));
+    for (const Door& one : doors) {
+        out.push_back(one.sprite);
+        if (one.on) out.back().image = b.mouth_of({ChapterLink::Door}, kLarge.door * unit, true, false);
+        const float tall = 0.9f * kLarge.plate * unit;
+        scene.out.push_back(b.plate(one.number, one.sprite.x + (one.sprite.w - tall) / 2, one.sprite.y - tall, tall, one.on)), taken.push_back(rect_of(scene.out.back()));
+    }
+    const float gap = 3 * unit;
+    std::vector<const Placed*> ends;
+    for (const Placed& one : scene.stands) if (one.door) ends.push_back(&one);
+    std::ranges::stable_sort(ends, {}, [](const Placed* one) { return one->x; });
+    for (const Placed* one : ends) {
+        const Facts::Way& f = b.facts.ways[(size_t)one->way];
+        scene.told += std::string(" ") + (f.open ? "" : "shut ") + (f.on ? "^" : "") + row(f.link->a).name + ">" + (f.link->b < 0 ? "out" : row(f.link->b).name) + (f.open ? f.row->letter : "");
+        if (!f.open) continue;
+        const int other = one->at_b ? f.link->a : f.link->b;
+        const std::string text = one->at_b && f.link->what & ChapterLink::OneWay ? std::string() : other < 0 ? b.name_of(f.link->out) : [&] { const std::string t = chapter_written(one->at_b ? f.link->b : f.link->a, other, b.now); return t.starts_with("place_") || t.starts_with("room_") || t.starts_with("dungeon_") || t.starts_with("in_") ? b.name_of(t) : t; }();
+        std::vector<Sprite> parts;
+        const auto same = [&](const Placed* o) { return o != one && o->x < one->x && one->x - o->x < 2 * kLarge.disc * unit && !std::strcmp(b.facts.ways[(size_t)o->way].row->letter, f.row->letter); };
+        if (f.row->letter[0] && std::ranges::none_of(ends, same)) parts.push_back(b.disc(f, 0, 0, kLarge.disc * unit));  // two ways that end at one place have one letter
+        if (!text.empty()) parts.push_back(b.plate(text, 0, 0, kLarge.plate * unit, f.on));
+        if (parts.empty()) continue;
+        float across = -gap;
+        for (const Sprite& q : parts) across += q.w + gap;
+        const float high = kLarge.disc * unit, mid = one->sprite.x + one->sprite.w / 2;
+        float least = kMost;
+        Rect best;
+        const float left = -dx + gap, right = -dx + w - gap, top = -dy + gap, low = -dy + h - gap;
+        for (int up = 0; up < 6; up++)
+            for (const float aside : {0.0f, -0.25f, 0.25f, -0.5f, 0.5f}) {
+                const bool level = up >= 4;  // at the door's left or right
+                if (level && aside != 0) continue;
+                const float x = level ? up == 4 ? one->sprite.x - across - gap : one->sprite.x + one->sprite.w + gap : std::clamp(mid - across / 2 + aside * across, left, std::max(left, right - across));
+                const float y = level ? one->sprite.y + (one->sprite.h - high) / 2 : one->sprite.y - (high + gap) * (float)(up + 1) + gap;
+                const Rect r{x, y, across, high};
+                float cost = 0.02f * across * high * (float)up + 0.01f * std::fabs(x + across / 2 - mid) * high + (x < left || x + across > right ? kMost : 0) + (y < top ? 3 * (top - y) * across : 0) + (y + high > low ? 3 * (y + high - low) * across : 0);
+                for (const Rect& o : taken) cost += cover(r, o);
+                for (const Placed* o : ends) cost += o == one ? 0 : 1.5f * cover(r, rect_of(o->sprite));
+                if (cost < least) least = cost, best = r;
+            }
+        taken.push_back(best);
+        for (float x = best.x; Sprite& q : parts) q.x = x, q.y = best.y + (best.h - q.h) / 2, x += q.w + gap, scene.out.push_back(q);
+    }
+    for (Placed& one : scene.stands) one.x += dx, one.foot += dy, one.sprite.x += dx, one.sprite.y += dy;
+    const size_t from = out.size() - doors.size();
+    for (size_t i = from; i < out.size(); i++) out[i].x += dx, out[i].y += dy;
+    for (Sprite& one : scene.out) one.x += dx, one.y += dy;
+    b.put(scene, out);
+    if (title) out.push_back(*title);
+    if (const ImagePtr head = b.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(b.now.character, 3)))) {
+        Sprite one = Body::standing(head, {dx + b.mx, dy + b.my}, kLarge.head * unit);
+        one.x = std::clamp(one.x, 0.0f, w - one.w), one.y = std::clamp(one.y, 0.0f, h - one.h);
+        out.push_back(one);
+    }
+    b.told[1] = scene.told;
+    return out;
+}
+
+std::string LevelMap::describe() const {
+    const Body& b = *body_;
+    std::string out = "room" + b.told[1] + " | level" + b.told[0];
+    for (const Facts::Way& f : b.facts.ways) out += std::string(" ") + (f.open ? "" : "shut ") + (f.on ? "^" : "") + row(f.link->a).name + ">" + (f.link->b < 0 ? "out" : row(f.link->b).name) + (f.open ? f.row->letter : "");
+    return out;
+}
+
+}  // namespace hud

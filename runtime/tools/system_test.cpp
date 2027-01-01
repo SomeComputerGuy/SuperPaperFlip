@@ -642,6 +642,7 @@ int main(int argc, char** argv) {
     hud_page_tests();
     hud_rooms_tests();
     hud_chapter_tests();
+    hud_level_map_tests();
     hud_tests();
     interrupts();
     threads();

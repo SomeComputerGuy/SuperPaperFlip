@@ -265,9 +265,9 @@ void bosses() {
         for (const Piece& p : t.all) if (p.kind == Piece::Field) all.push_back({(int)p.w, (int)p.h});
         return all;
     };
-    strcpy(t.s.room, "ta4_01"), t.s.story = 121, t.run(90), before = seen(), most = 0;
+    strcpy(t.s.room, "he3_02"), t.s.story = 33, t.run(90), before = seen(), most = 0;
     const auto lay = where();  // the level's map; no room has a file here
-    t.s.story = 122;
+    t.s.story = 34;
     for (int i = 0; i < 90; i++, before = seen()) {
         t.plan = next(t.plan, t.device, t.s, 1 / 60.0f), t.all = t.page.show(t.plan, t.s, nullptr, 1240, 1080, 1 / 60.0f);
         most = std::max(most, before - seen());

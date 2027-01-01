@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -82,6 +83,20 @@ Counts chapter_counts(int room, const State& s, int spoilers);   // what is stil
 std::vector<int> chapter_cards(int room, const State& s);          // the Catch Cards of this part that the player does not know yet, by item
 int chapter_fortune(const State& s);                            // which of the fortune teller's texts says what to do now, -1: none
 bool chapter_hides(int room, const State& s, int spoilers);      // more than chapter_counts() says
+
+// The tables themselves and the rules for a row of them, for who draws from them (level_map.cpp)
+struct ChapterTables {
+    std::span<const ChapterRoom> rooms;
+    std::span<const ChapterLink> links;
+    std::span<const ChapterMark> marks;
+};
+ChapterTables chapter_tables();
+enum class WayIs { Hidden, Shut, Open };  // hidden: nothing may tell of it
+WayIs chapter_way_is(const ChapterLink& way, const State& s, int spoilers);
+bool chapter_there(const ChapterMark& mark, const State& s, int spoilers);  // is it still there, and may it be shown?
+art::Sign chapter_button(const ChapterMark& mark);                 // under which button it is
+std::string chapter_written(int from, int to, const State& s);     // what stands at a way: a number, or the message with a name
+const char* chapter_number(int room, const State& s);
 
 class ChapterMap {
 public:
