@@ -1103,6 +1103,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void openOptions() { if (openDialogs.isEmpty()) onMenu(); }
 
+    /** They are open and nothing lies over them. */
+    boolean optionsOnTop() { return openMenu != null && openMenu.isShowing() && !openDialogs.isEmpty() && openDialogs.get(openDialogs.size() - 1) == openMenu; }
+
     /** They open, or close if nothing lies over them. */
     void switchOptions() {
         final Dialog newest = openDialogs.isEmpty() ? null : openDialogs.get(openDialogs.size() - 1);
@@ -2011,8 +2014,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return !tv && !tvConnected() && !second.there() && AppDensity.large(this) && Displays.roomForBoth(r.width(), r.height());
     }
 
-    boolean levelPageShown() { return both || hasSecondScreen() && prefs.getBoolean("level_page", false); }
-    void applyLevelPage() { SafeStart.option("level_page", both || prefs.getBoolean("level_page", false) ? 1 : 0); }
+    /** On at first where the device has a second screen of its own. */
+    boolean levelPageUsual() { return second.there(); }
+    boolean levelPage() { return prefs.getBoolean("level_page", levelPageUsual()); }
+    boolean levelPageShown() { return both || hasSecondScreen() && levelPage(); }
+    void applyLevelPage() { SafeStart.option("level_page", both || levelPage() ? 1 : 0); }
 
     boolean allOnTv() { return onTv != null && onTv.surface() != null && tvRole() == Displays.PUT_DOWN; }
 

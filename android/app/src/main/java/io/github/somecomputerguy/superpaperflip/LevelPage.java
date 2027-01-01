@@ -2,7 +2,6 @@ package io.github.somecomputerguy.superpaperflip;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -34,7 +33,7 @@ import java.util.Set;
 /** The page of a level on the second screen: draws what runtime/src/hud/page.h says, and hands it the finger. */
 final class LevelPage extends View {
     private static final int KIND = 0, X = 1, Y = 2, W = 3, H = 4, ALPHA = 5, COLOUR = 6, WHICH = 7, SIZE = 8, ALIGN = 9, COUNT = 10;  // of a piece
-    private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, PARAGRAPH = 4, SETTINGS = 5, FIELD = 6, END = 7;  // Piece::Kind
+    private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, PARAGRAPH = 4, FIELD = 5, END = 6;  // Piece::Kind
     private static final int[] WORD = {R.string.page_hp, R.string.page_score, R.string.page_coins, R.string.page_pixls, R.string.page_items, R.string.page_game_menu, R.string.page_settings,
             R.string.page_tap_again, R.string.page_close, R.string.page_what_next, R.string.page_people, R.string.page_shops, R.string.page_things, R.string.page_save, R.string.page_places,
             R.string.page_cards, R.string.page_shown, R.string.page_hidden, R.string.page_room_map, R.string.page_level_map};  // hud::Word
@@ -52,7 +51,6 @@ final class LevelPage extends View {
     private float[] room = new float[Native.PIECE * 256], pieces = new float[0];
     private final Map<Integer, Bitmap> pictures = new HashMap<>();
     private final Map<Integer, String> texts = new HashMap<>();
-    private Bitmap settings;
 
     LevelPage(Context c, MainActivity activity) {
         super(c);
@@ -158,10 +156,6 @@ final class LevelPage extends View {
                 else text(canvas, words(which), size, (int) pieces[i + ALIGN], letters);
             } else if (kind == PARAGRAPH) {
                 paragraph(canvas, known(which), size, (int) pieces[i + ALIGN], letters);
-            } else if (kind == SETTINGS) {
-                if (settings == null) settings = BitmapFactory.decodeResource(getResources(), R.drawable.ctl_menu_overlay);
-                place.inset(0, (place.height() - place.width() * settings.getHeight() / settings.getWidth()) / 2);
-                canvas.drawBitmap(settings, null, place, smooth);
             } else if (kind == FIELD) {
                 canvas.save();
                 round.reset();

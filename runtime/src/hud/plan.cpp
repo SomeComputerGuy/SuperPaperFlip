@@ -62,7 +62,7 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
         p.page = Page::Black;
         return p;
     }
-    const bool follows = reads(d) && d.phase == Device::kPlaying, plays = follows && s.steps;
+    const bool follows = reads(d) && d.phase == Device::kPlaying && !d.menu, plays = follows && s.steps;
     Plan p = was;
     if (was.page == Page::None || (follows && s.loads != was.loads)) p = {}, p.page = Page::Black;  // a new window, another moment of the game
     p.loads = s.loads;
@@ -93,8 +93,8 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     p.black = p.page == Page::Black ? 1 : std::max(games, p.own);
     if (plays && page == Page::Level && p.page == page && (p.black >= 1 || !strcmp(p.room, s.room))) p.figures = {s.chapter(), s.part(), s.shown_hp, s.shown_most_hp, s.shown_score, s.next_score, s.shown_coins};
 
-    const bool stands = d.menu || (plays && (s.moment == Moment::Home || s.menu == kPlusMenu || s.menu == kMinusMenu || s.menu == kQuickMenu));
-    p.touch = !plays || p.page != Page::Level || page != p.page || strcmp(p.room, s.room) || p.black >= 0.5f ? Touch::None : d.menu ? Touch::OwnMenu : stands ? Touch::Menus : Touch::All;
+    const bool stands = plays && (s.moment == Moment::Home || s.menu == kPlusMenu || s.menu == kMinusMenu || s.menu == kQuickMenu);
+    p.touch = !plays || p.page != Page::Level || page != p.page || strcmp(p.room, s.room) || p.black >= 0.5f ? Touch::None : stands ? Touch::Menus : Touch::All;
     p.dim = p.page == Page::Level ? towards(p.dim, stands, seconds / kDim) : 0;
     return p;
 }

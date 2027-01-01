@@ -882,7 +882,7 @@ final class OptionsMenu extends Dialog {
         if (a.bothOffered()) toggle(R.string.opt_both, R.string.opt_both_hint, "both_below", false);
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), Displays.IN_HAND, i -> a.setTvRole(i));
-        if (a.hasSecondScreen()) toggle(a.tvConnected() && !a.otherScreen() ? R.string.opt_level_page_here : R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
+        if (a.hasSecondScreen()) toggle(a.tvConnected() && !a.otherScreen() ? R.string.opt_level_page_here : R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", a.levelPageUsual());
         if (a.levelPageShown()) toggle(R.string.opt_page_boss_hp, R.string.opt_page_boss_hp_hint, "page_boss_hp", false);
         if (a.levelPageShown()) choice(R.string.opt_page_spoilers, R.string.opt_page_spoilers_hint, a.getResources().getStringArray(R.array.page_spoilers), a.prefs.getInt("page_spoilers", 0), 0, i -> setNumber("page_spoilers", i));
         if (turns)

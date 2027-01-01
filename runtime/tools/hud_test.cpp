@@ -425,11 +425,16 @@ void menus() {
     check(!a.p.dim, "but not while what was chosen is done");
     a.go(kGame, "he1_01"), a.s.moment = Moment::Home, a.run();
     const bool home = a.p.dim == 1;
-    a.go(kGame, "he1_01"), a.run(), a.d.menu = true, a.run(0.1f);
-    const bool slowly = a.p.dim > 0 && a.p.dim < 1;
+    check(home, "behind the HOME Menu");
+    a.go(kGame, "he1_01"), a.run(), a.d.menu = true, a.run(kStep);
+    check(a.p.page == Page::Level && a.p.black > 0 && a.p.black < 1, "our menu: the page fades out");
     a.run();
-    check(home && slowly && a.p.dim == 1, "behind the HOME Menu and ours");
-    a.d.menu = false;
+    check(a.p.page == Page::Title && !a.p.black && !a.p.dim && a.p.touch == Touch::None, "and the cast comes");
+    a.d.menu = false, a.run();
+    check(a.shows(Page::Level, "he1_01") && !a.p.black && a.p.touch == Touch::All, "until it is closed");
+    a.s.sequence = kChange, a.s.dark = a.s.covered = 1, a.run(), a.d.menu = true, a.run();
+    check(a.p.page == Page::Title && !a.p.black, "also where the game itself is dark");
+    a.d.menu = false, a.go(kGame, "he1_01"), a.run();
     for (Moment m : {Moment::Talk, Moment::Scene, Moment::Search}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01") && !a.p.dim, "a scene changes nothing");
     for (Moment m : {Moment::Message, Moment::Window}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01"), "the world stands still");
 }

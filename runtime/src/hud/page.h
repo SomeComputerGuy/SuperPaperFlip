@@ -26,7 +26,6 @@ struct Piece {
         Text,      // which: LevelPage::text(); as large as `size`, or smaller to fit in
         Words,     // which: Word; the same. From bit 8 on another one that belongs to it, "People: hidden"; count: in so many lines
         Paragraph, // as Text, in as many lines as it takes
-        Settings,  // the app's sign for its own menu
         Field,     // what follows is seen only in this rounded rectangle, until
         End
     };

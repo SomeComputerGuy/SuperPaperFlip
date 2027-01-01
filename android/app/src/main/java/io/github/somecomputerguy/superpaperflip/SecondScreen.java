@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -17,6 +18,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 /** The other screen of a handheld with two: the app's own picture, and once a game is open its cast, its logo and its Pure Hearts (PageScene), or the page of a level. */
 final class SecondScreen implements DisplayManager.DisplayListener {
@@ -145,8 +147,13 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         LevelPage level = new LevelPage(c, activity);
         View dark = new View(c);
         dark.setBackgroundColor(Color.BLACK);
-        all.addView(new Alive(c, still, level, dark));
+        TextView close = GameUi.artButton(c, c.getString(R.string.page_close), v -> activity.switchOptions(), true);
+        close.setVisibility(View.INVISIBLE);
+        all.addView(new Alive(c, still, level, close, dark));
         all.addView(level);
+        FrameLayout.LayoutParams below = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        below.bottomMargin = Math.round(24 * c.getResources().getDisplayMetrics().density);
+        all.addView(close, below);
         all.addView(dark);
         return all;
     }
@@ -172,15 +179,16 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     private final class Alive extends PageMotion.Pacer {
-        private final View still, dark;
+        private final View still, close, dark;
         private final LevelPage level;
         private boolean there;
         private float last = PageMotion.seconds();
 
-        Alive(Context c, View still, LevelPage level, View dark) {
+        Alive(Context c, View still, LevelPage level, View close, View dark) {
             super(c);
             this.still = still;
             this.level = level;
+            this.close = close;
             this.dark = dark;
         }
 
@@ -196,6 +204,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             }
             dark.setAlpha(1 - (1 - look[Native.BLACK]) * (1 - look[Native.DIM] / 2));
             level.setVisibility(page == Native.PAGE_LEVEL ? VISIBLE : INVISIBLE);
+            close.setVisibility(page == Native.PAGE_TITLE && activity.optionsOnTop() ? VISIBLE : INVISIBLE);
             if (page == Native.PAGE_LEVEL) level.show(seconds);
             if (page != Native.PAGE_TITLE) return;
             if (!there && Native.secondScene()) {

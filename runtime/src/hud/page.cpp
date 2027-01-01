@@ -34,7 +34,7 @@ constexpr float kHeld = 0.92f, kOpens = 0.15f, kArmed = 4, kTold = 2, kVeil = 0.
 constexpr size_t kMostTexts = 1000;
 
 constexpr int kFirstPixl = 221, kPixls = 11, kFirstCharacter = 216;
-constexpr int kDrinkIcon = 124, kMenuIcon = 14, kCardIcon = 134, kNextIcon = 94;  // of wicon.bin: a Shroom Shake, "+", a Catch Card, the Crystal Ball
+constexpr int kDrinkIcon = 124, kMenuIcon = 13, kSettingsIcon = 14, kCardIcon = 134, kNextIcon = 94;  // of wicon.bin: a Shroom Shake, "-" and "+" as they are swapped here (own_words.cpp), a Catch Card, the Crystal Ball
 
 // The names of the places in the towns: room, door it was entered by (null: any other), key of the message
 constexpr struct { const char *room, *door, *key; } kTowns[] = {
@@ -389,10 +389,7 @@ struct LevelPage::Body {
         key({Button::Items}, next(), open == OfItems, Word::Items, [&](const Rect& r) { picture(icon(kDrinkIcon), r); });
         if (next_text) key({Button::Next}, next(), open == OfNext, Word::WhatNext, [&](const Rect& r) { picture(icon(kNextIcon), r); });
         key({Button::GameMenu}, next(), false, Word::GameMenu, [&](const Rect& r) { picture(icon(kMenuIcon), r); });
-        key({Button::Settings}, next(), false, Word::Settings, [&](const Rect& r) {
-            const float side = std::min(r.w, r.h);
-            put(Piece::Settings, {r.x + (r.w - side) / 2, r.y + (r.h - side) / 2, side, side});
-        });
+        key({Button::Settings}, next(), false, Word::Settings, [&](const Rect& r) { picture(icon(kSettingsIcon), r); });
     }
 
     // The Pixls or the items to choose from, over the map

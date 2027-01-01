@@ -128,10 +128,9 @@ void fingers() {
     t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Lost, 0, 0);
     check(t.page.touch(Finger::Up, x, y).what == Order::Nothing, "so does another finger");
     check(t.tap("settings").what == Order::OwnMenu && t.tap("menu").what == Order::GameMenu, "the two menus");
-    t.device.menu = true, t.run();
-    check(t.has("settings") && !t.has("character.217") && t.tap("character.217").what == Order::Nothing && t.tap("settings").what == Order::OwnMenu, "over the app's menu only what closes it");
-    check(!t.has("menu") && t.tap("menu").what == Order::Nothing && t.tap("items").sound == Order::Silent, "not the game's menu, which would open later");
-    t.device.menu = false, t.s.moment = Moment::Menu, t.s.menu = kPlusMenu, t.run();
+    t.device.menu = true, t.run(60);
+    check(t.tap("settings").what == Order::Nothing && t.tap("character.217").what == Order::Nothing && t.tap("menu").what == Order::Nothing && t.tap("items").sound == Order::Silent, "nothing under the cast while the app's menu is open");
+    t.device.menu = false, t.run(60), t.s.moment = Moment::Menu, t.s.menu = kPlusMenu, t.run();
     check(t.tap("menu").what == Order::GameMenu && !t.has("character.217"), "the game's own menu closes the same way");
     t.s.menu = kNoMenu, t.s.moment = Moment::Scene, t.run();
     check(t.tap("menu").what == Order::Nothing, "and does not open in a scene");
