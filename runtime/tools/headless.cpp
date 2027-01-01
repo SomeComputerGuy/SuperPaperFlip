@@ -471,7 +471,7 @@ void follow_hud(uint32_t fields) {
     now << hud::name(s.moment) << " seq " << s.sequence << '.' << s.stage << " room " << s.room << " door " << s.door << " before " << s.before << " next " << s.next << " story " << s.story << (s.deep ? " 3D" : " 2D")
         << " hp " << s.hp << '/' << s.most_hp << " coins " << s.coins << " score " << s.score << '/' << s.next_score << " shown " << s.shown_hp << ' ' << s.shown_coins << ' ' << s.shown_score << " level " << s.level << " attack " << s.attack << " tokens " << s.tokens
         << " as " << (int)s.character << " of " << (int)s.characters << " pixl " << s.pixl << " of " << s.pixls << " effects " << s.effects << " menu " << s.menu << '.' << s.menu_page
-        << (s.card ? " card" : "") << (s.held ? " held" : "") << " fade " << (s.dark >= 1 ? "black" : s.dark > 0 ? "dark" : "no") << '/' << (s.covered >= 1 ? "whole" : s.covered > 0 ? "part" : "no") << '/' << s.effect
+        << (s.card ? " card" : "") << (s.held ? " held" : "") << " fade " << (s.fade.closed >= 1 ? "black" : s.fade.closed > 0 ? "dark" : "no") << '/' << (s.covered >= 1 ? "whole" : s.covered > 0 ? "part" : "no") << '/' << s.effect
         << " items";
     for (int16_t i : s.items) if (i) now << ' ' << i;
     now << " keys";

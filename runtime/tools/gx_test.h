@@ -47,6 +47,7 @@ void test_frames_from_ring();
 void test_written_memory();
 void test_damaged_frames();
 void test_bounding_box();
+void test_moves();
 void test_copies();
 
 // gx_layer_test.cpp

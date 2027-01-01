@@ -493,11 +493,12 @@ JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jbo
     hud::Device& d = g_screens;
     d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu, d.game_there = gfx::picture_shared(), d.level_there = !g_second.page || g_second.page->there();
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
+    d.known = hud::connected();
     hud::watch(hud::reads(d));
     const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);
     plan = hud::next(plan, d, s, seconds);
     gfx::share_picture(plan.wants_game);
-    if (g_game && hud::reads(d) && d.phase == hud::Device::kPlaying && d.level_page && plan.black >= 1) level_page();
+    if (g_game && hud::reads(d) && d.phase == hud::Device::kPlaying && d.known && d.level_page && plan.black >= 1) level_page();
     const hud::Fade& f = plan.fade;
     const jfloat is[] = {plan.plain, plan.dim, (jfloat)f.shape, f.closed, f.x, f.y, (jfloat)f.colour, (jfloat)s.files_ground[0], (jfloat)s.files_ground[1]};
     env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);

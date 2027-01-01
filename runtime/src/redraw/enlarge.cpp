@@ -86,8 +86,8 @@ static bool right(const ncnn::Net& chip) {
 }
 
 std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
-    if (chips() < 1) return nullptr;
     std::unique_ptr<Enlarger> e(new Enlarger);
+    if (chips() < 1) return nullptr;
     if (!(e->net_ = load(true))) {
         error = "the network can't be loaded";
         return nullptr;
@@ -102,6 +102,7 @@ std::string Enlarger::chip() {
         const VkPhysicalDeviceProperties& p = ncnn::get_gpu_info().physicalDeviceProperties();
         name = std::string(p.deviceName) + " " + std::to_string(p.driverVersion) + " " + std::to_string(p.apiVersion);
     }
+    ncnn::destroy_gpu_instance();  // the game does not need it
     return name;
 }
 

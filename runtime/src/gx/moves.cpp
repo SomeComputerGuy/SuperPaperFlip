@@ -12,8 +12,8 @@
 namespace gx {
 namespace {
 
-constexpr float kJump = 48;     // of the game's pixels from one picture to the next: nothing in the game is as fast as that
-constexpr float kFaster = 4;    // times as fast as before is still the same movement
+constexpr float kJump = 48;     // of the game's pixels from one picture to the next: taken for a jump, unless it was about as fast before
+constexpr float kFaster = 4;    // times as fast as before is still taken for the same movement
 constexpr uint32_t kMostPairs = 4096;
 
 constexpr uint32_t bits(uint32_t v, unsigned low, unsigned n) { return (v >> low) & ((1u << n) - 1); }

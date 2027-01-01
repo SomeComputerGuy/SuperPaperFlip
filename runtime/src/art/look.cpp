@@ -202,7 +202,6 @@ std::filesystem::path path_of(const std::string& s) { return (const char8_t*)s.c
 
 float Clip::at(float frame) const { return from + (loops ? std::fmod(std::max(frame, 0.0f), frames) : std::clamp(frame, 0.0f, frames)); }
 
-int cast_size() { return kCount; }
 
 // written beside it first: a file that is there is whole
 static void keep(const std::string& folder, const std::string& file, const std::string& all) {
@@ -285,6 +284,17 @@ Place Hearts::at(float frame, bool tint) {
     return {(float)(i % kHeartsAcross * (kHeartWide + 2 * kHeartRim) + kHeartRim), (float)(i / kHeartsAcross * (kHeartTall + 2 * kHeartRim) + kHeartRim), kHeartWide, kHeartTall};
 }
 
+static std::vector<uint8_t> read_icons(disc::Partition& disc) {
+    std::vector<uint8_t> icons;
+    return disc.file("wicon.tpl", icons) ? icons : std::vector<uint8_t>();
+}
+
+static void read_cross(disc::Partition& disc, const Bytes& icons, const Larger& larger, Picture& to) {
+    uint8_t id[4];
+    if (!disc.read(0, sizeof id, id)) return;
+    if (picture(icons, id[3] == 'P' ? 360 : id[3] == 'K' ? 363 : 347, larger, 4, to) && !larger) to = enlarged(to, 4);
+}
+
 std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder, const Larger& larger) {
     uint8_t id[4];
     std::vector<uint8_t> packed, title;
@@ -307,10 +317,9 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
             for (uint32_t& p : b->frame.pixels) p = (p & 0xFF) << 24 | kPale;
         }
     }
-    if (std::vector<uint8_t> icons; disc.file("wicon.tpl", icons)) {
+    if (const std::vector<uint8_t> icons = read_icons(disc); !icons.empty()) {
         constexpr uint32_t kHeart = 60;
-        const uint32_t cross = id[3] == 'P' ? 360 : id[3] == 'K' ? 363 : 347;
-        if (picture(Bytes(icons), cross, larger, 4, b->cross) && !larger) b->cross = enlarged(b->cross, 4);
+        read_cross(disc, Bytes(icons), larger, b->cross);
         for (uint32_t i = 0; i < kPureHearts; i++) {
             Picture one, &all = b->hearts;
             const bool there = picture(Bytes(icons), kHeart + i, larger, 4, one);
@@ -417,9 +426,11 @@ void Studio::work_for_menu(std::shared_ptr<const Backdrop> b) {
     size_t place = 0, failed = 0;
     std::unique_lock lock(mutex_);
     while (!stop_) {
-        Queue* const to = row_.size() < 2 * kStanding ? &row_ : guests_.size() < 2 * kGuestsAhead ? &guests_ : nullptr;
+        // first those that are shown, then as many for the next change
+        const size_t sets = row_.size() < kStanding || guests_.size() < kGuestsAhead ? 1 : 2;
+        if (sets == 2 || failed == all) backdrop_ = b;
+        Queue* const to = row_.size() < sets * kStanding ? &row_ : guests_.size() < sets * kGuestsAhead ? &guests_ : nullptr;
         if (!to || failed == all) {
-            backdrop_ = b;
             wanted_.wait(lock);
             failed = 0;
             continue;
@@ -447,7 +458,11 @@ void Studio::work_for_menu(std::shared_ptr<const Backdrop> b) {
 void Studio::work() {
     platform::set_thread_name("pages");
     const platform::LowPriority low;
-    std::shared_ptr<Backdrop> b = make_backdrop(*disc_, folder_, larger_);
+    std::shared_ptr<Backdrop> b;
+    if (for_ == For::Menu) {
+        b = std::make_shared<Backdrop>();
+        read_cross(*disc_, Bytes(read_icons(*disc_)), larger_, b->cross);
+    } else b = make_backdrop(*disc_, folder_, larger_);
     if (!b) {
         LOG("[setup] the title's pictures cannot be read");
         failed_ = true;

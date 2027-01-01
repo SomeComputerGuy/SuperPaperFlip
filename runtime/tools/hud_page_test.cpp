@@ -79,6 +79,8 @@ void shows() {
     check(right() == 1920 && t.has("settings"), "it fills a wider one");
     strcpy(t.s.room, "mac_02"), t.s.place[2] = 1500, t.run(60);
     check(t.says("<place_town_02_out>") && !t.says("1-1"), "in the towns the name goes by where in the room the player is");
+    strcpy(t.s.room, "mac_04"), t.all = t.page.show(t.plan, t.s, nullptr, 1240, 1080, 1 / 60.0f);
+    check(t.says("<place_town_02_out>"), "and stays while the player goes to another room");
 }
 
 void switches() {

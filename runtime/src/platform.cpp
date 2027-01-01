@@ -581,8 +581,6 @@ void print_backtrace(int fd) {
 }
 
 #ifndef __ANDROID__
-constexpr const char* kShownPipe = "SUPERPAPERFLIP_SHOWN_PIPE";
-
 static std::string g_program;
 
 void use_program(const std::string& file) { g_program = file; }
@@ -595,12 +593,6 @@ std::string program_file() {
 }
 
 static void run_again(char** argv) { execv((g_program.empty() ? program_file() : g_program).c_str(), argv); }
-
-static int pipe2(int ends[2], int) {
-    if (pipe(ends) != 0) return -1;
-    for (int i = 0; i < 2; i++) fcntl(ends[i], F_SETFD, FD_CLOEXEC);
-    return 0;
-}
 #else
 std::string program_file() {
     char own[PATH_MAX];
@@ -614,45 +606,9 @@ static void run_again(char** argv) {
 }
 #endif
 
-int start_again(char** argv, const std::function<void(bool)>& wait) {
-    if (!wait) {
-        run_again(argv);
-        return 1;
-    }
-    int ends[2];
-    if (pipe2(ends, O_CLOEXEC) != 0) return 1;
-    setenv(kShownPipe, std::to_string(ends[1]).c_str(), 1);
-    const pid_t child = fork();
-    if (child == 0) {
-#ifdef __APPLE__
-        setsid();
-#endif
-        fcntl(ends[1], F_SETFD, 0);
-        run_again(argv);
-        _exit(1);
-    }
-    ::close(ends[1]);
-    if (child < 0) {
-        ::close(ends[0]);
-        return 1;
-    }
-    for (pollfd p{ends[0], POLLIN, 0}; poll(&p, 1, 0) == 0;) wait(false);
-    ::close(ends[0]);
-    wait(true);
-#ifdef __APPLE__
-    return 0;
-#endif
-    int status = 0;
-    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
-    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
-}
-
-void shown_again() {
-    const char* end = getenv(kShownPipe);
-    if (!end) return;
-    (void)!write(atoi(end), "", 1);
-    ::close(atoi(end));
-    unsetenv(kShownPipe);
+int start_again(char** argv) {
+    run_again(argv);
+    return 1;
 }
 #endif
 

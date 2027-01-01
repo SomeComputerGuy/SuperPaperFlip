@@ -62,7 +62,6 @@ struct Hearts {  // the Pure Hearts as they turn (heart.h)
     static Place at(float frame, bool tint);  // the picture in the sheet for a time, the tint or what comes below it
 };
 
-int cast_size();
 constexpr int kFlying = -1;  // the one who flies across the page: Count Bleck
 std::unique_ptr<Walker> make_walker(disc::Partition& disc, int number, const Larger& larger = {});  // one of the cast, or kFlying; nullptr: the disc has other files
 std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string& folder, const Larger& larger = {});  // `folder` keeps the lettering ("": it is not kept)
@@ -70,7 +69,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
 // Makes them on a thread of its own, always a few more than are asked for.
 class Studio {
 public:
-    // Menu: only as many figures as Scene::place_menu() shows, others each time
+    // Menu: only the figures that Scene::place_menu() shows, others each time, and of the backdrop the cross
     enum class For { Pages, Menu };
     // `larger`: the game's pictures as the app has redrawn them, all of them, or nothing while it has not
     Studio(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages, Larger larger = {});

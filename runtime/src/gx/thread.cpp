@@ -135,7 +135,7 @@ void GraphicsThread::after() {
     draw_waiting();
     {
         const std::lock_guard<std::mutex> lock(mutex_);
-        drawn_.store(parser_.position() + parser_.unfinished());  // a retrace may come in the middle of a command
+        drawn_.store(parser_.read());  // a retrace may come in the middle of a command
     }
     changed_.notify_all();
 }

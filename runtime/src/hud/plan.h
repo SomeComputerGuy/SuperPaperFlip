@@ -28,6 +28,7 @@ struct Device {
     bool game_there = false;  // the game's picture is on it, below the pages (Plan::wants_game)
     bool level_there = true;  // the level's page had all of it when it was last drawn
     bool level_page = false;  // the setting: off, the title's page is there in play
+    bool known = true;  // where the game keeps what the page tells; else the title's page is there in play
     Phase phase = kSetup;
 };
 

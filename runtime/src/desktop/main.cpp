@@ -354,7 +354,7 @@ int run(int argc, char** argv) {
         again.push_back(nullptr);
         log_flush();
         platform::unlock_file();
-        return platform::start_again(again.data(), nullptr);
+        return platform::start_again(again.data());
     };
     const auto start_new = [&](const windows::Options& place) {
         close_all();

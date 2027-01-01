@@ -223,6 +223,14 @@ void map() {
     s.deep = true;
     shows("he1_01", 3);
     check(all.size() == 3 && all[0].alpha > 0.5f && map.describe().starts_with("3D"), "one view fades into the other " + map.describe());
+    {
+        RoomMap other([] { return art::Signs{}; }, [](const std::string&) { return art::Picture{}; });
+        State there = s;
+        const auto show = [&](bool deep, float h) { there.deep = deep, other.show("he1_01", there, l, tones, 1192, h, 1, 1 / 60.0f); };
+        show(false, 300), show(true, 300), show(true, 600);  // the first drawing is not awaited
+        for (int i = 0; i < 90; i++) other.finish(), show(false, 600);
+        check(other.describe().find("1192x600") != std::string::npos, "a drawing for the size before is not taken " + other.describe());
+    }
     shows("he1_01", 60);
     check(all.size() == 2 && all[0].alpha == 1, "until it is there");
     const int drawn = map.drawn();

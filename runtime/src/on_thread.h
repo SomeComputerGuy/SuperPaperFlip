@@ -30,8 +30,3 @@ template <class F> auto on_thread(F work) {
 }
 
 template <class Answer> bool ready(const Answer& answer) { return answer.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }
-
-// closing asks the drive too
-inline void close_later(int fd) {
-    if (fd >= 0) on_thread([fd] { return ::close(fd) == 0; });
-}

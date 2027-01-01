@@ -59,6 +59,7 @@ bool Scene::ready() {
     if (backdrop_) return true;
     if (!(backdrop_ = studio_->backdrop())) return false;
     const Picture& p = backdrop_->logo;
+    if (!p.w) return true;  // the menu shows none
     int first = p.w, last = 0, top = p.h;
     for (int y = 0; y < p.h; y++)
         for (int x = 0; x < p.w; x++)

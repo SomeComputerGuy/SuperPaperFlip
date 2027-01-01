@@ -1093,6 +1093,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** The game can start, but `why` tells what kept some of its pictures from being redrawn. */
     private void showPicturesLeft(String why) {
+        if (why.startsWith("space ")) {  // prepare.h
+            String[] bytes = why.split(" ");
+            why = spaceText(Long.parseLong(bytes[1]), Long.parseLong(bytes[2]));
+        }
         setupMusic(null);
         LinearLayout box = card();
         box.addView(cardText(getString(R.string.pictures_failed, why)));

@@ -15,8 +15,8 @@ bool done(const std::string& path, const std::string& version);
 art::Larger larger(const std::string& path, const std::string& version);
 // Forgets what failed: the next make_pictures() tries it again. A picture that the app died of stays left out.
 void try_again(const std::string& path);
-// Whether there is storage for a good part of them.
-bool room(const std::string& path);
+// "" if there is storage for a good part of them, else "space <bytes needed> <bytes free>".
+std::string no_room(const std::string& path);
 
 constexpr uint64_t kReserve = 600ull << 20;  // of the storage: for the game's code, saves, updates of the app and the system itself
 
@@ -25,7 +25,7 @@ struct Limits {
     unsigned jobs;    // threads beside the one that feeds the graphics chip
     uint64_t reserve = kReserve;  // bytes of the storage that stay free
 };
-// Adds those that are missing; takes minutes, on slow devices much longer. "" or why some are still missing.
+// Adds those that are missing; takes minutes, on slow devices much longer. "" or why some are still missing, also as no_room() says it.
 // `progress`: of 10000. What is there when it is stopped stays.
 std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel);
 

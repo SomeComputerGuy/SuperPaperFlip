@@ -20,7 +20,6 @@
 #endif
 
 namespace config {
-std::string game_dir = "game";
 std::string save_dir = "save";
 std::string states_dir = "states";
 std::string cache_dir;
@@ -92,13 +91,10 @@ bool log_flush() {
     return log_queue().flush();
 }
 
-void (*g_before_end)() = nullptr;
-
 void end_process(int status) {
     static std::atomic<bool> ending{false};
     if (ending.exchange(true))
         for (;;) std::this_thread::sleep_for(std::chrono::hours(1));
-    if (g_before_end) g_before_end();
     log_flush();
     _exit(status);
 }

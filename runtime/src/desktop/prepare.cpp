@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdio>
 
 #include "../prepare.h"
@@ -19,10 +20,18 @@ int try_again(Stage& stage, const std::string& why) {
     return stage.ask(page);
 }
 
+// what preparing::run() says about the pictures, for the player
+std::string told(const std::string& why) {
+    unsigned long long needed, free;
+    if (sscanf(why.c_str(), "space %llu %llu", &needed, &free) != 2) return why;
+    const unsigned long long needs = (needed + (1 << 20) - 1) >> 20, has = free >> 20;
+    return ui::text("space_text", {std::to_string(needs), std::to_string(has), std::to_string(std::max(1ull, needs - std::min(needs, has)))});
+}
+
 // `why` some are missing. 0: play now, 1: go on with the pictures, else the window was closed
 int ask_for_pictures(Stage& stage, const std::string& why) {
     ui::SetupPage page;
-    page.words = ui::text("pictures_failed", {why});
+    page.words = ui::text("pictures_failed", {told(why)});
     page.problem = true;
     page.info = ui::text("pictures_info");
     page.buttons = {{ui::text("pictures_play"), ui::Button::Main}, {ui::text("pictures_go_on"), ui::Button::Cancel}};

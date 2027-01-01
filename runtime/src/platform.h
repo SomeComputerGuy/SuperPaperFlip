@@ -89,8 +89,7 @@ int backtrace_of(void** frames, int max);  // of the calling thread, signal safe
 #endif
 
 #ifndef __ANDROID__
-int start_again(char** argv, const std::function<void(bool)>& wait);
-void shown_again();
+int start_again(char** argv);
 bool lock_file(const std::string& path, bool must = true);
 void unlock_file(const std::string& path = "");  // "": all
 std::string program_file();

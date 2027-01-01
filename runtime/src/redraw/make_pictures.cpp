@@ -335,11 +335,18 @@ void try_again(const std::string& path) {
     if (const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt)) pictures->try_again();
 }
 
-bool room(const std::string& path) {
+static std::string space(uint64_t needed, const std::string& path) {
+    std::error_code none;
+    const auto free = std::filesystem::space(path_of(path).parent_path(), none).available;
+    return "space " + std::to_string(needed) + " " + std::to_string(none ? 0 : free);
+}
+
+std::string no_room(const std::string& path) {
     const uint64_t wanted = kReserve + kWorthIt;
     std::error_code none;
-    const uint64_t left = std::filesystem::file_size(path + ".new", none);  // make_pictures() removes it
-    return storage_has(path, wanted - std::min(Pictures::outdated(path) + (none ? 0 : left), wanted));
+    const uint64_t left = std::filesystem::file_size(path_of(path + ".new"), none);  // make_pictures() removes it
+    const uint64_t needed = wanted - std::min(Pictures::outdated(path) + (none ? 0 : left), wanted);
+    return storage_has(path, needed) ? "" : space(needed, path);
 }
 
 std::string make_pictures(disc::Partition& disc, const std::string& path, const std::string& version, const Limits& limits, std::atomic<unsigned>& progress, const std::function<bool()>& cancel) {
@@ -522,7 +529,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), pictures->count(), left_out, full ? ", the storage is nearly full" : cancel() ? ", stopped" : "");
     if (failed) return error;
     if (cancel()) return "stopped";
-    if (full) return "the storage is nearly full";
+    if (full) return space(limits.reserve + kWorthIt, path);
     if (!unread.empty()) {
         // A disc that is gone looks the same as a damaged one, as the system still has some of its files. But it isn't lost at the same
         // place again, while damaged files stay the same ones: they are left out after the second time.

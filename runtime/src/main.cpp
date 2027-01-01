@@ -137,9 +137,7 @@ void crash_log_open() {
     strftime(g_crash_path, sizeof g_crash_path, g_crash_name, &tmv);
     g_crash_fd = open(g_crash_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
 }
-void crash_log_write(const char* s, int n) { crash_write(s, n); }
 static void crash_ring_out(int, const char* s, size_t n) { crash_write(s, (int)n); }
-int crash_log_fd() { return g_crash_fd; }
 void crash_log_close() {
     if (g_crash_fd < 0) return;
     close(g_crash_fd);
@@ -220,6 +218,8 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
     // the faulting instruction
     sigaction(sig, &g_prev_action[sig], nullptr);
+    // but abort() takes the handler away before it raises the signal once more
+    if (sig == SIGABRT && g_prev_action[sig].sa_flags & SA_SIGINFO && g_prev_action[sig].sa_sigaction) g_prev_action[sig].sa_sigaction(sig, si, uctx);
     return;
 #else
     _exit(128 + sig);

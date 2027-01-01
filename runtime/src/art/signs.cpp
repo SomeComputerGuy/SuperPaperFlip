@@ -10,6 +10,8 @@
 namespace art {
 
 namespace {
+// The part of a picture from left, top to right, bottom (0 to 1) with its corners rounded by this part of its height
+struct Cut { float left = 0, top = 0, right = 1, bottom = 1, round = 0; };
 
 // What each sign is: a figure of a/, or with a room before it a picture of that room's file.
 struct Source { const char *room, *name; Cut cut; };
@@ -65,6 +67,43 @@ Picture trimmed(const Picture& p) {
     out.w = right - left, out.h = bottom - top;
     for (int y = top; y < bottom; y++) out.pixels.insert(out.pixels.end(), p.pixels.begin() + y * p.w + left, p.pixels.begin() + y * p.w + right);
     return out;
+}
+
+// A picture of a room's file (map/<room>.bin) by the name it has there. Empty: it isn't there, or damaged.
+Picture room_picture(disc::Partition& disc, const std::string& room, const std::string& name, const Larger& larger) {
+    std::vector<uint8_t> packed, files;
+    std::string error;
+    if (!disc.file("map/" + room + ".bin", packed) || !wii::unpack_lz(packed, files, error)) return {};
+    const Bytes map = packed_file(Bytes(files), "./dvd/map/" + room + "/map.dat"), pictures_of = packed_file(Bytes(files), "./dvd/map/" + room + "/texture.tpl");
+    const uint32_t size = map.u32(4), chunks = 0x20 + size + 4 * map.u32(8), count = map.u32(12);
+    if (!map.has(0x20, size) || !map.has(chunks, count, 8)) return {};
+    const Bytes data = map.part(0x20, size);
+    for (uint32_t i = 0; i < count; i++) {
+        if (map.name(chunks + 8 * count + map.u32(chunks + 8 * i + 4), 32) != "texture_table") continue;
+        const uint32_t table = map.u32(chunks + 8 * i), names = std::min(data.u32(table), pictures(pictures_of));
+        for (uint32_t k = 0; k < names; k++) {
+            if (data.name(data.u32(table + 4 + 4 * k), 64) != name) continue;
+            Picture p;
+            return picture(pictures_of, k, larger, 4, p) ? p : Picture();
+        }
+    }
+    return {};
+}
+
+Picture part_of(const Picture& p, const Cut& cut) {
+    if (p.pixels.empty()) return {};
+    Picture out;
+    const int left = (int)std::lround(cut.left * (float)p.w), top = (int)std::lround(cut.top * (float)p.h);
+    out.w = (int)std::lround(cut.right * (float)p.w) - left, out.h = (int)std::lround(cut.bottom * (float)p.h) - top;
+    const float r = cut.round * (float)out.h;
+    for (int y = 0; y < out.h; y++)
+        for (int x = 0; x < out.w; x++) {
+            const uint32_t from = p.pixels[(size_t)(y + top) * (size_t)p.w + (size_t)(x + left)];
+            const float dx = std::max({r - (float)x - 0.5f, (float)x + 0.5f - (float)out.w + r, 0.0f}), dy = std::max({r - (float)y - 0.5f, (float)y + 0.5f - (float)out.h + r, 0.0f});
+            const float in = std::clamp(r + 0.5f - std::hypot(dx, dy), 0.0f, 1.0f);
+            out.pixels.push_back((from & 0xFFFFFF) | (uint32_t)std::lround((float)(from >> 24) * in) << 24);
+        }
+    return trimmed(out);
 }
 
 }  // namespace
@@ -124,42 +163,6 @@ Picture figure_sign(disc::Partition& disc, const std::string& name, const std::s
     std::vector<Corner> corners;
     figure->pieces(corners);
     return flattened(corners, sheet, figure->seen(), tall);
-}
-
-Picture room_picture(disc::Partition& disc, const std::string& room, const std::string& name, const Larger& larger) {
-    std::vector<uint8_t> packed, files;
-    std::string error;
-    if (!disc.file("map/" + room + ".bin", packed) || !wii::unpack_lz(packed, files, error)) return {};
-    const Bytes map = packed_file(Bytes(files), "./dvd/map/" + room + "/map.dat"), pictures_of = packed_file(Bytes(files), "./dvd/map/" + room + "/texture.tpl");
-    const uint32_t size = map.u32(4), chunks = 0x20 + size + 4 * map.u32(8), count = map.u32(12);
-    if (!map.has(0x20, size) || !map.has(chunks, count, 8)) return {};
-    const Bytes data = map.part(0x20, size);
-    for (uint32_t i = 0; i < count; i++) {
-        if (map.name(chunks + 8 * count + map.u32(chunks + 8 * i + 4), 32) != "texture_table") continue;
-        const uint32_t table = map.u32(chunks + 8 * i), names = std::min(data.u32(table), pictures(pictures_of));
-        for (uint32_t k = 0; k < names; k++) {
-            if (data.name(data.u32(table + 4 + 4 * k), 64) != name) continue;
-            Picture p;
-            return picture(pictures_of, k, larger, 4, p) ? p : Picture();
-        }
-    }
-    return {};
-}
-
-Picture part_of(const Picture& p, const Cut& cut) {
-    if (p.pixels.empty()) return {};
-    Picture out;
-    const int left = (int)std::lround(cut.left * (float)p.w), top = (int)std::lround(cut.top * (float)p.h);
-    out.w = (int)std::lround(cut.right * (float)p.w) - left, out.h = (int)std::lround(cut.bottom * (float)p.h) - top;
-    const float r = cut.round * (float)out.h;
-    for (int y = 0; y < out.h; y++)
-        for (int x = 0; x < out.w; x++) {
-            const uint32_t from = p.pixels[(size_t)(y + top) * (size_t)p.w + (size_t)(x + left)];
-            const float dx = std::max({r - (float)x - 0.5f, (float)x + 0.5f - (float)out.w + r, 0.0f}), dy = std::max({r - (float)y - 0.5f, (float)y + 0.5f - (float)out.h + r, 0.0f});
-            const float in = std::clamp(r + 0.5f - std::hypot(dx, dy), 0.0f, 1.0f);
-            out.pixels.push_back((from & 0xFFFFFF) | (uint32_t)std::lround((float)(from >> 24) * in) << 24);
-        }
-    return trimmed(out);
 }
 
 Signs read_signs(disc::Partition& disc, const Larger& larger) {

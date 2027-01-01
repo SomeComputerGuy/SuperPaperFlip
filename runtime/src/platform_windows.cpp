@@ -666,46 +666,13 @@ void print_backtrace(int fd) {
     }
 }
 
-namespace {
-constexpr const char* kShownEvent = "SUPERPAPERFLIP_SHOWN_EVENT";
-}
-
-int start_again(char** argv, const std::function<void(bool)>& wait) {
+int start_again(char** argv) {
     std::vector<std::string> arguments;
     for (char** a = argv + 1; *a; a++) arguments.push_back(*a);
     log_line("[start] starting again");
-    if (!wait) {
-        const HANDLE h = start(arguments, {}, nullptr, nullptr);
-        if (h) CloseHandle(h);
-        return h ? 0 : 1;
-    }
-    SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
-    const HANDLE event = CreateEventW(&inherit, TRUE, FALSE, nullptr);
-    if (!event) return 1;
-    setenv(kShownEvent, std::to_string((uintptr_t)event).c_str(), 1);
-    const HANDLE process = start(arguments, {event}, nullptr, nullptr);
-    if (!process) {
-        CloseHandle(event);
-        return 1;
-    }
-    const HANDLE both[] = {event, process};
-    DWORD what;
-    while ((what = WaitForMultipleObjects(2, both, FALSE, 0)) == WAIT_TIMEOUT) wait(false);
-    wait(true);
-    DWORD code = 0;
-    if (what != WAIT_OBJECT_0) GetExitCodeProcess(process, &code);
-    CloseHandle(process);
-    CloseHandle(event);
-    return (int)code;
-}
-
-void shown_again() {
-    const char* event = getenv(kShownEvent);
-    if (!event) return;
-    const HANDLE h = (HANDLE)(uintptr_t)strtoull(event, nullptr, 10);
-    SetEvent(h);
-    CloseHandle(h);
-    unsetenv(kShownEvent);
+    const HANDLE h = start(arguments, {}, nullptr, nullptr);
+    if (h) CloseHandle(h);
+    return h ? 0 : 1;
 }
 
 static std::map<std::string, HANDLE> g_locks;

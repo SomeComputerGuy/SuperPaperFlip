@@ -20,7 +20,7 @@ class Enlarger {
 public:
     // null: this device has no graphics chip that can do it and does it right, or with `error` why it failed this time
     static std::unique_ptr<Enlarger> open(std::string& error);
-    static std::string chip();  // the graphics chip and its driver, "" without one
+    static std::string chip();  // the graphics chip and its driver, "" without one; not while there is an Enlarger
     ~Enlarger();
     bool reads_bc7() const;
     bool reads_astc() const;

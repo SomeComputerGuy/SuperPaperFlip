@@ -82,6 +82,8 @@ public:
 
     // Everything before this byte of the stream has been carried out.
     uint64_t position() const { return position_; }
+    // Everything before this one has been read; a command may have begun.
+    uint64_t read() const { return position_ + partial_.size(); }
     // bytes at the end of the stream so far that are only a part of a command
     size_t unfinished() const { return !partial_.empty() && partial_[0] == kAgain ? 0 : partial_.size(); }
 

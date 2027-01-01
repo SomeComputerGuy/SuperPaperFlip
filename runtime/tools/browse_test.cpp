@@ -55,23 +55,24 @@ static browse::Page read(const fs::path& folder, const browse::Question& questio
 }
 
 static void network(Check check, [[maybe_unused]] const fs::path& at) {
+    // (not /home: on a Mac that is a link)
     std::istringstream mounts(
         "22 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw\n"
         "30 22 0:40 / /mnt/nas rw,relatime shared:9 - nfs4 nas:/all rw\n"
         "31 22 0:41 / /net rw,relatime shared:10 - autofs systemd-1 rw\n"
         "32 22 0:42 / /media/two\\040words rw shared:11 master:2 - cifs //nas/b rw\n"
-        "33 22 0:43 / /home rw shared:12 - nfs nas:/home rw\n"
+        "33 22 0:43 / /people rw shared:12 - nfs nas:/people rw\n"
         "34 22 0:44 / /mnt/usb rw shared:13 - nfs nas:/old rw\n"
         "35 34 8:17 / /mnt/usb rw shared:14 - exfat /dev/sdb1 rw\n"
-        "36 22 0:45 / /home/me/remote rw shared:15 - fuse.sshfs me@nas: rw\n"
-        "37 22 0:46 / /home/me/vault rw shared:16 - fuse.gocryptfs /home/me/locked rw\n");
-    const NetworkDrives drives = NetworkDrives::read(mounts, "/home/me");
+        "36 22 0:45 / /people/me/remote rw shared:15 - fuse.sshfs me@nas: rw\n"
+        "37 22 0:46 / /people/me/vault rw shared:16 - fuse.gocryptfs /people/me/locked rw\n");
+    const NetworkDrives drives = NetworkDrives::read(mounts, "/people/me");
     check(drives.find("/mnt/nas/games/game.rvz") == "/mnt/nas/games/game.rvz" && drives.find("/mnt/../mnt/nas/x") == "/mnt/nas/x", "a file on a network drive is known by its path");
     check(drives.find("/mnt/nasty/x").empty() && drives.find("/mnt/usb/x").empty(), "others are not, and neither is a drive in the same place");
     check(!drives.find("/media/two words/x").empty(), "a name with a space");
-    check(drives.find("/home/me/x").empty() && !drives.find("/home/me/remote/x").empty(), "the home folder is never waited for, a drive in it is");
-    check(drives.drive("/mnt/nas/games/x") == "/mnt/nas" && drives.drive("/net/server/x") == "/net/server" && drives.drive("/home/me/x").empty(), "what is asked is the drive, or the one that is made when touched");
-    check(drives.network("/mnt/nas/x") && drives.network("/home/me/remote/x") && !drives.network("/home/me/vault/x") && !drives.find("/home/me/vault/x").empty() && !drives.network("/net/x"), "an encrypted folder is of this computer, but may hang as well");
+    check(drives.find("/people/me/x").empty() && !drives.find("/people/me/remote/x").empty(), "the home folder is never waited for, a drive in it is");
+    check(drives.drive("/mnt/nas/games/x") == "/mnt/nas" && drives.drive("/net/server/x") == "/net/server" && drives.drive("/people/me/x").empty(), "what is asked is the drive, or the one that is made when touched");
+    check(drives.network("/mnt/nas/x") && drives.network("/people/me/remote/x") && !drives.network("/people/me/vault/x") && !drives.find("/people/me/vault/x").empty() && !drives.network("/net/x"), "an encrypted folder is of this computer, but may hang as well");
 #ifdef _WIN32
     check(drives.network("\\\\nas\\games\\a.iso") && drives.drive("\\\\nas\\games\\a.iso") == fs::path("\\\\nas\\games\\") && drives.find("\\\\?\\C:\\a.iso").empty(), "a path with the name of a server");
 #else

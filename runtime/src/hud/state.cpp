@@ -181,7 +181,7 @@ struct Seen { uint64_t position; State state; std::shared_ptr<const Live> live; 
 constexpr size_t kMost = 16;  // steps whose pictures are not drawn yet
 Addresses g_at;
 uint64_t (*g_position)() = nullptr;
-std::atomic<bool> g_watched{false};
+std::atomic<bool> g_watched{false}, g_connected{false};
 std::mutex g_mutex;
 std::deque<Seen> g_steps;
 State g_shown{};
@@ -290,7 +290,10 @@ State read(const Addresses& at) {
 void connect(const Addresses& from, uint64_t (*position)()) {
     g_at = from, g_position = position;
     console::g_on_step = step;
+    g_connected = true;
 }
+
+bool connected() { return g_connected; }
 
 void watch(bool on) {
     if (g_watched.exchange(on) == on) return;
@@ -299,6 +302,7 @@ void watch(bool on) {
 }
 
 void forget() {
+    if (!g_connected) return;
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_loads++;
     g_reader.forget();

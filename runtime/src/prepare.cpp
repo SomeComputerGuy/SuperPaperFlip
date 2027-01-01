@@ -35,7 +35,7 @@ bool ready(const game::Game& game) {
     recomp::begin_code_cache(config::code_dir);  // what an older version left is of no use: its room is free before anyone asks how much there is
     return false;
 }
-bool complete(const game::Game& game) { return ready(game) && (!pictures_missing(game) || !redraw::room(config::pictures_file())); }
+bool complete(const game::Game& game) { return ready(game) && (!pictures_missing(game) || !redraw::no_room(config::pictures_file()).empty()); }
 void want_pictures(bool on) { g_wanted = on; }
 void try_pictures_again() { redraw::try_again(config::pictures_file()); }
 
@@ -50,7 +50,7 @@ std::string run(const game::Game& game) {
     if (cancelled()) return "cancelled";
     if (pictures_missing(game)) {
         g_draws = true;
-        if (!redraw::room(config::pictures_file())) return "they need about 2 GB of free storage";
+        if (std::string full = redraw::no_room(config::pictures_file()); !full.empty()) return full;
         // some of the memory that is free, as much of it is the system's to use
         const redraw::Limits limits{std::clamp<uint64_t>(recomp::available_memory_bytes() / 4, 160 << 20, 800 << 20), std::clamp(std::thread::hardware_concurrency(), 2u, 9u) - 1};
         const std::string error = redraw::make_pictures(*game.disc(), config::pictures_file(), game.version(), limits, g_pictures, [] { return recomp::g_compile_cancel.load(); });

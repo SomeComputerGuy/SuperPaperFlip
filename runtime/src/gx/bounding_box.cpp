@@ -88,7 +88,7 @@ void BoundingBox::add(int x, int y) {
 void BoundingBox::action(const Registers& r, uint8_t reg, uint32_t value) {
     if (reg == bp::kBoxLeftRight) on_ = true, box_.left = uint16_t(bits(value, 0, 10)), box_.right = uint16_t(bits(value, 10, 10));
     if (reg == bp::kBoxTopBottom) on_ = true, box_.top = uint16_t(bits(value, 0, 10)), box_.bottom = uint16_t(bits(value, 10, 10));
-    if (reg == bp::kPaletteLoad) palettes_.load(memory_, r.bp(bp::kPaletteSource), value);
+    if (reg == bp::kPaletteLoad) palettes_.load(memory_, r.bp(bp::kPaletteSource) << 5, value);
     if (reg == bp::kTexturePreload) preloaded_.load(memory_, r, value);
     if (reg != bp::kCopy || !bits(value, 14, 1)) return;
     on_ = false;

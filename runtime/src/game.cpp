@@ -85,7 +85,7 @@ public:
         console::g_on_sound = [](const int16_t* pairs, uint32_t count, uint32_t rate) {
             if (!scenes::fast()) audio::play(pairs, count, rate);
         };
-        hud::connect(hud_, live::sent);
+        if (hud_.global) hud::connect(hud_, live::sent);
         console::set_module(std::move(module_));
         console::Start start{};
         start.disc = disc_.get(), start.program = &program_, start.map = map_;
@@ -132,7 +132,9 @@ private:
         recomp::set_code_patch(&changes);
         program_.change(changes);
         source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
-        if (!mods::find_sites(program_, map_, source_.sites, error) || !rate::find_sites(program_, source_.sites, error) || !hud::find(program_, map_, hud_, error)) return false;
+        if (!mods::find_sites(program_, map_, source_.sites, error) || !rate::find_sites(program_, source_.sites, error)) return false;
+        // without these places the second screen has the title's page in play
+        if (!hud::find(program_, map_, hud_, error)) LOG("[game] no map of the level: %s", error.c_str()), hud_ = {}, error.clear();
         source_.load = [main = std::move(main), packed = std::move(packed), known](recomp::Program& p, std::string& err) {
             if (!wii::load_program(main, packed, p, err) || !p.discover(err)) return false;
             if (!known) p.sda2 = p.sda = 0;  // what somebody has added may use r2 and r13 for something else
@@ -146,8 +148,7 @@ private:
         std::vector<recomp::Site> sites;
         std::string error;
         for (console::Map& map : console::all_maps()) {
-            hud::Addresses at{};
-            if (!console::fits(program_, map) || !mods::find_sites(program_, map, sites, error) || !hud::find(program_, map, at, error)) continue;
+            if (!console::fits(program_, map) || !mods::find_sites(program_, map, sites, error)) continue;
             map_ = std::move(map);
             return true;
         }

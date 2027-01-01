@@ -189,6 +189,7 @@ struct RoomMap::Page {
     std::shared_ptr<const View> view, before;
     std::deque<std::shared_ptr<const View>> kept;  // the last ones, the newest first
     int drawn = 0;
+    uint32_t entered = 0;  // times: a drawing for an earlier room or size is of no use
     bool building = false, off_map = false;
     bool whole = false;
     uint32_t signs = ~0u;
@@ -223,6 +224,7 @@ struct RoomMap::Page {
 };
 
 void RoomMap::Page::enter(const char* name) {
+    entered++;
     memset(room, 0, sizeof room);
     strncpy(room, name, sizeof room - 1);
     live = peopled = nullptr, view = before = nullptr, now = {}, kept.clear();
@@ -271,7 +273,7 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
         stands.push_back({at.x, at.z, (kSignTall + 2 * kInside) * unit});
         if (one.text.size() == 1) stands.back().tall += (kHeadTall - (1 - kNumbered) * kSignTall) * unit;
     }
-    work.run([this, live = live, s = now, was, stands = std::move(stands), to, name = std::string(room), w = w, h = h, unit = unit, tones = tones, same = std::move(same)]() -> std::function<void()> {
+    work.run([this, live = live, s = now, was, stands = std::move(stands), to, entry = entered, w = w, h = h, unit = unit, tones = tones, same = std::move(same)]() -> std::function<void()> {
         auto v = std::make_shared<View>();
         v->look = live->look, v->deep = s.deep, v->turned = s.turned, v->depth = s.deep ? 0 : depth_key(*live, s.place[2]);
         std::vector<uint8_t> fate;
@@ -290,8 +292,8 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
         const Point p = on_map(s.deep, s.turned, s.place);
         v->plan.storey = !s.deep ? 0 : to >= 0 ? std::min(to, (int)v->storeys->cuts().size()) : v->storeys->storey(p.x, p.y, p.z, 0, 0);
         if (v->extent.w > 0) v->plan = room_plan(v->ground, v->extent, *v->storeys, v->plan.storey, s.deep ? nullptr : &fate, tones, w, h, unit, stands);
-        return [this, v, name] {
-            if (name != room) return;
+        return [this, v, entry] {
+            if (entry != entered) return;
             building = false;
             if (view && (v->deep != now.deep || v->turned != now.turned)) keep(v);  // meanwhile the player turned back
             else stand(v);

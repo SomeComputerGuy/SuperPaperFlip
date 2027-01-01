@@ -63,7 +63,7 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
         p.page = Page::Black;
         return p;
     }
-    const bool follows = reads(d) && d.phase == Device::kPlaying && !d.menu, plays = follows && s.steps;
+    const bool follows = reads(d) && d.known && d.phase == Device::kPlaying && !d.menu, plays = follows && s.steps;
     Plan p = was;
     if (was.page == Page::None || (follows && s.loads != was.loads)) p = {}, p.page = Page::Black;  // a new window, another moment of the game
     p.loads = s.loads;

@@ -376,6 +376,9 @@ void pages() {
     check(off.shows(Page::Title), "then the title's page in place of the level's");
     off.s.story = 9, off.go(kGame, "ls4_11"), off.run();
     check(off.shows(Page::Dark), "and the dark one at the castle");
+    Screens unknown;
+    unknown.d.known = false, unknown.s = {}, unknown.run();
+    check(unknown.shows(Page::Title), "the title's page in a game that cannot be read");
 }
 
 void doors() {

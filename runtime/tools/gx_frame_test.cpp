@@ -12,6 +12,7 @@
 
 #include "gx/bounding_box.h"
 #include "gx/frame_builder.h"
+#include "gx/moves.h"
 #include "gx/ring.h"
 #include "gx/thread.h"
 #include "gx_test.h"
@@ -683,6 +684,12 @@ void test_written_memory() {
         g.commands(aside.data(), aside.size());
         g.wait_for_signals();
         CHECK(reports == 2 * i + 2);
+        // what the pipe held when the picture began comes once more: a pause waits while the game sends nothing
+        const uint8_t held[] = {0x90, 0, 0}, again[] = {kAgain, sizeof held};
+        g.commands(held, sizeof held);
+        g.commands(again, sizeof again);
+        g.wait_until_drawn(g.position());
+        g.commands(held, sizeof held);
     }
     g.wait_until_drawn(g.position());
     g.stop();
@@ -797,6 +804,46 @@ void test_large_boxes() {
     CHECK(some > 100 && none > 50);
 }
 
+void test_moves() {
+    using namespace gx;
+    Pipeline p{};
+    p.layout = part::kPosition, p.blend = 8, p.alpha_test = 7 | 7 << 3;  // opaque triangles
+    const std::vector<Pipeline> pipelines{p};
+    const std::vector<uint32_t> cached(9);
+    const std::vector<Row> more;
+    const std::vector<bool> skip(1);
+    std::vector<ToPicture> at(1);
+    at[0].times = {1, 1, 1};
+    Moves moves;
+    // objects that are all drawn with the same list, at these pixels of a picture that is 640 wide
+    const auto take = [&](const std::vector<float>& places, bool flat = true) {
+        Frame f;
+        View v{};
+        v.projection[0] = v.projection[2] = word(1), v.projection[6] = flat;
+        f.views.push_back(v), f.states.emplace_back();
+        for (float x : places) {
+            f.objects.push_back({0, uint32_t(f.rows.size()), Object::kNone, 0});
+            f.identities.push_back({0x80001000, 0, uint32_t(f.identities.size()), 3, Primitive::Triangles});
+            f.rows.push_back({word(1), 0, 0, word(x / 320)}), f.rows.push_back({0, word(1), 0, 0}), f.rows.push_back({0, 0, word(1), word(-1)});
+        }
+        f.draws.push_back({0, 3, 0, uint32_t(places.size()), 0, 0, 0, 0, false});
+        return moves.take({f, pipelines, cached, at, more, skip, 0, 1, 1, 640, 480});
+    };
+    const auto before = [&](size_t n) { return std::lround(moves.things[n].before.clip[0][3] * 320); };
+    using enum Moves::Way;
+    CHECK(take({-100, 100}) == First);
+    CHECK(take({-95, 105}) == Moves::Way::Moves && before(0) == -100 && before(1) == 100);
+    CHECK(take({-95, 105}) == Stands);
+    // one is gone: the other is found where it was
+    CHECK(take({100}) == Moves::Way::Moves && moves.counts.found == 1 && before(0) == 105);
+    CHECK(take({100}) == Stands);
+    // it does not slide to another place, it is there
+    CHECK(take({-100}) == Jump && moves.counts.jumped == 1 && before(0) == -100);
+    CHECK(take({-100}, false) == OtherView);
+    moves.forget();
+    CHECK(take({-90}, false) == First);
+}
+
 void test_bounding_box() {
     using namespace gx;
     test_large_boxes();
@@ -889,6 +936,18 @@ void test_bounding_box() {
     c.action(r, bp::kBoxLeftRight, 1023), c.action(r, bp::kBoxTopBottom, 1023);
     c.draw(r, {Primitive::Quads, 0, 4, 16, quad.data(), nullptr, 0});
     CHECK(asked == 1 && c.box().left == 100 && c.box().right == 299 && c.box().top == 40 && c.box().bottom == 199);
+
+    // and from a palette
+    std::fill_n(mem.begin() + 0x1800, 32, 0xFF);
+    BoundingBox d(view(mem));
+    r.write_bp(0x88, 7 | 7 << 10 | uint32_t(TextureFormat::C8) << 20);
+    r.write_bp(0x94, 0);  // all of them the first colour
+    r.write_bp(0x98, 0);  // IA8
+    r.write_bp(bp::kPaletteSource, 0x1800 >> 5);
+    d.action(r, bp::kPaletteLoad, 1 << 10);
+    d.action(r, bp::kBoxLeftRight, 1023), d.action(r, bp::kBoxTopBottom, 1023);
+    d.draw(r, {Primitive::Quads, 0, 4, 16, quad.data(), nullptr, 0});
+    CHECK(d.box().left == 100 && d.box().right == 299 && d.box().top == 40 && d.box().bottom == 199);
 }
 
 namespace {

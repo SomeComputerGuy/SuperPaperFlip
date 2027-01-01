@@ -37,24 +37,6 @@ constexpr size_t kMostTexts = 1000;
 constexpr int kFirstPixl = 221, kPixls = 11, kFirstCharacter = 216;
 constexpr int kDrinkIcon = 124, kMenuIcon = 13, kSettingsIcon = 14, kCardIcon = 134, kNextIcon = 94;  // of wicon.bin: a Shroom Shake, "-" and "+" as they are swapped here (own_words.cpp), a Catch Card, the Crystal Ball
 
-// The names of the places in the towns: room, door it was entered by (null: any other), key of the message
-constexpr struct { const char *room, *door, *key; } kTowns[] = {
-    {"mac_01", nullptr, "place_town_03"}, {"mac_02", "dokan_2", "place_town_02_out"}, {"mac_02", "dokan_3", "place_town_tw"}, {"mac_02", "doa6_l", "place_town_tw"},
-    {"mac_02", "doa8_l", "place_town_tw"}, {"mac_02", "doa9_l", "place_town_tw"}, {"mac_02", "doa10_l", "place_town_tw"}, {"mac_02", "doa11_l", "place_town_tw"},
-    {"mac_02", "doa12_l", "place_town_tw"}, {"mac_02", "doa13_l", "place_town_tw"}, {"mac_02", nullptr, "place_town_02"}, {"mac_03", nullptr, "place_town_kagami"},
-    {"mac_04", nullptr, "place_town_b1"}, {"mac_05", "dokan_2", "place_town_b2_out"}, {"mac_05", nullptr, "place_town_b2"}, {"mac_06", nullptr, "place_town_01_out"},
-    {"mac_07", nullptr, "place_town_b1_out"}, {"mac_09", nullptr, "place_town_01"}, {"mac_11", nullptr, "place_town_ura_03"}, {"mac_12", "dokan_2", "place_town_ura_02_out"},
-    {"mac_12", "doa6_l", "place_town_ura_tw"}, {"mac_12", nullptr, "place_town_ura_02"}, {"mac_14", nullptr, "place_town_ura_b1"}, {"mac_15", "dokan_2", "place_town_ura_b2_out"},
-    {"mac_15", nullptr, "place_town_ura_b2"}, {"mac_16", nullptr, "place_town_ura_01_out"}, {"mac_17", nullptr, "place_town_ura_b1_out"}, {"mac_19", nullptr, "place_town_ura_01"}};
-
-std::string place_key(const char* room, const char* door, const Figures& f) {
-    if (f.chapter) return "place_stg" + std::to_string(f.chapter) + '_' + std::to_string(f.part);
-    if (!strncmp(room, "dan_", 4)) return "dungeon_001";
-    for (const auto& t : kTowns)
-        if (!strcmp(t.room, room) && (!t.door || !strcmp(t.door, door))) return t.key;
-    return "";
-}
-
 uint32_t shade(uint32_t colour, float bright) { return mix(0, colour, bright); }
 bool in(const Rect& r, float x, float y) { return x >= r.x && y >= r.y && x < r.right() && y < r.bottom(); }
 Rect inset(const Rect& r, float by) { return {r.x + by, r.y + by, r.w - 2 * by, r.h - 2 * by}; }
@@ -199,10 +181,13 @@ struct LevelPage::Body {
         text(place(), {x, r.y, r.right() - x, r.h}, kName, kLetters, -1);
     }
     std::string part() const { return std::to_string(plan.figures.chapter) + '-' + std::to_string(plan.figures.part); }
+    std::string place_name;  // key of the message
     std::string place() {
-        // Where the player is now says more than the door: a lift leads on in the same room
-        const std::string here = plan.figures.chapter || strcmp(plan.room, s.room) != 0 ? std::string() : chapter_title(plan.room, s.place);
-        const std::string& name = message(here.empty() ? place_key(plan.room, s.door, plan.figures) : here);
+        const Figures& f = plan.figures;
+        if (f.chapter) place_name = "place_stg" + std::to_string(f.chapter) + '_' + std::to_string(f.part);
+        else if (!strncmp(plan.room, "dan_", 4)) place_name = "dungeon_001";
+        else if (!strcmp(plan.room, s.room)) place_name = chapter_title(plan.room, s.place);  // else the player is on the way to another room, and the name stays
+        const std::string& name = message(place_name);
         return floor() ? name + "  " + message("dungeon_002") + ' ' + std::to_string((floor() - 1) % 100 + 1) : name;
     }
     static Word kind_word(int sign) {

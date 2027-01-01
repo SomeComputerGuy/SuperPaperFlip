@@ -94,6 +94,7 @@ State read(const Addresses& from);  // between two steps, on the game's thread
 // ---- the running game
 void connect(const Addresses& from, uint64_t (*position)());  // position(): how much has been drawn once the picture of the last step is; null: at once
 void watch(bool on);  // any thread. Off: nothing is read
+bool connected();
 void forget();        // the game's thread: a state was loaded
 // Any thread: how it was when the picture was made that is seen, once so much has been drawn. `live`: the room then, or null
 State shown(uint64_t drawn, std::shared_ptr<const Live>* live = nullptr);
