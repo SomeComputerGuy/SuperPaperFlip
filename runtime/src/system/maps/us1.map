@@ -127,3 +127,5 @@ evt_choco_machine_get_bar func 81816458
 minigameRanking func 818613FC
 evtDoorWp data 8056C8A0
 hitGetMapEntryBbox func 800702B8
+compareDepths func 8005B060
+sortDrawn func 8019BBAC

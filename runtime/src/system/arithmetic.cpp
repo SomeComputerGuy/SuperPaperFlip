@@ -14,8 +14,8 @@ namespace console {
 
 namespace {
 
-PpcFunc g_own_root = nullptr, g_own_multiply = nullptr, g_own_place = nullptr, g_own_places = nullptr, g_own_projects = nullptr, g_own_reverb = nullptr, g_own_box = nullptr;
-uint32_t g_reverb_address = 0;
+PpcFunc g_own_root = nullptr, g_own_multiply = nullptr, g_own_place = nullptr, g_own_places = nullptr, g_own_projects = nullptr, g_own_reverb = nullptr, g_own_box = nullptr, g_own_sort = nullptr, g_own_compare = nullptr;
+uint32_t g_reverb_address = 0, g_sort_address = 0, g_compare_address = 0;
 
 // __ieee754_sqrt: bit by bit, always the same number of turns; correctly rounded as this processor's root is
 void root(Cpu* c) {
@@ -339,13 +339,170 @@ void box_of_room(Cpu* c) {
     if (c->preempt || !plain_pairs(c) || !can_fuse() || !box(c)) g_own_box(c);
 }
 
+// What is drawn, by its depth: (a, b), the addresses of two entries of a list of pointers
+int32_t compare(float a, float b) { return a > b ? 1 : a < b ? -1 : 0; }
+float depth_of(uint32_t drawn) { return std::bit_cast<float>(ld32(ld32(drawn) + 4)); }
+void compare_depths(Cpu* c) {
+    if (c->preempt) return g_own_compare(c);
+    c->r[3] = (uint32_t)compare(depth_of(c->r[3]), depth_of(c->r[4]));
+}
+
+// The inner function of the game's qsort: sorts a list of pointers, by calls of a function that compares two. With the one above its
+// numbers are read only once. Things of the same depth stay in the order that the game's own leaves them in, and so do the addresses on
+// the stack and its variables: hence the same steps with the same registers.
+struct Sorting {
+    static constexpr uint32_t kMost = 3072;  // the game stops with more
+    struct Item { uint32_t pointer; float depth; } items[kMost];
+    uint32_t list, address;
+    int64_t work = 0, most;
+    uint32_t compares, left, right, high, last, moved;  // the game's variables
+
+    Item& at(uint32_t a) { return items[(a - list) / 4]; }
+    int32_t compared(uint32_t a, uint32_t b) { return work += PPC_CALL_WORK, compare(at(a).depth, at(b).depth); }
+    void swap(uint32_t a, uint32_t b) { moved = at(a).pointer, std::swap(at(a), at(b)); }
+    void back(uint32_t from, uint32_t to) { work += (from - to) / 4 + 1; }
+
+    // `r`: registers 22 to 31 as they are at the call
+    bool sort(uint32_t from, uint32_t count, uint32_t stack, uint32_t lr, const uint32_t r[10]) {
+        st32(stack - 48, stack), st32(stack + 4, lr);
+        for (uint32_t i = 0; i < 10; i++) st32(stack - 40 + 4 * i, r[i]);
+        uint32_t pivot = r[2], start = r[3], middle = r[4], step = r[6];
+        for (;; back(0x598, 0x24)) {
+            if (work > most) return false;
+            const uint32_t end = last = from + 4 * (count - 1);
+            if (count == 2) {
+                if (compared(from, end) > 0) swap(from, end);
+                return true;
+            }
+            if (count == 4) {
+                left = from, middle = high = end, right = end - 4;
+            } else if (count < 40) {
+                middle = from + 4 * (count / 2);
+                if (compared(from, end) > 0) {
+                    if (compared(from, middle) < 0) moved = at(end).pointer, std::swap(at(end), at(middle)), std::swap(at(middle), at(from));
+                    else if (compared(middle, end) < 0) moved = at(from).pointer, std::swap(at(from), at(middle)), std::swap(at(middle), at(end));
+                    else swap(from, end);
+                } else if (compared(from, middle) > 0) {
+                    swap(from, middle);
+                } else if (compared(middle, end) > 0) {
+                    swap(middle, end);
+                }
+                if (count == 3) return true;
+                left = from + 4, high = last, right = last - 4;
+            } else {
+                // about the root of their number, evenly spread, until the one in the middle is right
+                uint32_t bits = ~0u, half = 32, log = 63;
+                for (; bits; back(0x23C, 0x200)) {
+                    const uint32_t next = half >> 1, one = bits & count;
+                    bits &= bits << (next ? next : 1);
+                    if (one) log -= half;
+                    else bits = half > 31 ? 0 : bits >> half;
+                    half = next;
+                }
+                const uint32_t size = log <= 32 ? 32 - log : 0, few = size & 1 ? 1u << (size >> 1) : uint32_t(int32_t(count) >> (size >> 1));
+                const uint32_t apart = count / few;
+                step = 4 * apart, start = from, last = from + (few - 1) * step, middle = from + uint32_t(int32_t(few + (few >> 31)) >> 1) * step;
+                for (;; back(0x3FC, 0x2A4)) {
+                    if (work > most) return false;
+                    left = start, high = right = last;
+                    const uint32_t between = (last - start) / 4;
+                    pivot = start + between / 2 / apart * step;
+                    for (;; back(0x394, 0x318)) {
+                        int32_t order = 0;
+                        for (; right >= left; right -= step) {
+                            back(0x320, 0x2E0);
+                            if ((order = compared(right, pivot)) < 0) break;
+                            if (order > 0) high = right;
+                        }
+                        if (order >= 0) break;
+                        for (; left < right; left += step) {
+                            back(0x3AC, 0x330);
+                            if ((order = compared(left, pivot)) >= 0) break;
+                        }
+                        if (order < 0) break;
+                        swap(left, right);
+                        if (order > 0) high = right;
+                        else pivot = right;
+                        left += step, right -= step;
+                    }
+                    uint32_t next = high;
+                    if (high < pivot) swap(high, pivot), next = high + step;
+                    if (next <= middle) start = next;
+                    else if (right >= middle) last = right;
+                    else break;
+                    if (start >= last) break;
+                }
+                left = from, last = high = right = end;
+            }
+            for (;; back(0x4D0, 0x450)) {
+                int32_t order = 0;
+                for (; right >= left; right -= 4) {
+                    back(0x45C, 0x418);
+                    if ((order = compared(right, middle)) < 0) break;
+                    if (order > 0) high = right;
+                }
+                if (order >= 0) break;
+                for (; left < right; left += 4) {
+                    back(0x4E8, 0x46C);
+                    if ((order = compared(left, middle)) >= 0) break;
+                }
+                if (order < 0) break;
+                swap(left, right);
+                if (order > 0) high = right;
+                else middle = right;
+                left += 4, right -= 4;
+            }
+            uint32_t above = high;
+            if (high < middle) swap(high, middle), above = high += 4;
+            uint32_t other = above, other_end = last;  // the smaller part is sorted by a call
+            if (int32_t(right - from) / 4 < int32_t(last - above) / 4) {
+                other = from, other_end = right;
+                left = right, right = from, from = above;
+            } else {
+                left = last, last = right, right = above;
+            }
+            count = uint32_t(int32_t(last - from) / 4) + 1;
+            if (other_end > other) {
+                work += PPC_CALL_WORK;
+                const uint32_t now[10] = {from, count, pivot, start, middle, end, step, 32, 0, 1};
+                if (!sort(other, uint32_t(int32_t(other_end - other) / 4) + 1, stack - 48, address + 0x594, now)) return false;
+            }
+            if (count <= 1) return true;
+        }
+    }
+};
+void sort_drawn(Cpu* c) {
+    const uint32_t list = c->r[3], count = c->r[4], code = g_sort_address;
+    Sorting s;
+    bool good = !c->preempt && count >= 2 && count <= Sorting::kMost;
+    const struct { uint32_t offset, code, Sorting::* to; } variables[] = {{0x3C, 0x818D, &Sorting::compares}, {0x80, 0x92CD, &Sorting::left}, {0x8C, 0x906D, &Sorting::right}, {0x88, 0x936D, &Sorting::high}, {0x34, 0x936D, &Sorting::last}, {0x64, 0x906D, &Sorting::moved}};
+    uint32_t places[6];
+    for (size_t i = 0; i < 6; i++) {  // the game's own says where its variables are: on each disc at another place
+        const uint32_t load = ld32(code + variables[i].offset);
+        good &= load >> 16 == variables[i].code;
+        places[i] = c->r[13] + uint32_t(int16_t(load));
+        s.*variables[i].to = ld32(places[i]);
+    }
+    if (!good || s.compares != g_compare_address) return g_own_sort(c);
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t drawn = ld32(list + 4 * i), object = ld32(drawn);
+        if (drawn - list < 4 * count || object + 4 - list < 4 * count) return g_own_sort(c);
+        s.items[i] = {drawn, std::bit_cast<float>(ld32(object + 4))};
+    }
+    s.list = list, s.address = code, s.most = c->budget;
+    if (!s.sort(list, count, c->r[1], c->lr, c->r + 22) || s.work > s.most) return g_own_sort(c);
+    c->budget -= (int32_t)s.work;
+    for (uint32_t i = 0; i < count; i++) st32(list + 4 * i, s.items[i].pointer);
+    for (size_t i = 1; i < 6; i++) st32(places[i], s.*variables[i].to);
+}
+
 }  // namespace
 
 std::span<const Arithmetic> arithmetic() {
     static const Arithmetic all[] = {
         {"__ieee754_sqrt", root, &g_own_root}, {"PSMTXConcat", multiply_matrices, &g_own_multiply}, {"PSMTXMultVec", place_point, &g_own_place},
         {"PSMTXMultVecArray", place_points, &g_own_places}, {"PSMTX44MultVecArray", project_points, &g_own_projects}, {"HandleReverb", reverb, &g_own_reverb, &g_reverb_address},
-        {"hitGetMapEntryBbox", box_of_room, &g_own_box}};
+        {"hitGetMapEntryBbox", box_of_room, &g_own_box}, {"compareDepths", compare_depths, &g_own_compare, &g_compare_address}, {"sortDrawn", sort_drawn, &g_own_sort, &g_sort_address}};
     return all;
 }
 
