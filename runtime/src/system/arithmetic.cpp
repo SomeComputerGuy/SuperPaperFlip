@@ -7,75 +7,17 @@
 
 #include "../guest_map.h"
 #include "../runtime.h"
-
-#if defined(__aarch64__)
-#include <arm_neon.h>
-#define FUSED
-#elif defined(__x86_64__)
-#include <immintrin.h>
-#define FUSED __attribute__((target("fma")))
-#endif
+#include "hits.h"
+#include "natives.h"
+#include "poses.h"
+#include "vectors.h"
 
 namespace console {
 
 namespace {
 
-PpcFunc g_own_root = nullptr, g_own_multiply = nullptr, g_own_place = nullptr, g_own_places = nullptr, g_own_projects = nullptr, g_own_reverb = nullptr;
-uint32_t g_reverb_address = 0;
-
-typedef float V4 __attribute__((vector_size(16)));
-typedef int32_t I4 __attribute__((vector_size(16)));
-#define INLINE static inline __attribute__((always_inline))
-
-// a function without calls that starts now, with `work` instructions of jumps back before the clock is looked at
-bool may_run(const Cpu* c, int64_t work) { return !c->preempt && c->budget >= work; }
-// pairs are plain numbers in memory
-bool plain_pairs(const Cpu* c) { return (c->gqr[0] >> 16 & 7) < 4 && (c->gqr[0] & 7) < 4; }
-
-INLINE V4 swapped(V4 v) {
-#if defined(__aarch64__)
-    return (V4)vrev32q_u8((uint8x16_t)v);
-#else
-    typedef uint32_t U4 __attribute__((vector_size(16)));
-    const U4 b = (U4)v, halves = b << 16 | b >> 16;
-    return (V4)((halves & 0x00FF00FF) << 8 | (halves >> 8 & 0x00FF00FF));
-#endif
-}
-INLINE V4 get(uint32_t at) {
-    V4 v;
-    std::memcpy(&v, ppc_ptr(at), 16);
-    return swapped(v);
-}
-INLINE void put(uint32_t at, V4 v, size_t size = 16) {
-    v = swapped(v);
-    std::memcpy(ppc_ptr(at), &v, size);
-}
-// where a result needs no second look: neither a NaN nor so small that the console makes it 0 (ppc_single)
-INLINE I4 usual(V4 v) {
-    const V4 size = (V4)((I4)v & 0x7FFFFFFF);
-    return (I4)(size > (float)PPC_MIN_SINGLE) | (I4)(v == 0);
-}
-INLINE bool everywhere(I4 yes) {
-#if defined(__aarch64__)
-    return vminvq_u32((uint32x4_t)yes) != 0;
-#else
-    return _mm_movemask_ps((__m128)yes) == 15;
-#endif
-}
-
-// x * y + z, rounded once
-#if defined(__aarch64__)
-INLINE V4 fused(V4 x, V4 y, V4 z) { return (V4)vfmaq_f32((float32x4_t)z, (float32x4_t)x, (float32x4_t)y); }
-bool can_fuse() { return true; }
-#else
-FUSED INLINE V4 fused(V4 x, V4 y, V4 z) { return (V4)_mm_fmadd_ps((__m128)x, (__m128)y, (__m128)z); }
-bool can_fuse() {
-    static const bool can = __builtin_cpu_supports("fma");
-    return can;
-}
-#endif
-#define LANES(a, b, i, j, k, l) __builtin_shufflevector(a, b, i, j, k, l)
-#define ALL(v, i) LANES(v, v, i, i, i, i)
+PpcFunc g_own_root = nullptr, g_own_multiply = nullptr, g_own_place = nullptr, g_own_places = nullptr, g_own_projects = nullptr, g_own_reverb = nullptr, g_own_box = nullptr, g_own_sort = nullptr, g_own_compare = nullptr;
+uint32_t g_reverb_address = 0, g_sort_address = 0, g_compare_address = 0;
 
 // __ieee754_sqrt: bit by bit, always the same number of turns; correctly rounded as this processor's root is
 void root(Cpu* c) {
@@ -211,24 +153,6 @@ FUSED void project_points(Cpu* c) {
 // The reverberation of the sound library (HandleReverb): for each of 96 samples and three channels some echoes, three
 // combs and three filters, all of them lines of samples that go round. The arithmetic of the three channels is the
 // same: they are done side by side.
-struct Quick {
-    I4 good = {-1, -1, -1, -1};
-    V4 seen(V4 v) { return good &= usual(v), v; }
-    V4 add(V4 a, V4 b) { return seen(a + b); }
-    V4 sub(V4 a, V4 b) { return seen(a - b); }
-    V4 mul(V4 a, V4 b) { return seen(a * b); }
-    bool ok() const { return everywhere(good); }
-};
-struct Exact {
-    template <typename Op> static V4 each(V4 a, V4 b, Op op) {
-        for (int i = 0; i < 3; i++) a[i] = (float)op(a[i], b[i]);
-        return a;
-    }
-    V4 add(V4 a, V4 b) { return each(a, b, ppc_adds); }
-    V4 sub(V4 a, V4 b) { return each(a, b, ppc_subs); }
-    V4 mul(V4 a, V4 b) { return each(a, b, ppc_muls); }
-    bool ok() const { return true; }
-};
 constexpr int kChannels = 3;
 constexpr uint32_t kSamples = 96;
 
@@ -371,12 +295,217 @@ void reverb(Cpu* c) {
     }
 }
 
+// hitGetMapEntryBbox (room, low, high): the box around the shapes of a room that one can run into, from two corners of each
+// in its own place; 0 0 0 is always in it. The game calls PSMTXMultVec twice for each shape.
+FUSED bool box(Cpu* c) {
+    constexpr uint32_t kActive = 1688, kGroup = 844, kRoom = 420, kCount = 392, kShapes = 396;  // the groups of rooms, a room
+    constexpr uint32_t kShape = 276, kPart = 8, kMatrix = 12;                                   // a shape
+    constexpr uint32_t kCorners = 60, kVertices = 92;                                           // its part of the room's file
+    const uint32_t before = c->r[1], frame = before - 80, to[] = {c->r[4], c->r[5]};
+    if (to[0] - before > 1 << 16 || to[1] - before > 1 << 16 || to[0] - to[1] + 11 < 23) return false;  // two places on the stack, as all callers have them
+    const uint32_t rooms = ld32(g_map_work), group = rooms + ld32(rooms + kActive) * kGroup, room = group + c->r[3] * kRoom;
+    const uint32_t count = ld32(room + kCount);
+    if (count > 1 << 16 || !may_run(c, 3 * PPC_CALL_WORK + int64_t(count) * (80 + 2 * PPC_CALL_WORK))) return false;
+    uint32_t work = 3 * PPC_CALL_WORK + 80 * count, matrix = group, corner = c->r[3] * kRoom;
+    V4 low = {}, high = {}, last = {};
+    I4 good = {-1, -1, -1, -1};
+    for (uint32_t i = 0, shape = ld32(room + kShapes); i < count; i++, shape += kShape) {
+        const uint32_t part = corner = ld32(shape + kPart);
+        if (!part || !ld32(part + kVertices)) continue;
+        matrix = shape + kMatrix, corner = part + kCorners + 12, work += 2 * PPC_CALL_WORK;
+        const V4 a = get(matrix), b = get(matrix + 16), d = get(matrix + 32);
+        const V4 xy = LANES(a, b, 0, 4, 1, 5), zw = LANES(a, b, 2, 6, 3, 7);
+        const V4 x = LANES(xy, d, 0, 1, 4, 4), y = LANES(xy, d, 2, 3, 5, 5), z = LANES(zw, d, 0, 1, 6, 6), w = LANES(zw, d, 2, 3, 7, 7);
+        const V4 first = get(part + kCorners), second = get(part + kCorners + 8);
+        const auto take = [&](V4 by_x, V4 by_y, V4 by_z) FUSED {
+            const V4 p = x * by_x, q = y * by_y, r = fused(z, by_z, p), s = w + q;
+            last = r + s;
+            good &= usual(p) & usual(q) & usual(r) & usual(s) & usual(last);
+            const I4 less = low > last, more = high < last;
+            low = (V4)(((I4)last & less) | ((I4)low & ~less)), high = (V4)(((I4)last & more) | ((I4)high & ~more));
+        };
+        take(ALL(first, 0), ALL(first, 1), ALL(first, 2));
+        take(ALL(second, 1), ALL(second, 2), ALL(second, 3));
+    }
+    if (!everywhere(good)) return false;
+    c->budget -= (int32_t)work;
+    st32(frame, before), st32(before + 4, c->lr);
+    for (uint32_t i = 27; i < 32; i++) st32(before - 4 * (32 - i), c->r[i]);
+    for (uint32_t at = 20; at < 44; at += 4) st32(frame + at, 0);
+    if (matrix != group) put(frame + 8, last, 12);
+    put(to[0], low, 12), put(to[1], high, 12);
+    c->r[3] = matrix, c->r[4] = corner;
+    return true;
+}
+void box_of_room(Cpu* c) {
+    if (c->preempt || !plain_pairs(c) || !can_fuse() || !box(c)) g_own_box(c);
+}
+
+// What is drawn, by its depth: (a, b), the addresses of two entries of a list of pointers
+int32_t compare(float a, float b) { return a > b ? 1 : a < b ? -1 : 0; }
+float depth_of(uint32_t drawn) { return std::bit_cast<float>(ld32(ld32(drawn) + 4)); }
+void compare_depths(Cpu* c) {
+    if (c->preempt) return g_own_compare(c);
+    c->r[3] = (uint32_t)compare(depth_of(c->r[3]), depth_of(c->r[4]));
+}
+
+// The inner function of the game's qsort: sorts a list of pointers, by calls of a function that compares two. With the one above its
+// numbers are read only once. Things of the same depth stay in the order that the game's own leaves them in, and so do the addresses on
+// the stack and its variables: hence the same steps with the same registers.
+struct Sorting {
+    static constexpr uint32_t kMost = 3072;  // the game stops with more
+    struct Item { uint32_t pointer; float depth; } items[kMost];
+    uint32_t list, address;
+    int64_t work = 0, most;
+    uint32_t compares, left, right, high, last, moved;  // the game's variables
+
+    Item& at(uint32_t a) { return items[(a - list) / 4]; }
+    int32_t compared(uint32_t a, uint32_t b) { return work += PPC_CALL_WORK, compare(at(a).depth, at(b).depth); }
+    void swap(uint32_t a, uint32_t b) { moved = at(a).pointer, std::swap(at(a), at(b)); }
+    void back(uint32_t from, uint32_t to) { work += (from - to) / 4 + 1; }
+
+    // `r`: registers 22 to 31 as they are at the call
+    bool sort(uint32_t from, uint32_t count, uint32_t stack, uint32_t lr, const uint32_t r[10]) {
+        st32(stack - 48, stack), st32(stack + 4, lr);
+        for (uint32_t i = 0; i < 10; i++) st32(stack - 40 + 4 * i, r[i]);
+        uint32_t pivot = r[2], start = r[3], middle = r[4], step = r[6];
+        for (;; back(0x598, 0x24)) {
+            if (work > most) return false;
+            const uint32_t end = last = from + 4 * (count - 1);
+            if (count == 2) {
+                if (compared(from, end) > 0) swap(from, end);
+                return true;
+            }
+            if (count == 4) {
+                left = from, middle = high = end, right = end - 4;
+            } else if (count < 40) {
+                middle = from + 4 * (count / 2);
+                if (compared(from, end) > 0) {
+                    if (compared(from, middle) < 0) moved = at(end).pointer, std::swap(at(end), at(middle)), std::swap(at(middle), at(from));
+                    else if (compared(middle, end) < 0) moved = at(from).pointer, std::swap(at(from), at(middle)), std::swap(at(middle), at(end));
+                    else swap(from, end);
+                } else if (compared(from, middle) > 0) {
+                    swap(from, middle);
+                } else if (compared(middle, end) > 0) {
+                    swap(middle, end);
+                }
+                if (count == 3) return true;
+                left = from + 4, high = last, right = last - 4;
+            } else {
+                // about the root of their number, evenly spread, until the one in the middle is right
+                uint32_t bits = ~0u, half = 32, log = 63;
+                for (; bits; back(0x23C, 0x200)) {
+                    const uint32_t next = half >> 1, one = bits & count;
+                    bits &= bits << (next ? next : 1);
+                    if (one) log -= half;
+                    else bits = half > 31 ? 0 : bits >> half;
+                    half = next;
+                }
+                const uint32_t size = log <= 32 ? 32 - log : 0, few = size & 1 ? 1u << (size >> 1) : uint32_t(int32_t(count) >> (size >> 1));
+                const uint32_t apart = count / few;
+                step = 4 * apart, start = from, last = from + (few - 1) * step, middle = from + uint32_t(int32_t(few + (few >> 31)) >> 1) * step;
+                for (;; back(0x3FC, 0x2A4)) {
+                    if (work > most) return false;
+                    left = start, high = right = last;
+                    const uint32_t between = (last - start) / 4;
+                    pivot = start + between / 2 / apart * step;
+                    for (;; back(0x394, 0x318)) {
+                        int32_t order = 0;
+                        for (; right >= left; right -= step) {
+                            back(0x320, 0x2E0);
+                            if ((order = compared(right, pivot)) < 0) break;
+                            if (order > 0) high = right;
+                        }
+                        if (order >= 0) break;
+                        for (; left < right; left += step) {
+                            back(0x3AC, 0x330);
+                            if ((order = compared(left, pivot)) >= 0) break;
+                        }
+                        if (order < 0) break;
+                        swap(left, right);
+                        if (order > 0) high = right;
+                        else pivot = right;
+                        left += step, right -= step;
+                    }
+                    uint32_t next = high;
+                    if (high < pivot) swap(high, pivot), next = high + step;
+                    if (next <= middle) start = next;
+                    else if (right >= middle) last = right;
+                    else break;
+                    if (start >= last) break;
+                }
+                left = from, last = high = right = end;
+            }
+            for (;; back(0x4D0, 0x450)) {
+                int32_t order = 0;
+                for (; right >= left; right -= 4) {
+                    back(0x45C, 0x418);
+                    if ((order = compared(right, middle)) < 0) break;
+                    if (order > 0) high = right;
+                }
+                if (order >= 0) break;
+                for (; left < right; left += 4) {
+                    back(0x4E8, 0x46C);
+                    if ((order = compared(left, middle)) >= 0) break;
+                }
+                if (order < 0) break;
+                swap(left, right);
+                if (order > 0) high = right;
+                else middle = right;
+                left += 4, right -= 4;
+            }
+            uint32_t above = high;
+            if (high < middle) swap(high, middle), above = high += 4;
+            uint32_t other = above, other_end = last;  // the smaller part is sorted by a call
+            if (int32_t(right - from) / 4 < int32_t(last - above) / 4) {
+                other = from, other_end = right;
+                left = right, right = from, from = above;
+            } else {
+                left = last, last = right, right = above;
+            }
+            count = uint32_t(int32_t(last - from) / 4) + 1;
+            if (other_end > other) {
+                work += PPC_CALL_WORK;
+                const uint32_t now[10] = {from, count, pivot, start, middle, end, step, 32, 0, 1};
+                if (!sort(other, uint32_t(int32_t(other_end - other) / 4) + 1, stack - 48, address + 0x594, now)) return false;
+            }
+            if (count <= 1) return true;
+        }
+    }
+};
+void sort_drawn(Cpu* c) {
+    const uint32_t list = c->r[3], count = c->r[4], code = g_sort_address;
+    Sorting s;
+    bool good = !c->preempt && count >= 2 && count <= Sorting::kMost;
+    const struct { uint32_t offset, code, Sorting::* to; } variables[] = {{0x3C, 0x818D, &Sorting::compares}, {0x80, 0x92CD, &Sorting::left}, {0x8C, 0x906D, &Sorting::right}, {0x88, 0x936D, &Sorting::high}, {0x34, 0x936D, &Sorting::last}, {0x64, 0x906D, &Sorting::moved}};
+    uint32_t places[6];
+    for (size_t i = 0; i < 6; i++) {  // the game's own says where its variables are: on each disc at another place
+        const uint32_t load = ld32(code + variables[i].offset);
+        good &= load >> 16 == variables[i].code;
+        places[i] = c->r[13] + uint32_t(int16_t(load));
+        s.*variables[i].to = ld32(places[i]);
+    }
+    if (!good || s.compares != g_compare_address) return g_own_sort(c);
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t drawn = ld32(list + 4 * i), object = ld32(drawn);
+        if (drawn - list < 4 * count || object + 4 - list < 4 * count) return g_own_sort(c);
+        s.items[i] = {drawn, std::bit_cast<float>(ld32(object + 4))};
+    }
+    s.list = list, s.address = code, s.most = c->budget;
+    if (!s.sort(list, count, c->r[1], c->lr, c->r + 22) || s.work > s.most) return g_own_sort(c);
+    c->budget -= (int32_t)s.work;
+    for (uint32_t i = 0; i < count; i++) st32(list + 4 * i, s.items[i].pointer);
+    for (size_t i = 1; i < 6; i++) st32(places[i], s.*variables[i].to);
+}
+
 }  // namespace
 
 std::span<const Arithmetic> arithmetic() {
     static const Arithmetic all[] = {
         {"__ieee754_sqrt", root, &g_own_root}, {"PSMTXConcat", multiply_matrices, &g_own_multiply}, {"PSMTXMultVec", place_point, &g_own_place},
-        {"PSMTXMultVecArray", place_points, &g_own_places}, {"PSMTX44MultVecArray", project_points, &g_own_projects}, {"HandleReverb", reverb, &g_own_reverb, &g_reverb_address}};
+        {"PSMTXMultVecArray", place_points, &g_own_places}, {"PSMTX44MultVecArray", project_points, &g_own_projects}, {"HandleReverb", reverb, &g_own_reverb, &g_reverb_address},
+        {"hitGetMapEntryBbox", box_of_room, &g_own_box}, {"compareDepths", compare_depths, &g_own_compare, &g_compare_address}, {"sortDrawn", sort_drawn, &g_own_sort, &g_sort_address},
+        {"hitRays", hit_rays, &g_own_hit_rays, &g_hit_rays_address}, {"hitCheckVecFilter", hit_ray, &g_own_hit_ray, &g_hit_ray_address}, {"animPoseMain", pose, &g_own_pose, &g_pose_address}};
     return all;
 }
 

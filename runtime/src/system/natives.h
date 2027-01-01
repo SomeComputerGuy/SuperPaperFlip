@@ -27,6 +27,7 @@ bool fits(const recomp::Program& program, const Map& map);
 
 bool find_addresses(const Map& map, Addresses& addresses, std::string& err);
 std::vector<recomp::Native> find_natives(const Map& map);
+extern uint32_t g_map_work;  // where the game keeps the address of its rooms (find_natives)
 
 // What we change in the program itself: the title screen fills the picture.
 recomp::CodePatch changes(const Map& map, bool own_options);  // Settings::own_options

@@ -127,3 +127,9 @@ __spsndSFXOn func 802381C4
 evt_choco_machine_get_bar func 81816458
 minigameRanking func 818613FC
 evtDoorWp data 80542340
+hitGetMapEntryBbox func 80070298
+compareDepths func 8005B040
+sortDrawn func 8019BB40
+hitCheckVecFilter func 8006E668
+hitRays func 80070F9C
+animPoseMain func 80045170

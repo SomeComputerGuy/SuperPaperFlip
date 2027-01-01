@@ -18,6 +18,8 @@
 
 namespace console {
 
+uint32_t g_map_work = 0;
+
 namespace {
 
 wii::Module g_module;
@@ -102,8 +104,6 @@ int32_t compare(uint32_t a, uint32_t b) {
 void compare_texts(Cpu* c) {
     if (!goes_on(c, g_own_compare)) c->r[3] = (uint32_t)compare(c->r[3], c->r[4]);
 }
-
-uint32_t g_map_work = 0;  // where the game keeps the address of its rooms
 
 // hitNameToPtr (name): the first shape of the room to run into that has this name, or 0. The game's scripts ask for them by name all the
 // time, and it compares the name with that of each: a quarter of what a room costs.
