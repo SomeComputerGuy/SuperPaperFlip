@@ -9,7 +9,7 @@ on Android, Windows, Linux and Mac.
 
 <div align="center">
 
-[<img src="https://img.shields.io/github/v/release/SomeComputerGuy/SuperPaperFlip?include_prereleases&style=for-the-badge&label=Newest%20alpha" alt="Newest alpha" height="28">](https://github.com/SomeComputerGuy/SuperPaperFlip/releases) [<img src="https://img.shields.io/github/downloads/SomeComputerGuy/SuperPaperFlip/total?style=for-the-badge&label=Downloads" alt="Total downloads" height="28">](https://github.com/SomeComputerGuy/SuperPaperFlip/releases) [<img src="https://img.shields.io/badge/Obtainium-Add%20to%20Obtainium-blueviolet?style=for-the-badge&logo=android" alt="Add to Obtainium" height="28">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.somecomputerguy.superpaperflip%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSomeComputerGuy%2FSuperPaperFlip%22%2C%22author%22%3A%22SomeComputerGuy%22%2C%22name%22%3A%22SuperPaperFlip%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)
+[<img src="https://img.shields.io/github/v/release/SomeComputerGuy/SuperPaperFlip?include_prereleases&style=for-the-badge&label=Newest%20version" alt="Newest version" height="28">](https://github.com/SomeComputerGuy/SuperPaperFlip/releases) [<img src="https://img.shields.io/github/downloads/SomeComputerGuy/SuperPaperFlip/total?style=for-the-badge&label=Downloads" alt="Total downloads" height="28">](https://github.com/SomeComputerGuy/SuperPaperFlip/releases) [<img src="https://img.shields.io/badge/Obtainium-Add%20to%20Obtainium-blueviolet?style=for-the-badge&logo=android" alt="Add to Obtainium" height="28">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.somecomputerguy.superpaperflip%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSomeComputerGuy%2FSuperPaperFlip%22%2C%22author%22%3A%22SomeComputerGuy%22%2C%22name%22%3A%22SuperPaperFlip%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)
 
 </div>
 
@@ -17,8 +17,8 @@ on Android, Windows, Linux and Mac.
 - **Every release:** the game starts from all eight Wii discs (USA, Europe, Japan and Korea).
 
 > [!IMPORTANT]
-> **This is an alpha build.** Official testing begins in the week of January 4, 2027.
-> Expect bugs, and back up your save. You can try it already: [get the alpha](https://github.com/SomeComputerGuy/SuperPaperFlip/releases).
+> **This is a release candidate for 0.1.0.** Official testing begins in the week of January 4, 2027.
+> Expect bugs, and back up your save. You can try it already: [get the newest version](https://github.com/SomeComputerGuy/SuperPaperFlip/releases).
 
 ## Legal
 
@@ -80,7 +80,7 @@ At its first start, SuperPaperFlip asks whether it may look for new versions on 
 
 The packages for Windows, Linux and Mac are ready for [RecompLauncher](https://github.com/elripalda/RecompLauncher), but SuperPaperFlip is not in its list of games yet. Setting the game up and starting it from there is only tried on Linux.
 
-Use Obtainium? The **Add to Obtainium** button at the top of this page adds SuperPaperFlip to it, with alpha versions included.
+Use Obtainium? The **Add to Obtainium** button at the top of this page adds SuperPaperFlip to it, with test versions included.
 
 | System | Needs |
 | --- | --- |
@@ -220,7 +220,7 @@ You can also [build it yourself](docs/BUILD.md).
 
 ## Features
 
-**In the alpha build**
+**In the newest version**
 
 - **The game:** all eight discs run from a new save file to Flipside, the town where the adventure starts
 - **Controls:** play with a controller, by touch, or with keyboard and mouse

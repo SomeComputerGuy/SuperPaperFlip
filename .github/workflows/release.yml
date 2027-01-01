@@ -80,7 +80,7 @@ jobs:
           SUPERPAPERFLIP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SUPERPAPERFLIP_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SUPERPAPERFLIP_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon -PsuperpaperflipPublicRelease=true -PsuperpaperflipAbi=${{ matrix.abi }} "-PsuperpaperflipVersionCode=$((GITHUB_RUN_NUMBER + 300))" "-PsuperpaperflipVersionName=${VERSION_NAME#v}" :app:assembleRelease
+        run: ./gradlew --no-daemon -PsuperpaperflipPublicRelease=true -PsuperpaperflipAbi=${{ matrix.abi }} "-PsuperpaperflipVersionCode=$((GITHUB_RUN_NUMBER + 400))" "-PsuperpaperflipVersionName=${VERSION_NAME#v}" :app:assembleRelease
 
       - name: Legal check and certificate
         env:

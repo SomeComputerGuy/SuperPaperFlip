@@ -2,7 +2,7 @@
 
 # Features
 
-**Now** means that it is in the alpha build, **planned** means that it is not there yet.
+**Now** means that it is in the newest version, **planned** means that it is not there yet.
 
 ## Platforms
 
