@@ -20,7 +20,7 @@ void set(State& s, uint32_t flag) { s.flags[flag / 32] |= 1u << flag % 32; }
 void known() {
     check(chapter_room("he1_01") >= 0 && chapter_room("mac_02") >= 0 && chapter_room("tst_01") < 0 && chapter_room("sp4_09") < 0 && chapter_room("mac_22") < 0, "the rooms of the story, without what is not in use");
     check(chapter_page(chapter_room("he1_04")).size() == 6 && chapter_page(chapter_room("mac_12")).size() > 10 && chapter_page(chapter_room("mac_02")).size() > 10, "each part has a page, and each town");
-    check(chapter_page(chapter_room("wa1_05")).empty() && chapter_page(chapter_room("dan_21")).empty() && chapter_page(-1).empty(), "not where all rooms are alike");
+    check(chapter_page(chapter_room("wa1_05")).size() > 25 && chapter_page(chapter_room("dan_21")).empty() && chapter_page(-1).empty(), "not where all rooms are alike");
     const auto open = [](const char* room, int story) { return chapter_open(chapter_room(room), at(room, story), 0).size(); };
     check(open("he1_01", 12) == 5 && open("he1_01", 14) == 6, "Bestovius' house comes with the story");
     check(open("he4_01", 40) < open("he4_01", 60) && open("he4_01", 421) == chapter_page(chapter_room("he4_01")).size(), "so do the rooms behind locked doors");
@@ -30,6 +30,7 @@ void known() {
     check(chapter_floor("mac_02", "mac_01") == 1 && chapter_floor("mac_02", "mac_09") == -1 && chapter_floor("mac_09", "mac_02") == 1 && chapter_floor("mac_02", "he1_01") == 0, "up is up");
     check(chapter_label("mac_02", tower, "ta1_01") == "3" && chapter_label("mac_02", street, "mac_09") == "place_town_01" && chapter_label("mac_06", street, "mac_02") == "place_town_02_out" && chapter_label("he1_01", street, "he1_02").empty(), "what is written at a way");
     check(chapter_person("mac_02", "dearu", at("mac_02", 20)) && !chapter_person("mac_02", "dearu", at("mac_02", 177)) && !chapter_person("mac_02", "man", at("mac_02", 20)) && !chapter_person("mac_01", "dodon", at("mac_01", 421)), "who is looked for");
+    check(chapter_title("mac_02", tower) == "place_town_tw" && chapter_title("mac_02", street) == "place_town_02" && chapter_title("wa1_05", street).empty() && chapter_title("he1_01", street).empty(), "the title and the map call a place the same");
 }
 
 void marks() {
@@ -56,7 +57,7 @@ void pages() {
     const auto dot = [](auto&&) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; };
     std::string cramped;
     for (const char* room : {"he1_01", "he2_01", "he3_01", "he4_01", "mi1_01", "mi2_01", "mi3_01", "mi4_01", "ta1_01", "ta2_01", "ta3_01", "ta4_01", "sp1_01", "sp2_01", "sp3_01", "sp4_01", "gn1_01", "gn2_01", "gn3_01", "gn4_01", "an1_01", "an2_01", "an3_01", "an4_01",
-                             "ls1_01", "ls2_01", "ls3_01", "ls4_01", "mac_02", "mac_12"}) {
+                             "wa1_02", "wa2_01", "wa3_01", "wa4_01", "ls1_01", "ls2_01", "ls3_01", "ls4_01", "mac_02", "mac_12"}) {
         State s = at(room, 421);
         for (uint32_t& f : s.flags) f = ~0u;
         for (const auto& [w, h] : {std::pair{1192.0f, 272.0f}, {590.0f, 556.0f}, {1192.0f, 400.0f}}) {
@@ -70,7 +71,7 @@ void pages() {
                 if (!p.text.empty()) check(p.h >= 24, std::string(room) + ": a name is large enough to read");
                 else if (p.h < 25) cramped += std::string(" ") + room + ":" + std::to_string((int)p.h) + "x" + std::to_string((int)p.w);
                 for (const Sprite& o : all)
-                    if (&o != &p && &o != &all[0] && &p != &all[0]) check(std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x) < 2 || std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y) < 2, std::string(room) + ": two signs or names on top of each other at " + std::to_string((int)p.x) + " " + std::to_string((int)p.y));
+                    if (&o != &p && &o != &all[0] && &p != &all[0]) check(std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x) < (o.text.empty() && p.text.empty() ? -2 : 2) || std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y) < 2, std::string(room) + ": two signs or names on top of each other at " + std::to_string((int)p.x) + " " + std::to_string((int)p.y));
             }
         }
     }

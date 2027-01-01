@@ -75,8 +75,8 @@ void shows() {
     check(right() == 1240, "all of it is on the display");
     t.run(1, 1920, 1080);
     check(right() == 1920 && t.has("settings"), "it fills a wider one");
-    strcpy(t.s.room, "mac_02"), strcpy(t.s.door, "dokan_2"), t.run(60);
-    check(t.says("<place_town_02_out>") && !t.says("1-1"), "in the towns the name goes by the door, too");
+    strcpy(t.s.room, "mac_02"), t.s.place[2] = 1500, t.run(60);
+    check(t.says("<place_town_02_out>") && !t.says("1-1"), "in the towns the name goes by where in the room the player is");
 }
 
 void switches() {
@@ -140,20 +140,18 @@ void fingers() {
 
 void maps() {
     Shown t;
-    const auto tall = [&] {
-        float most = 0;
-        for (const Piece& p : t.all) if (p.kind == Piece::Field) most = std::max(most, p.h);
-        return most;
+    const auto area = [&] {  // of the last one: the chapter's
+        float one = 0;
+        for (const Piece& p : t.all) if (p.kind == Piece::Field) one = p.w * p.h;
+        return one;
     };
-    const float small = tall();
-    check(t.has("chapter") && small > 100 && small < 300 && t.page.map().find("he1_01 at he1_01") != std::string::npos, "the part's rooms below the room's map " + t.page.map());
-    check(t.tap("chapter").sound == Order::Cursor && tall() > 1.5f * small, "a tap makes them the large map");
+    const float small = area();
+    check(t.has("chapter") && t.page.map().find("he1_01 at he1_01") != std::string::npos, "the part's rooms beside the room's map " + t.page.map());
+    check(t.tap("chapter").sound == Order::Cursor && area() > 1.3f * small, "a tap makes them the large map");
     t.tap("chapter");
-    check(tall() == small, "and small again");
+    check(area() == small, "and small again");
     strcpy(t.s.room, "wa1_05"), t.run(60);
-    check(!t.has("chapter") && t.says("1") && t.says("25") && !t.says("26"), "the gates of Sammer's Kingdom are numbers");
-    strcpy(t.s.room, "wa3_25"), t.run(60);
-    check(t.says("51") && t.says("75") && !t.says("50"), "in each part its own");
+    check(t.has("chapter") && t.says("1") && t.says("25") && !t.says("26"), "the gates of Sammer's Kingdom have their numbers");
     strcpy(t.s.room, "dan_21"), t.s.numbers[0] = 19, t.run(60);
     const auto chests = [&] { return std::ranges::count_if(t.all, [](const Piece& p) { return p.kind == Piece::Picture && p.y > 690 && p.y < 800; }); };
     check(t.says("<dungeon_001>  <dungeon_002> 20") && t.says("100") && chests() == 9, "the floor of the Pit, and the chests that are left");

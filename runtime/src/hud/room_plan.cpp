@@ -155,16 +155,21 @@ void Drawing::floor(const std::vector<uint8_t>* fate, uint32_t which) {
 
 }  // namespace
 
-RoomPlan room_plan(const Ground& r, Rect e, const Storeys& storeys, int storey, const std::vector<uint8_t>* side, const Tones& tones, float w, float h, float unit) {
-    constexpr float kPad = 15, kTop = 36;
-    const float pad = kPad * unit, top = kTop * unit, most = kLargestScale * unit + 1;
+RoomPlan room_plan(const Ground& r, Rect e, const Storeys& storeys, int storey, const std::vector<uint8_t>* side, const Tones& tones, float w, float h, float unit, const std::vector<Stand>& stands) {
+    constexpr float kPad = 15, kTop = 36, kMostTop = 0.4f;
+    const float pad = kPad * unit, most = kLargestScale * unit + 1;
     float least = kNearest * unit;
     RoomPlan p;
     const float dx = std::max(1.0f, e.w), dz = std::max(1.0f, e.h);
-    const float fit = std::min({(w - 2 * pad) / dx, (h - pad - top) / dz, most});
-    const float limit = std::min({(kLargest - 2 * pad) / dx, (kLargest - pad - top) / dz, std::sqrt(kPixels / dx / dz)});
+    float fit = 0, top = kTop * unit;
     if (std::min(dx, dz) < kNarrow) least = std::max(least, std::min(most, kBand * unit / std::min(dx, dz)));
-    p.scale = least > fit * kScrolls ? std::max(fit, std::min(least, limit)) : fit;
+    // Above the ground there is room for the signs that stand on it: how much depends on the scale, and the scale on that.
+    for (int i = 0; i < 4; i++) {
+        fit = std::min({(w - 2 * pad) / dx, (h - pad - top) / dz, most});
+        const float limit = std::min({(kLargest - 2 * pad) / dx, (kLargest - pad - top) / dz, std::sqrt(kPixels / dx / dz)});
+        p.scale = least > fit * kScrolls ? std::max(fit, std::min(least, limit)) : fit;
+        for (const Stand& s : stands) top = std::max(top, std::min(kMostTop * h, s.tall - (s.z - e.y) * p.scale));
+    }
     const float bw = std::max(w, dx * p.scale + 2 * pad), bh = std::max(h, dz * p.scale + pad + top);
     p.x = e.x - (bw / p.scale - dx) / 2;
     p.z = e.y - (top + (bh - pad - top - dz * p.scale) / 2) / p.scale;

@@ -7,6 +7,7 @@
 #include <cstring>
 #include <deque>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 
@@ -18,7 +19,7 @@ namespace hud {
 
 namespace {
 
-constexpr float kLost = -1e9f, kPin = 34, kHeadTall = 60, kHeadUp = 30, kHead = 25, kSignTall = 54, kFadeEdge = 60, kTextTall = 34, kNumbered = 0.66f;
+constexpr float kLost = -1e9f, kPin = 34, kHeadTall = 60, kHeadUp = 30, kHead = 25, kSignTall = 54, kFadeEdge = 60, kTextTall = 34, kNumbered = 0.66f, kInside = 6, kApart = 4;
 constexpr float kStoreyFade = 0.35f, kStoreyWait = 0.25f, kFaint = 0.35f, kSure = 2, kFoot = 0.4f, kGone = -900;
 constexpr size_t kKept = 4;  // from the side and from above, and one more of each: another storey, or how it was before something moved
 constexpr uint32_t kWhite = 0xFFFFFF;
@@ -109,7 +110,7 @@ ImagePtr edge(int side) {
 
 struct View {  // a drawn map
     uint64_t look = 0, depth = 0;
-    bool deep = false;
+    bool deep = false, turned = false;
     Ground ground;
     std::shared_ptr<const Storeys> storeys;
     RoomPlan plan;
@@ -134,7 +135,10 @@ bool View::hides(float x, float y, float z) const {
 }
 
 struct Point { float x, y, z; };
-Point on_map(bool deep, const float (&p)[3]) { return deep ? Point{p[0] * kSmaller, p[1] * kSmaller, p[2] * kSmaller} : Point{p[0] * kSmaller, 0, -p[1] * kSmaller}; }
+Point on_map(bool deep, bool turned, const float (&p)[3]) {
+    const float side = turned ? -kSmaller : kSmaller;
+    return deep ? Point{p[0] * side, p[1] * kSmaller, p[2] * side} : Point{p[0] * side, 0, -p[1] * kSmaller};
+}
 
 struct Want {
     int icon;
@@ -149,9 +153,12 @@ struct Marker {
     int n = 1, storey = 0, kind = 0;  // kind: of the icons
     bool faint = false;
     std::string text;  // what it leads to
+    bool way() const { return !kind || kind >= art::kSigns; }
+    bool numbered() const { return text.size() == 1; }  // the doors of the chapters, side by side
     float wide() const { return tall * (float)icon->w / (float)icon->h; }
 };
 
+static_assert((int)art::Sign::Door == 0);
 // Which button shows or hides it; 0: none
 int kind_of(const Marker& k) { return k.kind >= art::kSigns ? 0 : (int)art::group((art::Sign)k.kind); }
 
@@ -188,6 +195,7 @@ struct RoomMap::Page {
     bool hidden(const Marker& k) const {
         return kind_of(k) > 0 && !(signs >> kind_of(k) & 1);
     }
+    float raised = 0;  // how much higher than usual the player's head is
     float zoom = 1;  // below 1 while the whole room is seen
     float fade = 1, waited = 0, astray = 0, mx = kLost, mz = 0;
     int storey = 0;
@@ -204,12 +212,13 @@ struct RoomMap::Page {
     void keep(const std::shared_ptr<const View>& v);
     void stand(std::shared_ptr<const View> v);
     void build(std::shared_ptr<const View> same, int to);
-    std::vector<Want> wants(bool persons) const;
+    std::vector<Want> wants(bool persons, bool deep) const;
     void mark();
     void meet();
     void place(float seconds);
     std::vector<Sprite> draw(float seconds);
-    Point player() const { return on_map(view->deep, now.place); }
+    Point player() const { return on_map(view->deep, view->turned, now.place); }
+    float above(float x, float y, float wide, float tall) const;
     int storey_of(const View& v, const Point& p) const { return v.deep ? v.storeys->storey(p.x, p.y, p.z, 0, 0) : 0; }
 };
 
@@ -217,18 +226,18 @@ void RoomMap::Page::enter(const char* name) {
     memset(room, 0, sizeof room);
     strncpy(room, name, sizeof room - 1);
     live = peopled = nullptr, view = before = nullptr, now = {}, kept.clear();
-    building = off_map = false, fade = 1, waited = astray = 0, mx = kLost, storey = 0;
+    building = off_map = false, fade = 1, waited = astray = 0, mx = kLost, raised = 0, storey = 0;
     wanted.clear(), markers.clear(), people.clear(), people_shown = 0, marked = nullptr;
     if (figures.size() > 60) figures.clear();
 }
 
 // The map of how it is now, from the player's storey or from another one: a kept one, or one that is drawn.
 void RoomMap::Page::show_storey(int to) {
-    const Point p = on_map(now.deep, now.place);
+    const Point p = on_map(now.deep, now.turned, now.place);
     const uint64_t depth = now.deep ? 0 : depth_key(*live, now.place[2]);
     std::shared_ptr<const View> same;  // the same ground
     for (const auto& v : kept) {
-        if (v->deep != now.deep || v->look != live->look || v->depth != depth) continue;
+        if (v->deep != now.deep || v->turned != now.turned || v->look != live->look || v->depth != depth) continue;
         if (!same) same = v, to = to < 0 ? v->storeys->storey(p.x, p.y, p.z, 0, 0) : to;
         if (v->plan.storey == to) return stand(v);
     }
@@ -247,23 +256,30 @@ void RoomMap::Page::stand(std::shared_ptr<const View> v) {
     // A view that becomes another one without anything to see stays away; so does the first one.
     before = v->plan.image && view && view->plan.image ? view : nullptr;
     fade = before ? 0 : 1;
-    if (!view || view->deep != v->deep || view->plan.scale != v->plan.scale || view->plan.x != v->plan.x || view->plan.z != v->plan.z) mx = kLost, people_shown = 0;
+    if (!view || view->deep != v->deep || view->turned != v->turned || view->plan.scale != v->plan.scale || view->plan.x != v->plan.x || view->plan.z != v->plan.z) mx = kLost, people_shown = 0;
     view = std::move(v), peopled = nullptr;
 }
 
 void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
     building = true, drawn++;
     // The field stays where it is when something of the room changes.
-    const auto last = std::ranges::find(kept, now.deep, [](const auto& v) { return v->deep; });
+    const auto last = std::ranges::find(kept, std::pair(now.deep, now.turned), [](const auto& v) { return std::pair(v->deep, v->turned); });
     const std::optional<Rect> was = last != kept.end() ? std::optional((*last)->extent) : std::nullopt;
-    work.run([this, live = live, s = now, was, to, name = std::string(room), w = w, h = h, unit = unit, tones = tones, same = std::move(same)]() -> std::function<void()> {
+    std::vector<Stand> stands;  // over a way there has to be room for the head of who is at it
+    for (const Want& one : wants(false, now.deep)) {
+        const Point at = on_map(now.deep, now.turned, one.place);
+        stands.push_back({at.x, at.z, (kSignTall + 2 * kInside) * unit});
+        if (one.text.size() == 1) stands.back().tall += (kHeadTall - (1 - kNumbered) * kSignTall) * unit;
+    }
+    work.run([this, live = live, s = now, was, stands = std::move(stands), to, name = std::string(room), w = w, h = h, unit = unit, tones = tones, same = std::move(same)]() -> std::function<void()> {
         auto v = std::make_shared<View>();
-        v->look = live->look, v->deep = s.deep, v->depth = s.deep ? 0 : depth_key(*live, s.place[2]);
+        v->look = live->look, v->deep = s.deep, v->turned = s.turned, v->depth = s.deep ? 0 : depth_key(*live, s.place[2]);
         std::vector<uint8_t> fate;
         if (same && s.deep) {
             v->ground = same->ground, v->storeys = same->storeys;
         } else {
             v->ground = s.deep ? ground_from_above(*live) : side_view(*live, s.place[2], fate);
+            if (s.turned) turn_round(v->ground, s.deep);
             v->storeys = s.deep ? std::make_shared<const Storeys>(v->ground) : std::make_shared<const Storeys>();
         }
         v->extent = extent(v->ground);
@@ -271,13 +287,13 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
             const float x = std::min(was->x, v->extent.x), y = std::min(was->y, v->extent.y);
             v->extent = {x, y, std::max(was->right(), v->extent.right()) - x, std::max(was->bottom(), v->extent.bottom()) - y};
         }
-        const Point p = on_map(s.deep, s.place);
+        const Point p = on_map(s.deep, s.turned, s.place);
         v->plan.storey = !s.deep ? 0 : to >= 0 ? std::min(to, (int)v->storeys->cuts().size()) : v->storeys->storey(p.x, p.y, p.z, 0, 0);
-        if (v->extent.w > 0) v->plan = room_plan(v->ground, v->extent, *v->storeys, v->plan.storey, s.deep ? nullptr : &fate, tones, w, h, unit);
+        if (v->extent.w > 0) v->plan = room_plan(v->ground, v->extent, *v->storeys, v->plan.storey, s.deep ? nullptr : &fate, tones, w, h, unit, stands);
         return [this, v, name] {
             if (name != room) return;
             building = false;
-            if (view && v->deep != now.deep) keep(v);  // meanwhile the player turned back
+            if (view && (v->deep != now.deep || v->turned != now.turned)) keep(v);  // meanwhile the player turned back
             else stand(v);
         };
     });
@@ -286,7 +302,7 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
 void RoomMap::Page::look(float seconds) {
     if (fade < 1 && (fade = std::min(1.0f, fade + seconds / kStoreyFade)) == 1) before = nullptr;
     if (!live || building || fade < 1) return;
-    if (!view || view->look != live->look || view->deep != now.deep || (!now.deep && view->depth != depth_key(*live, now.place[2]))) return show_storey(-1);
+    if (!view || view->look != live->look || view->deep != now.deep || view->turned != now.turned || (!now.deep && view->depth != depth_key(*live, now.place[2]))) return show_storey(-1);
     if (!view->deep || view->storeys->cuts().empty()) return;
     const Point p = player();
     const int at = view->storeys->storey(p.x, p.y, p.z, storey, Storeys::kSlack);
@@ -309,7 +325,7 @@ int service(int sort) {
 bool has_board(int sort) { return sort < 7 || (sort >= 8 && sort <= 11) || sort == 16; }  // not the charms, the map shop, the two who travel and the music
 
 // Persons move, all else stands. Of the persons only who the player needs now: nobody opens the map for a townsman.
-std::vector<Want> RoomMap::Page::wants(bool persons) const {
+std::vector<Want> RoomMap::Page::wants(bool persons, bool deep) const {
     using Way = Live::Way;
     using Thing = Live::Thing;
     std::vector<Want> out;
@@ -317,8 +333,8 @@ std::vector<Want> RoomMap::Page::wants(bool persons) const {
         if (p[1] > kGone) out.push_back({icon, {std::round(p[0]), std::round(p[1]), std::round(p[2])}, figure, text});
     };
     const auto at = [&](const std::string (&shape)[2]) {
-        const Box b = live->box(shape[view->deep]);
-        return b.there() ? b : live->box(shape[!view->deep]);
+        const Box b = live->box(shape[deep]);
+        return b.there() ? b : live->box(shape[!deep]);
     };
     // The ways first: what comes later gives way where it is narrow
     if (!persons) {
@@ -357,38 +373,39 @@ std::vector<Want> RoomMap::Page::wants(bool persons) const {
 }
 
 void RoomMap::Page::mark() {
-    std::vector<Want> all = wants(false);
+    std::vector<Want> all = wants(false, view->deep);
     if (marked == view.get() && all == wanted) return;
     std::vector<Marker> old;
     if (marked == view.get()) old.swap(markers);
     wanted = std::move(all), marked = view.get();
     markers.clear();
     const RoomPlan& p = view->plan;
-    const float w = (float)p.image->w, h = (float)p.image->h, each = kSignTall * unit;
+    const float w = (float)p.image->w, h = (float)p.image->h, each = kSignTall * unit, edge = kInside * unit;
     for (const Want& one : wanted) {
         const ImagePtr icon = one.figure.empty() ? icons[(size_t)one.icon] : person(one.figure);
         if (!icon) continue;
         const float tall = each * even(*icon) * (one.text.size() == 1 ? kNumbered : 1);  // the doors of the chapters stand side by side
-        const Point at = on_map(view->deep, one.place);
+        const Point at = on_map(view->deep, view->turned, one.place);
         Marker k;
         k.icon = icon, k.kind = one.icon, k.text = one.text, k.tall = tall, k.reach = tall / 2;
-        const float x = within(p.px(at.x), tall / 2, w), y = within(p.py(at.z) - kFoot * tall, tall / 2, h);
+        const float half = k.wide() / 2, x = within(p.px(at.x), half + edge, w), y = within(p.py(at.z) - kFoot * tall, tall / 2 + edge, h);
         const auto same = std::ranges::find_if(markers, [&](const Marker& o) { return o.icon == k.icon && o.text == k.text && std::hypot(o.x - x, o.y - y) < tall * 0.8f; });
         if (same != markers.end()) {
-            same->n++;
+            same->n += !k.way();  // a way in beside the way out is one way
             continue;
         }
         float least = kMost;
-        constexpr int kAround[2][5][2] = {{{0, 0}, {0, -1}, {-1, 0}, {1, 0}, {0, 1}}, {{0, 0}, {0, -1}, {0, 1}, {-1, 0}, {1, 0}}};  // seen from the side below is the ground, or under it
-        for (int turn = 0; turn < 5; turn++) {
-            const float try_x = x + (float)kAround[view->deep][turn][0] * tall, try_y = y + (float)kAround[view->deep][turn][1] * tall;
-            if (try_x < tall / 2 || try_y < tall / 2 || try_x > w - tall / 2 || try_y > h - tall / 2) continue;
-            float cost = (float)turn * (view->deep ? 1 : 12);  // in hundredths of a sign covered: rather a little of another one than off its floor
+        // Seen from the side below is the ground, or under it: there it goes up or a little aside, and rather covers a little of another one than that it leaves its floor.
+        constexpr float kFlat[][2] = {{0, 0}, {-0.5f, 0}, {0.5f, 0}, {0, -0.5f}, {-1, 0}, {1, 0}, {0, -1}, {-0.5f, -1}, {0.5f, -1}, {0, -1.5f}, {0, -2}}, kDeep[][2] = {{0, 0}, {0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}, {0, -2}, {0, 2}, {-2, 0}, {2, 0}};
+        const auto spots = view->deep ? std::span<const float[2]>(kDeep) : std::span<const float[2]>(kFlat);
+        for (size_t turn = 0; turn < spots.size(); turn++) {
+            const float try_x = x + spots[turn][0] * tall, try_y = y + spots[turn][1] * tall;
+            if (turn && (try_x < half + edge || try_y < tall / 2 + edge || try_x > w - half - edge || try_y > h - tall / 2 - edge)) continue;
+            float cost = view->deep ? (float)turn : 20 * (std::fabs(spots[turn][0]) + std::fabs(spots[turn][1]));  // in hundredths of a sign covered
             for (const Marker& o : markers) cost += covered(o, try_x, try_y, k.wide(), tall);
             if (cost >= least) continue;
             least = cost, k.x = try_x, k.y = try_y;
         }
-        if (least == kMost) k.x = x, k.y = y;
         k.faint = view->hides(at.x, at.y, at.z);
         k.strength = k.faint ? kFaint : 1;
         for (const Marker& o : old)
@@ -414,12 +431,12 @@ void RoomMap::Page::meet() {
     const size_t was = people_shown;
     people_shown = 0;
     const RoomPlan& p = view->plan;
-    const float w = (float)p.image->w, h = (float)p.image->h, tall = kSignTall * unit, side = 0.6f * tall;
-    for (const Want& one : wants(true)) {
+    const float w = (float)p.image->w, h = (float)p.image->h, tall = kSignTall * unit, edge = kInside * unit;
+    for (const Want& one : wants(true, view->deep)) {
         const ImagePtr icon = person(one.figure);
         if (!icon) continue;
-        const Point at = on_map(view->deep, one.place);
-        const float px = p.px(at.x), py = p.py(at.z), x = within(px, side, w), y = within(py - kFoot * tall, side, h);
+        const Point at = on_map(view->deep, view->turned, one.place);
+        const float px = p.px(at.x), py = p.py(at.z), x = within(px, tall * (float)icon->w / (float)icon->h / 2 + edge, w), y = within(py - kFoot * tall, tall / 2 + edge, h);
         const bool faint = px < 0 || px > w || py < 0 || py > h || view->hides(at.x, at.y, at.z);
         if (people_shown == people.size()) people.emplace_back();
         Marker& k = people[people_shown++];
@@ -428,10 +445,23 @@ void RoomMap::Page::meet() {
     }
 }
 
+// Who is at a door or a lift stands over its sign, so that one sees at which: the height for somebody of this size who would cover one.
+float RoomMap::Page::above(float x, float y, float wide, float tall) const {
+    float to = y;
+    for (const Marker& k : markers)
+        if (k.way() && !k.faint && std::fabs(k.x - x) < (k.wide() + wide) / 2 && std::fabs(k.y - y) < (k.tall + tall) / 2) to = std::min(to, k.y - (k.tall + tall) / 2 - 2 * unit);
+    return to;
+}
+
 // Signs keep clear of the player and of each other, and go there smoothly.
 void RoomMap::Page::place(float seconds) {
     const RoomPlan& p = view->plan;
-    const float hx = mx, hy = mz - kHeadUp * unit, w = (float)p.image->w, h = (float)p.image->h;
+    const float w = (float)p.image->w, h = (float)p.image->h, edge = kInside * unit, hx = mx, usual = mz - kHeadUp * unit;
+    if (mx != kLost) {
+        const float to = view->deep ? 0 : std::max(0.0f, usual - std::max(kHeadTall / 2 * unit + edge, above(mx, usual, 0.8f * kHeadTall * unit, kHeadTall * unit)));
+        raised = lerp(raised, to, std::min(1.0f, seconds * 12));
+    }
+    const float hy = usual - raised;
     std::vector<Marker*> all;
     for (Marker& k : markers) all.push_back(&k);
     for (size_t i = 0; i < people_shown; i++) all.push_back(&people[i]);
@@ -441,9 +471,9 @@ void RoomMap::Page::place(float seconds) {
         k.strength = lerp(k.strength, k.faint ? kFaint : 1, std::min(1.0f, seconds / kStoreyFade * 2));
         float x = k.x, y = k.y;
         const float space = kHead * unit + k.reach;
-        if (!fixed || (k.text.size() != 1 && mx != kLost && std::hypot(x - hx, y - hy) < space)) {
-            const float side = fixed ? k.reach : 0.6f * k.tall;
+        if (!fixed || ((!k.way() || view->deep) && mx != kLost && std::hypot(x - hx, y - hy) < space)) {
             for (int turn = 0; turn < 6; turn++) {
+                if (!view->deep) y = above(x, k.y, k.wide(), k.tall);
                 const float far = std::hypot(x - hx, y - hy);
                 if (mx != kLost && far < space && !view->deep) {  // in the side view it stays on its floor
                     const float aside = std::sqrt(std::max(0.0f, space * space - (y - hy) * (y - hy)));
@@ -459,8 +489,8 @@ void RoomMap::Page::place(float seconds) {
                     x += (x - o->x) * (gap - d) / d;
                     if (view->deep) y += (y - o->y) * (gap - d) / d;
                 }
-                x = within(x, side, w);
-                y = within(y, side, h);
+                x = within(x, k.wide() / 2 + edge, w);
+                y = within(y, k.tall / 2 + edge, h);
             }
         }
         if (k.shown_x == kLost) {
@@ -487,7 +517,7 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
         const bool off = view->deep ? !view->ground.near(at.x, at.z) : at.x < e.x - kAround || at.x > e.right() + kAround || at.z > e.bottom() + kAround;
         astray = off == off_map ? 0 : astray + seconds;
         if (astray > kSure) off_map = off;
-        const float x = within(p.px(at.x), 20 * u, iw), y = std::max(60 * u, std::min(ih - 10 * u, p.py(at.z))), k = mx == kLost ? 1 : std::min(1.0f, seconds * 12);
+        const float x = within(p.px(at.x), (kHeadTall / 2 + kInside) * u, iw), y = std::max(60 * u, std::min(ih - 10 * u, p.py(at.z))), k = mx == kLost ? 1 : std::min(1.0f, seconds * 12);
         mz = mx == kLost ? y : lerp(mz, y, k);
         mx = mx == kLost ? x : lerp(mx, x, k);
         mark();
@@ -502,15 +532,15 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
     if (before) {
         // the player is at the same place in both
         const RoomPlan& b = before->plan;
-        const Point at = on_map(before->deep, now.place);
+        const Point at = on_map(before->deep, before->turned, now.place);
         out.push_back({b.image, left + z * (seen_x - b.px(at.x)), top + z * (seen_y - b.py(at.z)), z * (float)b.image->w, z * (float)b.image->h, 1 - fade});
     }
     out.push_back({p.image, left, top, z * iw, z * ih, before ? fade : 1});
     for (size_t i = 0; i < live->shapes.size() && current; i++) {
         const Shape& s = *live->shapes[i];
         if (!live->moves[i] || !s.counts(view->deep) || (!view->deep && (s.box.low[2] > now.place[2] || s.box.high[2] < now.place[2]))) continue;
-        const Point a = on_map(view->deep, s.box.low), b = on_map(view->deep, s.box.high);
-        const float x = p.px(a.x), y = p.py(std::min(a.z, b.z)), wide = p.px(b.x) - x, high = std::max(6 * u, p.py(std::max(a.z, b.z)) - y);
+        const Point a = on_map(view->deep, view->turned, s.box.low), b = on_map(view->deep, view->turned, s.box.high);
+        const float x = p.px(std::min(a.x, b.x)), y = p.py(std::min(a.z, b.z)), wide = p.px(std::max(a.x, b.x)) - x, high = std::max(6 * u, p.py(std::max(a.z, b.z)) - y);
         if (wide >= 6 * u) out.push_back({mover, left + z * x, top + z * y, z * wide, z * high});
     }
     place(seconds);
@@ -518,32 +548,41 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
     std::vector<Rect> taken;  // by signs, by the player, and then by words
     for (const Marker& k : markers) if (!hidden(k)) taken.push_back(place_of(k));
     for (size_t i = 0; i < people_shown; i++) if (!hidden(people[i])) taken.push_back(place_of(people[i]));
-    if (mx != kLost && !off_map) taken.push_back({left + z * mx - size * kHeadTall * u / 2, top + z * mz - size * (kHeadUp + kHeadTall / 2) * u, size * kHeadTall * u, size * kHeadTall * u});
+    if (mx != kLost && !off_map) taken.push_back({left + z * mx - size * kHeadTall * u / 2, top + z * (mz - raised) - size * (kHeadUp + kHeadTall / 2) * u, size * kHeadTall * u, size * kHeadTall * u});
     const auto show = [&](const Marker& k) {
         if (hidden(k)) return;
         const Rect at = place_of(k);
         out.push_back({k.icon, at.x, at.y, at.w, at.h, k.strength, k.n});
         if (k.text.empty() || k.faint) return;
+        const float gap = 2 * u;
+        if (k.numbered()) {  // all in one row at the foot of the doors: over them is who stands there
+            const float high = 0.9f * size * kTextTall * u, wide = wide_of(k.text, high);
+            out.push_back({nullptr, at.x + at.w / 2 - wide / 2, at.bottom() + gap, wide, high, k.strength, 1, k.text}), taken.push_back({at.x, at.bottom() + gap, at.w, high});
+            return;
+        }
         // Where it leads, over the sign or else under it or beside it: where the least is covered
         const std::string words = words_of ? words_of(k.text) : k.text;
-        const float high = kTextTall * u * (k.text.size() == 1 ? 0.9f : 1), wide = wide_of(words, high), gap = 2 * u, mid = at.x + at.w / 2 - wide / 2;
+        const float high = kTextTall * u, wide = wide_of(words, high), mid = at.x + at.w / 2 - wide / 2;
         const Rect spots[] = {{mid, at.y - high - gap, wide, high}, {at.right() - wide, at.y - high - gap, wide, high}, {at.x, at.y - high - gap, wide, high}, {mid, at.bottom() + gap, wide, high}, {at.right() - wide, at.bottom() + gap, wide, high}, {at.x, at.bottom() + gap, wide, high},
                               {at.x - wide - gap, at.y + (at.h - high) / 2, wide, high}, {at.right() + gap, at.y + (at.h - high) / 2, wide, high}, {mid, at.y - 2 * high - 2 * gap, wide, high}};
         float least = kMost;
         Rect best;
         for (const Rect& r : spots) {
-            float cost = 50 * u * (std::max(0.0f, -r.x) + std::max(0.0f, r.right() - w) + std::max(0.0f, -r.y) + std::max(0.0f, r.bottom() - h)) + (float)(&r - spots);
+            const float in = kInside * u;
+            float cost = 500 * u * (std::max(0.0f, in - r.x) + std::max(0.0f, r.right() + in - w) + std::max(0.0f, in - r.y) + std::max(0.0f, r.bottom() + in - h)) + (float)(&r - spots);
             for (const Rect& o : taken) cost += std::max(0.0f, std::min(o.right(), r.right()) - std::max(o.x, r.x)) * std::max(0.0f, std::min(o.bottom(), r.bottom()) - std::max(o.y, r.y));
             if (cost < least) least = cost, best = r;
         }
+        if (least > 0.15f * wide * high + (float)std::size(spots)) return;  // nowhere without covering something
         taken.push_back(best);
         out.push_back({nullptr, best.x, best.y, best.w, best.h, k.strength, 1, words});
     };
-    for (const Marker& k : markers) show(k);
+    for (const bool numbered : {true, false})
+        for (const Marker& k : markers) if (k.numbered() == numbered) show(k);
     for (size_t i = 0; i < people_shown; i++) show(people[i]);
     if (const ImagePtr& head = icons[(size_t)art::Sign::Mario + std::min<size_t>(now.character, 3)]; head && !off_map && mx != kLost) {
         const float tall = size * kHeadTall * u, wide = tall * (float)head->w / (float)head->h;
-        out.push_back({head, left + z * mx - wide / 2, top + z * mz - size * kHeadUp * u - tall / 2, wide, tall});
+        out.push_back({head, left + z * mx - wide / 2, top + z * (mz - raised) - size * kHeadUp * u - tall / 2, wide, tall});
     }
     const float pad = 15 * u, n = kFadeEdge * u, hidden[4] = {-left - pad, z * iw + left - w - pad, -top - pad, z * ih + top - h - pad};
     for (int i = 0; i < 4; i++)
@@ -583,7 +622,7 @@ std::string RoomMap::describe() const {
     if (!has_map(p.room) || !p.view || !p.view->plan.image) return "no map";
     constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "hint", "inn", "fortune", "cards", "cook", "bar", "goal", "lock", "peg", "block", "spring", "cloud", "pipe", "up", "down", "lift", "hole"};
     const View& v = *p.view;
-    const Point at = on_map(v.deep, p.now.place);
+    const Point at = on_map(v.deep, v.turned, p.now.place);
     std::string out = std::string(v.deep ? "3D" : "2D") + " drawn " + std::to_string(p.drawn) + " faces " + std::to_string(v.ground.kinds.size()) + " pale " + std::to_string(std::ranges::count(v.plan.fate, Storeys::Other)) + " storey " + std::to_string(p.storey) + " of " +
                       std::to_string(v.storeys->cuts().size() + 1) + " field " + std::to_string(v.plan.image->w) + 'x' + std::to_string(v.plan.image->h) + " scale " + std::to_string((int)std::lround(v.plan.scale * 10)) + " from " + std::to_string((int)v.extent.x) + ' ' + std::to_string((int)v.extent.y) + " to " + std::to_string((int)v.extent.right()) + ' ' + std::to_string((int)v.extent.bottom()) + " at " + std::to_string((int)std::lround(at.x / 5) * 5) + ' ' + std::to_string((int)std::lround(at.z / 5) * 5) + (p.off_map ? " off" : "") + (v.hides(at.x, at.y, at.z) ? " hidden" : "");
     const auto tell = [&](const Marker& k) {
@@ -605,7 +644,10 @@ std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::s
     if (!has_map(p.room)) return {};
     p.tones = tones;
     if (const uint32_t tone = mix(tones[0], tones[1], 0.8f); !p.mover || tone != p.mover_tone) p.mover = plain(tone), p.mover_tone = tone;
-    if (live && s.in_room() && !strcmp(s.room, p.room) && !strcmp(live->room, p.room)) p.now = s, p.live = live;
+    if (live && s.in_room() && !strcmp(s.room, p.room) && !strcmp(live->room, p.room)) {
+        const bool turned = s.deep ? p.now.turned : s.turned;  // seen from above it stays as it was from the side
+        p.now = s, p.now.turned = turned, p.live = live;
+    }
     p.look(seconds);
     return p.draw(seconds);
 }

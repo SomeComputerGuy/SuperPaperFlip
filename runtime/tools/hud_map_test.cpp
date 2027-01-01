@@ -310,6 +310,32 @@ void signs() {
     const auto before = pictures();
     show(~(1u << (int)art::Sign::Shop));
     check(before - pictures() == 4, "the button for shops takes all services along");
+
+    // The top of the tower: seven doors side by side, and who stands there
+    l->ways.clear(), l->things.clear(), s.story = 8, s.place[1] = 1500;
+    constexpr const char* kTo[] = {"he1_01", "mi1_01", "ta1_01", "sp1_01", "gn1_01", "wa1_01", "an1_01"};
+    for (int i = 0; i < 7; i++) {
+        const std::string name = "red" + std::to_string(i);
+        shape(name.c_str(), -330 + 100 * (float)i, 1500), l->ways.push_back({Live::Way::Door, {name, name}, "doa" + std::to_string(i), kTo[i], "doa1_l"});
+    }
+    for (int i = 0; i < 12; i++) shape("roof", -500 + 60 * (float)i, 1490);
+    l->look++;
+    for (float x = -400; x <= 400; x += 50) {
+        s.place[0] = x, l->things.clear(), l->things.push_back({Live::Thing::Person, {x + 40, 1500, -250}, -1, "dearu", "n_machi_dearle"});
+        for (int i = 0; i < 6; i++) show();
+        std::vector<Sprite> doors, numbers, rest;
+        for (size_t i = 1; i < all.size(); i++) (all[i].text.size() == 1 ? numbers : !all[i].text.empty() || !all[i].image || all[i].image->w < 20 && all[i].w != all[i].h ? rest : all[i].image->w > 20 && all[i].h < 40 ? doors : rest).push_back(all[i]);
+        const auto over = [](const Sprite& a, const Sprite& b) { return std::min(a.x + a.w, b.x + b.w) - std::max(a.x, b.x) > 1 && std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y) > 1; };
+        check(doors.size() == 7 && numbers.size() == 7, "seven doors with their numbers " + std::to_string(doors.size()) + " " + std::to_string(numbers.size()) + " " + seen);
+        if (doors.size() != 7 || numbers.size() != 7) break;
+        for (const Sprite& n : numbers) {
+            check(n.y == numbers[0].y && n.y > doors[0].y + doors[0].h, "all numbers in one row at the foot of the doors");
+            check(std::ranges::count_if(doors, [&](const Sprite& d) { return std::fabs(d.x + d.w / 2 - n.x - n.w / 2) < 1; }) == 1, "each at its own door");
+        }
+        for (const Sprite& o : rest)
+            if (o.w < 300 && o.h < 300)
+                for (const auto& row : {doors, numbers}) for (const Sprite& d : row) check(!over(o, d), "nobody and nothing covers a door or its number, with the player at " + std::to_string((int)x));
+    }
 }
 
 }  // namespace

@@ -17,14 +17,14 @@
 namespace hud {
 
 struct ChapterRoom {  // a room, or a part of one that has its own place on the page
-    enum : uint8_t { Start = 1, Above = 2 };  // where one comes in; seen from above
+    enum : uint8_t { Start = 1, Above = 2, Turned = 4 };  // where one comes in; seen from above; seen from behind, so that x gets smaller to the right
     const char *name, *file;  // the file of its shapes: some rooms share one
     float depth;              // in 2D: where most of its ground is
     int8_t page;              // the rooms that are shown together; -1: none
     uint8_t what;
     float x, y, w, h;         // its place on the page from the lower left, in a measure of the page's own
     int16_t low[3], high[3];  // what of the room it is, in the game's measure
-    const char* label;        // the message with its name, for those that the player knows by it
+    const char* label;        // the message with its name, for those that the player knows by it, or its number
 };
 struct ChapterLink {
     enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;
@@ -53,6 +53,7 @@ struct ChapterCard { int16_t room, card; };  // the first room of the part where
 int chapter_room(const char* name);                              // its number, or -1; of one with parts the first
 int chapter_room(const char* name, const float (&place)[3]);     // the part that this place is in
 const char* chapter_room_name(int room);
+std::string chapter_title(const char* room, const float (&place)[3]);  // the message with the name of this part of the town, or nothing
 const std::vector<int>& chapter_page(int room);                  // all rooms on the page of this one
 std::vector<int> chapter_open(int room, const State& s, int spoilers);  // those of them that the player can have come to
 std::pair<float, float> chapter_size(int room, const State& s, int spoilers);  // how wide and high these are together

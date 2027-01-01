@@ -235,7 +235,10 @@ State read(const Addresses& at) {
     for (uint32_t i = 0; i < 3; i++) s.place[i] = player.number(0x5C + 4 * i);
     s.held = player.byte(0x34) > 0 || player.byte(0x35) > 0;
     s.character = (uint8_t)player.byte(0x38), s.pixl = (uint16_t)player.word(0x1488), s.effects = (uint32_t)player.word(0x10);
-    if (const int32_t camera = player.word(0x120); camera >= 0 && camera < 15) s.deep = Part(ld32(at.cameras + 4 * camera), 12).half(0xA);
+    if (const int32_t camera = player.word(0x120); camera >= 0 && camera < 15) {
+        const Part eye(ld32(at.cameras + 4 * camera), 0x174);
+        s.deep = eye.half(0xA), s.turned = !s.deep && eye.number(0x164) < eye.number(0x170);  // where it stands, and where it looks
+    }
 
     s.level = bag.word(4), s.attack = bag.word(8), s.hp = bag.word(0xC), s.most_hp = bag.word(0x10), s.flip = bag.word(0x14), s.score = bag.word(0x18), s.coins = bag.word(0x1C);
     s.tokens = bag.word(0x688), s.next_score = next_score(s.level);

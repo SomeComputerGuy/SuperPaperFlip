@@ -24,7 +24,7 @@ constexpr int kRoomCount = (int)std::size(kRooms);
 constexpr float kPi = 3.14159265f;
 constexpr uint32_t kHalo = 0xFFFAEB;
 constexpr float kWidest = 190, kHighest = 150;  // of the page's own measure, in units of the design
-constexpr float kMargin = 12, kSignMost = 48, kSignLeast = 26, kLabelMost = 34, kLabelLeast = 24, kHeadMost = 58;
+constexpr float kMargin = 12, kSignMost = 48, kSignLeast = 26, kLabelMost = 34, kLabelLeast = 24, kHeadMost = 58, kApart = 5;
 
 const std::map<int, std::vector<int>>& pages() {
     static const auto all = [] {
@@ -199,6 +199,10 @@ int chapter_room(const char* name, const float (&place)[3]) {
     return best;
 }
 const char* chapter_room_name(int room) { return kRooms[room].name; }
+std::string chapter_title(const char* room, const float (&place)[3]) {
+    const int here = chapter_room(room, place);
+    return here >= 0 && !strncmp(kRooms[here].label, "place_", 6) ? kRooms[here].label : "";
+}
 
 const std::vector<int>& chapter_page(int room) {
     static const std::vector<int> kNone;
@@ -243,7 +247,7 @@ int chapter_floor(const char* room, const char* to) {
 
 std::string chapter_label(const char* room, const float (&place)[3], const char* to) {
     const int here = chapter_room(room, place), there = chapter_room(to);
-    if (here < 0 || there < 0 || !kRooms[here].label[0]) return {};
+    if (here < 0 || there < 0 || chapter_title(room, place).empty()) return {};
     constexpr const char* kChapters[] = {"he", "mi", "ta", "sp", "gn", "wa", "an", "ls"};
     for (int i = 0; i < 8; i++)
         if (!strncmp(to, kChapters[i], 2)) return std::to_string(i + 1);
@@ -353,7 +357,8 @@ struct ChapterMap::Page {
         const bool above = of.what & ChapterRoom::Above;
         std::vector<uint8_t> fate;
         Ground g = above ? ground_from_above(*live) : side_view(*live, of.depth, fate);
-        const float left = (float)of.low[0] * kSmaller, wide = (float)(of.high[0] - of.low[0]) * kSmaller, top = (float)(above ? of.low[2] : -of.high[1]) * kSmaller, high = std::max(1.0f, (float)(above ? of.high[2] - of.low[2] : of.high[1] - of.low[1]) * kSmaller);
+        float left = (float)of.low[0] * kSmaller;
+        const float wide = (float)(of.high[0] - of.low[0]) * kSmaller, top = (float)(above ? of.low[2] : -of.high[1]) * kSmaller, high = std::max(1.0f, (float)(above ? of.high[2] - of.low[2] : of.high[1] - of.low[1]) * kSmaller);
         const float stretch = r.h / high / (r.w / wide);
         Ground in;
         for (size_t i = 0; i < g.kinds.size(); i++) {
@@ -361,10 +366,12 @@ struct ChapterMap::Page {
             std::copy_n(&g.floor[9 * i], 9, f);
             const float y = (f[2] + f[5] + f[8]) / 3, x = (f[0] + f[3] + f[6]) / 3;
             if (y < top - 2 || y > top + high + 2 || x < left - 5 || x > left + wide + 5) continue;  // another part of the room
+            if (std::max({f[0], f[3], f[6]}) - std::min({f[0], f[3], f[6]}) > 0.85f * wide && std::max({f[2], f[5], f[8]}) - std::min({f[2], f[5], f[8]}) > 0.6f * high) continue;  // a wall behind all of it
             for (int c = 2; c < 9; c += 3) f[c] = top + (f[c] - top) * stretch;
             in.add(f, g.kinds[i]);
         }
         if (in.kinds.empty()) return;
+        if (of.what & ChapterRoom::Turned) turn_round(in, false), left = -left - wide;
         const RoomPlan plan = small_plan(in, {left, top, wide, high * stretch}, tones, r.w, r.h, unit);
         to.clip(to.mask(rounded(r, 7 * unit)));
         to.image(*plan.image, r.x, r.y, r.w, r.h);
@@ -457,21 +464,24 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         p.told += std::string(" ") + kRooms[one].name + (here ? "!" : "") + ":";
         for (const Page::Shown& i : all) p.told += i.name + (i.count > 1 ? "*" + std::to_string(i.count) : "") + ",";
         const size_t head_at = all.size();
+        float head_x = std::clamp((p.now.place[0] - (float)kRooms[one].low[0]) / std::max(1.0f, (float)(kRooms[one].high[0] - kRooms[one].low[0])), 0.0f, 1.0f);
+        if (kRooms[one].what & ChapterRoom::Turned) head_x = 1 - head_x;
         if (const ImagePtr head = here ? p.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(p.now.character, 3))) : nullptr)
-            all.push_back({head, std::clamp((p.now.place[0] - (float)kRooms[one].low[0]) / std::max(1.0f, (float)(kRooms[one].high[0] - kRooms[one].low[0])), 0.0f, 1.0f), 1.25f * even(*head), 1, "head"});
+            all.push_back({head, head_x, 1.25f * even(*head), 1, "head"});
         // As large as they fit in beside each other, each as near to its true place as the others let it
+        const float apart = kApart * unit, gaps = apart * (float)std::max<int>((int)all.size() - 1, 0);
         float wide = 0;
         for (const Page::Shown& i : all) wide += i.tall * (float)i.image->w / (float)i.image->h;
-        const float tall = std::max(std::min({c.h * (kRooms[one].label[0] ? 0.66f : 0.9f), kSignMost * unit, wide > 0 ? c.w / wide : kMost}), kSignLeast * unit);  // some room above for the name
+        const float tall = std::max(std::min({c.h * (kRooms[one].label[0] ? 0.66f : 0.9f), kSignMost * unit, wide > 0 ? (c.w - gaps) / wide : kMost}), kSignLeast * unit);  // some room above for the name
         std::vector<size_t> order(all.size());
         for (size_t i = 0; i < order.size(); i++) order[i] = i;
         std::ranges::stable_sort(order, {}, [&](size_t i) { return all[i].x; });
         std::vector<float> x(all.size());
         const auto half = [&](size_t i) { return all[i].tall * tall * (float)all[i].image->w / (float)all[i].image->h / 2; };
         float last = c.x;
-        for (const size_t i : order) x[i] = std::max(last + half(i), c.x + all[i].x * c.w), last = x[i] + half(i);
-        last = std::max(c.right(), std::min(w, c.x + wide * tall));
-        for (size_t n = order.size(); n-- > 0;) x[order[n]] = std::min(x[order[n]], last - half(order[n])), last = x[order[n]] - half(order[n]);
+        for (const size_t i : order) x[i] = std::max(last + half(i), c.x + all[i].x * c.w), last = x[i] + half(i) + apart;
+        last = std::max(c.right(), std::min(w, c.x + wide * tall + gaps));
+        for (size_t n = order.size(); n-- > 0;) x[order[n]] = std::min(x[order[n]], last - half(order[n])), last = x[order[n]] - half(order[n]) - apart;
         for (size_t i = 0; i < all.size(); i++) {
             const float high = all[i].tall * tall, far = half(i) * 2;
             out.push_back({all[i].image, x[i] - half(i), i == head_at ? std::max(0.0f, c.bottom() - high) : c.bottom() - 2 * unit - high, far, high, 1, all[i].count});
@@ -479,10 +489,15 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         }
     }
     // The name of a place stands in it where no sign and as little as can be of a way is, or beside it where nothing is
+    std::vector<std::tuple<float, size_t, std::string>> names;  // the long ones first: they have the least choice
     for (size_t i = 0; i < places.size(); i++) {
         const ChapterRoom& of = kRooms[p.drawn->key.open[i]];
         if (!of.label[0]) continue;
-        const std::string words = p.words ? p.words(of.label) : of.label;
+        std::string words = p.words ? p.words(of.label) : of.label;
+        names.emplace_back(-wide_of(words, 1), i, std::move(words));
+    }
+    std::ranges::sort(names);
+    for (const auto& [length, i, words] : names) {
         const Rect& c = places[i];
         const float tall = std::clamp(0.38f * c.h, kLabelLeast * unit, kLabelMost * unit), wide = wide_of(words, tall), gap = 4 * unit;
         float least = 1;  // nothing of a sign may be covered
@@ -503,6 +518,7 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
                     }
                 }
             }
+            if (r.x > c.right() || r.right() < c.x) cost += 0.1f;
             if (cost < least) least = cost, best = r;
         };
         constexpr int kAcross = 12, kDown = 3;
@@ -510,10 +526,10 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
             for (int x = 0; x <= kAcross && wide < c.w - 2 * gap; x++) look({c.x + gap + (c.w - 2 * gap - wide) * (float)x / kAcross, c.y + gap / 2 + (c.h - gap - tall) * (float)y / kDown, wide, tall}, 0.01f * (float)y + 0.002f * (float)x);
         // on its upper edge, never below it: there it would seem to be that of the next floor
         for (const float up : {0.7f, 1.1f})
-            for (const float x : {c.x + gap, c.x + (c.w - wide) / 2, c.right() - gap - wide}) look({x, c.y - up * tall, wide, tall}, 0.1f * up);
+            for (const float x : {c.x + gap, c.x + (c.w - wide) / 2, c.right() - gap - wide, w - gap - wide, c.x - wide * 0.3f, c.right() - wide * 0.7f}) look({x, c.y - up * tall, wide, tall}, 0.1f * up);
         for (const float y : {c.y + (c.h - tall) / 2, c.y, c.bottom() - tall}) look({c.right() + gap, y, wide, tall}, 0.2f), look({c.x - gap - wide, y, wide, tall}, 0.2f);
         if (least < 1) taken.push_back(best), out.push_back({nullptr, best.x, best.y, best.w, best.h, 1, 1, words});
-        else p.told += std::string(" unnamed:") + of.label;
+        else p.told += " unnamed:" + words;
     }
     return out;
 }

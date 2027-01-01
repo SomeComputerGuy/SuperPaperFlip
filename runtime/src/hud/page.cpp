@@ -198,7 +198,9 @@ struct LevelPage::Body {
     }
     std::string part() const { return std::to_string(plan.figures.chapter) + '-' + std::to_string(plan.figures.part); }
     std::string place() {
-        const std::string& name = message(place_key(plan.room, s.door, plan.figures));
+        // Where the player is now says more than the door: a lift leads on in the same room
+        const std::string here = plan.figures.chapter || strcmp(plan.room, s.room) != 0 ? std::string() : chapter_title(plan.room, s.place);
+        const std::string& name = message(here.empty() ? place_key(plan.room, s.door, plan.figures) : here);
         return floor() ? name + "  " + message("dungeon_002") + ' ' + std::to_string((floor() - 1) % 100 + 1) : name;
     }
     static Word kind_word(int sign) {
@@ -305,6 +307,7 @@ struct LevelPage::Body {
         if (!text.starts_with("place_") && !text.starts_with("dungeon_")) return text;
         std::string name = message(text);
         const bool other = text.starts_with("place_town_ura_");
+        if (chapter_title(plan.room, s.place).starts_with("place_town_ura_") != other) return name;  // of the other town all of it
         const std::string &one = message(other ? "place_town_ura_02" : "place_town_02"), &two = message(other ? "place_town_ura_03" : "place_town_03");
         size_t same = 0;
         while (same < std::min(one.size(), two.size()) && one[same] == two[same]) same++;
@@ -362,13 +365,7 @@ struct LevelPage::Body {
             const int from = now > 100 ? 100 : 0;
             return stages(r, 10, (now - from - 1) / 10, [](int i) { return 10 * (i + 1); }, [&](int i) { return i < 9 && !s.flag((uint32_t)(433 + i + (from ? 9 : 0))); });
         }
-        if (strncmp(plan.room, "wa", 2)) return 0;
-        const int part = plan.room[2] - '1', first = part ? 1 : 2, number = atoi(plan.room + 4);  // the first room of the first part is the way in
-        return stages(r, 25, number >= first && number < first + 25 ? number - first : -1, [&](int i) { return 25 * part + i + 1; }, [&](int i) {
-            const std::string number = std::to_string(first + i);
-            const int one = chapter_room((std::string(plan.room, 4) + (number.size() < 2 ? "0" : "") + number).c_str());
-            return one >= 0 && chapter_counts(one, s, choices.spoilers)[(size_t)art::Sign::Things];
-        });
+        return 0;
     }
     void maps(const Rect& r, const std::shared_ptr<const Live>& live, float seconds) {
         if (large != was_large) {
