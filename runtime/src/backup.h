@@ -57,7 +57,7 @@ Found read_folder(const std::string& folder);  // of Dolphin, or of an SD card, 
 Found read_kept(const std::string& id);
 // restore() puts it beside what is in use, settle() makes it so: at once for the save states and settings, at the next start for
 // the save. After an error of either all is as it was, except after "restore_not_ended": then the next start completes it or puts
-// all back.
+// all back, the settings as well: whoever calls these lets the player do nothing but restart.
 // `refused`: the texts about the save states that stay out. `settings`: a file with the present ones, if they are restored.
 std::string restore(const Parts& parts, const std::string& settings, std::vector<std::string>& refused);
 std::string settle();

@@ -48,4 +48,7 @@
     <string name="portable_read_only">SuperPaperFlip ne peut pas écrire dans son dossier portable :\n%1$s\n\nAutorisez l\'écriture dans ce dossier ou renommez-le pour utiliser les dossiers standard.</string>
     <string name="pc_backup_there">Il y a déjà un fichier de ce nom :\n%1$s\n\nLe remplacer ?</string>
     <string name="pc_backup_replace">Remplacer</string>
+    <string name="pc_vsync_off_hint">Non : moins de retard des commandes, mais l\'image peut se déchirer.</string>
+    <string name="pc_wii">Télécommande Wii et Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Pour ces manettes en Bluetooth sous Windows et Mac ; Linux les reconnaît tout seul. Pas encore essayé avec une vraie manette. La DolphinBar n\'est pas prise en charge : si vous en avez une branchée, laissez ceci désactivé, sinon le démarrage peut être bien plus long. Demande un redémarrage.</string>
 </resources>

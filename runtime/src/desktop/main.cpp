@@ -7,6 +7,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -55,7 +56,8 @@ namespace desktop {
 namespace {
 
 constexpr uint64_t kCovered = 4;
-constexpr auto kCloseTime = std::chrono::seconds(5), kWriteTime = std::chrono::seconds(60);
+constexpr auto kCacheTime = std::chrono::seconds(20), kCloseTime = std::chrono::seconds(5), kWriteTime = std::chrono::seconds(60);
+constexpr const char* kPlace = "SUPERPAPERFLIP_WINDOW";  // of the window, for the program that starts in place of this one
 
 struct Arguments {
     std::string game;
@@ -109,10 +111,12 @@ Arguments read(int argc, char** argv) {
         else if (s.starts_with("--game=")) a.game = s.substr(7);
         else if (s == "--fullscreen") a.windows.fullscreen = true;
         else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.width, &a.windows.height) == 2 && a.windows.width > 0 && a.windows.height > 0;
-        else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.x, &a.windows.y) == 2;
+        else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.x, &a.windows.y) == 2;  // from versions up to 0.0.3
         else if (s[0] != '-' && a.game.empty()) a.game = s;
         else a.ok = false;
     }
+    if (const char* place = getenv(kPlace)) a.windows.take(place);
+    unsetenv(kPlace);
     return a;
 }
 
@@ -186,6 +190,17 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
     return 1;
 }
 
+bool try_again(Stage& stage, const windows::Options& options, const char* title, const std::string& problem) {
+    if (!stage.is_open() && !stage.open(options)) return false;
+    ui::Dialog q;
+    q.title = ui::text(title);
+    q.text = ui::text(problem);
+    q.buttons = {{ui::text("opt_quit"), ui::Button::Cancel}, {ui::text("folder_try_again"), ui::Button::Main}};
+    q.first = 1;
+    q.cancel = -1;
+    return stage.ask(std::move(q)) == 1;
+}
+
 }  // namespace
 
 int run(int argc, char** argv) {
@@ -253,16 +268,24 @@ int run(int argc, char** argv) {
     fs::create_directories(code, e);
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
     use_folders();
-    const std::string not_restored = backup::finish();
+    std::string not_restored = backup::finish();
+    // not started before: settings changed in the game would be lost when the next start completes or undoes the restore
+    while (not_restored == "restore_not_ended") {
+        if (!try_again(stage, a.windows, "backup_title", not_restored)) leave();
+        not_restored = backup::finish();
+    }
     backup::remove_unfinished(places::unfinished_backup().string());
     fs::remove(cache / "shaders" / "settings.txt", e);  // of a backup that was cut short
+    if (options::number("wii_controllers", 0)) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, "1");
     // before the copy: it has the restored save
     if (!a.prepare && !places::change(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     use_folders();
     if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) options::load(settings);
     teach::recall();
-    a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
+    const bool fullscreen = options::number("fullscreen", 0) != 0;
+    if (!a.windows.handed_over) a.windows.fullscreen |= fullscreen;
+    else if (options::exchanged()) a.windows.fullscreen = fullscreen;
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
     std::string path = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();
@@ -297,21 +320,28 @@ int run(int argc, char** argv) {
         if (next == updater::Next::Quit) leave();
         return next == updater::Next::Restart;
     };
-    const auto start_new = [&](const windows::Options& place) {
-        std::vector<std::string> words = {argv[0]};
-        // not when the player wants to choose another copy
-        if (!path.empty() && !options::word("game").empty()) words.push_back(path);
-        if (place.fullscreen) words.push_back("--fullscreen");
-        else words.insert(words.end(), {"--size", std::to_string(place.width) + "x" + std::to_string(place.height), "--at", std::to_string(place.x) + "," + std::to_string(place.y)});
-        std::vector<char*> again;
-        for (std::string& w : words) again.push_back(w.data());
-        again.push_back(nullptr);
+    const auto close_all = [&] {
         stage.close();
         menu_audio::end();
         SDL_Quit();
+    };
+    const auto start_again = [&](windows::Options place) {
+        place.handed_over = !options::exchanged();  // other settings decide about full screen, too
+        if (!place.handed_over) place.fullscreen = false;
+        setenv(kPlace, place.text().c_str(), 1);
+        std::vector<std::string> words = {argv[0]};
+        // not when the player wants to choose another copy
+        if (!path.empty() && !options::word("game").empty()) words.push_back(path);
+        std::vector<char*> again;
+        for (std::string& w : words) again.push_back(w.data());
+        again.push_back(nullptr);
         log_flush();
         platform::unlock_file();
         return platform::start_again(again.data(), nullptr);
+    };
+    const auto start_new = [&](const windows::Options& place) {
+        close_all();
+        return start_again(place);
     };
     const bool new_player = fs::is_empty(code, e);
     if (!new_player && updated()) return start_new(stage.place(a.windows));
@@ -389,18 +419,35 @@ int run(int argc, char** argv) {
     start_over();
     last_session::leave();
     windows::keep_answering([&] { finish_writing(*game); });
-    std::thread([] {
-        std::this_thread::sleep_for(kCloseTime);
+    const windows::Options place = windows::place();
+    const bool restart = wish == Wish::Restart;
+    using Clock = std::chrono::steady_clock;  // SDL_Quit() ends the one of SDL
+    static std::atomic<bool> starting_again{false};
+    static std::atomic<Clock::time_point> patience;
+    const auto restart_once = [&] {
+        if (starting_again.exchange(true))
+            for (;;) std::this_thread::sleep_for(std::chrono::hours(1));
+        LOG("[exit] starting again");
+        return start_again(place);
+    };
+    const Clock::time_point stopped = Clock::now();
+    patience = stopped + kCacheTime;
+    std::thread([&] {
+        while (Clock::now() < patience.load()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        if (starting_again) return;
         LOG("[exit] the window does not close");
         log_flush();
-        _exit(0);
+        _exit(restart ? restart_once() : 0);
     }).detach();
-    const windows::Options place = windows::place();
     gfx::save_caches();
+    const Clock::time_point written = Clock::now();
+    patience = written + kCloseTime;
     windows::close();
-    if (wish != Wish::Restart) leave();
-    LOG("[exit] starting again");
-    return start_new(place);
+    const auto ms = [](Clock::duration d) { return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(d).count(); };
+    LOG("[exit] caches written in %lld ms, window closed in %lld ms", ms(written - stopped), ms(Clock::now() - written));
+    if (!restart) leave();
+    close_all();
+    return restart_once();
 }
 
 }  // namespace desktop

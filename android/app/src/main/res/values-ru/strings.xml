@@ -587,6 +587,10 @@
     <string name="state_not_written">%1$s: не сохранено. Достаточно ли свободного места?</string>
     <string name="game_not_saved">Игра не сохранена. Проверьте свободное место и сохранитесь ещё раз.</string>
     <string name="state_not_loaded">%1$s: не удалось загрузить</string>
+    <string name="state_not_kept">Не загружено: сначала не удалось сохранить текущий момент (%1$s). Если всё равно загрузить, вернуться к нему будет нельзя.</string>
+    <string name="why_no_memory">мало свободной памяти</string>
+    <string name="why_busy">игра была занята</string>
+    <string name="why_not_written">место закончилось или запись запрещена</string>
     <string name="start_last_loading">Загрузка последнего сеанса...</string>
     <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
     <string name="quit_saving">Сохранение последнего сеанса...</string>
@@ -775,7 +779,7 @@
     <string name="folder_uninstall">Android удалит это при удалении приложения.</string>
     <string name="folder_settings_bad">Этот файл настроек не читается. Ничего не изменилось.</string>
     <string name="folder_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
-    <string name="opt_kept_saves_hint">При каждом сохранении в игре прежний файл остаётся: последние десять для каждого. Остаётся и всё сохранение до восстановления. Здесь можно вернуть любое из них.</string>
+    <string name="opt_kept_saves_hint">При каждом сохранении в игре прежний файл остаётся: последние десять для каждого. Остаётся и всё сохранение до восстановления. Сохранение, в котором наиграно на час с лишним больше, чем в следующем, остаётся всегда. Здесь можно вернуть любое из них.</string>
     <string name="folders_hint">Где хранятся сохранения, слоты и настройки</string>
     <string name="kept_save_whole">Всё сохранение до восстановления или до запуска изменённой копии</string>
     <string name="kept_save_file">Файл %1$d, уровень %2$d</string>

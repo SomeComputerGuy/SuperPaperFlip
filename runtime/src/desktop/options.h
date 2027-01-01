@@ -21,5 +21,6 @@ void apply_all();
 // for a backup: all that is of use on another computer
 bool copy_to(const std::string& file);
 bool take(const std::string& file);
+bool exchanged();  // all of them, by clear() or take(), since the start
 
 }  // namespace desktop::options

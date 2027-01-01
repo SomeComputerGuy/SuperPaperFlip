@@ -107,8 +107,9 @@ std::string slot_name(int slot) {
 }
 
 std::string result_text(const states::Last& r) {
-    static constexpr const char* kNames[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded"};
-    return text(kNames[(int)r.result], {slot_name(r.slot)});
+    static constexpr const char* kNames[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded", "why_no_memory", "why_busy", "why_not_written"};
+    const std::string words = text(kNames[(int)r.result], {slot_name(r.slot)});
+    return r.result < states::Result::UnkeptNoMemory ? words : text("state_not_kept", {words});
 }
 
 SDL_Time changed(const std::string& file) {
@@ -243,7 +244,7 @@ std::vector<Row> saves() {
 
 std::vector<Row> advanced() {
     std::vector<Row> rows = {title("opt_page_advanced")};
-    if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", "opt_vsync_hint", "vsync", false));
+    if (gfx::vsync_matters()) rows.push_back(toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()));
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));
@@ -625,6 +626,14 @@ void pad_stick(const SDL_GamepadAxisEvent& e) {
     }
 }
 
+void load_unkept(const states::Last& r) {
+    ask("act_load_state", result_text(r), {{text("opt_cancel"), Button::Cancel}, {text("load_anyway"), Button::Normal}}, [slot = r.slot](int i) {
+        if (i != 1) return;
+        states::load(slot, false);
+        g_leaving = true;
+    });
+}
+
 void watch_results() {
     states::Last r = states::last_result();
     if (g_saving) {
@@ -636,6 +645,7 @@ void watch_results() {
         if (r.result == states::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
     } else if (r.number == g_result) return;
     g_result = r.number;
+    if (r.result >= states::Result::UnkeptNoMemory) return is_open() ? load_unkept(r) : open_with([r] { load_unkept(r); });
     if (r.slot == states::kQuickSlot && !is_open()) return overlay::say(result_text(r));
     if (r.result == states::Result::Loaded) return;
     if (r.result != states::Result::Saved) {

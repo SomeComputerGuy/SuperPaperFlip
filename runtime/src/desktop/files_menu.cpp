@@ -46,7 +46,7 @@ void choose_parts(ui::Dialog d, const char* go, std::function<void()> then, std:
 
 void failed(const std::string& error) {
     // these are sentences of their own
-    const bool whole = error.starts_with("backup_nothing") || error.starts_with("backup_wii") || error == "restore_not_ended";
+    const bool whole = error.starts_with("backup_nothing") || error.starts_with("backup_wii");
     tell_now(whole ? text(error) : text("backup_failed", {text(error)}), "backup_title");
 }
 
@@ -101,6 +101,8 @@ void put_back() {
         fs::remove(settings_now(), e);
         return [parts, refused, error]() mutable {
             if (error.empty()) error = backup::settle();
+            const auto restart = [](const std::string& said) { ask("backup_title", said, {{text("res_restart_now"), ui::Button::Main}}, [](int) { want(Wish::Restart); }); };
+            if (error == "restore_not_ended") return restart(text(error));
             if (!error.empty()) return failed(error);
             std::string said;
             const auto line = [&](const char* name) { said += (said.empty() ? "" : "\n") + text(name); };
@@ -109,7 +111,7 @@ void put_back() {
             if (parts.states && refused.empty()) line("backup_imported_states");
             for (const std::string& why : refused) line(why.c_str());
             if (!parts.save && !parts.settings) return tell_now(said, "backup_title");
-            ask("backup_title", said + "\n" + text("backup_restarts"), {{text("res_restart_now"), ui::Button::Main}}, [](int) { want(Wish::Restart); });
+            restart(said + "\n" + text("backup_restarts"));
         };
     });
 }

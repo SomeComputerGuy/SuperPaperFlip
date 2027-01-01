@@ -590,6 +590,10 @@
     <string name="state_not_written">%1$s: not saved. Is there enough free space?</string>
     <string name="game_not_saved">Your game was not saved. Check the free storage, then save again.</string>
     <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
+    <string name="state_not_kept">Not loaded: the moment you are at could not be saved first (%1$s). If you load anyway, you can\'t come back to it.</string>
+    <string name="why_no_memory">too little free memory</string>
+    <string name="why_busy">the game was busy</string>
+    <string name="why_not_written">the storage is full or can\'t be written to</string>
     <string name="start_last_loading">Loading the last session...</string>
     <string name="start_last_unusable">Your last session can\'t be loaded. The game starts as usual.</string>
     <string name="quit_saving">Saving the last session...</string>
@@ -778,7 +782,7 @@
     <string name="folder_uninstall">Android deletes this when the app is uninstalled.</string>
     <string name="folder_settings_bad">This settings file can\'t be read. Nothing was changed.</string>
     <string name="folder_not_deleted">Some files could not be deleted. Try it again.</string>
-    <string name="opt_kept_saves_hint">Each time you save in the game, the file from before is kept, the last ten of each. So is your whole save from before a restore. Here you can bring one back.</string>
+    <string name="opt_kept_saves_hint">Each time you save in the game, the file from before is kept, the last ten of each. So is your whole save from before a restore. A save with over an hour more play than the one after it always stays. Here you can bring one back.</string>
     <string name="folders_hint">Where your saves, save states and settings are kept</string>
     <string name="kept_save_whole">Whole save from before a restore or a changed copy</string>
     <string name="kept_save_file">File %1$d, level %2$d</string>

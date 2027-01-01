@@ -30,6 +30,7 @@ bool driver_fallback();
 #include "platform.h"
 #include "runtime.h"
 #include "crash_info.h"
+#include "crash_redact.h"
 #include "hardware.h"
 #include "recomp/missed.h"
 #if defined(_WIN32) || defined(__APPLE__)
@@ -87,13 +88,26 @@ static void keep_driver(uintptr_t pc) {
 }
 #endif
 
-static void crash_write(const char* buf, int n) {
-    if (n <= 0) return;
+static crash_context::Redactor g_crash_redactor;  // players share these files: without their folder and user name
+
+static void raw_crash_write(int, const char* buf, size_t n) {
+    if (!n) return;
     write(2, buf, n);
     if (g_crash_fd >= 0) write(g_crash_fd, buf, n);
 #ifdef __ANDROID__
-    __android_log_write(ANDROID_LOG_ERROR, "superpaperflip", buf);
+    char part[1024];
+    for (size_t at = 0; at < n;) {
+        const size_t length = std::min<size_t>(n - at, sizeof part - 1);
+        memcpy(part, buf + at, length);
+        part[length] = 0;
+        __android_log_write(ANDROID_LOG_ERROR, "superpaperflip", part);
+        at += length;
+    }
 #endif
+}
+
+static void crash_write(const char* buf, int n) {
+    if (n > 0) g_crash_redactor.write(g_crash_fd, std::string_view(buf, (size_t)n), raw_crash_write);
 }
 
 // " in libfoo.so+0x1A2A01 [symbol+0x12]" for a host address inside a loaded module (as the official
@@ -267,6 +281,11 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
 void install_crash_handler() {
     clock_gettime(CLOCK_MONOTONIC, &g_boot_time);
     crash_info::capture_env();
+#ifdef _WIN32
+    g_crash_redactor.initialize(getenv("USERPROFILE"), getenv("USERNAME"));
+#else
+    g_crash_redactor.initialize(getenv("HOME"), getenv("USER"));
+#endif
     if (const char* v = getenv("SUPERPAPERFLIP_APP_VERSION")) {
         std::string s;
         for (const char* p = v; *p && s.size() < 16; p++)

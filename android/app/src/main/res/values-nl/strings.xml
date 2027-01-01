@@ -587,6 +587,10 @@
     <string name="state_not_written">%1$s: niet opgeslagen. Is er genoeg vrije ruimte?</string>
     <string name="game_not_saved">Je spel is niet opgeslagen. Controleer de vrije ruimte en sla opnieuw op.</string>
     <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
+    <string name="state_not_kept">Niet geladen: het moment van nu kon niet eerst worden opgeslagen (%1$s). Laad je toch, dan kun je er niet naar terug.</string>
+    <string name="why_no_memory">te weinig vrij geheugen</string>
+    <string name="why_busy">het spel was bezig</string>
+    <string name="why_not_written">de opslag is vol of kan niet worden beschreven</string>
     <string name="start_last_loading">Laatste sessie laden...</string>
     <string name="start_last_unusable">Je laatste sessie kan niet worden geladen. Het spel start zoals altijd.</string>
     <string name="quit_saving">Laatste sessie opslaan...</string>
@@ -775,7 +779,7 @@
     <string name="folder_uninstall">Android verwijdert dit als de app wordt verwijderd.</string>
     <string name="folder_settings_bad">Dit instellingenbestand kan niet worden gelezen. Er is niets veranderd.</string>
     <string name="folder_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
-    <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft het vorige bestand bewaard: van elk de laatste tien. Ook je hele save van voor een herstel. Hier kun je er een terughalen.</string>
+    <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft het vorige bestand bewaard: van elk de laatste tien. Ook je hele save van voor een herstel. Een save met ruim een uur meer speeltijd dan die erna blijft altijd. Hier kun je er een terughalen.</string>
     <string name="folders_hint">Waar je saves, save states en instellingen staan</string>
     <string name="kept_save_whole">Hele save van voor een herstel of een gewijzigde kopie</string>
     <string name="kept_save_file">Bestand %1$d, level %2$d</string>

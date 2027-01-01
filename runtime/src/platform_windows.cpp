@@ -226,6 +226,8 @@ static DWORD rename_once(const std::wstring& from, const std::wstring& to) {
 
 int __wrap_rename(const char* from, const char* to) {
     const std::wstring a = wide(from), b = wide(to);
+    // elsewhere a "read-only" file can be replaced too (the flag for it is refused before Windows 10 1809)
+    if (const DWORD now = GetFileAttributesW(b.c_str()); now != INVALID_FILE_ATTRIBUTES && (now & FILE_ATTRIBUTE_READONLY)) SetFileAttributesW(b.c_str(), now & ~FILE_ATTRIBUTE_READONLY);
     const DWORD e = until_free(true, [&] { return rename_once(a, b); });
     return e ? failed(e) : 0;
 }

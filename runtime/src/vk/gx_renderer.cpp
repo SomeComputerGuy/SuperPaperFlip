@@ -295,7 +295,7 @@ GxRenderer::GxRenderer() {
     bytes.stage.module = copy_compute_;
     bytes.stage.pName = "main";
     bytes.layout = copy_layout_;
-    VK_CHECK(vkCreateComputePipelines(R.device, R.pipelineCache, 1, &bytes, nullptr, &bytes_pipeline_));
+    VK_CHECK(create_compute_pipelines(1, &bytes, &bytes_pipeline_));
     FixedState clear{copy_vertex_, clear_fragment_, copy_layout_, passes_[0][0][1]};
     clear.blend.colorWriteMask = 7;
     clear_color_ = make_pipeline(clear);

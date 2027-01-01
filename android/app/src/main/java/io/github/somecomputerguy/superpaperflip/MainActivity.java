@@ -164,6 +164,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     final FolderPage folderPage = new FolderPage(this);
     Runnable folderMenu = () -> {};
 
+    /** Not started before: settings changed in the game would be lost when the next start completes or undoes the restore. */
+    private void showRestoreNotEnded() {
+        LinearLayout box = card();
+        box.addView(cardText(getText(Backup.text(notPlaced))));
+        box.addView(cardButton(R.string.opt_quit, v -> quitApp(), false));
+        box.addView(cardButton(R.string.folder_try_again, v -> restartFresh(), true));
+        setContentView(bannerScreen(box, null));
+    }
+
     void showFoldersMissing(List<Integer> missing) {
         Log.i(TAG, "folders not there: " + missing + ", allowed " + Folders.allowed());
         LinearLayout box = card();
@@ -262,6 +271,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (Folders.copyWaits() >= 0) {
             folderPage.copy(Folders.copyWaits());
+            return;
+        }
+        if (notPlaced.equals("restore_not_ended")) {
+            showRestoreNotEnded();
             return;
         }
         if (!opened) {
@@ -1193,8 +1206,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- save states
 
     private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
-            R.string.state_not_written, R.string.state_not_loaded};
-    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, LAST_SESSION = 8, QUICK_SLOT = 9, BEFORE_SLOT = 10;
+            R.string.state_not_written, R.string.state_not_loaded, R.string.why_no_memory, R.string.why_busy, R.string.why_not_written};
+    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, STATE_UNKEPT = 7, LAST_SESSION = 8, QUICK_SLOT = 9, BEFORE_SLOT = 10;
     private static final long RUNS_FINE_MS = 20000, WRITE_WAIT_MS = 60000;
     private static boolean begun;  // the game, in this process
     private boolean leaveSaved;
@@ -1220,13 +1233,28 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    void loadState(int slot) { loadState(slot, 15000, loaded -> {}); }
+    void loadState(int slot) { loadState(slot, true, 15000, loaded -> {}); }
 
-    private void loadState(int slot, long atMost, Consumer<Boolean> done) {
-        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot), r -> {
+    private void loadState(int slot, boolean keep, long atMost, Consumer<Boolean> done) {
+        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot, keep), r -> {
+            if (r != null && r[2] >= STATE_UNKEPT) {
+                loadUnkept(slot, r[2]);
+                return;
+            }
             done.accept(r != null && r[2] != STATE_NOT_LOADED);
             tell(stateText(slot, r == null ? STATE_NOT_LOADED : r[2]));
         });
+    }
+
+    private GameDialog unkept;
+
+    private void loadUnkept(int slot, int result) {
+        if (isFinishing() || isDestroyed() || unkept != null && unkept.isShowing()) return;
+        unkept = new GameDialog(this).title(R.string.act_load_state).message(getString(R.string.state_not_kept, stateText(slot, result)))
+                .button(R.string.opt_cancel, null).button(R.string.load_anyway, () -> loadState(slot, false, 15000, loaded -> {})).destructive();
+        holdForDialog(true);
+        unkept.setOnDismissListener(x -> holdForDialog(false));
+        unkept.show();
     }
 
     private void tell(String text) { Toast.makeText(getApplicationContext(), text, Toast.LENGTH_LONG).show(); }
@@ -1551,7 +1579,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     prefs.edit().putString("start_trying", made).commit();
                     tell(getString(R.string.start_last_loading));
                     // a device that first gets the known shaders ready can need minutes for it
-                    loadState(slot, Long.MAX_VALUE, loaded -> {
+                    loadState(slot, true, Long.MAX_VALUE, loaded -> {
                         if (loaded) handler.postDelayed(MainActivity.this::runsFine, RUNS_FINE_MS);
                         else prefs.edit().putString("start_skip", made).remove("start_trying").commit();
                     });

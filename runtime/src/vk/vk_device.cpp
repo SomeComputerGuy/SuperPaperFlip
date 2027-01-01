@@ -940,6 +940,15 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
     return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
 }
 
+VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* ci, VkPipeline* out) {
+    if (serial_pipelines()) {
+        std::unique_lock lk(g_pipeline_mutex);
+        return vkCreateComputePipelines(R.device, R.pipelineCache, count, ci, nullptr, out);
+    }
+    std::shared_lock lk(g_pipeline_mutex);
+    return vkCreateComputePipelines(R.device, R.pipelineCache, count, ci, nullptr, out);
+}
+
 VkShaderModule create_module(const uint32_t* words, size_t bytes) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = bytes;
@@ -1120,6 +1129,11 @@ static bool open_device() {
         VkPhysicalDeviceProperties pr{};
         vkGetPhysicalDeviceProperties(pd, &pr);
         return pr.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU;
+    });
+    std::stable_partition(pds.begin(), pds.end(), [](VkPhysicalDevice pd) {
+        VkPhysicalDeviceProperties pr{};
+        vkGetPhysicalDeviceProperties(pd, &pr);
+        return pr.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
     });
     VkSurfaceKHR probeSurface = VK_NULL_HANDLE;
     if (ANativeWindow* presentWindow = present_window_snapshot()) {
@@ -1794,10 +1808,11 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 }
 
 constexpr uint64_t kCoveredAfter = 100 * 1000000ull;
-bool takes_picture(Swapchain& sc, uint64_t waitNs) {
+// `mayWait`: so many pictures may still wait for the display
+bool takes_picture(Swapchain& sc, uint64_t waitNs, uint64_t mayWait = 0) {
     if (native_window::covered(sc.window)) return false;
-    if (!g_present_wait || !sc.fifo || !sc.shownId) return true;
-    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId, sc.covered ? 0 : waitNs);
+    if (!g_present_wait || !sc.fifo || sc.shownId <= mayWait) return true;
+    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId - mayWait, sc.covered ? 0 : waitNs);
     if ((r == VK_TIMEOUT) != sc.covered && (waitNs || r != VK_TIMEOUT)) {
         sc.covered = r == VK_TIMEOUT;
         LOG("[vk] the window %s", sc.covered ? "is covered: the game goes on without it" : "is seen again");
@@ -2026,7 +2041,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     g_sc.page = page;
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
-    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0))) return false;
+    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0, 1))) return false;
     if (!take_window_picture(to, waitNs)) return false;
     const uint32_t idx = to.image;
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
@@ -2263,16 +2278,25 @@ struct FgSent {
 uint32_t g_fg_present_id = 0;
 FgSent g_fg_sent[64];
 
+// when the pictures of a window were on the display, each told once
+uint32_t past_times(VkSwapchainKHR of, VkPastPresentationTimingGOOGLE (&t)[16]) {
+    // never room for more than there are: gamescope's layer before 3.17 removes as many as there is room for and destroys memory
+    uint32_t n = 0;
+    if (vkGetPastPresentationTimingGOOGLE(R.device, of, &n, nullptr) != VK_SUCCESS || !n) return 0;
+    n = std::min<uint32_t>(n, std::size(t));
+    const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, of, &n, t);
+    return r == VK_SUCCESS || r == VK_INCOMPLETE ? n : 0;
+}
+
 void fg_read_shown() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!g_display_timing || !g_sc.sc || g_sc.stale) return;
     VkPastPresentationTimingGOOGLE t[16];
-    uint32_t n = 16;
+    uint32_t n = 0;
     refresh_clock::Clock v;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, g_sc.sc, &n, t);
-        if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
+        if (!(n = past_times(g_sc.sc, t))) return;
     }
     const bool clock = refresh_clock::read(v);
     const int64_t slept = native_window::slept();

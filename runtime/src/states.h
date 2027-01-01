@@ -31,8 +31,9 @@ bool remove(int slot);  // false: it is in use, or its file stays
 
 // ---- any thread; what came of it is the next last_result()
 void save(int slot);
-void load(int slot);  // kQuickSlot: first saves the moment before into kBeforeSlot, and does not load if that fails
-enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded };
+void load(int slot, bool keep = true);  // `keep`: of kQuickSlot first saves the moment before into kBeforeSlot, and does not load if that fails
+// The last three: not loaded, as the moment before could not be saved first, and why.
+enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded, UnkeptNoMemory, UnkeptNotSaved, UnkeptNotWritten };
 struct Last {
     Result result = Result::None;
     int slot = 0;

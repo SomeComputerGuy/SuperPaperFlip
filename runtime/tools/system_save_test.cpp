@@ -109,4 +109,57 @@ void save_tests(const std::string& folder) {
     check(nand::keep_on_device("/title/data", folder, err) && *nand::find("/title/data/wiimario00") == used && *nand::find("/title/data/wiimario01") == save_file::damaged() &&
               *nand::find("/title/data/wiimario02") == save_file::damaged() && read(folder + "/wiimario01").empty(), "the game gets a damaged file as one that it calls so, and the device keeps it");
     nand::clear();
+
+    const auto played = [&](uint32_t minutes, uint8_t level) {
+        Bytes s = used;
+        for (int i = 0; i < 4; i++) s[0x1C + i] = (uint8_t)(minutes * 3600 >> (24 - 8 * i));
+        return with(s, 0x1B17, level);
+    };
+    check(save_file::look(played(600, 1)).minutes == 600, "the time played");
+    const std::string stays = folder + "/stays", file = stays + "/wiimario00", old = stays + "/backups/wiimario00.";
+    const auto anew = [&] { fs::remove_all(stays), fs::create_directories(stays + "/backups"); };
+    const auto put = [](const std::string& path, const Bytes& b) { std::ofstream(path, std::ios::binary).write((const char*)b.data(), (std::streamsize)b.size()); };
+    const auto save = [&](const Bytes& b) { return saves::write(stays, "wiimario00", b); };
+    const auto shorts = [&](int n, uint32_t from = 1) {
+        bool all = true;
+        for (int i = 0; i < n; i++) all &= save(played(from + i, 2));
+        return all;
+    };
+    const auto copies = [&](const Bytes& b) {
+        int n = 0;
+        for (const auto& f : fs::directory_iterator(stays + "/backups")) n += f.is_regular_file() && read(f.path().string()) == b;
+        return n;
+    };
+    const Bytes long_one = played(600, 1), longer = played(610, 1);
+
+    anew();
+    check(save(long_one) && save(longer) && save(unused) && shorts(14) && read(old + "2.kept") == longer && !copies(long_one) && count(stays + "/backups") == saves::kBackups + 1, "a long game under a new one stays");
+    check(save(played(100, 3)) && saves::remove(stays, "wiimario00") && save(unused) && shorts(12) && copies(played(100, 3)) == 1 && copies(longer) == 1 && count(stays + "/backups") == saves::kBackups + 2, "so does one that is deleted");
+
+    anew(), put(old + "1", long_one), put(old + "2", played(1, 2)), put(file, played(2, 2));
+    check(shorts(12, 3) && read(old + "1.kept") == long_one && count(stays + "/backups") == saves::kBackups + 1, "and one that an earlier version left, with its list not full");
+    anew(), put(old + "3", played(500, 1)), put(old + "4", long_one);
+    for (int i = 5; i <= 12; i++) put(old + std::to_string(i), played(i, 2));
+    put(file, played(13, 2));
+    check(shorts(12, 14) && !copies(played(500, 1)) && read(old + "4.kept") == long_one && count(stays + "/backups") == saves::kBackups + 1, "or with a full one");
+
+    anew(), put(old + "1", long_one), put(old + "2", played(1, 2)), put(file, played(2, 2));
+    fs::create_directories(old + "1.kept/in the way");
+    check(shorts(11, 3) && read(old + "1") == long_one, "it stays when it cannot be renamed");
+    fs::remove_all(old + "1.kept");
+    check(save(unused) && read(old + "1.kept") == long_one && !fs::exists(old + "1") && count(stays + "/backups") == saves::kBackups + 1, "which the next save does");
+
+    anew(), put(file, long_one);
+    fs::create_directories(file + ".new/in the way");
+    check(!save(unused) && !save(unused) && !save(unused) && read(file) == long_one && copies(long_one) == 1, "a save that fails three times leaves one copy of the one before");
+    fs::remove_all(file + ".new");
+    check(save(unused) && shorts(13) && copies(long_one) == 1 && read(old + "1.kept") == long_one, "and so it is afterwards");
+    put(file, long_one);  // brought back, and a new game once more
+    check(save(unused) && shorts(13) && copies(long_one) == 1, "the same save stays once");
+
+    anew(), put(old + "1", long_one);
+    for (int i = 2; i <= 10; i++) put(old + std::to_string(i), played(i, 2));
+    put(file, longer);
+    fs::create_directories(old + "11.new/in the way");
+    check(!save(unused) && read(file) == longer && count(stays + "/backups") == 11 && read(old + "1") == long_one, "without room for the copy nothing changes and nothing is deleted");
 }

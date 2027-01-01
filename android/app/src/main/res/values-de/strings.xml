@@ -587,6 +587,10 @@
     <string name="state_not_written">%1$s: nicht gespeichert. Ist genug Speicherplatz frei?</string>
     <string name="game_not_saved">Dein Spiel wurde nicht gespeichert. Prüfe den freien Speicherplatz und speichere noch einmal.</string>
     <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
+    <string name="state_not_kept">Nicht geladen: Der Moment, in dem du gerade bist, konnte nicht zuerst gespeichert werden (%1$s). Lädst du trotzdem, kannst du nicht mehr zu ihm zurück.</string>
+    <string name="why_no_memory">zu wenig freier Arbeitsspeicher</string>
+    <string name="why_busy">das Spiel war beschäftigt</string>
+    <string name="why_not_written">der Speicherplatz ist voll oder schreibgeschützt</string>
     <string name="start_last_loading">Letzte Sitzung wird geladen...</string>
     <string name="start_last_unusable">Deine letzte Sitzung lässt sich nicht laden. Das Spiel startet wie gewohnt.</string>
     <string name="quit_saving">Letzte Sitzung wird gespeichert...</string>
@@ -775,7 +779,7 @@
     <string name="folder_uninstall">Android löscht das, wenn die App deinstalliert wird.</string>
     <string name="folder_settings_bad">Diese Einstellungsdatei lässt sich nicht lesen. Es wurde nichts geändert.</string>
     <string name="folder_not_deleted">Einige Dateien konnten nicht gelöscht werden. Versuche es noch einmal.</string>
-    <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird die vorherige Datei aufbewahrt, von jeder die letzten zehn. Ebenso dein ganzer Spielstand von vor einer Wiederherstellung. Hier kannst du einen zurückholen.</string>
+    <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird die vorherige Datei aufbewahrt, von jeder die letzten zehn. Ebenso dein ganzer Spielstand von vor einer Wiederherstellung. Ein Spielstand mit über einer Stunde mehr Spielzeit als der danach bleibt immer. Hier kannst du einen zurückholen.</string>
     <string name="folders_hint">Wo deine Spielstände, Speicherstände und Einstellungen liegen</string>
     <string name="kept_save_whole">Ganzer Spielstand von vor einer Wiederherstellung oder einer geänderten Kopie</string>
     <string name="kept_save_file">Datei %1$d, Level %2$d</string>

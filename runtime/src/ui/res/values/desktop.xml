@@ -48,4 +48,7 @@
     <string name="portable_read_only">SuperPaperFlip can\'t write to its portable folder:\n%1$s\n\nMake the folder writable, or rename it to use the standard folders.</string>
     <string name="pc_backup_there">There is already a file with this name:\n%1$s\n\nReplace it?</string>
     <string name="pc_backup_replace">Replace</string>
+    <string name="pc_vsync_off_hint">Off: less input lag, but the picture can tear.</string>
+    <string name="pc_wii">Wii Remote and Wii U Pro Controller</string>
+    <string name="pc_wii_hint">For these controllers by Bluetooth on Windows and Mac; Linux knows them by itself. Not yet tried with a real one. The DolphinBar is not supported: with one connected, leave this off, or the start can take much longer. Needs a restart.</string>
 </resources>
