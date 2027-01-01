@@ -658,6 +658,7 @@ JNI_FN(jboolean, frameGenDllTested)(JNIEnv* env, jclass, jstring path) {
     return gfx::fg::check_dll(jstr(env, path), &tested).empty() && tested;
 }
 JNI_FN(void, setBetween)(JNIEnv*, jclass, jint times) { gfx::between::set(times); }
+JNI_FN(jstring, betweenError)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::between::last_error().c_str()); }
 JNI_FN(jstring, frameGenError)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::fg::last_error().c_str()); }
 JNI_FN(jboolean, frameGenRiskyGpu)(JNIEnv*, jclass) { return gfx::fg::risky_gpu(); }
 JNI_FN(void, setFrameGenRiskAccepted)(JNIEnv*, jclass, jboolean on) { gfx::fg::set_risk_accepted(on); }

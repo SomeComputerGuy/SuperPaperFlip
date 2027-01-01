@@ -48,4 +48,5 @@
     <string name="portable_read_only">O SuperPaperFlip não consegue escrever na sua pasta portátil:\n%1$s\n\nPermite a escrita na pasta ou muda-lhe o nome para usar as pastas padrão.</string>
     <string name="pc_backup_there">Já existe um ficheiro com este nome:\n%1$s\n\nSubstituir?</string>
     <string name="pc_backup_replace">Substituir</string>
+    <string name="pc_vsync_generated_hint">A geração de fotogramas usa sempre VSync.</string>
 </resources>

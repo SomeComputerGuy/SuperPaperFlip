@@ -808,7 +808,7 @@ final class OptionsMenu extends Dialog {
         final int now = MenuRules.at(rates, a.lossless.rate(rates));
         if (rates.length > 1) {
             String[] names = new String[rates.length];
-            for (int i = 0; i < names.length; i++) names[i] = Lossless.name(a, rates[i]);
+            for (int i = 0; i < names.length; i++) names[i] = a.lossless.shownName(rates[i]);
             choice(R.string.opt_frame_rate, R.string.opt_frame_rate_hint, names, now, 0, i -> a.lossless.choose(rates[i], this::showAgain));
         }
         indentNext = rates.length > 1;

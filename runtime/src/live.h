@@ -46,7 +46,7 @@ bool set_look(const std::string& name, int value);  // see vk/looks.h; false: no
 void set_redrawn(bool on);  // false: the game's own pictures; the redrawn ones are kept
 bool saving();        // the game writes a file: it should not be held now
 // What the running game wants to show beside its picture.
-enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4, kSlow = 8 };  // kSlow: "Find the best settings" is offered
+enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4, kSlow = 8, kNoneBetween = 16 };  // kSlow: "Find the best settings" is offered; kNoneBetween: no pictures in between, although they were chosen (vk/between.h)
 uint32_t news();
 uint32_t wait_for_news(uint32_t known);  // until it is something else than that
 void pause(bool on);  // the game stands still from its next retrace on

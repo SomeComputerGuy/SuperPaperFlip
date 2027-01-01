@@ -48,4 +48,5 @@
     <string name="portable_read_only">ポータブルフォルダに書き込めません：\n%1$s\n\nフォルダを書き込み可能にするか、名前を変えると標準のフォルダを使います。</string>
     <string name="pc_backup_there">同じ名前のファイルがすでにあります：\n%1$s\n\n置き換えますか？</string>
     <string name="pc_backup_replace">置き換える</string>
+    <string name="pc_vsync_generated_hint">フレーム生成では常にVSyncを使います。</string>
 </resources>

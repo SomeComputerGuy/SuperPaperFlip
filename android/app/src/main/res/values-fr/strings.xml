@@ -126,7 +126,7 @@
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_hint">Original : 16:9 avec des bandes noires. Montrer plus : une plus grande partie de la scène à la place des bandes, sur les écrans qui ne sont pas en 16:9. Étirer : remplit l\'écran, mais tout paraît plus large ou plus haut. Recadrer : remplit l\'écran, mais les bords sont coupés.</string>
     <string name="opt_frame_rate">Fréquence d\'images</string>
-    <string name="opt_frame_rate_hint">Natif : le jeu dessine chaque image. Interpolé et Lossless (votre Lossless.dll) : des images intermédiaires sont calculées. Le jeu lui-même tourne toujours à 60 : les boutons ne répondent pas plus vite</string>
+    <string name="opt_frame_rate_hint">Natif : le jeu dessine chaque image. Interpolé et Lossless (votre Lossless.dll) : des images intermédiaires sont calculées, et tout apparaît environ une image plus tard. Le jeu lui-même tourne toujours à 60 : les boutons ne répondent pas plus vite</string>
     <string name="fps_native">Natif %1$d</string>
     <string name="fps_builtin">Interpolé %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>

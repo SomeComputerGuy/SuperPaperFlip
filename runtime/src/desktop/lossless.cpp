@@ -70,6 +70,9 @@ std::string name_of(const Rate& r) {
     return text(r.lossless() ? "fps_lossless" : r.builtin() ? "fps_builtin" : "fps_native", {std::to_string(r.fps()), std::to_string(r.times()), std::to_string(r.drawn)});
 }
 
+// the same for the rate that is chosen, and whether it does not work here
+std::string shown_name(const Rate& r) { return name_of(r) + (r.builtin() && !gfx::between::last_error().empty() ? " (" + text("fg_not_working") + ")" : ""); }
+
 void choose(const Rate& r) {
     options::set("frame_rate", r.drawn);
     options::set("between", r.between);
@@ -164,7 +167,7 @@ void apply() {
 
 std::string name() {
     const Rate r = rate();
-    return r.fps() == kRates[0].fps() ? "" : name_of(r);
+    return r.fps() == kRates[0].fps() ? "" : shown_name(r);
 }
 
 std::optional<ui::Row> rate_row() {
@@ -173,8 +176,9 @@ std::optional<ui::Row> rate_row() {
     const Rate now = rate();
     Row row{.kind = Row::Choice, .label = text("opt_frame_rate"), .hint = text("opt_frame_rate_hint"), .act = [all](int i) { choose(all[(size_t)i]); }, .usual = 0};
     for (const Rate& r : all) {
-        if (r.drawn == now.drawn && r.between == now.between) row.at = (int)row.values.size();
-        row.values.push_back(name_of(r));
+        const bool in_use = r.drawn == now.drawn && r.between == now.between;
+        if (in_use) row.at = (int)row.values.size();
+        row.values.push_back(in_use ? shown_name(r) : name_of(r));
     }
     return row;
 }

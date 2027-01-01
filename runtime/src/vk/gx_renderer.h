@@ -144,9 +144,9 @@ private:
     void copy_picture(const gx::CopyShape& shape, const gx::Copy& copy, uint32_t kind, Image& to, VkFramebuffer framebuffer);
     void copy_to_display(const gx::Copy& copy);
     bool copies_as_it_is(const gx::Copy& copy) const;  // the display copy needs no picture of its own
-    void keep_scene(const gx::Copy& copy);  // for the pictures in between, see between.h
     void take_moves(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Tables& tables);
     void drop_other();
+    void drop_spare(Image& spare);
     void change_scene(const gx::Frame& frame, uint32_t draws);  // the player's settings for the scene, see looks.h
     void copy_to_texture(const gx::Copy& copy);
     Rect scissor(const gx::View& view) const;
@@ -155,20 +155,21 @@ private:
     VkRect2D scaled(const Rect& r, bool whole = false) const;  // whole: an edge of the screen is one only if the other one is, too
     VkRect2D inside_of(const VkRect2D& all, const gx::ScreenPart& part) const;
     VkExtent2D memory_size() const;  // of color_ and depth_
-    void make_color();
+    void make_color(const Image& made = {});
     VkSampler sampler(uint32_t mode, uint32_t larger = 0);
 
     Options options_;
     Image color_, depth_, picture_, other_;  // other_: what color_ was before change_scene, and is again after the next one
+    Image spare_, spare_picture_;  // with the pictures of between.h color_ and picture_ are three in turn: these are shown last, as what the next one comes from
     struct Framebuffer {
         VkImage color;
         VkFramebuffer framebuffer;
         VkExtent2D size;
     };
     VkFramebuffer framebuffer(VkExtent2D size);  // for color_ and depth_ from their upper left corner on
-    std::vector<Framebuffer> framebuffers_;  // of the one or two images that color_ is in turn (show): the first one of each is as large as it
+    std::vector<Framebuffer> framebuffers_;  // of the images that color_ is in turn (show): the first one of each is as large as it
     Rect changed_{};                         // what may have changed in them since they were made
-    VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE, shown_framebuffer_ = VK_NULL_HANDLE;  // of picture_, and of the one before, which is shown and comes back (show)
+    VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE, shown_framebuffer_ = VK_NULL_HANDLE, spare_framebuffer_ = VK_NULL_HANDLE;  // of picture_, and of the one before, which is shown and comes back (show)
     bool picture_new_ = false;       // since the last one that was shown
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept
     VkRenderPass copy_pass_ = VK_NULL_HANDLE;
@@ -176,14 +177,15 @@ private:
     VkRect2D shown_{};
     Clear clear_;
     bool whole_before_ = true;  // the frame before ended a picture
+    bool showed_ = true;        // it was shown
     std::array<float, 3> last_plane_{};  // where the last triangle had its depth
 
     struct Kept {
         Options options;
-        Image color, depth, picture, other;
+        Image color, depth, picture, other, spare, spare_picture;
         std::vector<Framebuffer> framebuffers;
         Rect changed{};
-        VkFramebuffer picture_framebuffer = VK_NULL_HANDLE, shown_framebuffer = VK_NULL_HANDLE;
+        VkFramebuffer picture_framebuffer = VK_NULL_HANDLE, shown_framebuffer = VK_NULL_HANDLE, spare_framebuffer = VK_NULL_HANDLE;
         bool picture_new = false;
         bool shown_memory = false;
         VkRect2D shown{};

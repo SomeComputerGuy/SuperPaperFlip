@@ -1292,6 +1292,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         rumble().run(here && (news & Native.RUMBLES) != 0);
         showFastScene(here ? news : 0);
         showSlowHint(here ? news : 0);
+        final boolean none = (news & Native.NONE_BETWEEN) != 0;
+        if (none && !noneBetween) tell(getString(R.string.fg_error, Native.betweenError()));
+        noneBetween = none;
         showSounds();
     }
 
@@ -1307,7 +1310,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private final Hint slowHint = new Hint(Gravity.BOTTOM);
-    private boolean slow, slowHintNamesButton;
+    private boolean slow, slowHintNamesButton, noneBetween;
 
     /** "Find the best settings" for a few seconds while the game is too slow: what opens the settings, or a tap, starts it */
     private void showSlowHint(int state) {
@@ -2100,7 +2103,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private java.util.List<String> perfSettings() {
         final java.util.List<String> l = new java.util.ArrayList<>();
         final int rate = lossless.rate();
-        if (rate != FrameRate.NATIVE) l.add(Lossless.name(this, rate));
+        if (rate != FrameRate.NATIVE) l.add(lossless.shownName(rate));
         if (prefs.getInt("smaa", 0) != 0) l.add("SMAA");
         if (prefs.getInt("fsr", 0) != 0) l.add("FSR 1");
         if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");

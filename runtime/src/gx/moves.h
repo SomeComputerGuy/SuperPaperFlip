@@ -27,7 +27,7 @@ public:
     };
     struct Thing {
         Place now, before;
-        uint32_t vertices, vertices_before, number, unused;
+        uint32_t vertices, vertices_before, unused[2] = {};
     };
     static_assert(sizeof(Thing) == 208);
     struct Draw {
@@ -40,6 +40,7 @@ public:
         bool wraps_x, wraps_y;
         bool from_position;
         bool slides;           // over some of its objects
+        bool over;             // the scene: it stays where it is
     };
     struct Scene {
         const Frame& frame;
@@ -48,10 +49,10 @@ public:
         const std::vector<ToPicture>& at;     // of each draw call
         const std::vector<Row>& more;
         const std::vector<bool>& skip;        // draw calls that show the picture itself once more
-        uint32_t from, to;                    // draw calls
+        uint32_t from, to, over;              // draw calls: of the scene from `from` on, over it from `to` on
         float width, height;                  // of the picture, in the game's pixels
     };
-    enum class Way { Moves, First, OtherRoom, OtherView, Jump };  // why the picture before does not lead to this one
+    enum class Way { Moves, First, OtherRoom, OtherView, Jump, Stands };  // why nothing is to be made between the picture before and this one
 
     Way take(const Scene& scene);
     void forget() { has_before_ = false; }
@@ -66,8 +67,7 @@ public:
 private:
     struct Known {
         uint64_t key;
-        uint32_t vertices;
-        uint32_t number;
+        uint32_t vertices, count;
         uint32_t layout;
         float moved;         // pixels
         std::array<float, 3> first;  // its first vertex
@@ -82,7 +82,6 @@ private:
     };
     Picture now_, before_;
     bool has_before_ = false;
-    uint32_t next_number_ = 0;
 };
 
 }  // namespace gx

@@ -132,6 +132,12 @@ final class Lossless {
         return c.getString(FrameRate.lossless(rate) ? R.string.fps_lossless : FrameRate.builtin(rate) ? R.string.fps_builtin : R.string.fps_native, FrameRate.fps(rate), FrameRate.times(rate), FrameRate.base(rate));
     }
 
+    /** the same, and whether it does not work here */
+    String shownName(int rate) {
+        final String name = name(a, rate);
+        return FrameRate.builtin(rate) && rate == rate() && !Native.betweenError().isEmpty() ? name + " (" + a.getString(R.string.fg_not_working) + ")" : name;
+    }
+
     // ---- Lossless Scaling's own settings
 
     int flow() { return FLOWS[MenuRules.at(FLOWS, a.prefs.getInt("fg_flow", 50))]; }

@@ -245,7 +245,7 @@ std::vector<Row> advanced() {
     std::vector<Row> rows = {title("opt_page_advanced")};
     if (gfx::vsync_matters()) {
         Row vsync = toggle("opt_vsync", "opt_vsync_hint", "vsync", false);
-        if (lossless::running()) vsync.at = 1, vsync.enabled = false;  // each picture has its time then
+        if (lossless::running()) vsync.at = 1, vsync.enabled = false, vsync.hint = text("pc_vsync_generated_hint");  // each picture has its time then
         rows.push_back(std::move(vsync));
     }
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));

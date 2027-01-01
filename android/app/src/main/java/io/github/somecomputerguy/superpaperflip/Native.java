@@ -111,7 +111,7 @@ final class Native {
     static native void setPaused(boolean on);
     static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();
-    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8;
+    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8, NONE_BETWEEN = 16;
     static native boolean inRoom();  // toTitle() works
     static native void toTitle();
     static native int waitForNews(int known);  // until what the game wants to show beside its picture is something else
@@ -149,6 +149,7 @@ final class Native {
     static native String checkFrameGenDll(String path);        // null: a Lossless.dll that can be used
     static native boolean frameGenDllTested(String path);
     static native void setBetween(int times);                  // our own pictures in between, 0: none
+    static native String betweenError();                       // why there are none, else ""
     static native String frameGenError();                      // why it did not start, else ""
     static native boolean frameGenRiskyGpu();
     static native void setFrameGenRiskAccepted(boolean on);

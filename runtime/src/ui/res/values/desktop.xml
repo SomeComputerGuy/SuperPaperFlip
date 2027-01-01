@@ -48,4 +48,5 @@
     <string name="portable_read_only">SuperPaperFlip can\'t write to its portable folder:\n%1$s\n\nMake the folder writable, or rename it to use the standard folders.</string>
     <string name="pc_backup_there">There is already a file with this name:\n%1$s\n\nReplace it?</string>
     <string name="pc_backup_replace">Replace</string>
+    <string name="pc_vsync_generated_hint">Frame generation always uses VSync.</string>
 </resources>

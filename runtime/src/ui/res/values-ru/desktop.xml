@@ -48,4 +48,5 @@
     <string name="portable_read_only">SuperPaperFlip не может писать в свою портативную папку:\n%1$s\n\nРазрешите запись в папку или переименуйте её, чтобы использовать стандартные папки.</string>
     <string name="pc_backup_there">Файл с таким именем уже есть:\n%1$s\n\nЗаменить его?</string>
     <string name="pc_backup_replace">Заменить</string>
+    <string name="pc_vsync_generated_hint">Генерация кадров всегда использует VSync.</string>
 </resources>
