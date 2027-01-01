@@ -88,6 +88,11 @@ void Controls::motion(const float turning[3], const float acceleration[3], float
     m.x -= left * seconds * kPointerTurn, m.y -= up * seconds * kPointerTurn;
 }
 
+void Controls::forget_movement() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    motion_->x = motion_->y = 0, motion_->shaken = false;
+}
+
 void Controls::no_motion() {
     const std::lock_guard<std::mutex> lock(mutex_);
     motion_ = std::make_unique<Motion>();

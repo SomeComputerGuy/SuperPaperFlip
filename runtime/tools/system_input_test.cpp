@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Recorded input, the player's controls, and the reports of the Remote that the game reads.
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -127,6 +128,9 @@ void controls() {
         c.motion(still, push, 0.004f);
     }
     check(step().shake, "a shaken controller shakes the Remote");
+    for (int i = 0; i < 20; i++) c.motion(still, i < 5 ? std::array{0.0f, 4.0f, 0.0f}.data() : up, 0.004f);
+    c.forget_movement();
+    check(!step().shake, "but not if it happened while the game stood still");
     c.no_motion();
     // the pointer follows the controller: to the left and up
     pad.buttons = kShoulderLeft, c.pad(pad), pad.buttons = 0, c.pad(pad), step();

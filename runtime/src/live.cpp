@@ -251,6 +251,7 @@ void rest() {
         best_settings::stop();
         lock.lock();
         g_changed.wait(lock, goes_on);
+        g_controls.forget_movement();
         g_stood = true;
     }
     if (quiet <= kSaveSteps) return;

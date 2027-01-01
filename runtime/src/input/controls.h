@@ -54,6 +54,7 @@ public:
     // player; lying flat it feels 0, 1, 0. `seconds` since the report before.
     // turning: nullptr without a gyroscope
     void motion(const float turning[3], const float acceleration[3], float seconds);
+    void forget_movement();                       // what was felt since the last read(): the game stood still
     void no_motion();                             // the controller is gone or has no sensors
 
     // How the Remote is held at `time` of the console's clock. What was pressed since the call before counts as pressed.
