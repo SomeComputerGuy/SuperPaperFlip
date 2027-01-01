@@ -130,3 +130,4 @@ msgSearch func 80254FF0
 __spsndSFXOn func 80232FAC
 minigameRanking func 81861A5C
 evtDoorWp data 805D7820
+hitGetMapEntryBbox func 8006A7E4

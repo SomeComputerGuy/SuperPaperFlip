@@ -127,3 +127,4 @@ __spsndSFXOn func 8023821C
 evt_choco_machine_get_bar func 81816458
 minigameRanking func 818613FC
 evtDoorWp data 8056D040
+hitGetMapEntryBbox func 80070298

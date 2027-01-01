@@ -21,6 +21,7 @@
 #include "recomp/interpreter.h"
 #include "recomp_table.h"
 #include "runtime.h"
+#include "system/arithmetic.h"
 #include "system/aside.h"
 #include "system/boot.h"
 #include "system/clock.h"
@@ -399,6 +400,13 @@ static void aside_tests() {
     pipe.set_position(0), pipe.set_linked(false);
 }
 
+void places_in_all_versions() {
+    for (const console::Map& map : console::all_maps())
+        for (const console::Arithmetic& a : console::arithmetic())
+            if (std::string(a.name) != "HandleReverb")  // the Korean version has another one
+                check(map.contains(a.name), std::string("each version's map has ") + a.name);
+}
+
 // the game's own functions that ours take the place of: comparing texts, and the shapes of a room by name
 void searches() {
     Cpu c{};
@@ -472,6 +480,7 @@ int main(int argc, char** argv) {
     if (!mem::init()) return printf("no room for the console's memory\n"), 1;
     settings_files();
     own_words();
+    places_in_all_versions();
     searches();
     start_state(argv[1]);
     gx::Pipe pipe([](const uint8_t*, size_t) {}, ppc_ptr(guestmap::kTextBase));
