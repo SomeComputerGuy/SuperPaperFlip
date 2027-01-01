@@ -60,6 +60,7 @@ final class TouchView extends FrameLayout {
     private final Control ways;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int held, pointing = NOBODY;
+    private int onMenu = NOBODY;  // a later finger on the button that opens the options: Android gives it to this view
     private int steering = NOBODY, steered;  // the finger on the directions, and which it presses
     private float steerX, steerY, pushX, pushY;  // their middle meanwhile, and the push, up to 1
     private final boolean touchable;
@@ -70,6 +71,7 @@ final class TouchView extends FrameLayout {
     private float size, opacity;
     private final View menu;
     private final Runnable changed;
+    private final java.util.function.BooleanSupplier optionsOpen;
 
     /** The button that opens the options; what the picture has beside its ring lies outside the button's height. */
     private static final class MenuButton extends View {
@@ -106,6 +108,7 @@ final class TouchView extends FrameLayout {
         super(a);
         rumble = a.rumble();
         this.changed = changed;
+        optionsOpen = a::menuIsOpen;
         setWillNotDraw(false);
         touchable = a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         paint.setTextAlign(Paint.Align.CENTER);
@@ -296,6 +299,7 @@ final class TouchView extends FrameLayout {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (editing) return edit(e);
+        if (optionsOpen.getAsBoolean()) return true;  // fingers that still rest here
         final int action = e.getActionMasked(), finger = e.getPointerId(e.getActionIndex());
         final boolean started = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN;
         final boolean ended = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP;
@@ -304,14 +308,22 @@ final class TouchView extends FrameLayout {
             return true;
         }
         if (started) use(true);
-        if (started && at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0) {
+        if (action == MotionEvent.ACTION_POINTER_DOWN && onMenu == NOBODY && overMenu(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) {
+            onMenu = finger;
+            menu.setPressed(true);
+        } else if (started && at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0) {
             if (steers(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) steering = finger;
             else if (pointing == NOBODY) pointing = finger;
         }
         int now = 0;
+        boolean opens = false;
         for (int i = 0; i < e.getPointerCount(); i++) {
             final boolean gone = ended && i == e.getActionIndex();
-            if (e.getPointerId(i) == pointing) {
+            if (e.getPointerId(i) == onMenu) {
+                if (!gone) continue;
+                opens = overMenu(e.getX(i), e.getY(i));
+                leaveMenu();
+            } else if (e.getPointerId(i) == pointing) {
                 Native.setPointer(!gone, e.getX(i) / getWidth(), e.getY(i) / getHeight());
                 if (gone) pointing = NOBODY;
             } else if (e.getPointerId(i) == steering) {
@@ -322,12 +334,21 @@ final class TouchView extends FrameLayout {
             }
         }
         hold(now | steered);
+        if (opens) menu.performClick();
         return true;
+    }
+
+    private boolean overMenu(float x, float y) { return menu.getVisibility() == VISIBLE && x >= menu.getLeft() && x < menu.getRight() && y >= menu.getTop() && y < menu.getBottom(); }
+
+    private void leaveMenu() {
+        onMenu = NOBODY;
+        menu.setPressed(false);
     }
 
     void release() {
         if (pointing != NOBODY) Native.setPointer(false, 0, 0);
         pointing = NOBODY;
+        if (onMenu != NOBODY) leaveMenu();
         letGo();
         hold(0);
     }
