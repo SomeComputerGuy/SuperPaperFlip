@@ -36,6 +36,7 @@ GraphicsThread::GraphicsThread(const Memory& memory, Host host)
         const uint64_t until = game_waits_for_.load();
         return until && !ring_.passed(until);
     });
+    box_.set_bring([this](uint32_t address, uint32_t size) { builder_.cpu_will_read(address, size); });
     ring_.set_spin(kSpin);
 }
 

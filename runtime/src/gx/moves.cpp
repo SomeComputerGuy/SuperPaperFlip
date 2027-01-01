@@ -159,10 +159,9 @@ Moves::Way Moves::take(const Scene& s) {
             k.own = d.vertices_in_frame, k.layout = p.layout, k.vertices = o.vertices, k.count = id.vertices;
             uint32_t position = o.position;
             if (p.layout & part::kMatrices && o.vertices < words.size()) position += words[o.vertices] & 63, counts.several_matrices += !over;
-            float e[3][4];
-            if (position + 3 > f.rows.size() || o.vertices + place + 3 > words.size()) position = 0;
-            std::memcpy(e, &f.rows[position], sizeof e);
-            std::memcpy(k.first.data(), &words[o.vertices + place], sizeof k.first);
+            float e[3][4] = {};
+            if (position + 3 <= f.rows.size()) std::memcpy(e, &f.rows[position], sizeof e);
+            if (o.vertices + place + 3 <= words.size()) std::memcpy(k.first.data(), &words[o.vertices + place], sizeof k.first);
             for (int c = 0; c < 4; ++c) {
                 const float one = c == 3 ? 1.0f : 0.0f;
                 const bool flat = v.projection[6];

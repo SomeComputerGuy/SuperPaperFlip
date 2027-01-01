@@ -369,7 +369,9 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         pictures->failed(chip, error.empty());
         return error.empty() ? "this graphics chip can't do it" : error;
     }
-    const Packing packing = enlarger->reads_bc7() ? Packing::BC7 : Packing::ASTC;
+    // The game may run on another driver than this one: what the file has is what that one could read (gx_renderer.cpp).
+    const auto reads = [&](Packing p) { return p == Packing::BC7 ? enlarger->reads_bc7() : enlarger->reads_astc(); };
+    const Packing packing = reads(pictures->packing()) ? pictures->packing() : reads(Packing::BC7) ? Packing::BC7 : Packing::ASTC;
     if (pictures->packing() != packing) {
         const int ended[] = {pictures->ended_by(starts[0].first), pictures->ended_by(starts[1].first)};
         pictures.reset();  // the file begins anew

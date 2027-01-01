@@ -7,6 +7,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -23,6 +24,8 @@ public:
     explicit BoundingBox(const Memory& memory);
     ~BoundingBox();
 
+    // Called before a texture is read from memory: a copy of the picture may not have its bytes there yet.
+    void set_bring(std::function<void(uint32_t address, uint32_t size)> bring) { bring_ = std::move(bring); }
     // To be called with every draw and every action of an Output.
     void draw(const Registers& r, const Draw& d);
     void action(const Registers& r, uint8_t reg, uint32_t value);
@@ -71,6 +74,7 @@ private:
     Box box_{1023, 0, 1023, 0};
     bool on_ = false;  // from the clearing to the end of the picture
     uint32_t unsure_ = 0;
+    std::function<void(uint32_t, uint32_t)> bring_;
     Palettes palettes_;
     PreloadedTextures preloaded_;
     std::unordered_map<uint64_t, Picture> pictures_;

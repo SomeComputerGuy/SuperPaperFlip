@@ -868,6 +868,27 @@ void test_bounding_box() {
     r.write_bp(bp::kScissorTopLeft, 342 | 342 << 12);
     draw();
     CHECK(is(150, 161, 50, 61) && b.unsure() == 0);
+
+    // the alpha comes from a texture whose bytes are only on the graphics chip until somebody asks
+    Bytes mem(0x2000);
+    BoundingBox c(view(mem));
+    int asked = 0;
+    c.set_bring([&](uint32_t address, uint32_t size) {
+        CHECK(address == 0x1000 && size == 64);
+        ++asked;
+        std::fill_n(mem.begin() + address, size, 0xFF);
+    });
+    r.write_bp(bp::kScissorBottomRight, (342 + 479) | (342 + 639) << 12);
+    r.write_bp(bp::kGenMode, 1);  // one texture coordinate
+    r.write_xf(xf::kTexGenCount, &yes, 1);
+    r.write_bp(bp::kTevOrder, 1 << 6);
+    r.write_bp(bp::kTevColorIn + 1, 7 << 13 | 7 << 10 | 7 << 7 | 4 << 4 | 1 << 19);  // the alpha of the texture
+    r.write_bp(0x88, 7 | 7 << 10 | uint32_t(TextureFormat::I8) << 20);
+    r.write_bp(0x94, 0x1000 >> 5);
+    test(4);
+    c.action(r, bp::kBoxLeftRight, 1023), c.action(r, bp::kBoxTopBottom, 1023);
+    c.draw(r, {Primitive::Quads, 0, 4, 16, quad.data(), nullptr, 0});
+    CHECK(asked == 1 && c.box().left == 100 && c.box().right == 299 && c.box().top == 40 && c.box().bottom == 199);
 }
 
 namespace {

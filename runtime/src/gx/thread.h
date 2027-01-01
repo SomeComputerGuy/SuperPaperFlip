@@ -52,7 +52,8 @@ public:
     // The last picture once more, in run_there(). False: there is none, or it came in parts.
     bool draw_again(const std::function<void(const Frame&, const FrameBuilder&)>& draw) const;
 
-    void run_there(std::function<void()> wish);  // on the graphics thread, which has read all that was sent; waits for it
+    // On the graphics thread, between two pieces of what was sent; waits for it. wait_until_drawn(position()) first if all of that has to be read.
+    void run_there(std::function<void()> wish);
 
     // For save states, while the game stands still. A state is only possible between two pictures, else false; afterwards
     // memory has the bytes of all copies.

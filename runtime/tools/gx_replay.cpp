@@ -54,6 +54,8 @@ uint32_t g_largest_index = 0xFFFFFFFF;
                "                     and prints each before it is built, so that the last line tells where a driver fails\n"
                "  --write-shaders <file>  only that: the finished shaders of all known states, see tools/shaders/known.sh\n"
                "  --depth <form>     24, 24s (with stencil) or float instead of the first of them that the chip has\n"
+               "  --buttons <2> <1> <A>  what is printed on the buttons for these three\n"
+               "  --window <w> <h>   the size of the pictures that --between makes\n"
                "  --small-indices    as on a graphics chip whose indices have 24 bits (Raspberry Pi 4)\n"
                "  --all-pixels       looks at the empty parts of large layers, too, and at each of several layers\n"
                "  --time <n>         draws each frame n times without a pause and prints how long it takes\n"

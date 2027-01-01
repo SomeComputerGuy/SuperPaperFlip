@@ -252,10 +252,12 @@ GxRenderer::GxRenderer() {
     if (!copy_vertex_ || !copy_fragment_ || !copy_display_ || !copy_compute_ || !clear_fragment_)
         fatal("the driver does not take the shaders of the graphics chip");
     pictures_ = redraw::Pictures::open(config::pictures_file());
-    if (pictures_ && !(pictures_->packing() == redraw::Packing::BC7 ? R.features.textureCompressionBC : R.features.textureCompressionASTC_LDR)) {
-        LOG("[gx] this graphics chip can't read the redrawn pictures of the one before: they are made again at the next start");
+    const auto reads = [](redraw::Packing p) { return bool(p == redraw::Packing::BC7 ? R.features.textureCompressionBC : R.features.textureCompressionASTC_LDR); };
+    if (pictures_ && !reads(pictures_->packing())) {
+        const redraw::Packing other = pictures_->packing() == redraw::Packing::BC7 ? redraw::Packing::ASTC : redraw::Packing::BC7;
+        LOG("[gx] this graphics driver can't read the redrawn pictures%s", reads(other) ? ": they are made again at the next start, for it" : "");
         pictures_ = nullptr;
-        redraw::Pictures::remove(config::pictures_file());
+        if (reads(other)) redraw::Pictures::make(config::pictures_file(), other);  // begins anew
     }
     if (pictures_) reader_ = std::make_unique<redraw::Reader>(pictures_);
     LOG("[gx] %zu redrawn pictures", pictures_ ? pictures_->count() : 0);

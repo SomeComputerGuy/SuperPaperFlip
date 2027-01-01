@@ -297,6 +297,7 @@ const BoundingBox::Picture* BoundingBox::picture(const Registers& r, unsigned un
     if (!texture_format_exists(kind) || palette_kind > 2) return nullptr;
     const TextureFormat format = TextureFormat(kind);
     const uint32_t size = texture_level_bytes(format, width, height), entries = palette_entries(format);
+    if (bring_ && !preloaded(r, unit)) bring_(address, size);
     const uint8_t* data = preloaded(r, unit) ? preloaded_.read(r, unit, format, width, height, 1, size) : memory_.at(address, size);
     if (!data) return nullptr;
     const uint8_t* palette = entries ? palettes_.read(bits(r.texture(unit, 6), 0, 10), entries) : nullptr;
