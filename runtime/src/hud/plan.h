@@ -12,7 +12,8 @@ enum class Page : uint8_t {
     Black,
     Title,  // the logo with the cast; also while the app's own menu is open
     Level,  // of the running game
-    Dark    // Count Bleck over his void: the scenes at his castle before the player gets there
+    Dark,   // Count Bleck over his void: the game's start and its opening, the scenes at his castle before the player gets there
+    Files   // the logo with the cast over the colours of the save files
 };
 
 // What the device and the player's settings say.
@@ -23,7 +24,7 @@ struct Device {
     bool dark = false;      // the device was put down while the game is on a TV
     bool front = false;     // it is seen
     bool menu = false;      // its own menu, or something else of its own, is open over the game, which stands still
-    bool level_page = false;  // the setting: off, the title's page stays in play
+    bool level_page = false;  // the setting: off, the title's page is there in play
     Phase phase = kSetup;
 };
 

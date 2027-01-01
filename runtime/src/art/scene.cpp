@@ -147,7 +147,7 @@ void Scene::place_menu(float w, float h, Place card, Place below, float gap) {
 
 void Scene::place_alone(float w, float h, bool calm) {
     if (calm && !calm_) leave();
-    menu_ = dark_ = false;
+    menu_ = dark_ = files_ = false;
     alone_ = true;
     calm_ = calm;
     w_ = w;
@@ -176,6 +176,11 @@ void Scene::place_alone(float w, float h, bool calm) {
 void Scene::place_dark(float w, float h) {
     place_alone(w, h, true);
     dark_ = true;
+}
+
+void Scene::place_files(float w, float h) {
+    place_alone(w, h, true);
+    files_ = true;
 }
 
 // where there is room at the left edge; the right one is given mirrored
@@ -583,15 +588,25 @@ void Scene::dash(float seconds, float x, float y, float wide, std::vector<Sprite
     figure(*backdrop_->dash, seconds * kFps, backdrop_->dash->walk, x, y, wide, 0, true);
 }
 
+// They drift to the left, the large ones faster, each at a height of its own.
+void Scene::squares(const Picture& p, int count, float least, float most, float alpha) {
+    if (p.pixels.empty()) return;
+    const auto part = [](float v) { return v - std::floor(v); };
+    for (int i = 0; i < count; i++) {
+        const float large = part((float)i * 0.618034f), size = (least + (most - least) * large * large) * h_, way = w_ + size;
+        const float x = way * part((float)i * 0.754878f - now_ * (0.006f + 0.012f * large)) - size / 2, y = h_ * part((float)i * 0.569840f + 0.1f);
+        out_->push_back({&p, x, y, size, size, 0, alpha});
+    }
+}
+
 // He drifts about, so that nothing of him stands still on the display, and now and then spreads his cape.
 void Scene::hovers() {
-    constexpr float kMist = 0.07f, kTall = 0.62f, kMostWide = 0.7f, kRound = 18, kSpreads = 9, kCloses = 14;
-    const Picture& mist = backdrop_->clouds;
-    const auto strip = [&](float middle, float size, float speed) {
-        const float wide = kCloudsWide * size * h_, tall = kCloudsTall * size * h_;
-        for (float x = -std::fmod(now_ * speed * h_, wide); x < w_; x += wide) out_->push_back({&mist, x + wide / 2, middle * h_, wide, tall, 0, kMist});
-    };
-    strip(0.25f, 1.5f, 0.012f), strip(0.8f, 2.2f, 0.02f);
+    constexpr float kTall = 0.62f, kMostWide = 0.7f, kRound = 18, kSpreads = 9, kCloses = 14;
+    if (const Picture& gloom = backdrop_->gloom; gloom.h) {  // as dim as behind the book
+        const float wide = h_ * (float)gloom.w / (float)gloom.h;
+        for (float x = -std::fmod(now_ * 0.01f * h_, wide); x < w_; x += wide) out_->push_back({&gloom, x + wide / 2, h_ / 2, wide, h_, 0, 0.6f});
+    }
+    squares(backdrop_->hole, 14, 0.03f, 0.17f, 0.9f);
     const auto who = studio_->flyer();
     if (!who) return;
     const float wide = std::min(kTall * h_ * who->wide / who->tall, kMostWide * w_), at = std::fmod(now_, kRound);
@@ -618,13 +633,16 @@ void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& c
     }
     if (dark_) return hovers();
     const Backdrop& b = *backdrop_;
-    out.push_back({&b.sky, w_ / 2, h_ / 2, w_, h_});
+    if (!files_) out.push_back({&b.sky, w_ / 2, h_ / 2, w_, h_});
     const auto strip = [&](const Picture& p, float middle, float wide, float tall, float from, float alpha) {
         for (float x = -std::fmod(from, wide); x < w_; x += wide) out.push_back({&p, x + wide / 2, middle, wide, tall, 0, alpha});
     };
-    strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (now_ * 0.008f + 0.5f) * h_, 0.5f);
-    strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
-    strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
+    if (files_) squares(b.frame, 16, 0.12f, 0.6f, 1);
+    else {
+        strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (now_ * 0.008f + 0.5f) * h_, 0.5f);
+        strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
+        strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
+    }
     hearts();
     if (!alone_) peek();
     if (logo_wide_ > 0) {

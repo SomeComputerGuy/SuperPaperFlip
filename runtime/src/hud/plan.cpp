@@ -17,29 +17,25 @@ bool one_of(const char* room, std::initializer_list<std::string_view> all) {
     return std::ranges::any_of(all, [&](std::string_view a) { return starts(room, a); });
 }
 
-// The scenes that run when nobody touches the title, and the way back to it
-bool idles(const State& s) {
-    const char* const room = s.sequence == kChange && s.next[0] ? s.next : s.room;
-    return room == std::string_view("title") || starts(room, "aa4_01") || (starts(s.room, "ls4_12") && !strcmp(s.door, "prorogue4"));
-}
 bool arcade(const char* room) { return one_of(room, {"mg1_", "mg2_", "mg3_", "mg4_"}); }
 
-// The story goes there between the chapters, in the same rooms that are played in the last one.
+// The story goes there between the chapters, in the same rooms that are played in the last one; aa4_01 is the book of the opening.
 bool at_bleck(const State& s) {
     constexpr int32_t kCastleOpens = 356, kLastPart = 405;
-    return one_of(s.room, {"aa1_", "aa2_"}) || (starts(s.room, "ls") && s.story < (one_of(s.room, {"ls4_11", "ls4_12"}) ? kLastPart : kCastleOpens));
+    return one_of(s.room, {"aa1_", "aa2_", "aa4_"}) || (starts(s.room, "ls") && s.story < (one_of(s.room, {"ls4_11", "ls4_12"}) ? kLastPart : kCastleOpens));
 }
 
 Page page_of(const State& s, Page now) {
     switch (s.sequence) {
-        case kNone: case kLogo: case kTitle: case kFiles: return Page::Title;
+        case kNone: case kLogo: return Page::Dark;
+        case kTitle: return Page::Title;
+        case kFiles: return Page::Files;
         case kOver: return Page::Black;
         case kGame: case kChange: break;
         default: return Page::Black;
     }
-    if (idles(s)) return Page::Title;
     if (!s.room[0]) return now == Page::None ? Page::Black : now;  // the first one is on its way
-    if (arcade(s.room)) return Page::Title;
+    if (arcade(s.room) || s.room == std::string_view("title")) return Page::Title;
     if (at_bleck(s)) return Page::Dark;
     if (starts(s.room, "mac_22") && !strcmp(s.door, "epi_00")) return Page::Black;  // the end
     return one_of(s.room, {"he", "mi", "ta", "sp", "gn", "wa", "an", "ls", "mac_", "dan_", "bos_"}) ? Page::Level : Page::Black;  // the credits
@@ -50,17 +46,16 @@ float towards(float from, float to, float most) { return from < to ? std::min(fr
 // How dark the game's fades make the page
 float game_black(const Plan& p, const State& s, float seconds, float& effect) {
     const bool leaves = s.sequence == kChange || s.card, inside = s.sequence == kChange || s.sequence == kGame;
-    if (p.page == Page::Title && (idles(s) || !inside)) return effect = 0;
     const bool closes = s.effect == 1 || (!s.effect && s.sequence == kChange && p.effect > 0);
     effect = towards(p.effect, closes, seconds / kEffect);
     if (leaves && (p.changing || s.went_black)) return 1;
     // light fades count only where the room goes: elsewhere they would flash
-    return std::max(leaves || s.sequence == kOver || s.moment == Moment::Door ? s.covered : s.dark, effect);
+    return std::max(leaves || !inside || s.moment == Moment::Door ? s.covered : s.dark, effect);
 }
 
 }  // namespace
 
-bool reads(const Device& d) { return d.second && !d.on_tv && d.level_page; }
+bool reads(const Device& d) { return d.second && !d.on_tv; }
 
 Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     if (!d.second || d.on_tv || !d.front) return {};
@@ -80,7 +75,8 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     p.changing = leaves && (p.changing || games >= 1);
 
     // Before the game's first step, or its first after a state was loaded, the page stays.
-    const Page page = plays ? page_of(s, p.page) : follows ? p.page : Page::Title;
+    Page page = plays ? page_of(s, p.page) : follows ? p.page : Page::Title;
+    if (page == Page::Level && !d.level_page) page = Page::Title;
     const char* const room = !plays && page == Page::Level ? p.room : page == Page::Level && !leaves && s.in_room() ? s.room : "";
     const bool turns = page != p.page, moves = strcmp(room, p.room);
     if ((turns || (moves && p.room[0])) && !covered) {

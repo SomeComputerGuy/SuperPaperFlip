@@ -301,13 +301,22 @@ void pages() {
     a.d.phase = Device::kStarting, a.run();
     check(a.shows(Page::Title), "and while the game starts");
     a.d.phase = Device::kPlaying, a.s.steps = 1;
-    bool still = true;
-    for (int32_t sequence : {(int32_t)kNone, (int32_t)kLogo, (int32_t)kTitle, (int32_t)kFiles}) a.go(sequence, ""), a.fade(0.5f), a.run(0.2f), still &= a.shows(Page::Title);
-    check(still, "it stays through logo, title and files, without their fades");
-    a.go(kChange, "aa4_01"), strcpy(a.s.next, "title"), a.fade(1), a.run(0.2f), still &= a.shows(Page::Title), a.s.next[0] = 0;
-    a.go(kChange, ""), strcpy(a.s.next, "aa4_01"), a.fade(1), a.run(0.2f), a.go(kGame, "aa4_01"), a.fade(1), a.run(0.2f), still &= a.shows(Page::Title);
-    a.go(kGame, "ls4_12"), strcpy(a.s.door, "prorogue4"), a.run(0.2f);
-    check(still && a.shows(Page::Title), "and while the title shows scenes of its own");
+    for (const auto& [sequence, page] : {std::pair{(int32_t)kNone, Page::Dark}, {(int32_t)kLogo, Page::Dark}, {(int32_t)kTitle, Page::Title}, {(int32_t)kFiles, Page::Files}}) {
+        a.fade(1), a.run(0.2f), a.go(sequence, ""), a.fade(1), a.run(0.2f);
+        check(a.p.black == 1, "black with the game before " + std::to_string(sequence));
+        a.fade(0.5f), a.run(kStep), a.run(kStep);
+        check(a.p.page == page && a.p.black >= 0.5f, "its page comes with the game's fade");
+        a.fade(0), a.run();
+        check(a.shows(page), "and is there as it ends");
+        a.fade(0, 0.4f), a.run(kStep);
+        check(a.p.black == 0.4f, "a fade of another colour too");
+    }
+    a.go(kChange, "aa4_01"), strcpy(a.s.next, "title"), a.fade(1), a.run(0.2f);
+    check(a.p.black == 1, "black on the way back to the title");
+    a.go(kGame, "title"), a.s.next[0] = 0, a.run();
+    check(a.shows(Page::Title), "the title's page again");
+    a.go(kGame, "aa4_01"), a.run();
+    check(a.shows(Page::Dark), "dark with the book of the opening");
     a.s.door[0] = a.s.next[0] = 0;
     for (const char* room : {"aa3_01", "xyz_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Black), std::string("black in ") + room);
     for (const auto& [room, story, dark] : {std::tuple{"aa1_01", 0, true}, {"ls4_11", 9, true}, {"ls1_06", 120, true}, {"ls1_01", 356, false}, {"ls4_11", 380, true}, {"ls4_11", 406, false}})
@@ -327,7 +336,11 @@ void pages() {
 
     Screens off;
     off.d.level_page = false, off.go(kGame, "he1_01"), off.fade(1), off.s.moment = Moment::Door, off.run();
-    check(off.shows(Page::Title) && !reads(off.d), "with the setting off it is the title's page always, and nothing is read");
+    check(off.p.page != Page::Level && off.p.black == 1, "with the setting off it is black with the game too");
+    off.fade(0), off.s.moment = Moment::Play, off.run();
+    check(off.shows(Page::Title), "then the title's page in place of the level's");
+    off.s.story = 9, off.go(kGame, "ls4_11"), off.run();
+    check(off.shows(Page::Dark), "and the dark one at the castle");
 }
 
 void doors() {
@@ -393,7 +406,7 @@ void figures() {
     check(rises, "also while the game's own are away: they never run back");
 
     const State before = a.s;
-    a.d.level_page = false, a.s = State{};
+    a.d.level_page = false;
     bool kept = true;
     int seen = 0;
     for (int i = 0; i < 60; i++) {
@@ -401,13 +414,12 @@ void figures() {
         if (a.p.page == Page::Level) seen++, kept &= a.p.figures.coins == 200 && a.p.figures.chapter == 1;
     }
     check(seen > 1 && kept && a.shows(Page::Title), "the page goes with its numbers when it is switched off");
-    a.s = before, a.fade(0.5f), a.d.level_page = true, a.run(), a.d.level_page = false, a.s = State{}, a.run(kStep);
+    a.s = before, a.fade(0.5f), a.d.level_page = true, a.run(), a.d.level_page = false, a.run(kStep);
     check(a.p.page == Page::Level && a.p.black >= 0.5f, "and in the middle of a fade it doesn't get brighter");
-    a.run(), a.s = State{}, a.s.loads = 3, a.run(kStep);
-    a.d.level_page = true, a.p = next(a.p, a.d, a.s, kStep);
-    const bool stays = a.p.page == Page::Title && a.p.black < 1;
-    a.s = before, a.s.loads = 3, a.fade(0), a.p = next(a.p, a.d, a.s, kStep);
-    check(stays && a.p.page == Page::Title && a.p.black < 1, "switched on after a state was loaded: the title fades, it isn't cut");
+    a.fade(0), a.s.loads = 3, a.run(kStep);
+    check(a.p.black == 1, "another moment of the game starts black");
+    a.run(), a.d.level_page = true, a.run(kStep);
+    check(a.p.page == Page::Title && a.p.black < 1, "switched on: the title fades, it isn't cut");
     a.run();
     check(a.shows(Page::Level, "he1_02"), "and the page comes");
 

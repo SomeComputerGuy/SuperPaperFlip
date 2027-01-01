@@ -294,6 +294,16 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
     for (const auto& [to, name] : {std::pair<Picture&, std::string>{b->sky, "t_sora_02"}, {b->hills, "t_yama"}, {b->clouds, "t_kumo"}, {b->logo, logo}})
         if (!picture(packed_file(Bytes(title), "arc/timg/" + name + ".tpl"), 0, larger, 4, to)) return nullptr;
     if (!larger) b->logo = enlarged(b->logo, 3);  // it is small for a large screen
+    if (std::vector<uint8_t> room; disc.file("map/aa4_01.bin", packed) && wii::unpack_lz(packed, room, error)) picture(packed_file(Bytes(room), "./dvd/bg/aa4_01_00.tpl"), 0, larger, 4, b->gloom);
+    if (std::vector<uint8_t> files; disc.file("win/jp/filesel.tpl", files)) {  // every disc has this one
+        constexpr uint32_t kFrame = 24, kPale = 0xFFFFFF, kViolet = 0xFF4F021E;
+        if (picture(Bytes(files), kFrame, b->frame)) {  // grey, and what is black there adds nothing
+            b->frame.smaller.clear();
+            b->hole = b->frame;
+            for (uint32_t& p : b->hole.pixels) p = p & 0xFF ? kViolet : 0xFF000000;
+            for (uint32_t& p : b->frame.pixels) p = (p & 0xFF) << 24 | kPale;
+        }
+    }
     if (std::vector<uint8_t> icons; disc.file("wicon.tpl", icons)) {
         constexpr uint32_t kHeart = 60;
         const uint32_t cross = id[3] == 'P' ? 360 : id[3] == 'K' ? 363 : 347;
@@ -427,7 +437,7 @@ void Studio::work() {
         failed_ = true;
         return;
     }
-    for (Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross, &b->hearts}) p->id = ++last_id_;
+    for (Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross, &b->hearts, &b->gloom, &b->frame, &b->hole}) p->id = ++last_id_;
     if (b->dash) b->dash->sheet.id = ++last_id_;
     if (for_ == For::Menu) return work_for_menu(std::move(b));
     int row = 0, guest = kCount / 2;  // the guests come from the other half, so nobody is there twice at once
