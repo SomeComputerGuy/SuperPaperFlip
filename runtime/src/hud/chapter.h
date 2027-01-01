@@ -4,6 +4,7 @@
 #pragma once
 #include <array>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -27,7 +28,12 @@ struct ChapterRoom {  // a room, or a part of one that has its own place on the 
     const char* number;       // what stands at the room and at each door to it, so that one finds the other: a number, a letter or nothing
     const char* title;        // the message with its name, a row of kRoomNames, or nothing: many have no name in the game
 };
-struct ChapterRoomName { const char* key; const char* in[7]; };  // US and UK, FR, GE, IT, SP, JP, KR: names that the game only says within a sentence
+// Names that the game only says within a sentence: in which message of the disc, from which letter on and how many, without what stands in <>
+struct ChapterRoomName {
+    enum Language { English, French, German, Italian, Spanish, Japanese, Korean, kLanguages };
+    const char* room;
+    struct { const char* message; int16_t at, length; } in[kLanguages];  // no message: it has none in this language
+};
 struct ChapterLink {
     enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;
     enum : uint8_t { OneWay = 1, Secret = 2, Line = 4 };  // Line: it is drawn from room to room; else only the number at the door says where it leads
@@ -57,7 +63,8 @@ struct ChapterCard { int16_t room, card; };  // the first room of the part where
 int chapter_room(const char* name);                              // its number, or -1; of one with parts the first
 int chapter_room(const char* name, const float (&place)[3]);     // the part that this place is in
 const char* chapter_room_name(int room);
-std::string chapter_name(const std::string& title, const Words& message);  // a row of kRoomNames in the language of the game, or nothing
+inline constexpr const char* kNameless = " ";  // what Words say when there is no name and won't be one; nothing: not yet
+void chapter_names(ChapterRoomName::Language language, std::string_view message, const std::function<std::string()>& text, std::map<std::string, std::string, std::less<>>& out);  // the rooms that this message names, by the keys of kRoomNames
 std::string chapter_title(const char* room, const float (&place)[3]);  // the message with the name of this part of the town, or nothing
 const std::vector<int>& chapter_page(int room);                  // all rooms on the page of this one
 std::vector<int> chapter_open(int room, const State& s, int spoilers);  // those of them that the player can have come to

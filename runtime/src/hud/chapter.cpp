@@ -231,12 +231,22 @@ int chapter_room(const char* name, const float (&place)[3]) {
     return best;
 }
 const char* chapter_room_name(int room) { return kRooms[room].name; }
-std::string chapter_name(const std::string& title, const Words& message) {
-    const auto row = std::ranges::find(kRoomNames, title, &ChapterRoomName::key);
-    if (row == std::end(kRoomNames)) return {};
-    const std::string known = message(kRoomNames[0].key);
-    const auto in = std::ranges::find(kRoomNames[0].in, known);
-    return in == std::end(kRoomNames[0].in) ? std::string() : row->in[in - std::begin(kRoomNames[0].in)];
+void chapter_names(ChapterRoomName::Language language, std::string_view message, const std::function<std::string()>& text, std::map<std::string, std::string, std::less<>>& out) {
+    for (const ChapterRoomName& one : kRoomNames) {
+        const auto& place = one.in[language];
+        if (!place.message || message != place.message) continue;
+        std::string name;
+        int letter = -1;
+        for (const char c : text()) {
+            if ((c & 0xC0) != 0x80) letter++;
+            if (letter >= place.at + place.length) break;
+            if (letter >= place.at) name += c == '\n' ? ' ' : c;
+        }
+        if (name.empty()) continue;  // a changed copy of the game
+        // It may stand in the middle of a sentence
+        if (name[0] >= 'a' && name[0] <= 'z') name[0] = (char)(name[0] - 'a' + 'A');
+        out[one.room] = name;
+    }
 }
 std::string chapter_title(const char* room, const float (&place)[3]) {
     const int here = chapter_room(room, place);
@@ -631,8 +641,8 @@ std::shared_ptr<ChapterMap::Page::Placed> ChapterMap::Page::want(const Key& k, u
     const auto name_of = [&](const char* key) {
         if (!words) return std::string(key);
         std::string name = words(key);
-        // some have a name in English only; the first one is there in every language, unless the game's texts are not there yet
-        if (name.empty()) whole &= std::ranges::find(kRoomNames, std::string_view(key), &ChapterRoomName::key) != std::end(kRoomNames) && !words(kRoomNames[1].key).empty();
+        if (name == kNameless) return std::string();
+        whole &= !name.empty();
         return name;
     };
     for (const int one : k.open) p.rooms.push_back(f.of(one));

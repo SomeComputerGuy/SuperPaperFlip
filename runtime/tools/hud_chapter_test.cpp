@@ -152,7 +152,7 @@ void picture() {
     int names = 0;
     const auto other = [&](bool there) {
         ChapterMap map([](const std::string&, std::vector<uint8_t>&) { return false; }, [](art::Sign) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; }, [](const std::string&) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; },
-                       [&](const std::string& key) { return names++, there && key != "room_mi4_13" && key != "room_mi4_14" ? std::string("Nom") : std::string(); });
+                       [&](const std::string& key) { return names++, std::string(!there ? "" : key.starts_with("room_") ? kNameless : "Nom"); });
         for (int i = 0; i < 3; i++) map.show("mi4_01", at("mi4_01", 421), tones, 590, 556, 1, 2, ~0u), map.finish();
         const int before = names;
         map.show("mi4_01", at("mi4_01", 421), tones, 590, 556, 1, 2, ~0u);
@@ -160,6 +160,17 @@ void picture() {
     };
     check(other(true) == 0, "no name is asked for again");
     check(other(false) > 0, "but for as long as the game's texts are not there");
+    // A name out of the middle of a message: by letters, not by bytes, over a line's end
+    std::map<std::string, std::string, std::less<>> found;
+    const auto cut = [&](std::string_view message, const std::string& text) { found.clear(), chapter_names(ChapterRoomName::French, message, [&] { return text; }, found); };
+    std::string text;
+    for (int i = 0; i < 110; i++) text += "\u00e9";
+    cut("fortune_teller_007", text + "ville\nd'\u00e9t\u00e9s2, voil\u00e0");
+    check(found.size() == 1 && found["room_he2_03"] == "Ville d'\u00e9t\u00e9s2", "the name of a room is cut out of its message");
+    cut("fortune_teller_007", "court");
+    check(found.empty(), "a message that is too short has none");
+    cut("fortune_teller_999", text);
+    check(found.empty(), "nor has any other");
 }
 
 }  // namespace
