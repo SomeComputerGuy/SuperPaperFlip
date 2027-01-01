@@ -1972,8 +1972,7 @@ final class OptionsMenu extends Dialog {
         r.addView(b, new LinearLayout.LayoutParams(value.isEmpty() ? Math.round(valueH() * 1.6f) : -2, valueH()));
         r.setOnClickListener(x -> {
             sound(MenuSounds.DECIDE);
-            b.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
-                    b.animate().translationX(0).setDuration(90).withEndAction(open).start()).start();
+            open.run();
         });
     }
 
