@@ -80,7 +80,6 @@ struct Facts {
     std::vector<int> known;
     std::vector<Way> ways;
     std::vector<Mark> marks;
-    bool other_town = false;       // it goes on there
     bool operator==(const Facts&) const = default;
 };
 
@@ -131,8 +130,7 @@ void find_way(Facts& f, const MapLevel& level, const State& s, int spoilers) {
     std::vector<int> path;  // ways, from the player on
     for (int room = best; room != f.here; room = steps[room].from) path.insert(path.begin(), steps[room].by);
     if (out >= 0) path.push_back(out);
-    f.other_town = out >= 0;
-    f.goal = std::ranges::binary_search(f.known, best) ? best : -1;
+    f.goal = out < 0 && std::ranges::binary_search(f.known, best) ? best : -1;
     for (const int i : path) {
         const auto shown = std::ranges::find(f.ways, &all[(size_t)i], &Facts::Way::row);
         if (shown != f.ways.end()) shown->on = true;
@@ -578,7 +576,7 @@ std::vector<Sprite> LevelMap::level(float w, float h) {
         b.stand(scene, k.window, kSmall, paper, false, false);
         side_by_side(scene.stands, w);
         std::vector<Rect> taken;
-        struct Disc { size_t at; std::array<Rect, 3> could; };  // a letter stands over its door, or right or left of it
+        struct Disc { size_t at; std::array<Rect, 3> could; };  // a letter, or the name of another town, stands over its door, or right or left of it
         std::vector<Disc> discs;
         const auto settle = [&](const Disc& d, const auto& also) {
             Sprite& one = scene.out[d.at];
@@ -597,8 +595,10 @@ std::vector<Sprite> LevelMap::level(float w, float h) {
             taken.push_back(rect_of(s.sprite));
             if (!s.door) continue;
             const Facts::Way& f = b.facts.ways[(size_t)s.way];
-            if (!f.row->letter[0] || !f.open) continue;
-            const Sprite one = b.disc(f, s.sprite.x + s.sprite.w / 2, s.sprite.y - (kSmall.disc - 4) * unit, kSmall.disc * unit);
+            const std::string out_to = f.link->b < 0 ? b.name_of(f.link->out) : std::string();  // what no room of this map is
+            if ((!f.row->letter[0] && out_to.empty()) || !f.open) continue;
+            Sprite one = b.disc(f, s.sprite.x + s.sprite.w / 2, s.sprite.y - (kSmall.disc - 4) * unit, kSmall.disc * unit);
+            if (!out_to.empty()) one = b.plate(out_to, one.x, one.y, kSmall.plate * unit, f.on), one.x = s.sprite.x + (s.sprite.w - one.w) / 2;
             if (std::ranges::any_of(scene.out, [&](const Sprite& o) { return o.text == one.text && std::fabs(o.x - one.x) < 1.5f * one.w && std::fabs(o.y - one.y) < one.h; })) continue;  // two ways that end at one place
             scene.out.push_back(one);
             const float beside = s.sprite.y + (s.sprite.h - one.h) / 2;
