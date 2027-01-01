@@ -1,6 +1,8 @@
 // Host OS services that differ between Linux, Android, macOS and Windows.
 #pragma once
+#include <fcntl.h>
 #include <pthread.h>
+#include <unistd.h>
 
 #include <atomic>
 #include <cstddef>
@@ -15,6 +17,14 @@ inline const bool g_always_detailed_log = getenv("SUPERPAPERFLIP_PERF_LOG") != n
 inline std::atomic<bool> g_detailed_log{g_always_detailed_log};
 inline bool detailed_log() { return g_detailed_log.load(std::memory_order_relaxed); }
 inline void set_detailed_log(bool on) { g_detailed_log = on || g_always_detailed_log; }
+
+// fsync() for files that must outlast a power failure: a Mac's leaves them in the drive's own memory
+inline int flush(int fd) {
+#ifdef __APPLE__
+    if (fcntl(fd, F_FULLFSYNC) == 0) return 0;  // not every drive can do that
+#endif
+    return fsync(fd);
+}
 
 // name of the calling thread, as shown by debuggers and profilers (truncated to 15 characters on Linux)
 void set_thread_name(const char* name);

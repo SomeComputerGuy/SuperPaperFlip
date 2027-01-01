@@ -13,6 +13,7 @@
 #define XXH_INLINE_ALL
 #define XXH_FORCE_MEMORY_ACCESS 0  // as in gx/hash.h
 #include "../third_party/zstd/lib/common/xxhash.h"
+#include "platform.h"
 #include "runtime.h"
 #include "state_names.h"
 #include "system/save_file.h"
@@ -179,7 +180,7 @@ Result copy_file(const fs::path& from, const fs::path& to, Source& source, std::
         if (!b.write(part.data(), (size_t)n)) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
         if (!count.add((uint64_t)n)) return Result::Stopped;
     }
-    if (fsync(b.fd()) != 0) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
+    if (platform::flush(b.fd()) != 0) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
 #ifdef __linux__
     posix_fadvise(b.fd(), 0, 0, POSIX_FADV_DONTNEED);
 #endif
@@ -450,7 +451,7 @@ bool write_whole(const fs::path& file, const std::string& text) {
     std::error_code e;
     {
         File out(part, O_WRONLY | O_CREAT | O_TRUNC);
-        if (!out || !out.write(text.data(), text.size()) || fsync(out.fd()) != 0 || !out.close()) {
+        if (!out || !out.write(text.data(), text.size()) || platform::flush(out.fd()) != 0 || !out.close()) {
             out.close();
             fs::remove(part, e);
             return false;
@@ -463,7 +464,7 @@ bool write_whole(const fs::path& file, const std::string& text) {
 
 void sync(const fs::path& path) {
     const File f(path, O_RDONLY);
-    if (f) fsync(f.fd());
+    if (f) platform::flush(f.fd());
 }
 
 void Places::read(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed, bool relative) {

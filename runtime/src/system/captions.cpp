@@ -76,7 +76,7 @@ constexpr Rule kRules[] = {
 // Parts of a name that say the same wherever they are; only for the level, scenes and enemies.
 constexpr Rule kWords[] = {
     {"_EXPLOSION", "sound_explosion"}, {"_QUAKE", "sound_rumbling"}, {"ZINARI", "sound_rumbling"}, {"DOOR_OPEN", "sound_door_opens"}, {"DOOR_MINI_OPEN", "sound_door_opens"}, {"DOOR_MINI_CLOSE", "sound_door_closes"}, {"OPEN_DOOR", "sound_door_opens"}, {"OPEN_WC", "sound_door_opens"}, {"DOOR_CLOSE", "sound_door_closes"}, {"CLOSE_DOOR", "sound_door_closes"},
-    {"MAP_100DOOR_OPEN", "sound_door_opens"}, {"MAP_CATDOOR_OPEN", "sound_door_opens"}, {"MAP_TILEDOOR_OPEN", "sound_door_opens"}, {"MAP_TILEDOOR_CLOSE", "sound_door_closes"}, {"MAP_DOOR8_OPEN", "sound_door_opens"}, {"MAP_DOOR8_CLOSE", "sound_door_closes"}, {"LATTICE_FALL", "sound_barrier"},
+    {"MAP_DOOR8_OPEN", "sound_door_opens"}, {"MAP_DOOR8_CLOSE", "sound_door_closes"}, {"LATTICE_FALL", "sound_barrier"},
     {"GLASS_BREAK", "sound_breaking"}, {"_BREAK", "sound_breaking"}, {"ENEMY_APPEAR", "sound_enemy_appears"},
 };
 constexpr std::string_view kEnemyAttacks[] = {"_ATTACK", "_THROW", "_SWING", "_SYURIKEN_NAGE", "_BITE", "_TUKI", "_HAKIDASU", "_WAVE"};

@@ -17,7 +17,6 @@ namespace console {
 input::Remote (*g_player)(uint64_t time) = nullptr;
 float g_stick[2];
 void (*g_on_step)() = nullptr;
-void (*g_on_motor)(bool on) = nullptr;
 
 namespace {
 
@@ -165,7 +164,6 @@ void motor(Cpu* c) {
     if (c->r[3] || on == state().motor) return;
     state().motor = on;
     trace(c, "motor", on);
-    if (g_on_motor) g_on_motor(on);
 }
 
 // KPADSetBtnRepeat(channel, delay, pulse), in seconds

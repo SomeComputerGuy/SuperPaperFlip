@@ -131,8 +131,9 @@ void change_to(Cpu* c, uint32_t t) {
     next->cpu.budget = c->budget;
     next->cpu.preempt = g_at_function ? kAtFunction : 0;
     g_running = next;
+    const bool over = me->over;  // later the next one may set it, and releases this one then
     next->turn.release();
-    if (!me->over) me->turn.acquire();
+    if (!over) me->turn.acquire();
     if (me->over) longjmp(me->end, 1);
 }
 

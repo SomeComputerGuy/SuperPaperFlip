@@ -9,6 +9,8 @@
 namespace disc {
 namespace {
 
+constexpr uint32_t kMaxFile = 64 << 20;  // the largest file read whole (the game's largest is far smaller)
+
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
 }  // namespace
@@ -78,7 +80,7 @@ bool Partition::read_now(uint64_t at, uint32_t size, uint8_t* to) {
 
 bool Partition::file(const std::string& name, std::vector<uint8_t>& out) {
     const auto it = std::ranges::find_if(parts_, [&](const auto& p) { return p.second.name == name; });
-    if (it == parts_.end()) return false;
+    if (it == parts_.end() || it->second.size > kMaxFile) return false;
     out.resize(it->second.size);
     return try_to([&] { return read_part_now(it->first, it->second, 0, it->second.size, out.data()); }, tries_again);
 }

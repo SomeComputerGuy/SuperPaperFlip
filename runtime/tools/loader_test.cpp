@@ -496,6 +496,26 @@ void disc_tests(const std::string& folder) {
     check("damaged disc images do no harm (" + std::to_string(opened) + " of 300 still opened)", opened < 300);
 }
 
+// one file, as large as its table says
+struct OneFile final : disc::Partition {
+    explicit OneFile(uint32_t size) {
+        Bytes table(12 * 2);
+        put32(table, 0, 1u << 24), put32(table, 8, 2), put32(table, 16, 0x10000), put32(table, 20, size);
+        table.insert(table.end(), {'a', 0});
+        std::string err;
+        laid_out = lay_out(Bytes(0x440), table, 0, 0, err);
+    }
+    bool read_part(uint64_t, const Part&, uint32_t, uint32_t, uint8_t*) override { return true; }
+    bool laid_out;
+};
+
+void table_tests() {
+    Bytes out;
+    OneFile small(100), damaged(0xF0000000);
+    check("a file is read whole", small.laid_out && small.file("a", out) && out.size() == 100);
+    check("one of a size that no file of a disc has is refused", damaged.laid_out && !damaged.file("a", out) && out.size() == 100);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -506,6 +526,7 @@ int main(int argc, char** argv) {
     fs::create_directories(argv[1]);
     module_tests();
     finder_tests();
+    table_tests();
     disc_tests(argv[1]);
     check_tests(argv[1]);
     return g_failed ? 1 : 0;

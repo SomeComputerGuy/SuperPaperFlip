@@ -1,6 +1,7 @@
 #include "files.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -29,6 +30,14 @@ std::vector<fs::path> more_parts(const fs::path& image) {
     return found;
 }
 
+const fs::path kKey = fs::path("code") / "htk.bin";
+
+fs::path nfs_part(int i) {
+    char name[32];
+    snprintf(name, sizeof name, "hif_%06d.nfs", i);
+    return name;
+}
+
 }  // namespace
 
 Files files_of(const fs::path& game) {
@@ -36,22 +45,39 @@ Files files_of(const fs::path& game) {
     std::error_code e;
     std::string ending = game.extension().string();
     std::transform(ending.begin(), ending.end(), ending.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 'a' - 'A') : c; });
-    const bool whole_folder = fs::is_directory(game, e);
-    if (!whole_folder && ending != ".nfs") {
+    const bool folder = fs::is_directory(game, e);
+    if (!folder && ending != ".nfs") {
         out.folder = game.parent_path();
         out.game = game.filename();
         out.files = more_parts(game);
         out.files.insert(out.files.begin(), out.game);
         return out.whole = true, out;
     }
-    out.folder = whole_folder ? game : game.parent_path();
-    if (out.folder.filename() == "content") out.folder = out.folder.parent_path();
+    const auto add = [&](const fs::path& file) {
+        if (std::error_code f; fs::is_regular_file(out.folder / file, f)) return out.files.push_back(file), true;
+        return false;
+    };
+    // what nod opens of a Wii U title (nfs.rs)
+    const fs::path images = !folder ? game.parent_path() : fs::exists(game / "content" / nfs_part(0), e) ? game / "content" : game;
+    if (fs::exists(images / nfs_part(0), e)) {
+        const bool title = images.filename() == "content" || fs::exists(images.parent_path() / kKey, e);
+        out.folder = title ? images.parent_path() : images;
+        const fs::path at = title ? images.filename() : fs::path();
+        for (int i = 0; add(at / nfs_part(i)); i++) {}
+        if (!title || !add(kKey)) add(at / kKey.filename());
+        out.whole = true;
+    } else {
+        out.folder = game;
+        add("tmd.bin");
+        for (const char* part : {"files", "sys"}) {
+            fs::recursive_directory_iterator it(game / part, fs::directory_options::follow_directory_symlink, e), end;
+            for (; !e && it != end; it.increment(e)) add(it->path().lexically_relative(game));
+            if (e) break;
+        }
+        out.whole = !e;
+    }
     out.game = game.lexically_relative(out.folder);
     if (out.game == ".") out.game.clear();
-    fs::recursive_directory_iterator it(out.folder, fs::directory_options::follow_directory_symlink, e), end;
-    for (; !e && it != end; it.increment(e))
-        if (std::error_code f; it->is_regular_file(f)) out.files.push_back(it->path().lexically_relative(out.folder));
-    out.whole = !e;
     std::sort(out.files.begin(), out.files.end());
     return out;
 }

@@ -227,7 +227,6 @@ bool run(Cpu* c, const Cpu& as, uint32_t thread, void (*what)(Cpu*)) {
     wait_for_graphics();
     hold_signals(true);
     g_machine = machine;
-    const auto motor = std::exchange(g_on_motor, nullptr);
     const auto trace_was = std::exchange(g_trace, nullptr);
     const OwnEvent event = own_event();
     const uint32_t nested = nested_calls(), waiting = g_ppc_waiting;
@@ -274,7 +273,7 @@ bool run(Cpu* c, const Cpu& as, uint32_t thread, void (*what)(Cpu*)) {
     machine = g_machine, bring_back(event);
     g_ppc_waiting = waiting;
     pipe.set_state(pipe_was);
-    g_on_motor = motor, g_trace = trace_was;
+    g_trace = trace_was;
     if (g_check) g_check(true);
     return done;
 }

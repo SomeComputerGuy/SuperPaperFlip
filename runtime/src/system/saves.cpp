@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <mutex>
 
+#include "../platform.h"
 #include "../runtime.h"
 #include "save_file.h"
 
@@ -143,7 +144,7 @@ bool on_device(int file) {
     return _commit(file) == 0;
 #else
     // another app's document or a network drive may not know this step
-    return fsync(file) == 0 || errno == EINVAL || errno == ENOSYS || errno == EROFS;
+    return platform::flush(file) == 0 || errno == EINVAL || errno == ENOSYS || errno == EROFS;
 #endif
 }
 
@@ -154,7 +155,7 @@ bool write_folder([[maybe_unused]] const std::string& folder) {
     const int fd = open(folder.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0) return errno != EIO;
     int rc;
-    while ((rc = fsync(fd)) != 0 && errno == EINTR) {}
+    while ((rc = platform::flush(fd)) != 0 && errno == EINTR) {}
     const bool ok = rc == 0 || (errno != EIO && errno != ENOSPC && errno != EDQUOT);
     close(fd);
     return ok;

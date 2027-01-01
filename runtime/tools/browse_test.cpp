@@ -120,12 +120,13 @@ static std::vector<std::string> parts(const fs::path& game) {
 
 static void copies(Check check, const fs::path& at) {
     using Names = std::vector<std::string>;
-    for (const char* f : {"g.iso", "g.iso.1", "g.iso.2", "g.iso.4", "h.part1.iso", "h.part2.iso", "k.wbfs", "k.wbf1", "k.wbf3", "l.rvz", "l.txt", "nfs/code/htk.bin", "nfs/content/hif_000000.nfs", "disc/sys/boot.bin", "disc/files/a"}) put(at / f, f);
+    for (const char* f : {"g.iso", "g.iso.1", "g.iso.2", "g.iso.4", "h.part1.iso", "h.part2.iso", "k.wbfs", "k.wbf1", "k.wbf3", "l.rvz", "l.txt", "nfs/code/htk.bin", "nfs/content/hif_000000.nfs", "disc/sys/boot.bin", "disc/files/a", "disc/tmd.bin", "nfs/content/hif_000001.nfs", "nfs/content/b.mkv", "nfs/films/a.mkv", "disc/films/a.mkv", "flat/hif_000000.nfs", "flat/htk.bin", "flat/c.mkv"}) put(at / f, f);
     check(parts(at / "g.iso") == Names{"g.iso", "g.iso.1", "g.iso.2"} && parts(at / "k.wbfs") == Names{"k.wbfs", "k.wbf1"} && parts(at / "l.rvz") == Names{"l.rvz"}, "a split image is all of its parts");
     check(parts(at / "h.part1.iso") == Names{"h.part1.iso", "h.part2.iso"}, "numbered from one as well");
     const disc::Files title = disc::files_of(at / "nfs/content/hif_000000.nfs"), same = disc::files_of(at / "nfs/content"), whole = disc::files_of(at / "nfs");
-    check(title.files.size() == 2 && title.folder == at / "nfs" && title.game == "content/hif_000000.nfs" && same.game == "content" && whole.game.empty() && whole.files == title.files, "one of a Wii U title needs its key");
-    check(parts(at / "disc") == Names{"files/a", "sys/boot.bin"}, "an unpacked disc is a folder");
+    check(title.files == std::vector<fs::path>{"code/htk.bin", "content/hif_000000.nfs", "content/hif_000001.nfs"} && title.folder == at / "nfs" && title.game == "content/hif_000000.nfs" && same.game == "content" && whole.game.empty() && whole.files == title.files, "one of a Wii U title needs its key, and nothing else that lies there");
+    check(parts(at / "flat") == Names{"hif_000000.nfs", "htk.bin"} && disc::files_of(at / "flat/hif_000000.nfs").folder == at / "flat", "the key can lie beside it");
+    check(parts(at / "disc") == Names{"files/a", "sys/boot.bin", "tmd.bin"}, "an unpacked disc is a folder");
 
     const disc::Files all = disc::files_of(at / "g.iso");
     folders::Copy job{.kind = folders::Kind::States, .from = all.folder, .to = at / "made"};

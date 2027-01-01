@@ -25,8 +25,6 @@ namespace {
 
 std::shared_ptr<NodHandle> own(NodHandle* h) { return h ? std::shared_ptr<NodHandle>(h, nod_free) : nullptr; }
 
-constexpr int64_t kMaxFile = 64 << 20;  // the largest file read whole (the game's largest is far smaller)
-
 std::string nod_error() {
     const char* e = nod_error_message();
     return e && *e ? e : "unknown error";

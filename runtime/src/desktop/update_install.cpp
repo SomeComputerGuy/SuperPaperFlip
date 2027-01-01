@@ -185,7 +185,7 @@ Unpacked unpack_to(const fs::path& file, const fs::path& to, const std::string& 
                 if (written) at += done;
             }
         }
-        written = fsync(fd) == 0 && written;
+        written = platform::flush(fd) == 0 && written;
         written = close(fd) == 0 && written;
         if (!written) return Unpacked::NotWritten;
         if (n < 0) return Unpacked::Damaged;

@@ -27,8 +27,6 @@ struct RemoteState {
 extern input::Remote (*g_player)(uint64_t time);
 // Called before it, at the start of each step: everything of the step before has happened, in all states of the game.
 extern void (*g_on_step)();
-// The Remote's motor goes on or off. nullptr: nobody feels it.
-extern void (*g_on_motor)(bool on);
 
 // How the left stick was held in the game's last step, for walking in every direction (mods.h).
 extern float g_stick[2];
