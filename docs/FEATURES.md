@@ -65,7 +65,7 @@
 | Feature | State |
 | --- | --- |
 | 60 fps, as on the Wii | Now |
-| 120, 180 or 240 fps drawn completely (Native), on a display that can show it | Now, not tried on a device yet; the game itself still runs 60 times a second, so buttons do not react faster; in some rooms positions, sounds or the start of the room differ a little from 60 fps; what moves is drawn on its way in between |
+| 120, 180 or 240 fps drawn completely (Native), on a display that can show it | Now, not tried on a display yet; the game itself still runs 60 times a second, so it gets no faster and buttons do not react faster; what moves is drawn on its way in between; slightly uneven at 144 or 165 Hz; in some rooms a sound or the start of the room may come a sixtieth of a second earlier or later |
 | Up to 240 fps with pictures calculated in between by the app (Interpolated) | Now, not tried on a device yet |
 | Up to 240 fps with Lossless Scaling and your own `Lossless.dll` | Now, not tried on a device yet |
 
