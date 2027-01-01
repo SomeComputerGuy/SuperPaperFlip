@@ -546,24 +546,6 @@ bool while_held(const std::string& file, DWORD share, Work work) {
     return ok && h != INVALID_HANDLE_VALUE;
 }
 
-// Four processes, and for `seconds` the system waits for memory in this share of the time. Returns how many are ended.
-int ended_by(double seconds, double share) {
-    recomp::Stall stall;
-    double average = 0, all = 0;
-    int ended = 0;
-    for (double now = 0; now < 40; now += 0.05) {
-        const double waits = now >= 5 && now < 5 + seconds ? share : 0;
-        all += waits * 0.05, average += (waits * 100 - average) * 0.05 / 10;  // as the kernel's goes down
-        if (ended < 3 && stall.too_much(now, average, all)) ended++, stall.ended(now, all);
-    }
-    return ended;
-}
-void stall_tests() {
-    check("a moment in which memory is short ends one process", ended_by(1.2, 1) == 1);
-    check("one that lasts ends more", ended_by(20, 0.5) == 3);
-    check("a little of it ends none", ended_by(30, 0.05) == 0);
-}
-
 void file_tests(const std::string& folder) {
     const std::string saved = folder + "/data00.bin", part = saved + ".part1", in = folder + "/held", out = folder + "/moved";
     const auto put = [&] { return rename(part.c_str(), saved.c_str()) == 0; };
@@ -593,6 +575,24 @@ void file_tests(const std::string& folder) {
 }
 
 #endif
+
+// Four processes, and for `seconds` the system waits for memory in this share of the time. Returns how many are ended.
+int ended_by(double seconds, double share) {
+    recomp::Stall stall;
+    double average = 0, all = 0;
+    int ended = 0;
+    for (double now = 0; now < 40; now += 0.05) {
+        const double waits = now >= 5 && now < 5 + seconds ? share : 0;
+        all += waits * 0.05, average += (waits * 100 - average) * 0.05 / 10;  // as the kernel's goes down
+        if (ended < 3 && stall.too_much(now, average, all)) ended++, stall.ended(now, all);
+    }
+    return ended;
+}
+void stall_tests() {
+    check("a moment in which memory is short ends one process", ended_by(1.2, 1) == 1);
+    check("one that lasts ends more", ended_by(20, 0.5) == 3);
+    check("a little of it ends none", ended_by(30, 0.05) == 0);
+}
 
 void memory_tests() {
     using namespace guestmap;
