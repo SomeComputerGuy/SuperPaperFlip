@@ -53,6 +53,7 @@ int g_keeping = 0;                            // the slot that is loaded when th
 std::unique_ptr<console::StateFile> g_ready;  // read and checked
 bool g_hold = false, g_holds = false;
 uint64_t g_order = 0;
+uint64_t g_orders[kAllSlots + 1] = {};        // of the states in the slots, 0: none that can be loaded
 Last g_last;
 
 std::atomic<bool> g_writing{false};
@@ -82,29 +83,25 @@ std::string room_now() { return scenes::name_at(g_room); }
 
 // the automatic slot to write next: an empty one, else the older one
 int older_auto_slot() {
-    int best = 0;
-    uint64_t least = 0;
-    for (int n = kSlots + 1; n <= kSlots + kAutoSlots; n++) {
-        const Slot s = slot(n);
-        if (!s.compatible) return n;
-        if (!best || s.order < least) best = n, least = s.order;
-    }
-    return best;
+    const std::lock_guard lock(g_mutex);
+    const uint64_t* first = g_orders + kSlots + 1;
+    return (int)(std::min_element(first, first + kAutoSlots) - g_orders);
 }
 
-void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
+void write_out(int slot, bool quiet, uint64_t order, const std::function<bool()>& to_file) {
     const auto began = Clock::now();
-    const bool written = finish();
+    const bool written = to_file();
     LOG("[states] slot %d: %s after %.0f ms", slot, written ? "written" : "could not be written", ms_since(began));
     std::error_code e;
     if (written) std::filesystem::remove(path_of(slot, ".png"), e);  // of the state before, should the app end now
     // the picture is written beside it and only takes the place of the one before when the state has
     while (gfx::pictures_pending()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
     if (written) std::filesystem::rename(path_of(slot, kNewPicture), path_of(slot, ".png"), e);
-    if (!written || e) std::filesystem::remove(path_of(slot, written ? ".png" : kNewPicture), e);
+    if (!written || e) std::filesystem::remove(path_of(slot, kNewPicture), e);
     {
         const std::lock_guard lock(g_mutex);
         g_writing = false;
+        if (written) g_orders[slot] = order;
         if (slot == kBeforeSlot) g_unkept = written ? Result::None : Result::UnkeptNotWritten;
         else if (!quiet || !written) tell(written ? Result::Saved : Result::NotWritten, slot);  // now, as the menu shows the picture then
         g_changed.notify_all();
@@ -123,27 +120,27 @@ void take(Cpu* c, uint32_t function, int slot, bool quiet) {
         const std::lock_guard lock(g_mutex);
         if (g_save != slot || ++g_tries < kTries) return;  // at the next retrace again
     }
-    std::function<bool()> finish;
+    std::function<bool()> to_file;
+    const uint64_t order = g_order + 1;
     if (why.empty()) {
-        std::error_code e;
-        std::filesystem::remove(path_of(slot, kNewPicture), e);
         live::save_picture(path_of(slot, kNewPicture));
-        finish = console::write_state_file(path_of(slot, ".state"), g_game, {(uint64_t)time(nullptr), room_now(), console::nand::saves_key(), ++g_order}, state);
+        to_file = console::write_state_file(path_of(slot, ".state"), g_game, {(uint64_t)time(nullptr), room_now(), console::nand::saves_key(), order}, state);
+        g_order = order;
         LOG("[states] slot %d: taken, the game stood still for %.0f ms", slot, ms_since(began));
     } else LOG("[states] slot %d: not taken: %s", slot, why.c_str());
-    if (slot > kSlots && slot < kLastSlot) g_played = 0, g_due = finish ? 0 : kAgain;
+    if (slot > kSlots && slot < kLastSlot) g_played = 0, g_due = to_file ? 0 : kAgain;
     {
         const std::lock_guard lock(g_mutex);
         if (g_save == slot) g_save = 0;
         g_tries = 0;
-        if (finish) g_writing = true;
+        if (to_file) g_writing = true;
         else if (slot == kBeforeSlot) g_unkept = room ? Result::UnkeptNotSaved : Result::UnkeptNoMemory;
         else if (!quiet) tell(room ? Result::NotSaved : Result::NoMemory, slot);
         g_changed.notify_all();
     }
-    if (finish) std::thread([slot, quiet, finish = std::move(finish)] {
+    if (to_file) std::thread([slot, quiet, order, to_file = std::move(to_file)] {
         platform::set_thread_name("save state");
-        end_save(slot, quiet, finish);
+        write_out(slot, quiet, order, to_file);
     }).detach();
 }
 
@@ -198,7 +195,13 @@ void open(const std::string& folder, uint64_t game, uint32_t room) {
         g_game = game, g_room = room;
         g_folder = folder;
     }
-    for (int n = 1; n <= kAllSlots; n++) g_order = std::max(g_order, slot(n).order);
+    for (int n = 1; n <= kAllSlots; n++) {
+        std::filesystem::remove(path_of(n, kNewPicture), e);  // left from a session that broke off
+        const Slot s = slot(n);
+        const std::lock_guard lock(g_mutex);
+        g_orders[n] = s.compatible ? s.order : 0;
+        g_order = std::max(g_order, s.order);
+    }
 }
 
 Slot slot(int slot) {
@@ -243,6 +246,7 @@ bool remove(int slot) {
     {
         const std::lock_guard lock(g_mutex);
         g_writing = false;
+        if (gone) g_orders[slot] = 0;
         g_changed.notify_all();
     }
     live::look_again();
@@ -265,7 +269,7 @@ static Result keep_moment() {
     wait();
     {
         const std::lock_guard lock(g_mutex);
-        g_unkept = Result::UnkeptNotSaved;  // unless take() or end_save() says otherwise
+        g_unkept = Result::UnkeptNotSaved;  // unless take() or write_out() says otherwise
     }
     want(kBeforeSlot, true);
     wait();

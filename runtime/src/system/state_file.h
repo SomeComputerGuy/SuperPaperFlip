@@ -16,9 +16,8 @@ struct StateInfo {
     uint64_t order = 0;  // higher than that of all states made before, whatever the clock said
 };
 
-// Writes the game's memory as it is now and `state` from save_state(); the game has to stand still until it returns.
-// What it returns ends the writing, on any thread, and has to be called once: only then the new file takes the place of
-// the one at `path`. False: it could not be written, and the one before is still there.
+// Packs the game's memory as it is now and `state` from save_state(); the game has to stand still until it returns.
+// What it returns writes the file, on any thread. False: it could not be written, and the one before is still there.
 std::function<bool()> write_state_file(const std::string& path, uint64_t game, const StateInfo& info, const std::vector<uint8_t>& state);
 
 enum class StateFault { None, Missing, Damaged, OtherApp, OtherGame };

@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // The file of a save state: a header, then all data in blocks of 64 KB, each packed for itself with a check sum. Several
-// cores write them, and any of them can be read alone. From Paint Splash (full_state_stream.h).
+// cores pack them, and any of them can be read alone. From Paint Splash (full_state_stream.h).
 #pragma once
 #include "../on_cores.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cerrno>
-#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <sys/stat.h>
 #include <thread>
@@ -40,30 +38,31 @@ struct FullStateHeader {
 };
 inline constexpr uint32_t kBlockRun = 16;
 struct Piece { const void* data; size_t size; };
-inline bool write_full_state(FILE* file, FullStateHeader h, const std::vector<Piece>& pieces) {
+struct Packed {
+    FullStateHeader header{};
+    std::vector<std::vector<uint8_t>> runs;  // of kBlockRun blocks; none: it could not be packed
+};
+inline Packed pack_full_state(FullStateHeader h, const std::vector<Piece>& pieces) {
     std::vector<uint64_t> starts;
     uint64_t total = 0;
     for (const Piece& p : pieces) {
         starts.push_back(total);
         total += p.size;
     }
-    if (!total || total > kMaxStateBytes) return false;
+    if (!total || total > kMaxStateBytes) return {};
     h.header_size = sizeof h;
     h.raw_size = total;
     h.blocks = uint32_t((total + kStreamBlock - 1) / kStreamBlock);
-    if (fwrite(&h, sizeof h, 1, file) != 1) return false;
+    Packed packed{h, std::vector<std::vector<uint8_t>>((h.blocks + kBlockRun - 1) / kBlockRun)};
     std::atomic<uint32_t> next{0};
-    std::mutex mutex;
-    std::condition_variable turn;
-    uint32_t written = 0;
-    bool good = true;
+    std::atomic<bool> good{true};
     auto work = [&] {
         std::unique_ptr<ZSTD_CCtx, decltype(&ZSTD_freeCCtx)> codec{ZSTD_createCCtx(), ZSTD_freeCCtx};
         const bool ready = codec && !ZSTD_isError(ZSTD_CCtx_setParameter(codec.get(), ZSTD_c_compressionLevel, 1)) &&
                            !ZSTD_isError(ZSTD_CCtx_setParameter(codec.get(), ZSTD_c_checksumFlag, 1));
         const size_t bound = ZSTD_compressBound(kStreamBlock);
         std::vector<uint8_t> raw(kStreamBlock), out(kBlockRun * (8 + bound));
-        for (uint32_t from; (from = next.fetch_add(kBlockRun)) < h.blocks;) {
+        for (uint32_t from; good && (from = next.fetch_add(kBlockRun)) < h.blocks;) {
             const uint32_t to = std::min(from + kBlockRun, h.blocks);
             size_t used = 0;
             bool ok = ready;
@@ -82,15 +81,17 @@ inline bool write_full_state(FILE* file, FullStateHeader h, const std::vector<Pi
                 memcpy(out.data() + used, record, 8);
                 used += 8 + n;
             }
-            std::unique_lock<std::mutex> lk(mutex);
-            turn.wait(lk, [&] { return written == from || !good; });
-            good = good && ok && fwrite(out.data(), 1, used, file) == used;
-            written = to;
-            turn.notify_all();
-            if (!good) return;
+            if (ok) packed.runs[from / kBlockRun].assign(out.begin(), out.begin() + (ptrdiff_t)used);
+            else good = false;
         }
     };
     on_cores(work);
+    if (!good) packed.runs.clear();
+    return packed;
+}
+inline bool write_full_state(FILE* file, const Packed& packed) {
+    bool good = !packed.runs.empty() && fwrite(&packed.header, sizeof packed.header, 1, file) == 1;
+    for (const std::vector<uint8_t>& run : packed.runs) good = good && fwrite(run.data(), 1, run.size(), file) == run.size();
     return good;
 }
 inline bool decode_block(const uint8_t* encoded, size_t n, uint8_t* raw, size_t size) {

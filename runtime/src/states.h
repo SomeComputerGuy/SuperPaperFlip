@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Save states in slots: files in a folder beside the save files, each with a picture of its moment. The game stops only
-// while its memory is packed; reading, checking and the rest of the writing happen on threads of their own.
+// while its memory is packed; the folder may be on a slow drive, so threads of their own read, check and write the files.
 #pragma once
 #include <cstdint>
 #include <string>

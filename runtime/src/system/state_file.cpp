@@ -63,10 +63,11 @@ std::function<bool()> write_state_file(const std::string& path, uint64_t game, c
     h.console_size = (uint32_t)state.size(), h.memory_blocks = (uint32_t)parts.size();
     std::vector<Piece> pieces = {{state.data(), state.size()}, {parts.data(), 4 * parts.size()}};
     for (const uint32_t i : parts) pieces.push_back({part_at(i), kPart});
-    const std::string part = path + ".new";
-    FILE* f = fopen(part.c_str(), "wb");
-    const bool written = f && write_full_state(f, h, pieces);
-    return [=] { return saves::put_in_place(f, written, part, path); };
+    return [path, packed = std::make_shared<const Packed>(pack_full_state(h, pieces))] {
+        const std::string part = path + ".new";
+        FILE* f = fopen(part.c_str(), "wb");
+        return saves::put_in_place(f, f && write_full_state(f, *packed), part, path);
+    };
 }
 
 struct StateFile::Parts {
