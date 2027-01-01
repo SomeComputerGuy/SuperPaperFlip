@@ -12,6 +12,7 @@
 #include "redraw/buttons.h"
 #include "letters.h"
 #include "looks.h"
+#include "platform.h"
 #include "shapes.h"
 #include "runtime.h"
 #include "vk_window.h"
@@ -309,6 +310,7 @@ GxRenderer::GxRenderer() {
     vkCmdClearColorImage(command_buffer(), white_.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &white, 1, &all);
     prepare_read(white_.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     white_.view = view_of(white_.image);
+    white_.view_number = ++views_;
 }
 
 GxRenderer::~GxRenderer() {
@@ -346,6 +348,7 @@ GxRenderer::~GxRenderer() {
             for (VkRenderPass p : b) vkDestroyRenderPass(R.device, p, nullptr);
     vkDestroyRenderPass(R.device, copy_pass_, nullptr);
     for (VkPipelineLayout l : {layout_, copy_layout_}) vkDestroyPipelineLayout(R.device, l, nullptr);
+    for (VkDescriptorPool p : set_pools_) vkDestroyDescriptorPool(R.device, p, nullptr);
     for (VkDescriptorSetLayout l : {state_layout_, texture_layout_, copy_set_layout_}) vkDestroyDescriptorSetLayout(R.device, l, nullptr);
     for (VkShaderModule m : {copy_vertex_, copy_fragment_, copy_display_, copy_compute_, clear_fragment_}) vkDestroyShaderModule(R.device, m, nullptr);
 }
@@ -394,6 +397,8 @@ void GxRenderer::create_passes() {
 // ---------------------------------------------------------------- what a frame brings
 
 void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& cached) {
+    ++vertex_frame_;
+    on_complete([done = vertex_frame_done_, before = vertex_frame_ - 1] { *done = before; });
     std::vector<VkBufferCopy> regions;
     VkDeviceSize size = 0;
     auto add = [&](uint32_t first, uint32_t count) {
@@ -408,13 +413,29 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
         i.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         VmaAllocationCreateInfo a{};
         a.usage = VMA_MEMORY_USAGE_AUTO;
-        VK_CHECK(vmaCreateBuffer(R.vma, &i, &a, &vertices_, &vertices_memory_, nullptr));
+        // where the graphics chip has no memory of its own, they are written where it reads them
+        const bool shared = R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU || R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+        if (shared) {
+            a.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+            a.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        }
+        VmaAllocationInfo info{};
+        if (!shared || vmaCreateBuffer(R.vma, &i, &a, &vertices_, &vertices_memory_, &info) != VK_SUCCESS) {
+            a.flags = 0, a.requiredFlags = 0, info = {};
+            VK_CHECK(vmaCreateBuffer(R.vma, &i, &a, &vertices_, &vertices_memory_, nullptr));
+        }
+        vertices_mapped_ = static_cast<uint8_t*>(info.pMappedData);
         if (!cached.empty()) add(0, uint32_t(cached.size()));
     } else {
         for (const gx::Words& w : f.new_vertices)
             if (w.count) add(w.first, w.count);
     }
     if (regions.empty()) return;
+    if (vertices_mapped_) {
+        if (vertex_frame_ - *vertex_frame_done_ > gx::WordPool::kKeep) end_pass(), wait_idle();  // the chip may still read what was there
+        for (const VkBufferCopy& r : regions) write_upload(vertices_mapped_ + r.dstOffset, cached.data() + r.dstOffset / 4, r.size);
+        return;
+    }
     const Upload u = upload_alloc(size);
     for (const VkBufferCopy& r : regions) write_upload(u.ptr + r.srcOffset, cached.data() + r.dstOffset / 4, r.size);
     for (VkBufferCopy& r : regions) r.srcOffset += u.offset;
@@ -432,6 +453,8 @@ void GxRenderer::take_vertices(const gx::Frame& f, const std::vector<uint32_t>& 
 
 void GxRenderer::want_button(uint64_t texture, Sharp& l) {
     l.made = std::async(std::launch::async, [texture] {
+        platform::set_thread_name("redraw");
+        const platform::LowPriority low;
         const std::vector<uint32_t> all = redraw::buttons::picture(texture);
         std::vector<uint8_t> bytes(all.size() * 4);
         std::memcpy(bytes.data(), all.data(), bytes.size());
@@ -460,6 +483,7 @@ void GxRenderer::take_textures(const gx::Frame& f) {
         vkCmdCopyBufferToImage(command_buffer(), u.buf, to.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, t.levels, regions.data());
         prepare_read(to.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         to.view = view_of(to.image);
+        to.view_number = ++views_;
         if (redraw::buttons::known(t.name.texture, t.width, t.height)) {
             to.button = &buttons_[t.name.texture];
             to.button->steps = redraw::kLevels - 1;
@@ -476,6 +500,8 @@ void GxRenderer::take_textures(const gx::Frame& f) {
                 l.format = shape ? kColor : VK_FORMAT_R8_UNORM;
                 std::vector<uint32_t> small(&f.texels[t.first_texel], &f.texels[t.first_texel] + size_t(t.width) * t.height);
                 l.made = std::async(std::launch::async, [small = std::move(small), w = int(t.width), h = int(t.height), shape, hash = t.name.texture] {
+                    platform::set_thread_name("redraw");
+                    const platform::LowPriority low;
                     if (shape) return shapes::levels(hash, small.data(), w, h);
                     return letters::levels(hash, {small.begin(), small.end()}, w, h);  // red, as all are the same
                 });
@@ -544,6 +570,7 @@ void GxRenderer::put_sharp(Sharp& l, const std::vector<uint8_t>& all) {
     prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
     l.view = l.format != VK_FORMAT_R8_UNORM ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
+    l.view_number = ++views_;
 }
 
 void GxRenderer::drop_sharp(Sharp& l) {
@@ -590,14 +617,37 @@ void GxRenderer::drop_textures() {
 
 VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
     VkDescriptorImageInfo images[8];
+    SetKey key;
     for (int i = 0; i < 8; ++i) {
         const bool used = s.used >> i & 1;
         const Texture& t = used ? textures_[s.slot[i].texture] : white_;
         const Sharp* l = sharp_of(t);
         constexpr uint32_t kSmooth = 1 << 4 | 1 << 7;  // larger and smaller
-        images[i] = {sampler(s.slot[i].mode0 | (l ? kSmooth : 0), l ? l->steps : 0), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        const uint32_t mode = (used ? s.slot[i].mode0 & 0xFF : 0) | (l ? kSmooth : 0), steps = l ? l->steps : 0;  // all that sampler() looks at
+        images[i] = {sampler(mode, steps), l ? l->view : t.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        key[i] = uint64_t(l ? l->view_number : t.view_number) << 32 | steps << 8 | mode;
     }
-    const VkDescriptorSet set = alloc_descriptor_set(texture_layout_);
+    const auto [kept, added] = texture_sets_.try_emplace(key, KeptSet{});
+    kept->second.frame = frame_;
+    if (!added) return kept->second.set;
+    if (free_sets_->empty()) {
+        constexpr uint32_t kSets = 256;
+        const VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kSets * 8};
+        VkDescriptorPoolCreateInfo p{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+        p.maxSets = kSets;
+        p.poolSizeCount = 1;
+        p.pPoolSizes = &size;
+        VK_CHECK(vkCreateDescriptorPool(R.device, &p, nullptr, &set_pools_.emplace_back()));
+        const std::vector<VkDescriptorSetLayout> layouts(kSets, texture_layout_);
+        VkDescriptorSetAllocateInfo a{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        a.descriptorPool = set_pools_.back();
+        a.descriptorSetCount = kSets;
+        a.pSetLayouts = layouts.data();
+        free_sets_->resize(kSets);
+        VK_CHECK(vkAllocateDescriptorSets(R.device, &a, free_sets_->data()));
+    }
+    const VkDescriptorSet set = kept->second.set = free_sets_->back();
+    free_sets_->pop_back();
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     x.dstSet = set;
     x.descriptorCount = 8;
@@ -605,6 +655,18 @@ VkDescriptorSet GxRenderer::texture_set(const gx::TextureSet& s) {
     x.pImageInfo = images;
     vkUpdateDescriptorSets(R.device, 1, &x, 0, nullptr);
     return set;
+}
+
+void GxRenderer::drop_texture_sets() {
+    ++frame_;
+    if (frame_ % 64) return;
+    std::vector<VkDescriptorSet> old;
+    std::erase_if(texture_sets_, [&](const auto& s) {
+        if (frame_ - s.second.frame < 128) return false;
+        old.push_back(s.second.set);
+        return true;
+    });
+    if (!old.empty()) on_complete([free = free_sets_, old = std::move(old)] { free->insert(free->end(), old.begin(), old.end()); });
 }
 
 GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached) {
@@ -1210,6 +1272,7 @@ void GxRenderer::prepare_copies(const gx::Frame& f) {
         make_image(now.image, kColor, size.width, size.height, 1,
                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         now.view = view_of(now.image);
+        now.view_number = ++views_;
         now.framebuffer = make_framebuffer(copy_pass_, {attachment_view(now.image, 0)}, size.width, size.height);
         // The resolution has changed: draws before the copy still show what was copied last. A new one has nothing to show.
         prepare(now.image, Use::COPY_DST);
@@ -1310,6 +1373,7 @@ const uint8_t* GxRenderer::copy_bytes(uint32_t number) {
 
 void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options, bool wanted) {
     drop_textures();
+    drop_texture_sets();
     old_textures_ = f.old_textures;
     resize(options);
     take_vertices(f, cached);
@@ -1430,6 +1494,11 @@ void GxRenderer::draw_frame(const gx::Frame& f, const std::vector<gx::Pipeline>&
         else if (c->to_display()) copy_to_display(*c);
         else copy_to_texture(*c);
         if (!next.rect.empty()) clear_ = next;
+    }
+    // now that every draw has asked for its own
+    for (const gx::Beside& b : f.beside) {
+        const gx::Pipeline& p = pipelines[b.pipeline];
+        if (!culls_all(p)) pipelines_->expect_later(b.pipeline, p, f.textures[b.textures], has_six_bits(p), options_.shaders);
     }
 }
 

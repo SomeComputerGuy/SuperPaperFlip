@@ -108,6 +108,8 @@ public:
     // Before the first find() of a frame, for each of its draws: where draws wait for their fast pipeline, the threads begin
     // with all the unknown ones at once.
     void expect(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers = 0);
+    // For what may be drawn soon: made when nothing else is to be made.
+    void expect_later(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders);
     static rec::CullAndDepth cull_and_depth(const gx::Pipeline& p);
     Counts counts();
     bool busy();  // some are still being built, or wait for next_frame()
@@ -137,6 +139,7 @@ private:
     struct Used {
         uint32_t textures, options;
         Fast* fast;
+        bool drawn;  // false: only announced with expect_later()
     };
     struct General {
         gx::Pipeline state;  // the first one with this fixed state
@@ -148,9 +151,10 @@ private:
     FixedState fixed_state(const gx::Pipeline& p) const;
     VkPipeline build_general(const gx::Pipeline& p) const;
     VkPipeline build_fast(const Key& key, double* made_ms = nullptr) const;
+    enum class When { Known, Later, Now };  // from the list of states; expect_later(); a draw needs it
     // `queue`: for the threads; if not, the caller builds it
-    Fast& fast(const Key& key, bool now, bool queue = true);
-    Fast& used(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, bool queue);
+    Fast& fast(const Key& key, When when, bool queue = true);
+    Fast& used(uint32_t number, const gx::Pipeline& state, const gx::TextureSet& textures, bool six_bits, Shaders shaders, uint32_t layers, When when, bool queue);
     VkPipeline general(const gx::Pipeline& p);
     void finished(Fast& f, VkPipeline made, double ms);
     void work(bool until_empty);

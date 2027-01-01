@@ -123,7 +123,6 @@ private:
     std::map<uint32_t, Seed> seeds;
     std::map<uint32_t, Function> functions;
     std::set<uint32_t> formed;  // code addresses made from constants
-    uint32_t sda2 = 0, sda = 0;  // r2 and r13
     std::map<uint32_t, uint32_t> kept;  // variables that hold the address of a register
 
     bool is_code(uint32_t a) const { return !(a & 3) && P.inText(a) && (!P.inCave(a) || P.caveIsCode[(a - P.caveLo) >> 2]); }
@@ -154,7 +153,7 @@ void Finder::small_data() {
     if (P.areas.empty()) return;
     const auto& w = P.areas[0].words;
     for (size_t i = 0; i + 1 < w.size(); i++)
-        for (auto [r, to] : {std::pair{2u, &sda2}, std::pair{13u, &sda}})
+        for (auto [r, to] : {std::pair{2u, &P.sda2}, std::pair{13u, &P.sda}})
             if (!*to && w[i] >> 16 == (0x3C00 | r << 5) && w[i + 1] >> 16 == (0x6000 | r << 5 | r)) *to = w[i] << 16 | (w[i + 1] & 0xFFFF);
 }
 
@@ -317,8 +316,8 @@ Function Finder::walk(uint32_t start, uint32_t hi) {
     std::unordered_map<uint32_t, Place> places;
     std::set<uint32_t> seen;
     Registers first;
-    if (sda2) first.r[2] = constant(sda2);
-    if (sda) first.r[13] = constant(sda);
+    if (P.sda2) first.r[2] = constant(P.sda2);
+    if (P.sda) first.r[13] = constant(P.sda);
     places[start].in = first;
     std::vector<uint32_t> work{start};
     const auto enter = [&](uint32_t a, const Registers& s) {
@@ -457,15 +456,26 @@ bool Finder::run(std::string& err) {
         covered.clear();
         for (auto& [start, f] : functions)
             for (uint32_t a : f.seen) covered.insert(a);
+        const auto inside = [&](auto it) {  // it goes on in code that a function around it runs through as well
+            for (auto around = it; around != functions.begin();) {
+                --around;
+                const auto& a = around->second.seen;
+                if (around->second.hi > it->first && std::any_of(it->second.seen.begin(), it->second.seen.end(), [&](uint32_t x) { return std::binary_search(a.begin(), a.end(), x); })) return true;
+                if (!weak(seeds[around->first])) break;  // those before end here
+            }
+            return false;
+        };
         std::map<uint32_t, Seed> more;
+        bool dropped = false;
         for (auto it = functions.begin(); it != functions.end();) {
             std::vector<uint32_t> out;
             for (uint32_t t : it->second.tails)
                 if (!seeds.count(t) && is_code(t)) out.push_back(t);
-            if (seeds[it->first] == Seed::Gap && std::any_of(out.begin(), out.end(), [&](uint32_t t) { return covered.count(t); })) {
+            if (seeds[it->first] == Seed::Gap && (std::any_of(out.begin(), out.end(), [&](uint32_t t) { return covered.count(t); }) || inside(it))) {
                 dead.insert(it->first);  // code nothing leads to inside another function
                 seeds.erase(it->first);
                 it = functions.erase(it);
+                dropped = true;  // what it covered counts once more in the next round
                 continue;
             }
             for (uint32_t t : out) more.emplace(t, Seed::Tail);
@@ -493,7 +503,7 @@ bool Finder::run(std::string& err) {
         }
         for (auto& [a, kind] : more)
             if (seeds.emplace(a, kind).second) changed.insert(a);
-        if (changed.empty() && owner.empty()) break;  // (an owner may end earlier now)
+        if (changed.empty() && owner.empty() && !dropped) break;  // (an owner may end earlier now)
     }
 
     // functions walked before all variables with the address of a register were known

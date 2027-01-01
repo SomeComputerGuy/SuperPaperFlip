@@ -135,7 +135,10 @@ void take(Cpu* c, uint32_t function, int slot, bool quiet) {
         else if (!quiet) tell(room ? Result::NotSaved : Result::NoMemory, slot);
         g_changed.notify_all();
     }
-    if (finish) std::thread(end_save, slot, quiet, std::move(finish)).detach();
+    if (finish) std::thread([slot, quiet, finish = std::move(finish)] {
+        platform::set_thread_name("save state");
+        end_save(slot, quiet, finish);
+    }).detach();
 }
 
 std::unique_ptr<console::StateFile> g_loaded;  // load_state() leaves by a jump: nothing that needs an end may be on the stack

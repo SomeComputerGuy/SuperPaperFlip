@@ -6,6 +6,15 @@
 #include <stdexcept>
 
 namespace gx {
+namespace {
+void relax() {
+#if defined(__aarch64__)
+    __asm__ volatile("isb");
+#elif defined(__x86_64__)
+    __builtin_ia32_pause();
+#endif
+}
+}  // namespace
 
 Ring::Ring(size_t size) : size_(size), bytes_(new uint8_t[size]), free_until_(size) {
     if (!std::has_single_bit(size)) throw std::invalid_argument("gx::Ring: size is not a power of two");
@@ -17,8 +26,9 @@ void Ring::sleep_until(std::condition_variable& cv, std::atomic<uint32_t>& sleep
     if (const uint32_t us = spin_.load(std::memory_order_relaxed)) {
         const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(us);
         do {
-            for (int i = 0; i < 64; ++i) {
+            for (int i = 0; i < 16; ++i) {
                 if (ready()) return;
+                relax();
             }
         } while (std::chrono::steady_clock::now() < end);
     }

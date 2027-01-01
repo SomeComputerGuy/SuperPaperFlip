@@ -132,7 +132,11 @@ private:
         program_.change(changes);
         source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
         if (!mods::find_sites(program_, map_, source_.sites, error) || !hud::find(program_, map_, hud_, error)) return false;
-        source_.load = [main = std::move(main), packed = std::move(packed)](recomp::Program& p, std::string& err) { return wii::load_program(main, packed, p, err) && p.discover(err); };
+        source_.load = [main = std::move(main), packed = std::move(packed), known](recomp::Program& p, std::string& err) {
+            if (!wii::load_program(main, packed, p, err) || !p.discover(err)) return false;
+            if (!known) p.sda2 = p.sda = 0;  // what somebody has added may use r2 and r13 for something else
+            return true;
+        };
         return true;
     }
 

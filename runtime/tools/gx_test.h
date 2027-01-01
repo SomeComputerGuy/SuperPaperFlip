@@ -41,6 +41,8 @@ void test_memory_watch();
 void test_vertices();
 void test_vertex_cache();
 void test_frames();
+void test_lists_beside_the_picture();
+void test_textures_beside_the_picture();
 void test_frames_from_ring();
 void test_written_memory();
 void test_damaged_frames();

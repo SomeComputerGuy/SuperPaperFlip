@@ -1,6 +1,7 @@
 package io.github.somecomputerguy.superpaperflip;
 
 import android.content.Context;
+import android.hardware.display.DeviceProductInfo;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.view.Display;
@@ -25,8 +26,9 @@ final class Displays {
 
     static boolean tv(Display d) {
         if (d == null || d.getDisplayId() == Display.DEFAULT_DISPLAY) return false;
-        // the lower screen of some handhelds says that it is an external one; its maker is Qualcomm
-        if (Build.VERSION.SDK_INT >= 31 && d.getDeviceProductInfo() != null && "QCM".equals(d.getDeviceProductInfo().getManufacturerPnpId())) return false;
+        // the lower screen of some handhelds says that it is an external one; its maker is Qualcomm, or it is known to be built in
+        final DeviceProductInfo made = Build.VERSION.SDK_INT >= 31 ? d.getDeviceProductInfo() : null;
+        if (made != null && ("QCM".equals(made.getManufacturerPnpId()) || made.getConnectionToSinkType() == DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN)) return false;
         try {
             int type = (Integer) Display.class.getMethod("getType").invoke(d);
             return type == EXTERNAL || type == WIFI;

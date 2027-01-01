@@ -2,24 +2,37 @@
 #include "gx/texture_decode.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace gx {
 namespace {
 
 constexpr uint32_t be16(const uint8_t* p) { return uint32_t(p[0]) << 8 | p[1]; }
-constexpr uint32_t rgba(uint32_t r, uint32_t g, uint32_t b, uint32_t a) { return r | g << 8 | b << 16 | a << 24; }
-constexpr uint32_t up3(uint32_t v) { return (v & 7) << 5 | (v & 7) << 2 | (v & 7) >> 1; }
-constexpr uint32_t up4(uint32_t v) { return (v & 15) * 17; }
-constexpr uint32_t up5(uint32_t v) { return (v & 31) << 3 | (v & 31) >> 2; }
-constexpr uint32_t up6(uint32_t v) { return (v & 63) << 2 | (v & 63) >> 4; }
+// V: one texel, or four of them
+using Four = uint32_t __attribute__((vector_size(16)));
+template <class V, class A>
+constexpr V rgba(V r, V g, V b, A a) { return r | g << 8 | b << 16 | a << 24; }
+template <class V>
+constexpr V up3(V v) { return (v & 7) << 5 | (v & 7) << 2 | (v & 7) >> 1; }
+template <class V>
+constexpr V up4(V v) { return (v & 15) * 17; }
+template <class V>
+constexpr V up5(V v) { return (v & 31) << 3 | (v & 31) >> 2; }
+template <class V>
+constexpr V up6(V v) { return (v & 63) << 2 | (v & 63) >> 4; }
 // intensity is also the alpha
 constexpr uint32_t grey(uint32_t i) { return i * 0x01010101; }
-constexpr uint32_t grey(uint32_t i, uint32_t a) { return i * 0x010101 | a << 24; }
+template <class V>
+constexpr V grey(V i, V a) { return i * 0x010101 | a << 24; }
 
-constexpr uint32_t ia8(uint32_t v) { return grey(v & 0xFF, v >> 8); }
-constexpr uint32_t rgb565(uint32_t v) { return rgba(up5(v >> 11), up6(v >> 5), up5(v), 255); }
-constexpr uint32_t rgb5a3(uint32_t v) {
-    return v & 0x8000 ? rgba(up5(v >> 10), up5(v >> 5), up5(v), 255) : rgba(up4(v >> 8), up4(v >> 4), up4(v), up3(v >> 12));
+template <class V>
+constexpr V ia8(V v) { return grey(v & 0xFF, v >> 8); }
+template <class V>
+constexpr V rgb565(V v) { return rgba(up5(v >> 11), up6(v >> 5), up5(v), 255u); }
+template <class V>
+constexpr V rgb5a3(V v) {
+    const V opaque = 0 - (v >> 15);
+    return (opaque & rgba(up5(v >> 10), up5(v >> 5), up5(v), 255u)) | (~opaque & rgba(up4(v >> 8), up4(v >> 4), up4(v), up3(v >> 12)));
 }
 
 // Goes through the blocks; one that the edge cuts is decoded aside. `block` writes W x H texels, `pitch` apart.
@@ -62,8 +75,11 @@ void bits8(uint32_t width, uint32_t height, const uint8_t* data, uint32_t* out, 
 template <class Texel>
 void bits16(uint32_t width, uint32_t height, const uint8_t* data, uint32_t* out, Texel texel) {
     blocks<4, 4, 32>(width, height, data, out, [&](const uint8_t* p, uint32_t* o, uint32_t pitch) {
-        for (int y = 0; y < 4; ++y, o += pitch) {
-            for (int x = 0; x < 4; ++x, p += 2) o[x] = texel(be16(p));
+        for (int y = 0; y < 4; ++y, o += pitch, p += 8) {
+            uint16_t v __attribute__((vector_size(8)));
+            std::memcpy(&v, p, sizeof v);
+            const Four row = texel(__builtin_convertvector(v << 8 | v >> 8, Four));
+            std::memcpy(o, &row, sizeof row);
         }
     });
 }
@@ -92,7 +108,8 @@ void cmpr_quarter(const uint8_t* p, uint32_t* o, uint32_t pitch) {
 template <class Color>
 void with_palette(TextureFormat format, uint32_t width, uint32_t height, const uint8_t* data, const uint8_t* palette, uint32_t* out, Color color) {
     if (format == TextureFormat::C14X2) {
-        bits16(width, height, data, out, [&](uint32_t i) { return color(be16(palette + 2 * (i & 0x3FFF))); });
+        const auto entry = [&](uint32_t i) { return be16(palette + 2 * (i & 0x3FFF)); };
+        bits16(width, height, data, out, [&](Four i) { return color(Four{entry(i[0]), entry(i[1]), entry(i[2]), entry(i[3])}); });
         return;
     }
     uint32_t table[256];
@@ -115,14 +132,14 @@ void decode_texture(TextureFormat format, uint32_t width, uint32_t height, const
     case TextureFormat::I4: return bits4(width, height, data, out, [](uint32_t v) { return grey(up4(v)); });
     case TextureFormat::I8: return bits8(width, height, data, out, [](uint32_t v) { return grey(v); });
     case TextureFormat::IA4: return bits8(width, height, data, out, [](uint32_t v) { return grey(up4(v), up4(v >> 4)); });
-    case TextureFormat::IA8: return bits16(width, height, data, out, ia8);
-    case TextureFormat::RGB565: return bits16(width, height, data, out, rgb565);
-    case TextureFormat::RGB5A3: return bits16(width, height, data, out, rgb5a3);
+    case TextureFormat::IA8: return bits16(width, height, data, out, ia8<Four>);
+    case TextureFormat::RGB565: return bits16(width, height, data, out, rgb565<Four>);
+    case TextureFormat::RGB5A3: return bits16(width, height, data, out, rgb5a3<Four>);
     case TextureFormat::RGBA8:
         // alpha and red of the block first, then green and blue
         return blocks<4, 4, 64>(width, height, data, out, [](const uint8_t* p, uint32_t* o, uint32_t pitch) {
             for (int y = 0; y < 4; ++y, o += pitch) {
-                for (int x = 0; x < 4; ++x, p += 2) o[x] = rgba(p[1], p[32], p[33], p[0]);
+                for (int x = 0; x < 4; ++x, p += 2) o[x] = rgba<uint32_t>(p[1], p[32], p[33], p[0]);
             }
         });
     case TextureFormat::CMPR:
@@ -134,9 +151,9 @@ void decode_texture(TextureFormat format, uint32_t width, uint32_t height, const
         });
     default: break;
     }
-    if (palette_format == PaletteFormat::IA8) with_palette(format, width, height, data, palette, out, ia8);
-    else if (palette_format == PaletteFormat::RGB565) with_palette(format, width, height, data, palette, out, rgb565);
-    else with_palette(format, width, height, data, palette, out, rgb5a3);
+    if (palette_format == PaletteFormat::IA8) with_palette(format, width, height, data, palette, out, [](auto v) { return ia8(v); });
+    else if (palette_format == PaletteFormat::RGB565) with_palette(format, width, height, data, palette, out, [](auto v) { return rgb565(v); });
+    else with_palette(format, width, height, data, palette, out, [](auto v) { return rgb5a3(v); });
 }
 
 }  // namespace gx

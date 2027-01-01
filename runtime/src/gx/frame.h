@@ -148,6 +148,12 @@ struct Copy {
     bool to_display() const { return control >> 14 & 1; }
 };
 
+// What a draw that is beside the picture would need: its shaders are made before it comes into it.
+struct Beside {
+    uint32_t pipeline, textures;
+    bool operator==(const Beside&) const = default;
+};
+
 // The game's frame, up to the copy to the display. If it needs the bytes of a copy before that, the frame comes in
 // parts: all but the last end without a copy to the display, and the picture memory goes on into the next one.
 struct Frame {
@@ -167,6 +173,7 @@ struct Frame {
     std::vector<View> views;
     std::vector<TextureSet> textures;
     std::vector<DrawCall> draws;
+    std::vector<Beside> beside;
     std::vector<Copy> copies;
     uint64_t triangles = 0;
 

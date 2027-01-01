@@ -9,6 +9,8 @@
 #include <thread>
 #include <vector>
 
+#include "../platform.h"
+
 namespace console::disc_reader {
 namespace {
 
@@ -24,6 +26,7 @@ std::deque<std::shared_ptr<Read>> g_reads;  // in the order they were asked for,
 bool g_reading = false;                     // the thread uses the disc
 
 void work() {
+    platform::set_thread_name("disc");
     std::unique_lock<std::mutex> lock(g_mutex);
     for (;;) {
         std::shared_ptr<Read> next;

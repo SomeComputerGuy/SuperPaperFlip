@@ -39,9 +39,21 @@ int VertexCache::read(Entry& e, const VertexReader& reader, const Draw& draw, st
     }
 }
 
-void VertexCache::keep(Entry& e, uint32_t words, std::vector<Words>& fresh) {
+void VertexCache::keep(Entry& e, const VertexReader& reader, std::vector<Words>& fresh) {
     e.first_word = pool_.take(e.taken);
+    e.box = {};
+    const uint32_t words = e.count * reader.words;
     if (!words) return;
+    float low[3], high[3];
+    for (uint32_t at = layout_offset(reader.layout, part::kPosition); at < words; at += reader.words) {
+        float p[3];
+        std::memcpy(p, &scratch_[at], sizeof p);
+        for (int i = 0; i < 3; ++i) {
+            low[i] = at < reader.words ? p[i] : std::min(low[i], p[i]);
+            high[i] = at < reader.words ? p[i] : std::max(high[i], p[i]);
+        }
+    }
+    for (int i = 0; i < 3; ++i) e.box.middle[i] = (low[i] + high[i]) / 2, e.box.reach[i] = (high[i] - low[i]) / 2;
     std::memcpy(pool_.at(e.first_word), scratch_.data(), words * sizeof(uint32_t));
     fresh.push_back({e.first_word, words});
 }
@@ -71,12 +83,12 @@ VertexCache::Vertices VertexCache::find(const VertexReader& reader, const Draw& 
         for (uint32_t i = 0; i < e.ranges; ++i) change = std::max(change, watch_.changed(e.range[i]));
         if (change <= e.seen) {
             ++stats_.hits;
-            return {e.first_word, e.count, e.uses};
+            return {e.first_word, e.count, e.uses, e.box};
         }
         const int count = read(e, reader, draw, why);
         if (count < 0) {
             e.seen = 0;  // not right for anyone
-            return {0, -1, 0};
+            return {0, -1, 0, {}};
         }
         const uint32_t words = uint32_t(count) * reader.words;
         if (count == e.count && (!words || !std::memcmp(pool_.at(e.first_word), scratch_.data(), words * sizeof(uint32_t)))) {
@@ -87,9 +99,9 @@ VertexCache::Vertices VertexCache::find(const VertexReader& reader, const Draw& 
             ++stats_.changed;
             pool_.give_back(e.first_word, e.taken);
             e.count = uint16_t(count);
-            keep(e, words, fresh);
+            keep(e, reader, fresh);
         }
-        return {e.first_word, count, e.uses};
+        return {e.first_word, count, e.uses, e.box};
     }
 
     Entry e{};
@@ -98,16 +110,16 @@ VertexCache::Vertices VertexCache::find(const VertexReader& reader, const Draw& 
     e.source = source;
     e.frame = frame_;
     const int count = read(e, reader, draw, why);
-    if (count < 0) return {0, -1, 0};
+    if (count < 0) return {0, -1, 0, {}};
     e.taken = source * reader.words;
     e.count = uint16_t(count);
-    keep(e, uint32_t(count) * reader.words, fresh);
+    keep(e, reader, fresh);
     ++stats_.added;
     last_ = uint32_t(entries_.size());
     entries_.push_back(e);
     if (entries_.size() * 2 > table_.size()) rebuild_table(table_.size() * 2);
     else put_in_table(last_);
-    return {e.first_word, count, 0};
+    return {e.first_word, count, 0, e.box};
 }
 
 void VertexCache::remove_old(uint32_t age) {
