@@ -277,6 +277,7 @@
     <string name="perf_battery">Battery charge</string>
     <string name="perf_watts">Power use (on battery)</string>
     <string name="perf_settings">Settings (resolution, effects, GPU driver)</string>
+    <string name="perf_own_pictures">Game\'s own pictures</string>
     <string name="perf_drag">Drag the overlay with a finger to move it.</string>
     <string name="opt_detailed_log">Detailed log</string>
     <string name="opt_detailed_log_hint">Adds performance statistics to the log. Only needed when you report a problem.</string>

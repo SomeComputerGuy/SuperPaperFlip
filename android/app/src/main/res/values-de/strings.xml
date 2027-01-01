@@ -274,6 +274,7 @@
     <string name="perf_battery">Akkustand</string>
     <string name="perf_watts">Verbrauch (im Akkubetrieb)</string>
     <string name="perf_settings">Einstellungen (Auflösung, Effekte, GPU-Treiber)</string>
+    <string name="perf_own_pictures">Bilder wie auf der Disc</string>
     <string name="perf_drag">Zieh das Overlay mit dem Finger, um es zu verschieben.</string>
     <string name="opt_detailed_log">Ausführliches Protokoll</string>
     <string name="opt_detailed_log_hint">Schreibt zusätzlich Leistungsdaten ins Protokoll. Nur nötig, wenn du ein Problem meldest.</string>

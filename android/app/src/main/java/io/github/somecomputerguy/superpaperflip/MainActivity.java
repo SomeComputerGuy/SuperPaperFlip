@@ -2267,10 +2267,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (rate != FrameRate.NATIVE) l.add(lossless.shownName(rate));
         if (prefs.getInt("smaa", 0) != 0) l.add("SMAA");
         if (prefs.getInt("fsr", 0) != 0) l.add("FSR 1");
-        if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");
-        if (prefs.getInt("old_tv", 0) != 0) l.add("Old TV");
-        if (prefs.getInt("sharpening", 0) != 0) l.add("Sharpened " + prefs.getInt("sharpening", 0) + "%");
-        if (!redrawn()) l.add("Game's own pictures");
+        if (prefs.getInt("paper_shadows", 0) != 0) l.add(getString(R.string.opt_paper_shadows));
+        if (prefs.getInt("old_tv", 0) != 0) l.add(getString(R.string.opt_old_tv));
+        if (prefs.getInt("sharpening", 0) != 0) l.add(getString(R.string.opt_sharpening) + " " + prefs.getInt("sharpening", 0) + "%");
+        if (!redrawn()) l.add(getString(R.string.perf_own_pictures));
         final String driver = Native.gpuDriver();
         if (!driver.isEmpty()) l.add(driver);
         l.add("v" + CrashLogs.appVersion(this));

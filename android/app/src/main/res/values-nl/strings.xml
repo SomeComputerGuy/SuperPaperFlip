@@ -274,6 +274,7 @@
     <string name="perf_battery">Batterijlading</string>
     <string name="perf_watts">Verbruik (op de batterij)</string>
     <string name="perf_settings">Instellingen (resolutie, effecten, GPU-driver)</string>
+    <string name="perf_own_pictures">Beelden zoals op de disc</string>
     <string name="perf_drag">Sleep de weergave met een vinger om haar te verplaatsen.</string>
     <string name="opt_detailed_log">Uitgebreid logboek</string>
     <string name="opt_detailed_log_hint">Voegt prestatiecijfers toe aan het logboek. Alleen nodig als je een probleem meldt.</string>

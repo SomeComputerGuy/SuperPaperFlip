@@ -274,6 +274,7 @@
     <string name="perf_battery">Carga de la batería</string>
     <string name="perf_watts">Consumo (con batería)</string>
     <string name="perf_settings">Ajustes (resolución, efectos, controlador de GPU)</string>
+    <string name="perf_own_pictures">Imágenes como en el disco</string>
     <string name="perf_drag">Arrastra la superposición con un dedo para moverla.</string>
     <string name="opt_detailed_log">Registro detallado</string>
     <string name="opt_detailed_log_hint">Añade estadísticas de rendimiento al registro. Solo hace falta si informas de un problema.</string>

@@ -274,6 +274,7 @@
     <string name="perf_battery">Заряд батареи</string>
     <string name="perf_watts">Потребление (от батареи)</string>
     <string name="perf_settings">Настройки (разрешение, эффекты, драйвер GPU)</string>
+    <string name="perf_own_pictures">Изображения как на диске</string>
     <string name="perf_drag">Чтобы передвинуть оверлей, тащите его пальцем.</string>
     <string name="opt_detailed_log">Подробный журнал</string>
     <string name="opt_detailed_log_hint">Добавляет в журнал статистику производительности. Нужно, только если вы сообщаете о проблеме.</string>
