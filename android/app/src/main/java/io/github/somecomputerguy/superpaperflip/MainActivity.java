@@ -1534,7 +1534,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- a controller that is new, and one that is gone
 
-    private static final Set<String> setupOffered = new java.util.HashSet<>();  // each once while the app runs
     private GameDialog padLost;
 
     /** a dialog over the running game: it stands still, and nothing stays pressed */
@@ -1545,14 +1544,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         touch.release();
     }
 
-    private boolean setupWaits(InputDevice d) { return d != null && ControllerSetup.isNew(this, d) && !setupOffered.contains(d.getDescriptor()); }
+    private boolean setupWaits(InputDevice d) { return d != null && ControllerSetup.isNew(this, d); }
 
     private void offerSetup() {
         if (!inPlay() || !setupWaits(pads.inUse())) return;
         handler.post(() -> {
             final InputDevice d = pads.inUse();
             if (!inPlay() || !setupWaits(d)) return;  // it comes when the game has the player's attention again
-            setupOffered.add(d.getDescriptor());
             ControllerSetup.offer(this, d, this::handsChanged);
         });
     }
@@ -2448,7 +2446,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
         // while the code is prepared, Back asks whether to stop
         final boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
-        final KeyEvent k = Pads.pageKey(prefs, e, work);
+        final KeyEvent k = Pads.pageKey(e, work);
         if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (k.getAction() == KeyEvent.ACTION_UP && workBackDown) workCancel.performClick();
             workBackDown = k.getAction() == KeyEvent.ACTION_DOWN && (workBackDown || k.getRepeatCount() == 0);
