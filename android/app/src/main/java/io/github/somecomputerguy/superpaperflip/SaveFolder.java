@@ -33,6 +33,7 @@ final class SaveFolder {
     static void copy(ContentResolver from, Uri tree, File to, CancellationSignal unwanted) throws IOException {
         ArrayDeque<String[]> open = new ArrayDeque<>();  // a folder, and where its files go
         open.add(new String[] {DocumentsContract.getTreeDocumentId(tree), to.getPath()});
+        final byte[] all = new byte[(int) LARGEST + 1];
         int folders = 0, saves = 0, keys = 0;
         for (; !open.isEmpty() && folders < MOST_FOLDERS && !unwanted.isCanceled(); folders++) {
             final String[] at = open.remove();
@@ -50,8 +51,17 @@ final class SaveFolder {
                     final boolean save = save(name);
                     if (!save && !key(name) || c.getLong(4) > LARGEST || (save ? ++saves > MOST_SAVES : ++keys > MOST_KEYS)) continue;
                     if (!file.getParentFile().isDirectory() && !file.getParentFile().mkdirs()) throw new IOException("no folder for the copy");
-                    try (InputStream in = from.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))); OutputStream out = new FileOutputStream(file)) {
-                        if (in != null) android.os.FileUtils.copy(in, out);
+                    int size = 0;
+                    try (InputStream in = from.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)))) {
+                        if (in == null) continue;
+                        for (int n; size < all.length && (n = in.read(all, size, all.length - size)) > 0; ) size += n;
+                    } catch (IOException | RuntimeException e) {
+                        Log.w("superpaperflip", "a file cannot be read: " + CrashReport.kind(e));  // the others may
+                        continue;
+                    }
+                    if (size > LARGEST) continue;
+                    try (OutputStream out = new FileOutputStream(file)) {
+                        out.write(all, 0, size);
                     }
                     if (c.getLong(3) > 0 && !file.setLastModified(c.getLong(3))) Log.w("superpaperflip", "the time of a save file is lost");
                 }
