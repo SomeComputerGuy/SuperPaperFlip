@@ -142,11 +142,10 @@ public:
         byteSlot.assign(sizeof(Cpu), -1);
         for (size_t i = 0; i < slots.size(); i++)
             for (uint32_t b = slots[i].off; b < slots[i].off + slots[i].size; b++) byteSlot[b] = (int)i;
-        noEabi = f.hasFnAttribute("superpaperflip-noeabi") || opt.preserve;
         for (uint32_t r : {2u, 13u})
             if (const llvm::Attribute a = f.getFnAttribute("superpaperflip-r" + std::to_string(r)); a.isStringAttribute())
                 known[(uint32_t)(offsetof(Cpu, r) + 4 * r)] = (uint32_t)strtoul(a.getValueAsString().str().c_str(), nullptr, 10);
-        for (size_t i = 0; i < slots.size(); i++) (slots[i].keepAtReturn || noEabi ? keepAtReturn : scratch).set(i);
+        for (size_t i = 0; i < slots.size(); i++) (slots[i].keepAtReturn || opt.preserve ? keepAtReturn : scratch).set(i);
         // the CR bits (but bit 6, the vararg float flag) and XER: not read by an EABI callee (writeback)
         auto mark = [&](uint32_t off) {
             for (size_t i = 0; i < slots.size(); i++)
@@ -205,21 +204,20 @@ private:
     std::set<llvm::CallBase*> calls;               // sync points: calls that get the Cpu
     std::map<llvm::CallBase*, Slots> dirtyAt, liveAfter;
     Slots passThrough;  // CR bits and XER: see writeback
-    // A call into game code (f_*), an import, a hook or ppc_dispatch follows the PowerPC EABI: the
-    // callee reads the CR only for bit 6 (the vararg float flag), and XER not at all, while the bits
-    // the caller reads after the call pass through it unchanged (the original project's PR #83,
-    // "condition-register liveness"). So the CR bits and XER are written back before such a call
-    // only if read after it (they are read back then); compares mostly set bits nobody reads after
-    // the next branch. GPRs and FPRs are all written back: the compiler's register save helpers
-    // (_savegpr_N: the frame in r11, LR kept in r0 across the call) don't follow the EABI.
+    // A call into game code (f_*), a hook or ppc_dispatch follows the PowerPC EABI: the callee
+    // reads the CR only for bit 6 (the vararg float flag), and XER not at all, while the bits
+    // the caller reads after the call pass through it unchanged. So the CR bits and XER are
+    // written back before such a call only if read after it (they are read back then); compares
+    // mostly set bits nobody reads after the next branch. GPRs and FPRs are all written back: the
+    // compiler's register save helpers (_savegpr_N: the frame in r11, LR kept in r0 across the
+    // call) don't follow the EABI.
     // Instruction hooks (site_*), the runtime's helpers and tail calls get every changed register.
-    bool noEabi = false;
     bool eabi_call(llvm::CallBase* cb) const {
-        if (noEabi || cb->isMustTailCall()) return false;
+        if (opt.preserve || cb->isMustTailCall()) return false;
         llvm::Function* f = cb->getCalledFunction();
         if (!f) return !cb->isInlineAsm();  // the emitter's inline dispatch (a game function or ppc_dispatch)
         llvm::StringRef n = f->getName();
-        return n.starts_with("f_") || n.starts_with("imp_") || n.starts_with("hook_") || n == "ppc_dispatch";
+        return n.starts_with("f_") || n.starts_with("hook_") || n == "ppc_dispatch";
     }
     Slots writeback(llvm::CallBase* cb, const Slots& liveAfterCall) {
         return eabi_call(cb) ? dirtyAt.at(cb) & ~(passThrough & ~liveAfterCall) : dirtyAt.at(cb);

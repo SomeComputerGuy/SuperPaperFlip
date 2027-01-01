@@ -1,6 +1,6 @@
 // Loading the game code recompiled on the device (compile.h) from the code cache: ORC/JITLink
 // links the object files into executable memory (Android doesn't let an app dlopen files it
-// wrote), then the function and import tables of recomp_table.h are filled.
+// wrote), then the table of functions of recomp_table.h is filled.
 #pragma once
 #include <cstdint>
 #include <string>
@@ -25,7 +25,7 @@ void keep_functions(const std::string& dir, const std::string& key, const Progra
 void begin_code_cache(const std::string& dir);
 bool finish_code_cache(const std::string& dir, const std::string& key, const std::vector<std::string>& objects, std::string& err);
 
-// links the objects of the current code_cache_key in `dir` and fills g_recomp_funcs / g_recomp_imports;
+// links the objects of the current code_cache_key in `dir` and fills g_recomp_funcs;
 // false and `err` on failure
 bool load_game_code(const Source& source, const std::string& dir, std::string& err);
 

@@ -676,9 +676,12 @@ void* share_memory(size_t size, std::string& name) {
     return view;
 }
 
-void* shared_memory(const std::string& name) {
+void* shared_memory(const std::string& name, size_t& size) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    return MapViewOfFile((HANDLE)(uintptr_t)strtoull(name.c_str(), nullptr, 10), FILE_MAP_ALL_ACCESS, 0, 0, 0);
+    void* view = MapViewOfFile((HANDLE)(uintptr_t)strtoull(name.c_str(), nullptr, 10), FILE_MAP_ALL_ACCESS, 0, 0, 0);
+    MEMORY_BASIC_INFORMATION all{};
+    size = view && VirtualQuery(view, &all, sizeof all) ? all.RegionSize : 0;
+    return view;
 }
 
 void end_shared_memory(void* memory, const std::string& name) {

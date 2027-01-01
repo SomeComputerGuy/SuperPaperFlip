@@ -10,7 +10,6 @@
 #include <mutex>
 #include <new>
 #include <thread>
-#include <unordered_map>
 
 #include "platform.h"
 #include "runtime.h"
@@ -140,18 +139,4 @@ void log_ring_write(int fd, void (*out)(int, const char*, size_t)) {
     LOG("FATAL: %s", message);
     log_flush();
     abort();
-}
-
-// a function the program imports that no layer provides (recomp/loader.cpp)
-extern "C" void hle_unimplemented(Cpu* c, const char* lib, const char* name) {
-    static std::mutex m;
-    static std::unordered_map<std::string, int> seen;
-    {
-        std::lock_guard<std::mutex> lk(m);
-        int& n = seen[std::string(lib) + "." + name];
-        if (n++ < 3)
-            log_msg("[hle] unimplemented %s.%s(%08X, %08X, %08X, %08X) lr=%08X", lib, name, c->r[3], c->r[4], c->r[5],
-                    c->r[6], c->lr);
-    }
-    c->r[3] = 0;
 }

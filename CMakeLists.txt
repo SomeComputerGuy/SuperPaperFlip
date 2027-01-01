@@ -11,7 +11,7 @@ endif()
 # file names are relative to the repository
 add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=" "-ffile-prefix-map=${CMAKE_BINARY_DIR}/=build/")
 # Linux and Android on arm64: plain char is unsigned in that ABI, but signed on x86-64 and Apple
-# arm64, where the runtime was written and tested (original project 2a54901)
+# arm64, where the runtime was written and tested
 if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
   add_compile_options(-fsigned-char)
 elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$" OR (APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64"))

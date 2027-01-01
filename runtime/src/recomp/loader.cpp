@@ -21,7 +21,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -56,11 +55,8 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" {
 const RecompEntry* g_recomp_funcs = nullptr;
 unsigned g_recomp_func_count = 0;
-const RecompImport* g_recomp_imports = nullptr;
-unsigned g_recomp_import_count = 0;
 uint32_t g_recomp_entry_point = 0;
 
-void hle_unimplemented(Cpu* c, const char* lib, const char* name);
 #ifdef _WIN32
 #ifdef __aarch64__
 void __chkstk();
@@ -89,43 +85,19 @@ constexpr const char* kPrefix = "_";
 constexpr const char* kPrefix = "";
 #endif
 
-// imported functions without an HLE implementation: one stub each, so the log can name them
-constexpr size_t kStubs = 1024;
-const char* g_stub_lib[kStubs];
-const char* g_stub_name[kStubs];
-template <size_t I>
-void unimplemented_stub(Cpu* c) { hle_unimplemented(c, g_stub_lib[I], g_stub_name[I]); }
-template <size_t... I>
-constexpr std::array<PpcFunc, kStubs> make_stubs(std::index_sequence<I...>) { return {&unimplemented_stub<I>...}; }
-constexpr std::array<PpcFunc, kStubs> g_stubs = make_stubs(std::make_index_sequence<kStubs>());
-
 struct Resolver {
     void* self = nullptr;
-    std::unordered_map<std::string, std::pair<std::string, std::string>> imports;  // imp_* -> (lib, name)
     std::unordered_map<std::string, PpcFunc> natives;  // hook_* -> the function that takes its place, site_* -> the one that runs before it
-    std::unordered_map<std::string, void*> stubbed;
-    size_t stubs = 0;
-    std::mutex m;
 
-    void* resolve(const std::string& sym) {
+    void* resolve(const std::string& sym) const {
         if (const auto native = natives.find(sym); native != natives.end()) return (void*)native->second;
-        if (void* p = dlsym(self, sym.c_str())) return p;
-        auto it = imports.find(sym);
-        if (it == imports.end()) return nullptr;
-        std::lock_guard<std::mutex> lk(m);
-        void*& s = stubbed[sym];
-        if (!s && stubs < kStubs) {
-            g_stub_lib[stubs] = it->second.first.c_str();
-            g_stub_name[stubs] = it->second.second.c_str();
-            s = (void*)g_stubs[stubs++];
-        }
-        return s;
+        return dlsym(self, sym.c_str());
     }
 };
 
 class SelfGenerator : public llvm::orc::DefinitionGenerator {
 public:
-    explicit SelfGenerator(Resolver& r) : r_(r) {}
+    explicit SelfGenerator(const Resolver& r) : r_(r) {}
     llvm::Error tryToGenerate(llvm::orc::LookupState&, llvm::orc::LookupKind, llvm::orc::JITDylib& jd,
                               llvm::orc::JITDylibLookupFlags, const llvm::orc::SymbolLookupSet& syms) override {
         llvm::orc::SymbolMap found;
@@ -137,7 +109,7 @@ public:
     }
 
 private:
-    Resolver& r_;
+    const Resolver& r_;
 };
 
 std::string read_file(const std::string& path) {
@@ -221,12 +193,8 @@ bool read_functions(const std::string& path, const std::string& key, Program& pr
     const std::string all = read_file(path), end = "\n---\n" + key;
     if (!all.ends_with(end)) return false;
     std::istringstream in(all.substr(0, all.size() - end.size()));
-    size_t imports = 0, entries = 0;
-    in >> std::hex >> prog.sha256 >> prog.entry >> imports >> entries;
-    for (uint32_t slot; imports && in >> slot; imports--) {
-        Import& im = prog.imports[slot];
-        in >> im.lib >> im.name >> im.function >> im.dataAddr;
-    }
+    size_t entries = 0;
+    in >> std::hex >> prog.sha256 >> prog.entry >> entries;
     for (uint32_t at; entries && in >> at; entries--) prog.entries.push_back(at);
     return true;
 }
@@ -236,8 +204,7 @@ bool read_functions(const std::string& path, const std::string& key, Program& pr
 void keep_functions(const std::string& dir, const std::string& key, const Program& prog) {
     const std::string path = functions_path(manifest_path(dir, key));
     std::ostringstream out;
-    out << std::hex << prog.sha256 << ' ' << prog.entry << ' ' << prog.imports.size() << ' ' << prog.entries.size();
-    for (auto& [slot, im] : prog.imports) out << '\n' << slot << ' ' << im.lib << ' ' << im.name << ' ' << im.function << ' ' << im.dataAddr;
+    out << std::hex << prog.sha256 << ' ' << prog.entry << ' ' << prog.entries.size();
     for (uint32_t at : prog.entries) out << '\n' << at;
     out << "\n---\n" << key;
     if (!write_file(path + ".tmp", out.str()) || rename((path + ".tmp").c_str(), path.c_str()) != 0) unlink((path + ".tmp").c_str());
@@ -417,8 +384,6 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
         err = "cannot find the runtime library";
         return false;
     }
-    for (auto& [slot, im] : prog.imports)
-        if (im.function) res.imports[import_symbol(im)] = {im.lib, im.name};
     for (const Native& n : source.natives) {
         char name[16];
         snprintf(name, sizeof name, "hook_%08X", n.address);
@@ -548,16 +513,6 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     for (size_t i = 0; i < prog.entries.size(); i++) funcs.push_back({prog.entries[i], addr(i)});
     for (size_t i = 0; i < originals.size(); i++) *originals[i] = addr(prog.entries.size() + i);
 
-    static std::vector<RecompImport> imports;
-    imports.clear();
-    for (auto& [slot, im] : prog.imports) {
-        PpcFunc fn = im.function ? (PpcFunc)res.resolve(import_symbol(im)) : nullptr;
-        if (im.function && !fn) {
-            err = "too many unimplemented imports";
-            return false;
-        }
-        imports.push_back({slot, im.function ? slot : im.dataAddr, im.lib.c_str(), im.name.c_str(), im.function, fn});
-    }
     if (const char* pm = getenv("SUPERPAPERFLIP_PERF_MAP")) {
         std::vector<std::pair<uintptr_t, uint32_t>> m;
         for (auto& f : funcs) m.push_back({(uintptr_t)f.fn, f.addr});
@@ -576,14 +531,11 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     }
     g_recomp_funcs = funcs.data();
     g_recomp_func_count = (unsigned)funcs.size();
-    g_recomp_imports = imports.data();
-    g_recomp_import_count = (unsigned)imports.size();
     g_recomp_entry_point = prog.entry;
     if (!known) keep_functions(dir, key, prog);
     prog.forget_code();
     platform::trim_heap();
-    log_msg("[recomp] loaded %zu objects: %zu functions, %zu imports (%zu unimplemented); analysis %ld ms, total %ld ms", objects,
-            funcs.size(), imports.size(), res.stubs, tAnalyze, ms());
+    log_msg("[recomp] loaded %zu objects: %zu functions; analysis %ld ms, total %ld ms", objects, funcs.size(), tAnalyze, ms());
     log_msg("[recomp] branches: %llu direct, %llu through a stub (out of range)", (unsigned long long)g_direct_branches.load(),
             (unsigned long long)g_stub_branches.load());
     return true;

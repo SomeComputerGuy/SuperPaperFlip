@@ -11,7 +11,7 @@ enum class Kind : uint8_t {
     BranchCond,   // bc (op 16)
     BranchLr,     // bclr (op 19 xo 16)
     BranchCtr,    // bcctr (op 19 xo 528)
-    Unhandled,    // tools/recomp/ppc2c.py raises Unhandled: ppcop_unimplemented
+    Unhandled,    // not known: ppcop_unimplemented
 };
 
 struct Decoded {

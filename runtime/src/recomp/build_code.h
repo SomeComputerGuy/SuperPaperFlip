@@ -16,7 +16,7 @@ extern std::atomic<bool> g_compile_cancel;
 std::string compile_code(const Source& source, const std::string& outDir, std::vector<std::string>& objects);
 
 #ifdef _WIN32
-bool compile_part(const Source& source, const std::string& outDir, const std::string& memory, size_t index);
+bool compile_part(const std::string& outDir, const std::string& memory, const std::string& sum, size_t index);
 #endif
 
 }  // namespace recomp

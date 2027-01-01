@@ -98,8 +98,7 @@ struct Function {
 class Marks {
 public:
     explicit Marks(const Program& p) {
-        lo_ = p.caveLo < p.caveHi ? p.caveLo : 0xFFFFFFFF;
-        uint32_t hi = p.caveHi;
+        uint32_t hi = 0;
         for (const Program::Area& x : p.areas) lo_ = std::min(lo_, x.lo), hi = std::max(hi, x.hi);
         bits_.resize(hi > lo_ ? (hi - lo_) / 4 : 0);
     }
@@ -108,7 +107,7 @@ public:
     bool count(uint32_t a) const { return bits_[(a - lo_) / 4]; }
 
 private:
-    uint32_t lo_;
+    uint32_t lo_ = 0xFFFFFFFF;
     std::vector<bool> bits_;
 };
 
@@ -125,12 +124,8 @@ private:
     std::set<uint32_t> formed;  // code addresses made from constants
     std::map<uint32_t, uint32_t> kept;  // variables that hold the address of a register
 
-    bool is_code(uint32_t a) const { return !(a & 3) && P.inText(a) && (!P.inCave(a) || P.caveIsCode[(a - P.caveLo) >> 2]); }
+    bool is_code(uint32_t a) const { return !(a & 3) && P.inText(a); }
     uint32_t word(uint32_t a) const { return is_code(a) ? P.word(a) : 0; }
-    uint32_t area_end(uint32_t a) const {
-        if (const Program::Area* x = P.area(a)) return x->hi;
-        return P.caveHi;
-    }
     bool inside_indexed(uint32_t a) const {
         auto it = P.functionIndex.lower_bound(a);
         return it != P.functionIndex.begin() && a < (--it)->second;
@@ -341,10 +336,8 @@ Function Finder::walk(uint32_t start, uint32_t hi) {
             const uint32_t w = word(a), op = w >> 26, x = w >> 1 & 0x3FF;
             const auto to = target_of(a, w);
             bool splits = op == 16;
-            const bool leaves = P.importCalls.count(a) || P.undefCalls.count(a);
             if (to && !(w & 1)) {
-                if (leaves) {
-                } else if (*to >= start && *to < hi) {
+                if (*to >= start && *to < hi) {
                     splits = true;
                     enter(*to, s);
                 } else {
@@ -396,15 +389,13 @@ bool Finder::run(std::string& err) {
     };
     seed(P.entry, Seed::Given);
     for (uint32_t a : P.entries) seed(a, Seed::Given);
-    if (P.patch)
-        for (uint32_t a : P.patch->entries) seed(a, Seed::Given);
     for (auto& [a, end] : P.functionIndex) seed(a, Seed::Index);
     if (noted_)
         for (uint32_t a : P.noted.functions) seed(a, Seed::Given);
     P.found = Program::Found();
     P.for_each_word([&](uint32_t a, uint32_t w) {
         const auto to = target_of(a, w);
-        if (!to || !(w & 1) || P.importCalls.count(a) || P.undefCalls.count(a)) return;
+        if (!to || !(w & 1)) return;
         if (is_code(*to)) seed(*to, Seed::Call);
         else P.found.callsToNothing++;
     });
@@ -428,7 +419,7 @@ bool Finder::run(std::string& err) {
             const uint32_t start = it->first;
             auto next = std::next(it);  // up to the next entry that is not weak
             while (next != seeds.end() && weak(next->second)) ++next;
-            uint32_t hi = area_end(start);
+            uint32_t hi = P.area(start)->hi;
             if (next != seeds.end()) hi = std::min(hi, next->first);
             if (auto x = P.functionIndex.find(start); x != P.functionIndex.end()) hi = std::min(hi, x->second);
             auto known = functions.find(start);

@@ -29,7 +29,7 @@ struct CompileOptions {
     std::atomic<unsigned>* progress = nullptr;
     std::atomic<bool>* cancel = nullptr;
     std::atomic<long>* peakKB = nullptr;
-    std::vector<std::string> worker;
+    std::vector<std::string> worker;  // Windows: the arguments of a compile process, without those of compile_part
 };
 
 struct CompileResult {
@@ -55,7 +55,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
 void remove_damaged(const std::string& dir, const std::vector<std::string>& objects);  // those whose content isn't what their name says: they are made anew
 
 #ifdef _WIN32
-bool compile_part(const CompileOptions& opt, size_t index, const std::string& memory);
+// a compile process: module `index` of the plan in `memory`, whose sha1_hex is `sum`
+bool compile_part(const CompileOptions& opt, const std::string& memory, const std::string& sum, size_t index);
 #endif
 
 bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::string& err);
