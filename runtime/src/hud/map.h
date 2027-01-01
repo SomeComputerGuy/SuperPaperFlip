@@ -21,6 +21,7 @@ struct Sprite {
     float alpha = 1;
     int count = 1;      // more than one: so many of them are there, a number says it
     std::string text{}; // instead of an image: these words, with something light behind them
+    bool own = false;   // these words are what the place itself is called, not where something leads: with something dark behind them
 };
 // Signs that are wider than high are a little less high, so that all look equally large
 inline float even(const Image& i) { return std::min(1.0f, std::sqrt((float)i.h / (float)i.w)); }
