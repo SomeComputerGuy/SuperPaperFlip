@@ -50,12 +50,16 @@ static int chips() {
     return n;
 }
 
+bool Enlarger::powervr() { return ncnn::get_gpu_info().vendor_id() == 0x1010; }
+
 static std::unique_ptr<ncnn::Net> load(bool by_chip) {
     auto net = std::make_unique<ncnn::Net>();
     net->opt.use_vulkan_compute = by_chip;
     net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip;
     net->opt.num_threads = 1;
     if (by_chip) net->set_vulkan_device(ncnn::get_default_gpu_index());
+    // where ncnn uses memory again, PowerVR's results are wrong now and then: https://github.com/Tencent/ncnn/issues/6935
+    if (by_chip && Enlarger::powervr()) net->opt.lightmode = false;
     const std::string param(redraw_param, redraw_param_end);
     if (net->load_param_mem(param.c_str()) || !net->load_model(redraw_model)) return nullptr;
     return net;
@@ -91,9 +95,6 @@ std::unique_ptr<Enlarger> Enlarger::open() {
 }
 
 bool Enlarger::use_chip(std::string& error) {
-    // PowerVR's driver crashes in it (Pixel 11), and on others of its chips ncnn's results are wrong now and then: https://github.com/Tencent/ncnn/issues/6935
-    constexpr uint32_t kImagination = 0x1010;
-    if (ncnn::get_gpu_info().vendor_id() == kImagination) return false;
     if (!(chip_ = load(true))) error = "the network can't be loaded";
     else if (!right(*chip_)) chip_.reset();
     return by_chip();

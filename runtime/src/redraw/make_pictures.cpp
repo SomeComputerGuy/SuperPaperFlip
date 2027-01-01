@@ -393,7 +393,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     }
     std::string error;
     const std::string opening = "opening, " + chip;
-    if (pictures->ended_by(opening) >= kOpenings) pictures->failed(chip, true);
+    if (pictures->ended_by(opening) >= (Enlarger::powervr() ? 1 : kOpenings)) pictures->failed(chip, true);
     else if (!pictures->gave_up(chip)) {
         pictures->trying(opening);
         if (!enlarger->use_chip(error)) pictures->failed(chip, error.empty());
