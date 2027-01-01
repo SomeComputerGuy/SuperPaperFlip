@@ -283,7 +283,7 @@ bool finish_code_cache(const std::string& dir, const std::string& key, const std
     m += "---\n" + key;
     std::string path = manifest_path(dir, key);
     if (!write_file(path + ".tmp", m) || rename((path + ".tmp").c_str(), path.c_str()) != 0) {
-        err = "cannot write " + path;
+        err = kStorageFull + (": " + path);
         return false;
     }
     keep_only(dir, path, objects);

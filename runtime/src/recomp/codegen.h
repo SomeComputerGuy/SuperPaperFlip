@@ -7,6 +7,8 @@
 
 namespace recomp {
 
+inline constexpr const char *kStorageFull = "storage full", *kMemoryFull = "too little memory";  // how the errors for them begin
+
 struct Program;
 struct Hooks;
 struct EmitStats;

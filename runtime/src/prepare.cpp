@@ -45,7 +45,7 @@ std::string run(const game::Game& game) {
     if (!ready(game))
         if (const std::string error = make_code(game); !error.empty()) {
             LOG("[setup] %s", error.c_str());
-            return recomp::g_compile_cancel ? "cancelled" : error == recomp::kStorageFull ? "why_not_written" : error.starts_with(recomp::kMemoryFull) ? "why_no_memory" : "why_ended";
+            return recomp::g_compile_cancel ? "cancelled" : error.starts_with(recomp::kStorageFull) ? "why_not_written" : error.starts_with(recomp::kMemoryFull) ? "why_no_memory" : "why_ended";
         }
     if (cancelled()) return "cancelled";
     if (pictures_missing(game)) {

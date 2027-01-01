@@ -312,7 +312,7 @@ bool Plan::compile(const CompileOptions& opt, size_t i, ModuleSlot& s) const {
     ok = ok && fd >= 0 && fsync(fd) == 0;
     if (fd >= 0) close(fd);
     if (ok) object = object_name(from, read_file(tmp));
-    if (e.empty() && (!ok || llvm::sys::fs::rename(tmp, opt.outDir + "/" + object))) ok = false, e = "cannot write " + tmp;
+    if (e.empty() && (!ok || llvm::sys::fs::rename(tmp, opt.outDir + "/" + object))) ok = false, e = kStorageFull + (": " + tmp);
     snprintf(s.object, sizeof s.object, "%s", object.c_str());
     snprintf(s.err, sizeof s.err, "%s", e.c_str());
     return ok;
@@ -675,7 +675,8 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
     if (killed) {
         err = "cancelled";
     } else if (!WIFEXITED(status)) {
-        err = "the compile process ended (signal " + std::to_string(WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ")";
+        const int signal = WIFSIGNALED(status) ? WTERMSIG(status) : 0;
+        err = (signal == SIGKILL ? kMemoryFull : "the compile process ended") + (" (signal " + std::to_string(signal) + ")");
     } else {
         ok = WEXITSTATUS(status) == 0;
         if (!ok) err = sh->err[0] ? sh->err : "failed";

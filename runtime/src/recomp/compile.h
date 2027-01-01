@@ -45,7 +45,6 @@ struct CompileResult {
 inline constexpr size_t kModuleSize = 16000;
 
 inline constexpr unsigned long long kFullBytes = 32ull << 20;
-inline constexpr const char *kStorageFull = "storage full", *kMemoryFull = "too little memory";  // how the errors for them begin
 
 unsigned long long available_memory_bytes();
 unsigned long long total_memory_bytes();

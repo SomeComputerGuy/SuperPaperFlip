@@ -303,7 +303,7 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
     llvm::raw_fd_ostream out(path, ec, llvm::sys::fs::OF_None);
     llvm::legacy::PassManager cg;
     if (ec || tm->addPassesToEmitFile(cg, out, nullptr, llvm::CodeGenFileType::ObjectFile)) {
-        err = "cannot write " + path;
+        err = kStorageFull + (": " + path);
         return false;
     }
     progress.share = kEmitShare + kOptimizeShare;
