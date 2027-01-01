@@ -475,6 +475,7 @@ static struct {
 } g_second;
 JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
     if (g_second.plan.page == hud::Page::Dark) page_scene(1).place_dark(w, h);
+    else if (g_second.plan.page == hud::Page::Files) page_scene(1).place_files(w, h);
     else page_scene(1).place_alone(w, h, g_started);
 }
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {

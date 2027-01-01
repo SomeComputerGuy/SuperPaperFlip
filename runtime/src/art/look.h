@@ -52,6 +52,8 @@ struct Backdrop {
     Picture hearts;  // the Pure Hearts as the game's menu has them, side by side, each as wide as the picture is high; may be empty
     std::string lettering;  // a font file (lettering.h); empty: the Korean disc has another kind
     std::unique_ptr<Walker> dash;  // Dashell, the head of the progress bar; may be nullptr
+    Picture gloom;  // what is behind the book in the game's opening; may be empty
+    Picture frame, hole;  // a square as they drift behind the save files: pale, and as a black one with a violet edge, as in the opening; may be empty
     Picture cross;  // the game's red X, over the music button when it is off; may be empty
 };
 
