@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.CancellationSignal;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
@@ -32,7 +33,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 
 /** Back up and Restore, and the saves from before: the dialogs and the settings. The files are read and written in runtime/src/backup.h. */
@@ -122,7 +123,7 @@ final class Backup {
                 final String error = file != null ? writeFile(file, parts, own) : writeDocument(to, parts, own);
                 return new String[] {error, !error.isEmpty() ? "" : file != null ? file.getName() : MainActivity.fileName(a, to)};
             } catch (IOException | RuntimeException e) {
-                Log.w(TAG, "backup", e);
+                Log.w(TAG, "backup: " + CrashReport.kind(e));
                 return new String[] {"files_not_written", ""};
             } finally {
                 delete(own);
@@ -161,7 +162,7 @@ final class Backup {
                 at = Os.readlink("/proc/self/fd/" + f.getFd());
             }
         } catch (IOException | RuntimeException | ErrnoException e) {
-            Log.w(TAG, "a document that cannot be read", e);
+            Log.w(TAG, "a document that cannot be read: " + CrashReport.kind(e));
         }
         if ((a.getPackageName() + ".files").equals(to.getAuthority()) || Folders.ofApp(a, at)) {
             if (before == 0) remove(to);  // Android has made it for this
@@ -185,17 +186,17 @@ final class Backup {
             try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(to, "r")) {
                 room = f == null || Native.backupHasRoom(f.getFd(), whole.length());
             } catch (IOException | RuntimeException e) {
-                Log.w(TAG, "the free space is not known", e);
+                Log.w(TAG, "the free space is not known: " + CrashReport.kind(e));
             }
             if (!room) return "files_not_written";
             String copied = "backup_older_gone";
             try (ParcelFileDescriptor from = ParcelFileDescriptor.open(whole, ParcelFileDescriptor.MODE_READ_ONLY)) {
                 copied = into(to, f -> Native.backupCopyOver(from.getFd(), f.getFd()) ? "" : "backup_older_gone");
             } catch (FileNotFoundException | SecurityException e) {  // not opened, so nothing has changed
-                Log.w(TAG, "backup", e);
+                Log.w(TAG, "backup: " + CrashReport.kind(e));
                 return "files_not_written";
             } catch (IOException | RuntimeException e) {
-                Log.w(TAG, "backup", e);
+                Log.w(TAG, "backup: " + CrashReport.kind(e));
             }
             if (!copied.isEmpty()) remove(to);
             return copied;
@@ -218,7 +219,7 @@ final class Backup {
     private static File unfinished(Context c) { return new File(c.getNoBackupFilesDir(), "backup-unfinished"); }
 
     private static void delete(File file) {
-        if (file != null && file.exists() && !file.delete()) Log.w(TAG, "not deleted: " + file);
+        if (file != null && file.exists() && !file.delete()) Log.w(TAG, "a file of ours is not deleted");
     }
 
     /** What was there under this name stays until all of the new file is on the drive. */
@@ -237,19 +238,21 @@ final class Backup {
         }
     }
 
-    /** At the start: what is left of a backup, or of a look at Dolphin's folder, that was cut short. */
+    /** At the start: what is left of a backup, of a look at Dolphin's folder, or of MainActivity.fetch(), that was cut short. */
     static void removeUnfinished(Context c) {
         Native.backupRemoveUnfinished(unfinished(c).getPath());
         delete(new File(c.getCacheDir(), WHOLE));
         delete(new File(c.getCacheDir(), SETTINGS_NOW));
         SaveFolder.clear(new File(c.getCacheDir(), DOLPHIN));
+        final File[] fetched = c.getCacheDir().listFiles((in, name) -> name.startsWith(MainActivity.FETCHED) && name.endsWith(".tmp"));
+        if (fetched != null) for (File f : fetched) delete(f);
     }
 
     private void remove(Uri document) {
         try {
             if (!DocumentsContract.deleteDocument(a.getContentResolver(), document)) Log.w(TAG, "a part of a backup stays");
         } catch (FileNotFoundException | RuntimeException e) {
-            Log.w(TAG, "a part of a backup stays", e);
+            Log.w(TAG, "a part of a backup stays: " + CrashReport.kind(e));
         }
     }
 
@@ -297,7 +300,7 @@ final class Backup {
         try (InputStream in = new FileInputStream(file)) {
             p.load(in);
         } catch (IOException | IllegalArgumentException e) {
-            Log.w(TAG, "settings", e);
+            Log.w(TAG, "settings: " + CrashReport.kind(e));
             return false;
         }
         return p.equals(settings(prefs)) || use(p, prefs);
@@ -359,14 +362,14 @@ final class Backup {
                     if (pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), FILES)) return;
                     a.pickFile(R.string.backup_choose_files, new String[] {".zip", "wiimario00", "wiimario01", "wiimario02", "wiimario03", "data.bin", ".state"}, file -> {
                         // the key lies beside it
-                        if (file.getName().equalsIgnoreCase("data.bin")) look(() -> Native.backupReadFolder(file.getParent()));
+                        if (file.getName().equalsIgnoreCase("data.bin")) look((number, unwanted) -> Native.backupReadFolder(file.getParent(), number));
                         else read(List.of(Uri.fromFile(file)));
                     });
                 }).show();
     }
 
     void chooseFolder() {
-        if (!pick(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)) a.pickFile(R.string.backup_dolphin, null, folder -> look(() -> Native.backupReadFolder(folder.getPath())));
+        if (!pick(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)) a.pickFile(R.string.backup_dolphin, null, folder -> look((number, unwanted) -> Native.backupReadFolder(folder.getPath(), number)));
     }
 
     boolean back(int request, int what, boolean ok, Intent data) {
@@ -380,12 +383,12 @@ final class Backup {
         } else if (one == null) return true;
         else if (request == CREATE) write(one, what);
         else if (request == FILES) read(List.of(one));
-        else look(() -> {
+        else look((number, unwanted) -> {
             final File copy = new File(a.getCacheDir(), DOLPHIN);
             SaveFolder.clear(copy);
             try {
-                SaveFolder.copy(a.getContentResolver(), one, copy);
-                return Native.backupReadFolder(copy.getPath());
+                SaveFolder.copy(a.getContentResolver(), one, copy, unwanted);
+                return Native.backupReadFolder(copy.getPath(), number);
             } finally {
                 SaveFolder.clear(copy);
             }
@@ -394,19 +397,19 @@ final class Backup {
     }
 
     private void read(List<Uri> files) {
-        look(() -> {
+        look((number, unwanted) -> {
             List<ParcelFileDescriptor> open = new ArrayList<>();
             try {
                 String[] names = new String[files.size()];
-                int[] numbers = new int[files.size()];
+                int[] descriptors = new int[files.size()];
                 for (int i = 0; i < names.length; i++) {
-                    final ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(files.get(i), "r");
+                    final ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(files.get(i), "r", unwanted);
                     if (f == null) throw new FileNotFoundException(files.get(i).toString());
                     open.add(f);
                     names[i] = MainActivity.fileName(a, files.get(i));
-                    numbers[i] = f.getFd();
+                    descriptors[i] = f.getFd();
                 }
-                return Native.backupRead(names, numbers);
+                return Native.backupRead(names, descriptors, number);
             } finally {
                 for (ParcelFileDescriptor f : open) f.close();
             }
@@ -415,19 +418,24 @@ final class Backup {
 
     private static final ReentrantLock FOUND = new ReentrantLock();  // held by who uses what the native side keeps of the files that were found
     private static final long FOUND_WAIT_S = 10;
+    private static final AtomicInteger numbers = new AtomicInteger();
     private static int looks;  // with FOUND: the number of the last one
 
+    private interface Look { String[] at(int number, CancellationSignal unwanted) throws Exception; }
+
     /** Looking can be given up, and ends soon then. One that hangs keeps FOUND: what comes after it waits, and can be given up as well. */
-    private void look(Callable<String[]> work) {
-        final AtomicBoolean unwanted = new AtomicBoolean();
+    private void look(Look work) {
+        final int number = numbers.incrementAndGet();
+        final CancellationSignal unwanted = new CancellationSignal();
         a.readLong(R.string.backup_scanning, () -> {
             FOUND.lock();
             try {
-                if (unwanted.get()) return null;
-                final int number = ++looks;
-                final String[] r = work.call();
-                if (unwanted.get()) Native.backupForget();
-                return unwanted.get() ? null : new Found(r, number);
+                if (unwanted.isCanceled()) return null;
+                looks = number;
+                final String[] r = work.at(number, unwanted);
+                if (!unwanted.isCanceled()) return new Found(r, number);
+                Native.backupForget();
+                return null;
             } finally {
                 FOUND.unlock();
             }
@@ -436,8 +444,8 @@ final class Backup {
             else if (!f.error.isEmpty()) now.backup.failed(f.error);
             else now.backup.choose(f);
         }, now -> {
-            unwanted.set(true);
-            Native.backupStop();
+            unwanted.cancel();
+            Native.backupStop(number);
         });
     }
 
@@ -480,7 +488,7 @@ final class Backup {
 
     void bringBack(String id) {
         a.withProgress(R.string.backup_importing, () -> withFound(() -> {
-            looks++;
+            looks = numbers.incrementAndGet();
             final String[] r = Native.backupReadKept(id);
             return r[0].isEmpty() ? restore(SAVE, false) : new String[] {r[0]};
         }), (now, r) -> now.backup.restored(r, SAVE, false));

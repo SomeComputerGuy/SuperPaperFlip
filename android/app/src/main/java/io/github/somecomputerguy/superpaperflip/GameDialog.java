@@ -495,9 +495,7 @@ final class GameDialog extends Dialog {
         if (content != null) body.addView(content, new LinearLayout.LayoutParams(-1, -2));
         ScrollView scroll = new ScrollView(c) {
             @Override
-            protected void onMeasure(int wSpec, int hSpec) {  // at most 55% of the screen
-                // (less when the card shrinks it to keep the buttons in view: a tall 20:9 phone at its default
-                // display size pushed them out of the card, issue #59)
+            protected void onMeasure(int wSpec, int hSpec) {  // at most 55% of the screen; less when the card shrinks it to keep the buttons in view
                 int cap = (int) (screenH * 0.55f);
                 if (MeasureSpec.getMode(hSpec) == MeasureSpec.UNSPECIFIED || MeasureSpec.getSize(hSpec) > cap)
                     hSpec = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST);
@@ -506,8 +504,7 @@ final class GameDialog extends Dialog {
         };
         GameUi.themeScroll(scroll);
         scroll.addView(body);
-        // (more than a few: they scroll with the message, else they and the buttons would not fit a phone held
-        // sideways, the GamePad device's menu)
+        // more than a few scroll with the message: they and the buttons would not fit a phone held sideways
         boolean scrollToggles = toggles.size() > 3;
         boolean scrolls = !bare && (!inline || scrollToggles);
         this.scroll = scrolls ? scroll : null;
@@ -520,7 +517,7 @@ final class GameDialog extends Dialog {
         }
 
         if (!buttons.isEmpty()) {
-            // right-aligned like before; buttons that don't fit go on to a second row (never cut off)
+            // buttons that don't fit go on to a second row
             GameUi.ButtonRows row = new GameUi.ButtonRows(c, px(12));
             row.centre = centred || bare || within == null;
             java.util.Set<Integer> drawRed = DialogLook.red(cancels, red);
@@ -608,7 +605,7 @@ final class GameDialog extends Dialog {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
-        if (Pads.menuButton(code)) {  // acted on release
+        if (Pads.inMenu(e.getDevice(), code) != Pads.InMenu.NONE) {  // acted on release
             if (e.getRepeatCount() == 0) downHere.add(code);
             return true;
         }
@@ -617,12 +614,13 @@ final class GameDialog extends Dialog {
 
     @Override
     public boolean onKeyUp(int code, KeyEvent e) {
-        if (!Pads.menuButton(code)) return super.onKeyUp(code, e);
+        final Pads.InMenu does = Pads.inMenu(e.getDevice(), code);
+        if (does == Pads.InMenu.NONE) return super.onKeyUp(code, e);
         if (!downHere.remove(code)) return true;
-        if (Pads.selects(e.getDevice(), code)) {
+        if (does == Pads.InMenu.SELECTS) {
             View f = getCurrentFocus();
             if (f != null) f.performClick();
-        } else if (cancelable) {
+        } else if (does == Pads.InMenu.GOES_BACK && cancelable) {
             sound(MenuSounds.CANCEL);
             cancel();
         }

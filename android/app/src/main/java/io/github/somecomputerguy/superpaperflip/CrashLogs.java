@@ -400,7 +400,7 @@ final class CrashLogs {
         // told when the user picked a target (not when the menu is cancelled): then the logs count
         // as shared
         Context app = a.getApplicationContext();
-        app.registerReceiver(new android.content.BroadcastReceiver() {
+        OwnReceiver.register(app, ACTION_SHARED, new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
                 java.util.Set<String> s = shared(prefs);
@@ -411,7 +411,7 @@ final class CrashLogs {
                 } catch (IllegalArgumentException ignored) {
                 }
             }
-        }, new android.content.IntentFilter(ACTION_SHARED), Context.RECEIVER_NOT_EXPORTED);
+        });
         android.app.PendingIntent picked = android.app.PendingIntent.getBroadcast(a, 0,
                 new Intent(ACTION_SHARED).setPackage(a.getPackageName()),
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
@@ -504,15 +504,15 @@ final class CrashLogs {
             if (saves) addSaves(out, Folders.save(c), "save/");
             return zip;
         } catch (java.io.IOException e) {
-            android.util.Log.w("superpaperflip", "game log: " + e);
+            android.util.Log.w("superpaperflip", "game log: " + CrashReport.kind(e));
             //noinspection ResultOfMethodCallIgnored
             zip.delete();
             return null;
         }
     }
 
-    // settings that say nothing about a problem
-    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList("device_id", "crash_seen_ms", "crash_shared", "exit_seen_ms"));
+    // settings that say nothing about a problem, or something about the player
+    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList(MainActivity.GAME_NAME, "device_id", "crash_seen_ms", "crash_shared", "exit_seen_ms"));
 
     /**
      * The crash log's "app" section (runtime/src/crash_info.h): app version, Android, device, screen,
@@ -553,15 +553,18 @@ final class CrashLogs {
         final File dll = Lossless.dll(a);
         s.append("Lossless.dll: ").append(dll.isFile() ? dll.length() + " bytes" : "none").append('\n');
         s.append(graphics()).append('\n');
-        java.util.TreeMap<String, ?> all = new java.util.TreeMap<>(prefs.getAll());
-        StringBuilder set = new StringBuilder("settings:");
-        for (java.util.Map.Entry<String, ?> e : all.entrySet()) {
-            String v = String.valueOf(e.getValue()).replace("\n", "; ");
-            if (SKIP.contains(e.getKey()) || v.contains("/") || v.contains(":")) continue;
-            set.append(' ').append(e.getKey()).append('=').append(v);
-        }
-        s.append(set);
+        s.append(settings(prefs.getAll()));
         if (SafeStart.on) s.append("\nsafe mode: yes, the game changes and picture settings above are not in use");
+        return s.toString();
+    }
+
+    static String settings(java.util.Map<String, ?> all) {
+        StringBuilder s = new StringBuilder("settings:");
+        for (java.util.Map.Entry<String, ?> e : new java.util.TreeMap<>(all).entrySet()) {
+            String v = String.valueOf(e.getValue()).replace("\n", "; ");
+            if (SKIP.contains(e.getKey()) || e.getKey().contains("@") || v.contains("/") || v.contains(":")) continue;  // @: what Android calls one controller
+            s.append(' ').append(e.getKey()).append('=').append(v);
+        }
         return s.toString();
     }
 

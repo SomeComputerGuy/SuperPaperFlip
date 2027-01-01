@@ -708,7 +708,7 @@ bool load(const Config& cfg) {
     const bool mali = R.props.vendorID == 0x13B5;
     bool fp16 = R.shaderFloat16 && !mali && !getenv("SUPERPAPERFLIP_LSFG_FP32");
     if (!read_dll(cfg.dll, file, res, err) || !read_set(file, res, fp16 ? kFp16Base : kFp32Base, g_shaders, err)) {
-        LOG("[fg] %s: %s; frame generation disabled", cfg.dll.c_str(), err.c_str());
+        LOG("[fg] Lossless.dll: %s; frame generation disabled", err.c_str());
         set_error(file.empty() ? "why_file" : "why_dll");
         return false;
     }
@@ -727,7 +727,7 @@ bool load(const Config& cfg) {
     g_loaded = true;
     set_error("");
     LOG("[fg] shader version %s", shader_fingerprint(file, res).c_str());
-    LOG("[fg] LSFG 3 shaders loaded from %s (%s network, %s floats), x%d, flow scale %.2f, UI detection %s", cfg.dll.c_str(),
+    LOG("[fg] LSFG 3 shaders loaded (%s network, %s floats), x%d, flow scale %.2f, UI detection %s",
         g_cfg.performance ? "performance" : "quality", fp16 ? "16-bit" : "32-bit", g_cfg.multiplier, g_cfg.flowScale,
         g_cfg.uiDetection ? "on" : "off");
     return true;
@@ -740,7 +740,7 @@ std::string check_dll(const std::string& path, bool* tested) {
     std::vector<Shader> tmp(kShaders);
     if (!read_dll(path, file, res, err) || !read_set(file, res, kFp16Base, tmp.data(), err) ||
         !read_set(file, res, kFp32Base, tmp.data(), err))
-        return LOG("[fg] %s: %s", path.c_str(), err.c_str()), file.empty() ? "why_file" : "why_dll";
+        return LOG("[fg] Lossless.dll: %s", err.c_str()), file.empty() ? "why_file" : "why_dll";
     if (tested) {
         std::string fp = shader_fingerprint(file, res);
         *tested = false;

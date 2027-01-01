@@ -27,10 +27,10 @@ final class GameCheck {
             try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(game, "r")) {
                 if (f != null) found = Native.checkGame("fd:" + f.getFd());
             } catch (java.io.FileNotFoundException | SecurityException e) {
-                android.util.Log.w("superpaperflip", "the check of the game", e);
+                android.util.Log.w("superpaperflip", "the check of the game: " + CrashReport.kind(e));
                 gone = true;
             } catch (java.io.IOException | RuntimeException e) {
-                android.util.Log.w("superpaperflip", "the check of the game", e);
+                android.util.Log.w("superpaperflip", "the check of the game: " + CrashReport.kind(e));
             }
             final String[] r = found;
             if (r[0].isEmpty() && r[3].isEmpty()) r[3] = MainActivity.fileName(a, game);

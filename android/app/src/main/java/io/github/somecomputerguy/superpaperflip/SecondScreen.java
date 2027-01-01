@@ -198,7 +198,6 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         @Override
         protected void onCreate(Bundle state) {
             super.onCreate(state);
-            getWindow().setPreferMinimalPostProcessing(true);  // a TV's game mode
             setCancelable(false);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             getWindow().setBackgroundDrawableResource(android.R.color.black);

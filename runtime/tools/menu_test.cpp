@@ -38,9 +38,30 @@ int main() {
     Map m = usual;
     m.assign(kJump, SDL_GAMEPAD_BUTTON_SOUTH, usual);
     check(m.code[kJump] == SDL_GAMEPAD_BUTTON_SOUTH && m.code[kPixl] == SDL_GAMEPAD_BUTTON_EAST, "two functions swap their buttons");
-    check(selects(m, SDL_GAMEPAD_BUTTON_SOUTH) && goes_back(m, SDL_GAMEPAD_BUTTON_EAST) && selects(usual, SDL_GAMEPAD_BUTTON_EAST) && goes_back(usual, SDL_GAMEPAD_BUTTON_SOUTH), "the menus select with the button that jumps");
+    const auto in_menus = [](const Map& map, const Map& usual, int select, int back) {
+        const MenuButtons b = menu_buttons(map, usual);
+        return b.select == select && b.back == back;
+    };
+    check(in_menus(m, usual, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST) && in_menus(usual, usual, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH), "the menus select with the button that jumps");
     m.assign(kJump, SDL_GAMEPAD_BUTTON_EAST, usual);
     check(m == usual, "and back again");
+
+    const Map xbox = by_letters(true, {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH});
+    const Map game_cube = by_letters(true, {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_NORTH});
+    bool a_and_b = true;
+    for (const int jump : {(int)SDL_GAMEPAD_BUTTON_WEST, (int)SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kLeftTrigger}) {
+        m = xbox;
+        m.assign(kJump, jump, xbox);
+        a_and_b &= in_menus(m, xbox, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST);
+    }
+    check(a_and_b, "A selects and B goes back while another button jumps");
+    check(in_menus(game_cube, game_cube, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_WEST), "on a GameCube controller its own B goes back");
+    m = xbox;
+    m.assign(kPixl, SDL_GAMEPAD_BUTTON_NORTH, xbox);
+    check(in_menus(m, xbox, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH), "the button for the Pixl goes back where the player put it");
+    m.assign(kPixl, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, xbox);
+    check(in_menus(m, xbox, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST), "but not one of the shoulder buttons, which change the page");
+    m = xbox;
 
     m = usual;
     m.assign(kSaveState, SDL_GAMEPAD_BUTTON_NORTH, usual);

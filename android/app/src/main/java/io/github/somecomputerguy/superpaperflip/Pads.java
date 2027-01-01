@@ -49,21 +49,25 @@ final class Pads {
         return false;
     }
 
-    /** the two buttons that work in the app's pages, dialogs and options: one selects, the other goes back */
-    static boolean menuButton(int code) { return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B; }
+    /** IDLE: a button that Android would take for one of the two, and that must not do anything. */
+    enum InMenu { SELECTS, GOES_BACK, IDLE, NONE }
 
-    /** Does this one select? The one that jumps in the game does. */
-    static boolean selects(InputDevice d, int code) {
+    /** What a button does in the app's pages, dialogs and options: one selects, another one goes back. */
+    static InMenu inMenu(InputDevice d, int code) {
         final MainActivity a = MainActivity.instance;
-        if (a == null) return code == KeyEvent.KEYCODE_BUTTON_A;
-        return (code == KeyEvent.KEYCODE_BUTTON_A) == (new InputMapper(a.prefs, d).map.code[InputMapper.JUMP] == KeyEvent.KEYCODE_BUTTON_A);
+        if (a == null || !KeyEvent.isGamepadButton(code)) return InMenu.NONE;
+        final InputMapper m = new InputMapper(a.prefs, d);
+        if (code == m.selecting()) return InMenu.SELECTS;
+        if (code == m.goingBack()) return InMenu.GOES_BACK;
+        return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B ? InMenu.IDLE : InMenu.NONE;
     }
 
     /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). */
     static KeyEvent pageKey(KeyEvent e, boolean back) {
-        if (!menuButton(e.getKeyCode())) return e;
-        final boolean select = selects(e.getDevice(), e.getKeyCode());
-        if (!select && !back) return null;
+        final InMenu does = inMenu(e.getDevice(), e.getKeyCode());
+        if (does == InMenu.NONE) return e;
+        final boolean select = does == InMenu.SELECTS;
+        if (!select && !(back && does == InMenu.GOES_BACK)) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
     }
@@ -71,16 +75,18 @@ final class Pads {
     private final SharedPreferences prefs;
     private final Runnable options;
     private final IntConsumer shortcut;
-    private final Runnable changed;
+    private final Runnable changed, played;
     private int last = NOBODY;  // the controller used last
 
     /** `options` hears when the button for them is pressed, `shortcut` which of the app's own functions, `changed`
-     *  that another controller, or the keyboard, is used or does other things */
-    Pads(SharedPreferences prefs, Runnable options, IntConsumer shortcut, Runnable changed) {
+     *  that another controller, or the keyboard, is used or does other things, `played` that the player has pushed a stick or
+     *  pressed a button that is an axis, in the game */
+    Pads(SharedPreferences prefs, Runnable options, IntConsumer shortcut, Runnable changed, Runnable played) {
         this.prefs = prefs;
         this.options = options;
         this.shortcut = shortcut;
         this.changed = changed;
+        this.played = played;
         keys = new KeyMap(prefs);
     }
 
@@ -290,7 +296,10 @@ final class Pads {
         for (int i = 0; i < 4; i++) p.pushed[i] = pushed[i] * p.map.scale(pushed[i & 2], pushed[(i & 2) + 1], i & 2);
         final Set<Integer> before = p.axes;
         p.axes = functions(p, e);
-        if (stickUsed(p, pushed) || !before.containsAll(p.axes)) used(e.getDeviceId());
+        if (stickUsed(p, pushed) || !before.containsAll(p.axes)) {
+            used(e.getDeviceId());
+            played.run();
+        }
         send();
         hear(p, true);
         if (optionsPressed(p, e)) options.run();

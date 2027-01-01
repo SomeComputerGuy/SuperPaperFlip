@@ -230,7 +230,10 @@ public final class PrepareService extends Service {
         if (m.what == START && !works) begin(m.getData());
         if (m.what == STOP) {
             stopping = true;
-            if (loaded) Native.cancelPreparing();
+            if (loaded) {
+                Native.stopOpening(true);
+                Native.cancelPreparing();
+            }
         }
         Bundle b = new Bundle();
         b.putLong(SINCE, since);
@@ -243,6 +246,7 @@ public final class PrepareService extends Service {
     private void begin(Bundle what) {
         works = true;
         stopping = false;
+        if (loaded) Native.stopOpening(false);
         since = SystemClock.elapsedRealtime();
         before = 0;
         awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "superpaperflip:prepare");
@@ -279,10 +283,11 @@ public final class PrepareService extends Service {
         if (!loaded) MainActivity.loadLibrary(this, what.getBoolean(APART));
         Native.setCrashInfo("app", what.getString(INFO));
         loaded = true;
+        if (stopping) Native.stopOpening(true);
         Native.setOption("redrawn", what.getBoolean(REDRAWN) ? 1 : 0);
         Native.acceptGame(what.getString(ACCEPTED));
         String image = what.getString(IMAGE);
-        if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != 0 : Native.openGame(image, "") != null) return "why_unread";
+        if (image == null ? MainActivity.openGame(this, what.getParcelable(GAME), "") != 0 : Native.openGame(image, "") != null) return stopping ? "" : "why_unread";
         return stopping ? "" : Native.prepare();
     }
 

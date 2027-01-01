@@ -64,7 +64,7 @@ public:
         }
         if (!incomplete.empty()) why = "pc_incomplete";
         if (file) *file = incomplete;
-        LOG("[game] %s: %s", path.c_str(), error.c_str());
+        LOG("[game] can't be opened: %s", error.c_str());
         return nullptr;
     }
 
@@ -77,7 +77,7 @@ public:
         auto fresh = open_disc(found, error, why, nullptr, nullptr);
         wii::Bytes main, packed;
         if (!fresh || !disc::read_program(*fresh, main, packed, error)) {
-            LOG("[game] %s still can't be read: %s", path.c_str(), error.c_str());
+            LOG("[game] the file still can't be read: %s", error.c_str());
             return why;
         }
         fresh->tries_again = true;
@@ -86,14 +86,14 @@ public:
         // the same program, and every file where the running game looks for it
         const bool same = wii::load_program(main, packed, program, error) && program.sha256 == program_.sha256, readable = same && console::disc_reader::can_read(*fresh);
         if (same && !readable) {
-            LOG("[game] %s is there, but the same part can't be read", path.c_str());
+            LOG("[game] the file is there, but the same part can't be read");
             return "disc_lost_damaged";
         }
         if (!same || !disc_->renew(std::move(fresh))) {
-            LOG("[game] %s is another game now", path.c_str());
+            LOG("[game] the file is another game now");
             return "disc_lost_other";
         }
-        LOG("[game] %s can be read again", path.c_str());
+        LOG("[game] the file can be read again");
         return "";
     }
 

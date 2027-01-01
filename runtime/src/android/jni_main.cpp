@@ -50,6 +50,7 @@
 #include "../vk/native_window.h"
 #include "../vk/vk_record.h"
 #include "../vk/vk_window.h"
+#include "unpack.h"
 
 extern "C" const char superpaperflip_licenses[], superpaperflip_licenses_end[];
 int run_place(char* buf, int cap);  // main.cpp
@@ -67,7 +68,7 @@ std::string jstr(JNIEnv* env, jstring s) {
 std::unique_ptr<game::Game> g_game;  // the player's copy; there is one game in a process
 bool g_started = false;
 JavaVM* g_vm = nullptr;
-std::atomic<bool> g_stop_check{false};
+std::atomic<bool> g_stop_check{false}, g_stop_open{false};
 std::atomic<int> g_checked{0};
 
 std::mutex g_disc_mutex;
@@ -196,12 +197,21 @@ JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {
 
 // ---- the player's copy of the game
 
+// Before openGame() with false; with true, at any time, its unpacking ends soon.
+JNI_FN(void, stopOpening)(JNIEnv*, jclass, jboolean on) { g_stop_open = on; }
+JNI_FN(jlongArray, unpacked)(JNIEnv* env, jclass) {
+    const jlong v[2] = {(jlong)g_unpacking.read.load(), (jlong)g_unpacking.size.load()};
+    jlongArray a = env->NewLongArray(2);
+    if (a) env->SetLongArrayRegion(a, 0, 2, v);
+    return a;
+}
+
 // A path, or "fd:" and the number of an open file, which stays open. null: it can be played; else the name of a text.
 JNI_FN(jstring, openGame)(JNIEnv* env, jclass, jstring path, jstring language) {
     config::language = jstr(env, language);
     preparing::allow();
     std::string why;
-    g_game = game::open(jstr(env, path), why);
+    g_game = game::open(jstr(env, path), why, nullptr, [] { return g_stop_open.load(); });
     {
         const std::scoped_lock lock(g_disc_mutex);
         g_disc = g_game ? g_game->disc() : nullptr;
@@ -266,21 +276,18 @@ JNI_FN(jstring, backupWriteTo)(JNIEnv* env, jclass, jstring file, jint parts, js
 JNI_FN(void, backupRemoveUnfinished)(JNIEnv* env, jclass, jstring note) { backup::remove_unfinished(jstr(env, note)); }
 JNI_FN(jboolean, backupHasRoom)(JNIEnv*, jclass, jint file, jlong size) { return backup::has_room(file, (uint64_t)size); }
 JNI_FN(jboolean, backupCopyOver)(JNIEnv*, jclass, jint whole, jint file) { return backup::copy_over(whole, file); }
-static std::atomic<bool> g_stop_backup{false};
-JNI_FN(void, backupStop)(JNIEnv*, jclass) { g_stop_backup = true; }
-static bool backup_stopped() { return g_stop_backup; }
-JNI_FN(jobjectArray, backupRead)(JNIEnv* env, jclass, jobjectArray names, jintArray fds) {
+// The looks have rising numbers: whoever gives one up has given up those before it, too.
+static std::atomic<jint> g_given_up{0};
+JNI_FN(void, backupStop)(JNIEnv*, jclass, jint look) { g_given_up = look; }
+static backup::Stopped given_up(jint look) { return [look] { return look <= g_given_up; }; }
+JNI_FN(jobjectArray, backupRead)(JNIEnv* env, jclass, jobjectArray names, jintArray fds, jint look) {
     std::vector<jint> open((size_t)env->GetArrayLength(fds));
     env->GetIntArrayRegion(fds, 0, (jsize)open.size(), open.data());
     std::vector<backup::File> files;
     for (size_t i = 0; i < open.size(); i++) files.push_back({jstr(env, (jstring)env->GetObjectArrayElement(names, (jsize)i)), open[i]});
-    g_stop_backup = false;
-    return found(env, backup::read(files, backup_stopped));
+    return found(env, backup::read(files, given_up(look)));
 }
-JNI_FN(jobjectArray, backupReadFolder)(JNIEnv* env, jclass, jstring folder) {
-    g_stop_backup = false;
-    return found(env, backup::read_folder(jstr(env, folder), backup_stopped));
-}
+JNI_FN(jobjectArray, backupReadFolder)(JNIEnv* env, jclass, jstring folder, jint look) { return found(env, backup::read_folder(jstr(env, folder), given_up(look))); }
 JNI_FN(jobjectArray, backupReadKept)(JNIEnv* env, jclass, jstring id) { return found(env, backup::read_kept(jstr(env, id))); }
 JNI_FN(jobjectArray, backupRestore)(JNIEnv* env, jclass, jint parts, jstring settings) {
     std::vector<std::string> all;
@@ -768,11 +775,11 @@ JNI_FN(void, applyFrameGen)(JNIEnv* env, jclass, jboolean on, jstring dll, jbool
     gfx::request_frame_generation(on, jstr(env, dll).c_str(), quality, flow, times, keepsTexts);
 }
 
-// The game stops for good; a save that is being written is finished.
+// The game stops for good; a save that is being written is finished, which can take a minute.
 JNI_FN(void, stop)(JNIEnv*, jclass) {
     if (g_started) g_game->stop();
-    end_process(0);  // at once: a thread may hang in a read of a drive that is gone
 }
+JNI_FN(void, endProcess)(JNIEnv*, jclass) { end_process(0); }  // at once: a thread may hang in a read of a drive that is gone
 
 // the game log's head: the GPU, how long the game has run, and what a crash log says of the app
 JNI_FN(jstring, reportInfo)(JNIEnv* env, jclass) {

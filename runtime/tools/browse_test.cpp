@@ -162,7 +162,7 @@ static void steam(Check check) {
 static void buttons(Check check) {
     button_names::Pad pad;
     pad.key = "browse test";
-    const auto is = [](const controls::Choosing& c, int choose, int back) { return c.choose == choose && c.back == back; };
+    const auto is = [](const pad_map::MenuButtons& c, int select, int back) { return c.select == select && c.back == back; };
     check(is(controls::in_menu(pad), SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST), "the lower button chooses if nothing is known about the letters");
     for (const auto style : {button_names::Style::Xbox, button_names::Style::PlayStation, button_names::Style::Nintendo}) {
         pad = button_names::like(style);

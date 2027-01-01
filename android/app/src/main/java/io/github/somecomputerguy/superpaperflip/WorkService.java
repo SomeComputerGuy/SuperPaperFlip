@@ -92,7 +92,9 @@ public final class WorkService extends Service {
             return true;
         }
 
-        private static boolean opensLong() { return (running() == OPEN || running() == COPY) && SystemClock.elapsedRealtime() - startedAt >= SHOW_MS; }
+        static boolean takesLong() { return SystemClock.elapsedRealtime() - startedAt >= SHOW_MS; }
+
+        private static boolean opensLong() { return (running() == OPEN || running() == COPY) && takesLong(); }
 
         /** The app is in front: what Android may have refused in the background is asked for again. */
         static void showAgain(Context app) {
@@ -133,6 +135,29 @@ public final class WorkService extends Service {
     }
 
     private static boolean forStates;
+
+    private static final long WRITE_WAIT_MS = 60000;
+    private static boolean ends;
+
+    static boolean gameEnds() { return ends; }
+
+    /**
+     * The game is left for good. What is being written is finished first: a state needs the running game for that, and the game its own
+     * save. Then the process ends, as the game cannot start twice in one. An app that was opened meanwhile starts again in a new one.
+     */
+    static void endGame() {
+        if (ends) return;
+        ends = true;
+        new Thread(() -> {
+            for (final long until = SystemClock.elapsedRealtime() + WRITE_WAIT_MS; Native.statesWorking() && SystemClock.elapsedRealtime() < until; ) SystemClock.sleep(50);
+            Native.stop();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                final MainActivity a = MainActivity.instance;
+                if (a != null && !a.gameStarted() && !a.isFinishing()) a.restartFresh();
+                else Native.endProcess();
+            });
+        }, "end").start();
+    }
 
     private static boolean opens() { return Work.running() == Work.OPEN || PrepareService.Job.begins(); }
 
@@ -180,17 +205,21 @@ public final class WorkService extends Service {
     }
 
     private void update() {
-        forStates = forStates && Native.statesWorking();
+        forStates = forStates && (ends || Native.statesWorking());
         final boolean loads = Work.running() == Work.UPDATE, copies = Work.running() == Work.COPY;
         if (!opens() && !forStates && !loads && !copies) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf(started);
             MainActivity a = MainActivity.instance;
-            if (taskRemoved && Work.running() == 0 && Work.finished == 0 && (a == null || a == removedActivity)) Process.killProcess(Process.myPid());
+            if (taskRemoved && Work.running() == 0 && Work.finished == 0 && (a == null || a == removedActivity)) {
+                if (ends || a != null && a.gameStarted()) endGame();
+                else Process.killProcess(Process.myPid());
+            }
             taskRemoved = false;
             removedActivity = null;
             return;
         }
+        if (Work.running() == Work.OPEN) update(this, opening(this));
         if (loads) update(this, updating());
         if (copies) update(this, copying());
         handler.postDelayed(update, 1000);
@@ -198,7 +227,10 @@ public final class WorkService extends Service {
 
     static void update(Service s, Notification n) { s.getSystemService(NotificationManager.class).notify(ID, n); }
 
-    static Notification opening(Context c) { return notification(c, R.string.check_running, "", 0); }
+    static Notification opening(Context c) {
+        final int done = Work.running() == Work.OPEN ? unpacked() : 0;
+        return notification(c, R.string.check_running, done > 0 ? percent(done) + "%" : "", done);
+    }
 
     private Notification updating() {
         long[] p = Updater.progress();
@@ -213,10 +245,11 @@ public final class WorkService extends Service {
         return notification(this, R.string.folder_copying, done > 0 ? getString(R.string.work_detail, percent(done), s / 60, s % 60) : "", done);
     }
 
-    static int copied() {
-        long[] p = Native.folderProgress();
-        return p[1] > 0 ? (int) (p[0] * 10000 / p[1]) : 0;
-    }
+    static int copied() { return of10000(Native.folderProgress()); }
+
+    static int unpacked() { return of10000(Native.unpacked()); }
+
+    static int of10000(long[] p) { return p[1] > 0 ? (int) Math.min(10000, p[0] * 10000 / p[1]) : 0; }
 
     static int percent(int done) { return Math.min(99, done / 100); }
 

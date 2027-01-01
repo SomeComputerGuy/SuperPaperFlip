@@ -161,6 +161,16 @@ final class InputMapper {
 
     void reset() { map.set(map.usual); }
 
+    /** In the menus: the button that jumps, if it is the A or the B of the usual map, else its A. */
+    int selecting() { return map.code[JUMP] == map.usual[PIXL] ? map.usual[PIXL] : map.usual[JUMP]; }
+
+    /** The one for the Pixl, if it is one of the four on the right and does not select, else the other one of A and B. */
+    int goingBack() {
+        final int select = selecting();
+        for (int code : FACE) if (code == map.code[PIXL] && code != select) return code;
+        return select == map.usual[JUMP] ? map.usual[PIXL] : map.usual[JUMP];
+    }
+
     /** the function of a button, -1: none */
     int function(int code) { return map.owner(code == KeyEvent.KEYCODE_BACK ? KeyEvent.KEYCODE_BUTTON_SELECT : code); }  // some controllers send BACK for View
 

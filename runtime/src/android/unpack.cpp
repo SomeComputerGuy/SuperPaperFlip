@@ -4,6 +4,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -44,7 +45,18 @@ std::string safe_name(std::string n) {
     return out;
 }
 
+struct Shown {
+    explicit Shown(int fd) {
+        struct stat s;
+        g_unpacking.read = 0;
+        g_unpacking.size = fstat(fd, &s) == 0 ? (uint64_t)s.st_size : 0;
+    }
+    ~Shown() { g_unpacking.size = 0, g_unpacking.read = 0; }
+};
+
 }  // namespace
+
+Unpacking g_unpacking;
 
 std::string unpack(int fd, const std::string& dest, const std::function<bool()>& stopped) {
     archive* a = archive_read_new();
@@ -62,6 +74,7 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
         archive_read_free(a);
         return err;
     }
+    const Shown shown(fd);
     archive_entry* e;
     char buf[1 << 16];
     int r;
@@ -80,14 +93,14 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
         if (name.empty()) continue;
         const uint64_t size = archive_entry_size_is_set(e) ? (uint64_t)archive_entry_size(e) : 0;
         if (!has_room(dest, size)) {
-            err = "not enough free space to unpack " + name + (size ? " (" + std::to_string(size >> 20) + " MB)" : "");
+            err = "not enough free space to unpack a file" + (size ? " of " + std::to_string(size >> 20) + " MB" : std::string());
             break;
         }
         std::string path = dest + "/" + name;
         make_dirs(path);
         FILE* f = fopen(path.c_str(), "wb");
         if (!f) {
-            err = "cannot write " + path;
+            err = "cannot create a file";
             break;
         }
         la_ssize_t n;
@@ -95,9 +108,10 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
         while ((n = archive_read_data(a, buf, sizeof buf)) > 0) {
             const uint64_t before = total;
             total += (uint64_t)n;
+            g_unpacking.read = (uint64_t)std::max<la_int64_t>(archive_filter_bytes(a, -1), 0);
             if (stopped && stopped()) err = "stopped";
             else if (total > kMost) err = "the archive's contents are too large";
-            else if (total >> 26 != before >> 26 && !has_room(dest, 0)) err = "not enough free space to unpack " + name;
+            else if (total >> 26 != before >> 26 && !has_room(dest, 0)) err = "not enough free space to unpack the rest";
             written = err.empty() && fwrite(buf, 1, (size_t)n, f) == (size_t)n;
             if (!written) break;
         }
@@ -105,11 +119,11 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
         if (fclose(f) != 0) written = false;
         if (!err.empty()) break;
         if (n < 0) {
-            err = std::string(name) + ": " + aerr();
+            err = "damaged file in the archive: " + aerr();
             break;
         }
         if (!written) {
-            err = "cannot write " + name + " (storage full or I/O error)";
+            err = "cannot write a file (storage full or I/O error)";
             break;
         }
     }

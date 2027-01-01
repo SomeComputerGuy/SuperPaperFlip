@@ -693,10 +693,10 @@ void pad_button(const SDL_GamepadButtonEvent& e) {
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return press(Input::NextTab, false);
     default: break;
     }
-    const pad_map::Map map = controls::map_of(e.which);
-    if (pad_map::selects(map, e.button)) return press(Input::Ok, false);
-    if (pad_map::goes_back(map, e.button)) return press(Input::Back, false);
-    const int function = map.function(e.button);
+    const pad_map::MenuButtons on = controls::in_menu(e.which);
+    if (e.button == on.select) return press(Input::Ok, false);
+    if (e.button == on.back) return press(Input::Back, false);
+    const int function = controls::map_of(e.which).function(e.button);
     const bool closes = e.button == SDL_GAMEPAD_BUTTON_GUIDE || e.button == SDL_GAMEPAD_BUTTON_START || e.button == SDL_GAMEPAD_BUTTON_BACK || function == pad_map::kOptions || function == pad_map::kOptionsToo;
     if (closes && !g_view.asking()) leave_menu();
 }

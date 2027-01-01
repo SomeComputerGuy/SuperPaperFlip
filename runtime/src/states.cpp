@@ -192,7 +192,7 @@ void want(int slot, bool quiet) {
 void open(const std::string& folder, uint64_t game, uint32_t room) {
     std::error_code e;
     std::filesystem::create_directories(folder, e);
-    if (e) LOG("[states] cannot use the folder %s", folder.c_str());
+    if (e) LOG("[states] cannot use the folder: %s", e.message().c_str());
     {
         const std::lock_guard lock(g_mutex);
         g_game = game, g_room = room;
