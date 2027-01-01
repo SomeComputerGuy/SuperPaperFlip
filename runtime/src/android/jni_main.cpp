@@ -481,7 +481,7 @@ JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
-    d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu, d.game_there = gfx::picture_shared();
+    d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu, d.game_there = gfx::picture_shared(), d.level_there = !g_second.page || g_second.page->there();
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
     hud::watch(hud::reads(d));
     const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);

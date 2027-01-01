@@ -284,6 +284,7 @@ struct Screens {
     Screens() { d.second = d.front = d.level_page = true, d.phase = Device::kPlaying, s.steps = 1, go(kTitle, ""); }
     void go(int32_t sequence, const char* room) {
         s.sequence = sequence, s.stage = 1, s.covered = 0, s.fade = {}, s.show = State::kNoShow, s.held = false, s.effect = 0, s.menu = 0, s.card = s.went_black = false;
+        s.files_ground[0] = s.files_ground[1] = sequence == kFiles ? 0xFF9900 : 0;
         s.moment = sequence == kGame ? Moment::Play : sequence == kChange ? Moment::Change : sequence == kTitle ? Moment::Title : sequence == kFiles ? Moment::Files : sequence == kOver ? Moment::Over : Moment::Start;
         strcpy(s.room, room);
     }
@@ -337,6 +338,14 @@ void pages() {
         a.fade(0.4f, 0xFFFFFF), a.run(kStep);
         check(a.p.black == 0.4f, "a fade of another colour too");
     }
+    a.fade(0), a.run(), a.fade(0.9f), a.run(kStep), a.fade(1), a.run(kStep), a.fade(0), a.s.files_ground[0] = a.s.files_ground[1] = 0, a.run(kStep);
+    check(a.p.black == 1, "once a file was chosen, the save files don't come back for a moment");
+    a.run(0.3f), a.d.level_there = false, a.go(kGame, "he1_01"), a.run(0.3f);
+    check(a.p.page == Page::Level && a.p.black == 1, "a level's page waits for its maps");
+    a.d.level_there = true, a.run();
+    check(a.shows(Page::Level, "he1_01"), "and comes as a whole");
+    a.d.level_there = false, a.go(kGame, "he2_01"), a.run();
+    check(a.shows(Page::Level, "he2_01"), "but not for ever"), a.d.level_there = true;
     a.go(kChange, "aa4_01"), strcpy(a.s.next, "title"), a.fade(1), a.run(0.2f);
     check(a.p.black == 1, "black on the way back to the title");
     a.go(kGame, "title"), a.s.next[0] = 0, a.run();

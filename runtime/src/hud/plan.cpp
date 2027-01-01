@@ -10,7 +10,7 @@ namespace hud {
 namespace {
 
 constexpr float kTurn = 0.1f, kAppear = 0.25f, kTitleAppears = 0.4f;  // seconds from black to the page and back
-constexpr float kEffect = 0.3f, kDim = 0.2f;
+constexpr float kEffect = 0.3f, kDim = 0.2f, kLongestWait = 0.5f;
 
 bool starts(const char* room, std::string_view with) { return std::string_view(room).starts_with(with); }
 bool one_of(const char* room, std::initializer_list<std::string_view> all) {
@@ -29,7 +29,7 @@ Page page_of(const State& s, Page now) {
     switch (s.sequence) {
         case kNone: case kLogo: return Page::Dark;
         case kTitle: return Page::Title;
-        case kFiles: return Page::Files;
+        case kFiles: return s.files_ground[0] | s.files_ground[1] ? Page::Files : Page::Black;  // it has no colours before it is there and once it has gone
         case kOver: return Page::Black;
         case kGame: case kChange: break;
         default: return Page::Black;
@@ -70,7 +70,7 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     if (!follows) p.own = std::max(p.own, was.black);
 
     const float games = plays ? game_black(p, s, seconds, p.effect) : 0;
-    const bool leaves = plays && (s.sequence == kChange || s.card), covered = p.page == Page::Black || std::max(games, p.own) >= 1 || (plays && s.went_black);
+    const bool leaves = plays && (s.sequence == kChange || s.card), covered = p.page == Page::Black || was.black >= 1 || std::max(games, p.own) >= 1 || (plays && s.went_black);
     p.changing = leaves && (p.changing || games >= 1);
 
     // Before the game's first step, or its first after a state was loaded, the page stays.
@@ -88,11 +88,13 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
         // Another page or room comes only while nothing is seen: with the game's fade, or without one with ours.
         if (!leaves && s.sequence != kOver) p.own = towards(p.own, 1, seconds / kTurn);
     } else if (turns || moves) {
-        p.page = page;
+        p.page = page, p.waited = 0;
         if (turns || room[0]) p.own = games < 1 && !(plays && s.went_black);  // below the game's fade it comes with that one
         char now[sizeof p.room] = {};
         strncpy(now, room, sizeof now - 1);
         memcpy(p.room, now, sizeof now);
+    } else if (p.own >= 1 && page == Page::Level && !d.level_there && p.waited < kLongestWait) {
+        p.waited += seconds;  // it comes as a whole
     } else {
         p.own = towards(p.own, 0, seconds / (p.page == Page::Title ? kTitleAppears : kAppear));
     }

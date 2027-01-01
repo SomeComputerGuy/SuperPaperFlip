@@ -79,6 +79,7 @@ struct LevelPage::Body {
     std::map<int, std::string> fortunes;      // the fortune teller's texts, once they were read
     bool fortunes_asked = false;
     bool whole = false;                       // the room's map shows all of it, not what is around the player
+    bool there = true;                        // all maps are as they have to be
     bool large = false, was_large = false;    // the chapter's map is the large one; as it is drawn
     float veil = 0, veiled = 0;               // over both maps while they change places
 
@@ -357,7 +358,7 @@ struct LevelPage::Body {
             of_room.h = r.h - below - kGap, of_chapter.y = r.bottom() - below, of_chapter.h = below;
         }
         const auto size = [&](float v) { return std::round(v * unit); };
-        bool there = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs()));
+        there = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs()));
         if (rooms) there &= field({Button::Chapter}, of_chapter, chapter.show(plan.room, s, tones(), size(of_chapter.w), size(of_chapter.h), unit, choices.spoilers, signs()));
         if (large == was_large && veil > 0 && (there || veiled > kLongestVeil)) veil = std::max(0.0f, veil - seconds / kVeil);
         if (veil > 0) plate({r.x - 4, r.y - 4, r.w + 8, r.h + 8}, colour, kGround, veil, 0);
@@ -602,6 +603,7 @@ struct LevelPage::Body {
 
 LevelPage::LevelPage(From from) : body_(std::make_unique<Body>(std::move(from))) {}
 LevelPage::~LevelPage() = default;
+bool LevelPage::there() const { return body_->there; }
 void LevelPage::choose(const Choices& c) { body_->choices = c; }
 
 const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, const std::shared_ptr<const Live>& live, float w, float h, float seconds) {

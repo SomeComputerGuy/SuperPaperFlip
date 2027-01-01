@@ -26,6 +26,7 @@ struct Device {
     bool front = false;     // it is seen
     bool menu = false;      // its own menu, or something else of its own, is open over the game, which stands still
     bool game_there = false;  // the game's picture is on it, below the pages (Plan::wants_game)
+    bool level_there = true;  // the level's page had all of it when it was last drawn
     bool level_page = false;  // the setting: off, the title's page is there in play
     Phase phase = kSetup;
 };
@@ -56,6 +57,7 @@ struct Plan {
     float effect = 0;   // for the game's fades that have no number
     bool changing = false;  // it was black since the room began to change
     bool ends = false;      // a chapter does
+    float waited = 0;       // for a level's page to be complete
 };
 
 // Is the game's memory read? Also while the app is not seen: then the game stands still, and the page comes back as it was.
