@@ -15,3 +15,6 @@ void crash_redact_tests();                      // crash_redact_test.cpp
 void mods_tests();                              // system_mods_test.cpp
 void hud_tests();                               // hud_test.cpp
 void hud_map_tests();                           // hud_map_test.cpp
+void hud_page_tests();                          // hud_page_test.cpp
+void hud_rooms_tests();                         // hud_rooms_test.cpp
+void hud_chapter_tests();                       // hud_chapter_test.cpp

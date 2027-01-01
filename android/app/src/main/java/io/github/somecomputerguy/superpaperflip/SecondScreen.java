@@ -108,13 +108,12 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
 
     private final float[] look = new float[Native.SECOND_LOOK];
-    private final int[] values = new int[Native.SECOND_VALUES];
 
     private int page(boolean there, float seconds) {
         int at = activity.getDisplay().getDisplayId();
         if (at != first) onTv = Displays.tv(activity.getDisplay());
         first = at;
-        return Native.secondPage(there, activity.allOnTv(), onTv, wanted, activity.menuIsOpen(), seconds, look, values);
+        return Native.secondPage(there, activity.allOnTv(), onTv, wanted, activity.gameHeld(), seconds, look);
     }
 
     boolean there() { return second() != null; }
@@ -143,7 +142,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         still.setImageResource(wide ? R.drawable.second_screen_wide : R.drawable.second_screen);
         still.setScaleType(ImageView.ScaleType.CENTER_CROP);
         all.addView(still);
-        LevelPage level = new LevelPage(c);
+        LevelPage level = new LevelPage(c, activity);
         View dark = new View(c);
         dark.setBackgroundColor(Color.BLACK);
         all.addView(new Alive(c, still, level, dark));
@@ -197,7 +196,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
             }
             dark.setAlpha(1 - (1 - look[Native.BLACK]) * (1 - look[Native.DIM] / 2));
             level.setVisibility(page == Native.PAGE_LEVEL ? VISIBLE : INVISIBLE);
-            if (page == Native.PAGE_LEVEL) level.show(values, seconds);
+            if (page == Native.PAGE_LEVEL) level.show(seconds);
             if (page != Native.PAGE_TITLE) return;
             if (!there && Native.secondScene()) {
                 there = true;

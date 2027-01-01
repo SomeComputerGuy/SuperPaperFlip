@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 
 #include "runtime.h"
 
@@ -17,8 +18,11 @@ void add(std::string& out, uint32_t c) {
     else out += (char)(0xE0 | c >> 12), out += (char)(0x80 | (c >> 6 & 63)), out += (char)(0x80 | (c & 63));
 }
 
-constexpr struct { uint16_t code, letter; } kOthers[] = {
-    {0x8140, 0x3000}, {0x8145, 0x30FB}, {0x8148, 0xFF1F}, {0x8149, 0xFF01}, {0x815B, 0x30FC}, {0x817E, 0x00D7}, {0x89A9, 0x9EC4}, {0x8D95, 0x9ED2}, {0x8EC0, 0x5B9F}, {0x9046, 0x8272}, {0x9048, 0x98DF}, {0x90B6, 0x751F}, {0x90C2, 0x9752}, {0x90D4, 0x8D64}, {0x91BA, 0x6751}, {0x95A8, 0x7269}, {0x96BC, 0x540D}};
+constexpr char16_t kShiftJis[] =
+#include "shift_jis.inc"
+    ;
+constexpr uint32_t kOfRow = 94, kRows = 84;
+static_assert(std::size(kShiftJis) == kOfRow * kRows + 1);
 
 std::string from_western(std::string_view text) {
     std::string out;
@@ -55,30 +59,35 @@ std::string from_japanese(std::string_view text) {
     std::string out;
     for (size_t i = 0; i < text.size(); i++) {
         const uint32_t first = (unsigned char)text[i];
-        if (first < 0x80 || i + 1 == text.size()) {
-            add(out, first < 0x80 ? first : '?');
-            continue;
+        if (first < 0x80) {
+            add(out, first);
+        } else if (first >= 0xA1 && first <= 0xDF) {
+            add(out, first - 0xA1 + 0xFF61);  // narrow Katakana
+        } else {
+            const uint32_t second = ++i < text.size() ? (unsigned char)text[i] : 0, row = 2 * (first - (first < 0xA0 ? 0x81 : 0xC1)) + (second >= 0x9F);
+            const uint32_t place = second >= 0x9F ? second - 0x9F : second - 0x40 - (second > 0x7F);
+            const uint32_t letter = first > 0x80 && row < kRows && place < kOfRow && second != 0x7F ? kShiftJis[kOfRow * row + place] : ' ';
+            add(out, letter == ' ' ? '?' : letter);
         }
-        const uint32_t code = first << 8 | (unsigned char)text[++i];
-        const auto* other = std::ranges::find(kOthers, code, [](const auto& o) { return o.code; });
-        if (code >= 0x829F && code <= 0x82F1) add(out, code - 0x829F + 0x3041);
-        else if (code >= 0x8340 && code <= 0x8396 && code != 0x837F) add(out, code - 0x8340 + 0x30A1 - (code > 0x837F));
-        else if (code >= 0x824F && code <= 0x8279) add(out, code - 0x824F + 0xFF10 + (code >= 0x8260 ? 0xFF21 - 0xFF10 - 0x11 : 0));
-        else add(out, other != std::end(kOthers) ? other->letter : '?');
     }
     return out;
 }
 
-std::string message(uint32_t messages, std::string_view key) {
-    std::string plain;
+std::string plain(std::string_view text, bool japanese) {
+    std::string out;
     int depth = 0;
-    for (char c : find(messages, key))
+    for (char c : text)
         if (c == '<') depth++;
         else if (c == '>') depth = 0;
-        else if (!depth) plain += c;
+        else if (!depth) out += c;
+    return japanese || is_utf8(out) ? out : from_western(out);
+}
+
+std::string message(uint32_t messages, std::string_view key) {
     const std::string_view mario = find(messages, "in_pc_mario");
-    if (!mario.empty() && mario[0] == '\x83') return from_japanese(plain);
-    return is_utf8(plain) ? plain : from_western(plain);
+    const bool japanese = !mario.empty() && mario[0] == '\x83';
+    const std::string text = plain(find(messages, key), japanese);
+    return japanese ? from_japanese(text) : text;
 }
 
 std::string name(uint32_t messages, uint32_t entry) {

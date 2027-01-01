@@ -2,6 +2,7 @@
 #include "mods.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cctype>
@@ -20,6 +21,7 @@
 #include "clock.h"
 #include "health_bars.h"
 #include "item_names.h"
+#include "machine.h"
 #include "rate.h"
 #include "scenes.h"
 
@@ -39,7 +41,7 @@ const struct { const char* name; std::atomic<int>* value; } kOptions[] = {
     {"cheat_status", &status}, {"cheat_clock", &clock}, {"cheat_tokens", &tokens},
     {"cheat_heal", &heal}, {"hard", &hard}, {"no_warning", &quiet}, {"cheat_light", &light}, {"cheat_stylish", &stylish}, {"cheat_pit_key", &pit_key}, {"cheat_missed", &missed}, {"hud_away", &hud_away}, {"free_walk", &free_walk}, {"other_enemies", &other_enemies}, {"health_bars", &bars}, {"sound_texts", &sound_texts}, {"scene_end", &scene_end}};
 
-uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras, g_items, g_message_place, g_can_change;  // where the program has them
+uint32_t g_pouch, g_story, g_npcs, g_room, g_player, g_cameras, g_items, g_message_place, g_can_change, g_sound, g_doors;  // where the program has them
 constexpr uint32_t kMostCoins = 999, kMostHp = 999, kMostAttack = 99;
 
 bool on(const std::atomic<int>& option) { return option.load(std::memory_order_relaxed) != 0; }
@@ -166,7 +168,7 @@ void give(uint32_t what) {
 
 // ---- items from the list in the menu
 
-constexpr uint32_t kFirstItem = 65, kLastItem = 215, kItemSize = 0x2C, kBag = 0x60, kBagPlaces = 10;
+constexpr uint32_t kFirstItem = 65, kLastItem = 215, kItems = 538, kItemSize = 0x2C, kBag = 0x60, kBagPlaces = 10;
 std::atomic<uint32_t> g_messages{0};  // where the game keeps its messages, once it runs
 std::mutex g_waiting_mutex;
 std::vector<uint32_t> g_waiting;      // to come into the bag
@@ -191,13 +193,35 @@ void forget_gifts() {
     g_waiting.clear(), g_any_waiting = false;
 }
 
-uint32_t g_next = 0;  // the character or Pixl that shall come now, during one call of pausewinUpdate
+uint32_t g_next = 0;  // the character, Pixl or item that shall come now, during one call of pausewinUpdate
 constexpr int kPatience = 15;  // steps
+std::atomic<bool> g_refused{false};  // the player shall hear it
+
+// A function of the game that the running one does not know of: it gets its registers back. What belongs to the host goes on: the clock, a thread
+// or a save state that waits, the bytes for the graphics chip.
+uint32_t aside(Cpu* c, uint32_t address, const std::array<uint32_t, 6>& arguments = {}) {
+    hardware::flush_pipe(c);
+    const Cpu before = *c;
+    std::ranges::copy(arguments, c->r + 3);
+    console::call_game(c, address);
+    const uint32_t answer = c->r[3], preempt = c->preempt, pipe = c->pipe;
+    const int32_t budget = c->budget;
+    *c = before;
+    c->budget = budget, c->preempt = preempt, c->pipe = pipe;
+    return answer;
+}
+// The game's sound for a choice that is not possible
+void refusal(Cpu* c) {
+    constexpr uint32_t kName = guestmap::kModBase + 0x20;
+    memcpy(ppc_ptr(kName), "SFX_SYS_SELECT_NG1", 19);
+    aside(c, g_sound, {kName, ~0u, ~0u});
+}
 std::atomic<int> g_waited{0};  // how long the wish for another character is there
 
 void every_step(Cpu* c) {  // after the game's scripts, before the number of coins on the screen moves
     g_next = 0;
-    if (wish && ++g_waited > kPatience) wish = 0;
+    if (wish && ++g_waited > kPatience) g_refused = g_refused || wish & kAloud, wish = 0;
+    if (g_refused.exchange(false)) refusal(c);
     if (!in_game() && (gifts || g_any_waiting)) forget_gifts();
     fill_bag(c);
     if (cheat(coins)) st32(g_pouch + 0x1C, kMostCoins);
@@ -351,12 +375,24 @@ void left_item(Cpu* c) {
     }
 }
 
-// ---- another character or Pixl, by the game's own way without its menu
+// ---- another character or Pixl, or an item in use, by the game's own way without its menu
 
 constexpr uint32_t kFirst = 216, kPixl = 221, kLast = 231;  // characters, then Pixls; 220 is Tippi
 
+// The rules of the quick menu's page of items
+bool usable(uint32_t item) {
+    constexpr uint32_t kBehind = 0x02000000, kThroughDoor = 0x400;  // the player walks in the background; the way there
+    if (ld32(g_player) & kBehind) return false;
+    const uint32_t doors = ld32(g_doors);
+    if ((item == 0x46 || item == 0x47 || item == 0x48 || item == 0x56) && doors && ld16(doors) & kThroughDoor) return false;
+    for (uint32_t i = 0; i < kBagPlaces; i++)
+        if (ld16(g_pouch + kBag + 2 * i) == item) return true;
+    return false;
+}
+
 // The one in the bag that `want` means and that can be chosen, or 0
 uint32_t wanted(uint32_t want) {
+    if (want >= kFirstItem && want <= kLastItem) return usable(want) ? want : 0;
     const bool pixl = want == kNextPixl || want >= kPixl;
     const uint32_t slots = g_pouch + (pixl ? 0xC4 : 0xB4);
     const int count = pixl ? 16 : 4;
@@ -372,18 +408,14 @@ uint32_t wanted(uint32_t want) {
 }
 // The game's own answer, which its menu asks for: not while the one that is out can't be seen, for example.
 bool pixl_can_change(Cpu* c) {
-    const Cpu before = *c;
-    g_ppc_text_table[(g_can_change - guestmap::kTextBase) / 4](c);
-    const bool can = c->r[3];
-    *c = before;
-    return can;
+    return aside(c, g_can_change);
 }
 void quick_buttons(Cpu* c) {  // "Were 1 and 2 pressed?" Then the game sees if the player may change now and pauses.
     g_next = 0;
     const uint32_t want = wish.load(std::memory_order_relaxed);
     if (!want) return;
-    const uint32_t next = wanted(want);
-    if (!next) return void(wish = 0);
+    const uint32_t next = wanted(want & ~kAloud);
+    if (!next) return g_refused = g_refused || want & kAloud, void(wish = 0);
     if (next >= kPixl && !pixl_can_change(c)) return;
     g_next = next, c->r[3] = 1;
 }
@@ -391,7 +423,7 @@ void quick_buttons(Cpu* c) {  // "Were 1 and 2 pressed?" Then the game sees if t
 void quick_step(Cpu* c) {
     if (!g_next) return;
     st32(c->r[3] + 0x2C, g_next);
-    c->r[4] = 0x14;
+    c->r[4] = g_next < kFirst ? 0x28 : 0x14;
     if (g_next >= kPixl) {  // the menu marks only Pixls in the bag
         uint32_t before = 0;
         for (uint32_t slot = g_pouch + 0xC4; slot < g_pouch + 0x104; slot += 4) {
@@ -469,7 +501,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         if (!good(offset)) return err = std::string("the program is not as expected in ") + s.function, false;
         sites.push_back({at + offset, other && s.run_other ? s.run_other : s.run});
     }
-    if (!find("msgSearch", at) || !find("pixlCanChange", g_can_change)) return false;
+    if (!find("msgSearch", at) || !find("pixlCanChange", g_can_change) || !find("__spsndSFXOn", g_sound) || !find("evtDoorWp", g_doors)) return false;
     if (word(at + 0x18) >> 16 != 0x83ED) return err = "the program is not as expected in msgSearch", false;  // lwz r31, ..(r13)
     g_message_place = word(at + 0x18) & 0xFFFF;
     if (!find("hudMain", at)) return false;
@@ -481,7 +513,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
 
 void set_seen(float x, float y) { wide = x, tall = y; }
 bool switching() { return g_next; }
-void state_loaded() { forget_gifts(), wish = 0; }
+void state_loaded() { forget_gifts(), wish = 0, g_refused = false; }
 
 std::vector<Item> items() {
     std::vector<Item> all;
@@ -497,6 +529,15 @@ std::vector<Item> items() {
     }
     return all;
 }
+std::string message(std::string_view key) {
+    const uint32_t messages = g_messages;
+    return messages ? item_names::message(messages, key) : "";
+}
+std::string item_name(uint32_t number) {
+    const uint32_t messages = g_messages;
+    return messages && number < kItems ? item_names::name(messages, g_items + kItemSize * number) : "";
+}
+int item_icon(uint32_t number) { return g_items && number < kItems ? ld16(g_items + kItemSize * number + 4) : -1; }
 std::string where() {
     if (!g_room) return "";
     static std::string last;
@@ -523,6 +564,7 @@ bool set_option(const std::string& name, int value) {
     if (name == "give_item") return give_item((uint32_t)value);
     if (name == "give") return gifts.fetch_or(value), true;
     if (name == "switch") return g_waited = 0, wish = value, true;
+    if (name == "refused") return g_refused = value != 0, true;
     return false;
 }
 

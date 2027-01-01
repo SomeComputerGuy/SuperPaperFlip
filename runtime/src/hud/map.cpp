@@ -4,16 +4,13 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <condition_variable>
 #include <cstring>
 #include <deque>
-#include <mutex>
 #include <optional>
 #include <string_view>
-#include <thread>
 
-#include "../platform.h"
 #include "side_view.h"
+#include "work.h"
 
 namespace hud {
 
@@ -33,12 +30,6 @@ bool has_map(std::string_view room) {
     for (const std::string_view no : {"bos_", "an3_16", "mac_22", "aa", "mg"})
         if (room.starts_with(no)) return false;
     return !room.empty();
-}
-
-ImagePtr image_of(const art::Picture& p) {
-    std::vector<uint8_t> out(p.pixels.size() * 4);
-    memcpy(out.data(), p.pixels.data(), out.size());
-    return p.pixels.empty() ? nullptr : Image::straight(p.w, p.h, std::move(out));
 }
 
 void rectangle(Outline& to, float x, float y, float w, float h) {
@@ -76,70 +67,6 @@ ImagePtr edge(int side) {
     }
     return std::make_shared<Image>(across ? n : 1, across ? 1 : n, std::move(p));
 }
-
-class Work {
-public:
-    Work() : thread_([this] { loop(); }) {}
-    ~Work() {
-        {
-            const std::lock_guard lock(mutex_);
-            closed_ = true;
-        }
-        wake_.notify_all();
-        thread_.join();
-    }
-    // `job` runs on the map's thread and says what the app's thread has to do with it.
-    void run(std::function<std::function<void()>()> job) {
-        {
-            const std::lock_guard lock(mutex_);
-            jobs_.push_back(std::move(job));
-        }
-        wake_.notify_all();
-    }
-    void take() {
-        for (;;) {
-            std::function<void()> next;
-            {
-                const std::lock_guard lock(mutex_);
-                if (done_.empty()) return;
-                next = std::move(done_.front());
-                done_.pop_front();
-            }
-            next();
-        }
-    }
-    void finish() {
-        std::unique_lock lock(mutex_);
-        wake_.wait(lock, [this] { return jobs_.empty() && !busy_; });
-    }
-
-private:
-    void loop() {
-        platform::set_thread_name("level map");
-        platform::set_background_priority(platform::thread_id(), true);
-        std::unique_lock lock(mutex_);
-        for (;;) {
-            wake_.wait(lock, [this] { return closed_ || !jobs_.empty(); });
-            if (closed_) return;
-            const auto job = std::move(jobs_.front());
-            jobs_.pop_front();
-            busy_ = true;
-            lock.unlock();
-            auto then = job();
-            lock.lock();
-            busy_ = false;
-            done_.push_back(std::move(then));
-            wake_.notify_all();
-        }
-    }
-
-    std::mutex mutex_;
-    std::condition_variable wake_;
-    std::deque<std::function<std::function<void()>()>> jobs_;
-    std::deque<std::function<void()>> done_;
-    bool closed_ = false, busy_ = false;
-    std::thread thread_;
-};
 
 struct View {  // a drawn map
     uint64_t look = 0, depth = 0;
@@ -208,6 +135,14 @@ struct RoomMap::Page {
     std::deque<std::shared_ptr<const View>> kept;  // the last ones, the newest first
     int drawn = 0;
     bool building = false, off_map = false;
+    bool whole = false;
+    uint32_t signs = ~0u;
+    bool hidden(const Marker& k) const {
+        for (int i = 1; i < art::kFirstHead; i++)
+            if (k.icon == icons[(size_t)i]) return !(signs >> i & 1);
+        return false;
+    }
+    float zoom = 1;  // below 1 while the whole room is seen
     float fade = 1, waited = 0, astray = 0, mx = kLost, mz = 0, gather = 1;
     int storey = 0;
     std::vector<Want> wanted;
@@ -215,7 +150,7 @@ struct RoomMap::Page {
     std::vector<Marker> markers, people;
     size_t people_shown = 0;
     std::shared_ptr<const Live> peopled;
-    Work work;  // the last one: its thread ends before anything else goes
+    Work work{"level map"};  // the last one: its thread ends before anything else goes
 
     void enter(const char* name);
     void look(float seconds);
@@ -463,30 +398,31 @@ std::vector<Sprite> RoomMap::Page::draw(float seconds) {
         }
     }
     const float seen_x = mx == kLost ? iw / 2 : mx, seen_y = mx == kLost ? ih / 2 : mz;
-    const float left = -slide(seen_x - w / 2, iw - w), top = -slide(seen_y - h * 0.55f, ih - h);
+    const float fits = whole ? std::min({1.0f, w / iw, h / ih}) : 1, z = zoom = std::fabs(fits - zoom) < 0.002f ? fits : lerp(zoom, fits, std::min(1.0f, seconds * 10)), size = std::max(z, 0.6f);
+    const float left = -slide(z * seen_x - w / 2, z * iw - w), top = -slide(z * seen_y - h * 0.55f, z * ih - h);
     if (before) {
         // the player is at the same place in both
         const RoomPlan& b = before->plan;
         const Point at = on_map(before->deep, now.place);
-        out.push_back({b.image, left + seen_x - b.px(at.x), top + seen_y - b.py(at.z), (float)b.image->w, (float)b.image->h, 1 - fade});
+        out.push_back({b.image, left + z * (seen_x - b.px(at.x)), top + z * (seen_y - b.py(at.z)), z * (float)b.image->w, z * (float)b.image->h, 1 - fade});
     }
-    out.push_back({p.image, left, top, iw, ih, before ? fade : 1});
+    out.push_back({p.image, left, top, z * iw, z * ih, before ? fade : 1});
     for (size_t i = 0; i < live->shapes.size() && current; i++) {
         const Shape& s = *live->shapes[i];
         if (!live->moves[i] || !s.counts(view->deep) || (!view->deep && (s.box.low[2] > now.place[2] || s.box.high[2] < now.place[2]))) continue;
         const Point a = on_map(view->deep, s.box.low), b = on_map(view->deep, s.box.high);
         const float x = p.px(a.x), y = p.py(std::min(a.z, b.z)), wide = p.px(b.x) - x, high = std::max(6 * u, p.py(std::max(a.z, b.z)) - y);
-        if (wide >= 6 * u) out.push_back({mover, left + x, top + y, wide, high});
+        if (wide >= 6 * u) out.push_back({mover, left + z * x, top + z * y, z * wide, z * high});
     }
     place(seconds);
-    const auto show = [&](const Marker& k) { out.push_back({k.icon, left + k.shown_x - k.wide() / 2, top + k.shown_y - k.tall / 2, k.wide(), k.tall, k.strength, k.n}); };
+    const auto show = [&](const Marker& k) { if (!hidden(k)) out.push_back({k.icon, left + z * k.shown_x - size * k.wide() / 2, top + z * k.shown_y - size * k.tall / 2, size * k.wide(), size * k.tall, k.strength, k.n}); };
     for (const Marker& k : markers) show(k);
     for (size_t i = 0; i < people_shown; i++) show(people[i]);
     if (const ImagePtr& head = icons[(size_t)art::Sign::Mario + std::min<size_t>(now.character, 3)]; head && !off_map && mx != kLost) {
-        const float tall = kHeadTall * u, wide = tall * (float)head->w / (float)head->h;
-        out.push_back({head, left + mx - wide / 2, top + mz - kHeadUp * u - tall / 2, wide, tall});
+        const float tall = size * kHeadTall * u, wide = tall * (float)head->w / (float)head->h;
+        out.push_back({head, left + z * mx - wide / 2, top + z * mz - size * kHeadUp * u - tall / 2, wide, tall});
     }
-    const float pad = 15 * u, n = kFadeEdge * u, hidden[4] = {-left - pad, iw + left - w - pad, -top - pad, ih + top - h - pad};
+    const float pad = 15 * u, n = kFadeEdge * u, hidden[4] = {-left - pad, z * iw + left - w - pad, -top - pad, z * ih + top - h - pad};
     for (int i = 0; i < 4; i++)
         if (hidden[i] > 0) out.push_back({edges[(size_t)i], i == 1 ? w - n : 0, i == 3 ? h - n : 0, i < 2 ? n : w, i < 2 ? h : n, std::min(1.0f, hidden[i] / (40 * u))});
     return out;
@@ -504,13 +440,24 @@ RoomMap::RoomMap(std::function<art::Signs()> signs) : page_(std::make_unique<Pag
 }
 RoomMap::~RoomMap() = default;
 
+ImagePtr RoomMap::sign(art::Sign which) const { return page_->icons[(size_t)which]; }
+uint32_t RoomMap::kinds() const {
+    uint32_t all = 0;
+    const auto add = [&](const Marker& k) {
+        for (int i = 1; i < art::kFirstHead; i++)
+            if (k.icon == page_->icons[(size_t)i]) all |= 1u << i;
+    };
+    for (const Marker& k : page_->markers) add(k);
+    for (size_t i = 0; i < page_->people_shown; i++) add(page_->people[i]);
+    return all;
+}
 void RoomMap::finish() { page_->work.finish(); }
 int RoomMap::drawn() const { return page_->drawn; }
 
 std::string RoomMap::describe() const {
     const Page& p = *page_;
     if (!has_map(p.room) || !p.view || !p.view->plan.image) return "no map";
-    constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "pipe", "lift"};
+    constexpr const char* kNames[kIcons] = {"door", "shop", "people", "places", "things", "save", "mario", "peach", "bowser", "luigi", "hint", "pipe", "lift"};
     const View& v = *p.view;
     const Point at = on_map(v.deep, p.now.place);
     std::string out = std::string(v.deep ? "3D" : "2D") + " drawn " + std::to_string(p.drawn) + " faces " + std::to_string(v.ground.kinds.size()) + " pale " + std::to_string(std::ranges::count(v.plan.fate, Storeys::Other)) + " storey " + std::to_string(p.storey) + " of " +
@@ -524,8 +471,9 @@ std::string RoomMap::describe() const {
     return out;
 }
 
-std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds) {
+std::vector<Sprite> RoomMap::show(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float w, float h, float unit, float seconds, bool whole, uint32_t signs) {
     Page& p = *page_;
+    p.whole = whole, p.signs = signs;
     p.work.take();
     if (strcmp(room, p.room) != 0 || w != p.w || h != p.h || unit != p.unit) p.w = w, p.h = h, p.unit = unit, p.enter(room);
     if (!has_map(p.room)) return {};

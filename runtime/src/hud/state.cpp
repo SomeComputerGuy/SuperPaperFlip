@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "../system/health_bars.h"
 #include "../system/remote.h"
 #include "live.h"
 #include "game_memory.h"
@@ -32,7 +33,7 @@ constexpr Use kUses[] = {
     {"pluswinWp", &Addresses::plus_menu, "pluswinMain", 0x14}, {"searchWp", &Addresses::search, "searchMain", 0xFC}, {"levelUpWp", &Addresses::level_up, "levelUpCheck", 0x10},
     {"charmWp", &Addresses::charm, "charmCheck", 0x14}, {"caseWp", &Addresses::bars, "sceneCheck", 0x18}, {"camPtrTbl", &Addresses::cameras, "camCheck3d", 0, 8},
     {"evtDoorWp", &Addresses::doors, "doorMoving", 0}, {"windowWp", &Addresses::windows, "windowCheckOpen", 0}, {"hudWp", &Addresses::own_hud, "hudMain", 0x168},
-    {"npcWp", &Addresses::people, "npcGetWorkPtr", 0}, {"mobjWp", &Addresses::objects, "mobjReset", 0x10}, {"itemWp", &Addresses::items, "itemNameToPtr", 0x18},
+    {"npcWp", &Addresses::people, "npcGetWorkPtr", 0}, {"npcTribes", &Addresses::tribes, "evt_npc_set_property", 0x154, 0x15C}, {"mobjWp", &Addresses::objects, "mobjReset", 0x10}, {"itemWp", &Addresses::items, "itemNameToPtr", 0x18},
     {"shopWp", &Addresses::shops, "evt_shop_set_defs", 0x3C}, {"liftWp", &Addresses::lifts, "evt_machi_set_elv_descs", 0x58, 0x60},
     {"fadeWp", &Addresses::fades, "fadeIsFinish", 0}, {"acWp", &Addresses::actions, "acRunning", 0}};
 constexpr uint32_t kRoom = 0x44, kStory = 0x140;  // in the global work
@@ -110,6 +111,19 @@ void read_fades(const Part& all, State& s) {
         const bool grey = (kind >= 9 && kind <= 16) || kind > 22, black = !grey && (colour >> 24) + (colour >> 16 & 0xFF) + (colour >> 8 & 0xFF) < 96;
         s.covered = std::max(s.covered, closed);
         if (black) s.dark = std::max(s.dark, closed);
+    }
+}
+
+void read_bosses(const Addresses& at, State& s) {
+    constexpr uint32_t kEach = 0x748, kTribe = 0x49C, kOfTribe = 0x68, kCard = 8;
+    const Part people = behind(at.people, 12);
+    size_t n = 0;
+    for (uint32_t i = 0; i < (uint32_t)std::clamp(people.word(4), 0, 1024) && n < std::size(s.bosses); i++) {
+        const Part e((uint32_t)people.word(8) + i * kEach, kEach);
+        const uint32_t tribe = (uint32_t)e.word(kTribe);
+        if (!e || !health_bars::is_boss(tribe)) continue;
+        const health_bars::Health hp = health_bars::health(e.at);
+        if (hp.now > 0 && hp.now < hp.most) s.bosses[n++] = {Part(at.tribes + tribe * kOfTribe, kOfTribe).word(kCard), hp.now, hp.most};
     }
 }
 
@@ -236,6 +250,7 @@ State read(const Addresses& at) {
 
     s.menu = behind(at.pause, 0x40).word(0x1C);
     if (s.menu == kPlusMenu) s.menu_page = behind(at.plus_menu, 0x88).word(0x84);
+    read_bosses(at, s);
     read_fades(behind(at.fades, 0x25C), s);
     s.moment = moment(at, s, behind(at.doors, 0x57C));
     return s;

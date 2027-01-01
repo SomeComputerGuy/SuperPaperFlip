@@ -189,12 +189,39 @@
     </string-array>
     <string name="opt_level_page">Levelseite auf dem zweiten Bildschirm</string>
     <string name="opt_level_page_here">Levelseite auf diesem Gerät</string>
-    <string name="opt_level_page_hint">Zeigt dort beim Spielen eine Karte des Raums, in dem du bist, dazu KP, Punkte und Münzen.</string>
+    <string name="opt_level_page_hint">Zeigt dort beim Spielen Karten des Raums und des ganzen Levels mit allem, was noch zu finden ist, dazu KP, Punkte und Münzen. Tippe dort, um Figuren und Pixl zu wechseln und Items zu benutzen.</string>
+    <string name="opt_page_boss_hp">KP der Bosse</string>
+    <string name="opt_page_boss_hp_hint">Auf der Levelseite, sobald du sie getroffen hast.</string>
+    <string name="opt_page_spoilers">Geheimnisse auf der Levelseite</string>
+    <string name="opt_page_spoilers_hint">Wie viel die Karten verraten, was das Spiel selbst nicht zeigt</string>
+    <string-array name="page_spoilers">
+        <item>Keine</item>
+        <item>Aufgaben, Bosse und wo noch etwas verborgen ist</item>
+        <item>Alles</item>
+    </string-array>
     <string name="opt_both">Seite unter dem Spiel</string>
-    <string name="opt_both_hint">Oben das Spiel, darunter eine Karte des Raums mit KP, Punkten und Münzen.</string>
+    <string name="opt_both_hint">Oben das Spiel, darunter Karten des Raums und des ganzen Levels mit allem, was noch zu finden ist, dazu KP, Punkte und Münzen. Tippe dort, um Figuren und Pixl zu wechseln und Items zu benutzen.</string>
     <string name="page_hp">KP</string>
     <string name="page_score">Punkte</string>
     <string name="page_coins">Münzen</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Items</string>
+    <string name="page_game_menu">Menü</string>
+    <string name="page_settings">Optionen</string>
+    <string name="page_tap_again">Nochmal tippen</string>
+    <string name="page_close">Schließen</string>
+    <string name="page_what_next">Was nun?</string>
+    <string name="page_people">Leute</string>
+    <string name="page_shops">Läden</string>
+    <string name="page_things">Dinge</string>
+    <string name="page_save">Speicherblöcke</string>
+    <string name="page_places">Orte</string>
+    <string name="page_cards">Karten</string>
+    <string name="page_shown">sichtbar</string>
+    <string name="page_hidden">verborgen</string>
+    <string name="page_room_map">Karte des Raums</string>
+    <string name="page_level_map">Karte des Levels</string>
+    <string name="page_switched">%1$s: %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung.</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>

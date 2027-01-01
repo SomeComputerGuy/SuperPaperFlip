@@ -53,6 +53,9 @@ struct State {
     float covered;     // the same for one of any colour
     int32_t effect;    // a fade that is a moving picture and has no such number: 1 it covers the room, 2 it opens it; 0: none
 
+    // Bosses that have been hit (system/health_bars.h), by the item number of their Catch Card
+    struct Boss { int32_t card, hp, most_hp; } bosses[3];
+
     uint32_t flags[42];           // GSWF
     uint8_t numbers[512];         // GSW, from 1 on
 
@@ -68,7 +71,7 @@ struct Live;  // the room around the player (live.h)
 
 struct Addresses {
     uint32_t player, bag, room, story, global, sequence, next_sequence, sequence_work, system_level, home, pause, plus_menu, search, level_up, charm, bars, cameras, doors, windows, own_hud,
-        fades, actions, people, objects, items, shapes, shops, lifts;
+        fades, actions, people, tribes, objects, items, shapes, shops, lifts;
     uint32_t chest, save, places[9];  // the functions that such objects run in each step
 };
 // From the program's map, each checked against an instruction that uses it. false: this is not the program we know
