@@ -110,6 +110,7 @@ Slots g_slots;
 Apart<Slots> g_slots_read;
 std::deque<std::function<void()>> g_pending;  // each asks something as soon as it can, one after the other
 Wish g_wish = Wish::None;
+std::string g_language_before;  // when the menu was opened
 bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_same_page = true, g_lost_shown = false;
 std::pair<bool, bool> g_shape;  // of the window, as the rows show it
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
@@ -391,7 +392,10 @@ Row volume(const std::string& name) {
 }
 
 Row language() {
-    Row row{.kind = Row::Choice, .label = text("opt_language"), .hint = text("opt_language_hint"), .act = [](int i) { options::set("language", kLanguages[i].code); }};
+    Row row{.kind = Row::Choice, .label = text("opt_language"), .hint = text("opt_language_hint"), .act = [](int i) {
+        if (can_write(kLanguages[i].code, kLanguages[i].name)) options::set("language", kLanguages[i].code);
+        else tell_now(text("language_no_font"), "opt_language");
+    }};
     const std::string now = options::word("language", config::language);
     for (const auto& l : kLanguages) {
         if (now == l.code) row.at = (int)row.values.size();
@@ -589,7 +593,8 @@ std::vector<Row> mods() {
 }
 
 void leave_menu() {
-    if (options::word("language", config::language) == config::language) return void(g_leaving = true);
+    const std::string now = options::word("language", config::language);
+    if (now == config::language || now == g_language_before) return void(g_leaving = true);
     ask("opt_language", text("language_restart"), {{text("opt_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
         if (i == 1) g_wish = Wish::Restart;
         else g_leaving = true;
@@ -604,6 +609,7 @@ void pause(bool on) {
 
 void show(bool bare) {
     g_window = windows::lend();
+    g_language_before = options::word("language", config::language);
     pause(true);
     controls::hold(true);
     if (g_loading.valid()) g_background = g_loading.get();

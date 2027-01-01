@@ -96,7 +96,7 @@ public:
         canvas_.round({0, 0, (float)pw, (float)ph}, size * 0.375f, kBack);
         for (size_t i = 0; i < lines.size(); i++) {
             const ui::Font& font = ui::font(face, lines[i]);
-            font.draw(canvas_, lines[i], ((float)pw - font.width(lines[i], size)) / 2, (float)ph / 2 + size * 1.3f * ((float)i - (float)lines.size() / 2) + (size * 1.3f - font.height(size)) / 2, size, ui::kWhite, kEdge, 0);
+            font.draw(canvas_, lines[i], ((float)pw - font.width(lines[i], size)) / 2, (float)ph / 2 + size * 1.3f * ((float)i - (float)lines.size() / 2) + (size * 1.3f - font.height(size)) / 2, size, ui::kWhite, kEdge);
         }
         painter_->paint(canvas_);
     }

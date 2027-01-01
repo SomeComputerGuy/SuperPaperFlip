@@ -71,4 +71,5 @@
     <string name="pc_wii">Comando Wii e Wii U Pro Controller</string>
     <string name="pc_wii_hint">Para estes comandos por Bluetooth no Windows e no Mac; o Linux reconhece-os sozinho. Ainda não foi experimentado com um verdadeiro. A DolphinBar não é suportada: com uma ligada, deixa isto desligado, senão o arranque pode demorar muito mais. Precisa de reiniciar.</string>
     <string name="pc_vsync_generated_hint">A geração de fotogramas usa sempre VSync.</string>
+    <string name="language_no_font">Não foi encontrado neste computador nenhum tipo de letra com os caracteres deste idioma. Instala um e escolhe o idioma de novo.</string>
 </resources>

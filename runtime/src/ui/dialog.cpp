@@ -79,7 +79,7 @@ void DialogView::words(Canvas& c, Rect in, float top, bool centre) const {
         if (y > in.bottom()) break;
         const std::u32string& s = words_.lines[i];
         const float x = in.x + (centre ? (in.w - f.width(s, words_.size)) / 2 : 0);
-        f.draw(c, s, x, y + (words_.line - f.height(words_.size)) / 2, words_.size, centre ? kInk : kPlainInk, centre ? kInk : kPlainInk, 0);
+        f.draw(c, s, x, y + (words_.line - f.height(words_.size)) / 2, words_.size, centre ? kInk : kPlainInk, centre ? kInk : kPlainInk);
     }
 }
 
@@ -91,7 +91,7 @@ void DialogView::toggle(Canvas& c, const Dialog::Toggle& t, Rect to, bool focuse
     const std::u32string label = wide(t.label);
     const Font& f = font(kGame, label);
     const float x = to.x + kToggleLeft * d_, room = button.x - x - 6 * d_, size = std::min(17 * kSp * d_, 17 * kSp * d_ * room / std::max(1.0f, f.width(label, 17 * kSp * d_)));
-    f.draw(c, label, x, to.cy() - f.height(size) / 2, size, kPlainInk, kPlainInk, 0);
+    f.draw(c, label, x, to.cy() - f.height(size) / 2, size, kPlainInk, kPlainInk);
     const Button b{ui::text(t.on ? "opt_on" : "opt_off")};
     art_button(c, b, button, 15 * kSp * d_, d_, focused, down);
 }

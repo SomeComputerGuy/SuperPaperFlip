@@ -25,7 +25,7 @@ struct Pen {
         const Font& f = font(kGame, t);
         size *= k;
         if (const float w = f.width(t, size); w > room * k) size *= room * k / w;
-        f.draw(c, t, x + cx * k - f.width(t, size) / 2, y + cy * k - f.height(size) / 2, size, color, color, 0);
+        f.draw(c, t, x + cx * k - f.width(t, size) / 2, y + cy * k - f.height(size) / 2, size, color, color);
     }
     void tag(const PadPicture::Button& b, float cx, float cy) const {
         if (b.tag.empty()) return;

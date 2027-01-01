@@ -51,7 +51,7 @@ void line(Canvas& c, const std::u32string& t, Face face, Rect in, float size, Co
     const Font& f = font(face, t);
     const float w = f.width(t, size);
     if (w > in.w && w > 0) size *= in.w / w;
-    f.draw(c, t, in.x + (in.w - f.width(t, size)) * align, in.y + (in.h - f.height(size)) / 2, size, color, color, 0);
+    f.draw(c, t, in.x + (in.w - f.width(t, size)) * align, in.y + (in.h - f.height(size)) / 2, size, color, color);
 }
 
 // Without its head, for which it returns the middle.
@@ -203,7 +203,7 @@ void SetupView::list(Canvas& c, const SetupPage& p, float d) {
         const auto write = [&](const std::string& words, float size, float middle) {
             const std::u32string t = ui::wide(words);
             const Font& f = font(kGame, t);
-            f.draw(c, shortened(f, t, size, to.w - left - 12 * d), to.x + left, middle - f.height(size) / 2, size, kInk, kInk, 0);
+            f.draw(c, shortened(f, t, size, to.w - left - 12 * d), to.x + left, middle - f.height(size) / 2, size, kInk, kInk);
         };
         write(p.lines[i].text, text, p.lines[i].place.empty() ? to.cy() : to.y + to.h * 0.34f);
         write(p.lines[i].place, text * 0.78f, to.y + to.h * 0.73f);

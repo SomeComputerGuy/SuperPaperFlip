@@ -102,5 +102,6 @@ private:
 };
 
 void use_texts(const std::string& chosen);  // a language, "": the system's
+bool can_write(const std::string& language, const std::string& words);  // the system has a font with the letters of these
 
 }  // namespace desktop

@@ -44,7 +44,7 @@ Color faded(Color c, float a);
 void art_button(Canvas& c, const Button& button, Rect to, float size, float d, bool focused, bool down, float dim = 1, Color tint = kWhite);
 constexpr Color kPictureDown = 0xFF9A9A9A, kPictureChosen = 0xFFB4B4B4;  // of a button that is a picture
 void music_button(Canvas& c, Rect to, bool on, Color tint, const ImagePtr& cross);
-void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge, int style = 0);
+void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge);
 void green_plate(Canvas& c, Rect to, float d);
 void ring(Canvas& c, Rect to, float radius, float wide, Color color);
 void selection_mark(Canvas& c, Rect to, float d);

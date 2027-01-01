@@ -470,7 +470,7 @@ void SettingsView::draw_row(Canvas& c, const Row& r, const Place& at, bool focus
         const std::u32string t = wide(s);
         const Font& f = font(kGame, t);
         for (const std::u32string& line : wrap(f, t, sp(size), room)) {
-            f.draw(c, line, x, y + (sp(size) * kLine - f.height(sp(size))) / 2, sp(size), faded(ink, dim), faded(ink, dim), 0);
+            f.draw(c, line, x, y + (sp(size) * kLine - f.height(sp(size))) / 2, sp(size), faded(ink, dim), faded(ink, dim));
             y += sp(size) * kLine;
         }
         return y;

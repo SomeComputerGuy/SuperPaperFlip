@@ -71,4 +71,5 @@
     <string name="pc_wii">Wii-afstandsbediening en Wii U Pro Controller</string>
     <string name="pc_wii_hint">Voor deze controllers via Bluetooth op Windows en Mac; Linux kent ze vanzelf. Nog niet met een echte geprobeerd. De DolphinBar wordt niet ondersteund: is er een aangesloten, laat dit dan uit, anders kan het starten veel langer duren. Vraagt een herstart.</string>
     <string name="pc_vsync_generated_hint">Framegeneratie gebruikt altijd VSync.</string>
+    <string name="language_no_font">Op deze computer is geen lettertype met de letters van deze taal gevonden. Installeer er een en kies de taal dan opnieuw.</string>
 </resources>

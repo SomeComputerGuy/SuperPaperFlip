@@ -71,4 +71,5 @@
     <string name="pc_wii">Wii-Fernbedienung und Wii U Pro Controller</string>
     <string name="pc_wii_hint">Für diese Controller über Bluetooth unter Windows und Mac; Linux kennt sie von selbst. Noch nicht mit einem echten ausprobiert. Die DolphinBar wird nicht unterstützt: Ist eine angeschlossen, lass das aus, sonst kann der Start viel länger dauern. Braucht einen Neustart.</string>
     <string name="pc_vsync_generated_hint">Die Bildgenerierung läuft immer mit VSync.</string>
+    <string name="language_no_font">Auf diesem Computer wurde keine Schrift mit den Zeichen dieser Sprache gefunden. Installiere eine und wähle die Sprache dann noch einmal.</string>
 </resources>

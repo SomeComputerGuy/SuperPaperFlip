@@ -71,4 +71,5 @@
     <string name="pc_wii">Wii Remote and Wii U Pro Controller</string>
     <string name="pc_wii_hint">For these controllers by Bluetooth on Windows and Mac; Linux knows them by itself. Not yet tried with a real one. The DolphinBar is not supported: with one connected, leave this off, or the start can take much longer. Needs a restart.</string>
     <string name="pc_vsync_generated_hint">Frame generation always uses VSync.</string>
+    <string name="language_no_font">No font with the letters of this language was found on this computer. Install one, then choose the language again.</string>
 </resources>

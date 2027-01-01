@@ -229,15 +229,15 @@ void music_button(Canvas& c, Rect to, bool on, Color tint, const ImagePtr& cross
     if (!on && cross) c.image(cross, {to.right() - wide, to.bottom() - wide, wide, wide});
 }
 
-void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge, int style) {
+void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge) {
     const Font& f = font(face, t);
     float size = cell / f.height(1);
     const float w = f.width(t, size);
     if (w > in.w && w > 0) size *= in.w / w;
-    f.draw(c, t, in.cx() - f.width(t, size) / 2, in.cy() - f.height(size) / 2, size, fill, edge ? edge : fill, style);
+    f.draw(c, t, in.cx() - f.width(t, size) / 2, in.cy() - f.height(size) / 2, size, fill, edge ? edge : fill);
 }
 
-// Four corners round what is selected. They breathe a little, so that they are found at once from the sofa.
+// Four corners round what is selected.
 void selection_mark(Canvas& c, Rect to, float d) {
     const Rect r = to.inset(-8 * d, -5 * d);
     const float size = (r.w < 2 * r.h ? 0.7f * r.h : std::min(r.h, r.w / 3)) * 0.42f, rim = 0.09f * size;

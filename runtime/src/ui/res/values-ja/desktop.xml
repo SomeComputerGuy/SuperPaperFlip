@@ -71,4 +71,5 @@
     <string name="pc_wii">WiiリモコンとWii U PROコントローラー</string>
     <string name="pc_wii_hint">WindowsとMacで、これらのコントローラーをBluetoothで使うための設定です。Linuxでは不要です。実物ではまだ試していません。DolphinBarには対応していません。接続している場合はオフのままにしてください。起動がとても長くなることがあります。再起動が必要です。</string>
     <string name="pc_vsync_generated_hint">フレーム生成では常にVSyncを使います。</string>
+    <string name="language_no_font">このコンピューターには、この言語の文字を含むフォントが見つかりません。フォントをインストールしてから、もう一度言語を選んでください。</string>
 </resources>

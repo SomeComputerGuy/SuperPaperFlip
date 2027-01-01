@@ -58,25 +58,30 @@ std::string plain(std::string_view s) {
     return out;
 }
 
+std::string without_comments(std::string_view x) {
+    std::string out;
+    for (size_t at = 0; at < x.size();) {
+        const size_t comment = std::min(x.find("<!--", at), x.size());
+        out += x.substr(at, comment - at);
+        const size_t end = x.find("-->", comment);
+        at = end == x.npos ? x.size() : end + 3;
+    }
+    return out;
+}
+
 void read(const std::string& file) {
-    const std::string_view x = asset(file);
+    const std::string x = without_comments(asset(file));
     const auto element = [&](std::string_view tag, size_t& at, size_t limit, std::string_view& head, std::string_view& body) {
-        for (;;) {
-            at = x.find(tag, at);
-            if (at >= limit) return false;
-            if (const size_t comment = x.rfind("<!--", at); comment != x.npos && x.find("-->", comment) > at) {
-                at = x.find("-->", comment);
-                continue;
-            }
-            const size_t open = x.find('>', at);
-            const std::string close = "</" + std::string(tag.substr(1, tag.find_first_of(" >") - 1)) + ">";
-            const size_t end = x.find(close, open);
-            if (open == x.npos || end == x.npos) return false;
-            head = x.substr(at, open - at);
-            body = x.substr(open + 1, end - open - 1);
-            at = end + close.size();
-            return true;
-        }
+        at = x.find(tag, at);
+        if (at >= limit) return false;
+        const size_t open = x.find('>', at);
+        const std::string close = "</" + std::string(tag.substr(1, tag.find_first_of(" >") - 1)) + ">";
+        const size_t end = x.find(close, open);
+        if (open == x.npos || end == x.npos) return false;
+        head = x.substr(at, open - at);
+        body = x.substr(open + 1, end - open - 1);
+        at = end + close.size();
+        return true;
     };
     const auto name = [](std::string_view head) {
         const size_t from = head.find("name=\"");
@@ -145,14 +150,6 @@ std::string text(const std::string& name, const std::vector<std::string>& values
         i = end;
     }
     return out;
-}
-
-std::string count_text(const std::string& name, int n, const std::vector<std::string>& values) {
-    const char* form = "other";
-    if (g_language == "ru") form = n % 10 == 1 && n % 100 != 11 ? "one" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "few" : "many";
-    else if (g_language != "ja" && (n == 1 || (!n && (g_language == "fr" || g_language == "pt")))) form = "one";
-    const std::string key = name + "#" + form;
-    return text(g_texts.contains(key) ? key : name + "#other", values.empty() ? std::vector<std::string>{std::to_string(n)} : values);
 }
 
 std::vector<std::string> text_list(const std::string& name) {

@@ -31,7 +31,7 @@ using Pixels = std::vector<uint8_t>;
 
 struct Mask {
     int w = 0, h = 0, left = 0, pad = 0;
-    Pixels letter, edge, shade;
+    Pixels letter, edge;
 };
 
 struct Drawn {
@@ -39,37 +39,16 @@ struct Drawn {
     int left = 0, pad = 0;
 };
 
-Pixels shadow(const Pixels& alpha, int w, int h) {
-    Pixels s(alpha.size()), t(alpha.size());
-    if (h > 2) std::copy(alpha.begin(), alpha.end() - 2 * w, s.begin() + 2 * w);
-    for (int pass = 0; pass < 2; pass++) {
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                int sum = 0;
-                for (int d = -2; d <= 2; d++) sum += s[y * w + std::clamp(x + d, 0, w - 1)];
-                t[y * w + x] = (uint8_t)(sum / 5);
-            }
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                int sum = 0;
-                for (int d = -2; d <= 2; d++) sum += t[std::clamp(y + d, 0, h - 1) * w + x];
-                s[y * w + x] = (uint8_t)(sum / 5);
-            }
-    }
-    for (uint8_t& v : s) v = (uint8_t)(v * 45 / 100);
-    return s;
-}
-
 Drawn coloured(const Mask& m, Color fill, Color edge) {
     Pixels out(m.edge.size() * 4);
     for (size_t i = 0; i < m.edge.size(); i++) {
         const int t = m.letter[i], a = m.edge[i];
-        if (!a && (m.shade.empty() || !m.shade[i])) continue;
+        if (!a) continue;
         for (int c = 0; c < 3; c++) {
             const int o = edge >> (16 - 8 * c) & 0xFF, f = fill >> (16 - 8 * c) & 0xFF;
             out[i * 4 + c] = (uint8_t)((o + (f - o) * t / 255) * a / 255);
         }
-        out[i * 4 + 3] = (uint8_t)(m.shade.empty() ? a : a + m.shade[i] * (255 - a) / 255);
+        out[i * 4 + 3] = (uint8_t)a;
     }
     return {std::make_shared<Image>(m.w, m.h, std::move(out)), m.left, m.pad};
 }
@@ -99,9 +78,9 @@ Pixels grown(const Pixels& ink, int w, int h, float reach) {
 class Lines {
 public:
     template <class Make>
-    const Drawn& get(const std::u32string& s, float size, Color fill, Color edge, int style, Make make) const {
+    const Drawn& get(const std::u32string& s, float size, Color fill, Color edge, Make make) const {
         std::string key((const char*)s.data(), s.size() * sizeof(char32_t));
-        for (uint32_t v : {std::bit_cast<uint32_t>(size), fill, edge, (uint32_t)style}) key.append((const char*)&v, sizeof v);
+        for (uint32_t v : {std::bit_cast<uint32_t>(size), fill, edge}) key.append((const char*)&v, sizeof v);
         const auto it = kept_.find(key);
         if (it != kept_.end()) return it->second;
         if (kept_.size() >= kKeptLines || pixels_ >= kKeptPixels) {
@@ -147,14 +126,10 @@ public:
 
     float height(float size) const override { return ready() ? (up_ - down_ + gap_) * scale(size) : size * 1.2f; }
 
-    void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge, int style) const override {
+    void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge) const override {
         if (!ready() || s.empty()) return;
         const float px = std::max(1.0f, std::round(size * 4)) / 4;
-        const Drawn& d = lines_.get(s, px, fill, edge, style, [&] {
-            Mask m = mask(s, px, fill != edge);
-            if (style & kShadow) m.shade = shadow(m.edge, m.w, m.h);
-            return m;
-        });
+        const Drawn& d = lines_.get(s, px, fill, edge, [&] { return mask(s, px, fill != edge); });
         canvas.image(d.image, {std::round(x) - d.left, std::round(y) - d.pad, (float)d.image->w, (float)d.image->h}, 0xFFFFFF | (fill & 0xFF000000));
     }
 
@@ -258,6 +233,11 @@ bool use_system_font(const std::string& file, int index, const std::u32string& n
     if (g_system.load(file, index) && g_system.has(needed)) return true;
     g_system = {};
     return false;
+}
+
+bool has_letters(const std::string& file, int index, const std::u32string& needed) {
+    SystemFont f;
+    return f.load(file, index) && f.has(needed);
 }
 
 void use_game_font(std::string file) {

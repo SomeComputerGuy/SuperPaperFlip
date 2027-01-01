@@ -3,6 +3,7 @@
 
 #include <cstring>
 #include <filesystem>
+#include <utility>
 
 #include "../platform.h"
 #include "../runtime.h"
@@ -68,7 +69,14 @@ bool ready(const std::string& language) {
 
 }  // namespace
 
+bool can_write(const std::string& language, const std::string& words) {
+    const FontFile f = font_file(language);
+    return !f.file.empty() && ui::has_letters(f.file, f.index, ui::wide(words));
+}
+
 void use_texts(const std::string& chosen) {
+    static std::string last = "?";
+    if (std::exchange(last, chosen) == chosen) return;
     constexpr std::string_view kOffered = "en fr de it es nl pt ru ja";
     std::string language = kOffered.find(chosen) != kOffered.npos ? chosen : "", region;
     if (SDL_Locale** all = SDL_GetPreferredLocales(nullptr)) {
@@ -84,6 +92,7 @@ void use_texts(const std::string& chosen) {
     ui::use_language(language, region);
     config::language = language;
     if (ready(language)) return;
+    LOG("[texts] no font of this system has the letters of \"%s\": English instead", language.c_str());
     ui::use_language("en", region);
     ready("en");
 }

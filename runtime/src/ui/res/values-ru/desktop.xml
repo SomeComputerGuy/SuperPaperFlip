@@ -71,4 +71,5 @@
     <string name="pc_wii">Пульт Wii и Wii U Pro Controller</string>
     <string name="pc_wii_hint">Для этих контроллеров по Bluetooth в Windows и на Mac; Linux знает их сам. С настоящим контроллером ещё не проверено. DolphinBar не поддерживается: если он подключён, не включайте, иначе запуск может стать намного дольше. Нужен перезапуск.</string>
     <string name="pc_vsync_generated_hint">Генерация кадров всегда использует VSync.</string>
+    <string name="language_no_font">На этом компьютере не найден шрифт с буквами этого языка. Установите его и выберите язык ещё раз.</string>
 </resources>
