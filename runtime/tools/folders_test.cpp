@@ -168,7 +168,10 @@ static void cut_short(const fs::path& at) {
 // the list of folders cannot be written
 static void full_device([[maybe_unused]] const fs::path& at) {
 #ifndef _WIN32
-    if (geteuid() == 0) return;
+    if (geteuid() == 0) {
+        printf("NOT TESTED as root: folders that are closed\n");
+        return;
+    }
     const fs::path data = at / "data";
     put(data / "save/R8PE/wiimario00", "mine");
     fs::create_directories(at / "card");
@@ -212,7 +215,10 @@ static void settings(const fs::path& at) {
     check(next.take((at / "restored").string()) && is(next, "volume", "20") && is(next, "game", "") && read(synced) == "volume=20\n", "settings of a backup");
     check(!next.take((at / "nothing").string()) && is(next, "volume", "20"), "those that cannot be read change nothing");
 #ifndef _WIN32
-    if (geteuid() == 0) return;
+    if (geteuid() == 0) {
+        printf("NOT TESTED as root: folders that are closed\n");
+        return;
+    }
     fs::permissions(at / "synced", fs::perms::owner_read | fs::perms::owner_exec);
     put(at / "restored", "volume=30\n");
     check(!next.take((at / "restored").string()) && is(next, "volume", "20") && !next.set("volume", "5"), "nor those that cannot be written");

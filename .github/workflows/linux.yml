@@ -77,10 +77,14 @@ jobs:
             echo "GLSLC=$PWD/build/glslc-linux/glslc" >> "$GITHUB_ENV"
             echo "version=$(clang-23 --version | sed -n 's/.*clang version \([0-9.]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
             clang-23 --version
+            # its version changes from day to day; the instruction code gets the fixed one of the Windows and Mac builds
+            bash tools/windows/get-tools.sh build/ops-clang
+            echo "OPS_CLANG=$PWD/build/ops-clang/bin/clang" >> "$GITHUB_ENV"
+            build/ops-clang/bin/clang --version
             exit
           fi
-          ndk=$(printf '%s\n' /ndk/*/shader-tools | sort -V | tail -1)
-          ndk=${ndk%/shader-tools}
+          ndk=/ndk/$(sed -n 's/^superpaperflipNdkVersion=//p' android/gradle.properties)
+          [ -d "$ndk" ] || { echo "$ndk is not on this runner, only: $(ls /ndk)"; exit 1; }
           bin=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
           echo "CC=$bin/clang" >> "$GITHUB_ENV"
           echo "CXX=$bin/clang++" >> "$GITHUB_ENV"
@@ -115,13 +119,15 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -DGLSLC="$GLSLC" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}" -DSUPERPAPERFLIP_UPDATES=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }}
+            -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -DGLSLC="$GLSLC" -DSUPERPAPERFLIP_OPS_CLANG="$OPS_CLANG" "-DSUPERPAPERFLIP_VERSION=${VERSION#v}" -DSUPERPAPERFLIP_UPDATES=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }}
           ninja -C build/linux superpaperflip recomp_test gx_test gx_picture_test loader_test system_test backup_test folders_test update_test menu_test best_test redraw_test
           build/linux/recomp_test build/recomp-test
           build/linux/loader_test build/loader-test
           build/linux/system_test build/system-test
-          build/linux/backup_test build/backup-test
-          build/linux/folders_test build/folders-test
+          # not as root, for whom no folder is closed
+          install -d -o nobody build/as-nobody
+          setpriv --reuid=nobody --regid=nogroup --clear-groups env HOME="$PWD/build/as-nobody" build/linux/backup_test build/as-nobody/backup-test
+          setpriv --reuid=nobody --regid=nogroup --clear-groups env HOME="$PWD/build/as-nobody" build/linux/folders_test build/as-nobody/folders-test
           build/linux/update_test build/update-test online
           build/linux/menu_test
           build/linux/best_test

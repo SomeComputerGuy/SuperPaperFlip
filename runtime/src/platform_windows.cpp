@@ -1,6 +1,5 @@
 #include <windows.h>
 
-#include <avrt.h>
 #include <psapi.h>
 #include <winternl.h>
 
@@ -487,22 +486,12 @@ void set_background_priority(int thread, bool background) {
         CloseHandle(h);
     }
 }
-void set_game_priority() { set_priority(THREAD_PRIORITY_ABOVE_NORMAL); }
-void set_audio_priority() {
-    DWORD task = 0;
-    if (may_change() && !AvSetMmThreadCharacteristicsW(L"Audio", &task)) set_priority(THREAD_PRIORITY_TIME_CRITICAL);
-}
 LowPriority::LowPriority() : before_(GetThreadPriority(GetCurrentThread())) {
     if (!may_change() || before_ == THREAD_PRIORITY_ERROR_RETURN || before_ <= THREAD_PRIORITY_BELOW_NORMAL) return;
     lowered_ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 }
 void LowPriority::end() {
     if (std::exchange(lowered_, false)) SetThreadPriority(GetCurrentThread(), before_);
-}
-
-uint64_t thread_cpu_us(pthread_t t) {
-    FILETIME made, ended, kernel, user;
-    return GetThreadTimes((HANDLE)pthread_gethandle(t), &made, &ended, &kernel, &user) ? (ticks(kernel) + ticks(user)) / 10 : 0;
 }
 
 void trim_heap() {}

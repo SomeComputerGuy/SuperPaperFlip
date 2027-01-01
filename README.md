@@ -211,9 +211,9 @@ You can also [build it yourself](docs/BUILD.md).
 </details>
 
 <details>
-<summary><b>Two screens, like on the AYN Thor</b> (planned)</summary>
+<summary><b>Two screens, like on the AYN Thor</b></summary>
 
-- The game on the top screen, a map and the HUD on the bottom.
+- The game is on the top screen. The lower one shows a map of the level and the HUD.
 
 </details>
 
@@ -236,13 +236,9 @@ You can also [build it yourself](docs/BUILD.md).
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
 - **Saves:** backups in one file, the last ten saves to go back to (with level and play time), and saves from Dolphin or a Wii (new, still being tested)
+- **Two screens:** a map and the HUD on the lower one (new, still being tested)
+- **Rumble:** on controllers that have it, with a setting for its strength (new, not tried yet)
 - **Adreno drivers:** the Turnip graphics driver is built in; you can also use the one of your device or install another
-
-**Planned**
-
-- **Two screens:** a map and the HUD on the lower one
-- **Mods:** HD textures, and your own mods
-- **Rumble**
 
 See the [full list](docs/FEATURES.md) for every feature.
 
