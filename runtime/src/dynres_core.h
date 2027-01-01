@@ -28,7 +28,6 @@ struct Window {
 struct Decision {
     int level = 0;
     bool changed = false;
-    bool judged = false;
     double share = -1, fps = 0;
 };
 
@@ -71,7 +70,6 @@ struct Controller {
             d.share = budget ? (w.busyMs / w.frames) / w.budgetMs : w.busyMs / (w.seconds * 1000.0);
         if (w.seconds > kLongWindow || w.frames < 3 || d.share < 0) { room = 0; return d; }
         if (settle) { settle = false; room = 0; return d; }
-        d.judged = true;
         const double target = w.targetFps > 0 ? w.targetFps : 30.0;
         const bool missed = budget || d.fps < target * kMissed;
         const int before = level;

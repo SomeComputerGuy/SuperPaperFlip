@@ -62,7 +62,6 @@ void* room_for(size_t size);  // addresses for so much; memory only where it is 
 std::string last_error();  // of the system, for the ones above
 void trim_heap();
 #ifdef _WIN32
-void image_id(uint8_t out[16]);
 void on_fault(void (*report)(int signal, void* address, uintptr_t pc));
 void* share_memory(size_t size, std::string& name);
 void* shared_memory(const std::string& name, size_t& size);

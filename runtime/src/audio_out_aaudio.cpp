@@ -17,8 +17,7 @@
 namespace audio {
 namespace {
 
-// Android output paths buffer more than CoreAudio; a little more headroom avoids underruns when
-// the device asks for its larger bursts
+// Enough for devices that ask for large pieces
 constexpr int kTarget = kRate * 60 / 1000;
 
 std::atomic<bool> g_started{false};

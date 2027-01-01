@@ -510,16 +510,6 @@ int process_numbers(char* buf, int size) {
     return n < 0 ? 0 : std::min(n, size - 1);
 }
 
-void image_id(uint8_t out[16]) {
-    const auto base = (const uint8_t*)GetModuleHandleW(nullptr);
-    const auto* nt = (const IMAGE_NT_HEADERS64*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
-    const IMAGE_DATA_DIRECTORY& d = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
-    const auto* entry = (const IMAGE_DEBUG_DIRECTORY*)(base + d.VirtualAddress);
-    for (size_t i = 0; d.VirtualAddress && i < d.Size / sizeof *entry; i++)
-        if (entry[i].Type == IMAGE_DEBUG_TYPE_CODEVIEW && entry[i].SizeOfData >= 20) return (void)memcpy(out, base + entry[i].AddressOfRawData + 4, 16);
-    memcpy(out, &nt->FileHeader.TimeDateStamp, sizeof nt->FileHeader.TimeDateStamp);
-}
-
 namespace {
 const CONTEXT* g_fault_context = nullptr;
 DWORD g_fault_thread = 0;
