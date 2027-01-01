@@ -32,7 +32,7 @@ constexpr int kMostTimes = 4;
 constexpr uint32_t kLines = 270;  // that the picture of the movement has at most
 constexpr uint32_t kLeastCell = 4;  // finer looks the same (compared with pictures that were left out), and costs small graphics chips the most
 constexpr int kMotions = 3;       // this picture's, that of the one before, and one that may still be needed to show the last
-constexpr VkFormat kMotion = VK_FORMAT_R16G16_SINT, kRough = VK_FORMAT_R8_UNORM;
+constexpr VkFormat kMotion = VK_FORMAT_R16G16_SINT, kRough = VK_FORMAT_R8G8_UNORM;
 
 struct MotionDraw {  // as in motion.vert
     float size[2], cell, least;
@@ -368,8 +368,12 @@ void take(const Scene& s, gx::Moves::Way way) {
         if (!scissor.extent.width || !scissor.extent.height) continue;
         const VkPipeline pipeline = pipeline_for(p, d.slot, d.slides && !d.over, s.texture_layout);
         if (!pipeline) return fail(Trouble::Driver);
-        g_drawn.push_back({{{float(s.size.width), float(s.size.height)}, float(cell), d.least, d.first_thing, gx::layout_words(p.layout), gx::layout_offset(p.layout, gx::part::kPosition), d.coord,
-                            d.channel, uint32_t(d.wraps_x) | uint32_t(d.wraps_y) << 1, d.from_position, d.over}, pipeline, s.textures[call.textures], small(scissor), call.first_index, call.index_count, call.vertices_in_frame});
+        const Drawn drawn{{{float(s.size.width), float(s.size.height)}, float(cell), d.least, d.first_thing, gx::layout_words(p.layout), gx::layout_offset(p.layout, gx::part::kPosition), d.coord,
+                            d.channel, uint32_t(d.wraps_x) | uint32_t(d.wraps_y) << 1, d.from_position, d.over}, pipeline, s.textures[call.textures], small(scissor), call.first_index, call.index_count, call.vertices_in_frame};
+        static std::vector<VkRect2D> parts;
+        parts.clear();
+        if (d.slot < 0 || !s.parts(d.call, parts)) parts.assign(1, scissor);
+        for (const VkRect2D& part : parts) g_drawn.push_back(drawn), g_drawn.back().scissor = small(part);
     }
     const gx::Moves::Counts& c = g_moves.counts;
     g_counts.things += c.things, g_counts.found += c.found, g_counts.jumped += c.jumped, g_counts.own += c.own_vertices, g_counts.own_found += c.own_found, g_counts.several += c.several_matrices, g_counts.draws += g_drawn.size();

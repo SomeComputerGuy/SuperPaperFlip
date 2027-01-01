@@ -1266,7 +1266,19 @@ void GxRenderer::take_moves(const gx::Frame& f, const std::vector<gx::Pipeline>&
     }
     const float width = float(part.extent.width) / options_.scale_x, height = float(part.extent.height) / options_.scale_y;
     const gx::Moves::Way way = between::moves().take({f, pipelines, cached, at, t.more_rows, skip, from, to, end, width, height});
-    between::take({f, pipelines, t.buffer, t.indices, vertices_, texture_layout_, t.textures, scissors, part.extent}, way);
+    const auto inside = [&](const VkRect2D& r, const VkRect2D& s) {
+        const int x0 = std::max(r.offset.x - part.offset.x, s.offset.x), y0 = std::max(r.offset.y - part.offset.y, s.offset.y);
+        const int x1 = std::min(r.offset.x - part.offset.x + int(r.extent.width), s.offset.x + int(s.extent.width)), y1 = std::min(r.offset.y - part.offset.y + int(r.extent.height), s.offset.y + int(s.extent.height));
+        return VkRect2D{{x0, y0}, {uint32_t(std::max(x1 - x0, 0)), uint32_t(std::max(y1 - y0, 0))}};
+    };
+    const std::function<bool(uint32_t, std::vector<VkRect2D>&)> parts = [&](uint32_t n, std::vector<VkRect2D>& to) {
+        if (!parts_of_layer(f, n, pipelines[f.draws[n].pipeline], t.placed)) return false;
+        const VkRect2D& s = scissors[f.draws[n].view];
+        for (const gx::ScreenPart& a : parts_)
+            if (const VkRect2D r = inside(inside_of(scaled(scissor(f.views[f.draws[n].view])), a), s); r.extent.width && r.extent.height) to.push_back(r);
+        return true;
+    };
+    between::take({f, pipelines, t.buffer, t.indices, vertices_, texture_layout_, t.textures, scissors, parts, part.extent}, way);
 }
 
 void GxRenderer::copy_to_display(const gx::Copy& c) {

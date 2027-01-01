@@ -15,8 +15,8 @@ void main() {
     const ivec2 kCorners[6] = {ivec2(0), ivec2(1, 0), ivec2(0, 1), ivec2(0, 1), ivec2(1, 0), ivec2(1)};
     ivec2 tiles = textureSize(rough, 0), tile = ivec2(gl_VertexIndex / 6 % tiles.x, gl_VertexIndex / 6 / tiles.x);
     vec2 one = 1.0 / vec2(tiles), at = vec2(tile) * one;
-    // the tile and the eight around it
-    float around = textureLod(rough, at, 0.0).r + textureLod(rough, at + one, 0.0).r + textureLod(rough, at + vec2(one.x, 0.0), 0.0).r + textureLod(rough, at + vec2(0.0, one.y), 0.0).r;
+    // the tile, and what comes from the eight around it
+    float around = texelFetch(rough, tile, 0).r + textureLod(rough, at, 0.0).g + textureLod(rough, at + one, 0.0).g + textureLod(rough, at + vec2(one.x, 0.0), 0.0).g + textureLod(rough, at + vec2(0.0, one.y), 0.0).g;
     if ((pc.moment.w > 0.5 || around > 0.01) != kRough) {
         uv = vec2(0.0);
         gl_Position = vec4(2.0, 2.0, 0.0, 1.0);

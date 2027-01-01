@@ -3,6 +3,7 @@
 // finished pictures along it on their way to the window, so one in between is a single pass and is kept nowhere.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,7 @@ struct Scene {
     VkDescriptorSetLayout texture_layout;
     const std::vector<VkDescriptorSet>& textures;  // as in the frame
     const std::vector<VkRect2D>& scissors;         // of each view, in the picture
+    const std::function<bool(uint32_t draw, std::vector<VkRect2D>& parts)>& parts;  // where a layer with large holes shows something; false: it has none
     VkExtent2D size;
 };
 gx::Moves& moves();
