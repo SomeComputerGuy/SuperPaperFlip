@@ -631,7 +631,8 @@ std::shared_ptr<ChapterMap::Page::Placed> ChapterMap::Page::want(const Key& k, u
     const auto name_of = [&](const char* key) {
         if (!words) return std::string(key);
         std::string name = words(key);
-        whole &= !name.empty();
+        // some have a name in English only; the first one is there in every language, unless the game's texts are not there yet
+        if (name.empty()) whole &= std::ranges::find(kRoomNames, std::string_view(key), &ChapterRoomName::key) != std::end(kRoomNames) && !words(kRoomNames[1].key).empty();
         return name;
     };
     for (const int one : k.open) p.rooms.push_back(f.of(one));
