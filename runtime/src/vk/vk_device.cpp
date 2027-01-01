@@ -2303,7 +2303,7 @@ struct FgJob {
     std::vector<Held> held;
 };
 std::atomic<uint64_t> g_frames_completed{0}, g_frames_submitted{0};
-std::atomic<int64_t> g_frame_done_ns[16], g_record_done_ns[128];
+std::atomic<int64_t> g_frame_done_ns[16];
 int64_t ns_of(Clock::time_point t) { return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count(); }
 std::mutex g_fgq_mutex;
 std::condition_variable g_fgq_cv;
@@ -2372,9 +2372,7 @@ struct FgSent {
     int64_t arrival = 0;
     const std::atomic<int64_t>* finished = nullptr;
     int64_t blit = 0, called = 0;
-    const std::atomic<int64_t>* after = nullptr;
     uint32_t id = 0;
-    uint64_t record = 0;
 };
 uint32_t g_fg_present_id = 0;
 FgSent g_fg_sent[64];
@@ -2406,10 +2404,9 @@ void fg_read_shown() {
         const int64_t at = (int64_t)t[i].actualPresentTime + slept;
         FgSent sent = g_fg_sent[t[i].presentID % 64];
         if (sent.id != t[i].presentID) sent = {};
-        if (sent.record) sent.arrival = ns_of(wait_record_submitted(sent.record));
         const int64_t finished = sent.finished ? sent.finished->load() : 0;
         if (finished > sent.arrival && t[i].presentMargin) {
-            const int64_t took = (int64_t)(t[i].earliestPresentTime - t[i].presentMargin) + slept - std::max({finished, sent.called, sent.after ? sent.after->load() : 0}) - sent.blit;
+            const int64_t took = (int64_t)(t[i].earliestPresentTime - t[i].presentMargin) + slept - std::max(finished, sent.called) - sent.blit;
             refresh_clock::took(took);
             (sent.real ? g_fg_shown.tookReal : g_fg_shown.tookMade).add(took);
         }
@@ -2596,38 +2593,35 @@ void fg_count_present(bool generatedFrame) {
 
 struct FgPaced {
     struct Waiting {
-        uint64_t frame, record, early;
-        int64_t arrival, real, first, made, moved, spare;
+        uint64_t frame;
+        int64_t arrival, first, moved, spare;  // first: when the first of its pictures is due
     };
     FgPacer pacer;
-    FgLatency real, first, whole;
+    FgLatency latency;
     std::deque<Waiting> waiting;
 };
 
-bool fg_plan(FgPaced& s, int64_t arrival, uint64_t frame, uint64_t record, int64_t blit, int n, int real, int64_t* at, float* time, refresh_clock::Clock& v) {
+bool fg_plan(FgPaced& s, int64_t arrival, uint64_t frame, int64_t blit, int n, int real, int64_t* at, float* time, refresh_clock::Clock& v) {
     if (!refresh_clock::read(v)) return false;
     const uint64_t done = g_frames_completed.load();
     while (!s.waiting.empty() && s.waiting.front().frame < done) {
         const FgPaced::Waiting w = s.waiting.front();
         s.waiting.pop_front();
         if (w.frame + 12 <= done) continue;
-        const int64_t whole = g_frame_done_ns[w.frame % 16].load(), real = w.record ? g_record_done_ns[w.record % 128].load() : whole;
-        const int64_t early = w.early ? g_record_done_ns[w.early % 128].load() : whole;
-        s.whole.add(whole - w.arrival);
-        s.first.add(early - w.arrival);
-        s.real.add(real - w.arrival);
-        s.pacer.finished(std::min({w.real - real, w.first - early, w.made - whole}) - blit - v.lead, w.spare, w.moved);
+        const int64_t done_at = g_frame_done_ns[w.frame % 16].load();
+        s.latency.add(done_at - w.arrival);
+        s.pacer.finished(w.first - done_at - blit - v.lead, w.spare, w.moved);
     }
-    const int64_t ahead = g_game_step, first = s.pacer.made(ahead, v.period, n, real ? -real : 1), made = real + 1 < n ? s.pacer.made(ahead, v.period, n, 1) : first;
-    s.pacer.plan(arrival + std::max({s.real.typical(), s.first.typical() - first, s.whole.typical() - made}) + blit + v.lead, ahead, v.at, v.period, n, real, at, time);
-    s.waiting.push_back({frame, record, 0, arrival, s.pacer.due, s.pacer.due + first, s.pacer.due + made, s.pacer.moved, s.pacer.slack});
+    const int64_t ahead = g_game_step, first = std::min<int64_t>(0, s.pacer.made(ahead, v.period, n, real ? -real : 1));
+    s.pacer.plan(arrival + s.latency.typical() - first + blit + v.lead, ahead, v.at, v.period, n, real, at, time);
+    s.waiting.push_back({frame, arrival, s.pacer.due + first, s.pacer.moved, s.pacer.slack});
     return true;
 }
 
 std::atomic<bool> g_fg_behind{false};
 bool g_showing_again = false;
 bool fg_gives_way(FgPaced& s, Clock::time_point now, int64_t blit, const refresh_clock::Clock& v) {
-    if (!g_fg_behind.exchange(false) && !s.pacer.crowded(ns_of(now) + s.real.typical() + blit + v.lead, v.at, v.period)) return false;
+    if (!g_fg_behind.exchange(false) && !s.pacer.crowded(ns_of(now) + s.latency.typical() + blit + v.lead, v.at, v.period)) return false;
     s.pacer.skip(g_game_step);
     g_fg_dropped++;
     g_unshown |= kMainWindow;
@@ -3042,7 +3036,7 @@ bool present_frame_fg() {
     const int slots = gen_multiplier();
     float time[FgPacer::kMaxSlots];
     for (int k = 0; k < slots; k++) time[k] = (float)(k + 1 - slots) / (float)slots;
-    if (plans) job.planned = fg_plan(pacing, ns_of(Clock::now()), job.frame = g_frames_submitted.load(), 0, kFgBlit, slots, slots - 1, job.at, time, job.clock);
+    if (plans) job.planned = fg_plan(pacing, ns_of(Clock::now()), job.frame = g_frames_submitted.load(), kFgBlit, slots, slots - 1, job.at, time, job.clock);
     {
         const ProfName name("Lossless");
         for (const Image* i : fg::record(cmd, generate, time)) job.images.push_back({fg::view_of(i)});
@@ -3097,7 +3091,7 @@ bool present_frame_between() {
     if (plans && (fg_gives_way(pacing, now, kFgBlit, clock) || (between_late() && R.frame % (uint64_t)between_late() == 0))) return false;
     float time[FgPacer::kMaxSlots];
     for (int k = 0; k < slots; k++) time[k] = (float)(k + 1 - slots) / (float)slots;
-    if (plans) job.planned = fg_plan(pacing, ns_of(Clock::now()), job.frame = g_frames_submitted.load(), 0, kFgBlit, slots, slots - 1, job.at, time, job.clock);
+    if (plans) job.planned = fg_plan(pacing, ns_of(Clock::now()), job.frame = g_frames_submitted.load(), kFgBlit, slots, slots - 1, job.at, time, job.clock);
     job.timed = prof_timed();
     job.images.resize((size_t)slots);
     job.real = slots - 1;
@@ -3589,7 +3583,6 @@ void frame_waiter_thread() {
         if (record) {
             {
                 std::lock_guard<std::mutex> lk(g_record_mutex);
-                g_record_done_ns[record % 128] = ns_of(Clock::now());
                 g_record_finished_id = record;
             }
             g_record_cv.notify_all();
