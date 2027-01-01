@@ -150,10 +150,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applySettings();
     }
 
+    private static boolean foldersWait;
+
     /** What the last run left to be done with the player's files. Not while one of the folders is not there: checkAndStart() asks then. */
     private void startFolders() {
         Folders.start(this);
-        if (!Folders.missing(CrashLogs.work(this)).isEmpty()) return;
+        foldersWait = !Folders.missing(CrashLogs.work(this)).isEmpty();
+        if (foldersWait) return;
         notDeleted = !Folders.delete(this);
         placeFolders();
         Folders.watchSettings(this);  // before a restore that gives them back
@@ -280,6 +283,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         List<Integer> missing = Folders.missing(CrashLogs.work(this));
         if (!missing.isEmpty()) {
             showFoldersMissing(missing);
+            return;
+        }
+        if (foldersWait) {  // they are back, in a process that began without them
+            restartFresh();
             return;
         }
         if (Folders.copyWaits() >= 0) {
@@ -435,7 +442,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (FileNotFoundException | SecurityException e) {
             Log.w(TAG, "the game's file", e);
             return R.string.game_gone;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {  // also what the app that holds the file threw
             Log.w(TAG, "the game's file", e);
             return R.string.game_unreadable;
         }

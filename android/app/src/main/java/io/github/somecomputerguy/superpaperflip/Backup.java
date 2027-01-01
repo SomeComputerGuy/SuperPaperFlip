@@ -268,7 +268,7 @@ final class Backup {
         Properties p = new Properties();
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
             final Object v = e.getValue();
-            final String type = v instanceof String ? "s:" : v instanceof Boolean ? "b:" : v instanceof Integer ? "i:" : null;
+            final String type = v instanceof String ? "s:" : v instanceof Boolean ? "b:" : v instanceof Integer ? "i:" : v instanceof Float ? "f:" : null;
             if (type != null && !STAYS.contains(e.getKey())) p.setProperty(e.getKey(), type + v);
         }
         return p;
@@ -302,14 +302,15 @@ final class Backup {
         for (String k : now.keySet()) if (!STAYS.contains(k)) to.remove(k);
         for (String k : p.stringPropertyNames()) {
             final String v = p.getProperty(k), value = v.length() < 2 ? "" : v.substring(2);
-            final Class<?> type = v.startsWith("s:") ? String.class : v.startsWith("b:") ? Boolean.class : v.startsWith("i:") ? Integer.class : null;
+            final Class<?> type = v.startsWith("s:") ? String.class : v.startsWith("b:") ? Boolean.class : v.startsWith("i:") ? Integer.class : v.startsWith("f:") ? Float.class : null;
             final Object own = now.get(k);
             if (type == null || STAYS.contains(k) || (own != null && !type.isInstance(own))) continue;
             if (type == String.class) to.putString(k, value);
             else if (type == Boolean.class) to.putBoolean(k, value.equals("true"));
             else
                 try {
-                    to.putInt(k, Integer.parseInt(value));
+                    if (type == Integer.class) to.putInt(k, Integer.parseInt(value));
+                    else to.putFloat(k, Float.parseFloat(value));
                 } catch (NumberFormatException e) {
                     Log.w(TAG, "a setting that is no number: " + k);
                 }

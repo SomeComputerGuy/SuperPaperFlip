@@ -205,7 +205,7 @@ final class FolderPage {
         File now = Folders.custom(Folders.SETTINGS) ? at(Folders.SETTINGS) : new File(a.getDataDir(), "shared_prefs/settings.xml");
         both(Folders.SETTINGS, to, now, place(Folders.SETTINGS), "")
                 .button(R.string.folder_use_those, () -> {
-                    if (Folders.read(a, to) && Folders.use(a, Folders.SETTINGS, to)) a.restartFresh();
+                    if (Folders.takeSettings(a, to)) a.restartFresh();
                     else tell(R.string.folder_settings_bad);
                 })
                 .button(R.string.folder_copy_mine, mine).show();

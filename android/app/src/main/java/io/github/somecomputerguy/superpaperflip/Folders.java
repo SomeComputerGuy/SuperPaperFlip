@@ -196,6 +196,33 @@ final class Folders {
         if (state(c).getBoolean(UNWRITTEN, false)) writer.post(write);
     }
 
+    /** The settings that are in this file, which is theirs from the next start on. The one until now keeps what it has. false: all is as before. */
+    static synchronized boolean takeSettings(Context activity, File from) {
+        Context c = activity.getApplicationContext();
+        prefs(c).unregisterOnSharedPreferenceChangeListener(watch);
+        java.util.concurrent.FutureTask<Boolean> take = new java.util.concurrent.FutureTask<>(() -> {
+            writer.removeCallbacksAndMessages(null);
+            if (state(c).getBoolean(UNWRITTEN, false)) writeSettings(c);
+            final Properties before = Backup.settings(prefs(c));
+            if (!read(c, from)) return false;
+            if (!use(c, SETTINGS, from)) {
+                Backup.use(before, prefs(c));
+                return false;
+            }
+            state(c).edit().putBoolean(UNWRITTEN, false).commit();
+            return true;
+        });
+        writer.post(take);  // after a write that has begun
+        boolean taken = false;
+        try {
+            taken = take.get();
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+            Log.w("superpaperflip", "settings of " + from, e);
+        }
+        if (!taken) prefs(c).registerOnSharedPreferenceChangeListener(watch);
+        return taken;
+    }
+
     private static void writeSettings(Context c) {
         if (!custom(SETTINGS)) return;
         File f = at(null, SETTINGS);
