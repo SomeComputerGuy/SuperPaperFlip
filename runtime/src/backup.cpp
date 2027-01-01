@@ -539,6 +539,8 @@ bool clear_ready() {
     return true;
 }
 
+const char* not_written(bool all_back) { return all_back ? "files_not_written" : "restore_not_ended"; }
+
 bool withdraw() { return give_up() && saves::rename_for_good(ready().string(), incoming().string()) && give_up(); }
 
 void clean_states() {
@@ -824,8 +826,7 @@ std::string restore(const Parts& parts, const std::string& settings, std::vector
     l.before = free_name();
     const auto failed = [&] {
         for (const Item& i : state_items(l)) fs::remove(i.next, e);
-        forget();
-        return "files_not_written";
+        return not_written(give_up());
     };
     if (parts.states) {
         fs::create_directories(g_states, e);
@@ -876,12 +877,12 @@ std::string settle() {
     List l;
     Bytes list;
     std::error_code e;
-    if (!saves::read_file((incoming() / kList).string(), list) || !parse(list, l)) return forget(), "files_not_written";
-    if (!saves::rename_for_good(incoming().string(), ready().string())) return (fs::exists(ready(), e) ? withdraw() : !e && give_up()) ? "files_not_written" : "restore_not_ended";
+    if (!saves::read_file((incoming() / kList).string(), list) || !parse(list, l)) return not_written(give_up());
+    if (!saves::rename_for_good(incoming().string(), ready().string())) return not_written(fs::exists(ready(), e) ? withdraw() : !e && give_up());
     const auto states = state_items(l);
     const bool good = check(l).empty() && std::all_of(states.begin(), states.end(), forward) && (states.empty() || saves::write_folder(g_states)) &&
                       (!l.settings || take_settings(ready() / kSettings, l.settings_size));
-    if (!good) return withdraw() ? "files_not_written" : "restore_not_ended";
+    if (!good) return not_written(withdraw());
     g_settled = l.saves.empty();  // else the next start may still have to put it back
     if (g_settled && end(ready(), l)) g_settled = false;
     return "";

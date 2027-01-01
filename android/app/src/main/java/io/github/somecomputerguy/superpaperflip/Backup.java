@@ -47,7 +47,7 @@ final class Backup {
             Map.entry("backup_older_gone", R.string.backup_older_gone), Map.entry("backup_not_placed", R.string.backup_not_placed), Map.entry("backup_not_whole", R.string.backup_not_whole),
             Map.entry("restore_not_ended", R.string.restore_not_ended));
     // these are sentences of their own
-    private static final Set<String> SENTENCES = Set.of("backup_nothing_files", "backup_nothing_folder", "backup_wii_key", "backup_wii_wrong_key", "backup_older_gone", "restore_not_ended");
+    private static final Set<String> SENTENCES = Set.of("backup_nothing_files", "backup_nothing_folder", "backup_wii_key", "backup_wii_wrong_key", "backup_older_gone");
 
     private final MainActivity a;
     private boolean save, states, settings;  // what the file that is being chosen gets
@@ -432,6 +432,10 @@ final class Backup {
             if (r[0].isEmpty()) r[0] = Native.backupSettle();
             return r;
         }, r -> {
+            if (r != null && r[0].equals("restore_not_ended")) {
+                askRestart(a.getString(R.string.restore_not_ended));
+                return;
+            }
             if (r == null || !r[0].isEmpty()) {
                 failed(r == null ? null : r[0]);
                 return;
@@ -451,7 +455,11 @@ final class Backup {
                 return;
             }
             done.add(a.getString(R.string.backup_restarts));
-            new GameDialog(a).title(R.string.backup_title).message(TextUtils.join("\n", done)).cancelable(false).button(R.string.res_restart_now, a::restartFresh).show();
+            askRestart(TextUtils.join("\n", done));
         });
+    }
+
+    private void askRestart(String why) {
+        new GameDialog(a).title(R.string.backup_title).message(why).cancelable(false).button(R.string.res_restart_now, a::restartFresh).show();
     }
 }

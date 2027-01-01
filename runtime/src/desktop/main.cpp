@@ -269,7 +269,7 @@ int run(int argc, char** argv) {
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
     use_folders();
     std::string not_restored = backup::finish();
-    // not started before: what is played now would be lost when the next start completes or undoes the restore
+    // not started before: settings changed in the game would be lost when the next start completes or undoes the restore
     while (not_restored == "restore_not_ended") {
         if (!try_again(stage, a.windows, "backup_title", not_restored)) leave();
         not_restored = backup::finish();

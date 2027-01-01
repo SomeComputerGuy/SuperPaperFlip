@@ -164,7 +164,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     final FolderPage folderPage = new FolderPage(this);
     Runnable folderMenu = () -> {};
 
-    /** Not started before: what is played now would be lost when the next start completes or undoes the restore. */
+    /** Not started before: settings changed in the game would be lost when the next start completes or undoes the restore. */
     private void showRestoreNotEnded() {
         LinearLayout box = card();
         box.addView(cardText(getText(Backup.text(notPlaced))));
