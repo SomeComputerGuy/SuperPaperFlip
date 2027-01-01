@@ -9,6 +9,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <limits>
 
 #define XXH_INLINE_ALL
 #define XXH_FORCE_MEMORY_ACCESS 0  // as in gx/hash.h
@@ -376,6 +377,11 @@ bool writable(const fs::path& folder) {
     return ok;
 }
 
+static bool readable(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return in && !in.ignore(std::numeric_limits<std::streamsize>::max()).bad();
+}
+
 int64_t changed(Kind kind, const fs::path& at) {
     std::vector<fs::path> files;
     list(kind, at, files);
@@ -560,7 +566,7 @@ bool Places::missing(Kind kind) const {
     if (!custom(kind)) return false;
     const fs::path here = at(kind);
     if (away(here)) return true;
-    if (kind == Kind::Settings) return !fs::is_regular_file(here, e) || !writable(here.parent_path());
+    if (kind == Kind::Settings) return !fs::is_regular_file(here, e) || !readable(here) || !writable(here.parent_path());
     return !fs::is_directory(here, e) || !writable(here);
 }
 

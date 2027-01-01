@@ -257,6 +257,16 @@ static void settings(const fs::path& at) {
     put(at / "restored", "volume=30\n");
     check(!next.take((at / "restored").string()) && is(next, "volume", "20") && !(next.set("volume", "5") && next.written(kPatience)), "nor those that cannot be written");
     fs::permissions(at / "synced", fs::perms::owner_all);
+
+    for (const std::string& file : {synced, own}) {
+        const std::string before = read(file);
+        fs::permissions(file, fs::perms::none);
+        SettingsFile closed;
+        closed.use_own(own, synced), closed.load(synced);
+        check(!(closed.set(file == own ? "game" : "volume", "9") && closed.written(kPatience)), "one that is there but cannot be read takes no change");
+        fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write);
+        check(!before.empty() && read(file) == before, "and stays as it is");
+    }
 #endif
 }
 

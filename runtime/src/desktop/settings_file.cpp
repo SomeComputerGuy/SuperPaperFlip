@@ -65,6 +65,12 @@ bool read(const std::string& file, Values& values) {
     return !in.bad();
 }
 
+// It is there, or may be: nothing is written over a file that read() cannot read.
+bool there(const std::string& file) {
+    std::error_code e;
+    return std::filesystem::status(file, e).type() != std::filesystem::file_type::not_found;
+}
+
 }  // namespace
 
 struct SettingsFile::State {
@@ -73,6 +79,7 @@ struct SettingsFile::State {
     std::string file;
     Values shared, own;
     bool wanted = false, busy = false, ok = true;  // busy: a thread uses the file
+    bool unread = false, own_unread = false;  // there, but not readable
     void wait(std::unique_lock<std::mutex>& lock) { rests.wait(lock, [this] { return !busy; }); }
 };
 
@@ -83,8 +90,9 @@ void SettingsFile::write_all(State& s) {
     while (std::exchange(s.wanted, false)) {
         const Values values = s.shared;
         const std::string file = s.file;
+        const bool unread = s.unread;
         lock.unlock();
-        const bool ok = write(file, values);
+        const bool ok = !unread && write(file, values);
         lock.lock();
         s.ok = ok;
     }
@@ -107,8 +115,8 @@ bool SettingsFile::written(std::chrono::milliseconds patience) const {
 void SettingsFile::use_own(const std::string& file, const std::string& before) {
     own_file_ = file;
     Values mine, all, others;
-    if (!read(file, mine)) {
-        read(before, all);
+    bool unread = false;
+    if (!read(file, mine) && !(unread = there(file)) && !(unread = !read(before, all) && there(before))) {
         for (const auto& [name, value] : all)
             if (!own(name)) others[name] = value;
             else if (!among(kOrders, name)) mine[name] = value;
@@ -116,6 +124,7 @@ void SettingsFile::use_own(const std::string& file, const std::string& before) {
     }
     const std::lock_guard lock(s_->mutex);
     s_->own = std::move(mine);
+    s_->own_unread = unread;
 }
 
 void SettingsFile::load(const std::string& file) {
@@ -123,11 +132,12 @@ void SettingsFile::load(const std::string& file) {
     s_->wait(lock);  // what is still to be written belongs to the file from before, or is this one
     lock.unlock();
     Values values;
-    read(file, values);
+    const bool unread = !read(file, values) && there(file);
     std::erase_if(values, [](const auto& v) { return own(v.first); });
     lock.lock();
     s_->file = file;
     s_->shared = std::move(values);
+    s_->unread = unread;
 }
 
 Values SettingsFile::shared() const {
@@ -150,6 +160,7 @@ std::optional<std::string> SettingsFile::find(const std::string& name) const {
 bool SettingsFile::changed(const std::string& name) const {
     std::unique_lock lock(s_->mutex);
     if (!own(name)) return write_soon(), true;
+    if (s_->own_unread) return false;
     const Values mine = s_->own;
     lock.unlock();
     return write_flushed(own_file_, mine);
@@ -176,6 +187,7 @@ bool SettingsFile::clear() {
         const std::lock_guard lock(s_->mutex);
         s_->shared.clear();
         s_->own.clear();
+        s_->unread = s_->own_unread = false;
         write_soon();
     }
     return write_flushed(own_file_, {});
@@ -194,7 +206,7 @@ bool SettingsFile::take(const std::string& file) {
     lock.unlock();
     const bool taken = (read(to, there) && there == values) || write_flushed(to, values);
     lock.lock();
-    if (taken) s_->shared = std::move(values), s_->ok = true;
+    if (taken) s_->shared = std::move(values), s_->ok = true, s_->unread = false;
     // what was set meanwhile
     if (s_->wanted) on_thread([s = s_] { return write_all(*s), true; });
     else s_->busy = false, s_->rests.notify_all();

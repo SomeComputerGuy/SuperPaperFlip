@@ -115,10 +115,11 @@ bool set(const std::string& name, int value) { return set(name, std::to_string(v
 
 bool clear() {
     g_exchanged = true;
-    const std::string game = word("game"), accepted = word("game_accepted");
+    const std::string game = word("game"), accepted = word("game_accepted"), crash = word("start_crash_seen");
     const bool written = g_file.clear();
     profiles::first_start();
     if (!accepted.empty()) set("game_accepted", accepted);
+    if (!crash.empty()) set("start_crash_seen", crash);
     return set("game", game) && written;
 }
 
