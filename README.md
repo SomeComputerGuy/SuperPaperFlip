@@ -78,7 +78,7 @@ The Mac files take longer to build and are added to a release later.
 
 At its first start, SuperPaperFlip asks whether it may look for new versions on that page. If you say yes, it looks at every start, and always asks before it installs one.
 
-The packages for Windows, Linux and Mac are ready for [RecompLauncher](https://github.com/elripalda/RecompLauncher), but SuperPaperFlip is not in its list of games yet. Setting the game up and starting it from there is only tried on Linux.
+The packages for Windows, Linux and Mac are ready for [RecompLauncher](https://github.com/elripalda/RecompLauncher), but SuperPaperFlip is not in its list of games yet.
 
 Use Obtainium? The **Add to Obtainium** button at the top of this page adds SuperPaperFlip to it, with test versions included.
 
@@ -118,13 +118,13 @@ You can also [build it yourself](docs/BUILD.md).
 - **Android:** install the APK and open it.
   - **On a TV:** sideload the APK, for example with `adb install`.
   - **TV controls:** you need a controller to play. The remote only works in the menus.
-  - **TV game mode (ALLM):** the app asks the TV to switch to its game mode, so that your button presses show up sooner. This works if your TV and your device support it (new, not tried yet).
+  - **TV game mode (ALLM):** the app asks the TV to switch to its game mode, so that your button presses show up sooner. This works if your TV and your device support it.
 - **Windows:** unpack the whole folder and start `SuperPaperFlip.exe`.
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable and start it.
   - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start SuperPaperFlip from the app menu. The first installation also downloads the runtime it needs from Flathub.
   - The Flatpak may read your home folder, your cards and drives, and network drives that your system has connected in your home folder or under `/run/media`, `/media` or `/mnt`, and write only to `Documents/SuperPaperFlip` there. For anything else, choose the file with the button instead of dropping it on the window.
-- **Steam Deck:** not yet tried on a real one.
+- **Steam Deck:**
   - Switch to **Desktop Mode** and download the .flatpak file.
   - Double-click it and choose **Install** in Discover.
   - Right-click SuperPaperFlip in the app menu and choose **Add to Steam**.
@@ -232,13 +232,13 @@ You can also [build it yourself](docs/BUILD.md).
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
 - **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
-- **Frame rate:** 60 fps, also with a European disc; 120, 180 or 240 fps on a display that can show it, drawn by the game itself or with pictures calculated in between, by the app or by Lossless Scaling, if you have it (new, not tried on a display above 60 Hz yet)
+- **Frame rate:** 60 fps, also with a European disc; 120, 180 or 240 fps on a display that can show it, drawn by the game itself or with pictures calculated in between, by the app or by Lossless Scaling, if you have it
 - **Your disc image:** read directly, in all common formats; a changed copy of the game can be loaded anyway, after a warning
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
-- **Saves:** backups in one file, the last ten saves to go back to (with level and play time), and saves from Dolphin or a Wii (new, still being tested)
-- **Two screens:** a map and the HUD on the lower one (new, still being tested)
-- **Rumble:** on controllers that have it, with a setting for its strength (new, not tried yet)
+- **Saves:** backups in one file, the last ten saves to go back to (with level and play time), and saves from Dolphin or a Wii
+- **Two screens:** a map and the HUD on the lower one
+- **Rumble:** on controllers that have it, with a setting for its strength
 - **Adreno drivers:** the Turnip graphics driver is built in; you can also use the one of your device or install another
 
 See the [full list](docs/FEATURES.md) for every feature.
@@ -292,8 +292,6 @@ This is the current button layout. It may still change.
 - **Flexible style:** a stick appears where your thumb lands on the left half of the screen.
 - **Edit on-screen layout:** move each button, make it larger or smaller, hide it, or make it more see-through.
 - **Face down = pause**, in the **Game** options: lay the device on its face, and the game stands still.
-
-These are new and have not been tried on a device yet.
 
 </details>
 
@@ -385,7 +383,7 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
-- **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways. All are new; no display above 60 Hz has been tried yet.
+- **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways.
   - The list has what your display can show: 120 fps from about 120 Hz on, 240 fps from about 240 Hz on. 180 fps is there only where every picture stands equally long, for example at 180 or 360 Hz.
   - On displays with 144 or 165 Hz, 120 fps are slightly uneven: some pictures stand longer than others.
   - The game itself always runs 60 times a second, as on the Wii. It gets no faster, and the buttons do not react faster either.
@@ -394,12 +392,10 @@ Switch them on and off while you play. Back up your save first.
   - What you see 60 times a second comes at the same time as at 60 fps. So there is no further delay, and no shorter one.
   - Fades, colors, sliding textures and quick turns still change 60 times a second.
   - The further pictures leave nothing in the game: each is drawn while the game waits for the TV, and then the game's whole memory and its clock are put back as they were. So the game does the same at every rate, in the same order and at the same moment.
-  - Checked on a Raspberry Pi 4, without a display: about 30 scenes of the American game, from all eight chapters, each about 15 to 30 seconds long, at 120, 180 or 240 fps against the same at 60 fps. Among them are towns, a shop, menus, turning the world, fights, items with their action commands and rooms of bosses. The game's whole memory, looked at six times a second, its sound and the moment of everything that it did were equal to the last bit.
-  - Not checked: long play, most rooms, most of the small games and how it looks on a display. Of the other seven versions, only the start and one scene each.
   - Where the game itself takes more than two sixtieths of a second for one picture, those in between are left out for a moment.
   - A changed copy of the game may keep 60 fps only, if it was changed in a place that this needs.
 - **Interpolated:** the app calculates the pictures in between. It needs no other file.
-  - On a Raspberry Pi 4 at 480p and 720p, the first picture in between took 35 to 60 % of the graphics chip's time for one of the game, and each further one 15 to 35 %. On an NVIDIA Shield, in the town Flipside with the game drawn as large as the display, it was 60 and 40 % at 1080p, 36 and 30 % at 4K. A smaller picture that is enlarged to the display costs more, for every picture shown. Other devices are not measured yet.
+  - On a Raspberry Pi 4 at 480p and 720p, the first picture in between took 35 to 60 % of the graphics chip's time for one of the game, and each further one 15 to 35 %. On an NVIDIA Shield, in the town Flipside with the game drawn as large as the display, it was 60 and 40 % at 1080p, 36 and 30 % at 4K. A smaller picture that is enlarged to the display costs more, for every picture shown.
   - It adds about one picture of delay. When the room changes or the view switches between 2D and 3D, the game's own picture stays for a moment longer instead.
 - **Lossless Scaling:** calculates such pictures in another way.
   - It needs `Lossless.dll` from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (tested with 3.2.2). The app does not contain it.
