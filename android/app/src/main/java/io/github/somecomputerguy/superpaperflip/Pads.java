@@ -95,7 +95,7 @@ final class Pads {
         if (p.map == null) {
             final InputDevice d = InputDevice.getDevice(device);
             p.map = new InputMapper(prefs, d);
-            p.oneStick = d != null && !InputMapper.rightStick(d);
+            p.oneStick = d != null && InputMapper.rightStick(d) == null;
         }
         return p;
     }

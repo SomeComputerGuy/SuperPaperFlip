@@ -277,11 +277,9 @@ final class GameDialog extends Dialog {
 
     private void rightStick(android.view.MotionEvent e) {
         android.view.InputDevice dev = e.getDevice();
-        boolean zrz = dev.getMotionRange(android.view.MotionEvent.AXIS_Z) != null
-                && dev.getMotionRange(android.view.MotionEvent.AXIS_RZ) != null;
-        int ax = zrz ? android.view.MotionEvent.AXIS_RZ : android.view.MotionEvent.AXIS_RY;
-        android.view.InputDevice.MotionRange r = dev.getMotionRange(ax, e.getSource());
-        float v = r == null ? 0 : e.getAxisValue(ax);
+        int[] axes = InputMapper.rightStick(dev);
+        android.view.InputDevice.MotionRange r = axes == null ? null : dev.getMotionRange(axes[1], e.getSource());
+        float v = r == null ? 0 : e.getAxisValue(axes[1]);
         float flat = r == null ? 0 : Math.max(r.getFlat(), 0.2f);
         stickY = Math.abs(v) < flat ? 0 : (v - Math.signum(v) * flat) / (1f - flat);
         if (stickY != 0 && !stickRunning && scroll != null) {

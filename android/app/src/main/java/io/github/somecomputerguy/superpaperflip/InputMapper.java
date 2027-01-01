@@ -41,7 +41,7 @@ final class InputMapper {
         maker = maker(d);
         known = maker != OTHER || (d != null && d.getVendorId() == 0x0955);  // NVIDIA's own
         any = d == null;
-        rightStick = d != null && rightStick(d);
+        rightStick = d != null && rightStick(d) != null;
         own = d == null ? "" : "@" + d.getDescriptor();
         map = new ButtonMap(usual());
         load(p.getString(SETTING + own, d == null || letters ? "" : p.getString(SETTING, "")));
@@ -96,7 +96,7 @@ final class InputMapper {
 
     private static int maker(InputDevice d) {
         if (d == null) return OTHER;
-        if (d.getVendorId() == 0x054C || named(d, "dualsense") || named(d, "dualshock") || named(d, "playstation")) return sonyModel(d);
+        if (madeBySony(d)) return sonyModel(d);
         if (gameCube(d)) return GAMECUBE;
         if (nintendo(d)) return NINTENDO;
         if (letters(d) || d.getVendorId() == 0x28DE) return NUMBERED;  // L1, R1, L2, R2; Valve
@@ -106,6 +106,8 @@ final class InputMapper {
             default: return XBOX;
         }
     }
+
+    private static boolean madeBySony(InputDevice d) { return d.getVendorId() == 0x054C || named(d, "dualsense") || named(d, "dualshock") || named(d, "playstation"); }
 
     private static int sonyModel(InputDevice d) {
         final int product = d.getVendorId() == 0x054C ? d.getProductId() : 0;
@@ -142,10 +144,25 @@ final class InputMapper {
 
     static void hide() { Native.setButtonMarks("", "", "", 0); }
 
-    static boolean rightStick(InputDevice d) {
-        return (d.getMotionRange(MotionEvent.AXIS_Z) != null && d.getMotionRange(MotionEvent.AXIS_RZ) != null)
-                || (d.getMotionRange(MotionEvent.AXIS_RX) != null && d.getMotionRange(MotionEvent.AXIS_RY) != null);
+    private static final int[] Z_RZ = {MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ}, RX_RY = {MotionEvent.AXIS_RX, MotionEvent.AXIS_RY};
+
+    private static boolean has(InputDevice d, int... axes) {
+        for (int axis : axes) if (d.getMotionRange(axis) == null) return false;
+        return true;
     }
+
+    /**
+     * The axes among these four that are its triggers, left and right; null: none. Android passes the axes on as Linux has them if it does not
+     * know the controller: the triggers of Xbox controllers are Z and RZ then, those of PlayStation's, which
+     * have no driver either if they get this far, RX and RY.
+     */
+    private static int[] rawTriggers(InputDevice d) {
+        if (!has(d, Z_RZ) || !has(d, RX_RY) || has(d, MotionEvent.AXIS_LTRIGGER) || has(d, MotionEvent.AXIS_RTRIGGER) || has(d, MotionEvent.AXIS_BRAKE) || has(d, MotionEvent.AXIS_GAS)) return null;
+        return madeBySony(d) ? RX_RY : Z_RZ;
+    }
+
+    /** the axes of its right stick, x and y; null: it has none */
+    static int[] rightStick(InputDevice d) { return has(d, Z_RZ) && rawTriggers(d) != Z_RZ ? Z_RZ : has(d, RX_RY) ? RX_RY : null; }
 
     private void load(String s) {
         if (!map.load(s.substring(s.indexOf(':') + 1)) || s.startsWith(NOW)) return;
@@ -188,8 +205,9 @@ final class InputMapper {
     /** The buttons that are axes and held now: triggers as L2 and R2, a hat as the directional pad. */
     static List<Integer> analogButtons(MotionEvent e) {
         List<Integer> l = new ArrayList<>();
-        if (Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)) > PRESSED) l.add(KeyEvent.KEYCODE_BUTTON_L2);
-        if (Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)) > PRESSED) l.add(KeyEvent.KEYCODE_BUTTON_R2);
+        final int[] raw = rawTriggers(e.getDevice());  // from -1, let go, to 1; 0 until the first one is touched
+        if (raw != null ? e.getAxisValue(raw[0]) > 0 : Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)) > PRESSED) l.add(KeyEvent.KEYCODE_BUTTON_L2);
+        if (raw != null ? e.getAxisValue(raw[1]) > 0 : Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)) > PRESSED) l.add(KeyEvent.KEYCODE_BUTTON_R2);
         float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         if (x < -PRESSED) l.add(KeyEvent.KEYCODE_DPAD_LEFT);
         if (x > PRESSED) l.add(KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -227,10 +245,8 @@ final class InputMapper {
 
     /** left x, y, right x, y as they are pushed, y down */
     static float[] pushed(MotionEvent e) {
-        final InputDevice d = e.getDevice();
-        // the right stick is Z and RZ on most controllers, RX and RY on some
-        final boolean z = d.getMotionRange(MotionEvent.AXIS_Z) != null && d.getMotionRange(MotionEvent.AXIS_RZ) != null;
-        return new float[] {e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), e.getAxisValue(z ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX), e.getAxisValue(z ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY)};
+        final int[] right = rightStick(e.getDevice());
+        return new float[] {e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), right == null ? 0 : e.getAxisValue(right[0]), right == null ? 0 : e.getAxisValue(right[1])};
     }
 
     /** what the game gets of a push of the stick at `stick`, for each part of it */
