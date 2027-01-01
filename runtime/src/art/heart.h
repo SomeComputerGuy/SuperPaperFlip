@@ -18,6 +18,7 @@ public:
     HeartArt(const Bytes& models, const Bytes& textures, int wide, int tall, const Larger& larger = {});
     ~HeartArt();
     bool good() const { return parts_ != nullptr; }  // false: the files are others
+    uint64_t textures() const { return textures_; }  // a hash of those that it is made with
     // A heart of any colour: `own` is drawn first, then `tint` times the colour is added to it. Empty: the files are damaged.
     struct Pictures {
         Picture own, tint;
@@ -28,6 +29,7 @@ private:
     struct Parts;
     std::unique_ptr<const Parts> parts_;
     int wide_, tall_;
+    uint64_t textures_ = 0;
 };
 
 }  // namespace art

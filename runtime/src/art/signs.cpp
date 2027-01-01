@@ -11,16 +11,15 @@ namespace art {
 
 namespace {
 
-// What each sign is, and what else it could be: a figure of a/, or with a room before it a picture of that room's file.
+// What each sign is: a figure of a/, or with a room before it a picture of that room's file.
 struct Source { const char *room, *name; Cut cut; };
-constexpr Source kSources[kFirstHead][2] = {
-    {{"he1_01", "hei_1_door_1", {}}, {"he2_03", "he3_door_01", {}}},                              // Door
-    {{"mac_02", "mac_kanban", {0, 0, 0.4922f, 0.336f, 0.15f}}, {nullptr, "n_machi_shop", {}}},   // Shop: the board over the item shops
-    {{nullptr, "n_machi_dearle", {}}, {nullptr, "n_machi_man01a", {}}},                          // People: Merlon
-    {{nullptr, "MOBJ_at_sui_b", {}}, {nullptr, "MOBJ_zyo", {}}},                                 // Places
-    {{nullptr, "MOBJ_thako", {}}, {nullptr, "MOBJ_big_thako", {}}},                              // Things
-    {{nullptr, "MOBJ_save_block", {}}, {nullptr, "MOBJ_eria_block", {}}}};                       // Save
-constexpr int kChosen[kFirstHead] = {};  // 0 or 1
+constexpr Source kSources[kFirstHead] = {
+    {"he1_01", "hei_1_door_1", {}},                                  // Door
+    {"mac_02", "mac_kanban", {0, 0, 0.4922f, 0.336f, 0.15f}},        // Shop: the board over the item shops
+    {nullptr, "n_machi_dearle", {}},                                 // People: Merlon
+    {nullptr, "MOBJ_at_sui_b", {}},                                  // Places
+    {nullptr, "MOBJ_thako", {}},                                     // Things
+    {nullptr, "MOBJ_save_block", {}}};                               // Save
 // and those of the services, which are the boards over their doors in Flipside, and of the places
 constexpr Source kMore[] = {
     {"mac_02", "mac_kanban", {0.5078f, 0.344f, 1, 0.664f, 0.15f}},   // Inn: a bed
@@ -127,7 +126,7 @@ Picture figure_sign(disc::Partition& disc, const std::string& name, const std::s
     return flattened(corners, sheet, figure->seen(), tall);
 }
 
-Picture room_sign(disc::Partition& disc, const std::string& room, const std::string& name, const Cut& cut, const Larger& larger) {
+Picture room_picture(disc::Partition& disc, const std::string& room, const std::string& name, const Larger& larger) {
     std::vector<uint8_t> packed, files;
     std::string error;
     if (!disc.file("map/" + room + ".bin", packed) || !wii::unpack_lz(packed, files, error)) return {};
@@ -140,28 +139,40 @@ Picture room_sign(disc::Partition& disc, const std::string& room, const std::str
         const uint32_t table = map.u32(chunks + 8 * i), names = std::min(data.u32(table), pictures(pictures_of));
         for (uint32_t k = 0; k < names; k++) {
             if (data.name(data.u32(table + 4 + 4 * k), 64) != name) continue;
-            Picture p, out;
-            if (!picture(pictures_of, k, larger, 4, p)) return {};
-            const int left = (int)std::lround(cut.left * (float)p.w), top = (int)std::lround(cut.top * (float)p.h);
-            out.w = (int)std::lround(cut.right * (float)p.w) - left, out.h = (int)std::lround(cut.bottom * (float)p.h) - top;
-            const float r = cut.round * (float)out.h;
-            for (int y = 0; y < out.h; y++)
-                for (int x = 0; x < out.w; x++) {
-                    const uint32_t from = p.pixels[(size_t)(y + top) * (size_t)p.w + (size_t)(x + left)];
-                    const float dx = std::max({r - (float)x - 0.5f, (float)x + 0.5f - (float)out.w + r, 0.0f}), dy = std::max({r - (float)y - 0.5f, (float)y + 0.5f - (float)out.h + r, 0.0f});
-                    const float in = std::clamp(r + 0.5f - std::hypot(dx, dy), 0.0f, 1.0f);
-                    out.pixels.push_back((from & 0xFFFFFF) | (uint32_t)std::lround((float)(from >> 24) * in) << 24);
-                }
-            return trimmed(out);
+            Picture p;
+            return picture(pictures_of, k, larger, 4, p) ? p : Picture();
         }
     }
     return {};
 }
 
+Picture part_of(const Picture& p, const Cut& cut) {
+    if (p.pixels.empty()) return {};
+    Picture out;
+    const int left = (int)std::lround(cut.left * (float)p.w), top = (int)std::lround(cut.top * (float)p.h);
+    out.w = (int)std::lround(cut.right * (float)p.w) - left, out.h = (int)std::lround(cut.bottom * (float)p.h) - top;
+    const float r = cut.round * (float)out.h;
+    for (int y = 0; y < out.h; y++)
+        for (int x = 0; x < out.w; x++) {
+            const uint32_t from = p.pixels[(size_t)(y + top) * (size_t)p.w + (size_t)(x + left)];
+            const float dx = std::max({r - (float)x - 0.5f, (float)x + 0.5f - (float)out.w + r, 0.0f}), dy = std::max({r - (float)y - 0.5f, (float)y + 0.5f - (float)out.h + r, 0.0f});
+            const float in = std::clamp(r + 0.5f - std::hypot(dx, dy), 0.0f, 1.0f);
+            out.pixels.push_back((from & 0xFFFFFF) | (uint32_t)std::lround((float)(from >> 24) * in) << 24);
+        }
+    return trimmed(out);
+}
+
 Signs read_signs(disc::Partition& disc, const Larger& larger) {
     Signs all;
-    const auto read = [&](const Source& from) { return from.room ? room_sign(disc, from.room, from.name, from.cut, larger) : figure_sign(disc, from.name, "", kSignTall, larger); };
-    for (size_t i = 0; i < kFirstHead; i++) all[i] = read(kSources[i][kChosen[i]]);
+    // most of those of the rooms are parts of one picture
+    std::string room, name;
+    Picture whole;
+    const auto read = [&](const Source& from) {
+        if (!from.room) return figure_sign(disc, from.name, "", kSignTall, larger);
+        if (room != from.room || name != from.name) room = from.room, name = from.name, whole = room_picture(disc, room, name, larger);
+        return part_of(whole, from.cut);
+    };
+    for (size_t i = 0; i < kFirstHead; i++) all[i] = read(kSources[i]);
     for (size_t i = 0; i < std::size(kMore); i++) all[(size_t)Sign::Inn + i] = read(kMore[i]);
     // The heads with a white rim that the game has for its four: Mario, Luigi, Peach, Bowser. Each kind of disc has another number of pictures.
     std::vector<uint8_t> file;

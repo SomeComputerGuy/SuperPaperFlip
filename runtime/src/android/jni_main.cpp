@@ -344,8 +344,10 @@ static std::vector<int> leave(int at, const std::shared_ptr<art::Studio>& its, c
         gone.insert(gone.end(), more.begin(), more.end());
     }
     g_page.at[at] = {};
-    if (const auto b = its && its != other ? its->backdrop() : nullptr)
-        for (const art::Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->cross, &b->hearts}) gone.push_back(p->id);
+    if (its && its != other) {
+        const std::vector<int> more = its->shared();
+        gone.insert(gone.end(), more.begin(), more.end());
+    }
     return gone;
 }
 // Its number, another one for every game that is opened; 0: there is none, or not yet. All others only while it is not 0.

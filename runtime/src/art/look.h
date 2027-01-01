@@ -86,6 +86,8 @@ public:
 
     // the Pixls as they fly; it begins with them when they are first asked for, and there are more each time
     std::vector<std::shared_ptr<const Walker>> pixls();
+    // the numbers of all pictures that it has given to several scenes; those of the figures that it gave to one, that scene tells
+    std::vector<int> shared();
 
 private:
     using Queue = std::deque<std::shared_ptr<const Walker>>;

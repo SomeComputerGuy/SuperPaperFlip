@@ -255,6 +255,8 @@ HeartArt::HeartArt(const Bytes& models, const Bytes& textures, int wide, int tal
         !reader.scene("system", "EnvSpeculer0", p->reflected)) return;
     for (std::vector<Part>* parts : {&p->glass, &p->little, &p->reflected})
         for (Part& part : *parts) part.light = light(part.texture);
+    for (const std::vector<Part>* parts : {&p->glass, &p->core, &p->little, &p->reflected})
+        for (const Part& part : *parts) textures_ = textures_ * 31 + key_of(part.texture.pixels.data(), part.texture.pixels.size() * sizeof(uint32_t));
     float side = 0, low = 1e9f, high = -1e9f;
     for (const Part& part : p->glass)
         for (const Corner& c : part.corners) side = std::max(side, std::hypot(c.at.x, c.at.z)), low = std::min(low, c.at.y), high = std::max(high, c.at.y);

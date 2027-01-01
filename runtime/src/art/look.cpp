@@ -239,13 +239,16 @@ public:
     HeartMaker(disc::Partition& disc, const std::string& folder, const Larger& larger) : folder_(folder), file_(folder + (larger ? "/hearts-redrawn" : "/hearts")) {
         std::vector<uint8_t> models, textures;
         if (!disc.file("eff/effdata.dat", models) || !disc.file("eff/effdata.tpl", textures)) return;
-        key_ = key_of(models.data(), models.size());
+        art_ = std::make_unique<HeartArt>(Bytes(models), Bytes(textures), kHeartWide, kHeartTall, larger);
+        key_ = key_of(models.data(), models.size()) ^ art_->textures();
         const std::string all = folder.empty() ? "" : kept(file_);
         const Bytes b((const uint8_t*)all.data(), all.size());
         Reader r{b};
-        if (r.number() == kMagic && r.number() == kVersion && r.number() == (uint32_t)(key_ >> 32) && r.number() == (uint32_t)key_ && r.picture(hearts_->sheet) && !b.bad()) return;
+        if (r.number() == kMagic && r.number() == kVersion && r.number() == (uint32_t)(key_ >> 32) && r.number() == (uint32_t)key_ && r.picture(hearts_->sheet) && !b.bad()) {
+            art_ = nullptr;
+            return;
+        }
         Picture& sheet = hearts_->sheet;
-        art_ = std::make_unique<HeartArt>(Bytes(models), Bytes(textures), kHeartWide, kHeartTall, larger);
         sheet.w = kHeartsAcross * (kHeartWide + 2 * kHeartRim);
         sheet.h = (2 * kHeartPoses + kHeartsAcross - 1) / kHeartsAcross * (kHeartTall + 2 * kHeartRim);
         sheet.pixels.assign((size_t)sheet.w * (size_t)sheet.h, 0);
@@ -360,6 +363,19 @@ std::vector<std::shared_ptr<const Walker>> Studio::pixls() {
     const std::scoped_lock lock(mutex_);
     if (!std::exchange(pixls_wanted_, true)) wanted_.notify_all();
     return pixls_;
+}
+
+std::vector<int> Studio::shared() {
+    const std::scoped_lock lock(mutex_);
+    std::vector<int> all;
+    if (const Backdrop* b = backdrop_.get()) {
+        for (const Picture* p : {&b->sky, &b->hills, &b->clouds, &b->logo, &b->hearts, &b->gloom, &b->frame, &b->hole, &b->cross}) all.push_back(p->id);
+        if (b->dash) all.push_back(b->dash->sheet.id);
+    }
+    if (flyer_) all.push_back(flyer_->sheet.id);
+    if (hearts_) all.push_back(hearts_->sheet.id);
+    for (const auto& p : pixls_) all.push_back(p->sheet.id);
+    return all;
 }
 
 std::shared_ptr<const Walker> Studio::next(Queue& from) {
