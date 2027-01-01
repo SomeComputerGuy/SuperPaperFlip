@@ -150,11 +150,10 @@ fs::path place(const std::string& name) {
     return {};
 }
 
-std::string unzip(const fs::path& file, const std::function<bool()>& stopped) {
+std::string unzip(int file, const std::function<bool()>& stopped) {
     const std::unique_ptr<archive, Closed> zip(archive_read_new());
     archive_read_support_format_zip_seekable(zip.get());  // a file that was cut short has no list of its contents
-    const Opened in{::open(file.string().c_str(), O_RDONLY)};
-    if (in.fd < 0 || archive_read_open_fd(zip.get(), in.fd, 1 << 16) != ARCHIVE_OK) return "backup_damaged";
+    if (archive_read_open_fd(zip.get(), file, 1 << 16) != ARCHIVE_OK) return "backup_damaged";
     std::set<std::string> names;
     std::vector<uint8_t> part(kPart);
     uint64_t all = 0;
@@ -716,6 +715,12 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         const bool zip = name.ends_with(".zip"), state = state_slot(name) != 0;
         const uint64_t most = zip ? kAll : state ? kState : kSaveFile;
         if (!zip && !state && !of_game(name) && !name.ends_with(".bin") && !a_key(name)) continue;
+        struct stat now{};
+        if (zip && fstat(f.fd, &now) == 0 && S_ISREG(now.st_mode) && lseek(f.fd, 0, SEEK_SET) == 0) {  // else it comes from an app that can only hand it over from its start to its end
+            if ((uint64_t)now.st_size > most) return result("backup_damaged");
+            if (const std::string error = unzip(f.fd, stopped); !error.empty()) return result(error);
+            continue;
+        }
         const fs::path to = zip ? incoming() / "backup.zip" : state ? incoming() / "states" / name : incoming() / "file";
         fs::create_directories(to.parent_path(), e);
         FILE* out = fopen(to.string().c_str(), "wb");
@@ -729,7 +734,10 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         if (!written) return result("files_not_written");
         if (n < 0 || size > most) return result("backup_damaged");
         if (zip) {
-            const std::string error = unzip(to, stopped);
+            const std::string error = [&] {
+                const Opened in{::open(to.string().c_str(), O_RDONLY)};
+                return in.fd < 0 ? "backup_damaged" : unzip(in.fd, stopped);
+            }();
             drop(to);
             if (!error.empty()) return result(error);
             continue;
@@ -843,8 +851,9 @@ std::string restore(const Parts& parts, const std::string& settings, std::vector
                 l.states.back().replaces = fs::exists(i.now, e);
                 fs::remove(i.before, e), fs::remove(i.next, e);
                 if (!i.comes) continue;
-                // another folder may be on another drive
-                if (!fs::copy_file(from, i.next, e) || !flush(i.next)) return failed();
+                fs::rename(from, i.next, e);
+                if (e && !fs::copy_file(from, i.next, e)) return failed();  // the folder for the states may be on another drive
+                if (!flush(i.next)) return failed();
                 l.states.back().size = fs::file_size(i.next, e);
             }
         }

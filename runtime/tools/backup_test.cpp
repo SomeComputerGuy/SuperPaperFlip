@@ -17,6 +17,7 @@
 #include <thread>
 #ifdef __linux__
 #include <dlfcn.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #endif
@@ -203,6 +204,39 @@ static void whole_backup() {
     check(back.error.empty() && restore({true, false, false}) && finish() && levels() == Levels{8, 0, 7, 1} && sets() == 2, "they can be brought back");
     backup::read_kept(kept[0].id), restore({true, false, false}), finish();
     check(levels() == Levels{8, 0, 7, 1} && sets() == 2, "the same save is not kept twice");
+}
+
+// The unpacked states are not copied once more, and a zip file from an app that only hands over its bytes is read, too.
+static void whole_backup_once() {
+#ifdef __linux__
+    start_with({5, 0, 0, 0});
+    put(g_at / "states/slot1.state", words("one"));
+    const fs::path zip = g_at / "all.zip";
+    write(zip, {true, true, false}), put(g_at / "states/slot1.state", words("changed"));
+    struct stat unpacked{}, there{};
+    bool copied = false;
+    read_files({zip});
+    std::error_code e;
+    for (const auto& f : fs::recursive_directory_iterator(g_at / "save/restoring", e)) copied |= f.path().filename() == "backup.zip";
+    stat((g_at / "save/restoring/states/slot1.state").string().c_str(), &unpacked);
+    check(!copied && restore({true, true, false}) && stat((g_at / "states/slot1.state").string().c_str(), &there) == 0 && unpacked.st_ino && there.st_ino == unpacked.st_ino, "what a backup holds is written once");
+    finish();
+    int ends[2];
+    check(pipe(ends) == 0, "a pipe");
+    std::thread giver([&] {
+        const Bytes all = read(zip);
+        for (size_t at = 0; at < all.size();) {
+            const auto n = ::write(ends[1], all.data() + at, all.size() - at);
+            if (n <= 0) break;
+            at += (size_t)n;
+        }
+        close(ends[1]);
+    });
+    const backup::Found found = backup::read({{"all.zip", ends[0]}});
+    giver.join(), close(ends[0]);
+    check(found.error.empty() && found.parts.save && found.slots == std::vector<int>{1}, "a zip file that comes through a pipe is found whole");
+    backup::forget();
+#endif
 }
 
 static void single_files() {
@@ -646,6 +680,7 @@ int main(int argc, char** argv) {
     backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", take_settings);
     backup::play("R8PE");
     whole_backup();
+    whole_backup_once();
     single_files();
     damaged_zips();
     interrupted();
