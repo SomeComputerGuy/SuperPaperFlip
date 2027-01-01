@@ -120,7 +120,7 @@ Quads::Texture& Quads::texture(const ui::ImagePtr& image) {
     Texture& t = textures_[from.id];
     t.used = count_;
     if (t.view) return t;
-    if (!gfx::create_image(t.image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kFormat, from.w, from.h, 1, 1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false))
+    if (!gfx::create_image(t.image, kFormat, from.w, from.h, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT))
         fatal("no memory for a picture of the menu (%d x %d)", from.w, from.h);
     const gfx::Upload data = gfx::upload(from.pixels.data(), from.pixels.size());
     gfx::prepare(t.image, gfx::Use::COPY_DST);
@@ -131,7 +131,7 @@ Quads::Texture& Quads::texture(const ui::ImagePtr& image) {
     copy.imageExtent = {(uint32_t)from.w, (uint32_t)from.h, 1};
     vkCmdCopyBufferToImage(gfx::command_buffer(), data.buf, t.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
     gfx::prepare(t.image, gfx::Use::SAMPLED);
-    t.view = gfx::make_view(t.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    t.view = gfx::make_view(t.image);
     return t;
 }
 
