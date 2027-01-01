@@ -427,7 +427,7 @@ final class OptionsMenu extends Dialog {
             case KeyEvent.KEYCODE_BUTTON_R1: changeTab((tab + 1) % tabs.length, 1); return true;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B:
                 if (again) return true;
-                if (code == Pads.menuBack(e.getDevice())) onBackPressed();
+                if (!Pads.selects(e.getDevice(), code)) onBackPressed();
                 else if (getCurrentFocus() != null) getCurrentFocus().performClick();
                 return true;
             case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_BUTTON_SELECT:
@@ -445,7 +445,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private static boolean worksHere(int code) {
-        return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1;
+        return Pads.menuButton(code) || code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1;
     }
 
     @Override

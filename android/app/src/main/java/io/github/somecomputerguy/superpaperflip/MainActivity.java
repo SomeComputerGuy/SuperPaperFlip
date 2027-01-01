@@ -91,7 +91,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Pads pads;
     private final Handler handler = new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
-    private Motion motion;
+    private final Motion motion = new Motion(this);
     private TouchView touch;
     private SecondScreen second;
     private TvOutput onTv;
@@ -1510,7 +1510,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void handsChanged() {
         if (!playing || touch == null) return;
-        rumble().setController(touch.used() ? null : pads.inUse());
+        final InputDevice hands = touch.used() ? null : pads.inUse();
+        rumble().setController(hands);
+        motion.setController(hands);
         showNews();
         offerSetup();
         lookOptionsHint.run();
@@ -1538,7 +1540,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- a controller that is new, and one that is gone
 
-    private static final Set<String> setupOffered = new java.util.HashSet<>();  // each once while the app runs
     private GameDialog padLost;
 
     /** a dialog over the running game: it stands still, and nothing stays pressed */
@@ -1549,14 +1550,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         touch.release();
     }
 
-    private boolean setupWaits(InputDevice d) { return d != null && ControllerSetup.isNew(this, d) && !setupOffered.contains(d.getDescriptor()); }
+    private boolean setupWaits(InputDevice d) { return d != null && ControllerSetup.isNew(this, d); }
 
     private void offerSetup() {
         if (!inPlay() || !setupWaits(pads.inUse())) return;
         handler.post(() -> {
             final InputDevice d = pads.inUse();
             if (!inPlay() || !setupWaits(d)) return;  // it comes when the game has the player's attention again
-            setupOffered.add(d.getDescriptor());
             ControllerSetup.offer(this, d, this::handsChanged);
         });
     }
@@ -2219,7 +2219,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } else showLoading(all);
         setContentView(all);
         hideSystemBars();
-        motion = new Motion(this);
         if (resumed) motion.start();
         watchFaceDown();
         keepScreenOn();
@@ -2272,10 +2271,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (rate != FrameRate.NATIVE) l.add(lossless.shownName(rate));
         if (prefs.getInt("smaa", 0) != 0) l.add("SMAA");
         if (prefs.getInt("fsr", 0) != 0) l.add("FSR 1");
-        if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");
-        if (prefs.getInt("old_tv", 0) != 0) l.add("Old TV");
-        if (prefs.getInt("sharpening", 0) != 0) l.add("Sharpened " + prefs.getInt("sharpening", 0) + "%");
-        if (!redrawn()) l.add("Game's own pictures");
+        if (prefs.getInt("paper_shadows", 0) != 0) l.add(getString(R.string.opt_paper_shadows));
+        if (prefs.getInt("old_tv", 0) != 0) l.add(getString(R.string.opt_old_tv));
+        if (prefs.getInt("sharpening", 0) != 0) l.add(getString(R.string.opt_sharpening) + " " + prefs.getInt("sharpening", 0) + "%");
+        if (!redrawn()) l.add(getString(R.string.perf_own_pictures));
         final String driver = Native.gpuDriver();
         if (!driver.isEmpty()) l.add(driver);
         l.add("v" + CrashLogs.appVersion(this));
@@ -2452,7 +2451,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
         // while the code is prepared, Back asks whether to stop
         final boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
-        final KeyEvent k = Pads.pageKey(prefs, e, work);
+        final KeyEvent k = Pads.pageKey(e, work);
         if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (k.getAction() == KeyEvent.ACTION_UP && workBackDown) workCancel.performClick();
             workBackDown = k.getAction() == KeyEvent.ACTION_DOWN && (workBackDown || k.getRepeatCount() == 0);

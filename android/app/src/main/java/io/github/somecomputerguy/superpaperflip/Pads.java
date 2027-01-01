@@ -49,23 +49,22 @@ final class Pads {
         return false;
     }
 
-    /** the button that selects in the app's pages and dialogs: the one that jumps in the game, which is the right one, or the lower
-     *  one if the player has changed that; the other of the two goes back */
-    static int menuSelect(InputDevice d) {
+    /** the two buttons that work in the app's pages, dialogs and options: one selects, the other goes back */
+    static boolean menuButton(int code) { return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B; }
+
+    /** Does this one select? The one that jumps in the game does, which is the right one, or the lower one if the player has changed that.
+     *  Until the player has answered whether to set up a new controller both do: its player may be used to the lower one. */
+    static boolean selects(InputDevice d, int code) {
         final MainActivity a = MainActivity.instance;
-        return a != null && new InputMapper(a.prefs, d).map.code[InputMapper.JUMP] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
+        if (a == null) return code == KeyEvent.KEYCODE_BUTTON_B;
+        if (isPad(d) && !InputMapper.nintendo(d) && !InputMapper.letters(d) && ControllerSetup.undecided(a, d)) return true;
+        return (code == KeyEvent.KEYCODE_BUTTON_A) == (new InputMapper(a.prefs, d).map.code[InputMapper.JUMP] == KeyEvent.KEYCODE_BUTTON_A);
     }
 
-    static int menuBack(InputDevice d) { return menuSelect(d) == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
-
-    /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). A controller that nobody has set
-     *  up yet selects with either: its player may be used to the lower one. */
-    static KeyEvent pageKey(SharedPreferences prefs, KeyEvent e, boolean back) {
-        final int code = e.getKeyCode();
-        if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
-        final InputDevice d = e.getDevice();
-        final boolean unknown = isPad(d) && !InputMapper.nintendo(d) && !InputMapper.letters(d) && !prefs.contains(InputMapper.SETTING + "@" + d.getDescriptor());
-        final boolean select = unknown || code == menuSelect(d);
+    /** These two on a page, as Android's own keys; null: nothing happens (going back would leave the app). */
+    static KeyEvent pageKey(KeyEvent e, boolean back) {
+        if (!menuButton(e.getKeyCode())) return e;
+        final boolean select = selects(e.getDevice(), e.getKeyCode());
         if (!select && !back) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());

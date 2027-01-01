@@ -130,9 +130,9 @@ meta = {
   "name": "Turnip for SuperPaperFlip",
   "description": "Mesa Turnip built from source by SuperPaperFlip (freedreno/kgsl, android-stub)",
   "author": "Mesa, SuperPaperFlip",
-  "packageVersion": "ps6",
+  "packageVersion": "spf6",
   "vendor": "Mesa",
-  "driverVersion": f"{version}-{short}-psplash6",
+  "driverVersion": f"{version}-{short}-spf6",
   "minApi": api,
   "libraryName": "libvulkan_freedreno.so",
 }

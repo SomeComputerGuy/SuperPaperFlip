@@ -276,6 +276,7 @@
     <string name="perf_battery">バッテリー残量</string>
     <string name="perf_watts">消費電力（バッテリー使用時）</string>
     <string name="perf_settings">設定（解像度・エフェクト・GPUドライバー）</string>
+    <string name="perf_own_pictures">ディスクの元の画像</string>
     <string name="perf_drag">指でドラッグすると動かせます。</string>
     <string name="opt_detailed_log">詳細ログ</string>
     <string name="opt_detailed_log_hint">パフォーマンスのデータをログに追加します。問題を報告するときだけ必要です。</string>

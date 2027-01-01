@@ -23,8 +23,8 @@ import java.util.List;
 
 /**
  * A dialog: the box of the start pages over the dimmed screen (or in the place of theirs), the title on a plate,
- * a message that scrolls when long, ON/OFF rows and buttons. A controller's lower button presses the selected button,
- * the right one cancels, the right stick scrolls. On a TV or with a controller something is selected from the start.
+ * a message that scrolls when long, ON/OFF rows and buttons. A controller's buttons press the selected
+ * button and cancel as Pads.selects says, its right stick scrolls. On a TV or with a controller something is selected from the start.
  */
 final class GameDialog extends Dialog {
     interface Toggle { void set(boolean on); }
@@ -599,13 +599,13 @@ final class GameDialog extends Dialog {
         return r;
     }
 
-    // the lower and right buttons pressed here: a release whose press came before the dialog (one shown by a press)
+    // the two buttons pressed here: a release whose press came before the dialog (one shown by a press)
     // does nothing
     private final java.util.Set<Integer> downHere = new java.util.HashSet<>();
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {  // acted on release
+        if (Pads.menuButton(code)) {  // acted on release
             if (e.getRepeatCount() == 0) downHere.add(code);
             return true;
         }
@@ -614,19 +614,15 @@ final class GameDialog extends Dialog {
 
     @Override
     public boolean onKeyUp(int code, KeyEvent e) {
-        if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) && !downHere.remove(code)) return true;
-        if (code == Pads.menuBack(e.getDevice())) {
-            if (cancelable) {
-                sound(MenuSounds.CANCEL);
-                cancel();
-            }
-            return true;
-        }
-        if (code == Pads.menuSelect(e.getDevice())) {
+        if (!Pads.menuButton(code)) return super.onKeyUp(code, e);
+        if (!downHere.remove(code)) return true;
+        if (Pads.selects(e.getDevice(), code)) {
             View f = getCurrentFocus();
             if (f != null) f.performClick();
-            return true;
+        } else if (cancelable) {
+            sound(MenuSounds.CANCEL);
+            cancel();
         }
-        return super.onKeyUp(code, e);
+        return true;
     }
 }

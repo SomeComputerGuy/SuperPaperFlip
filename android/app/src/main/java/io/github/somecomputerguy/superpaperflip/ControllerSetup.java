@@ -7,11 +7,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /** The guide for one controller: whether its letters or the places of its buttons count, then a picture of it to try every button. */
 final class ControllerSetup {
-    private static boolean active;
+    private static final Set<String> offered = new HashSet<>();  // each once while the app runs
+    private static String running;  // the controller that is being set up
 
     private final MainActivity a;
     private final InputDevice dev;
@@ -22,19 +25,23 @@ final class ControllerSetup {
         this.a = a;
         this.dev = dev;
         this.done = done;
-        active = true;
+        running = dev.getDescriptor();
         a.holdForDialog(true);
     }
 
-    static boolean active() { return active; }
+    private static boolean chosen(MainActivity a, InputDevice d) { return a.prefs.contains(InputMapper.SETTING + "@" + d.getDescriptor()); }
 
     /** nobody has been asked about it, and it has no buttons that the player chose */
     static boolean isNew(MainActivity a, InputDevice d) {
-        return !a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false) && !a.prefs.contains(InputMapper.SETTING + "@" + d.getDescriptor());
+        return !offered.contains(d.getDescriptor()) && !a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false) && !chosen(a, d);
     }
+
+    /** it is new, or the question or the guide is on the screen and no buttons are chosen yet */
+    static boolean undecided(MainActivity a, InputDevice d) { return isNew(a, d) || d.getDescriptor().equals(running) && !chosen(a, d); }
 
     /** "Set it up?" for a controller used for the first time (Later: asked again when the app next starts) */
     static void offer(MainActivity a, InputDevice dev, Runnable done) {
+        offered.add(dev.getDescriptor());
         final ControllerSetup s = new ControllerSetup(a, dev, done);
         s.step(new GameDialog(a).title(R.string.cs_offer_title).message(a.getString(R.string.cs_offer_text, dev.getName()))
                 .button(R.string.cs_offer_never, s::asked)
@@ -54,7 +61,7 @@ final class ControllerSetup {
     private void asked() { a.prefs.edit().putBoolean("pad_asked@" + dev.getDescriptor(), true).apply(); }
 
     private void end() {
-        active = false;
+        running = null;
         a.holdForDialog(false);
         done.run();
     }
