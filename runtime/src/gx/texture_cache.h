@@ -102,6 +102,7 @@ public:
     // memory or in texture memory, and uses them as a texture, find() answers with this number, which gets one more owner.
     void add_twin(uint32_t number, TextureFormat format, uint32_t width, uint32_t height, uint64_t content);
     void forget_twin(uint32_t number);
+    void share(uint32_t number) { ++owners_[number]; }  // one release() more
 
     bool load_palette(uint32_t source, uint32_t control) { return palettes_.load(watch_.memory(), source, control); }
     bool preload(const Registers& r, uint32_t control) { return preloaded_.load(watch_.memory(), r, control); }

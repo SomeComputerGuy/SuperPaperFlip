@@ -14,6 +14,7 @@ namespace console {
 void (*g_before_signals)() = nullptr;
 void (*g_cache_written)(uint32_t address, uint32_t size) = nullptr;
 void (*g_cache_dropped)(uint32_t address, uint32_t size) = nullptr;
+bool (*g_picture_copied)(uint32_t to, uint32_t from, uint32_t size) = nullptr;
 
 namespace {
 

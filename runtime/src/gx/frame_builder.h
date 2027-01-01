@@ -48,6 +48,7 @@ public:
     // The game is about to read these bytes (it drops them from the processor's cache), or a saved state needs them:
     // afterwards memory has them.
     void cpu_will_read(uint32_t address, uint32_t size) { write_copies(address, size); }
+    bool copied(uint32_t to, uint32_t from, uint32_t size) { return copies_.again_at(to, from, size, frame_.old_textures); }  // Copies::again_at()
     // For any thread, so that the game waits for the graphics thread only when it must: false if cpu_will_read()
     // would do nothing. The commands before it have to be read already; a game waits for them before it reads a copy.
     bool copy_waits(uint32_t address, uint32_t size) const { return copies_.waiting(address, size); }

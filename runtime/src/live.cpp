@@ -393,14 +393,15 @@ void connect(const Options& options) {
     console::g_before_signals = wait_for_signals;
     console::g_cache_written = [](uint32_t address, uint32_t size) { g_graphics->memory_written(address, size); };
     console::g_cache_dropped = [](uint32_t address, uint32_t size) { g_graphics->will_read(address, size); };
+    console::g_picture_copied = [](uint32_t to, uint32_t from, uint32_t size) { return g_graphics->copied(to, from, size); };
     console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
     console::disc_reader::g_on_lost = [] {  // the game may stand still already
         g_news |= kDiscLost;
         g_news.notify_all();
     };
-    rate::g_before_picture = before_picture;
     console::disc_reader::g_until = disc_until;
+    rate::g_before_picture = before_picture;
     console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
 }
 

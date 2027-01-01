@@ -188,6 +188,13 @@ void GraphicsThread::will_read(uint32_t address, uint32_t size) {
     run_there([&] { take_written(), builder_.cpu_will_read(address, size); });
 }
 
+bool GraphicsThread::copied(uint32_t to, uint32_t from, uint32_t size) {
+    if (!size || !memory_.at(from, size) || !builder_.copy_waits(from & 0x3FFFFFFF, size)) return false;
+    bool there = false;
+    run_there([&] { take_written(), there = builder_.copied(to, from, size); });
+    return there;
+}
+
 void GraphicsThread::run_there(std::function<void()> wish) {
     const std::lock_guard<std::mutex> one(one_wish_);
     std::unique_lock<std::mutex> lock(mutex_);

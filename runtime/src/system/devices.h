@@ -92,6 +92,7 @@ extern void (*g_before_signals)();
 // is to see what it wrote, and before it reads what a device has written.
 extern void (*g_cache_written)(uint32_t address, uint32_t size);
 extern void (*g_cache_dropped)(uint32_t address, uint32_t size);
+extern bool (*g_picture_copied)(uint32_t to, uint32_t from, uint32_t size);  // for the graphics chip alone; true: done (gx::GraphicsThread::copied)
 
 // ---- peripherals.cpp: expansion interface (0xCD006800), controller ports (0xCD006400), memory interface (0xCC004000),
 // drive (0xCD006000), and the system processor's registers (0xCD800000, the same as 0xCD000000)

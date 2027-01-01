@@ -45,6 +45,10 @@ public:
     // A copy to the same place again keeps the number: its picture changes when the copy is carried out.
     uint32_t add(const Copy& copy, std::vector<uint32_t>& gone);
 
+    // The game has copied the bytes of a whole copy to another place, where only the graphics chip reads them: the same picture
+    // is there, too, and memory does not need the bytes. False: it is not such a copy, or memory has its bytes already.
+    bool again_at(uint32_t to, uint32_t from, uint32_t size, std::vector<uint32_t>& gone);
+
     struct Made {
         CopyShape shape;
         uint32_t number;
@@ -54,6 +58,7 @@ public:
         bool written = false;  // its bytes are in memory
         bool look = false;     // the memory may have changed
         bool partial = false;  // a later copy lies above a part of it: its picture alone is not what is there
+        bool is(const Made& m) const { return number == m.number && shape.address == m.shape.address; }
     };
 
     // The number of the copy that is this texture, kNone if none is. Then the texture's bytes count, and copies
@@ -84,6 +89,7 @@ public:
 private:
     static constexpr uint32_t kKeepFrames = 300;
     uint64_t hash(const CopyShape& s) const;
+    uint32_t make_room(const CopyShape& s, std::vector<uint32_t>& gone);  // the number of a copy that the new one repeats
     void drop_changed(uint32_t address, uint32_t size, std::vector<uint32_t>& gone);  // the game's bytes are newer
     void publish();
 

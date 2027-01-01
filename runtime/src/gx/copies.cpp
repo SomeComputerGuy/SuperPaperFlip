@@ -65,9 +65,7 @@ uint64_t Copies::hash(const CopyShape& s) const {
     return sum;
 }
 
-uint32_t Copies::add(const Copy& copy, std::vector<uint32_t>& gone) {
-    const CopyShape s(copy);
-    if (!s.exists || !watch_.memory().at(s.address, s.size())) return kNone;
+uint32_t Copies::make_room(const CopyShape& s, std::vector<uint32_t>& gone) {
     ++version_;
     uint32_t number = kNone;
     for (auto i = made_.begin(); i != made_.end();) {
@@ -84,11 +82,34 @@ uint32_t Copies::add(const Copy& copy, std::vector<uint32_t>& gone) {
         else textures_.release(i->number, gone);
         i = made_.erase(i);
     }
+    return number;
+}
+
+uint32_t Copies::add(const Copy& copy, std::vector<uint32_t>& gone) {
+    const CopyShape s(copy);
+    if (!s.exists || !watch_.memory().at(s.address, s.size())) return kNone;
+    uint32_t number = make_room(s, gone);
     if (number == kNone) number = textures_.take_number();
     else textures_.forget_twin(number);  // the picture will be another one
     made_.push_back({s, number, frame_, frame_, hash(s)});
     publish();
     return number;
+}
+
+bool Copies::again_at(uint32_t to, uint32_t from, uint32_t size, std::vector<uint32_t>& gone) {
+    to &= kPhysical, from &= kPhysical;
+    if (overlap(to, size, from, size) || !watch_.memory().at(to, size)) return false;
+    drop_changed(from, size, gone);
+    const auto i = std::find_if(made_.begin(), made_.end(), [&](const Made& m) { return m.shape.address == from; });
+    if (i == made_.end() || i->written || i->partial || i->shape.size() != size || i->shape.stride != i->shape.row_bytes) return false;
+    Made m = *i;
+    textures_.share(m.number);
+    m.shape.address = to, m.used = frame_, m.look = false;
+    if (const uint32_t before = make_room(m.shape, gone); before != kNone) textures_.release(before, gone);
+    m.memory = hash(m.shape);
+    made_.push_back(m);
+    publish();
+    return true;
 }
 
 void Copies::drop_changed(uint32_t address, uint32_t size, std::vector<uint32_t>& gone) {
@@ -148,14 +169,14 @@ std::vector<Copies::Made> Copies::needed(uint32_t address, uint32_t size, std::v
     }
     // the caller may end the frame before it writes them: none may be too old then
     for (Made& m : made_)
-        if (std::any_of(found.begin(), found.end(), [&](const Made& f) { return f.number == m.number; })) m.used = frame_;
+        if (std::any_of(found.begin(), found.end(), [&](const Made& f) { return f.is(m); })) m.used = frame_;
     return found;
 }
 
 void Copies::written(const std::vector<Made>& copies) {
     ++version_;
     for (Made& m : made_) {
-        const bool now = std::any_of(copies.begin(), copies.end(), [&](const Made& c) { return c.number == m.number; });
+        const bool now = std::any_of(copies.begin(), copies.end(), [&](const Made& c) { return c.is(m); });
         if (!now) continue;
         m.written = true;
         m.look = false;
@@ -187,7 +208,7 @@ std::vector<Copies::Made> Copies::next_frame() {
 
 void Copies::drop(const std::vector<Made>& copies, std::vector<uint32_t>& gone) {
     for (const Made& c : copies) {
-        const auto i = std::find_if(made_.begin(), made_.end(), [&](const Made& m) { return m.number == c.number; });
+        const auto i = std::find_if(made_.begin(), made_.end(), [&](const Made& m) { return m.is(c); });
         if (i == made_.end()) continue;
         textures_.release(i->number, gone);
         made_.erase(i);

@@ -132,3 +132,4 @@ sortDrawn func 8019BBAC
 hitCheckVecFilter func 8006E688
 hitRays func 80070FBC
 animPoseMain func 80045190
+copyCaptured func 80076658

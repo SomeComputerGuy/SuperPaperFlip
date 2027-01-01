@@ -1079,6 +1079,33 @@ void test_copies() {
         c.source = 640;
         CHECK(!CopyShape(c).exists);
     }
+    {  // the game copies a copy for the graphics chip: both places have its picture, until something new is in one of them
+        CopyRun r;
+        const auto seen = [&](uint32_t at) {
+            Stream s;
+            r.run(textured(s, at, 32, 32, TextureFormat::RGBA8));
+            return r.texture();
+        };
+        Stream s;
+        r.run(copy(s, 0x1000, 32, 32, 6, 0x200));
+        const uint32_t first = r.last_copy();
+        CHECK(!r.f.copied(0x6000, 0x1000, 0x800) && !r.f.copied(0x6000, 0x2000, 0x1000) && !r.f.copied(0x1800, 0x1000, 0x1000));  // a part, something else, over itself
+        CHECK(r.f.copied(0x80006000, 0x80001000, 0x1000) && r.f.copies().size() == 2);
+        r.f.memory_written(0x80006000, 0x1000);  // as the game says it after each of its copies
+        CHECK(seen(0x6000) == first && seen(0x1000) == first && r.written.empty());
+        Stream t;
+        r.run(copy(t, 0x1000, 32, 32, 6, 0x200));  // the next picture at the first place
+        const uint32_t second = r.last_copy();
+        CHECK(second != first && seen(0x1000) == second && seen(0x6000) == first);
+        CHECK(r.f.copied(0x6000, 0x1000, 0x1000) && seen(0x6000) == second && r.f.copies().size() == 2);
+        r.f.cpu_will_read(0x6000, 4);
+        CHECK(r.written.size() == 1 && r.mem[0x6000] == 1 && r.mem[0x6FFF] == 1 && r.mem[0x1000] == 0 && seen(0x1000) == second);
+        CHECK(!r.f.copied(0x3000, 0x6000, 0x1000));  // memory has it
+        r.write(0x6000, 9);
+        CHECK(seen(0x6000) != second && seen(0x1000) == second);
+        r.f.cpu_will_read(0x1000, 4);
+        CHECK(r.written.size() == 2 && r.mem[0x1000] == 2);
+    }
     {  // the copy is the texture, and nothing is written
         CopyRun r;
         Stream s;

@@ -87,10 +87,12 @@ bool goes_on(Cpu* c, PpcFunc own) {
 
 // memcpy (to, from, size); the ranges may overlap. The game copies a picture that the graphics chip has made without
 // DCInvalidateRange: the doors of Flipside Tower while they open. A Wii has it in memory by then.
+uint32_t g_copies_picture = ~0u;  // this function puts a picture aside for a figure that is drawn with it, and only the graphics chip reads that
 void copy_memory(Cpu* c) {
     if (goes_on(c, g_own_copy)) return;
     const uint32_t to = c->r[3], from = c->r[4], size = c->r[5];
     if (!size) return;
+    if (c->lr > g_copies_picture && c->lr < g_copies_picture + 0x36C && g_picture_copied && g_picture_copied(to, from, size)) return;
     if (g_cache_dropped) g_cache_dropped(from, size);
     std::memmove(ppc_ptr(to), ppc_ptr(from), size);
 }
@@ -280,6 +282,7 @@ std::vector<recomp::Native> find_natives(const Map& map) {
             run = n.run, own = n.own, exact = true;
             if (n.address) *n.address = address;
         }
+        if (name == "copyCaptured") g_copies_picture = address;
         if (!run && (name.starts_with("WPAD") || name.starts_with("KPAD"))) run = does_nothing;
         if (run) found.push_back({address, run, own, exact});
     }

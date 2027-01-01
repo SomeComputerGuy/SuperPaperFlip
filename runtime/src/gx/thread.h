@@ -44,6 +44,8 @@ public:
     void memory_written(uint32_t address, uint32_t size);
     // The game is about to read these bytes: a copy of the picture among them comes to memory first.
     void will_read(uint32_t address, uint32_t size);
+    // The game wants to copy these bytes for the graphics chip alone. True: a picture of it is there now without them.
+    bool copied(uint32_t to, uint32_t from, uint32_t size);
     // Everything so far is on its way; for wait_until_drawn().
     uint64_t position() { return ring_.position(); }
     // until the frames up to there are handed to the graphics chip
