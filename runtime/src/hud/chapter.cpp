@@ -893,8 +893,14 @@ void ChapterMap::Page::Placed::place() {
     const auto wordy = [&](size_t i) { return wanted[i].w > 3 * wanted[i].h; };
     // Whose the rooms are first, then what is in them, and last the numbers of the doors: these can stand outside over their door. With many doors that is too far away for some
     const auto many = [&](size_t i) { return std::ranges::count_if(wanted, [&](const Item& o) { return o.mouth >= 0 && o.room == wanted[i].room; }) > 2 || std::ranges::count_if(under.mouths, [&](const Mouth& m) { return m.room == wanted[i].room; }) > 3; };
-    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth >= 0 && many(i)) plate(i);
-    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth < 0) plate(i);
+    const auto first = [&](bool doors) {
+        taken.clear(), brief.assign(plates, false);
+        for (const bool now : {doors, !doors})
+            for (size_t i = 0; i < plates; i++) if (now ? wanted[i].mouth >= 0 && many(i) : wanted[i].mouth < 0) plate(i);
+        return std::ranges::count(brief, true);
+    };
+    // Where a name finds no space then, the names go before the numbers
+    if (const auto lost = first(true); lost && first(false) >= lost) first(true);
     for (size_t i = 0; i < plates; i++) if (wanted[i].mouth >= 0 && !many(i) && wordy(i)) plate(i);
     for (size_t i = plates; i < wanted.size();) {
         size_t to = i;
