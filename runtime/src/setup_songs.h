@@ -11,6 +11,8 @@ namespace setup_songs {
 
 // the next song after `song` that is on the disc (after the last one the first again), or -1; -1 gives the first
 int after(const disc::Partition& disc, int song);
+// The song after a press of R, `forward`, or L: the next one, or this one from its start, early in it the one before. `played`: frames of it
+int step(const disc::Partition& disc, int song, bool forward, uint64_t played);
 
 // One song as it is heard here. The game's songs go round without an end: it goes round twice.
 class Song {

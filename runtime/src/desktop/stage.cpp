@@ -201,6 +201,10 @@ int Stage::event(const SDL_Event& e) {
         case SDLK_SPACE:
             if (!e.key.repeat) return press();
             break;
+        case SDLK_PAGEUP:
+        case SDLK_PAGEDOWN:
+            if (!e.key.repeat) menu_audio::setup_music_step(e.key.key == SDLK_PAGEDOWN);
+            break;
         default: break;
         }
         break;
@@ -224,6 +228,8 @@ int Stage::event(const SDL_Event& e) {
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: hold(1, 0); break;
         case SDL_GAMEPAD_BUTTON_DPAD_UP: hold(0, -1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: hold(0, 1); break;
+        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: menu_audio::setup_music_step(false); break;
+        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: menu_audio::setup_music_step(true); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
         case SDL_GAMEPAD_BUTTON_BACK: return kBack;
         default: break;
@@ -266,7 +272,7 @@ void Stage::tell(ui::Dialog dialog) {
 
 void Stage::tell_info() {
     ui::Dialog d;
-    d.text = page_.info;
+    d.text = page_.info + (page_.music == ui::SetupPage::None ? "" : "\n\n" + ui::text("song_keys"));
     d.buttons = {{ui::text("opt_ok"), ui::Button::Close}};
     tell(std::move(d));
 }

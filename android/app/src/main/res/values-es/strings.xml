@@ -7,6 +7,7 @@
     <string name="game_starting">El juego se está iniciando...</string>
     <string name="compile_running">Preparando el código del juego...</string>
     <string name="compile_info">Estamos preparando el juego para tu dispositivo. Puede tardar varios minutos y algunas actualizaciones de la app lo necesitan de nuevo.\n\nMientras tanto, puedes usar otras apps. Si se interrumpe, seguirá donde se quedó.</string>
+    <string name="song_keys">Mientras suena la música, R / PageDown pasa a la siguiente canción. L / PageUp vuelve al principio de la canción o a la anterior.</string>
     <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
     <string name="compile_failed">Error al preparar el código del juego: %1$s</string>
     <string name="menu_about">Acerca de y licencias</string>

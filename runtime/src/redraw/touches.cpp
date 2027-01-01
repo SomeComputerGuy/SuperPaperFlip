@@ -60,8 +60,11 @@ bool lies_on_ground(uint64_t texture) {
 }
 
 bool light_at_rim(uint64_t texture) {
-    // wicon.tpl 103, a key with a gem, 91, a candle, 112, a mushroom
-    return texture == 0x19A494788B4E7F9E || texture == 0x8BAA508EC5DD84D0 || texture == 0x1EB1083DE2AF4D1F;
+    static constexpr std::array<uint64_t, 7> all = {
+        0x19A494788B4E7F9E, 0x8BAA508EC5DD84D0, 0x1EB1083DE2AF4D1F,                      // wicon.tpl 103, a key with a gem, 91, a candle, 112, a mushroom
+        0x9BF8875D32957ADE, 0xD8B48B35D8A628FC, 0x60C19A03E35A36D0, 0xAA52D7B40076F7D6,  // an eye, two parts of Bowser, one of a Koopa
+    };
+    return std::ranges::find(all, texture) != all.end();
 }
 
 bool loses_lines(uint64_t texture) { return texture == 0xA6AF6FEA79DCA9E2; }  // map/an2_08, a wall of bricks

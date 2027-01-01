@@ -62,6 +62,9 @@ struct LevelPage::Body {
     int card_page = 0;
     std::map<int, std::string> fortunes;      // the fortune teller's texts, once they were read
     bool fortunes_asked = false;
+    using Names = std::map<std::string, std::string, std::less<>>;
+    std::optional<Names> room_names;          // from the disc, once they were read
+    bool room_names_asked = false;
     bool whole = false;                       // the room's map shows all of it, not what is around the player
     bool there = true;                        // all maps are as they have to be
     bool large = false, was_large = false;    // the chapter's map is the large one; as it is drawn
@@ -309,7 +312,7 @@ struct LevelPage::Body {
     // The name of a part of the town without that of the town, which stands over the map
     std::string words_of(const std::string& text) {
         if (text.starts_with("town")) return town(text == "town_ura");
-        if (text.starts_with("room_")) return chapter_name(text, [this](const std::string& key) { return message(key); });
+        if (text.starts_with("room_")) return room_name(text);
         if (!text.starts_with("place_") && !text.starts_with("dungeon_") && !text.starts_with("in_")) return text;
         std::string name = message(text);
         const bool other = text.starts_with("place_town_ura_");
@@ -518,39 +521,68 @@ struct LevelPage::Body {
     }
     // Each language has a folder; the one that the game reads has this text for the place.
     static constexpr const char* kNameOfAPlace = "place_town_02";
+    struct Folder { const char* name; ChapterRoomName::Language language; };
+    void texts_of(const Folder& folder, const std::string& name, auto&& take) const {
+        const bool japanese = folder.language == ChapterRoomName::Japanese;
+        std::vector<uint8_t> file;
+        if (!from.file(std::string("msg/") + folder.name + '/' + name, file)) return;
+        const std::string_view all((const char*)file.data(), file.size());
+        for (size_t at = 0; at < all.size();) {
+            const size_t end = all.find('\0', at), last = end == all.npos ? end : all.find('\0', end + 1);
+            if (last == all.npos) return;
+            const std::string_view text = all.substr(end + 1, last - end - 1);
+            take(all.substr(at, end - at), [&] { return japanese ? item_names::from_japanese(item_names::plain(text, true)) : item_names::plain(text); });
+            at = last + 1;
+        }
+    }
+    std::optional<Folder> folder_of(const std::string& place) const {
+        using enum ChapterRoomName::Language;
+        for (const Folder& folder : {Folder{"JP", Japanese}, {"KR", Korean}, {"UK", English}, {"US", English}, {"GE", German}, {"FR", French}, {"SP", Spanish}, {"IT", Italian}}) {
+            bool is_it = false;
+            texts_of(folder, "global.txt", [&](std::string_view key, auto&& text) {
+                if (key == kNameOfAPlace) is_it = text() == place;
+            });
+            if (is_it) return folder;
+        }
+        return {};
+    }
     std::map<int, std::string> read_fortunes(const std::string& place) const {
         std::map<int, std::string> out;
-        for (const std::string folder : {"JP", "KR", "UK", "US", "GE", "FR", "SP", "IT"}) {
-            const bool japanese = folder == "JP";
-            const auto words = [&](std::string_view text) { return japanese ? item_names::from_japanese(item_names::plain(text, true)) : item_names::plain(text); };
-            const auto texts_of = [&](const char* name, auto&& take) {
-                std::vector<uint8_t> file;
-                if (!from.file("msg/" + folder + '/' + name, file)) return;
-                const std::string_view all((const char*)file.data(), file.size());
-                for (size_t at = 0; at < all.size();) {
-                    const size_t end = all.find('\0', at), last = end == all.npos ? end : all.find('\0', end + 1);
-                    if (last == all.npos) return;
-                    take(all.substr(at, end - at), all.substr(end + 1, last - end - 1));
-                    at = last + 1;
-                }
-            };
-            bool is_it = false;
-            texts_of("global.txt", [&](std::string_view key, std::string_view text) {
-                if (key == kNameOfAPlace) is_it = words(text) == place;
-            });
-            if (!is_it) continue;
-            constexpr std::string_view kKey = "fortune_teller_";
-            texts_of("machi.txt", [&](std::string_view key, std::string_view text) {
-                if (!key.starts_with(kKey)) return;
-                std::string one = words(text), line;
-                for (const char c : one)
-                    if (c != '\n') line += c;
-                    else if (!line.empty() && line.back() != ' ' && !japanese) line += ' ';
-                out[atoi(std::string(key.substr(kKey.size())).c_str())] = line;
-            });
-            break;
-        }
+        const auto folder = folder_of(place);
+        if (!folder) return out;
+        constexpr std::string_view kKey = "fortune_teller_";
+        texts_of(*folder, "machi.txt", [&](std::string_view key, auto&& text) {
+            if (!key.starts_with(kKey)) return;
+            std::string line;
+            for (const char c : text())
+                if (c != '\n') line += c;
+                else if (!line.empty() && line.back() != ' ' && folder->language != ChapterRoomName::Japanese) line += ' ';
+            out[atoi(std::string(key.substr(kKey.size())).c_str())] = line;
+        });
         return out;
+    }
+    // The names of rooms that stand in the texts of the chapters, of which the game has only one in memory
+    Names read_room_names(const std::string& place) const {
+        Names out;
+        const auto folder = folder_of(place);
+        if (!folder) return out;
+        for (const char* file : {"global.txt", "machi.txt", "stg1.txt", "stg2.txt", "stg3.txt", "stg4.txt", "stg5.txt", "stg6.txt", "stg7.txt", "stg8.txt"})
+            texts_of(*folder, file, [&](std::string_view key, auto&& text) {
+                chapter_names(folder->language, key, text, out);
+            });
+        return out;
+    }
+    std::string room_name(const std::string& room) {
+        if (!room_names_asked && !message(kNameOfAPlace).empty()) {
+            room_names_asked = true;
+            work.run([this, name = message(kNameOfAPlace)]() -> std::function<void()> {
+                auto read = std::make_shared<Names>(read_room_names(name));
+                return [this, read] { room_names = std::move(*read); };
+            });
+        }
+        if (!room_names) return {};
+        const auto i = room_names->find(room);
+        return i == room_names->end() ? kNameless : i->second;
     }
 
     void draw(const std::shared_ptr<const Live>& live, float seconds) {

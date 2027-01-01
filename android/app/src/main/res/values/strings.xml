@@ -10,6 +10,7 @@
     <string name="game_starting">The game is starting...</string>
     <string name="compile_running">Preparing the game code...</string>
     <string name="compile_info">This gets the game ready for your device. It can take several minutes, and some app updates need it again.\n\nFeel free to use other apps while it runs. If it gets interrupted, it picks up where it left off.</string>
+    <string name="song_keys">While the music plays, R / PageDown skips to the next song. L / PageUp starts the song again, or goes back to the one before.</string>
     <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
     <string name="compile_failed">Preparing the game code failed: %1$s</string>
     <string name="menu_about">About and licenses</string>

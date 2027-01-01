@@ -10,6 +10,7 @@ bool has_music(const disc::Partition& disc);
 bool setup_music_on();
 // plays the game's music if the player wants it; without a disc it fades out
 void setup_music(const std::shared_ptr<disc::Partition>& disc);
+void setup_music_step(bool forward);  // as setup_songs::step()
 void toggle_setup_music(const std::shared_ptr<disc::Partition>& disc);
 // of the options over the game
 void prepare(std::shared_ptr<disc::Partition> disc);
