@@ -383,6 +383,16 @@ static void aside_tests() {
     const uint8_t begun[5] = {0x61, 1, 2, 3, 4};
     pipe.write(begun, sizeof begun);
     nothing_stays("it draws", true, [](Cpu* c) { ppc_hw_write(c, 0xCC008000, 0x61000001, 4); });
+    // the game writes everywhere between two times, also where it has not for long
+    bool good = true;
+    for (uint32_t i = 0; i < 200; i++) {
+        const uint32_t at = 0x90200000 + (i * 7919 % 300) * 0x5004;
+        st32(at, i), c.r[5] = at + i % 5 * 0x8000;
+        memory = all();
+        good &= aside::run(&c, c, kThread, [](Cpu* c) { st32(c->r[5], 0xFFFFFFFF), st32(c->r[5] + 0x12340, 1); }) && all() == memory;
+    }
+    check(good, "nor while the game writes in between");
+    aside::no_more();
     nothing_stays("it gives a device an order", false, [](Cpu* c) { st32(kData, 9), ppc_hw_write(c, 0xCD006800, 1, 4); });
     nothing_stays("it waits for a time that does not come", false, [](Cpu* c) { for (;;) c->budget -= 100000, ppc_clock(c); });
     nothing_stays("it waits for another thread", false, [](Cpu* c) { st16(kThread + 0x2C8, 4), c->r[3] = 0, select_thread(c); });

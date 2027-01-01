@@ -31,22 +31,28 @@ void (*g_check)(bool after) = nullptr;
 namespace {
 
 // ---- memory
+//
+// To be told of each first write, all memory is closed for writing meanwhile. Opening and closing takes a while for each page, and
+// most of them are never written: those stay closed afterwards too, in parts. The game's first write to such a part opens it.
 
 struct Region { uint32_t at, size; };
 constexpr Region kRegions[] = {{guestmap::kTextBase, guestmap::kTextSize}, {guestmap::kTextBase + guestmap::kUncached, guestmap::kTextSize},
                                {guestmap::kMem2Base, guestmap::kMem2Size}, {guestmap::kMem2Base + guestmap::kUncached, guestmap::kMem2Size},
                                {guestmap::kLockedCache, guestmap::kLockedCacheSize}};
 constexpr uint32_t kRoom = guestmap::kTextSize + guestmap::kMem2Size + guestmap::kLockedCacheSize, kAll = 2 * kRoom - guestmap::kLockedCacheSize;
+constexpr uint32_t kPart = 1 << 16;
 constexpr uint8_t kForgotten = 60;  // times that a page was not changed
+constexpr uint32_t kProbed = 32;    // one in so many open parts stays closed each time, to find out whether the game writes there
 
 uint32_t g_page = 0;                // bytes in one
 uint8_t* g_copies = nullptr;        // room for all pages; only what is used takes memory
 std::vector<uint32_t> g_kept;       // the page of each copy
-std::atomic<uint32_t> g_count{0};
+uint32_t g_count = 0;
 std::vector<uint8_t> g_has, g_unchanged;  // for each page: it is kept; how often it was kept for nothing
 std::vector<uint32_t> g_usual;      // pages that were changed lately, in order: kept at once, as that costs less than being told
-std::atomic<bool> g_watching{false};
-std::atomic<uint32_t> g_late{0};
+std::vector<uint8_t> g_open;        // for each part: its pages may be written, at least when nothing is watched
+bool g_watching = false;
+uint32_t g_late = 0, g_round = 0;
 std::atomic_flag g_busy = ATOMIC_FLAG_INIT;
 Counts g_counts{};
 
@@ -67,26 +73,50 @@ bool page_of(const void* address, uint32_t& page) {
     }
     return false;
 }
+uint32_t part_of(uint32_t page) { return page / (kPart / g_page); }
+void may_write(uint32_t first, uint32_t end, bool on) {  // pages
+    if (end > first && !platform::may_write(place(first), (size_t)(end - first) * g_page, on)) fatal("the console's memory cannot be watched: %s", platform::last_error().c_str());
+}
+struct Busy {
+    Busy() { while (g_busy.test_and_set(std::memory_order_acquire)) {} }
+    ~Busy() { g_busy.clear(std::memory_order_release); }
+};
+// Runs of open parts, as pages
+template <typename F> void each_open(F&& what) {
+    uint32_t begins = 0;
+    for (const Region& r : kRegions) {
+        const uint32_t end = begins + (r.size + kPart - 1) / kPart;
+        for (uint32_t i = begins; i < end;) {
+            uint32_t k = i;
+            while (k < end && g_open[k]) k++;
+            if (k > i) what(i * (kPart / g_page), std::min(k * (kPart / g_page), (uint32_t)g_has.size()));
+            i = k + 1;
+        }
+        begins = end;
+    }
+}
 void keep(uint32_t page) {
-    const uint32_t n = g_count.load(std::memory_order_relaxed);
-    memcpy(g_copies + (size_t)n * g_page, place(page), g_page);
-    g_kept[n] = page, g_has[page] = 1;
-    g_count.store(n + 1, std::memory_order_relaxed);
+    memcpy(g_copies + (size_t)g_count * g_page, place(page), g_page);
+    g_kept[g_count++] = page, g_has[page] = 1;
 }
 
 // In a signal handler, of any thread.
 bool written(void* address) {
     uint32_t page;
     if (!page_of(address, page)) return false;
-    while (g_busy.test_and_set(std::memory_order_acquire)) {}
-    bool good = true;
-    if (!g_watching.load(std::memory_order_relaxed)) good = g_late.fetch_add(1) < 100;  // it has become free since
-    else if (!g_has[page]) {
-        good = g_count.load(std::memory_order_relaxed) < g_kept.size();
-        if (good) keep(page), g_counts.faults++, good = platform::may_write(place(page), g_page, true);
+    const Busy busy;
+    const uint32_t part = part_of(page);
+    if (g_watching) {
+        if (g_has[page]) return true;  // another thread was first
+        if (g_count == g_kept.size()) return false;
+        keep(page), g_counts.faults++;
+        g_open[part] = 1;
+        return platform::may_write(place(page), g_page, true);
     }
-    g_busy.clear(std::memory_order_release);
-    return good;
+    if (g_open[part]) return g_late++ < 100;  // it has become free since
+    g_open[part] = 1, g_counts.opened++;
+    const uint32_t first = part * (kPart / g_page);
+    return platform::may_write(place(first), (size_t)(std::min(first + kPart / g_page, (uint32_t)g_has.size()) - first) * g_page, true);
 }
 
 void watch_memory() {
@@ -94,30 +124,33 @@ void watch_memory() {
         g_page = (uint32_t)platform::page_size();
         g_copies = (uint8_t*)platform::room_for(kRoom);
         g_kept.resize(kRoom / g_page), g_has.resize(kAll / g_page), g_unchanged.resize(kAll / g_page);
+        g_open.assign((kAll + kPart - 1) / kPart, 1);
         platform::catch_writes(written);
     }
+    const Busy busy;
     g_late = 0, g_count = 0;
-    for (uint32_t page : g_usual) keep(page);
+    for (const uint32_t page : g_usual) {
+        keep(page);
+        if (uint8_t& open = g_open[part_of(page)]; !open) open = 1, may_write(page, page + 1, true);
+    }
     g_watching = true;
     auto usual = g_usual.begin();
-    uint32_t first = 0;
-    for (const Region& r : kRegions) {
-        const uint32_t end = first + r.size / g_page;
-        while (first < end) {
-            const uint32_t stop = usual != g_usual.end() && *usual < end ? *usual++ : end;
-            if (stop > first && !platform::may_write(place(first), (size_t)(stop - first) * g_page, false)) fatal("the console's memory cannot be watched: %s", platform::last_error().c_str());
-            first = stop == end ? end : stop + 1;
-        }
-    }
+    each_open([&](uint32_t first, uint32_t end) {
+        for (; usual != g_usual.end() && *usual < end; first = *usual++ + 1) may_write(first, *usual, false);
+        may_write(first, end, false);
+    });
 }
 
 void bring_back_memory() {
-    const uint32_t count = g_count;
-    for (const Region& r : kRegions)
-        if (!platform::may_write(ppc_ptr(r.at), r.size, true)) fatal("the console's memory cannot be written again: %s", platform::last_error().c_str());
+    const Busy busy;
     g_watching = false;
+    g_round++;
+    for (uint32_t part = g_round % kProbed; part < g_open.size(); part += kProbed)
+        g_open[part] = 0;
+    for (uint32_t i = 0; i < g_count; i++) g_open[part_of(g_kept[i])] = 1;
+    each_open([](uint32_t first, uint32_t end) { may_write(first, end, true); });
     g_usual.clear();
-    for (uint32_t i = count; i-- > 0;) {  // through two addresses the same page may be kept twice: the first one counts
+    for (uint32_t i = g_count; i-- > 0;) {  // through two addresses the same page may be kept twice: the first one counts
         const uint32_t page = g_kept[i];
         uint8_t *at = place(page), *copy = g_copies + (size_t)i * g_page;
         g_has[page] = 0;
@@ -126,7 +159,7 @@ void bring_back_memory() {
         if (g_unchanged[page] < kForgotten) g_usual.push_back(page);
     }
     std::ranges::sort(g_usual);
-    g_counts.times++, g_counts.pages += count;
+    g_counts.times++, g_counts.pages += g_count;
 }
 
 struct Stays { uint32_t address; std::vector<uint8_t> bytes; };
@@ -145,12 +178,12 @@ void only_reports(Cpu* c) {
     machine.interrupts.cause = 0, machine.interrupts.timer = 0;
     interrupts_loaded();
     machine.time_offset += v.field_start + v.field_ticks - std::min(now(c), v.field_start + v.field_ticks);
-    set_own_event(c, {now(c) + kLongest * v.field_ticks, [](Cpu*) -> bool { leave("it takes too long"); }});
+    set_own_event(c, {now(c) + kLongest * v.field_ticks, [](Cpu* c) -> bool { leave(c, "it takes too long"); }});
 }
 
 jmp_buf g_out;
 std::atomic<bool> g_running{false};
-const char* g_why = "";
+char g_why[160] = "";
 Machine g_machine;  // as it was
 
 void command(uint8_t op, uint8_t again = 0) {  // in a line of its own; `again`: so many bytes come once more after it
@@ -164,12 +197,19 @@ void wait_for_graphics() {
 
 }  // namespace
 
+void no_more() {
+    if (!g_page) return;
+    const Busy busy;
+    std::ranges::fill(g_open, 1);
+    each_open([](uint32_t first, uint32_t end) { may_write(first, end, true); });
+}
+
 bool running() { return g_running.load(std::memory_order_relaxed); }
 const char* why() { return g_why; }
 const Counts& counts() { return g_counts; }
 
-void leave(const char* why) {
-    g_why = why;
+void leave(Cpu* c, const char* why) {
+    snprintf(g_why, sizeof g_why, "%s (sixtieth %u, called from %08X)", why, g_machine.video.fields, c->lr);
     longjmp(g_out, 1);
 }
 
@@ -182,7 +222,7 @@ bool run(Cpu* c, const Cpu& as, uint32_t thread, void (*what)(Cpu*)) {
     hardware::flush_pipe(c);
     gx::Pipe& pipe = hardware::pipe();
     const gx::Pipe::State pipe_was = pipe.state();
-    if (!pipe_was.linked) return g_why = "the game is making a list of graphics commands", false;
+    if (!pipe_was.linked) return strcpy(g_why, "the game is making a list of graphics commands"), false;
     if (g_check) g_check(false);
     wait_for_graphics();
     hold_signals(true);

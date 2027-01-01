@@ -190,7 +190,7 @@ void matrix_loaded(Cpu* c) {  // r3
 // it draws that one. In this wait the pictures between are drawn, by the functions of the same loop, and nothing of them stays (aside.h).
 // The game does all it does as if they had not been, its own picture too.
 
-constexpr uint32_t kRefusedFor = 300;  // steps
+constexpr uint32_t kRefusedFor = 10, kLongestRefused = 320;  // steps, and twice as many each time that it fails again
 
 // What drawing sees of the time: on the console the retrace has been, and the game has counted it.
 void count_retrace() {
@@ -201,6 +201,8 @@ void count_retrace() {
     for (const auto& k : kClocks)
         if (!(stopped & k.unless)) st64(g + k.at, ld64(g + k.at) + by);
 }
+
+uint32_t g_refused_for = kRefusedFor;
 
 void draw_ahead(Cpu* c) {
     st32(kAhead, 1);
@@ -216,7 +218,10 @@ void picture(Cpu* c) {
     if (g_drawn_step != g_step) std::erase_if(g_drawings, [](const auto& d) { return g_step - d.second.step > 1; });
     if (!console::aside::run(c, g_there, g_thread, draw_ahead)) {
         LOG("[rate] a picture between two steps cannot be drawn: %s", console::aside::why());
-        g_refused_until = g_step + kRefusedFor;
+        g_refused_until = g_step + g_refused_for;
+        g_refused_for = std::min(2 * g_refused_for, kLongestRefused);
+    } else {
+        g_refused_for = kRefusedFor;
     }
     g_drawing = nullptr, g_left = 0, g_drawn_step = g_step;
 }
@@ -268,7 +273,9 @@ float left() { return g_left; }
 void retrace(Cpu* c) {
     g_waits = false;
     // of a scene that is wound on only few pictures are seen
+    const uint32_t before = g_parts;
     g_parts = scenes::fast() ? 1 : (uint32_t)wanted() / 60, g_part = 1;
+    if (g_parts == 1 && before > 1) console::aside::no_more();
     const auto& v = console::machine.video;
     if (g_parts > 1) console::set_own_event(c, {v.field_start + v.field_ticks / g_parts, part_ends});
 }

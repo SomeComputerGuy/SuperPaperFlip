@@ -50,7 +50,7 @@ inline void check(bool after) {
 inline void begin(uint32_t each) { g_each = each, console::aside::g_check = check; }
 inline void end() {
     const auto& c = console::aside::counts();
-    if (c.times) printf("pictures between %llu, pages kept for each %.1f, %.1f of them when they were written\n", (unsigned long long)c.times, (double)c.pages / (double)c.times, (double)c.faults / (double)c.times);
+    if (c.times) printf("pictures between %llu, pages kept for each %.1f, %.1f of them when they were written, parts opened for the game %.1f\n", (unsigned long long)c.times, (double)c.pages / (double)c.times, (double)c.faults / (double)c.times, (double)c.opened / (double)c.times);
     if (!g_each) return;
     printf("looked after %u of %u: %u with something changed\n", g_looked, g_pictures, g_bad);
     uint32_t n = 0;

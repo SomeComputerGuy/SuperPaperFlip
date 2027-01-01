@@ -16,15 +16,17 @@ namespace console::aside {
 // (leave()); nothing stays of that either.
 bool run(Cpu* c, const Cpu& as, uint32_t thread, void (*what)(Cpu*));
 bool running();
-[[noreturn]] void leave(const char* why);  // out of `what`
+[[noreturn]] void leave(Cpu* c, const char* why);  // out of `what`
 const char* why();                         // the last one
+
+void no_more();                            // for now: writing memory costs nothing again
 
 // On the graphics thread: these bytes belong to what was there before, and stay.
 void stays(uint32_t address, const uint8_t* bytes, uint32_t size);
 
 // for tests: called before (false) and after (true) each time
 extern void (*g_check)(bool after);
-struct Counts { uint64_t times, pages, faults; };
+struct Counts { uint64_t times, pages, faults, opened; };  // opened: the game wrote where it seldom does
 const Counts& counts();
 
 }  // namespace console::aside

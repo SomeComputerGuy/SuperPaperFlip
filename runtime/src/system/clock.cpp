@@ -87,7 +87,7 @@ void run_events(Cpu* c) {
 
 void skip_to_next(Cpu* c) {
     const uint64_t next = std::min(earliest(), g_own.at);
-    if (next == kNever && aside::running()) aside::leave("it waits for another thread");
+    if (next == kNever && aside::running()) aside::leave(c, "it waits for another thread");
     if (next == kNever) fatal("every thread waits, and nothing is going to happen");
     if (next <= now(c)) return;
     state().next = next;
