@@ -152,6 +152,7 @@ void maps() {
     strcpy(t.s.room, "dan_21"), t.s.numbers[0] = 19, t.run(60);
     const auto chests = [&] { return std::ranges::count_if(t.all, [](const Piece& p) { return p.kind == Piece::Picture && p.y > 750 && p.y < 880; }); };
     check(t.says("<dungeon_001>  <dungeon_002> 20") && t.says("100") && chests() == 9, "the floor of the Pit, and the chests that are left");
+    check(t.tap("filter." + std::to_string((int)art::Sign::Things)).what == Order::Filters && !chests() && t.tap("filter." + std::to_string((int)art::Sign::Things)).what == Order::Filters, "which can be switched off there, too");
     t.s.flags[434 / 32] |= 1u << 434 % 32, t.run();
     check(chests() == 8, "one less when it was opened");
     t.s.numbers[0] = 109, t.run();

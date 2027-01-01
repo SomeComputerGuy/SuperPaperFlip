@@ -71,6 +71,7 @@ struct LevelPage::Body {
     ChapterMap chapter;
     Choices choices;
     uint32_t signs() const { return ~choices.hidden; }
+    bool stage_things = false;                // the row of numbers has some to show
     int card_page = 0;
     std::map<int, std::string> fortunes;      // the fortune teller's texts, once they were read
     bool fortunes_asked = false;
@@ -179,7 +180,7 @@ struct LevelPage::Body {
     float filters(float right) {
         constexpr float kSide = 92, kBetween = 8;
         const int here = chapter_room(plan.room);
-        uint32_t kinds = room.kinds();
+        uint32_t kinds = room.kinds() | (uint32_t)stage_things << (int)art::Sign::Things;
         for (const int one : chapter_open(here, s)) {
             const Counts all = chapter_counts(one, s, choices.spoilers);
             for (size_t i = 0; i < all.size(); i++) kinds |= (uint32_t)(all[i] != 0) << i;
@@ -263,10 +264,13 @@ struct LevelPage::Body {
             const Rect at{r.x + (float)i * (w + gap), r.y, w, r.h};
             plate(at, colour, i == now ? kChosen + 0.15f : i < now ? 0.12f : 0.25f, 1, 8);
             text(std::to_string(label(i)), {at.x + 2, at.y + 8, w - 4, r.h * 0.42f}, kSmall, i < now ? kFaint : kLetters);
-            if (things(i) && signs() >> (int)art::Sign::Things & 1) picture(room.sign(art::Sign::Things), {at.x + 2, at.y + r.h * 0.5f, w - 4, r.h * 0.42f});
+            const bool has = things(i);
+            stage_things |= has;
+            if (has && signs() >> (int)art::Sign::Things & 1) picture(room.sign(art::Sign::Things), {at.x + 2, at.y + r.h * 0.5f, w - 4, r.h * 0.42f});
         }
     }
     bool stages(const Rect& r) {
+        stage_things = false;
         if (const int now = floor()) {  // the chest of each tenth floor
             const int from = now > 100 ? 100 : 0;
             stages(r, 10, (now - from - 1) / 10, [](int i) { return 10 * (i + 1); }, [&](int i) { return i < 9 && !s.flag((uint32_t)(433 + i + (from ? 9 : 0))); });
