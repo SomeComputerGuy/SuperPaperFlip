@@ -71,8 +71,9 @@ final class MenuMusic {
     }
 
     static final class Player extends Thread {
-        private int song;
-        private volatile long at, written;  // in frames: in the song, and handed to Android
+        private final Object places = new Object();
+        private int song, before = -1;     // `before`: the one until now, of which some can still wait to be heard
+        private long at, beforeAt, written;  // in frames: in each of them, and handed to Android. This thread changes all of these, under `places`
         private final Level level = new Level();
         private final IntUnaryOperator next;
         private volatile boolean done;
@@ -98,14 +99,17 @@ final class MenuMusic {
             } catch (IllegalStateException ignored) {}
         }
 
-        /** the frame of the song that is heard now */
-        long heard() {
+        /** the song that is heard now, and its frame; this thread can be in the next song already */
+        long[] heard() {
             AudioTrack t = track;
-            long waits = 0;
-            try {
-                if (t != null) waits = written - (t.getPlaybackHeadPosition() & 0xFFFFFFFFL);
-            } catch (IllegalStateException ignored) {}
-            return Math.max(0, at - Math.max(0, waits));
+            synchronized (places) {
+                long waits = 0;
+                try {
+                    if (t != null) waits = Math.max(0, written - (t.getPlaybackHeadPosition() & 0xFFFFFFFFL));
+                } catch (IllegalStateException ignored) {}
+                if (waits <= at || before < 0) return new long[] {song, Math.max(0, at - waits)};
+                return new long[] {before, Math.max(0, beforeAt - (waits - at))};
+            }
         }
 
         void halt() {
@@ -140,9 +144,16 @@ final class MenuMusic {
                         }
                         Native.closeSong(stream);
                         stream = 0;
-                        at = 0;
                         if (BuildConfig.DEBUG && out != null) Log.i("superpaperflip", "[music] song " + song + " ended, " + out.getUnderrunCount() + " gaps so far");
-                        song = next.applyAsInt(song);
+                        int following = next.applyAsInt(song);
+                        synchronized (places) {
+                            if (at > 0) {
+                                before = song;
+                                beforeAt = at;
+                            }
+                            song = following;
+                            at = 0;
+                        }
                         if (song < 0) break;
                         stream = Native.openSong(song, 0, info);
                         ending = false;
@@ -164,14 +175,16 @@ final class MenuMusic {
                         if (!done) out.play();
                     }
                     long left = info[1] - at;
-                    at += n;
                     if (!ending && left <= (long) END_MS * rate / 1000) {  // the game's songs have no end of their own
                         ending = true;
                         level.fade(0, left * 1000 / rate, rate);
                     }
                     level.process(pcm, 2 * n, 2);
                     if (!done) out.write(pcm, 0, 2 * n);
-                    written += n;
+                    synchronized (places) {
+                        at += n;
+                        written += n;
+                    }
                 }
             } catch (RuntimeException e) {
                 Log.w("superpaperflip", "menu music stopped", e);

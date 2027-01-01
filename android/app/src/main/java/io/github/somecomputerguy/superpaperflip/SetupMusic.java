@@ -17,7 +17,7 @@ final class SetupMusic {
     private static volatile MenuMusic.Player player;
     private static AudioFocusRequest focus;
     private static long at, left = -ECHO_MS;  // left: when it was stopped last; Android calls it active for a moment after
-    private static volatile int song = -1;  // the first one
+    private static int song = -1;  // the first one
 
     /** whether the opened disc has any */
     static boolean there() { return Native.songAfter(-1) >= 0; }
@@ -40,14 +40,7 @@ final class SetupMusic {
 
     private static void start() {
         if (song < 0) song = Native.songAfter(-1);
-        final MenuMusic.Player[] p = new MenuMusic.Player[1];
-        player = p[0] = new MenuMusic.Player(song, at, s -> {
-            final int next = Native.songAfter(s);
-            synchronized (SetupMusic.class) {
-                if (player == p[0]) song = next;  // else the player has chosen another one meanwhile
-            }
-            return next;
-        });
+        player = new MenuMusic.Player(song, at, Native::songAfter);
         player.start();
     }
 
@@ -66,10 +59,8 @@ final class SetupMusic {
 
     private static void step(boolean forward) {
         final MenuMusic.Player p = player;
-        synchronized (SetupMusic.class) {
-            song = Native.songStep(song, forward, p.heard());
-            player = null;
-        }
+        final long[] heard = p.heard();
+        song = Native.songStep((int) heard[0], forward, heard[1]);
         at = 0;
         p.fadeOut(CUT_MS);
         new Handler(Looper.getMainLooper()).postDelayed(p::halt, 2 * CUT_MS);
@@ -80,7 +71,9 @@ final class SetupMusic {
         MenuMusic.Player p = player;
         player = null;
         if (p == null) return;
-        at = p.heard();
+        final long[] heard = p.heard();
+        song = (int) heard[0];
+        at = heard[1];
         if (!fade || !p.isAlive()) {
             p.halt();
             return;

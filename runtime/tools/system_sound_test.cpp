@@ -9,6 +9,8 @@
 #include "audio_out.h"
 #include "audio_queue.h"
 #include "audio_rate.h"
+#include "disc/partition.h"
+#include "setup_songs.h"
 #include "system/sound_mixer.h"
 #include "system_test.h"
 
@@ -128,7 +130,32 @@ void device() {
 
 }  // namespace
 
+// R and L on the page that prepares the game
+class SomeSongs : public disc::Partition {
+public:
+    SomeSongs(std::initializer_list<const char*> names) {
+        for (const char* name : names) parts_[parts_.size() * 64] = {std::string("sound/") + name + ".brstm", 32};
+    }
+
+protected:
+    bool read_part(uint64_t, const Part&, uint32_t, uint32_t, uint8_t*) override { return false; }
+};
+static void songs() {
+    using namespace setup_songs;
+    constexpr uint64_t kSecond = 22050;
+    const SomeSongs some{"map_stg1_1_44k_e_lp", "map_stg2_1_e3_44k_lp", "map_100f_44k_lp"};  // others are not on this disc
+    const int first = after(some, -1), second = after(some, first), last = after(some, second);
+    check(first >= 0 && first < second && second < last && after(some, last) == first, "the songs that are on the disc follow each other, round and round");
+    check(step(some, first, true, 0) == second && step(some, last, true, 100 * kSecond) == first, "R: the next song");
+    check(step(some, second, false, 2 * kSecond) == first && step(some, first, false, 0) == last, "L, early in a song: the one before");
+    check(step(some, second, false, 3 * kSecond) == second, "L, later: the same from its start");
+    const SomeSongs one{"map_stg2_1_e3_44k_lp"}, none{};
+    check(step(one, second, true, 0) == second && step(one, second, false, 0) == second, "with a single song it is always that one");
+    check(after(none, -1) < 0 && step(none, first, true, 0) < 0 && step(none, first, false, 0) < 0, "a disc without songs has none");
+}
+
 void sound_tests() {
     voices();
     device();
+    songs();
 }
