@@ -1,13 +1,26 @@
 #version 450
-layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv; } pc;  // part: what is shown of the picture, in texels: offset, size
+#extension GL_GOOGLE_include_directive : require
+#ifdef BETWEEN
+layout(push_constant) uniform PC {
+    vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv;
+    vec4 between;  // the size of the pictures of the movement; the picture's width and height for 1/16 pixel
+    vec4 moment;   // 0 the picture before, 1 this one; offset of the one before
+} pc;
+#else
+layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv; } pc;
+#endif
+// part: what is shown of the picture, in texels: offset, size
 layout(set = 0, binding = 0) uniform sampler2D tex;
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 color;
+#ifdef BETWEEN
+#include "between.glsl"
+#endif
 // Sharp upscaling (opts.y = strength of the extra sharpening; 0 = bilinear, the classic view):
 // Catmull-Rom bicubic in 4 bilinear taps and the 2x2 texels in the middle, sharpened against the
 // bilinear picture and kept within those 2x2 source texels, so edges get crisper without halos.
 // Only where the picture is enlarged.
-vec3 upscale(vec2 pos, vec2 first, vec2 last, float sharp) {
+vec3 upscale(sampler2D tex, vec2 pos, vec2 first, vec2 last, float sharp) {
     vec2 size = vec2(textureSize(tex, 0));
     vec2 tc = floor(pos - 0.5) + 0.5;
     vec2 f = pos - tc, r = 1.0 - f;
@@ -38,12 +51,20 @@ vec3 television(vec3 c) {
     vec2 side = uv * (1.0 - uv) * 4.0;
     return clamp(c * mix(1.0, pow(side.x * side.y, 0.12), pc.tv.x * 0.8), 0.0, 1.0);
 }
+vec3 seen(sampler2D tex, vec2 from, vec2 at, bool enlarged) {
+    vec2 first = from + 0.5, last = from + pc.part.zw - 0.5;  // the middle of the outermost texels: nothing beside the part is seen
+    vec2 pos = clamp(from + at * pc.part.zw, first, last);
+    return enlarged && pc.opts.y > 0.0 ? upscale(tex, pos, first, last, pc.opts.y) : textureLod(tex, pos / vec2(textureSize(tex, 0)), 0.0).rgb;
+}
 void main() {
-    vec2 first = pc.part.xy + 0.5, last = pc.part.xy + pc.part.zw - 0.5;  // the middle of the outermost texels: nothing beside the part is seen
-    vec2 pos = clamp(pc.part.xy + uv * pc.part.zw, first, last);
     vec2 d = max(fwidth(uv) * pc.part.zw, vec2(1e-4));  // source texels per screen pixel
     bool enlarged = max(d.x, d.y) < 0.95;
-    vec3 c = enlarged && pc.opts.y > 0.0 ? upscale(pos, first, last, pc.opts.y) : textureLod(tex, pos / vec2(textureSize(tex, 0)), 0.0).rgb;
+#ifdef BETWEEN
+    vec2 at = uv;
+    vec3 c = moved(at) ? seen(tex_before, pc.moment.yz, at, enlarged) : seen(tex, pc.part.xy, at, enlarged);
+#else
+    vec3 c = seen(tex, pc.part.xy, uv, enlarged);
+#endif
     c = clamp(c, 0.0, 1.0);
     if (pc.tv.x > 0.0) c = television(c);
     // opts.x: the scan buffer is sRGB, i.e. the display encodes (the window surface is UNORM)

@@ -456,7 +456,7 @@ void set_thread_name(const char* name) {
     SetThreadStackGuarantee(&room);
 }
 
-void perf_hint_frame() {}
+void perf_hint_frame(int64_t) {}
 
 namespace {
 bool may_change() {

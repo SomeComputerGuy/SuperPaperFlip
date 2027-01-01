@@ -362,7 +362,7 @@ bool scene(Image& picture, Image& other, Image& depth, const Distance& distance)
 
 Enlarged enlarge(Image& from, const VkRect2D& part, uint32_t width, uint32_t height, int place) {
     const Made &easu = made(EASU, VK_FORMAT_R8G8B8A8_UNORM), &rcas = made(RCAS, VK_FORMAT_R8G8B8A8_UNORM);
-    Target &first = g_large[place][0], &last = g_large[place][1];
+    Target &first = g_large[std::min(place, kPlaces - kBetweenPlaces)][0], &last = g_large[place][1];
     if (!easu.pipe || !rcas.pipe || !ensure(first, width, height, VK_FORMAT_R8G8B8A8_UNORM, easu.pass) || !ensure(last, width, height, VK_FORMAT_R8G8B8A8_UNORM, rcas.pass)) return {};
     Push push;
     push.size[0] = (float)part.extent.width, push.size[1] = (float)part.extent.height, push.size[2] = (float)width, push.size[3] = (float)height;

@@ -34,6 +34,7 @@ void keep_answering(const std::function<void()>& change);
 bool event(const SDL_Event& e);
 void tick();
 float refresh_rate();
+float own_rate();  // of the display while no other mode is chosen for the game: its modes are as fast as the pictures need
 void tell_display();  // its real size, for live::display_lines()
 SDL_Window* game();
 SDL_Renderer* renderer(SDL_Window* window);  // for a note over the game

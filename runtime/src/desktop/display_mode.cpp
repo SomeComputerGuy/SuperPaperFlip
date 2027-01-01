@@ -6,7 +6,7 @@
 #include <memory>
 #include <tuple>
 
-#include "../live.h"
+#include "lossless.h"
 #include "options.h"
 
 namespace desktop::display_mode {
@@ -39,8 +39,9 @@ std::optional<SDL_DisplayMode> wanted(SDL_DisplayID display) {
     if (!options::in_use("match_display", 0) || height <= 0 || !desktop || desktop->w <= 0 || desktop->h <= 0) return {};
     const int width = height * 16 / 9;
     const float hz = rate(desktop);
-    const float wanted = std::min((float)live::frame_rate(), std::round(hz));
-    const auto uneven = [](float hz) { return std::lround(hz) % live::frame_rate() != 0; };
+    const int fps = lossless::fps();
+    const float wanted = std::min((float)fps, std::round(hz));
+    const auto uneven = [&](float hz) { return std::lround(hz) % fps != 0; };
 
     const Listed all(display);
     const auto best_of = [&](float shape) {
@@ -49,7 +50,7 @@ std::optional<SDL_DisplayMode> wanted(SDL_DisplayID display) {
         std::tuple<int64_t, bool, float> best_rank;
         for (const SDL_DisplayMode* m : all) {
             if (!shaped(*m, shape) || pixels(m->w, *m) < width || pixels(m->h, *m) < height || area(*m) >= area(*desktop)) continue;
-            if (std::round(rate(m)) < wanted) continue;
+            if (std::round(rate(m)) < wanted || (fps == 180 && uneven(rate(m)))) continue;
             const std::tuple rank{area(*m), uneven(rate(m)), std::fabs(rate(m) - hz)};
             if (best && rank >= best_rank) continue;
             best = *m;

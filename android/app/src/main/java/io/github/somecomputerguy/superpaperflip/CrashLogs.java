@@ -547,6 +547,8 @@ final class CrashLogs {
         s.append("controllers (USB vendor:product):").append(pads.length() > 0 ? pads : " none").append('\n');
         String commit = Native.buildCommit();
         s.append("app commit ").append(commit.isEmpty() ? "unknown" : commit).append('\n');
+        final File dll = Lossless.dll(a);
+        s.append("Lossless.dll: ").append(dll.isFile() ? dll.length() + " bytes" : "none").append('\n');
         s.append(graphics()).append('\n');
         java.util.TreeMap<String, ?> all = new java.util.TreeMap<>(prefs.getAll());
         StringBuilder set = new StringBuilder("settings:");

@@ -216,7 +216,7 @@ You can also [build it yourself](docs/BUILD.md).
 - **Resolution:** sharper than on the Wii, depending on your display
 - **Edges and enlarging:** SMAA for smooth edges, FSR 1 where the picture is smaller than your display; both off from the start
 - **Your own look:** colors, sharpness, paper shadows, and the lines of an old television; all off from the start
-- **Frame rate:** 60 fps, also with a European disc
+- **Frame rate:** 60 fps, also with a European disc; 120, 180 or 240 fps on a display that can show it, drawn by the game itself or with pictures calculated in between, by the app or by Lossless Scaling, if you have it (new, not tried on a device yet)
 - **Your disc image:** read directly, in all common formats; a changed copy of the game can be loaded anyway, after a warning
 - **Quick start:** straight to your save files, without the safety screens
 - **Mods and cheats:** unlimited HP, free shops and many more, instant text, and a new game without the story at the beginning
@@ -225,7 +225,6 @@ You can also [build it yourself](docs/BUILD.md).
 
 **Planned**
 
-- **Frame rate:** up to 120 fps, at up to 4K if your device can keep up
 - **Two screens:** a map and the HUD on the lower one
 - **Mods:** HD textures, and your own mods
 - **Rumble**
@@ -374,6 +373,21 @@ Switch them on and off while you play. Back up your save first.
 <summary><b>Frame rate and graphics</b></summary>
 
 - The game runs at 60 fps, as on the Wii, also with a European disc.
+- **120, 180 or 240 fps:** under **Graphics > Frame rate**, in three ways. All are new and not tried on a device yet.
+  - The list has what your display can show: 120 fps from about 120 Hz on, 240 fps from about 240 Hz on. 180 fps is there only where every picture stands equally long, for example at 180 or 360 Hz.
+  - On displays with 144 or 165 Hz, 120 fps are slightly uneven: some pictures stand longer than others.
+  - The game itself always runs 60 times a second, as on the Wii. So nothing in it gets faster, and the buttons do not react faster either.
+- **Native:** every picture is drawn completely. In those between two steps of the game, everything that moves, and the view, is drawn a part of its way further.
+  - It adds no delay and looks the cleanest, but your device draws two, three or four times as much. What it cannot keep up with makes the game slower.
+  - Fades, sliding textures and appearing letters still change 60 times a second. In comparisons with 60 fps, most of the rooms tried were exactly equal. In some, positions differed a little, or a sound or the start of a room came up to a sixtieth of a second earlier or later. No hit, coin or door was different.
+- **Interpolated:** the app calculates the pictures in between. It needs no other file.
+  - On a Raspberry Pi 4 at 480p and 720p, the first picture in between took 35 to 60 % of the graphics chip's time for one of the game, and each further one 15 to 35 %. Other devices are not measured yet.
+  - It adds about one picture of delay. When the room changes or the view switches between 2D and 3D, the game's own picture stays for a moment longer instead.
+- **Lossless Scaling:** calculates such pictures in another way.
+  - It needs `Lossless.dll` from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (tested with 3.2.2). The app does not contain it.
+  - Copy the file to your device and choose it under **Graphics > Frame generation**, then choose the **Frame rate** above.
+  - It adds about one picture of delay and takes a part of the graphics chip.
+- **Both together:** on a display with 240 Hz, 240 fps are also there as 120 drawn pictures and one calculated after each.
 - **Resolution:** under **Graphics > Resolution** in the options. **Automatic** fits your screen, on a TV with Android up to 1440p.
 - **Too slow?** Choose a lower resolution there, or let the game measure what your device can hold: stand in a busy place, then **Graphics > Find the best settings** (about a minute).
 - **Enlarging:** on the same page as the resolution, how a picture smaller than your display is made larger.
@@ -447,4 +461,5 @@ The program shows the full license texts under **About and licenses**.
 </details>
 
 - **License:** [GNU General Public License](LICENSE), version 3 or any later version. Files that say MPL-2.0, and files from Paint Splash without a notice of their own, can also be used under the [Mozilla Public License 2.0](licenses/LICENSE-MPL-2.0.txt).
+- **Lossless frame generation** (`runtime/src/vk/lsfg.cpp`) is our own code. The LSFG shaders that it runs are not part of this project: the app reads them from your own `Lossless.dll`.
 - **Build it yourself:** [Here is how](docs/BUILD.md)

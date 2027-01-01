@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "device_report.h"
@@ -19,6 +20,7 @@
 #include "recomp_table.h"
 #include "redraw/buttons.h"
 #include "runtime.h"
+#include "vk/between.h"
 #include "vk/looks.h"
 #include "vk/gx_renderer.h"
 #include "vk/vk_window.h"
@@ -54,7 +56,9 @@ uint32_t g_largest_index = 0xFFFFFFFF;
                "  --depth <form>     24, 24s (with stencil) or float instead of the first of them that the chip has\n"
                "  --small-indices    as on a graphics chip whose indices have 24 bits (Raspberry Pi 4)\n"
                "  --all-pixels       looks at the empty parts of large layers, too, and at each of several layers\n"
-               "  --time <n>         draws each frame n times without a pause and prints how long it takes\n",
+               "  --time <n>         draws each frame n times without a pause and prints how long it takes\n"
+               "  --between <n>      makes n - 1 pictures between each two frames, too: <number>_<k>.png; with --time each frame and the one before it in turn\n"
+               "  --half             draws only every second frame, so that a picture in between can be compared with the one left out\n",
                stderr);
     std::exit(2);
 }
@@ -126,7 +130,7 @@ private:
     }
 };
 
-void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, const Processor& processor, int loops, int times, int build_from) {
+void play(const std::string& file, const std::string& out, const gfx::GxRenderer::Options& options, const Processor& processor, int loops, int times, int build_from, bool half) {
     FifoRecording recording = FifoRecording::open(file);
     if (std::ifstream lists(file + ".dl"); lists) recording.load_lists(std::string(std::istreambuf_iterator<char>(lists), {}));
     std::printf("%s, %s\n", gfx::gpu_name(), gfx::driver_info());
@@ -140,6 +144,14 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
     std::vector<gfx::GxPipelines::Key> built;
     std::vector<double> chip_frames, renderer_frames, threads_frames, whole_frames;
     uint64_t waits = 0;
+    gx::Frame before;
+    std::vector<uint32_t> before_old;
+    const auto make_between = [&](const std::string& name) {
+        renderer.show();
+        const int n = gfx::between::times();
+        for (int k = 1; k < n; ++k)
+            if (gfx::Screen* const s = gfx::picture_between(float(k) / float(n)); s && !name.empty()) gfx::dump_texture(s->img, (name + "_" + std::to_string(k) + ".png").c_str(), false, false, &s->part);
+    };
     Builder builder(memory.view(), [&](gx::Frame& f) {
         const gx::FrameBuilder& b = *builder_place;
         if (build_from >= 0) {
@@ -161,7 +173,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
             }
             return;
         }
-        auto draw = [&] { renderer.draw(f, b.pipelines(), b.vertex_cache().words(), options); };
+        auto draw = [&] { renderer.draw(f, b.pipelines(), b.vertex_cache().words(), options, !half || !(number & 1)); };
         if (!f.complete()) {  // the first part of a frame, up to a copy that the processor reads
             draw();
             return;
@@ -182,7 +194,9 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
             for (int i = 0; i < times; ++i) {
                 clock.begin(uint32_t(i));
                 const auto t0 = std::chrono::steady_clock::now();
-                draw();
+                if (gfx::between::on() && !before.draws.empty() && !(i & 1)) renderer.draw(before, b.pipelines(), b.vertex_cache().words(), options);
+                else draw();
+                if (gfx::between::on()) make_between({});
                 drawing.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
                 clock.end(uint32_t(i));
                 gfx::flush();
@@ -191,7 +205,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
             gfx::wait_idle();
             const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / times;
             const double threads = (processor_seconds() - cpu) * 1000 / times;
-            f.old_textures = std::move(old);
+            f.old_textures = gfx::between::on() ? std::exchange(before_old, std::move(old)) : std::move(old);
             draw();
             const std::vector<double> chip = clock.milliseconds();
             std::sort(drawing.begin(), drawing.end());
@@ -204,16 +218,19 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
             threads_frames.push_back(threads);
             whole_frames.push_back(whole);
         } else {
+            if (gfx::between::on() && times) std::swap(before_old, f.old_textures);
             draw();
         }
         if (last_loop && !out.empty()) {
-            const gfx::GxRenderer::Picture p = renderer.picture();
+            if (gfx::between::on() && !(half && number & 1)) make_between(out + "/" + std::to_string(number));
+            const gfx::GxRenderer::Picture p = gfx::between::on() ? gfx::GxRenderer::Picture{gfx::R.tv.img, gfx::R.tv.part} : renderer.picture();
             gfx::dump_texture(p.image, (out + "/" + std::to_string(number) + ".png").c_str(), false, false, &p.part);
         }
         else gfx::flush();
         if (last_loop && renderer.waits() != waits) std::printf("frame %d: waited %llu times for the bytes of copies\n", number, static_cast<unsigned long long>(renderer.waits() - waits));
         waits = renderer.waits();
         ++number;
+        if (gfx::between::on()) before = f, before.new_vertices.clear(), before.new_textures.clear(), before.old_textures.clear();
     });
     builder_place = &builder;
     builder.set_largest_index(std::min(g_largest_index, gfx::R.props.limits.maxDrawIndexedIndexValue));
@@ -276,7 +293,7 @@ void play(const std::string& file, const std::string& out, const gfx::GxRenderer
 int main(int argc, char** argv) {
     std::string file, out;
     int loops = 2, times = 0, build_from = -1;
-    bool device = false;
+    bool device = false, half = false;
     Processor processor;
     gfx::GxRenderer::Options options;
     for (int i = 1; i < argc; ++i) {
@@ -297,6 +314,8 @@ int main(int argc, char** argv) {
         else if (a == "--place") options.sample_place = float(std::atof(next()));
         else if (a == "--loops") loops = std::atoi(next());
         else if (a == "--time") times = std::atoi(next());
+        else if (a == "--between") gfx::between::set(std::atoi(next()));
+        else if (a == "--half") half = true;
         else if (a == "--build-each") build_from = std::atoi(next());
         else if (a == "--shaders") {
             const std::string which = next();
@@ -328,6 +347,7 @@ int main(int argc, char** argv) {
 
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     gfx::init();
+    gfx::between::use(true);
     int status = 0;
     if (device) std::fputs(device_report().c_str(), stdout);
     const std::string lacks = device_lacks();
@@ -335,7 +355,7 @@ int main(int argc, char** argv) {
         std::printf("\nTHIS DEVICE CANNOT RUN THE RENDERER, it lacks\n%s", lacks.c_str());
         status = 3;
     } else if (!device) {
-        play(file, out, options, processor, loops, times, build_from);
+        play(file, out, options, processor, loops, times, build_from, half);
     }
     gfx::wait_idle();
     std::fflush(nullptr);

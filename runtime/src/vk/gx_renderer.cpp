@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstring>
 
+#include "between.h"
 #include "gx/same_layers.h"
 #include "redraw/buttons.h"
 #include "letters.h"
@@ -100,6 +101,9 @@ CopyConstants copy_constants(const gx::CopyShape& s, const gx::Copy& c, bool six
 }
 
 VkImageView view_of(Image& image) { return make_view(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, image.aspect); }
+
+constexpr VkImageUsageFlags kPictureUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+constexpr VkImageUsageFlags kMemoryUsage = kPictureUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
 void make_image(Image& image, VkFormat format, uint32_t width, uint32_t height, uint32_t levels, VkImageUsageFlags usage) {
     if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, format == depth_picture().format, format == VK_FORMAT_D24_UNORM_S8_UINT, false))
@@ -235,6 +239,8 @@ struct GxRenderer::Tables {
     };
     std::vector<Layers> layers;
     std::vector<gx::Placement> placed;  // each draw call; empty: as the game says
+    std::vector<gx::Row> more_rows;         // of their coordinates
+    std::vector<uint32_t> first_more;       // of each draw call
 };
 
 GxRenderer::GxRenderer() {
@@ -674,8 +680,9 @@ GxRenderer::Tables GxRenderer::upload_tables(const gx::Frame& f, const std::vect
     if (f.draws.empty()) return t;
     std::vector<gx::Placement>& placed = t.placed;
     placed.resize(options_.wide.on() ? f.draws.size() : 0);
-    std::vector<gx::Row> more_rows;
-    std::vector<uint32_t> first_more(placed.size());  // of each draw
+    std::vector<gx::Row>& more_rows = t.more_rows;
+    std::vector<uint32_t>& first_more = t.first_more;
+    first_more.resize(placed.size());
     for (size_t n = 0; n < placed.size(); ++n) {
         const gx::TextureSet& s = f.textures[f.draws[n].textures];
         gx::CopiedTextures copied;
@@ -949,8 +956,10 @@ void GxRenderer::resize(const Options& o) {
     options_ = o;
     if (same) return;
     end_pass();
-    if (other_.image) retire_image(other_);
-    other_ = {};
+    for (Image* i : {&other_, &spare_}) {
+        if (i->image) retire_image(*i);
+        *i = {};
+    }
     for (Framebuffer& f : framebuffers_) retire_framebuffer(f.framebuffer);
     framebuffers_.clear();
     changed_ = {};
@@ -969,10 +978,10 @@ void GxRenderer::resize(const Options& o) {
 }
 
 // a black picture memory for depth_
-void GxRenderer::make_color() {
+void GxRenderer::make_color(const Image& made) {
     const VkExtent2D size = memory_size();
-    make_image(color_, kColor, size.width, size.height, 1,
-               VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    if (made.image) color_ = made;
+    else make_image(color_, kColor, size.width, size.height, 1, kMemoryUsage);
     framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.width, size.height), size});
     prepare(color_, Use::COPY_DST);
     const VkClearColorValue black{{0, 0, 0, 1}};
@@ -993,30 +1002,53 @@ VkFramebuffer GxRenderer::framebuffer(VkExtent2D size) {
 
 void GxRenderer::show() {
     R.tv.shape = kPictureShape * options_.wide.x / options_.wide.y;
+    const VkRect2D part_before = R.tv.part;
+    const bool between = between::on();  // the picture before is needed to show this one: a third image takes its place
+    showed_ = true;
     if (!shown_memory_) {
         if (!picture_new_) return;  // the one that is shown stays
         picture_new_ = false;
         end_pass();
         show_own(picture_, false, shown_);
         std::swap(picture_framebuffer_, shown_framebuffer_);
-        return;
+        if (!between) return;
+        drop_spare(spare_);
+        const auto turn = [&] { std::swap(picture_, spare_picture_), std::swap(picture_framebuffer_, spare_framebuffer_); };
+        turn();
+        if (!picture_framebuffer_ || picture_.width != shown_.extent.width || picture_.height != shown_.extent.height) {
+            Image third;
+            if (!between::make_image(third, kColor, shown_.extent, kPictureUsage)) return turn();
+            if (picture_.image) retire_image(picture_);
+            retire_framebuffer(picture_framebuffer_);
+            picture_ = third;
+            picture_framebuffer_ = make_framebuffer(copy_pass_, {attachment_view(picture_, 0)}, picture_.width, picture_.height);
+        }
+        return between::shown(spare_picture_, part_before);
     }
     if (!color_.image) return;
     end_pass();
     retire_framebuffer(shown_framebuffer_);  // its picture is no longer the one that is shown
     const VkImage shown = color_.image;
     show_own(color_, false, shown_);
-    if (std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) == framebuffers_.end()) {  // not one of ours: at first, and after another size
+    const auto ours = [&] { return std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) != framebuffers_.end(); };
+    Image third;
+    if (between) {
+        drop_spare(spare_picture_);
+        std::swap(color_, spare_);
+        if (!ours() && !between::make_image(third, kColor, memory_size(), kMemoryUsage)) std::swap(color_, spare_);
+        else between::shown(spare_, part_before);
+    }
+    if (!ours()) {  // not one of ours: at first, and after another size
         if (color_.image) retire_image(color_);
         color_ = {};
         std::erase_if(framebuffers_, [&](Framebuffer& f) {
-            if (f.color == shown) return false;
+            if (f.color == shown || (spare_.image && f.color == spare_.image)) return false;
             retire_framebuffer(f.framebuffer);
             return true;
         });
         if (other_.image) retire_image(other_);
         other_ = {};
-        make_color();
+        make_color(third);
     }
     // what the next draws do not clear goes on as it was
     const Rect clears = clear_.color && clear_.alpha ? clear_.rect : Rect{};
@@ -1035,6 +1067,19 @@ void GxRenderer::show() {
     prepare(R.tv.img, Use::COPY_SRC);
     prepare(color_, Use::COPY_DST);
     vkCmdCopyImage(command_buffer(), R.tv.img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, color_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(parts.size()), parts.data());
+}
+
+void GxRenderer::drop_spare(Image& spare) {
+    if (!spare.image) return;
+    end_pass();
+    if (&spare == &spare_picture_) retire_framebuffer(spare_framebuffer_);
+    else std::erase_if(framebuffers_, [&](Framebuffer& f) {
+        if (f.color != spare.image) return false;
+        retire_framebuffer(f.framebuffer);
+        return true;
+    });
+    retire_image(spare);
+    spare = {};
 }
 
 void GxRenderer::drop_other() {
@@ -1235,13 +1280,75 @@ void GxRenderer::copy_picture(const gx::CopyShape& s, const gx::Copy& c, uint32_
     end_pass();
 }
 
+bool GxRenderer::copies_as_it_is(const gx::Copy& c) const {
+    const CopyConstants k = copy_constants(gx::CopyShape(c), c, false);
+    return !options_.copy_filter && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] == 64;
+}
+
+void GxRenderer::take_moves(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Tables& t) {
+    const gx::Copy& last = f.copies.back();
+    const gx::CopyShape shape(last);
+    const VkRect2D part = scaled({shape.x, shape.y, shape.x + shape.source_width, shape.y + shape.source_height}, true);
+    // what the game drew before it cleared the picture, only to copy it, is not seen
+    const uint32_t end = uint32_t(f.draws.size());
+    uint32_t from = 0, to = end;
+    bool covered = false;
+    for (const gx::Copy& c : f.copies) {
+        if (c.scene) to = c.draws, covered = c.draws < last.draws;
+        else if (!c.to_display() && !covered && c.control >> 11 & 1 && c.blend_mode >> 3 & 1) from = c.draws;
+    }
+    std::vector<VkRect2D> scissors(f.views.size());
+    for (size_t n = 0; n < scissors.size(); ++n) {
+        if (!can_be_seen(f.views[n])) continue;
+        const VkRect2D r = scaled(scissor(f.views[n]));
+        const int x0 = std::max(r.offset.x - part.offset.x, 0), y0 = std::max(r.offset.y - part.offset.y, 0);
+        const int x1 = std::min(r.offset.x - part.offset.x + int(r.extent.width), int(part.extent.width)), y1 = std::min(r.offset.y - part.offset.y + int(r.extent.height), int(part.extent.height));
+        if (x1 > x0 && y1 > y0) scissors[n] = {{x0, y0}, {uint32_t(x1 - x0), uint32_t(y1 - y0)}};
+    }
+    const auto in_picture = [&](uint32_t view, const gx::Placement& at) {
+        const Port p = port_of(f.views[view], options_, at);
+        const float w = p.port.width / float(part.extent.width), h = p.port.height / float(part.extent.height), depth = p.port.maxDepth - p.port.minDepth;
+        return gx::ToPicture{{p.fit[0] * w, p.fit[1] * h, depth},
+                             {p.fit[2] * w + 2 * (p.port.x - float(part.offset.x)) / float(part.extent.width) + w - 1, p.fit[3] * h + 2 * (p.port.y - float(part.offset.y)) / float(part.extent.height) + h - 1, p.port.minDepth}, {}};
+    };
+    std::vector<gx::ToPicture> at(f.draws.size());
+    std::vector<bool> skip(f.draws.size());
+    for (uint32_t n = from; n < end; ++n) {
+        const gx::DrawCall& d = f.draws[n];
+        const bool own = !t.placed.empty();
+        at[n] = n > from && !own && d.view == f.draws[n - 1].view ? at[n - 1] : in_picture(d.view, own ? t.placed[n] : gx::Placement{});
+        std::copy_n(f.states[d.state].coord_rows, 8, at[n].rows.begin());
+        for (size_t i = 0; own && i < t.placed[n].coordinates.size(); ++i) at[n].rows[t.placed[n].coordinates[i].number] = uint32_t(f.rows.size()) + t.first_more[n] + 3 * uint32_t(i);
+        const gx::TextureSet& s = f.textures[d.textures];
+        for (uint32_t i = 0; i < 8; ++i) {
+            if (!(s.used >> i & 1) || !textures_[s.slot[i].texture].framebuffer) continue;
+            const gx::CopyShape c(textures_[s.slot[i].texture].copy);
+            if (c.source_width >= gx::kScreenWidth && float(c.source_height) >= gx::kScreenHeight / 2) skip[n] = true;
+        }
+    }
+    const float width = float(part.extent.width) / options_.scale_x, height = float(part.extent.height) / options_.scale_y;
+    const gx::Moves::Way way = between::moves().take({f, pipelines, cached, at, t.more_rows, skip, from, to, end, width, height});
+    const auto inside = [&](const VkRect2D& r, const VkRect2D& s) {
+        const int x0 = std::max(r.offset.x - part.offset.x, s.offset.x), y0 = std::max(r.offset.y - part.offset.y, s.offset.y);
+        const int x1 = std::min(r.offset.x - part.offset.x + int(r.extent.width), s.offset.x + int(s.extent.width)), y1 = std::min(r.offset.y - part.offset.y + int(r.extent.height), s.offset.y + int(s.extent.height));
+        return VkRect2D{{x0, y0}, {uint32_t(std::max(x1 - x0, 0)), uint32_t(std::max(y1 - y0, 0))}};
+    };
+    const std::function<bool(uint32_t, std::vector<VkRect2D>&)> parts = [&](uint32_t n, std::vector<VkRect2D>& to) {
+        if (!parts_of_layer(f, n, pipelines[f.draws[n].pipeline], t.placed)) return false;
+        const VkRect2D& s = scissors[f.draws[n].view];
+        for (const gx::ScreenPart& a : parts_)
+            if (const VkRect2D r = inside(inside_of(scaled(scissor(f.views[f.draws[n].view])), a), s); r.extent.width && r.extent.height) to.push_back(r);
+        return true;
+    };
+    between::take({f, pipelines, t.buffer, t.indices, vertices_, texture_layout_, t.textures, scissors, parts, part.extent}, way);
+}
+
 void GxRenderer::copy_to_display(const gx::Copy& c) {
     const gx::CopyShape s(c);
     if (s.source_width <= 0 || s.source_height <= 0) return;
     const VkRect2D part = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}, true);
     const VkExtent2D size = part.extent;
-    const CopyConstants k = copy_constants(s, c, false);
-    shown_memory_ = !options_.copy_filter && k.gamma == 1 && k.weights[0] + k.weights[1] + k.weights[2] == 64;
+    shown_memory_ = copies_as_it_is(c);
     shown_ = shown_memory_ ? part : VkRect2D{{0, 0}, size};
     if (shown_memory_) return;
     picture_new_ = true;
@@ -1250,7 +1357,7 @@ void GxRenderer::copy_to_display(const gx::Copy& c) {
         retire_framebuffer(picture_framebuffer_);
         if (picture_.image) retire_image(picture_);
         picture_ = {};
-        make_image(picture_, kColor, size.width, size.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+        make_image(picture_, kColor, size.width, size.height, 1, kPictureUsage);
         picture_framebuffer_ = make_framebuffer(copy_pass_, {attachment_view(picture_, 0)}, size.width, size.height);
     }
     gx::CopyShape whole = s;  // what the texture options say does not concern it
@@ -1383,7 +1490,7 @@ void GxRenderer::draw(const gx::Frame& f, const std::vector<gx::Pipeline>& pipel
 
 void GxRenderer::draw_again(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Options& options) {
     resize(options);
-    draw_frame(f, pipelines, cached, true);
+    draw_frame(f, pipelines, cached, true, true);
 }
 
 void GxRenderer::exchange_kept() {
@@ -1392,6 +1499,9 @@ void GxRenderer::exchange_kept() {
     std::swap(depth_, kept_.depth);
     std::swap(picture_, kept_.picture);
     std::swap(other_, kept_.other);
+    std::swap(spare_, kept_.spare);
+    std::swap(spare_picture_, kept_.spare_picture);
+    std::swap(spare_framebuffer_, kept_.spare_framebuffer);
     std::swap(framebuffers_, kept_.framebuffers);
     std::swap(changed_, kept_.changed);
     std::swap(picture_framebuffer_, kept_.picture_framebuffer);
@@ -1405,6 +1515,7 @@ void GxRenderer::exchange_kept() {
 
 void GxRenderer::keep(const gx::Frame& f) {
     end_pass();
+    between::forget();
     kept_ = {};
     exchange_kept();
     last_plane_ = kept_.last_plane;
@@ -1415,11 +1526,12 @@ void GxRenderer::keep(const gx::Frame& f) {
 void GxRenderer::bring_back() {
     end_pass();
     exchange_kept();
-    for (Image* i : {&kept_.color, &kept_.depth, &kept_.picture, &kept_.other})
+    for (Image* i : {&kept_.color, &kept_.depth, &kept_.picture, &kept_.other, &kept_.spare, &kept_.spare_picture})
         if (i->image) retire_image(*i);
     for (Framebuffer& f : kept_.framebuffers) retire_framebuffer(f.framebuffer);
     retire_framebuffer(kept_.picture_framebuffer);
     retire_framebuffer(kept_.shown_framebuffer);
+    retire_framebuffer(kept_.spare_framebuffer);
     for (auto& [n, t] : kept_.copies) {
         retire(textures_[n]);
         textures_[n] = t;
@@ -1429,14 +1541,14 @@ void GxRenderer::bring_back() {
 
 uint64_t GxRenderer::sized_bytes() const {
     uint64_t points = 0;
-    for (const Image* i : {&color_, &depth_, &picture_, &other_})
+    for (const Image* i : {&color_, &depth_, &picture_, &other_, &spare_, &spare_picture_})
         if (i->image) points += uint64_t(i->width) * i->height;
     for (const Texture& t : textures_)
         if (t.framebuffer) points += uint64_t(t.image.width) * t.image.height;
-    return points * 4;
+    return points * 4 + between::bytes();
 }
 
-void GxRenderer::draw_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, bool wanted) {
+void GxRenderer::draw_frame(const gx::Frame& f, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, bool wanted, bool again) {
     cached_ = &cached;
     take_sharp();
     take_buttons();
@@ -1481,6 +1593,14 @@ void GxRenderer::draw_frame(const gx::Frame& f, const std::vector<gx::Pipeline>&
     uint32_t from = 0;
     const bool looks = looks::over_scene();
     if (!looks) drop_other();
+    // of a picture that comes in parts only the last one is here
+    const bool moves = between::on() && wanted && f.complete() && !again && whole_before_ && !f.draws.empty() && gx::CopyShape(f.copies.back()).source_width > 0 && gx::CopyShape(f.copies.back()).source_height > 0;
+    if (between::on() && wanted && !again) {
+        if (!moves || !showed_) between::forget();
+        whole_before_ = f.complete();
+        showed_ = false;
+    }
+    if (!between::on() && !again) drop_spare(spare_), drop_spare(spare_picture_);
     for (size_t n = 0; n <= f.copies.size(); ++n) {
         const gx::Copy* c = n < f.copies.size() ? &f.copies[n] : nullptr;
         if (c && c->scene && !(looks && wanted)) continue;
@@ -1499,6 +1619,10 @@ void GxRenderer::draw_frame(const gx::Frame& f, const std::vector<gx::Pipeline>&
     for (const gx::Beside& b : f.beside) {
         const gx::Pipeline& p = pipelines[b.pipeline];
         if (!culls_all(p)) pipelines_->expect_later(b.pipeline, p, f.textures[b.textures], has_six_bits(p), options_.shaders);
+    }
+    if (moves) {
+        const between::Timed timed;
+        take_moves(f, pipelines, cached, tables);
     }
 }
 

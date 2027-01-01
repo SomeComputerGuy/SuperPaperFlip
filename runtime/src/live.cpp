@@ -27,10 +27,13 @@
 #include "system/devices.h"
 #include "system/machine.h"
 #include "system/mods.h"
+#include "system/rate.h"
 #include "system/scenes.h"
 #include "system/state.h"
 #include "system/threads.h"
+#include "vk/between.h"
 #include "vk/looks.h"
+#include "vk/lsfg.h"
 #include "vk/still_picture.h"
 #include "vk/vk.h"
 #include "vk/vk_vsync.h"
@@ -42,8 +45,8 @@ namespace {
 using Clock = std::chrono::steady_clock;
 constexpr float kWidth = 608, kHeight = 480;         // of the game's picture
 constexpr double kShape = gfx::kPictureShape;
-constexpr uint32_t kLongestSave = 900;               // fields that a pause waits for one
-constexpr uint32_t kSaveSteps = 10;                  // fields between the steps of a save
+constexpr uint32_t kLongestSave = 900;               // sixtieths that a pause waits for one
+constexpr uint32_t kSaveSteps = 10;                  // sixtieths between the steps of a save
 constexpr auto kLongestStop = std::chrono::seconds(3);
 constexpr int kFaster = 8;                           // a scene, at most
 constexpr auto kFastPicture = std::chrono::milliseconds(50);  // then the time between two pictures that are shown
@@ -78,7 +81,7 @@ struct { Times build, draw; Clock::duration drew{}; uint32_t pictures = 0; } g_d
 
 // For last_play()
 struct PlayedWith {
-    int rate = 0, aspect = 0;
+    int rate = 0, between = 0, aspect = 0;
     double width = 0, height = 0;  // of the area for the picture
     gfx::GxRenderer::Options options;
     decltype(gfx::looks::chosen()) looks{};
@@ -134,7 +137,8 @@ void adapt(gfx::GxRenderer::Options& o) {
 }
 
 PlayedWith played_with() {
-    PlayedWith p{frame_rate(), gfx::tv_aspect()};
+    PlayedWith p{frame_rate(), gfx::between::times(), gfx::tv_aspect()};
+    if (gfx::fg::loaded()) p.between = -gfx::fg::config().multiplier;
     gfx::picture_area(p.width, p.height);
     p.options = size_of_picture();
     p.looks = gfx::looks::chosen();
@@ -205,8 +209,9 @@ bool file_open() {
 
 void rest() {
     static uint32_t quiet = kSaveSteps;
-    quiet = file_open() ? 0 : quiet + 1;
-    g_saving = g_drawn && quiet <= kSaveSteps;
+    const uint32_t fields = kSaveSteps * rate::parts(), longest = kLongestSave * rate::parts();
+    quiet = file_open() ? 0 : std::min(quiet, 1000u) + 1;
+    g_saving = g_drawn && quiet <= fields;
     std::unique_lock<std::mutex> lock(g_mutex);
     const bool paused = g_paused;
     lock.unlock();
@@ -215,8 +220,8 @@ void rest() {
     // a state is taken or loaded at the next function of the game, which then comes back here
     // a pause lets the game finish the save that it is writing
     static uint32_t late = 0;
-    late = paused && quiet <= kSaveSteps ? late + 1 : 0;
-    const bool writes = late && late < kLongestSave;
+    late = paused && quiet <= fields ? late + 1 : 0;
+    const bool writes = late && late < longest;
     const auto goes_on = [writes] { return writes || states::wanted() || g_stopping || (!g_paused && !states::holds()); };
     if (!goes_on()) {
         lock.unlock();
@@ -231,7 +236,7 @@ void rest() {
         g_changed.wait(lock, goes_on);
         g_stood = true;
     }
-    if (quiet <= kSaveSteps) return;
+    if (quiet <= fields) return;
     if (states::wanted() && !g_stopping) return console::at_next_function(states::carry_out);
     if (g_stopping) {
         g_stopped = true;
@@ -244,9 +249,10 @@ void rest() {
 // takes too long delays the game, and it does not hurry afterwards.
 void pace() {
     static Clock::time_point due{};
-    if (!g_options.fields || !g_drawn) return;  // the start shows nothing
-    const double rate = field_rate(g_options.fields, gfx::refresh_clock::rate());
-    gfx::set_game_step((int64_t)(1e9 / rate));
+    if (!g_options.paced || !g_drawn) return;  // the start shows nothing
+    const double shown = gfx::refresh_clock::rate();
+    gfx::set_game_step((int64_t)(1e9 / field_rate(frame_rate() * 1000.0 / 1001, shown)));
+    const double rate = field_rate((double)console::kTicksPerSecond / console::machine.video.field_ticks, shown);
     const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / rate / (scenes::fast() ? kFaster : 1)));
     const auto now = Clock::now();
     due += field;
@@ -255,7 +261,7 @@ void pace() {
 }
 
 void tell() {
-    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0);
+    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0) | (gfx::between::trouble() != gfx::between::Trouble::None ? kNoneBetween : 0);
     if (g_news.exchange(now) != now) g_news.notify_all();
 }
 
@@ -287,7 +293,7 @@ void retrace(uint32_t fields) {
         }
     }
     rest();
-    scenes::after_field();
+    if (rate::of_the_game()) scenes::after_field();
     note_room();
     g_place = scenes::state() & scenes::kInRoom ? scenes::rooms_entered() + 1 : 0;
     tell();
@@ -415,7 +421,7 @@ bool stands_still() { return g_stands; }
 
 void show_page() { g_graphics->run_soon(gfx::show_page); }
 
-int frame_rate() { return g_options.fields ? (int)std::lround(g_options.fields) : 60; }
+int frame_rate() { return rate::wanted(); }
 
 void set_display(int width, int height) { g_display = (uint64_t)width << 32 | (uint32_t)height; }
 
@@ -430,7 +436,10 @@ Play last_play() {
     const PlayedWith now = played_with();
     const std::lock_guard<std::mutex> lock(g_play_mutex);
     if (g_played_with != now || !g_played.enough()) return {};
-    return {true, g_played.steady(), g_played.game()};
+    Play p{true, g_played.steady(), g_played.game(), now.between && gfx::gpu_timestamps()};
+    if (now.between > 0) p.between_fixed_ms = gfx::between::cost().fixed, p.between_sized_ms = gfx::between::cost().sized;
+    else if (now.between) p.between_fixed_ms = gfx::fg::gpu_ms();  // works on the window's picture
+    return p;
 }
 
 Kept keep_picture() {

@@ -6,7 +6,7 @@ set(RECOMP_VERSION_FILES runtime/src/guest_map.h runtime/src/recomp/codegen.cpp
     runtime/src/recomp/target.h)
 # what else makes the code be prepared again: a release's code mark covers it too
 set(RECOMP_MARK_FILES ${RECOMP_VERSION_FILES} runtime/src/recomp/known_functions.inc runtime/src/recomp/compile.cpp
-    runtime/src/recomp/loader.cpp runtime/src/recomp/missed.cpp runtime/src/system/natives.cpp runtime/src/system/mods.cpp
+    runtime/src/recomp/loader.cpp runtime/src/recomp/missed.cpp runtime/src/system/natives.cpp runtime/src/system/mods.cpp runtime/src/system/rate.cpp runtime/src/system/rate_places.inc
     runtime/src/system/maps/eu0.map runtime/src/system/maps/jp0.map runtime/src/system/maps/jp1.map runtime/src/system/maps/kr0.map
     runtime/src/system/maps/us0.map runtime/src/system/maps/us1.map runtime/src/system/maps/us2.map)
 set(RECOMP_CODEGEN_FILES runtime/src/recomp/codegen.cpp runtime/src/recomp/codegen.h runtime/src/recomp/locals.cpp

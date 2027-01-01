@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "disc/image.h"
+#include "drawn_again.h"
 #include "fifo_writer.h"
 #include "gx/bounding_box.h"
 #include "guest_map.h"
@@ -42,6 +43,7 @@
 #include "system/devices.h"
 #include "system/captions.h"
 #include "system/mods.h"
+#include "system/rate.h"
 #include "system/scenes.h"
 #include "system/state.h"
 #include "system/state_file.h"
@@ -82,6 +84,8 @@ namespace {
           "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
           "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h): each change\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
+          "  --drawn-again <file> <n>   with --interpret and --changed: what drawing a step once more (rate.h) changed in memory, and the\n"
+          "                             instructions that did; every n-th time also what none of them wrote (0: never)\n"
           "  --input <file>             what the player does (input/recording.h)\n"
           "  --write-input <file>       what the game got of it, step by step\n"
           "  --sound <file>             what the console plays, as WAV\n"
@@ -185,7 +189,7 @@ struct {
     std::mutex mutex;
     std::map<uint32_t, std::string> wanted;
     std::atomic<uint32_t> drawn{0};
-    live::Options options{.fields = 0, .width = 608, .height = 480};
+    live::Options options{.paced = false, .width = 608, .height = 480};
     int delay = 0;
 } g_live;
 
@@ -237,6 +241,7 @@ bool g_memory_there = false;  // the console's
         file.write((const char*)ppc_ptr(guestmap::kTextBase), guestmap::kTextSize);
         file.write((const char*)ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size);
     }
+    drawn_again::end();
     if (g_log) fclose(g_log);
     if (g_sound.file) end_sound();
     fflush(stdout);
@@ -602,7 +607,8 @@ int run(int argc, char** argv) {
     std::string code, error, folder = argv[1];
     bool interpret = false, changed = false;
     int language = -1;
-    std::string state_at;
+    std::string state_at, drawn_file;
+    uint32_t drawn_each = 0;
     std::vector<std::string> without;
     std::vector<Watched> watched;
     wii::Bytes text;
@@ -632,6 +638,7 @@ int run(int argc, char** argv) {
         else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
+        else if (option == "--drawn-again") drawn_file = next(), drawn_each = whole<uint32_t>(next());
         else if (option == "--items") g_list_items = true;
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
@@ -664,7 +671,7 @@ int run(int argc, char** argv) {
             if (g_best.now.contains(name)) g_best.now[name] = value;
         }
         else if (option == "--pause-saves") g_pause_saves = true;
-        else if (option == "--paced") g_live.options.fields = -1;
+        else if (option == "--paced") g_live.options.paced = true;
         else if (option == "--shaders") g_live.options.shaders = std::string(next()) == "general" ? gfx::GxPipelines::Shaders::General : gfx::GxPipelines::Shaders::Fast;
         else if (option == "--delay") g_live.delay = whole<int>(next());
 #endif
@@ -704,7 +711,7 @@ int run(int argc, char** argv) {
     if (!state_at.empty() && !names.contains(state_at)) fatal("the map has no %s", state_at.c_str());
     std::erase_if(source.natives, [&](const auto& n) { return std::ranges::any_of(without, [&](const std::string& w) { return names.at(w) == n.address; }); });
     if (!state_at.empty()) g_state.function = names.at(state_at);
-    if (changed && !mods::find_sites(program, names, source.sites, error)) fatal("%s", error.c_str());
+    if (changed && (!mods::find_sites(program, names, source.sites, error) || !rate::find_sites(program, names, source.sites, error))) fatal("%s", error.c_str());
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (g_hud.on)
         g_hud.map = std::make_unique<hud::RoomMap>([&disc] { return art::read_signs(*disc); }), g_hud.map->finish();
@@ -717,6 +724,7 @@ int run(int argc, char** argv) {
         recomp::Program complete;
         if (!source.load(complete, error)) fatal("%s", error.c_str());
         mark_functions(complete);
+        if (!drawn_file.empty()) drawn_again::begin(drawn_file.c_str(), drawn_each);
     } else {
         std::filesystem::create_directories(code);
         const std::string key = recomp::code_cache_key(source, code);
@@ -736,7 +744,6 @@ int run(int argc, char** argv) {
         g_watched.push_back(w);
     }
 #ifdef HEADLESS_DRAWS
-    if (g_live.options.fields) g_live.options.fields = start.pictures * 1000 / 1001.0;
     if (g_live.delay > 0) g_live.options.delay = wait_at_random;
     g_live.options.commands = commands, g_live.options.drawn = keep_picture;
     g_live.options.loaded = [] {

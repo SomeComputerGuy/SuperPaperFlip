@@ -54,9 +54,9 @@ void use(const Values& v) {
 
 World world() {
     const live::Play p = live::last_play();
-    const World w{live::frame_rate(), live::display_lines(), {p.current, p.steady, p.game_ms}};
-    LOG("[best] %d pictures a second wanted, %.0f lines fill the display; the last second of play%s: %.1f, the game's thread %.2f ms a picture", w.target, w.display,
-        p.current ? "" : " (not whole)", p.steady, p.game_ms);
+    const World w{live::frame_rate(), live::display_lines(), {p.current, p.steady, p.game_ms, p.between_fixed_ms, p.between_sized_ms}, p.between};
+    LOG("[best] %d pictures a second wanted, %.0f lines fill the display; the last second of play%s: %.1f, the game's thread %.2f ms a picture, in between %.2f ms + %.2f at 480 lines", w.target, w.display,
+        p.current ? "" : " (not whole)", p.steady, p.game_ms, p.between_fixed_ms, p.between_sized_ms);
     return w;
 }
 

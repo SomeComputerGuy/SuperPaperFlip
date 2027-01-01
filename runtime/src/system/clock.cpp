@@ -18,9 +18,6 @@ void (*g_handlers[(uint32_t)Event::Count])(Cpu*, uint64_t);
 
 ClockState& state() { return machine.clock; }
 
-// The time in units of work since the start. It is what stays the same when the next event changes.
-uint64_t work_done(const Cpu* c) { return state().next * kWorkPerTick - (int64_t)c->budget; }
-
 void aim(Cpu* c, uint64_t next) {
     constexpr uint64_t kFar = INT32_MAX / kWorkPerTick - 1;  // as far as the budget reaches; nothing is due then
     const uint64_t done = work_done(c);
@@ -31,6 +28,9 @@ void aim(Cpu* c, uint64_t next) {
 uint64_t earliest() { return *std::min_element(std::begin(state().due), std::end(state().due)); }
 
 }  // namespace
+
+// The time in units of work since the start. It is what stays the same when the next event changes.
+uint64_t work_done(const Cpu* c) { return state().next * kWorkPerTick - (int64_t)c->budget; }
 
 void set_handler(Event event, void (*handler)(Cpu* c, uint64_t at)) { g_handlers[(uint32_t)event] = handler; }
 

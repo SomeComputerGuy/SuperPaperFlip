@@ -14,7 +14,7 @@
 namespace live {
 
 struct Options {
-    double fields = 60 * 1000 / 1001.0;  // a second, as in console::Start::pictures; 0: as fast as it goes
+    bool paced = true;                // no faster than the console
     std::function<void()> loaded;     // on the game's thread, when a state takes the place of what was played
     // for tests
     double width = 0, height = 0;                                     // of the pictures, without a window
@@ -46,7 +46,7 @@ bool set_look(const std::string& name, int value);  // see vk/looks.h; false: no
 void set_redrawn(bool on);  // false: the game's own pictures; the redrawn ones are kept
 bool saving();        // the game writes a file: it should not be held now
 // What the running game wants to show beside its picture.
-enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4, kSlow = 8 };  // kSlow: "Find the best settings" is offered
+enum : uint32_t { kRumbles = 1, kSceneHint = 2, kSceneFast = 4, kSlow = 8, kNoneBetween = 16 };  // kSlow: "Find the best settings" is offered; kNoneBetween: no pictures in between, although they were chosen (vk/between.h)
 uint32_t news();
 uint32_t wait_for_news(uint32_t known);  // until it is something else than that
 void pause(bool on);  // the game stands still from its next retrace on
@@ -56,7 +56,7 @@ void look_again();    // states::wanted() or states::holds() has changed
 void stop();          // holds it for good; a save that is being written is finished first
 
 // ---- "Find the best settings" (best_settings.h)
-int frame_rate();        // pictures a second that the game is to draw
+int frame_rate();        // pictures a second that the game is to draw, without those calculated in between
 void set_display(int width, int height);  // of the desktop while the display is switched to another mode; 0: it is not
 double display_lines();  // of the largest picture that has room
 // the last second of play
@@ -64,6 +64,8 @@ struct Play {
     bool current = false;   // it was whole, at the place and with the settings of now
     double steady = 0;      // pictures a second
     double game_ms = 0;     // per picture, the game's own thread at work
+    bool between = false;   // pictures are calculated in between, and what they cost can be measured
+    double between_fixed_ms = 0, between_sized_ms = 0;  // the graphics chip's work for them: whatever the resolution, and at 480 lines
 };
 Play last_play();
 // The picture that the game stands still at, drawn again and again without being shown. From one other thread, and only while

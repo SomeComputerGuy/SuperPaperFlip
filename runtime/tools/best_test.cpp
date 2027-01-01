@@ -88,6 +88,16 @@ void known_cases() {
     changed.played.current = false;
     check("settings changed in the menu", line(4), values(720), changed, State::Later);
 
+    const auto between = [](double fixed, double sized, double played = 60) {
+        World w = world(60, played, 5);
+        w.between = true, w.played.between_fixed = fixed, w.played.between_sized = sized;
+        return w;
+    };
+    check("pictures in between, their cost not known yet", heavy(4), values(720), between(0, 0), State::Later);
+    check("4 of 16.7 at 1080, light pictures in between: 1080", heavy(4), values(720), between(2, 1), State::Found, lines(1080));
+    check("the same, pictures in between 14.7 at 1080: 720 kept", heavy(4), values(720), between(2, 2.5), State::Found, [](const Report& r) { return !r.values.contains(kLines); });
+    check("pictures in between make it miss: lower", heavy(8), values(1080), between(2, 2.5, 34), State::Found, lines(720));
+
     // a graphics chip of 29 ms at 1080 lines, a drawing thread of 20 ms
     const Device slow = device([](const Values& v) { const double r = size(v), g = r >= 1.5 ? 29 : r >= 1 ? 15 : 5; return Load{std::max(20.0, g), g}; });
     check("chip 29, processor 20, 34 played: lower", slow, values(1080), world(60, 34, 20), State::Lightest, lines(720));

@@ -202,9 +202,9 @@ std::string code_cache_key(const Source& source, const std::string& dir) {
 
 std::string hooks_text(const Source& source) {
     std::string text;
-    char line[16];
+    char line[32];
     for (const Native& n : source.natives) snprintf(line, sizeof line, "%08X\n", n.address), text += line;
-    for (const Site& s : source.sites) snprintf(line, sizeof line, "@%08X\n", s.address), text += line;
+    for (const Site& s : source.sites) snprintf(line, sizeof line, "@%08X %08X %08X\n", s.address, s.to, s.when), text += line;
     return text;
 }
 

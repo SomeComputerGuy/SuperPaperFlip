@@ -1,6 +1,6 @@
 #pragma once
+#include <atomic>
 #include <cstdint>
-#include <cstdlib>
 #include <vector>
 
 #include "vk.h"
@@ -26,10 +26,8 @@ inline bool covered(ANativeWindow*) { return false; }
 inline bool window_system_enlarges(ANativeWindow*) { return false; }
 inline int64_t slept() { return 0; }
 inline const char* vulkan_library() { return "libvulkan.so"; }
-inline double display_rate() {
-    static const double hz = getenv("SUPERPAPERFLIP_DISPLAY_HZ") ? atof(getenv("SUPERPAPERFLIP_DISPLAY_HZ")) : 60;
-    return hz;
-}
+inline std::atomic<int> g_display_rate{60};  // the fastest one that Android can switch to
+inline double display_rate() { return g_display_rate; }
 inline std::vector<const char*> instance_extensions() { return {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME}; }
 inline VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
     VkAndroidSurfaceCreateInfoKHR info{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};

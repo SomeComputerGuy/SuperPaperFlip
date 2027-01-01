@@ -51,4 +51,5 @@
     <string name="pc_vsync_off_hint">Off: less input lag, but the picture can tear.</string>
     <string name="pc_wii">Wii Remote and Wii U Pro Controller</string>
     <string name="pc_wii_hint">For these controllers by Bluetooth on Windows and Mac; Linux knows them by itself. Not yet tried with a real one. The DolphinBar is not supported: with one connected, leave this off, or the start can take much longer. Needs a restart.</string>
+    <string name="pc_vsync_generated_hint">Frame generation always uses VSync.</string>
 </resources>
