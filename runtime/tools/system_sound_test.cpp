@@ -152,6 +152,10 @@ static void songs() {
     const SomeSongs one{"map_stg2_1_e3_44k_lp"}, none{};
     check(step(one, second, true, 0) == second && step(one, second, false, 0) == second, "with a single song it is always that one");
     check(after(none, -1) < 0 && step(none, first, true, 0) < 0 && step(none, first, false, 0) < 0, "a disc without songs has none");
+    const auto is = [](Place p, int song, uint64_t at) { return p.song == song && p.at == at; };
+    check(is(heard({5, 1000}, {4, 9000}, 300), 5, 700) && is(heard({5, 1000}, {4, 9000}, 1000), 5, 0), "the song that is decoded is heard, a little later");
+    check(is(heard({5, 1000}, {4, 9000}, 1500), 4, 8500) && is(heard({5, 0}, {4, 9000}, 1), 4, 8999), "the one before is heard to its end");
+    check(is(heard({5, 1000}, {-1, 0}, 1500), 5, 0) && is(heard({5, 0}, {4, 200}, 900), 4, 0), "nothing is heard before it began");
 }
 
 void sound_tests() {

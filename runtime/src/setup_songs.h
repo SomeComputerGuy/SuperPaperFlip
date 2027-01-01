@@ -14,6 +14,13 @@ int after(const disc::Partition& disc, int song);
 // The song after a press of R, `forward`, or L: the next one, or this one from its start, early in it the one before. `played`: frames of it
 int step(const disc::Partition& disc, int song, bool forward, uint64_t played);
 
+struct Place {
+    int song;
+    uint64_t at;  // the frame of it
+};
+// What is heard now: `waits` frames lie before `now`, which was decoded last, and the song `before` it (-1: none) may not be over yet
+Place heard(Place now, Place before, uint64_t waits);
+
 // One song as it is heard here. The game's songs go round without an end: it goes round twice.
 class Song {
 public:

@@ -44,6 +44,12 @@ int step(const disc::Partition& disc, int song, bool forward, uint64_t played) {
     return -1;
 }
 
+Place heard(Place now, Place before, uint64_t waits) {
+    if (waits <= now.at) return {now.song, now.at - waits};
+    if (before.song < 0) return {now.song, 0};
+    return {before.song, before.at - std::min(before.at, waits - now.at)};
+}
+
 size_t Song::read_disc(void* song, uint64_t at, void* to, size_t size) {
     const Song& s = *(const Song*)song;
     if (at >= s.size_) return 0;

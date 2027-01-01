@@ -1129,6 +1129,12 @@ void test_copies() {
         r.run(textured(s = {}, 0x1000, 32, 16, TextureFormat::RGBA8));
         CHECK(r.frames.size() == 1 && r.written.size() == 1);
     }
+    {  // where the smallest levels of a small texture lie, each of them in a block of its own
+        CopyRun r;
+        Stream s;
+        r.run(textured(copy(s, 0x1080, 4, 4, 6, 0x40).bp(0x80, 1 << 5).bp(0x84, 32 << 8), 0x1000, 4, 4, TextureFormat::RGBA8));
+        CHECK(r.written.size() == 1 && r.mem[0x1080] == 1 && r.mem[0x107F] == 0);
+    }
     {  // the capture: the processor reads a copy and puts it somewhere else; a copy to the old place leaves that alone
         CopyRun r;
         Stream s;

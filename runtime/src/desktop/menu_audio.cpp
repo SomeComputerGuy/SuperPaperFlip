@@ -50,16 +50,9 @@ public:
     void hush() { silent_ = true; }
     void step(bool forward) { if (!again_) step_ = forward ? 1 : -1; }
     bool leaves() const { return leaves_; }
-    struct Heard {
-        int song;
-        uint64_t at;  // the frame
-    };
-    // now; the decoder can be in the next song already
-    Heard heard() {
+    setup_songs::Place heard() {
         const std::scoped_lock lock(waiting_mutex_);
-        const uint64_t waits = waiting_.size() / 2;
-        if (waits <= at_) return {song_, at_ - waits};
-        return before_.song < 0 ? Heard{song_, 0} : Heard{before_.song, before_.at - std::min(before_.at, waits - at_)};
+        return setup_songs::heard({song_, at_}, before_, waiting_.size() / 2);
     }
 
 private:
@@ -71,7 +64,7 @@ private:
         int16_t pairs[2 * kFrames];
         while (!stop.stop_requested() && !silent_) {
             if (const int way = step_.exchange(0)) {
-                const Heard now = heard();
+                const setup_songs::Place now = heard();
                 const int next = setup_songs::step(*disc_, now.song, way > 0, now.at);
                 cut();
                 go_to(next, {-1, 0});
@@ -85,7 +78,7 @@ private:
                     if (broken == song_) return;
                     if (broken < 0) broken = song_;
                 }
-                go_to(again_ ? song_ : setup_songs::after(*disc_, song_), at_ ? Heard{song_, at_} : before_);
+                go_to(again_ ? song_ : setup_songs::after(*disc_, song_), at_ ? setup_songs::Place{song_, at_} : before_);
                 if (song_ < 0) return;
                 song = setup_songs::Song::open(disc_, song_, 0);
                 continue;
@@ -110,7 +103,7 @@ private:
     }
 
     // `before`: what of the one until now can still wait to be heard
-    void go_to(int song, Heard before) {
+    void go_to(int song, setup_songs::Place before) {
         const std::scoped_lock lock(waiting_mutex_);
         before_ = before, song_ = song, at_ = 0;
     }
@@ -167,7 +160,7 @@ private:
     const std::shared_ptr<disc::Partition> disc_;
     int song_;     // that is decoded, and how far; the decoder changes them, under waiting_mutex_
     uint64_t at_;
-    Heard before_{-1, 0};
+    setup_songs::Place before_{-1, 0};
     std::atomic<int> rate_{0}, step_{0};
     const bool again_;
     std::atomic<bool> leaves_{false}, silent_{false};
@@ -198,7 +191,7 @@ std::vector<Stream> g_streams;
 // on from where it was, if it still fades out
 void start(const std::shared_ptr<disc::Partition>& disc, bool again) {
     if (g_music && !g_music->leaves()) return;
-    const auto from = g_music ? g_music->heard() : Music::Heard{setup_songs::after(*disc, -1), 0};
+    const auto from = g_music ? g_music->heard() : setup_songs::Place{setup_songs::after(*disc, -1), 0};
     g_music.reset();
     if (from.song >= 0) g_music.reset(new Music(disc, from.song, from.at, again));
 }
