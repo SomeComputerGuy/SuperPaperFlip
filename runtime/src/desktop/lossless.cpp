@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <functional>
+#include <utility>
 #include <vector>
 
 #include "../system/mods.h"
@@ -14,6 +16,7 @@
 #include "../vk/vk_window.h"
 #include "chooser.h"
 #include "desktop.h"
+#include "files_menu.h"
 #include "rows.h"
 
 namespace desktop::lossless {
@@ -34,10 +37,14 @@ struct Rate {
 constexpr Rate kRates[] = {{60, 0}, {120, 0}, {180, 0}, {240, 0}, {60, kBuiltin + 2}, {60, kBuiltin + 3}, {60, kBuiltin + 4}, {120, kBuiltin + 2}, {60, 2}, {60, 3}, {60, 4}, {120, 2}};
 constexpr int kFlows[] = {25, 50, 75, 100};
 constexpr uintmax_t kLargest = 64 << 20;
+constexpr uint64_t kTried = 4;  // pictures: by then the game has tried to begin with it
 const std::vector<SDL_DialogFileFilter> kDll = {{"Lossless.dll", "dll"}, {"*", "*"}};
 
 fs::path g_dll;
 bool g_tested = false;
+std::string g_request;  // what the game was asked for last
+uint64_t g_requested = 0;
+bool g_told = true;     // what came of it
 
 bool there() {
     std::error_code e;
@@ -57,9 +64,12 @@ std::vector<Rate> rates(bool dll) {
     return all;
 }
 
+// Mali chips can hang with Lossless Scaling: it runs there only after the player has accepted that, each time it is switched on.
+bool risky() { return gfx::fg::risky_gpu() && !options::number("fg_risk_ok", 0); }
+
 // The chosen rate, or the fastest one of its kind up to it that is possible now.
 Rate rate() {
-    const int drawn = options::in_use("frame_rate", 60), between = options::in_use("between", 0);
+    const int drawn = options::in_use("frame_rate", 60), chosen = options::in_use("between", 0), between = chosen < kBuiltin && risky() ? 0 : chosen;
     Rate best = kRates[0];
     for (const Rate& r : rates(there()))
         if (r.drawn <= drawn && (!r.between || (r.between / kBuiltin == between / kBuiltin && r.between <= between)) && r.fps() > best.fps()) best = r;
@@ -74,36 +84,34 @@ std::string name_of(const Rate& r) {
 std::string shown_name(const Rate& r) { return name_of(r) + (r.builtin() && !gfx::between::last_error().empty() ? " (" + text("fg_not_working") + ")" : ""); }
 
 void set(const Rate& r) {
+    if (!r.lossless()) options::forget("fg_risk_ok");  // it is asked again the next time
     options::set("frame_rate", r.drawn);
     options::set("between", r.between);
-    if (!r.lossless()) options::set("fg_risk_ok", 0);  // it is asked again the next time
-    g_view.refill();
+    refill();
 }
 
-bool risky() { return gfx::fg::risky_gpu() && !options::number("fg_risk_ok", 0); }
-
-void choose(const Rate& r) {
-    if (!r.lossless() || !risky()) return set(r);
-    sure("fg_risk_title", text("fg_risk_text", {gfx::gpu_name()}), "fg_risk_accept", [r] {
+// `then` runs if it is chosen
+void choose(const Rate& r, const std::function<void()>& then = [] {}) {
+    if (!r.lossless() || !risky()) return set(r), then();
+    sure("fg_risk_title", text("fg_risk_text", {gfx::gpu_name()}), "fg_risk_accept", [r, then] {
         options::set("fg_risk_ok", 1);
         set(r);
+        then();
     });
-    g_view.refill();
+    refill();
 }
 
-void take(const std::string& file) {
+void tell_installed() {
+    if (rate().lossless()) tell_now(text(g_tested ? "pc_fg_dll_ok" : "pc_fg_dll_untested"), "fg_title");
+}
+
+// `part`: the copy that takes the place of the one from before, or nothing
+void install(const fs::path& part, bool tested) {
     std::error_code e;
-    bool tested = false;
-    const std::string problem = fs::file_size(file, e) > kLargest || e ? "why_dll" : gfx::fg::check_dll(file, &tested);
-    if (!problem.empty()) return tell_now(text("fg_bad_dll", {text(problem)}), "fg_title");
-    if (!fs::equivalent(file, g_dll, e)) {
-        e.clear();
-        const fs::path part = g_dll.string() + ".new";
-        fs::create_directories(g_dll.parent_path(), e);
-        if (fs::copy_file(file, part, fs::copy_options::overwrite_existing, e)) {
-            gfx::request_frame_generation(false, "", false, 1, 2, true);  // it has read the one from before
-            fs::rename(part, g_dll, e);
-        }
+    if (!part.empty()) {
+        gfx::request_frame_generation(false, "", false, 1, 2, true);  // it has read the one from before
+        g_request.clear();
+        fs::rename(part, g_dll, e);
         if (e) {
             fs::remove(part, e);
             apply();
@@ -111,11 +119,29 @@ void take(const std::string& file) {
         }
     }
     g_tested = tested;
-    const std::vector<Rate> all = rates(true);
-    if (const auto first = std::ranges::find_if(all, &Rate::lossless); !rate().lossless() && first != all.end()) choose(*first);
     apply();
-    g_view.refill();
-    if (rate().lossless()) tell_now(text(tested ? "fg_dll_ok" : "fg_dll_untested"), "fg_title");
+    refill();
+    const std::vector<Rate> all = rates(true);
+    const auto first = std::ranges::find_if(all, &Rate::lossless);
+    rate().lossless() || first == all.end() ? tell_installed() : choose(*first, tell_installed);
+}
+
+void take(const std::string& file) {
+    files_menu::work("folder_copying", [file, dll = g_dll]() -> Errands::Outcome {
+        const auto say = [](const std::string& words) { return Errands::Outcome{.now = nullptr, .say = [words] { tell_now(words, "fg_title"); }}; };
+        std::error_code e;
+        bool tested = false;
+        const std::string problem = fs::file_size(file, e) > kLargest || e ? "why_dll" : gfx::fg::check_dll(file, &tested);
+        if (!problem.empty()) return say(text("fg_bad_dll", {text(problem)}));
+        fs::path part;
+        if (!fs::equivalent(file, dll, e)) {
+            part = dll.string() + ".new";
+            fs::create_directories(dll.parent_path(), e);
+            if (!fs::copy_file(file, part, fs::copy_options::overwrite_existing, e)) return fs::remove(part, e), say(text("files_not_written"));
+        }
+        if (files_menu::stopped()) return fs::remove(part, e), Errands::Outcome{};
+        return {.now = nullptr, .say = [part, tested] { install(part, tested); }};
+    }, true);
 }
 
 std::string installed() { return text(!there() ? "fg_not_installed" : g_tested ? "fg_dll_tested_hint" : "fg_dll_untested_hint"); }
@@ -149,9 +175,9 @@ std::vector<Row> rows() {
                         sure("opt_fg_remove_dll", text("opt_fg_remove_confirm"), "opt_fg_remove_dll", [] {
                             std::error_code e;
                             fs::remove(g_dll, e);
-                            if (options::number("between", 0) < kBuiltin) options::set("between", 0);
+                            if (options::number("between", 0) < kBuiltin) options::forget("fg_risk_ok"), options::set("between", 0);
                             apply();
-                            g_view.refill();
+                            refill();
                         });
                     }});
     return rows;
@@ -173,8 +199,19 @@ void apply() {
     // nearly as many pictures as refreshes: without VSync the two drift past each other and pictures show twice in bursts. Not on a slower display, which would hold the game back
     gfx::set_vsync_by_rate(r.times() == 1 && r.drawn >= 90 && windows::refresh_rate() >= (float)r.drawn * 0.998f ? r.drawn : 0);
     gfx::fg::set_risk_accepted(options::number("fg_risk_ok", 0) != 0);
-    gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), options::number("fg_quality", 0) != 0, (float)options::number("fg_flow", 50) / 100, r.times(), options::number("fg_ui_detection", 1) != 0);
+    const int quality = options::number("fg_quality", 0) != 0, flow = options::number("fg_flow", 50), finds_signs = options::number("fg_ui_detection", 1) != 0;
+    gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), quality, (float)flow / 100, r.times(), finds_signs);
+    std::string request;
+    for (const int n : {(int)r.lossless(), quality, flow, r.times(), finds_signs}) request += std::to_string(n) + ",";
+    if (std::exchange(g_request, request) != request) g_requested = gfx::frames_finished(), g_told = false;
     gfx::between::set(r.builtin() ? r.times() : 0);
+}
+
+std::string trouble() {
+    if (is_open()) g_requested = gfx::frames_finished();  // the game stands still
+    if (is_open() || g_told || gfx::frames_finished() < g_requested + kTried) return "";
+    g_told = true;
+    return rate().lossless() ? gfx::fg::last_error() : "";
 }
 
 std::string name() {
@@ -204,10 +241,8 @@ ui::Row row() {
     return r;
 }
 
-bool dropped(const std::string& file) {
-    if (g_view.asking() || SDL_strcasecmp(fs::path(file).extension().string().c_str(), ".dll")) return false;
-    take(file);
-    return true;
+void dropped(const std::string& file) {
+    if (!SDL_strcasecmp(fs::path(file).extension().string().c_str(), ".dll")) take(file);
 }
 
 }  // namespace desktop::lossless

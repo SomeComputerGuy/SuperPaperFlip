@@ -278,6 +278,7 @@ int Stage::frame(const ui::SetupPage& page) {
         view_.reveal();
         repeat_at_ = at + kRepeatEvery;
     }
+    SDL_UpdateJoysticks();  // the main loop has switched SDL's own look at them off
     SDL_Event e;
     while (result == kNothing && SDL_PollEvent(&e)) {
         result = event(e);

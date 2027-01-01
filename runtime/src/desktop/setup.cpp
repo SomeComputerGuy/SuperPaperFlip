@@ -35,7 +35,6 @@ constexpr std::chrono::seconds kSearchTime{6};
 constexpr std::chrono::milliseconds kLook{100}, kStuck{1000};
 
 const std::vector<std::string> kImages = {"rvz", "wbfs", "iso", "wia", "gcz", "ciso", "nfs"};
-const std::vector<std::string> kArchives = {"zip", "7z", "rar", "gz", "xz", "bz2", "zst", "tar", "tgz"};
 
 using Stop = std::shared_ptr<std::atomic<bool>>;
 Stop new_stop() { return std::make_shared<std::atomic<bool>>(false); }
@@ -76,12 +75,18 @@ public:
     }
     bool drives_changed() const { return browse::drives() != drives_; }
     bool done() const { return now_ && now_->done; }
-    std::vector<fs::path> found() const { return done() ? now_->found : std::vector<fs::path>(); }
+    struct Found {
+        fs::path at;
+        bool folder;
+        std::string place;  // as it is shown
+        bool operator==(const Found&) const = default;
+    };
+    std::vector<Found> found() const { return done() ? now_->found : std::vector<Found>(); }
 
 private:
     struct Now {
         std::atomic<bool> stop{false}, done{false};
-        std::vector<fs::path> found;
+        std::vector<Found> found;
     };
 
     static void run(Now& now, const std::vector<fs::path>& drives) {
@@ -104,7 +109,7 @@ private:
         browse::search(from, [&](const fs::path& at, bool folder) {
             if (now.stop || std::chrono::steady_clock::now() > end || now.found.size() == kMostFound) return browse::Go::Stop;
             const bool disc = folder && browse::is_disc(at);
-            if (disc || (!folder && browse::has_ending(at, kImages)) ? right_disc(at) : !folder && browse::has_ending(at, kArchives) && named_like_the_game(at)) now.found.push_back(at);
+            if (disc || (!folder && browse::has_ending(at, kImages)) ? right_disc(at) : !folder && browse::is_archive(at) && named_like_the_game(at)) now.found.push_back({at, folder, places::shown(at.parent_path())});
             return disc || (folder && at.filename() == "steamapps") ? browse::Go::Past : browse::Go::On;
         });
     }
@@ -185,12 +190,11 @@ private:
         if (stage_.windowless()) page.words = "wrong-input game " + page.words;
         page.buttons = {{text("menu_about"), Button::Normal}, {text("opt_quit"), Button::Normal}, {text("setup_choose"), again_.empty() ? Button::Main : Button::Normal}};
         if (!again_.empty()) page.buttons.push_back({text("folder_try_again"), Button::Main});
-        const std::vector<fs::path> found = finder_.found();
+        const std::vector<Finder::Found> found = finder_.found();
         if (!found.empty()) {
-            std::error_code e;
             page.list = true;
             page.words = text("pick_found") + (page.problem ? "\n" + problem_ : "");
-            for (const fs::path& at : found) page.lines.push_back({at.filename().string(), places::shown(at.parent_path()), fs::is_directory(at, e)});
+            for (const auto& [at, folder, place] : found) page.lines.push_back({at.filename().string(), place, folder});
         }
         const int pressed = stage_.ask(page, true, [&, looking = !finder_.done(), next = SDL_GetTicks() + browse::kAgain]() mutable {
             if (!browse::only_ours()) return true;
@@ -208,11 +212,11 @@ private:
         case 0: return stage_.ask(about()) == Stage::kClosed ? Next::Closed : Next::Ask;
         default: break;
         }
-        if (const int i = pressed - (int)page.buttons.size(); i >= 0) return take(found[(size_t)i].string(), true);
+        if (const int i = pressed - (int)page.buttons.size(); i >= 0) return take(found[(size_t)i].at.string(), true);
         if (pressed == 3) return take(std::string(again_), again_chosen_, browse::kGiveUp);
         if (!walk_) {
             browse::Question question{.want = browse::Want::File, .endings = kImages, .discs = true};
-            question.endings.insert(question.endings.end(), kArchives.begin(), kArchives.end());
+            question.endings.insert(question.endings.end(), browse::kArchives.begin(), browse::kArchives.end());
             walk_.emplace(std::move(question));
         }
         std::string path;
@@ -250,7 +254,7 @@ private:
         Seen s;
         s.there = fs::exists(path, e);
         s.copy = chosen && s.there && places::to_copy(path);
-        s.packed = s.copy && browse::has_ending(path, kArchives) && !fs::is_directory(path, e);
+        s.packed = s.copy && browse::is_archive(path) && !fs::is_directory(path, e);
         return s;
     }
 
@@ -303,7 +307,9 @@ private:
             Opened o = answer.get();
             if (o.game && !accepted.empty()) {
                 backup::play(o.game->version().substr(0, 4));
-                if (backup::keep_save()) options::set(kAccepted, accepted);
+                const auto kept = on_thread(backup::keep_save).share();
+                if (!wait(kept, places::all().at(folders::Kind::Save), 0, next)) return false;
+                if (kept.get()) options::set(kAccepted, accepted);
                 else o.game.reset(), o.why = "save_not_kept", o.file = fs::path(path).filename().string();
             }
             if (o.game) {

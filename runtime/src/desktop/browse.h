@@ -31,6 +31,8 @@ struct Question {
     bool discs = false;                   // a folder with an unpacked disc can be chosen like a file
 };
 
+inline const std::vector<std::string> kArchives = {"zip", "7z", "rar", "gz", "xz", "bz2", "zst", "tar", "tgz"};
+
 struct Entry {
     std::filesystem::path path;
     std::string name;
@@ -47,6 +49,7 @@ struct Page {
 bool only_ours();
 std::filesystem::path home();
 bool has_ending(const std::filesystem::path& file, const std::vector<std::string>& endings);
+bool is_archive(const std::filesystem::path& file);  // by its name
 bool is_disc(const std::filesystem::path& folder);  // unpacked, as game::open() takes it
 std::filesystem::path backups();  // where a Flatpak may write: its folder in Documents, or else its own
 

@@ -24,6 +24,7 @@ static void check(bool ok, const char* what) {
 void controllers(void (*check)(bool ok, const char* what));  // menu_controls_test.cpp
 void window_places(void (*check)(bool ok, const char* what));  // frame_test.cpp
 void browsing(void (*check)(bool ok, const char* what));  // browse_test.cpp
+void errands(void (*check)(bool ok, const char* what));  // errands_test.cpp
 
 int main() {
     using namespace pad_map;
@@ -147,6 +148,7 @@ int main() {
     controllers(check);
     window_places(check);
     browsing(check);
+    errands(check);
     printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed != 0;
 }

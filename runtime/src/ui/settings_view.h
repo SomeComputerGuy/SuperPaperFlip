@@ -57,7 +57,8 @@ public:
     void say(Dialog message);  // in the place of the one that is asked
     bool asking() const { return asking_; }
     bool unseen() const { return asking_ && !dialog_.drawn(); }
-    void dismiss() { asking_ = false; }
+    void dismiss() { asking_ = false, turn_++; }
+    unsigned turn() const { return turn_; }  // another number after each change of the page or the dialog
 
     void input(Input key);
     void pointer(float x, float y, bool down, bool was_down);
@@ -105,6 +106,7 @@ private:
         int focus;
         float scroll;
     };
+    unsigned turn_ = 0;
     int tab_ = 0, row_ = -1, sub_ = 0, foot_ = 1, anchor_ = -1;
     Zone zone_ = kRows;
     std::vector<Page> pages_;

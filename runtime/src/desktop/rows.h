@@ -20,6 +20,7 @@ using ui::text;
 extern ui::SettingsView g_view;
 void want(Wish wish);
 SDL_Window* window();         // the menu's
+void refill();                // the page that is shown, if one is: what it says has changed
 std::string date(SDL_Time time);  // as the system writes it
 std::string region(const std::string& game);  // of its ID: "USA"
 std::string resolution_name(int lines);

@@ -91,7 +91,8 @@ public:
     bool drop_old(const Old& old);              // at once; the next start ends one that was cut short
     bool order(const Old& old);                 // the same in parts: before folders::remove(),
     void end_drop(const Old& old, bool gone);   // and after it
-    bool order(Kind kind);                      // at the next start: the files in use, and the older save states that are kept
+    // `stopped`: asked once the folders are read, and then nothing is noted
+    bool order(Kind kind, const std::function<bool()>& stopped = nullptr);  // at the next start: the files in use, and the older save states that are kept
     bool carry_out();                           // at the start
 
     bool want(const Job& job);

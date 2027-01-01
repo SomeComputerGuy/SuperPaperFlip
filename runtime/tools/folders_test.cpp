@@ -1,7 +1,9 @@
 // Folders of the player's own: copies, copies that were cut short, and what stays of the old ones: folders_test NEW_FOLDER
+#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #ifndef _WIN32
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 #ifdef __linux__
@@ -199,6 +201,7 @@ static void settings(const fs::path& at) {
 #ifdef __linux__
     g_flushed.clear();
 #endif
+    constexpr std::chrono::seconds kPatience{5};
     const auto is = [](const SettingsFile& s, const char* name, const char* value) { return s.find(name) && *s.find(name) == value; };
     const std::string own = (at / "data/this-computer").string(), usual = (at / "data/settings").string(), synced = (at / "synced/settings").string();
     put(usual, "volume=50\ngame=/here/game.iso\ndelete_save=1\nremove_game=1\n");
@@ -214,7 +217,31 @@ static void settings(const fs::path& at) {
     put(synced, "volume=70\ngame=/there/game.iso\ndelete_save=1\nremove_game=1\n");
     s.load(synced);
     check(is(s, "volume", "70") && is(s, "game", "/here/game.iso") && !s.find("delete_save") && !s.find("remove_game"), "settings from another computer bring neither its game nor its orders");
-    check(s.set("remove_game", "1") && s.set("game", "") && s.set("volume", "80") && read(synced) == "volume=80\n", "and are not given any");
+    check(s.set("remove_game", "1") && s.set("game", "") && s.set("volume", "80") && s.written(kPatience) && read(synced) == "volume=80\n", "and are not given any");
+    const std::string other = (at / "other/settings").string();
+    put(other, "");
+    s.set("volume", "81"), s.load(other), s.set("volume", "60");
+    check(s.written(kPatience) && read(synced) == "volume=81\n" && read(other) == "volume=60\n", "each file gets its own, also when another one is taken at once");
+    s.load(synced), s.set("volume", "80"), s.written(kPatience);
+    check(s.set("fg_risk_ok", "1") && s.written(kPatience) && s.copy_to((at / "backup").string()) && read(at / "backup") == "volume=80\n" && read(synced) == "volume=80\n", "what was accepted for this graphics chip stays here, a backup does not have it");
+    put(at / "restored", "volume=80\nfg_risk_ok=1\n");
+    s.forget("fg_risk_ok");
+    check(s.take((at / "restored").string()) && !s.find("fg_risk_ok"), "nor is it taken from one");
+#ifndef _WIN32
+    {
+        // a file whose drive does not answer
+        const std::string asleep = (at / "asleep").string();
+        mkfifo((asleep + ".new").c_str(), 0600);
+        SettingsFile waits;
+        waits.use_own((at / "asleep-own").string(), asleep), waits.load(asleep);
+        const auto start = std::chrono::steady_clock::now();
+        waits.set("volume", "1"), waits.set("volume", "2");
+        check(is(waits, "volume", "2") && !waits.written(std::chrono::milliseconds(50)) && std::chrono::steady_clock::now() - start < std::chrono::seconds(2), "nobody waits for a drive that is asleep");
+        std::string first;
+        std::ifstream(asleep + ".new") >> first;
+        check(first.starts_with("volume="), "and when it is awake, it gets them");
+    }
+#endif
     SettingsFile next;
     next.use_own(own, synced), next.load(synced);
     check(is(next, "remove_game", "1") && is(next, "game", "") && is(next, "volume", "80"), "the next start has them all");
@@ -228,7 +255,7 @@ static void settings(const fs::path& at) {
     }
     fs::permissions(at / "synced", fs::perms::owner_read | fs::perms::owner_exec);
     put(at / "restored", "volume=30\n");
-    check(!next.take((at / "restored").string()) && is(next, "volume", "20") && !next.set("volume", "5"), "nor those that cannot be written");
+    check(!next.take((at / "restored").string()) && is(next, "volume", "20") && !(next.set("volume", "5") && next.written(kPatience)), "nor those that cannot be written");
     fs::permissions(at / "synced", fs::perms::owner_all);
 #endif
 }
@@ -297,6 +324,7 @@ int main(int argc, char** argv) {
 
     check(all.run({Kind::States, true, card / "states"}, copy) == Result::Done && read(card / "states/slot1.state") == "state" && load().at(Kind::States) == card / "states", "save states");
     all = load();
+    check(!all.order(Kind::States, [] { return true; }) && load().carry_out() && fs::exists(card / "states/slot1.state"), "an order that the player takes back while the folders are read is none");
     check(all.order(Kind::States) && load().carry_out() && fs::is_directory(card / "states") && fs::is_empty(card / "states") && !fs::exists(data / "states/slot1.state"), "all of them can be removed");
 
     Places moved;

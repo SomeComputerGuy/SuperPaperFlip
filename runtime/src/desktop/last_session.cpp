@@ -8,6 +8,8 @@
 #include "../runtime.h"
 #include "../states.h"
 #include "../ui/texts.h"
+#include "apart.h"
+#include "browse.h"
 #include "menu.h"
 #include "options.h"
 
@@ -21,6 +23,12 @@ bool g_waiting = false, g_loading = false, g_left = false;
 Uint64 g_loaded = 0;
 std::string g_made;
 unsigned g_result = 0;
+
+struct Newest {
+    int slot = 0;
+    uint64_t created = 0;
+};
+Apart<Newest> g_newest;
 
 void runs_fine() {
     g_loaded = 0;
@@ -46,9 +54,22 @@ void tick() {
         }
     }
     if (!g_waiting || !states::waits_at_start()) return;
+    if (!g_newest.waits()) g_newest.ask([] {
+        const int slot = states::newest();
+        return Newest{slot, slot ? states::slot(slot).created : 0};
+    });
+    Newest newest;
+    if (!g_newest.done(newest)) {
+        if (g_newest.waited() < std::chrono::milliseconds(browse::kGiveUp)) return;
+        LOG("[states] their drive does not answer");
+        g_newest.drop();
+        g_waiting = false;
+        menu::tell(ui::text("start_last_unusable"));
+        return states::hold_start(false);
+    }
     g_waiting = false;
-    const int slot = states::newest();
-    g_made = std::to_string(slot ? states::slot(slot).created : 0);
+    const int slot = newest.slot;
+    g_made = std::to_string(newest.created);
     if (!slot || g_made == options::word(kSkip)) return states::hold_start(false);
     // one that ended the program at once is not tried again
     if (g_made == options::word(kTrying)) {

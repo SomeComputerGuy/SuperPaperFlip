@@ -21,12 +21,36 @@ using folders::Kind;
 using places::shown;
 using ui::Button;
 
-void start_again(const folders::Job& job) {
-    if (!places::all().want(job)) return tell_now(text("folder_not_saved"));
-    want(Wish::Restart);
+using Then = Errands::Then;
+
+// of the player's folders, for the page
+struct Seen {
+    std::string at[folders::kKinds], portable;
+    struct Old {
+        folders::Old folder;
+        std::string at;
+    };
+    std::vector<Old> old;
+};
+Seen g_seen;
+
+Seen see(const folders::Places& all) {
+    Seen s;
+    for (int k = 0; k < folders::kKinds; k++) s.at[k] = shown(all.at((Kind)k));
+    if (!places::portable().empty() && !places::by_launcher()) s.portable = shown(places::portable());
+    for (const folders::Old& o : all.old()) s.old.push_back({o, shown(o.at)});
+    return s;
 }
 
-using Then = std::function<void()>;
+// A change works on a list of the folders of its own, which takes the place of the one in use when it has ended
+void start_again(const folders::Job& job) {
+    files_menu::work("files_reading", [job, all = places::all()]() mutable -> Errands::Outcome {
+        if (!all.want(job)) return {.now = nullptr, .say = [] { tell_now(text("folder_not_saved")); }};
+        folders::Job taken;
+        if (files_menu::stopped()) return all.take(taken), Errands::Outcome{};
+        return {.now = [all] { places::all() = all; }, .say = [] { want(Wish::Restart); }};
+    }, true);
+}
 
 Then ask_change(const std::string& words, std::vector<Button> buttons, std::vector<folders::Job> jobs, const char* head = "folder_change_title") {
     buttons.insert(buttons.begin(), {text("opt_cancel"), Button::Cancel});
@@ -37,9 +61,8 @@ Then ask_change(const std::string& words, std::vector<Button> buttons, std::vect
     };
 }
 
-// Looks at both folders, on a thread of files_menu
-Then change(Kind kind, const fs::path& to) {
-    const folders::Places& all = places::all();
+// Looks at both folders
+Then change(const folders::Places& all, Kind kind, const fs::path& to) {
     const fs::path now = all.at(kind);
     const Fit fit = all.fit(kind, to);
     if (fit != Fit::Good)
@@ -61,24 +84,27 @@ Then change(Kind kind, const fs::path& to) {
 
 void choose(Kind kind) {
     chooser::folder(window(), text("folder_choose"), {.want = browse::Want::NewPlace}, [kind](const std::vector<std::string>& chosen) {
-        files_menu::look([kind, at = fs::path(chosen[0])] { return change(kind, places::all().in(kind, folders::base_of(kind, at))); });
+        files_menu::look([kind, at = fs::path(chosen[0]), all = places::all()] { return change(all, kind, all.in(kind, folders::base_of(kind, at))); });
     });
 }
 
 void open_folder(Kind kind) {
-    std::error_code e;
-    fs::path at = places::all().at(kind);
-    if (browse::away(at)) return tell_now(text("folder_not_opened"));
-    if (!fs::is_directory(at, e)) at = at.parent_path();
-    std::string address = "file://";
-    const std::string path = fs::absolute(at, e).generic_string();
-    if (!path.starts_with('/')) address += '/';
-    for (const unsigned char c : path) {
-        char out[4];
-        snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
-        address += out;
-    }
-    if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened") + "\n\n" + path);
+    files_menu::look([at = places::all().at(kind)]() mutable -> Then {
+        if (browse::away(at)) return [] { tell_now(text("folder_not_opened")); };
+        std::error_code e;
+        if (!fs::is_directory(at, e)) at = at.parent_path();
+        std::string address = "file://";
+        const std::string path = fs::absolute(at, e).generic_string();
+        if (!path.starts_with('/')) address += '/';
+        for (const unsigned char c : path) {
+            char out[4];
+            snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
+            address += out;
+        }
+        return [address, path] {
+            if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened") + "\n\n" + path);
+        };
+    });
 }
 
 void show(Kind kind) {
@@ -86,42 +112,40 @@ void show(Kind kind) {
     const bool custom = places::all().custom(kind);
     if (custom) buttons.push_back({text("folder_usual"), Button::Normal});
     buttons.push_back({text("folder_choose"), Button::Normal});
-    ask_titled(places::label(kind), text("folder_now", {shown(places::all().at(kind))}), buttons, [kind, custom](int i) {
+    ask_titled(places::label(kind), text("folder_now", {g_seen.at[(int)kind]}), buttons, [kind, custom](int i) {
         if (i == 1) open_folder(kind);
-        else if (i == 2 && custom) files_menu::look([kind, usual = places::all().standard(kind)] { return change(kind, usual); });
+        else if (i == 2 && custom) files_menu::look([kind, all = places::all()] { return change(all, kind, all.standard(kind)); });
         else if (i >= 2) choose(kind);
+    });
+}
+
+void drop(const folders::Old& o) {
+    files_menu::work("folder_deleting", [o, all = places::all()]() mutable -> Errands::Outcome {
+        const bool gone = all.drop_old(o);
+        return {.now = [all, seen = see(all)] {
+                    places::all() = all;
+                    g_seen = seen;
+                    refill();
+                }, .say = gone ? Then() : [] { tell_now(text("pc_not_deleted")); }};
     });
 }
 
 std::vector<Row> page() {
     std::vector<Row> rows = {title("folders_title")};
-    if (!places::portable().empty() && !places::by_launcher()) rows.push_back({.kind = Row::Note, .label = text("portable_on", {shown(places::portable())})});
+    if (!g_seen.portable.empty()) rows.push_back({.kind = Row::Note, .label = text("portable_on", {g_seen.portable})});
     if (places::from_hidden_copy()) rows.push_back({.kind = Row::Note, .label = text("portable_hidden")});
     for (int k = 0; k < folders::kKinds; k++) {
         const Kind kind = (Kind)k;
-        rows.push_back({.kind = Row::Open, .label = places::label(kind), .hint = shown(places::all().at(kind)), .act = [kind](int) { show(kind); }});
+        rows.push_back({.kind = Row::Open, .label = places::label(kind), .hint = g_seen.at[k], .act = [kind](int) { show(kind); }});
     }
-    const auto old = places::all().old();
-    if (!old.empty()) rows.push_back(heading("folder_old"));
-    for (const folders::Old& o : old) {
+    if (!g_seen.old.empty()) rows.push_back(heading("folder_old"));
+    for (const auto& [o, at] : g_seen.old) {
         if (o.newer) {
-            rows.push_back({.kind = Row::Open, .label = places::label(o.kind), .hint = text("folder_newer_files", {shown(o.at)}), .act = [o](int) { files_menu::look([o] { return change(o.kind, o.at); }); }});
+            rows.push_back({.kind = Row::Open, .label = places::label(o.kind), .hint = text("folder_newer_files", {at}), .act = [o = o](int) { files_menu::look([o, all = places::all()] { return change(all, o.kind, o.at); }); }});
             continue;
         }
-        rows.push_back({.kind = Row::Delete, .label = places::label(o.kind), .hint = shown(o.at), .values = {text("delete_save_go")}, .act = [o](int) {
-                            sure("folder_old_title", text("folder_old_text", {shown(o.at)}), "delete_save_go", [o] {
-                                files_menu::after([o] {
-                                    places::all().order(o);
-                                    files_menu::work("folder_deleting", [o]() -> std::function<void()> {
-                                        const bool ok = folders::remove(o.kind, o.at);
-                                        return [o, ok] {
-                                            places::all().end_drop(o, ok);
-                                            g_view.refill();
-                                            if (!ok) tell_now(text("pc_not_deleted"));
-                                        };
-                                    });
-                                });
-                            });
+        rows.push_back({.kind = Row::Delete, .label = places::label(o.kind), .hint = at, .values = {text("delete_save_go")}, .act = [o = o, at = at](int) {
+                            sure("folder_old_title", text("folder_old_text", {at}), "delete_save_go", [o] { drop(o); });
                         }});
     }
     return rows;
@@ -129,6 +153,15 @@ std::vector<Row> page() {
 
 }  // namespace
 
-ui::Row row() { return menu::page("folders_title", text("folders_hint"), page); }
+ui::Row row() {
+    return {.kind = Row::Open, .label = text("folders_title"), .hint = text("folders_hint"), .act = [](int) {
+                files_menu::look([all = places::all()] {
+                    return [seen = see(all)] {
+                        g_seen = seen;
+                        g_view.open(page);
+                    };
+                });
+            }};
+}
 
 }  // namespace desktop::folders_menu

@@ -4,6 +4,9 @@
     <string name="pc_running">SuperPaperFlip is al gestart.</string>
     <string name="pc_incomplete">Het uitgepakte spel is niet volledig: %1$s ontbreekt of is te kort. Pak je schijf opnieuw uit.</string>
     <string name="pc_no_vulkan">Er is geen grafisch stuurprogramma met Vulkan gevonden. Installeer of vernieuw het stuurprogramma van je grafische kaart en start SuperPaperFlip dan opnieuw.</string>
+    <string name="pc_no_window">Het venster van het spel kon niet worden geopend. Start de computer opnieuw op. Helpt dat niet, installeer of vernieuw dan het stuurprogramma van je grafische kaart en start SuperPaperFlip opnieuw.</string>
+    <string name="pc_fg_dll_ok">Lossless.dll is geïnstalleerd. Framegeneratie begint zodra het spel verdergaat.</string>
+    <string name="pc_fg_dll_untested">Lossless.dll is geïnstalleerd. Framegeneratie begint zodra het spel verdergaat. Deze versie is niet met de app getest: gegenereerde frames kunnen er verkeerd uitzien. Zo ja, selecteer een andere Lossless.dll. De README van de app noemt de geteste versie.</string>
     <string name="pc_slow_graphics">SuperPaperFlip kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start SuperPaperFlip opnieuw.</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van SuperPaperFlip opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s</string>

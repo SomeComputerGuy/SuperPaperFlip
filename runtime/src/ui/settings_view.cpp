@@ -36,6 +36,7 @@ void SettingsView::set_background(ImagePtr picture, std::unique_ptr<art::Scene> 
 }
 
 void SettingsView::start(int tab) {
+    turn_++;
     pages_.clear();
     asking_ = held_ = sliding_ = false;
     corner_ = Corner::None;
@@ -73,6 +74,7 @@ void SettingsView::refill() {
 }
 
 void SettingsView::open(Rows page) {
+    turn_++;
     pages_.push_back({std::move(page), row_, scroll_});
     scroll_ = 0;
     sub_ = 0;
@@ -91,7 +93,7 @@ void SettingsView::play(Sound sound) {
 void SettingsView::answer(int button) {
     if (question_.flip(button)) return play(Sound::Decide);
     play(button == question_.cancel ? Sound::Cancel : Sound::Decide);
-    asking_ = false;
+    dismiss();
     if (const auto act = std::exchange(answer_, nullptr)) act(button);
 }
 
@@ -131,6 +133,7 @@ void SettingsView::back_to(size_t depth) {
 }
 
 void SettingsView::leave_page() {
+    turn_++;
     const Page last = pages_.back();
     pages_.pop_back();
     row_ = last.focus;
@@ -144,6 +147,7 @@ void SettingsView::choose_tab(int t) {
     t = (t + n) % n;
     corner_ = Corner::None;
     if (t == tab_ && pages_.empty()) return;
+    turn_++;
     play(Sound::Tab);
     slide_way_ = t > tab_ ? 1 : t < tab_ ? -1 : 0;
     slide_from_ = seconds_;
@@ -160,6 +164,7 @@ void SettingsView::ask(Dialog question, std::function<void(int)> answer) {
     question_ = std::move(question);
     answer_ = std::move(answer);
     asking_ = true;
+    turn_++;
     dialog_.open(question_);
 }
 

@@ -42,6 +42,7 @@
 #include "crash_page.h"
 #include "desktop.h"
 #include "display_keeper.h"
+#include "files_menu.h"
 #include "last_session.h"
 #include "lossless.h"
 #include "lost_disc.h"
@@ -51,6 +52,7 @@
 #include "overlay.h"
 #include "places.h"
 #include "profiles.h"
+#include "shortcuts.h"
 #include "stage.h"
 #include "steam_overlay.h"
 #include "teach.h"
@@ -73,6 +75,7 @@ struct Arguments {
 
 int fail(const std::string& why) {
     fprintf(stderr, "superpaperflip: %s\n", why.c_str());
+    log_flush();
 #if defined(_WIN32) || defined(__APPLE__)
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "SuperPaperFlip", why.c_str(), nullptr);
 #endif
@@ -128,9 +131,16 @@ Arguments read(int argc, char** argv) {
     return a;
 }
 
+// The player reads what to do, the log has the reason
+int no_window(const char* what) {
+    LOG("[window] %s: %s", what, SDL_GetError());
+    return fail(ui::text("pc_no_window"));
+}
+
 int g_left = 0;
 
 [[noreturn]] void leave() {
+    options::written(kCloseTime);
     menu_audio::end();
     log_flush();
     SDL_Quit();
@@ -174,9 +184,11 @@ bool tidy(const fs::path& data, const fs::path& cache) {
     return done;
 }
 
-// a state that is being written, and a save of the game
+// a state that is being written, other files and the settings, and a save of the game
 void finish_writing(game::Game& game) {
-    for (const auto until = std::chrono::steady_clock::now() + kWriteTime; states::working() && std::chrono::steady_clock::now() < until;) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    files_menu::stop();
+    for (const auto until = std::chrono::steady_clock::now() + kWriteTime; (states::working() || files_menu::working()) && std::chrono::steady_clock::now() < until;) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    options::written(kWriteTime);
     game.stop();
 }
 
@@ -243,7 +255,13 @@ int run(int argc, char** argv) {
 #ifndef _WIN32
     if (!has_desktop_files()) SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR, "0");
 #endif
-    if (!SDL_Init(a.prepare ? 0 : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
+    if (!SDL_Init(a.prepare ? 0 : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        const std::string why = SDL_GetError();
+        options::load((data / "settings").string());
+        use_texts(options::word("language"));
+        SDL_SetError("%s", why.c_str());
+        return no_window("no window system");
+    }
 #ifdef __linux__
     watch_display();
     if (!a.prepare) steam_overlay::start();
@@ -268,35 +286,40 @@ int run(int argc, char** argv) {
     options::use_own((data / "this-computer").string(), (data / "settings").string());
     places::load(data, {cache, state, data / "game", data / "game-copying", data / "game-before-copy", data / "game-left"});
     if (!places::wait(stage, a.windows)) leave();
+    const auto apart = [&](auto work) {
+        auto done = places::at_start(stage, a.windows, std::move(work));
+        if (!done) leave();
+        return std::move(*done);
+    };
     const std::vector<fs::path> needed = places::all().needed();
     // without a player it goes on with a folder that is gone, but not with one whose drive would be waited for at every file
     if ((!a.prepare || std::any_of(needed.begin(), needed.end(), [](const fs::path& p) { return browse::away(p); })) && !places::reachable(stage, a.windows)) leave();
-    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    if (!apart(places::lock)) return say(stage, a.windows, ui::text("pc_running"));
     const std::string settings_file = places::all().at(Kind::Settings).string();
-    options::load(settings_file);
+    apart([&] { return options::load(settings_file), true; });
     use_texts(options::word("language"));
     updater::use(data.string());
     lossless::use(data.string());
     profiles::first_start();
-    const bool tidied = tidy(data, cache);
+    const bool tidied = apart([&] { return tidy(data, cache); });
     fs::create_directories(cache / "shaders", e);
     fs::create_directories(code, e);
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
     use_folders();
-    std::string not_restored = backup::finish();
+    std::string not_restored = apart(backup::finish);
     // not started before: settings changed in the game would be lost when the next start completes or undoes the restore
     while (not_restored == "restore_not_ended") {
         if (!try_again(stage, a.windows, "backup_title", not_restored)) leave();
-        not_restored = backup::finish();
+        not_restored = apart(backup::finish);
     }
-    backup::remove_unfinished(places::unfinished_backup().string());
+    apart([] { return backup::remove_unfinished(places::unfinished_backup().string()), true; });
     fs::remove(cache / "shaders" / "settings.txt", e);  // of a backup that was cut short
     if (options::number("wii_controllers", 0)) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, "1");
     // before the copy: it has the restored save
     if (!a.prepare && !places::change(stage, a.windows)) leave();
-    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    if (!apart(places::lock)) return say(stage, a.windows, ui::text("pc_running"));
     use_folders();
-    if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) options::load(settings);
+    if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) apart([&] { return options::load(settings), true; });
     teach::recall();
     const bool fullscreen = options::number("fullscreen", 0) != 0;
     if (!a.windows.handed_over) a.windows.fullscreen |= fullscreen;
@@ -308,7 +331,7 @@ int run(int argc, char** argv) {
     fs::current_path(state, e);
     install_crash_handler();
     crash_info::set("app", "SuperPaperFlip " + std::string(build::version()) + " (" + build::commit() + ")");
-    if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
+    if (!stage.open(a.windows)) return no_window("cannot open a window");
     if (!a.prepare) {
         const AfterCrash next = ask_after_crash(stage, a.windows, (state / "captures").string(), path.empty() ? options::word("game") : path);
         if (next == AfterCrash::Leave) leave();
@@ -350,6 +373,7 @@ int run(int argc, char** argv) {
         std::vector<char*> again;
         for (std::string& w : words) again.push_back(w.data());
         again.push_back(nullptr);
+        options::written(kCloseTime);
         log_flush();
         platform::unlock_file();
         return platform::start_again(again.data());
@@ -367,7 +391,7 @@ int run(int argc, char** argv) {
     if (new_player && updated()) return start_new(stage.place(a.windows));
     if (art::Larger now = larger ? nullptr : redrawn()) stage.use(game->disc(), std::move(now));
 
-    if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
+    if (!windows::open(stage.place(a.windows))) return say(stage, a.windows, ui::text("pc_no_window"));  // windows.cpp has logged why
     stage.show(starting());
     options::apply_all();
     controls::init();
@@ -401,6 +425,7 @@ int run(int argc, char** argv) {
         windows::tick();
         controls::tick();
         last_session::tick();
+        shortcuts::tick();
         start_goes_on(windows::shown());
         const bool wanted = controls::options_wanted();
         if (!windows::shown()) {
@@ -428,6 +453,7 @@ int run(int argc, char** argv) {
         LOG("[exit] closed while the game was starting");
         start_over();
         last_session::closed_at_start();
+        options::written(kCloseTime);
         end_process(0);
     }
     menu::close(false);
