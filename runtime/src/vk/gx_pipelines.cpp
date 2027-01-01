@@ -782,8 +782,8 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
     std::array<VkSpecializationMapEntry, kWords> entries;
     for (uint32_t i = 0; i < kWords; ++i) entries[i] = {i, i * 4, 4};
     const VkSpecializationInfo constants{kWords, entries.data(), sizeof key, &key};
-    s.vertex = create_module(vertex.data(), vertex.size_bytes());
-    s.fragment = create_module(fragment.data(), fragment.size_bytes());
+    s.vertex = create_module(vertex.data(), vertex.size_bytes(), true);
+    s.fragment = create_module(fragment.data(), fragment.size_bytes(), true);
     compile_journal::Scope journal(compile_journal::kFast, id);
     const VkPipeline pipeline = s.vertex && s.fragment ? make_pipeline(s, plain_ ? &constants : nullptr, "fast") : VK_NULL_HANDLE;
     rec::crumb_pipeline(pipeline, "fast", id);

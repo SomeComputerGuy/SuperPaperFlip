@@ -883,7 +883,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate, const float
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
     uint32_t s = g.frame % kSlots, par = g.frame % 2;
     if (g.queries) {
-        // the slot's previous use was two frames ago: usually done, else skip the sample
+        // the slot's previous use was kSlots frames ago: usually done, else skip the sample
         uint64_t t[2];
         if (g.frame >= kSlots && vkGetQueryPoolResults(R.device, g.queries, 2 * s, 2, sizeof t, t, sizeof t[0],
                                                        VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {

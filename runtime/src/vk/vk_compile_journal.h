@@ -5,8 +5,8 @@
 #include <string>
 
 namespace gfx::compile_journal {
-enum Type : uint32_t { kModule = 1, kPipeline = 2, kFast = 3 };  // kFast: one of the fast pipelines of gx_pipelines.cpp
-size_t open(const std::string& dir, const std::string& key);  // returns how many of kFast are left out
+enum Type : uint32_t { kModule = 1, kPipeline = 2, kFast = 3, kFastModule = 4 };  // kFast: one of the fast pipelines of gx_pipelines.cpp, kFastModule: a shader of those
+size_t open(const std::string& dir, const std::string& key);  // returns how many of kFast and kFastModule are left out
 bool left_out(Type type, uint64_t id);
 struct Entry {
     uint32_t type, crashed;

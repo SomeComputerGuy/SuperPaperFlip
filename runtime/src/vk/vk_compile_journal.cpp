@@ -28,7 +28,7 @@ size_t g_bad_fast = 0;
 std::atomic<bool> g_any{false};
 uint64_t key_of(uint32_t type, uint64_t id) { return id ^ uint64_t(type) * 0x9E3779B97F4A7C15ull; }
 const char* name(uint32_t type) {
-    return type == kModule ? "shader module" : "pipeline";
+    return type == kModule || type == kFastModule ? "shader module" : "pipeline";
 }
 }
 size_t open(const std::string& dir, const std::string& key) {
@@ -74,7 +74,7 @@ size_t open(const std::string& dir, const std::string& key) {
         if (FILE* f = fopen(failed.c_str(), "rb")) {
             Entry e;
             while (fread(&e, sizeof e, 1, f) == 1)
-                if (e.type && g_bad.insert(key_of(e.type, e.id)).second) g_bad_fast += e.type == kFast;
+                if (e.type && g_bad.insert(key_of(e.type, e.id)).second) g_bad_fast += e.type == kFast || e.type == kFastModule;
             fclose(f);
         }
         count = g_bad.size();

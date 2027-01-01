@@ -287,8 +287,17 @@ void journal(const std::string& at) {
         superpaperflip_compile_journal_on_crash();
         _exit(0);
     };
+    const auto shader_dies = [&](uint64_t id) {
+        if (const pid_t child = fork()) return (void)waitpid(child, nullptr, 0);
+        open(at, "driver");
+        const Scope shader(kFastModule, id);
+        superpaperflip_compile_journal_on_crash();
+        _exit(0);
+    };
     dies(kFast, 42), dies(kPipeline, 1), dies(kPipeline, 2);
-    check(open(at, "driver") == 1, "only the fast pipelines count for leaving out all of them");
+    shader_dies(8), shader_dies(9);
+    check(open(at, "driver") == 3, "only the fast pipelines and their shaders count for leaving out all of them");
+    check(left_out(kFastModule, 9) && !left_out(kModule, 9), "a shader of a fast pipeline is left out there");
     check(left_out(kFast, 42) && left_out(kPipeline, 2) && !left_out(kModule, 7), "the next start leaves out each pipeline of which the driver died");
 }
 #endif

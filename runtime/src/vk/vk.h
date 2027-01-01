@@ -25,7 +25,7 @@ void wait_fence(VkFence f);
 // vkCreateGraphicsPipelines with the pipeline cache, one at a time where the driver needs it (vk_device.cpp)
 VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out);
 VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* ci, VkPipeline* out);
-VkShaderModule create_module(const uint32_t* words, size_t bytes);  // null: the driver does not take it (vk_device.cpp)
+VkShaderModule create_module(const uint32_t* words, size_t bytes, bool fast = false);  // null: the driver does not take it (vk_device.cpp); fast: for build_fast()
 #define VK_CHECK(x)                                                                     \
     do {                                                                                \
         VkResult r_ = (x);                                                              \

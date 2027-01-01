@@ -942,14 +942,15 @@ VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateI
     return vkCreateComputePipelines(R.device, R.pipelineCache, count, ci, nullptr, out);
 }
 
-VkShaderModule create_module(const uint32_t* words, size_t bytes) {
+VkShaderModule create_module(const uint32_t* words, size_t bytes, bool fast) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = bytes;
     ci.pCode = words;
     const uint64_t journalId = compile_journal::module_id(words, bytes);
-    if (compile_journal::left_out(compile_journal::kModule, journalId)) return VK_NULL_HANDLE;
+    const auto type = fast ? compile_journal::kFastModule : compile_journal::kModule;
+    if (compile_journal::left_out(type, journalId)) return VK_NULL_HANDLE;
     VkShaderModule m = VK_NULL_HANDLE;
-    compile_journal::Scope journal(compile_journal::kModule, journalId);
+    compile_journal::Scope journal(type, journalId);
     return vkCreateShaderModule(R.device, &ci, nullptr, &m) == VK_SUCCESS ? m : VK_NULL_HANDLE;
 }
 
