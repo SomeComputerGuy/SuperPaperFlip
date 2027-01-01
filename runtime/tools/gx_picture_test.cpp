@@ -11,6 +11,7 @@
 #include <iterator>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "fifo_recording.h"
@@ -408,6 +409,17 @@ void test_blending(Console& c) {
     c.run(s);
     x = 0;
     for (const auto& t : cases) check_color(t.name, c.texel(0x10000, 8 * x++ + 3, 3), t.wanted, 1);
+
+    // OR on a graphics chip without logic operations
+    Commands o;
+    o.clear(kFarthest);
+    o.quad(0, 0, 8, 8, 0, 0x50A000FF);
+    o.bp(bp::kBlendMode, kPlainBlend | 2 | 7 << 12), o.quad(0, 0, 8, 8, 0, 0xFF00C8FF);
+    o.bp(bp::kBlendMode, kPlainBlend), o.copy(0x10000);
+    const VkBool32 has = std::exchange(gfx::R.features.logicOp, VK_FALSE);
+    c.run(o);
+    gfx::R.features.logicOp = has;
+    check_color("or without logic operations", c.texel(0x10000, 3, 3), 0xFFA0C8FF, 1);
 }
 
 // A file with a redrawn picture for an empty texture: each of its levels has one colour, and the last two are the disc's.

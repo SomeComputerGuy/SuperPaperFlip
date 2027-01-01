@@ -737,8 +737,13 @@ FixedState GxPipelines::fixed_state(const Pipeline& p) const {
         s.logic = true;
         s.logic_op = VkLogicOp(bits(p.blend, 12, 4));  // the same numbers
         if (!R.features.logicOp) {
-            LOG("[gx] this graphics chip has no logic operations: %u is drawn as a plain copy", bits(p.blend, 12, 4));
             s.logic = false;
+            if (s.logic_op == VK_LOGIC_OP_OR) {  // right where one of them is 0 or full, and close elsewhere
+                b.blendEnable = VK_TRUE;
+                b.colorBlendOp = b.alphaBlendOp = VK_BLEND_OP_ADD;
+                b.srcColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR, b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
+                b.dstColorBlendFactor = b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+            } else if (s.logic_op != VK_LOGIC_OP_COPY) LOG("[gx] this graphics chip has no logic operations: %u is drawn as a plain copy", s.logic_op);
         }
     }
     return s;
