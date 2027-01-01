@@ -54,7 +54,9 @@ void window_places(void (*check)(bool ok, const char* what)) {
     check(is(w.closed({1920, 0, 2560, 1440}), 2700, 370, 1000, 700, false, true), "on another display it is in the middle of that one");
     w = {}, w.is(kFull, kAll);
     check(is(w.closed(), 320, 180, 1280, 720, false, true), "one that was never normal, too");
-    w = {}, w.place.maximized = true, w.is(SDL_WINDOW_HIDDEN, kAll);
+    w = {}, w.place.opened({SDL_WINDOW_HIDDEN, kNormal, 0}), w.is(SDL_WINDOW_HIDDEN, kNormal), w.is(kFull, kAll);
+    check(w.place.placed() && is(w.closed(), 300, 200, 1000, 700, false, true), "one that opens in full screen knows the normal one that it was made as");
+    w = {}, w.place.maximized = true, w.place.opened({SDL_WINDOW_HIDDEN | kMax, kLarge, 0}), w.is(SDL_WINDOW_HIDDEN | kMax, kLarge);
     check(w.closed().maximized && !w.closed().placed(), "one that was not shown yet stays as it was asked for");
 
     w = {}, w.is(0, {-900, 40, 1000, 700}), w.is(kMax, {-1920, 0, 1920, 1080}), w.is(kFull, {-1920, 0, 1920, 1080});

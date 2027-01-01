@@ -213,6 +213,7 @@ bool create(ANativeWindow& w, const Options& o) {
         return false;
     }
 #endif
+    g_place.opened(now_of(w.sdl));
     // Wayland tells on which of several displays a window is once it is shown: then show() looks
     if (o.fullscreen && ((flags() & SDL_WINDOW_HIDDEN) || !several_displays())) full_screen(true);
     else if (o.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);

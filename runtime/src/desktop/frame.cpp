@@ -12,6 +12,11 @@ bool same(const SDL_Rect& a, const SDL_Rect& b) { return a.x == b.x && a.y == b.
 
 }  // namespace
 
+// One that is shown in full screen at once is never seen as a normal one.
+void Options::opened(const Now& now) {
+    if (!(now.flags & kNotNormal)) x = now.window.x, y = now.window.y, width = now.window.w, height = now.window.h;
+}
+
 // An animation or a change of state shows sizes in between: only one that lasts is the player's.
 void Options::follow(const Now& now) {
     if (now.flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) return;

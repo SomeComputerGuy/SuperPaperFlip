@@ -22,6 +22,7 @@ struct Options {
         SDL_Rect window;
         Uint64 ms;
     };
+    void opened(const Now& now);  // not shown yet
     void follow(const Now& now);
     Options of(const Now& now, const SDL_Rect* display) const;  // the one it is on
 
