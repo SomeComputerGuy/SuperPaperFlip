@@ -430,6 +430,7 @@ int main(int argc, char** argv) {
     input_tests();
     sound_tests();
     save_tests(std::string(argv[1]) + "/saves");
+    crash_redact_tests();
     mods_tests();
     hud_map_tests();
     hud_tests();
