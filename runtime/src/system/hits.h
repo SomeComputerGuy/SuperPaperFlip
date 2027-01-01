@@ -6,7 +6,8 @@
 namespace console {
 
 void hit_rays(Cpu* c);
-extern PpcFunc g_own_hit_rays;
-extern uint32_t g_hit_rays_address;
+void hit_ray(Cpu* c);
+extern PpcFunc g_own_hit_rays, g_own_hit_ray;
+extern uint32_t g_hit_rays_address, g_hit_ray_address;
 
 }  // namespace console

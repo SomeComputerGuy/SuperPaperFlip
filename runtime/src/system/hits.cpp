@@ -11,8 +11,8 @@
 
 namespace console {
 
-PpcFunc g_own_hit_rays = nullptr;
-uint32_t g_hit_rays_address = 0;
+PpcFunc g_own_hit_rays = nullptr, g_own_hit_ray = nullptr;
+uint32_t g_hit_rays_address = 0, g_hit_ray_address = 0;
 
 namespace {
 
@@ -304,8 +304,80 @@ FUSED bool all_rays(Cpu* c) {
     return leave(answer);
 }
 
+// hitCheckVecFilter (what is asked, filter or 0): the nearest place that one ray meets, in r3 the shape
+FUSED bool one_ray(Cpu* c) {
+    constexpr uint32_t kFrame = 144, kSaved = 96, kMiddle = 8, kUnit = 20, kTheyLook = 32, kPlaces = 44;  // on the stack
+    constexpr uint32_t kFirstCode = 0x8C, kFirstLoad = 0x83ED, kNormalizeCode = 0x640;
+    struct Loop { uint32_t code, filter, root, shape, triangle; };  // of each way: where it begins, its calls; instructions in its jumps back
+    static constexpr Loop kLoops[] = {{0xC0, 0xD8, 0x114, 85, 44}, {0x23C, 0x254, 0x290, 77, 36}, {0x38C, 0x3A4, 0x3E0, 77, 36}, {0x4D4, 0x4EC, 0x528, 85, 44}};
+    constexpr uint32_t kTriangleCode = 0x5B0;
+    const uint32_t asked = c->r[3], filter = c->r[4], code = g_hit_ray_address, first = ld32(code + kFirstCode), before = c->r[1], frame = before - kFrame, back = c->lr;
+    if (first >> 16 != kFirstLoad || !may_run(c, 4000) || (asked + kAsked > frame - 64 && asked < before)) return false;
+    Ray ray = {asked, get3(asked + kFrom), get3(asked + kWay), false};
+    const Way way = way_of(ray.way);
+    const Loop& loop = kLoops[(int)way];
+
+    st32(frame, before), st32(before + 4, back);
+    keep(c, frame + 128, frame + 136, 3);
+    for (uint32_t i = 24; i < 32; i++) st32(frame + kSaved - 4 * (32 - i), c->r[i]);
+    c->budget -= 2 * PPC_CALL_WORK;
+    const auto leave = [&](uint32_t answer) {
+        c->r[3] = answer;
+        give_back(c, frame + 128, frame + 136, 3);
+        for (uint32_t i = 24; i < 32; i++) c->r[i] = ld32(frame + kSaved - 4 * (32 - i));
+        c->budget -= PPC_CALL_WORK;
+        c->r[1] = before, c->lr = back;
+        return true;
+    };
+    if (!has_way(ray.way)) return leave(0);
+
+    const double half = ppc_muls(number(asked + kLength), 0.5);
+    double middle[3];
+    for (int k = 0; k < 3; k++) store(frame + kMiddle + 4 * k, middle[k] = ppc_adds(ray.from[k], ppc_muls(ray.way[k], half)));
+    c->r[1] = frame, c->r[26] = way == Way::Other, c->r[27] = way != Way::Other, c->r[28] = asked, c->r[29] = filter, c->r[30] = 0;
+    set(c, 29, half), set(c, 30, -1), set(c, 31, 0);
+    for (uint32_t shape = ld32(c->r[13] + uint32_t(int16_t(first))); shape; shape = ld32(shape + kNext)) {
+        const uint32_t count = int16_t(ld16(shape + kCount)) > 0 ? ld16(shape + kCount) : 0;
+        const int64_t needs = 8000 + count * int64_t(loop.triangle + 4 * PPC_CALL_WORK);
+        c->budget -= (int32_t)loop.shape;
+        c->r[31] = shape;
+        if (filter) {
+            c->r[3] = asked, c->r[4] = shape, c->r[12] = c->ctr = filter;
+            call(c, filter, code + loop.filter);
+            if (!may_run(c, needs)) return recomp::interpret(c, code + loop.filter + 4), true;
+        } else if (!may_run(c, needs)) {
+            return recomp::interpret(c, code + loop.code), true;
+        }
+        if (filter && !c->r[3]) continue;
+        const double y = ppc_subs(middle[1], number(shape + kCentre + 4)), x = ppc_subs(middle[0], number(shape + kCentre)), z = ppc_subs(middle[2], number(shape + kCentre + 8));
+        c->f[1].ps0 = ppc_madds(z, z, ppc_madds(x, x, ppc_muls(y, y), 0, 0), 0, 0);
+        call(c, called_at(code + loop.root), code + loop.root);
+        if (to_single(c->f[1].ps0) > ppc_adds(half, number(shape + kCentre + 12))) continue;
+        ray.one_sided = ld8(ld32(ld32(shape + kPart) + kSides) + 1) == 1;
+        st32(asked + kOneSided, ray.one_sided);
+        const uint32_t triangles = ld32(shape + kTriangles);
+        const uint32_t calls = meet_shape(way, ray, triangles, count, frame, [&] { keep_for_triangle(c, frame, code + kTriangleCode, c->r[30], shape); }, [&] {
+            const float nearest = (float)c->f[30].ps0, length = number(asked + kLength);
+            if (!(nearest < 0) && !(nearest > length)) return;
+            copy(frame + kPlaces, asked + kPlace, 12), copy(frame + kTheyLook, asked + kLooks, 12);
+            set(c, 30, length), c->r[30] = shape;
+        });
+        c->r[24] = count, c->r[25] = triangles + kTriangle * count;
+        c->budget -= int32_t(count * loop.triangle + calls * PPC_CALL_WORK);
+    }
+    const uint32_t found = c->r[30];
+    if (!found) return leave(0);
+    c->r[3] = frame + kTheyLook, c->r[4] = frame + kUnit;
+    call(c, called_at(code + kNormalizeCode), code + kNormalizeCode);
+    store(asked + kLength, c->f[30].ps0), copy(asked + kPlace, frame + kPlaces, 12), copy(asked + kLooks, frame + kUnit, 12);
+    return leave(found);
+}
+
 }  // namespace
 
+void hit_ray(Cpu* c) {
+    if (c->preempt || !plain_pairs(c) || !can_fuse() || !one_ray(c)) g_own_hit_ray(c);
+}
 void hit_rays(Cpu* c) {
     if (c->preempt || !plain_pairs(c) || !can_fuse() || !all_rays(c)) g_own_hit_rays(c);
 }
