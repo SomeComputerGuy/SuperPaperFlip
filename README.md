@@ -89,7 +89,7 @@ Use Obtainium? The **Add to Obtainium** button at the top of this page adds Supe
 | **Linux** | Ubuntu 22.04, or another system of that age or newer; x86-64 or 64-bit ARM |
 | **Mac** | macOS 13.3 or newer; Apple silicon or Intel |
 
-Every device also needs a graphics driver with Vulkan (on Android, Vulkan 1.1).
+Every device also needs a graphics driver with Vulkan 1.1.
 
 **Linux:** both versions also come as .tar.gz. Unpack it and start `superpaperflip`.
 

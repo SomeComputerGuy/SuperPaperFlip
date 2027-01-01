@@ -258,6 +258,7 @@ Graphics graphics(std::string& name) {
     for (VkPhysicalDevice d : all) {
         VkPhysicalDeviceProperties p{};
         ((PFN_vkGetPhysicalDeviceProperties)proc(instance, "vkGetPhysicalDeviceProperties"))(d, &p);
+        if (p.apiVersion < VK_API_VERSION_1_1) continue;
         if (p.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU) found = Graphics::Card;
         else if (found == Graphics::None) {
             found = Graphics::Software;

@@ -18,6 +18,7 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <shared_mutex>
 #include <string>
@@ -491,6 +492,12 @@ void wait_record_idle(bool drain = true) {
         g_record_cv.wait(lk, [=] { return g_record_complete_id >= id && g_record_present_done >= presentId; });
     }
     if (drain) drain_record_done();
+}
+
+// all pictures so far are with the window system. false: not within this time
+bool wait_handed_over(uint64_t ns) {
+    std::unique_lock<std::mutex> lk(g_record_mutex);
+    return g_record_cv.wait_for(lk, std::chrono::nanoseconds(ns), [id = g_record_present_next] { return g_record_present_done >= id; });
 }
 
 // retire finished submissions; `wait` blocks for all of them
@@ -975,6 +982,22 @@ static void load_pipeline_cache() {
     if (serial_pipelines()) LOG("[vk] pipelines are created one at a time (%s)", R.driverInfo.c_str());
 }
 
+// Each version of a driver has a file of its own, and an old one never comes back. On Android those of installed drivers go with them (GpuDrivers.java).
+static void remove_old_pipeline_caches([[maybe_unused]] const std::string& now) {
+#ifndef __ANDROID__
+    std::error_code e;
+    std::vector<std::filesystem::path> old;
+    for (std::filesystem::directory_iterator it(pipeline_cache_dir(), e), end; !e && it != end; it.increment(e)) {
+        const std::string name = it->path().filename().string();
+        if (!name.starts_with("vk-") || !name.ends_with(".bin") || it->path() == std::filesystem::path(now)) continue;
+        uint32_t of[2] = {};  // the vendor and the chip, after VkPipelineCacheHeaderVersionOne's size and version
+        std::ifstream f(it->path(), std::ios::binary);
+        if (f.seekg(kPcWrapperSize + 8) && f.read((char*)of, sizeof of) && of[0] == R.props.vendorID && of[1] == R.props.deviceID) old.push_back(it->path());
+    }
+    for (const auto& file : old) std::filesystem::remove(file, e);
+#endif
+}
+
 static void save_pipeline_cache_work() {
     if (!R.pipelineCache) return;
     if (const char* e = getenv("SUPERPAPERFLIP_SHADER_CACHE"); e && !strcmp(e, "0")) return;
@@ -994,7 +1017,7 @@ static void save_pipeline_cache_work() {
     if (FILE* f = fopen(tmp.c_str(), "wb")) {
         bool ok = fwrite(head.data(), 1, head.size(), f) == head.size() && fwrite(data.data(), 1, data.size(), f) == data.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
         ok = fclose(f) == 0 && ok;
-        if (ok && rename(tmp.c_str(), path.c_str()) == 0) g_pipeline_cache_saved = data.size();
+        if (ok && rename(tmp.c_str(), path.c_str()) == 0) g_pipeline_cache_saved = data.size(), remove_old_pipeline_caches(path);
         else remove(tmp.c_str());
     }
 }
@@ -1081,7 +1104,7 @@ static bool open_device() {
     if (apiVersion < VK_API_VERSION_1_1 && custom_driver_runs())
         return custom_driver_failed("vkEnumerateInstanceVersion", "found Vulkan " + std::to_string(VK_API_VERSION_MAJOR(apiVersion)) + "." +
                                                                       std::to_string(VK_API_VERSION_MINOR(apiVersion)) + ", 1.1 required");
-    if (apiVersion < VK_API_VERSION_1_1) fatal("Vulkan 1.1 is required (device has %u.%u)", VK_API_VERSION_MAJOR(apiVersion),
+    if (apiVersion < VK_API_VERSION_1_1) fatal("Vulkan 1.1 is required (found %u.%u)", VK_API_VERSION_MAJOR(apiVersion),
                                                VK_API_VERSION_MINOR(apiVersion));
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "SuperPaperFlip";
@@ -1147,7 +1170,8 @@ static bool open_device() {
         std::vector<VkQueueFamilyProperties> qf(qn);
         vkGetPhysicalDeviceQueueFamilyProperties(pd, &qn, qf.data());
         uint32_t fam = UINT32_MAX;
-        for (uint32_t i = 0; i < qn && fam == UINT32_MAX; i++) {
+        const bool recent = pr.apiVersion >= VK_API_VERSION_1_1;  // vkEnumerateInstanceVersion tells only the loader's
+        for (uint32_t i = 0; recent && i < qn && fam == UINT32_MAX; i++) {
             if (!(qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
             if (drcProbeTested) {
                 VkBool32 drcPresent = VK_FALSE;
@@ -1162,7 +1186,7 @@ static bool open_device() {
         LOG("[vk] device: %s (Vulkan %u.%u.%u, vendor %04X device %04X, driver %08X)%s", pr.deviceName,
             VK_API_VERSION_MAJOR(pr.apiVersion), VK_API_VERSION_MINOR(pr.apiVersion), VK_API_VERSION_PATCH(pr.apiVersion),
             pr.vendorID, pr.deviceID, pr.driverVersion,
-            fam == UINT32_MAX ? ": no graphics queue with present support, skipped" : probeTested ? "" : ": present support untested");
+            !recent ? ": Vulkan 1.1 is required, skipped" : fam == UINT32_MAX ? ": no graphics queue with present support, skipped" : probeTested ? "" : ": present support untested");
         if (fam != UINT32_MAX && !R.pd) {
             R.pd = pd;
             R.props = pr;
@@ -1174,7 +1198,7 @@ static bool open_device() {
         if (drcProbeSurface) vkDestroySurfaceKHR(R.instance, drcProbeSurface, nullptr);
         return custom_driver_failed("finding a graphics queue that can present", "no suitable queue");
     }
-    if (!R.pd) fatal("no Vulkan device with a graphics queue that can present");
+    if (!R.pd) fatal("no device with Vulkan 1.1 and a graphics queue that can present");
     if (probeSurface) vkDestroySurfaceKHR(R.instance, probeSurface, nullptr);
     if (drcProbeSurface) vkDestroySurfaceKHR(R.instance, drcProbeSurface, nullptr);
     LOG("[vk] using: %s, queue family %u", R.props.deviceName, R.queueFamily);
@@ -1852,7 +1876,12 @@ constexpr uint64_t kCoveredAfter = 100 * 1000000ull;
 bool takes_picture(Swapchain& sc, uint64_t waitNs, uint64_t mayWait = 0) {
     if (native_window::covered(sc.window)) return false;
     if (!g_present_wait || !sc.fifo || sc.shownId <= mayWait) return true;
-    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId - mayWait, sc.covered ? 0 : waitNs);
+    const uint64_t longest = sc.covered ? 0 : waitNs;
+    VkResult r = VK_TIMEOUT;
+    if (wait_handed_over(longest)) {  // before the lock, which handing over needs, too
+        std::lock_guard<std::mutex> sl(R.swapchainMutex);
+        r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId - mayWait, longest);
+    }
     if ((r == VK_TIMEOUT) != sc.covered && (waitNs || r != VK_TIMEOUT)) {
         sc.covered = r == VK_TIMEOUT;
         LOG("[vk] the window %s", sc.covered ? "is covered: the game goes on without it" : "is seen again");
@@ -3672,17 +3701,19 @@ static void perf_frame() {
 const char* driver_info() { return R.driverInfo.c_str(); }
 const char* gpu_name() { return R.device ? R.props.deviceName : ""; }
 
-// `gpu_lost` in the working directory (the app's files folder, jni_main.cpp): the GPU and the driver
+// On Android `gpu_lost` in the working directory (the app's files folder, jni_main.cpp): the GPU and the driver
 // that lost the device; MainActivity offers another GPU driver at the next start.
 void vk_note_device_lost() {
     static std::atomic<bool> noted{false};
     if (noted.exchange(true)) return;
+    LOG("[vk] device lost (%s, %s)", R.device ? R.props.deviceName : "?", R.driverInfo.c_str());
+#ifdef __ANDROID__
     if (FILE* f = fopen("gpu_lost", "w")) {
         const char* custom = getenv("SUPERPAPERFLIP_GPU_DRIVER_DIR");
         fprintf(f, "%s\n%s\n%s\n", R.device ? R.props.deviceName : "", R.driverInfo.c_str(), custom ? custom : "");
         fclose(f);
     }
-    LOG("[vk] device lost (%s, %s): the next start offers another GPU driver", R.device ? R.props.deviceName : "?", R.driverInfo.c_str());
+#endif
     rec::crumbs_report();
 }
 bool driver_fallback() { return g_driver_fallback; }
