@@ -34,6 +34,7 @@ constexpr std::string_view kSign = "<icon PAD_MINUS 0.67 ", kOwnSign = "<icon PA
 static_assert(kSign.size() == kOwnSign.size());
 
 constexpr size_t kMinusPicture = 13, kPlusPicture = 14;
+constexpr size_t kStrips = 3;  // so far from the end of the list is the strip with "+" for the screen's edge; the one with "-" follows
 
 struct File {
     uint64_t at;
@@ -97,11 +98,14 @@ bool change_pictures(uint8_t* file, size_t size) {
     const auto number = [&](size_t i) { return size_t(file[2 * i] << 8 | file[2 * i + 1]); };
     if (size < 2 * (kPlusPicture + 2)) return false;
     const size_t count = number(0), first = 2 * (count + 1);
-    if (count <= kPlusPicture || number(1) != first || number(kMinusPicture) != first + kDescription * (kMinusPicture - 1)) return false;
-    const size_t minus = first + kDescription * kMinusPicture;
-    if (number(kMinusPicture + 1) != minus || number(kPlusPicture + 1) != minus + kDescription) return false;
-    std::swap_ranges(file + 2 * (kMinusPicture + 1), file + 2 * (kMinusPicture + 2), file + 2 * (kPlusPicture + 1));
-    return true;
+    if (count <= kPlusPicture + kStrips || size < first || number(1) != first || number(kMinusPicture) != first + kDescription * (kMinusPicture - 1)) return false;
+    bool changed = false;
+    for (const size_t i : {kMinusPicture, count - kStrips}) {  // and the next one; each by itself, as an older version changed only the first two
+        if (number(i + 2) != number(i + 1) + kDescription) continue;
+        std::swap_ranges(file + 2 * (i + 1), file + 2 * (i + 2), file + 2 * (i + 2));
+        changed = true;
+    }
+    return changed;
 }
 
 }  // namespace console::own_words

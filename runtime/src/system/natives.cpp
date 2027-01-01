@@ -210,6 +210,8 @@ static constexpr Change kMenu[] = {
     {"minigameRanking", 0x58, 0x546006F7, ~0u, 0x546004E7},
     {"minigameRanking", 0x350, 0x546006F7, ~0u, 0x546004E7},
     {"minigameRanking", 0xA3C, 0x546006F7, ~0u, 0x546004E7},
+    {"drawMenuHints", 0x5B8, 0x38804010, ~0u, 0x38804018},  // li r4, 0x4018: the two strips at the screen's edges show each other's
+    {"drawMenuHints", 0x720, 0x38804010, ~0u, 0x38804018},  // picture (own_words.cpp), mirrored
 };
 
 // How the functions that ours take the place of begin, as far as all known versions agree. KPADCalibrateDPD differs, and not every version
@@ -300,7 +302,7 @@ recomp::CodePatch changes(const Map& map, bool own_options) {
     patch.key = "title screen 1";
     if (!own_options) return patch;
     write(kMenu);
-    patch.key += ", menu on - 1";
+    patch.key += ", menu on - 2";
     return patch;
 }
 

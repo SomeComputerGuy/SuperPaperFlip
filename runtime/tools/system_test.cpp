@@ -609,8 +609,11 @@ void own_words() {
     for (size_t i = 0; i < kPictures; i++) put(file, i + 1, 2 * (kPictures + 1) + 12 * i);
     Bytes other = file;
     put(other, 14, 2 * (kPictures + 1) + 12 * 14), put(other, 15, 2 * (kPictures + 1) + 12 * 13);
+    Bytes older = other;
+    put(other, 38, 2 * (kPictures + 1) + 12 * 38), put(other, 39, 2 * (kPictures + 1) + 12 * 37);
     check(console::own_words::change_pictures(file.data(), file.size()) && file == other, "\"+\" and \"-\" change places");
     check(!console::own_words::change_pictures(file.data(), file.size()) && file == other, "and only once");
+    check(console::own_words::change_pictures(older.data(), older.size()) && older == other, "in a save state of an older version the strips at the edges follow");
     Bytes none(file.size());
     check(!console::own_words::change_pictures(none.data(), none.size()), "another file stays");
 }

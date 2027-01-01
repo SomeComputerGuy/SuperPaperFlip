@@ -46,6 +46,7 @@ pluswinChapterCtrlMain func 80186B2C
 pluswinCardBgMain func 801892A0
 pluswinRecipesMain func 8018C4F8
 pluswinMapsMain func 8018DE08
+drawMenuHints func 801971B0
 hudMain func 80195594
 __assert2 func 80198620
 OSPanic func 8019A410

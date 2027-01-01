@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // "+" opens the app's options, and "-" the game's menu, as "+" on a Wii; the game's page of controls is left out. So the game shows the
-// two pictures the other way round, and the word at the screen's edge that told of the page says what is there now.
+// two pictures the other way round, also on the strips at the screen's edges, and the word at the screen's edge that told of the page says what is there now.
 #pragma once
 #include <cstddef>
 #include <cstdint>
