@@ -15,7 +15,6 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -100,36 +99,6 @@ int fsync(int fd) {
     const DWORD again = GetLastError();
     CloseHandle(writes);
     return done ? 0 : failed(again);
-}
-
-namespace {
-std::mutex g_flush_m;
-std::condition_variable g_flushed;
-int g_flushing = 0;
-}  // namespace
-
-void fsync_later(int fd) {
-    constexpr int kMost = 64;
-    HANDLE copy = nullptr;
-    if (!DuplicateHandle(GetCurrentProcess(), (HANDLE)_get_osfhandle(fd), GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS)) return;
-    const auto flush = [](PTP_CALLBACK_INSTANCE, void* file) {
-        FlushFileBuffers((HANDLE)file);
-        CloseHandle((HANDLE)file);
-        std::lock_guard<std::mutex> lk(g_flush_m);
-        g_flushing--;
-        g_flushed.notify_all();
-    };
-    {
-        std::unique_lock<std::mutex> lk(g_flush_m);
-        g_flushed.wait(lk, [] { return g_flushing < kMost; });
-        g_flushing++;
-    }
-    if (!TrySubmitThreadpoolCallback(flush, copy, nullptr)) flush(nullptr, copy);
-}
-
-void sync() {
-    std::unique_lock<std::mutex> lk(g_flush_m);
-    g_flushed.wait(lk, [] { return g_flushing == 0; });
 }
 
 ssize_t pread(int fd, void* out, size_t n, off_t at) {
