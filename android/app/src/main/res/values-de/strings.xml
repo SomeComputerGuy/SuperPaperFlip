@@ -840,7 +840,7 @@
     <string name="backup_wii_key">Eine Wii verschlüsselt data.bin mit einem Schlüssel, den SuperPaperFlip nicht enthält. Hast du ihn als Datei mit „key“ im Namen, wähle sie zusammen mit data.bin aus. Oder importiere data.bin in Dolphin und wähle dann hier den Dolphin-Ordner.</string>
     <string name="backup_wii_wrong_key">data.bin enthält keinen brauchbaren Spielstand, oder das ist nicht der richtige Schlüssel.</string>
     <string name="backup_other_region">Dieser Spielstand ist von einer anderen Version des Spiels (%1$s, deine: %2$s).</string>
-    <string name="backup_file_damaged">Datei %1$s ist beschädigt und wird ausgelassen.</string>
+    <string name="backup_file_damaged">Datei %1$s kann nicht gelesen werden und wird ausgelassen.</string>
     <string name="backup_states_other_app">Einige Speicherstände stammen aus einer anderen Version der App, können nicht geladen werden und wurden nicht wiederhergestellt.</string>
     <string name="backup_not_placed">Das Wiederhergestellte konnte nicht übernommen werden. Es wurde nichts ersetzt: Alles ist wie vorher. Ist genug Speicher frei?</string>
     <string name="region_kor">Korea</string>

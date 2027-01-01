@@ -776,12 +776,13 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
     std::vector<Place> places;
     std::vector<fs::path> wii, open = {fs::path(folder)};
     std::error_code e;
+    bool there = true;  // the folder itself can be read
     for (int seen = 0; !open.empty() && seen < kMaxFolders && !(stopped && stopped()); seen++) {
         const fs::path at = open.front();
         open.erase(open.begin());
         if (at.lexically_normal() == fs::path(g_saves).lexically_normal()) continue;
         Place place{game_of(at), 0, at};
-        for (const std::string& name : names_in(at)) {
+        for (const std::string& name : names_in(at, seen ? nullptr : &there)) {
             if (fs::is_directory(fs::symlink_status(at / name, e))) open.push_back(at / name);
             else if (save_file::is_one(low(name))) place.saved = std::max(place.saved, changed(at / name));
             else if (low(name) == "data.bin") wii.push_back(at);
@@ -793,13 +794,27 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
     if (!places.empty()) {
         const fs::path to = incoming() / "save" / (places[0].game.empty() ? g_game.empty() ? kGames[0] : g_game : places[0].game);
         fs::create_directories(to, e);
-        bool read = true;
-        for (const std::string& name : names_in(places[0].at, &read))
-            if (of_game(low(name)) && !duplicate(places[0].at / name, to / low(name))) return result("files_not_written");
-        return result(read ? "" : "restore_unreadable");
+        bool read = true, all = true;
+        for (const std::string& name : names_in(places[0].at, &read)) {
+            if (!of_game(low(name))) continue;
+            Bytes contents;
+            if (!saves::read_file((places[0].at / name).string(), contents) || contents.empty()) all = false, contents.clear();  // look() finds it damaged
+            if (!saves::write_file((to / low(name)).string(), contents)) return result("files_not_written");
+            set_time(to / low(name), changed(places[0].at / name));
+        }
+        Found found = result(read ? "" : "restore_unreadable");
+        if (!all && found.error == "backup_damaged") found.error = "restore_unreadable";
+        return found;
     }
-    std::string error = "backup_nothing_folder";
+    std::string error = there ? "backup_nothing_folder" : "restore_unreadable";
     for (const fs::path& at : wii) {
+        if (const Opened file{::open((at / "data.bin").string().c_str(), O_RDONLY)}; !game_of(at).empty()) {
+            char first;
+            if (file.fd < 0 || ::read(file.fd, &first, 1) != 1) {
+                error = "restore_unreadable";
+                continue;
+            }
+        }
         std::vector<File> files;
         for (const std::string& name : names_in(at))
             if (low(name) == "data.bin" || a_key(name)) files.push_back({name, ::open((at / name).string().c_str(), O_RDONLY)});

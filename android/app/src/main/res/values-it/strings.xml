@@ -840,7 +840,7 @@
     <string name="backup_wii_key">Una Wii cifra data.bin con una chiave che SuperPaperFlip non contiene. Se la hai in un file con «key» nel nome, sceglilo insieme a data.bin. Oppure importa data.bin in Dolphin e poi scegli qui la cartella di Dolphin.</string>
     <string name="backup_wii_wrong_key">data.bin non contiene un salvataggio utilizzabile, o questa non è la chiave giusta.</string>
     <string name="backup_other_region">Questo salvataggio è di un\'altra versione del gioco (%1$s; la tua: %2$s).</string>
-    <string name="backup_file_damaged">Il file %1$s è danneggiato e viene tralasciato.</string>
+    <string name="backup_file_damaged">Il file %1$s non si può leggere e viene tralasciato.</string>
     <string name="backup_states_other_app">Alcuni stati sono di un\'altra versione dell\'app, non si possono caricare e non sono stati ripristinati.</string>
     <string name="backup_not_placed">Non è stato possibile mettere al suo posto ciò che hai ripristinato. Non è stato sostituito nulla: tutto è come prima. C\'è abbastanza spazio libero?</string>
     <string name="region_kor">Corea</string>

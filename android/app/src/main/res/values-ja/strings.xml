@@ -840,7 +840,7 @@
     <string name="backup_wii_key">Wiiはdata.binを暗号化しますが、その鍵はSuperPaperFlipに含まれていません。名前に「key」が入った鍵のファイルがあれば、data.binと一緒に選んでください。または、data.binをDolphinに取り込んでから、ここでDolphinのフォルダーを選んでください。</string>
     <string name="backup_wii_wrong_key">data.binに使えるセーブデータがないか、鍵が違います。</string>
     <string name="backup_other_region">これは、ゲームの別のバージョン（%1$s）のセーブデータです（お使いのゲーム：%2$s）。</string>
-    <string name="backup_file_damaged">ファイル%1$sは壊れているため、復元しません。</string>
+    <string name="backup_file_damaged">ファイル%1$sは読み込めないため、復元しません。</string>
     <string name="backup_states_other_app">別のバージョンのアプリで作られた途中セーブは読み込めないため、スキップしました。</string>
     <string name="backup_not_placed">復元したデータに置き換えられませんでした。何も置き換えられておらず、すべて前のままです。空き容量は足りていますか？</string>
     <string name="region_kor">韓国</string>

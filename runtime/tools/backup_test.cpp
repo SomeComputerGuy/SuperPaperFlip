@@ -649,7 +649,25 @@ static void from_consoles() {
     put(nand / "524D4745/data/other", words("another game"));
     const auto found = backup::read_folder((g_at / "dolphin").string());
     check(found.error.empty() && found.other.empty() && restore({true, false, false}) && finish() && levels() == Levels{31, 0, 32, 0}, "a folder of Dolphin: the save of this game");
-    fs::remove_all(nand / "52385045");
+    // files that cannot be read: an empty one stands for them in what Android copies
+    put(nand / "52385045/data/wiimario03", {}), put(nand / "52385050/data/wiimario01", {});
+    const auto part = backup::read_folder((g_at / "dolphin").string());
+    check(part.error.empty() && part.damaged == std::vector<int>{4} && restore({true, false, false}) && finish() && levels()[0] == 31 && levels()[2] == 32, "a save that cannot be read is told, if it is one of this game");
+    const fs::path alone = g_at / "alone";
+    put(alone / "a/wiimario00", {});
+    check(backup::read_folder(alone.string()).error == "restore_unreadable", "one that is all there is");
+    fs::remove_all(alone), put(alone / "title/R8PE/data.bin", {});
+    check(backup::read_folder(alone.string()).error == "restore_unreadable", "and that of an SD card");
+    fs::remove_all(alone), put(alone / "title/RMGE/data.bin", {});
+    check(backup::read_folder(alone.string()).error == "backup_nothing_folder", "but not that of another game");
+#ifndef _WIN32
+    if (geteuid()) {
+        put(alone / "b/wiimario00", game(33)), put(alone / "b/wiimario02", game(34)), chmod((alone / "b/wiimario02").string().c_str(), 0);
+        const auto refused = backup::read_folder(alone.string());
+        check(refused.error.empty() && refused.damaged == std::vector<int>{3}, "nor does a file without the right to read it keep the others out");
+    }
+#endif
+    fs::remove_all(nand / "52385045"), fs::remove(nand / "52385050/data/wiimario01");
     const auto other = backup::read_folder((g_at / "dolphin").string());
     check(other.error.empty() && other.other == "R8PP" && restore({true, false, false}) && finish() && levels()[0] == 30, "or that of another version of it");
     check(backup::read_folder((g_at / "in").string()).error == "backup_wii_wrong_key" && backup::read_folder((g_at / "states").string()).error == "backup_nothing_folder", "a folder of an SD card, and one without a save");

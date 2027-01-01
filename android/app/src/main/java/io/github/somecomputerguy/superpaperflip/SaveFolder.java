@@ -16,7 +16,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.Locale;
-import java.util.TreeSet;
 
 /** The save files in a folder that another app shows (Dolphin's own among them), copied with the folders they are in: those say for which game they are. */
 final class SaveFolder {
@@ -30,18 +29,19 @@ final class SaveFolder {
     /** the key of a Wii, which opens its data.bin */
     private static boolean key(String name) { return name.toLowerCase(Locale.ROOT).contains("key"); }
 
-    /** Ends soon once it is `unwanted`. Returns the saves that cannot be read, as Native.backupRead() tells the damaged ones. */
-    static String copy(ContentResolver from, Uri tree, File to, CancellationSignal unwanted) throws IOException {
+    /** Ends soon once it is `unwanted`. A save that cannot be read is an empty file in the copy. false: a folder could not be read. */
+    static boolean copy(ContentResolver from, Uri tree, File to, CancellationSignal unwanted) throws IOException {
         ArrayDeque<String[]> open = new ArrayDeque<>();  // a folder, and where its files go
         open.add(new String[] {DocumentsContract.getTreeDocumentId(tree), to.getPath()});
-        final TreeSet<String> unread = new TreeSet<>();
+        boolean whole = true;
         final byte[] all = new byte[(int) LARGEST + 1];
         int folders = 0, saves = 0, keys = 0;
         for (; !open.isEmpty() && folders < MOST_FOLDERS && !unwanted.isCanceled(); folders++) {
             final String[] at = open.remove();
             try (Cursor c = from.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, at[0]),
                     new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_SIZE}, null, null, null, unwanted)) {
-                while (c != null && !unwanted.isCanceled() && c.moveToNext()) {
+                if (c == null) throw new IllegalStateException("no list");
+                while (!unwanted.isCanceled() && c.moveToNext()) {
                     if (c.getString(0) == null || c.getString(1) == null) continue;
                     final String name = c.getString(1).replaceAll("[^A-Za-z0-9._ -]", "_");
                     if (name.equals(".") || name.equals("..")) continue;
@@ -55,14 +55,12 @@ final class SaveFolder {
                     if (!file.getParentFile().isDirectory() && !file.getParentFile().mkdirs()) throw new IOException("no folder for the copy");
                     int size = 0;
                     try (InputStream in = from.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)))) {
-                        if (in == null) continue;
+                        if (in == null) throw new IOException("no stream");
                         for (int n; size < all.length && (n = in.read(all, size, all.length - size)) > 0; ) size += n;
                     } catch (IOException | RuntimeException e) {
                         Log.w("superpaperflip", "a file cannot be read: " + CrashReport.kind(e));  // the others may
-                        final String low = name.toLowerCase(Locale.ROOT);
-                        if (low.startsWith("wiimario")) unread.add(String.valueOf(low.charAt(9) - '0' + 1));
-                        else if (low.equals("data.bin")) unread.add(name);
-                        continue;
+                        if (!save) continue;
+                        size = 0;
                     }
                     if (size > LARGEST) continue;
                     try (OutputStream out = new FileOutputStream(file)) {
@@ -71,13 +69,14 @@ final class SaveFolder {
                     if (c.getLong(3) > 0 && !file.setLastModified(c.getLong(3))) Log.w("superpaperflip", "the time of a save file is lost");
                 }
             } catch (OperationCanceledException e) {
-                return "";
+                return true;
             } catch (RuntimeException e) {
                 Log.w("superpaperflip", "a folder cannot be read: " + CrashReport.kind(e));  // the others may
+                whole = false;
             }
         }
         if (!unwanted.isCanceled() && (!open.isEmpty() || saves > MOST_SAVES || keys > MOST_KEYS)) Log.w("superpaperflip", "not all was looked at: " + folders + " folders, " + saves + " files of saves, " + keys + " of keys");
-        return String.join(", ", unread);
+        return whole;
     }
 
     static void clear(File folder) {
