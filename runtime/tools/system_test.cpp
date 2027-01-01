@@ -367,6 +367,16 @@ static void lost_disc() {
     disc_reader::g_longest = longest;
     disc_reader::again();
     check(!early && gone && disc_reader::take(Disc::kFile, 0x20, got.data()) && got[5] == 5, "a drive that does not answer counts as gone, and its answer is still taken later");
+
+    hangs.slow = 1500;
+    disc_reader::g_longest = std::chrono::milliseconds(20);
+    disc_reader::ask(Disc::kFile, 0x20);
+    const bool stuck = !disc_reader::take(Disc::kFile, 0x20, got.data());
+    disc_reader::g_longest = std::chrono::milliseconds(700);
+    const bool renewed = hangs.renew(std::make_unique<Disc>(0x200, 1));
+    disc_reader::again();
+    check(stuck && renewed && disc_reader::take(Disc::kFile, 0x20, got.data()) && got[5] == 6, "the disc opened anew is read while the read before still hangs");
+    disc_reader::g_longest = longest;
     ios_start(nullptr, 0x52385050);
 }
 

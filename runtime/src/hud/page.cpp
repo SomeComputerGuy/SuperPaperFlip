@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -89,8 +90,7 @@ struct LevelPage::Body {
     float told_for = 0;
 
     std::map<std::string, std::string, std::less<>> names;  // of the running game, by key; "#" and a number: of an item
-    int texts_from = 0;
-    std::vector<std::string> texts;
+    std::unordered_map<int, std::string> texts;  // by a number that no other text gets, of another page either: who draws them keeps them by it
     std::unordered_map<std::string, int> known_texts;
     std::unordered_map<int, ImagePtr> icons;
     Work work{"level page"};                  // the last one: its thread ends before anything else goes
@@ -133,8 +133,9 @@ struct LevelPage::Body {
         p.image = image, p.which = (int)image->id;
     }
     int text_id(std::string_view s) {
-        const auto [i, is_new] = known_texts.try_emplace(std::string(s), texts_from + (int)texts.size());
-        if (is_new) texts.emplace_back(s);
+        static std::atomic<int> next{0};
+        const auto [i, is_new] = known_texts.try_emplace(std::string(s));
+        if (is_new) i->second = next++, texts.emplace(i->second, s);
         return i->second;
     }
     void text(std::string_view s, const Rect& r, float size, uint32_t rgb = kLetters, int align = 0, float alpha = 1, Piece::Kind kind = Piece::Text) {
@@ -549,7 +550,7 @@ struct LevelPage::Body {
 
     void draw(const std::shared_ptr<const Live>& live, float seconds) {
         pieces.clear(), buttons.clear(), read.clear();
-        if (texts.size() > kMostTexts) texts_from += (int)texts.size(), texts.clear(), known_texts.clear();
+        if (texts.size() > kMostTexts) texts.clear(), known_texts.clear();
         plate({0, 0, wide, tall}, colour, kGround, 1, 0);
         if (told >= 0 && (told_for += seconds) > kTold) told = -1;
         const Rect all = inset({0, 0, wide, tall}, kEdge);
@@ -665,8 +666,8 @@ Order LevelPage::touch(Finger what, float x, float y) {
 
 const std::string& LevelPage::text(int which) const {
     static const std::string kNone;
-    const int i = which - body_->texts_from;
-    return i >= 0 && i < (int)body_->texts.size() ? body_->texts[(size_t)i] : kNone;
+    const auto i = body_->texts.find(which);
+    return i != body_->texts.end() ? i->second : kNone;
 }
 
 void LevelPage::finish() { body_->room.finish(), body_->chapter.finish(), body_->work.finish(); }

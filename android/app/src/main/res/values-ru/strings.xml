@@ -633,6 +633,8 @@
     <string name="why_no_memory">мало свободной памяти</string>
     <string name="why_busy">игра была занята</string>
     <string name="why_not_written">место закончилось или запись запрещена</string>
+    <string name="why_file">файл не читается</string>
+    <string name="why_dll">это не Lossless.dll, который здесь работает</string>
     <string name="start_last_loading">Загрузка последнего сеанса...</string>
     <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
     <string name="quit_saving">Сохранение последнего сеанса...</string>

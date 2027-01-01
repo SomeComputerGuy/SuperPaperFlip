@@ -629,7 +629,9 @@ bool next_start(const std::string& folder) {
 // 0 if the code is loaded, and what of it is missing is made first, as the app does it
 int loads(const std::string& folder) {
     const std::string code = folder + "/code";
-    return !(recomp::code_cache_ready(code, recomp::code_cache_key(g_source, code)) ? start(folder) : next_start(folder));
+    const bool good = recomp::code_cache_ready(code, recomp::code_cache_key(g_source, code)) ? start(folder) : next_start(folder);
+    recomp::check_code_at_next_start();  // as if it crashed now
+    return !good;
 }
 // 0 if the function noted by the first start is compiled now
 int second_start(const std::string& folder) {
@@ -719,8 +721,7 @@ int tests(const char* self, const std::string& folder) {
     check("a damaged list of the functions is made anew", run_again(self, folder, "--load") && read_text(listed) == whole);
     const std::string object = folder + "/code/" + objects[0], code = read_text(object);
     change(object, code.size() / 2);
-    std::ofstream(folder + "/code/check").put('1');
-    check("damaged code is found after a crash", !recomp::code_cache_ready(folder + "/code", key) && !fs::exists(object) && !fs::exists(folder + "/code/check"));
+    check("damaged code is found after a crash", fs::exists(folder + "/code/check") && !recomp::code_cache_ready(folder + "/code", key) && !fs::exists(object) && !fs::exists(folder + "/code/check"));
     check("and made anew", run_again(self, folder, "--load") && read_text(object) == code);
     const bool ready = start(folder);
     check("the code is linked in memory", ready);

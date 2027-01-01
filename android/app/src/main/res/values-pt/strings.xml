@@ -633,6 +633,8 @@
     <string name="why_no_memory">pouca memória livre</string>
     <string name="why_busy">o jogo estava ocupado</string>
     <string name="why_not_written">o armazenamento está cheio ou não permite escrever</string>
+    <string name="why_file">não é possível ler o ficheiro</string>
+    <string name="why_dll">não é um Lossless.dll que funcione aqui</string>
     <string name="start_last_loading">A carregar a última sessão...</string>
     <string name="start_last_unusable">Não é possível carregar a tua última sessão. O jogo começa como sempre.</string>
     <string name="quit_saving">A guardar a última sessão...</string>

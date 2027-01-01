@@ -44,7 +44,6 @@ public:
         std::sort(table_.begin(), table_.end(), [](const RUNTIME_FUNCTION& a, const RUNTIME_FUNCTION& b) { return a.BeginAddress < b.BeginAddress; });
         return table_.empty() || RtlAddFunctionTable(table_.data(), (DWORD)table_.size(), base_);
     }
-    size_t functions() const { return table_.size(); }
 
 private:
     uintptr_t base_ = 0;

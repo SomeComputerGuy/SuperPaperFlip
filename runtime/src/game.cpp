@@ -54,7 +54,12 @@ public:
         if (game->disc_ && !game->load(found, error, why)) game->disc_ = nullptr;
         if (game->disc_) {
             game->disc_->tries_again = true;
-            crash_info::set("game", "game files: " + game->version());
+            uint8_t head[8] = {};
+            game->disc_->read(0, sizeof head, head);
+            for (int i = 0; i < 6; i++)
+                if (head[i] <= ' ' || head[i] > '~') head[i] = '?';
+            game->version_ = std::string(head, head + 6) + ", revision " + std::to_string(head[7]);
+            crash_info::set("game", "game files: " + game->version_);
             return game;
         }
         if (!incomplete.empty()) why = "pc_incomplete";
@@ -64,13 +69,7 @@ public:
     }
 
     const recomp::Source& source() const override { return source_; }
-    std::string version() const override {
-        uint8_t head[8] = {};
-        disc_->read(0, sizeof head, head);
-        for (int i = 0; i < 6; i++)
-            if (head[i] <= ' ' || head[i] > '~') head[i] = '?';
-        return std::string(head, head + 6) + ", revision " + std::to_string(head[7]);
-    }
+    std::string version() const override { return version_; }
     std::shared_ptr<disc::Partition> disc() const override { return disc_; }
 
     std::string renew(const std::string& path) override {
@@ -81,6 +80,7 @@ public:
             LOG("[game] %s still can't be read: %s", path.c_str(), error.c_str());
             return why;
         }
+        fresh->tries_again = true;
         recomp::Program program;
         program.patch = nullptr;
         // the same program, and every file where the running game looks for it
@@ -194,6 +194,7 @@ private:
     }
 
     std::shared_ptr<disc::Partition> disc_;
+    std::string version_;
     recomp::Program program_;
     wii::Module module_;
     console::Map map_;

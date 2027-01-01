@@ -82,8 +82,8 @@ void choose(const Rate& r) {
 void take(const std::string& file) {
     std::error_code e;
     bool tested = false;
-    const std::string problem = fs::file_size(file, e) > kLargest || e ? "Lossless.dll" : gfx::fg::check_dll(file, &tested);
-    if (!problem.empty()) return tell_now(text("fg_bad_dll", {problem}), "fg_title");
+    const std::string problem = fs::file_size(file, e) > kLargest || e ? "why_dll" : gfx::fg::check_dll(file, &tested);
+    if (!problem.empty()) return tell_now(text("fg_bad_dll", {text(problem)}), "fg_title");
     if (!fs::equivalent(file, g_dll, e)) {
         e.clear();
         const fs::path part = g_dll.string() + ".new";
@@ -123,7 +123,7 @@ std::vector<Row> rows() {
         return rows;
     }
     const bool on = rate().lossless();
-    if (const std::string error = gfx::fg::last_error(); on && !error.empty()) rows.push_back({.kind = Row::Note, .label = text("fg_error", {error})});
+    if (const std::string error = gfx::fg::last_error(); on && !error.empty()) rows.push_back({.kind = Row::Note, .label = text("fg_error", {text(error)})});
     if (!on) rows.push_back({.kind = Row::Note, .label = text("fg_needs_rate")});
     std::vector<std::string> flows;
     for (const int f : kFlows) flows.push_back(std::to_string(f) + "%");

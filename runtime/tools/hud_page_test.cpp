@@ -212,6 +212,17 @@ void lists() {
     memset(t.s.cards, 0, sizeof t.s.cards), strcpy(t.s.room, "ls4_01"), t.s.story = 400, t.run(60), t.tap("cards");
     check(t.has("cards_page") && t.says("1 / 3  >") && listed() == 13 && t.tap("cards_page").sound && t.says("2 / 3  >") && listed() == 13, "a long one has pages");
 
+    // the page is made anew when the disc is back, and who draws it keeps the texts of the one before
+    std::map<int, std::string> kept;
+    for (const int hp : {7, 25}) {
+        Shown one;
+        one.s.shown_hp = (decltype(one.s.shown_hp))hp, one.s.shown_most_hp = 30, one.run(3);
+        bool same = true;
+        for (const Piece& p : one.all)
+            if (p.kind == Piece::Text || p.kind == Piece::Paragraph) same &= kept.try_emplace(p.which, one.page.text(p.which)).first->second == one.page.text(p.which);
+        check(same, "a new page does not use the numbers of the texts of another one");
+    }
+
     Shown n;
     n.tap("next"), n.run(3);
     const auto advice = [&] { return std::ranges::any_of(n.all, [&](const Piece& p) { return p.kind == Piece::Paragraph && n.page.text(p.which) == "Je vois une porte\u00E8 "; }); };

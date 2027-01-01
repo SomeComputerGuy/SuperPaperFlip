@@ -17,7 +17,7 @@ int times();          // what is in use
 bool on();
 enum class Trouble { None, Driver, Memory };  // why there are none, although they were chosen
 Trouble trouble();
-std::string last_error();  // the same in words, else ""
+std::string last_error();  // the name of the text for it, else ""
 
 // ---- render thread
 bool changes(bool possible);  // use() would change something

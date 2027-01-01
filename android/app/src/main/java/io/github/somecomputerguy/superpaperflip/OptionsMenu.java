@@ -830,7 +830,7 @@ final class OptionsMenu extends Dialog {
         }
         final boolean live = FrameRate.lossless(a.lossless.rate());
         final String error = Native.frameGenError();
-        if (live && !error.isEmpty()) note(a.getString(R.string.fg_error, error));
+        if (live && !error.isEmpty()) note(a.getString(R.string.fg_error, a.getString(Lossless.why(error))));
         if (!live) note(a.getString(R.string.fg_needs_rate));
         choice(R.string.opt_fg_network, R.string.opt_fg_network_hint, new String[] {a.getString(R.string.fg_performance), a.getString(R.string.fg_quality)}, a.prefs.getBoolean("fg_quality", false) ? 1 : 0, 0, i -> {
             a.prefs.edit().putBoolean("fg_quality", i == 1).apply();

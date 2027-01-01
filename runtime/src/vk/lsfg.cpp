@@ -210,7 +210,7 @@ Config g_cfg;
 std::atomic<float> g_gpu_ms{0};  // the network's GPU time per game frame, smoothed (performance overlay)
 bool g_loaded = false;
 std::mutex g_error_mutex;
-std::string g_error;  // why the last load failed
+std::string g_error;  // why the last load failed: a text's name
 void set_error(const std::string& e) {
     std::lock_guard<std::mutex> lk(g_error_mutex);
     g_error = e;
@@ -692,7 +692,7 @@ bool load(const Config& cfg) {
     }
     if (risky_gpu() && !g_risk_accepted) {
         LOG("[fg] %s can hang with frame generation and the warning wasn't accepted; frame generation disabled", R.props.deviceName);
-        set_error("the warning for this GPU wasn't accepted");
+        set_error("why_chip");
         return false;
     }
     g_cfg = cfg;
@@ -707,19 +707,19 @@ bool load(const Config& cfg) {
     bool fp16 = R.shaderFloat16 && !mali && !getenv("SUPERPAPERFLIP_LSFG_FP32");
     if (!read_dll(cfg.dll, file, res, err) || !read_set(file, res, fp16 ? kFp16Base : kFp32Base, g_shaders, err)) {
         LOG("[fg] %s: %s; frame generation disabled", cfg.dll.c_str(), err.c_str());
-        set_error(err);
+        set_error(file.empty() ? "why_file" : "why_dll");
         return false;
     }
     VkFormatProperties fp;
     vkGetPhysicalDeviceFormatProperties(R.pd, VK_FORMAT_R8_UNORM, &fp);
     if (!R.features.shaderStorageImageExtendedFormats || !(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT)) {
         LOG("[fg] the GPU can't write r8 storage images; frame generation disabled");
-        set_error("this GPU can't write the image format frame generation needs");
+        set_error("why_chip");
         return false;
     }
     if (!create_pipelines()) {
         LOG("[fg] frame generation pipelines could not be created; frame generation disabled");
-        set_error("the frame generation pipelines could not be created");
+        set_error("why_chip");
         return false;
     }
     g_loaded = true;
@@ -738,7 +738,7 @@ std::string check_dll(const std::string& path, bool* tested) {
     std::vector<Shader> tmp(kShaders);
     if (!read_dll(path, file, res, err) || !read_set(file, res, kFp16Base, tmp.data(), err) ||
         !read_set(file, res, kFp32Base, tmp.data(), err))
-        return err;
+        return LOG("[fg] %s: %s", path.c_str(), err.c_str()), file.empty() ? "why_file" : "why_dll";
     if (tested) {
         std::string fp = shader_fingerprint(file, res);
         *tested = false;

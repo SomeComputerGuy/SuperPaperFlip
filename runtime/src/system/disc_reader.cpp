@@ -31,10 +31,11 @@ disc::Partition* g_disc = nullptr;
 std::mutex g_mutex;
 std::condition_variable g_asked, g_done;
 std::deque<std::shared_ptr<Read>> g_reads;  // in the order they were asked for, until they are taken
-bool g_reading = false;                     // the thread uses the disc
+int g_reading = 0;                          // so many threads use the disc
+int g_thread = 0;                           // the one that reads; those before it hang in a read, and end when it does
 std::atomic<bool> g_lost{false};            // changes with g_mutex
 
-void work() {
+void work(int self) {
     platform::set_thread_name("disc");
     std::unique_lock<std::mutex> lock(g_mutex);
     for (;;) {
@@ -44,17 +45,22 @@ void work() {
             g_asked.wait(lock);
             continue;
         }
-        g_reading = true;
+        g_reading++;
         disc::Partition* disc = g_disc;
+        std::vector<uint8_t> data(next->data.size());
         lock.unlock();
-        const bool good = disc->read(next->at, (uint32_t)next->data.size(), next->data.data());
-        if (!good) LOG("[disc] cannot read %zu bytes at %llX", next->data.size(), (unsigned long long)next->at);
+        const bool good = disc->read(next->at, (uint32_t)data.size(), data.data());
+        if (!good) LOG("[disc] cannot read %zu bytes at %llX", data.size(), (unsigned long long)next->at);
         lock.lock();
-        next->done = good;
+        g_reading--;
+        if (good && !next->done) next->data = std::move(data), next->done = true;
+        if (self != g_thread) {
+            g_done.notify_all();
+            return;
+        }
         // what nobody waits for any more is no reason to stop the game
         const bool lost = !good && std::ranges::find(g_reads, next) != g_reads.end();
         if (lost) g_lost = true;
-        g_reading = false;
         g_done.notify_all();
         if (!lost || !g_on_lost) continue;
         lock.unlock();
@@ -71,8 +77,7 @@ void start(disc::Partition* disc) {
     g_done.wait(lock, [] { return !g_reading; });
     g_disc = disc;
     g_lost = false;
-    static const bool started = [] { return std::thread(work).detach(), true; }();
-    (void)started;
+    if (!g_thread) std::thread(work, ++g_thread).detach();
 }
 
 void forget() {
@@ -122,6 +127,7 @@ bool can_read(disc::Partition& fresh) {
 void again() {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_lost = false;
+    if (g_reading) std::thread(work, ++g_thread).detach();  // the one before may hang for good
     g_asked.notify_one();
 }
 

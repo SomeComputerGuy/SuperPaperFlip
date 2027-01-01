@@ -16,7 +16,6 @@
 
 #include <cstring>
 #include <string>
-#include <thread>
 
 #ifdef __ANDROID__
 #include <android/log.h>

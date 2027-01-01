@@ -51,10 +51,12 @@ protected:
 
 private:
     bool read_now(uint64_t at, uint32_t size, uint8_t* to);
-    Partition& source() { return fresh_ ? *fresh_ : *this; }
+    // read_part() of where it is read from now. A read that hangs in the one before holds up none in `fresh_`
+    bool read_part_now(uint64_t start, const Part& part, uint32_t from, uint32_t size, uint8_t* to);
 
-    std::unique_ptr<Partition> fresh_;
-    std::mutex reading_;  // the pages' music may still fade out while the game starts
+    std::shared_ptr<Partition> fresh_;
+    std::mutex choosing_;  // fresh_
+    std::mutex reading_;   // read_part(): the pages' music may still fade out while the game starts
 };
 
 // A partition unpacked to a folder, as Dolphin does it: sys/boot.bin, bi2.bin, apploader.img, main.dol and fst.bin,

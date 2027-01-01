@@ -4,7 +4,6 @@
 #include <cstring>
 #include <utility>
 
-#include "../disc/crypto.h"
 #include "../guest_map.h"
 #include "../sha256.h"
 
@@ -60,9 +59,6 @@ bool link_module(Bytes file, uint32_t base, uint32_t limit, Module& m, std::stri
     err = "the module is damaged";
     m = Module();
     if (file.size() < 0x4C || file.size() > kMaxModule) return false;
-    uint8_t sum[20];
-    disc::sha1(file.data(), file.size(), sum);
-    m.sha1 = hex(sum, 20);
     uint8_t* const f = file.data();
     const uint32_t id = be32(f), count = be32(f + 0x0C), table = be32(f + 0x10), imports = be32(f + 0x28), importSize = be32(f + 0x2C);
     if (!inside(table, 8ull * count, file.size()) || !inside(imports, importSize, file.size())) return false;

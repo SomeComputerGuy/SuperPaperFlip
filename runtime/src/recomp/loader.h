@@ -18,8 +18,8 @@ std::string code_mark();
 // for the code in `dir`, with what earlier runs noted there (missed.h)
 std::string code_cache_key(const Source& source, const std::string& dir);
 // true if `dir` holds all code for `key`
-void check_code_at_next_start();  // after a crash: code_cache_ready() then reads all of the loaded code. For a signal handler
 bool code_cache_ready(const std::string& dir, const std::string& key);
+void check_code_at_next_start();  // after a crash: code_cache_ready() then reads all of the loaded code. For a signal handler
 // what the analysis found, for load_game_code; its place is beside the code of `key`
 void keep_functions(const std::string& dir, const std::string& key, const Program& program);
 // before compiling into `dir`

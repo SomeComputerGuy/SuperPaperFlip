@@ -12,6 +12,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <string>
 #include <utility>
 #include <vector>
@@ -490,10 +491,34 @@ void level_page() {
         [disc = g_game->disc(), larger = larger()](const std::string& name) { return art::figure_sign(*disc, name, "", art::kSignTall, larger); }});
     g_second.page->choose(g_second.choices);
 }
+// The shapes of the game's fades. The app's main thread draws them and must not wait for the disc.
+static struct Fades {
+    enum State { None, Reading, There };
+    std::atomic<State> state{None};
+    std::array<art::Picture, 3> shapes;
+    void read(std::shared_ptr<disc::Partition> disc) {
+        if (state != None) return;
+        state = Reading;
+        std::thread([this, disc = std::move(disc)] {
+            static constexpr std::array<uint32_t, 3> kWhich = {0, 2, 1};  // in the file, for hud::Fade::Shape from kMario on
+            std::vector<uint8_t> file;
+            bool good = disc->file("sptexture.tpl", file);
+            for (size_t i = 0; good && i < shapes.size(); i++) {
+                good = art::picture(art::Bytes(file), kWhich[i], shapes[i]);
+                for (uint32_t& v : shapes[i].pixels) v = (v & 0xFF) * 0x01010101;  // as a bitmap has it: multiplied
+            }
+            state = good ? There : None;
+        }).detach();
+    }
+} g_fades;
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
-    if (g_second.disc_back.exchange(false) && g_second.page) g_second.pieces = nullptr, g_second.page.reset(), level_page();
+    if (g_second.disc_back.exchange(false) && g_second.page) {
+        g_second.pieces = nullptr;
+        std::thread([old = std::move(g_second.page)] {}).detach();  // its end waits for what it is reading
+        level_page();
+    }
     d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu, d.game_there = gfx::picture_shared(), d.level_there = !g_second.page || g_second.page->there();
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
     d.known = hud::connected();
@@ -501,23 +526,17 @@ JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jbo
     const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);
     plan = hud::next(plan, d, s, seconds);
     gfx::share_picture(plan.wants_game);
+    if (g_game && hud::reads(d) && d.phase == hud::Device::kPlaying && !live::disc_lost()) g_fades.read(g_game->disc());
     if (g_game && hud::reads(d) && d.phase == hud::Device::kPlaying && d.known && d.level_page && plan.black >= 1) level_page();
     const hud::Fade& f = plan.fade;
     const jfloat is[] = {plan.plain, plan.dim, (jfloat)f.shape, f.closed, f.x, f.y, (jfloat)f.colour, (jfloat)s.files_ground[0], (jfloat)s.files_ground[1]};
     env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);
     return (jint)plan.page;
 }
-// The game's picture for a shape of its fades (hud::Fade): white, and clear where the room is still seen. Null: the disc has none.
+// The game's picture for a shape of its fades (hud::Fade): white, and clear where the room is still seen. Null: it isn't there (yet).
 JNI_FN(jobject, fadeShape)(JNIEnv* env, jclass, jint shape, jintArray size) {
-    static std::array<art::Picture, 3> all;
-    static constexpr std::array<uint32_t, 3> kWhich = {0, 2, 1};  // in the file, for hud::Fade::Shape from kMario on
-    if (!g_game || shape < 1 || shape > (jint)all.size()) return nullptr;
-    art::Picture& p = all[(size_t)shape - 1];
-    if (p.pixels.empty()) {
-        std::vector<uint8_t> file;
-        if (!g_game->disc()->file("sptexture.tpl", file) || !art::picture(art::Bytes(file), kWhich[(size_t)shape - 1], p)) return p = {}, nullptr;
-        for (uint32_t& v : p.pixels) v = (v & 0xFF) * 0x01010101;  // as a bitmap has it: multiplied
-    }
+    if (g_fades.state != Fades::There || shape < 1 || shape > (jint)g_fades.shapes.size()) return nullptr;
+    art::Picture& p = g_fades.shapes[(size_t)shape - 1];
     const jint is[] = {p.w, p.h};
     env->SetIntArrayRegion(size, 0, 2, is);
     return env->NewDirectByteBuffer(p.pixels.data(), (jlong)(p.pixels.size() * 4));

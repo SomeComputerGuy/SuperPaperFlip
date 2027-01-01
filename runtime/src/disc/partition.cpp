@@ -53,14 +53,24 @@ bool Partition::read(uint64_t at, uint32_t size, uint8_t* to) {
     return try_to([&] { return read_now(at, size, to); }, tries_again);
 }
 
+bool Partition::read_part_now(uint64_t start, const Part& part, uint32_t from, uint32_t size, uint8_t* to) {
+    std::shared_ptr<Partition> fresh;
+    {
+        const std::scoped_lock lock(choosing_);
+        fresh = fresh_;
+    }
+    Partition& source = fresh ? *fresh : *this;
+    const std::scoped_lock lock(source.reading_);
+    return source.read_part(start, part, from, size, to);
+}
+
 bool Partition::read_now(uint64_t at, uint32_t size, uint8_t* to) {
     memset(to, 0, size);
-    const std::scoped_lock lock(reading_);
     auto it = parts_.upper_bound(at);
     if (it != parts_.begin()) --it;
     for (; it != parts_.end() && it->first < at + size; ++it) {
         const uint64_t from = std::max(at, it->first), end = std::min(at + size, it->first + it->second.size);
-        if (from < end && !source().read_part(it->first, it->second, (uint32_t)(from - it->first), (uint32_t)(end - from), to + (from - at))) return false;
+        if (from < end && !read_part_now(it->first, it->second, (uint32_t)(from - it->first), (uint32_t)(end - from), to + (from - at))) return false;
         if (from == at && from < end) break;  // it reads this file, and past its end if at all
     }
     return true;
@@ -70,15 +80,12 @@ bool Partition::file(const std::string& name, std::vector<uint8_t>& out) {
     const auto it = std::ranges::find_if(parts_, [&](const auto& p) { return p.second.name == name; });
     if (it == parts_.end()) return false;
     out.resize(it->second.size);
-    return try_to([&] {
-        const std::scoped_lock lock(reading_);
-        return source().read_part(it->first, it->second, 0, it->second.size, out.data());
-    }, tries_again);
+    return try_to([&] { return read_part_now(it->first, it->second, 0, it->second.size, out.data()); }, tries_again);
 }
 
 bool Partition::renew(std::unique_ptr<Partition> fresh) {
     if (fresh->parts_ != parts_) return false;
-    const std::scoped_lock lock(reading_);
+    const std::scoped_lock lock(choosing_);
     fresh_ = std::move(fresh);
     return true;
 }

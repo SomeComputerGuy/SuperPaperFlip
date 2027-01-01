@@ -8,6 +8,7 @@ import android.util.Log;
 import android.view.Display;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,6 +26,17 @@ final class Lossless {
     private boolean tested;
 
     Lossless(MainActivity a) { this.a = a; }
+
+    /** the text for a reason that the native side names, or take() */
+    static int why(String name) {
+        switch (String.valueOf(name)) {
+            case "why_chip": return R.string.why_chip;
+            case "why_no_memory": return R.string.why_no_memory;
+            case "why_not_written": return R.string.why_not_written;
+            case "why_dll": return R.string.why_dll;
+            default: return R.string.why_file;
+        }
+    }
 
     static File dll(Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
@@ -166,21 +178,27 @@ final class Lossless {
     void take(Uri file) {
         final File to = dll(a), part = new File(to.getParentFile(), "Lossless.dll.new");
         a.withProgress(R.string.folder_copying, () -> {
-            String problem;
+            String problem = "why_file";
             to.getParentFile().mkdirs();
             try (InputStream in = a.getContentResolver().openInputStream(file); OutputStream out = new FileOutputStream(part)) {
-                if (in == null) throw new IOException("no data");
+                if (in == null) throw new FileNotFoundException("no data");
                 final byte[] some = new byte[1 << 16];
                 long size = 0;
-                for (int n; (n = in.read(some)) > 0; out.write(some, 0, n))
-                    if ((size += n) > LARGEST) throw new IOException("Lossless.dll");
+                while (size <= LARGEST) {
+                    problem = "why_file";
+                    final int n = in.read(some);
+                    problem = "why_not_written";
+                    if (n <= 0) break;
+                    out.write(some, 0, n);
+                    size += n;
+                }
                 out.flush();
-                problem = Native.checkFrameGenDll(part.getAbsolutePath());
+                problem = size > LARGEST ? "why_dll" : Native.checkFrameGenDll(part.getAbsolutePath());
             } catch (IOException | SecurityException e) {
-                problem = String.valueOf(e.getMessage());
+                Log.w("superpaperflip", "Lossless.dll", e);
             }
             if (problem == null) Native.applyFrameGen(false, "", false, 1, 2, true);  // it has read the one from before
-            if (problem == null && !part.renameTo(to)) problem = "Lossless.dll";
+            if (problem == null && !part.renameTo(to)) problem = "why_not_written";
             if (problem != null) part.delete();
             return problem == null ? "" : problem;
         }, (now, problem) -> now.lossless.taken(problem));
@@ -189,7 +207,7 @@ final class Lossless {
     private void taken(String problem) {
         if (problem == null || !problem.isEmpty()) {
             apply();  // the one from before goes on
-            say(a.getString(R.string.fg_bad_dll, problem));
+            say(a.getString(R.string.fg_bad_dll, a.getString(why(problem))));
             return;
         }
         final int[] rates = rates();

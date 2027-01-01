@@ -22,11 +22,11 @@ void set_risk_accepted(bool on);
 bool loaded();
 // GPU time of the network per game frame in ms, smoothed (0 until measured)
 float gpu_ms();
-// Without a GPU: "" if `path` is a Lossless.dll with the shaders this code drives, else why not.
+// Without a GPU: "" if `path` is a Lossless.dll with the shaders this code drives, else the name of the text that says why not.
 // `tested` (optional): whether its shaders are a version this code was tested with (a structurally
 // matching but unknown version may compute something else and show wrong frames).
 std::string check_dll(const std::string& path, bool* tested = nullptr);
-// Why the last attempt to start frame generation failed ("" if it runs or is off).
+// Why the last attempt to start frame generation failed: a text's name ("" if it runs or is off).
 std::string last_error();
 const Config& config();
 

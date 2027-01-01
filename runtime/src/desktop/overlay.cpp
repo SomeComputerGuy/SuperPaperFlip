@@ -166,7 +166,7 @@ void tick() {
     }
     const uint32_t news = menu::is_open() ? 0 : live::news();
     static bool none_between = false;
-    if (const bool none = live::news() & live::kNoneBetween; none != std::exchange(none_between, none) && none) say(ui::text("fg_error", {gfx::between::last_error()}));
+    if (const bool none = live::news() & live::kNoneBetween; none != std::exchange(none_between, none) && none) say(ui::text("fg_error", {ui::text(gfx::between::last_error())}));
     const bool used = options::number("fast_scene_used", 0);
     if (news & live::kSceneFast && !used) options::set("fast_scene_used", 1);
     g_offer_seen = false;

@@ -301,7 +301,7 @@ bool on() { return g_times > 0; }
 Trouble trouble() { return g_trouble; }
 std::string last_error() {
     const Trouble t = g_trouble;
-    return t == Trouble::None ? "" : t == Trouble::Driver ? "the graphics driver does not take the shaders" : "not enough memory";
+    return t == Trouble::None ? "" : t == Trouble::Driver ? "why_chip" : "why_no_memory";
 }
 gx::Moves& moves() { return g_moves; }
 

@@ -1435,7 +1435,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showFastScene(here ? news : 0);
         showSlowHint(here ? news : 0);
         final boolean none = (news & Native.NONE_BETWEEN) != 0;
-        if (none && !noneBetween) tell(getString(R.string.fg_error, Native.betweenError()));
+        if (none && !noneBetween) tell(getString(R.string.fg_error, getString(Lossless.why(Native.betweenError()))));
         noneBetween = none;
         showSounds();
         if (here && lostDisc == null && Native.discLost()) askLostDisc(null);
@@ -1707,7 +1707,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             case InputMapper.MUTE:
                 muted = !muted;
                 Native.setOption("muted", muted ? 1 : 0);
-                MenuSounds.release();
                 say(getString(muted ? R.string.sound_off : R.string.sound_on));
                 break;
             case InputMapper.NEXT_CHARACTER: Native.setOption("switch", Native.NEXT_CHARACTER); break;

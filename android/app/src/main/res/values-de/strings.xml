@@ -633,6 +633,8 @@
     <string name="why_no_memory">zu wenig freier Arbeitsspeicher</string>
     <string name="why_busy">das Spiel war beschäftigt</string>
     <string name="why_not_written">der Speicherplatz ist voll oder schreibgeschützt</string>
+    <string name="why_file">die Datei kann nicht gelesen werden</string>
+    <string name="why_dll">sie ist keine Lossless.dll, die hier funktioniert</string>
     <string name="start_last_loading">Letzte Sitzung wird geladen...</string>
     <string name="start_last_unusable">Deine letzte Sitzung lässt sich nicht laden. Das Spiel startet wie gewohnt.</string>
     <string name="quit_saving">Letzte Sitzung wird gespeichert...</string>

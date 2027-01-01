@@ -19,7 +19,6 @@ struct Module {
         uint32_t offset, addr, size;  // offset in the file, 0: BSS
         bool code;
     };
-    std::string sha1;  // of the unpacked file, before linking
     uint32_t base = 0;
     Bytes image;       // the whole file with its sections linked; header and tables are unchanged
     uint32_t bss = 0, bssSize = 0;
