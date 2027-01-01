@@ -210,8 +210,7 @@ Slot slot(int slot) {
     std::error_code e;
     s.used = std::filesystem::exists(path, e);
     console::StateInfo info;
-    std::string why;
-    s.compatible = s.used && console::state_info(path, g_game, info, why);
+    s.compatible = s.used && console::state_info(path, g_game, info) == console::StateFault::None;
     s.created = info.created, s.place = place_of(info.room), s.picture = path_of(slot, ".png");
     s.saves = info.saves, s.order = info.order;
     return s;
@@ -219,9 +218,12 @@ Slot slot(int slot) {
 
 std::string why_not(const std::string& file) {
     console::StateInfo info;
-    std::string why;
-    if (console::state_info(file, g_game, info, why)) return "";
-    return why.ends_with("the app") ? "backup_states_other_app" : why.ends_with("the game") ? "backup_states_other_edition" : "backup_states_damaged";
+    switch (console::state_info(file, g_game, info)) {
+    case console::StateFault::None: return "";
+    case console::StateFault::OtherApp: return "backup_states_other_app";
+    case console::StateFault::OtherGame: return "backup_states_other_edition";
+    default: return "backup_states_damaged";
+    }
 }
 
 bool remove(int slot) {

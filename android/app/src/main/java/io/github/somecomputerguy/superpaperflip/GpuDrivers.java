@@ -43,8 +43,6 @@ final class GpuDrivers {
     private static final String CACHE_NOTE = ".pipeline_cache";
     private static final int META_BYTES = 16384;
 
-    private static byte[] bundledZip;
-
     static final class Driver {
         String id, name, version, description, library, vendor;
         int minApi;
@@ -278,17 +276,23 @@ final class GpuDrivers {
 
     static synchronized String seedBundled(Context c) {
         if (!supported()) return null;
-        if (bundledZip == null) {
-            try (InputStream in = c.getAssets().open("gpu_drivers/bundled.zip")) {
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[1 << 16];
-                for (int k; (k = in.read(buf)) > 0; ) bos.write(buf, 0, k);
-                bundledZip = bos.toByteArray();
-            } catch (IOException e) {
-                return null;
-            }
+        final File stamp = new File(root(c), ".bundled");
+        final String apk = apk(c);
+        try {
+            final String[] kept = new String(Files.readAllBytes(stamp.toPath()), StandardCharsets.UTF_8).split("\n");
+            final Driver d = kept.length == 3 && kept[0].equals(apk) ? find(c, kept[1]) : null;
+            if (d != null && String.valueOf(new File(d.dir, d.library).length()).equals(kept[2])) return d.id;
+        } catch (IOException none) {
         }
-        byte[] zipBytes = bundledZip;
+        byte[] zipBytes;
+        try (InputStream in = c.getAssets().open("gpu_drivers/bundled.zip")) {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[1 << 16];
+            for (int k; (k = in.read(buf)) > 0; ) bos.write(buf, 0, k);
+            zipBytes = bos.toByteArray();
+        } catch (IOException e) {
+            return null;
+        }
         JSONObject m;
         try {
             m = bundledMeta(new java.io.ByteArrayInputStream(zipBytes));
@@ -307,8 +311,21 @@ final class GpuDrivers {
                 android.util.Log.w("GpuDrivers", "bundled driver seed failed", e);
                 return null;
             }
+            have = find(c, id);
         }
+        if (have != null)
+            try {
+                Files.write(stamp.toPath(), (apk + "\n" + id + "\n" + new File(have.dir, have.library).length()).getBytes(StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                android.util.Log.w("GpuDrivers", "the next start compares the bundled driver again", e);
+            }
         return id;
+    }
+
+    /** another one after every update */
+    private static String apk(Context c) {
+        final String at = c.getApplicationInfo().sourceDir;
+        return at + " " + new File(at).lastModified();
     }
 
     private static String bundledVersion(JSONObject m) {
@@ -345,18 +362,11 @@ final class GpuDrivers {
         return null;
     }
 
-    private static String verifiedLibrary;
-
     private static boolean sameLibrary(Driver have, byte[] zipBytes, String lib) {
         if (!have.library.equals(lib)) return false;
         try {
-            java.nio.file.Path p = new File(have.dir, lib).toPath();
-            String key = p + " " + Files.size(p) + " " + Files.getLastModifiedTime(p);
-            if (key.equals(verifiedLibrary)) return true;
             byte[] want = zipEntry(zipBytes, lib);
-            if (want == null || !java.util.Arrays.equals(want, Files.readAllBytes(p))) return false;
-            verifiedLibrary = key;
-            return true;
+            return want != null && java.util.Arrays.equals(want, Files.readAllBytes(new File(have.dir, lib).toPath()));
         } catch (IOException e) {
             return false;
         }
@@ -394,7 +404,7 @@ final class GpuDrivers {
         File dir = hookDir(c);
         File stamp = new File(dir, "apk");
         String apk = c.getApplicationInfo().sourceDir;
-        String want = apk + " " + new File(apk).lastModified();
+        String want = apk(c);
         try {
             if (stamp.exists() && new String(Files.readAllBytes(stamp.toPath()), StandardCharsets.UTF_8).equals(want)) return true;
             deleteTree(dir);

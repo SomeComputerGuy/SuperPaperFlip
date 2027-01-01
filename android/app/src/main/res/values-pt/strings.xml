@@ -895,7 +895,7 @@
     <string name="sound_laser">Raio laser</string>
     <string name="sound_laughing">Risos</string>
     <string name="sound_locked">Trancado</string>
-    <string name="sound_low_hp">Poucos HP</string>
+    <string name="sound_low_hp">Poucos PV</string>
     <string name="sound_magic">Magia</string>
     <string name="sound_noise">Ruído estridente</string>
     <string name="sound_phone">Toca um telefone</string>

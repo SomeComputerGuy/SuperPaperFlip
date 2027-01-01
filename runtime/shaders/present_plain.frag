@@ -3,12 +3,12 @@
 // present.frag without its sharpening and its change of colours, which small graphics chips do in a fraction of the time.
 #ifdef BETWEEN
 layout(push_constant) uniform PC {
-    vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv;
+    vec4 rect; vec4 opts; vec2 turn; vec2 unused; vec4 part; vec4 tv;
     vec4 between;  // the size of the pictures of the movement; the picture's width and height for 1/16 pixel
     vec4 moment;   // 0 the picture before, 1 this one; offset of the one before
 } pc;
 #else
-layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec4 part; vec4 tv; } pc;
+layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 turn; vec2 unused; vec4 part; vec4 tv; } pc;
 #endif
 layout(set = 0, binding = 0) uniform sampler2D tex;
 layout(location = 0) in vec2 uv;

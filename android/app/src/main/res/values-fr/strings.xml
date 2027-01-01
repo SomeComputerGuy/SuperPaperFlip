@@ -189,7 +189,7 @@
     </string-array>
     <string name="opt_level_page">Page du niveau sur le second écran</string>
     <string name="opt_level_page_here">Page du niveau sur cet appareil</string>
-    <string name="opt_level_page_hint">Y affiche pendant le jeu les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
+    <string name="opt_level_page_hint">Y affiche pendant le jeu les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixel et utiliser des objets.</string>
     <string name="opt_page_boss_hp">PC des boss</string>
     <string name="opt_page_boss_hp_hint">Sur la page du niveau, dès que vous les avez touchés.</string>
     <string name="opt_page_spoilers">Secrets sur la page du niveau</string>
@@ -200,11 +200,11 @@
         <item>Tout</item>
     </string-array>
     <string name="opt_both">Page sous le jeu</string>
-    <string name="opt_both_hint">Le jeu en haut, en dessous les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
+    <string name="opt_both_hint">Le jeu en haut, en dessous les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixel et utiliser des objets.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Points</string>
     <string name="page_coins">Pièces</string>
-    <string name="page_pixls">Pixl</string>
+    <string name="page_pixls">Pixel</string>
     <string name="page_items">Objets</string>
     <string name="page_game_menu">Menu</string>
     <string name="page_settings">Options</string>
@@ -364,7 +364,7 @@
     <string name="act_load_state">Charger cet état</string>
     <string name="act_mute">Couper et remettre le son</string>
     <string name="act_next_character">Personnage suivant</string>
-    <string name="act_next_pixl">Pixl suivant</string>
+    <string name="act_next_pixl">Pixel suivant</string>
     <string name="act_fast">Avance rapide (maintenir)</string>
     <string name="sound_off">Son coupé</string>
     <string name="sound_on">Son rétabli</string>
@@ -528,9 +528,9 @@
     <string name="opt_no_warning">Pas d\'alerte de PC bas</string>
     <string name="opt_no_warning_hint">L\'alerte sonore quand il vous reste peu de PC est coupée.</string>
     <string name="opt_hud_away">Affichage qui s\'efface</string>
-    <string name="opt_hud_away_hint">La barre des PV, des points et des pièces s\'efface après 4 secondes sans changement. Elle revient à chaque changement et reste quand il y a peu de PV.</string>
-    <string name="opt_health_bars">Barres de PV des ennemis</string>
-    <string name="opt_health_bars_hint">Une barre sous chaque ennemi montre les PV qui lui restent. Aucune pour ceux qu\'un seul coup suffit à vaincre.</string>
+    <string name="opt_hud_away_hint">La barre des PC, des points et des pièces s\'efface après 4 secondes sans changement. Elle revient à chaque changement et reste quand il y a peu de PC.</string>
+    <string name="opt_health_bars">Barres de PC des ennemis</string>
+    <string name="opt_health_bars_hint">Une barre sous chaque ennemi montre les PC qui lui restent. Aucune pour ceux qu\'un seul coup suffit à vaincre.</string>
     <string name="opt_sound_texts">Les sons en texte</string>
     <string name="opt_sound_texts_hint">Les sons qui t\'apprennent quelque chose s\'affichent en bas : portes, ennemis, explosions, alertes. « et » montrent de quel côté ils viennent.</string>
     <string name="opt_cheat_light">Pas d\'obscurité en 7-2</string>
@@ -895,7 +895,7 @@
     <string name="sound_laser">Rayon laser</string>
     <string name="sound_laughing">Rires</string>
     <string name="sound_locked">Verrouillé</string>
-    <string name="sound_low_hp">PV faibles</string>
+    <string name="sound_low_hp">PC faibles</string>
     <string name="sound_magic">Magie</string>
     <string name="sound_noise">Bruit strident</string>
     <string name="sound_phone">Un téléphone sonne</string>

@@ -31,18 +31,22 @@ uint8_t* part_at(uint32_t i) {
 }
 bool zero(const uint8_t* p) { return !*p && !memcmp(p, p + 1, kPart - 1); }
 
-FILE* open_checked(const std::string& path, uint64_t game, FullStateHeader& h, std::string& why) {
+FILE* open_checked(const std::string& path, uint64_t game, FullStateHeader& h, StateFault& fault) {
     FILE* f = fopen(path.c_str(), "rb");
-    if (!f) return why = "there is none", nullptr;
+    if (!f) return fault = StateFault::Missing, nullptr;
     const bool whole = fread(&h, sizeof h, 1, f) == 1;
     const uint64_t rest = h.console_size + (uint64_t)h.memory_blocks * (4 + kPart);
-    if (!whole || memcmp(h.magic, kMagic, sizeof kMagic)) why = "it is damaged";
-    else if (h.version != kVersion || h.header_size != sizeof h) why = "it is from another version of the app";
-    else if (h.game != game) why = "it is from another version of the game";
-    else if (h.console_size > kMaxConsole || h.memory_blocks > part_count() || h.raw_size != rest || !memchr(h.room, 0, sizeof h.room)) why = "it is damaged";
-    else return f;
+    if (!whole || memcmp(h.magic, kMagic, sizeof kMagic)) fault = StateFault::Damaged;
+    else if (h.version != kVersion || h.header_size != sizeof h) fault = StateFault::OtherApp;
+    else if (h.game != game) fault = StateFault::OtherGame;
+    else if (h.console_size > kMaxConsole || h.memory_blocks > part_count() || h.raw_size != rest || !memchr(h.room, 0, sizeof h.room)) fault = StateFault::Damaged;
+    else return fault = StateFault::None, f;
     fclose(f);
     return nullptr;
+}
+
+const char* words(StateFault fault) {
+    return fault == StateFault::Missing ? "there is none" : fault == StateFault::OtherApp ? "it is from another version of the app" : fault == StateFault::OtherGame ? "it is from another version of the game" : "it is damaged";
 }
 
 }  // namespace
@@ -77,7 +81,8 @@ StateFile::~StateFile() = default;
 
 std::unique_ptr<StateFile> StateFile::open(const std::string& path, uint64_t game, std::string& why) {
     FullStateHeader h;
-    FILE* f = open_checked(path, game, h, why);
+    StateFault fault;
+    FILE* f = open_checked(path, game, h, fault);
     if (!f) return nullptr;
     std::unique_ptr<StateFile> s(new StateFile);
     Parts& p = *s->parts_;
@@ -123,13 +128,14 @@ bool StateFile::load_memory() const {
     return good;
 }
 
-bool state_info(const std::string& path, uint64_t game, StateInfo& info, std::string& why) {
+StateFault state_info(const std::string& path, uint64_t game, StateInfo& info) {
     FullStateHeader h;
-    FILE* f = open_checked(path, game, h, why);
-    if (!f) return false;
-    fclose(f);
-    info = {h.created, h.room, h.saves, h.order};
-    return true;
+    StateFault fault;
+    if (FILE* f = open_checked(path, game, h, fault)) {
+        fclose(f);
+        info = {h.created, h.room, h.saves, h.order};
+    }
+    return fault;
 }
 
 }  // namespace console

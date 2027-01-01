@@ -38,7 +38,7 @@ final class Backup {
     private static final String TAG = "superpaperflip", WHOLE = "backup.zip", SETTINGS_NOW = "settings.properties", DOLPHIN = "dolphin";  // the files are in the cache folder
     // not of use on another device, or not the player's
     private static final Set<String> STAYS = Set.of(MainActivity.GAME, MainActivity.GAME_NAME, MainActivity.ACCEPTED, "crash_seen_ms", "exit_seen_ms", "crash_shared", "phone_gl_version", "gpu_driver", "fg_risk_ok",
-            "start_skip", "start_trying", Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED);
+            "start_skip", "start_trying", Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED, "device_id");
     private static final Map<String, Integer> TEXTS = Map.ofEntries(Map.entry("files_not_written", R.string.files_not_written), Map.entry("backup_unreadable", R.string.backup_unreadable),
             Map.entry("backup_damaged", R.string.backup_damaged), Map.entry("restore_unreadable", R.string.restore_unreadable), Map.entry("backup_nothing_files", R.string.backup_nothing_files),
             Map.entry("backup_nothing_folder", R.string.backup_nothing_folder), Map.entry("backup_wii_key", R.string.backup_wii_key),
@@ -50,7 +50,8 @@ final class Backup {
     private static final Set<String> SENTENCES = Set.of("backup_nothing_files", "backup_nothing_folder", "backup_wii_key", "backup_wii_wrong_key", "backup_older_gone");
 
     private final MainActivity a;
-    private boolean save, states, settings;  // what the file that is being chosen gets
+    private static final int SAVE = 1, STATES = 2, SETTINGS = 4;  // the first two as in Native
+    private boolean save, states, settings;  // as ticked
 
     Backup(MainActivity a) { this.a = a; }
 
@@ -65,23 +66,25 @@ final class Backup {
         if (save) d.toggle(a.getString(R.string.backup_save), true, on -> save = on);
         if (states) d.toggle(a.getString(R.string.backup_states, Math.round(Native.backupStatesSize() / 1048576.0)), true, on -> states = on);
         d.toggle(a.getString(R.string.backup_settings), true, on -> settings = on);
-        d.button(R.string.opt_cancel, null).button(R.string.backup_save_file, this::pickNew).needsToggle().show();
+        d.button(R.string.opt_cancel, null).button(R.string.backup_save_file, () -> pickNew(chosen())).needsToggle().show();
     }
 
-    private String fileName() {
-        String what = (save ? 1 : 0) + (states ? 1 : 0) + (settings ? 1 : 0) > 1 ? ""
-                : a.getString(save ? R.string.backup_name_save : states ? R.string.backup_name_states : R.string.backup_name_settings) + "-";
-        return ("SuperPaperFlip-" + what + new SimpleDateFormat("yyyy-MM-dd-HH.mm", Locale.ROOT).format(new Date()) + ".zip")
+    private String fileName(int what) {
+        String only = Integer.bitCount(what) > 1 ? ""
+                : a.getString(what == SAVE ? R.string.backup_name_save : what == STATES ? R.string.backup_name_states : R.string.backup_name_settings) + "-";
+        return ("SuperPaperFlip-" + only + new SimpleDateFormat("yyyy-MM-dd-HH.mm", Locale.ROOT).format(new Date()) + ".zip")
                 .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "").replace(' ', '-');
     }
 
-    private void pickNew() {
-        if (pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, fileName()), CREATE)) return;
+    private int chosen() { return (save ? SAVE : 0) | (states ? STATES : 0) | (settings ? SETTINGS : 0); }
+
+    private void pickNew(int what) {
+        if (pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, fileName(what)), CREATE | what << MainActivity.WITH)) return;
         a.pickPlace(R.string.folder_choose, folder -> {
-            final String name = fileName();
+            final String name = fileName(what);
             File to = new File(folder, name);
             for (int i = 2; to.exists(); i++) to = new File(folder, name.replace(".zip", "-" + i + ".zip"));
-            write(Uri.fromFile(to));
+            write(Uri.fromFile(to), what);
         });
     }
 
@@ -96,9 +99,9 @@ final class Backup {
         }
     }
 
-    private void write(Uri to) {
-        final int parts = (save ? 1 : 0) | (states ? 2 : 0);
-        final boolean all = settings;
+    private void write(Uri to, int what) {
+        final int parts = what & (SAVE | STATES);
+        final boolean all = (what & SETTINGS) != 0;
         a.withProgress(R.string.backup_exporting, () -> {
             File own = null;
             try {
@@ -110,12 +113,14 @@ final class Backup {
             } finally {
                 delete(own);
             }
-        }, error -> {
-            if ("backup_in_app".equals(error))
-                new GameDialog(a).title(R.string.backup_title).message(R.string.backup_in_app).button(R.string.opt_cancel, null).button(R.string.backup_save_file, this::pickNew).show();
-            else if (error == null || !error.isEmpty()) failed(error);
-            else tell(a.getString(R.string.backup_exported, MainActivity.fileName(a, to)));
-        });
+        }, (now, error) -> now.backup.written(error, to, what));
+    }
+
+    private void written(String error, Uri to, int what) {
+        if ("backup_in_app".equals(error))
+            new GameDialog(a).title(R.string.backup_title).message(R.string.backup_in_app).button(R.string.opt_cancel, null).button(R.string.backup_save_file, () -> pickNew(what)).show();
+        else if (error == null || !error.isEmpty()) failed(error);
+        else tell(a.getString(R.string.backup_exported, MainActivity.fileName(a, to)));
     }
 
     private File settingsNow() throws IOException {
@@ -250,6 +255,15 @@ final class Backup {
 
     static boolean stays(String key) { return STAYS.contains(key); }
 
+    /** Android's own backup brings the whole file of another device. */
+    static void forgetOtherDevice(SharedPreferences prefs, String device) {
+        final String before = prefs.getString("device_id", null);
+        if (device == null || device.equals(before)) return;
+        final SharedPreferences.Editor e = prefs.edit();
+        if (before != null) for (String k : STAYS) e.remove(k);
+        e.putString("device_id", device).commit();
+    }
+
     static Properties settings(SharedPreferences prefs) {
         Properties p = new Properties();
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
@@ -335,7 +349,7 @@ final class Backup {
         if (!pick(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)) a.pickFile(R.string.backup_dolphin, null, folder -> look(() -> Native.backupReadFolder(folder.getPath())));
     }
 
-    boolean back(int request, boolean ok, Intent data) {
+    boolean back(int request, int what, boolean ok, Intent data) {
         if (request != CREATE && request != FILES && request != FOLDER) return false;
         if (!ok || data == null) return true;
         final Uri one = data.getData();
@@ -344,7 +358,7 @@ final class Backup {
             for (int i = 0; i < data.getClipData().getItemCount(); i++) all.add(data.getClipData().getItemAt(i).getUri());
             read(all);
         } else if (one == null) return true;
-        else if (request == CREATE) write(one);
+        else if (request == CREATE) write(one, what);
         else if (request == FILES) read(List.of(one));
         else look(() -> {
             final File copy = new File(a.getCacheDir(), DOLPHIN);
@@ -380,10 +394,10 @@ final class Backup {
     }
 
     private void look(Callable<String[]> work) {
-        a.withProgress(R.string.backup_scanning, work, r -> {
-            if (r == null) failed("backup_damaged");
-            else if (!r[0].isEmpty()) failed(r[0]);
-            else choose(new Found(r));
+        a.withProgress(R.string.backup_scanning, work, (now, r) -> {
+            if (r == null) now.backup.failed("backup_damaged");
+            else if (!r[0].isEmpty()) now.backup.failed(r[0]);
+            else now.backup.choose(new Found(r));
         });
     }
 
@@ -407,20 +421,21 @@ final class Backup {
     }
 
     void bringBack(String id) {
-        a.withProgress(R.string.backup_scanning, () -> Native.backupReadKept(id), r -> {
+        a.withProgress(R.string.backup_scanning, () -> Native.backupReadKept(id), (now, r) -> {
+            final Backup b = now.backup;
             if (r == null || !r[0].isEmpty()) {
-                failed(r == null ? null : r[0]);
+                b.failed(r == null ? null : r[0]);
                 return;
             }
-            save = true;
-            states = settings = false;
-            restore();
+            b.save = true;
+            b.states = b.settings = false;
+            b.restore();
         });
     }
 
     private void restore() {
-        final boolean restarts = save || settings, all = settings;
-        final int parts = (save ? 1 : 0) | (states ? 2 : 0);
+        final boolean all = settings;
+        final int parts = chosen() & (SAVE | STATES);
         a.withProgress(R.string.backup_importing, () -> {
             final File own = all ? settingsNow() : null;
             final String[] r;
@@ -431,35 +446,37 @@ final class Backup {
             }
             if (r[0].isEmpty()) r[0] = Native.backupSettle();
             return r;
-        }, r -> {
-            if (r != null && r[0].equals("restore_not_ended")) {
-                askRestart(a.getString(R.string.restore_not_ended));
-                return;
+        }, (now, r) -> now.backup.restored(r, parts, all));
+    }
+
+    private void restored(String[] r, int parts, boolean all) {
+        if (r != null && r[0].equals("restore_not_ended")) {
+            askRestart(a.getString(R.string.restore_not_ended));
+            return;
+        }
+        if (r == null || !r[0].isEmpty()) {
+            failed(r == null ? null : r[0]);
+            return;
+        }
+        List<String> done = new ArrayList<>();
+        if (all) done.add(a.getString(R.string.backup_imported_settings));
+        if ((parts & SAVE) != 0) done.add(a.getString(R.string.backup_imported_save));
+        if ((parts & STATES) != 0) {
+            if (r.length == 1) done.add(a.getString(R.string.backup_imported_states));
+            for (int i = 1; i < r.length; i++) {
+                final Integer why = TEXTS.get(r[i]);
+                if (why != null) done.add(a.getString(why));
             }
-            if (r == null || !r[0].isEmpty()) {
-                failed(r == null ? null : r[0]);
-                return;
-            }
-            List<String> done = new ArrayList<>();
-            if (all) done.add(a.getString(R.string.backup_imported_settings));
-            if ((parts & 1) != 0) done.add(a.getString(R.string.backup_imported_save));
-            if ((parts & 2) != 0) {
-                if (r.length == 1) done.add(a.getString(R.string.backup_imported_states));
-                for (int i = 1; i < r.length; i++) {
-                    final Integer why = TEXTS.get(r[i]);
-                    if (why != null) done.add(a.getString(why));
-                }
-            }
-            if (!restarts) {
-                tell(TextUtils.join("\n", done));
-                return;
-            }
-            done.add(a.getString(R.string.backup_restarts));
-            askRestart(TextUtils.join("\n", done));
-        });
+        }
+        if (!all && (parts & SAVE) == 0) {
+            tell(TextUtils.join("\n", done));
+            return;
+        }
+        done.add(a.getString(R.string.backup_restarts));
+        askRestart(TextUtils.join("\n", done));
     }
 
     private void askRestart(String why) {
-        new GameDialog(a).title(R.string.backup_title).message(why).cancelable(false).button(R.string.res_restart_now, a::restartFresh).show();
+        a.ask(now -> new GameDialog(now).title(R.string.backup_title).message(why).cancelable(false).button(R.string.res_restart_now, now::restartFresh).show());
     }
 }

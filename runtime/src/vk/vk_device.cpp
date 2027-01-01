@@ -802,7 +802,7 @@ VkImageView make_view(Image& img, VkImageViewType type, uint32_t baseLayer, uint
 }
 
 VkImageView whole_view(Image& img) {
-    if (!img.view) img.view = make_view(img, img.viewType, 0, img.mips, {}, img.aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT);  // read by shaders, one part only
+    if (!img.view) img.view = make_view(img, img.viewType, 0, img.layers, {}, img.aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT);  // read by shaders, one part only
     return img.view;
 }
 
@@ -1092,6 +1092,7 @@ static std::string vk_result_text(VkResult r) { return "VkResult " + std::to_str
 static bool g_display_timing = false, g_present_wait = false;
 bool g_store_none = false;
 static bool open_device() {
+    R.mirrorClampToEdge = R.shaderFloat16 = R.dynamicState = R.pipelineStatistics = false;
     load_vulkan();
     uint32_t apiVersion = VK_API_VERSION_1_0;
     vkEnumerateInstanceVersion(&apiVersion);
@@ -1373,7 +1374,6 @@ static void create_device() {
     R.pd = VK_NULL_HANDLE;
     R.device = VK_NULL_HANDLE;
     R.driverID = (VkDriverId)0;
-    R.mirrorClampToEdge = R.shaderFloat16 = false;
     g_driver_fallback = true;
     open_device();
 }
@@ -1649,7 +1649,6 @@ void destroy_swapchain(Swapchain& sc, bool keepSurface) {
     }
 }
 
-// g_window_mutex held; true if a swapchain is ready. `main`: the game window (frame generation
 static bool no_60hz_request() {
     static const bool off = getenv("SUPERPAPERFLIP_NO_60HZ") != nullptr;
     return off;
@@ -1706,6 +1705,7 @@ void look_for_turn(Swapchain& sc) {
 
 VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window);
 
+// g_window_mutex held; true if a swapchain is ready. `main`: the game window (frame generation
 // presents there); else the second display
 bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (!sc.window) return false;
@@ -1927,9 +1927,10 @@ VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window) {
 }
 void note_game(Swapchain& sc) { sc.game = R.tv.img.image ? R.tv.part.extent : VkExtent2D{}, sc.shape = R.tv.shape; }
 // of the game's picture, in the pixels of the window's
-float picture_shape(const Swapchain& sc) {
-    return R.tv.shape * sc.extent.width / sc.window_size.width * sc.window_size.height / sc.extent.height;
+float picture_shape(const Swapchain& sc, VkExtent2D drawn) {
+    return R.tv.shape * drawn.width / sc.window_size.width * sc.window_size.height / drawn.height;
 }
+float picture_shape(const Swapchain& sc) { return picture_shape(sc, sc.extent); }
 
 float own_shape(const Screen& scr) { return (float)scr.part.extent.width / scr.part.extent.height; }
 
@@ -2037,7 +2038,7 @@ void draw_shot(VkCommandBuffer cmd, const PresentPipelines& pipelines, const Sho
     }
     pc[4] = scr.srgb ? 1.0f : 0.0f;
     constexpr float kTurn[4] = {1, 0, -1, 0};
-    pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
+    pc[8] = kTurn[turn], pc[9] = turn ? kTurn[turn - 1] : 0;
     pc[12] = (float)scr.part.offset.x, pc[13] = (float)scr.part.offset.y;
     pc[14] = (float)scr.part.extent.width, pc[15] = (float)scr.part.extent.height;
     if (game && looks::television() > 0) {
@@ -3433,6 +3434,14 @@ static float half_to_float(uint16_t h) {
     return s ? -v : v;
 }
 
+// what the commands so far have copied there, for the processor once they are done
+static void copied_for_host(VkBuffer buffer) {
+    VkBufferMemoryBarrier b{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.buffer = buffer, b.size = VK_WHOLE_SIZE;
+    b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, b.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1, &b, 0, nullptr);
+}
 
 void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, const VkRect2D* part) {
     if (!src.image) return;
@@ -3473,6 +3482,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
     }
     vkCmdCopyImageToBuffer(command_buffer(), src.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, (uint32_t)regions.size(),
                            regions.data());
+    copied_for_host(buf);
     std::string file = name;
     // the pixels are copied out on the render thread; converting and encoding the PNG (tens of ms for
     // a full-size picture) runs on a thread of its own when async
@@ -3911,6 +3921,7 @@ static void look_for_light() {
     all.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     all.imageExtent = {from->width, from->height, 1};
     vkCmdCopyImageToBuffer(command_buffer(), from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, glance.buffer, 1, &all);
+    copied_for_host(glance.buffer);
     glance.waits = true;
     on_complete([size = (size_t)from->width * from->height * 4] {
         vmaInvalidateAllocation(R.vma, glance.memory, 0, VK_WHOLE_SIZE);
@@ -3954,8 +3965,8 @@ void draw_still_window() {
         g_still.size = size;
     }
     prepare(R.tv.img, Use::SAMPLED);
-    const int mode = g_tv_aspect.load(std::memory_order_relaxed);
-    const float shape = kPictureShape * (float)size.width / (float)g_sc.window_size.width * (float)g_sc.window_size.height / (float)size.height;
+    const int mode = fit_mode();
+    const float shape = picture_shape(g_sc, size);
     Screen& game = enlarged(R.tv, shape, g_tv_rect, size, mode, 0);
     end_pass();
     const VkCommandBuffer cmd = command_buffer();

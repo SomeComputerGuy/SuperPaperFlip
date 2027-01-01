@@ -35,7 +35,10 @@ struct FreeStream { void operator()(SDL_AudioStream* s) const { SDL_DestroyAudio
 using Stream = std::unique_ptr<SDL_AudioStream, FreeStream>;
 
 SDL_AudioDeviceID device() {
-    static const SDL_AudioDeviceID id = SDL_InitSubSystem(SDL_INIT_AUDIO) ? SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr) : 0;
+    static std::mutex mutex;
+    static SDL_AudioDeviceID id = 0;  // 0: there is no output, or none yet
+    const std::scoped_lock lock(mutex);
+    if (!id && SDL_InitSubSystem(SDL_INIT_AUDIO)) id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
     return id;
 }
 

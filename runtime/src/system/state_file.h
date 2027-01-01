@@ -21,6 +21,8 @@ struct StateInfo {
 // the one at `path`. False: it could not be written, and the one before is still there.
 std::function<bool()> write_state_file(const std::string& path, uint64_t game, const StateInfo& info, const std::vector<uint8_t>& state);
 
+enum class StateFault { None, Missing, Damaged, OtherApp, OtherGame };
+
 class StateFile {
 public:
     // Reads and checks the whole file. Null: it cannot be loaded, `why` says it.
@@ -38,7 +40,7 @@ private:
     std::vector<uint8_t> state_;
 };
 
-// false: no file, or one that this app or game cannot load
-bool state_info(const std::string& path, uint64_t game, StateInfo& info, std::string& why);
+// None: this app and game can load it
+StateFault state_info(const std::string& path, uint64_t game, StateInfo& info);
 
 }  // namespace console

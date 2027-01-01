@@ -30,6 +30,7 @@ import android.os.Process;
 import android.os.StatFs;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.text.TextUtils;
@@ -62,12 +63,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2, ALLOW_FOLDERS = 8, PICK_FOLDER = 9;
+    static final int WITH = 8;  // above these bits a request says what its answer is for: Android may have ended the app by then
     private static final String TAG = "superpaperflip";
     static final String GAME = "game", GAME_NAME = "game_name", ACCEPTED = "game_accepted";
     private static final long SAVE_WAIT_MS = 15000;
@@ -81,7 +84,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static boolean loaded, playing;
     private static boolean opened, ready, complete;  // the player's copy; whether its code is prepared; its pictures, too, or the player wants to play now
     private static boolean apart;          // see load()
-    private static boolean crashOffered;   // once per process
+    private static boolean crashOffered, gpuLossDecided;  // once per process
     private static String notPlaced = "";  // why a restored save is not in place, the name of a text
     private static boolean notDeleted;
 
@@ -120,16 +123,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pads.show();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         onTv = new TvOutput(this);
-        if (playing) play();
-        else {
+        if (playing) {
+            play();
+            stillAsks();
+        } else {
             checkAndStart();
             if (prefs.contains(GAME)) PageMotion.await(getWindow().getDecorView());
         }
+        showJob();
     }
 
     private void load() {
         if (loaded) return;
         loaded = true;
+        Backup.forgetOtherDevice(prefs, Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID));
         Folders.readSettings(this);
         Backup.inUse = prefs;
         setenv("SUPERPAPERFLIP_AUDIO_LOW_LATENCY", prefs.getBoolean("low_latency_audio", false) ? "1" : "0");
@@ -260,11 +267,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- from the player's copy to the running game
 
     void checkAndStart() {
+        startWaits = false;
         if (WorkService.Work.running() != 0) {  // opened again while it works
             showWorkScreen(WorkService.Work.running());
             return;
         }
         if (WorkService.Work.takeFinished(this) || WorkService.Work.waits()) return;
+        if (job != null) {
+            startWaits = true;
+            return;
+        }
         List<Integer> missing = Folders.missing(CrashLogs.work(this));
         if (!missing.isEmpty()) {
             showFoldersMissing(missing);
@@ -278,9 +290,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             showRestoreNotEnded();
             return;
         }
+        if (stillAsks()) return;
         if (!opened) {
+            final Uri next = chosen;
+            chosen = null;
             String game = prefs.getString(GAME, "");
-            if (game.isEmpty()) showSetup(null);
+            if (next != null) open(next);
+            else if (game.isEmpty()) showSetup(null);
             else open(Uri.parse(game));
             return;
         }
@@ -288,13 +304,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // again right after loading leaves no time to share it later)
         if (!crashOffered) {
             crashOffered = true;
-            boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
-            if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart, this::startSafe, this::startWithPictureReset)) return;
+            final boolean marked = FrontMark.take(this);
+            withProgress(0, () -> CrashLogs.recordExit(this, prefs, marked), (a, inFront) -> {
+                if (!CrashLogs.offerNew(a, Boolean.TRUE.equals(inFront))) a.checkAndStart();
+            });
+            return;
         }
-        if (!gpuLossSeen) {
-            gpuLossSeen = true;
-            if (offerDriverAfterLoss(this::checkAndStart)) return;
-        }
+        if (!gpuLossDecided && offerDriverAfterLoss()) return;
         if (!PrepareService.Job.goesOn(this) && updater.atStart(RestartActivity.justNow(getIntent()))) return;
         if (!complete || PrepareService.Job.goesOn(this)) {
             runCompile();
@@ -303,13 +319,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         play();
     }
 
-    private void startSafe() {
+    void startSafe() {
         SafeStart.on = true;
         startWithSettings();
     }
 
     /** "Reset picture": what a slow or faulty graphics chip may not take goes back to its start. */
-    private void startWithPictureReset() {
+    void startWithPictureReset() {
         final SharedPreferences.Editor e = prefs.edit();
         for (String name : new String[] {"res_lines", "dyn_res", "tv_aspect", "frame_rate", "between", "vsync", "record_thread"}) e.remove(name);
         SafeStart.resetLooks(e);
@@ -322,7 +338,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applySettings();
         CrashLogs.updateInfo(this, prefs);
         complete = Native.isComplete();
-        checkAndStart();
+        answered();
     }
 
     // ---- updates
@@ -360,6 +376,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void restartFresh() { restart(null, false); }
 
     private static volatile Uri tried;  // the file opened last
+    private static Uri chosen;  // while another one is still being opened
 
     /** A changed copy of the game that fits: whether to play it is for the player to say. */
     private void askChanged(String text) {
@@ -389,6 +406,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             return why == 0 ? null : why + " " + (file.toString().equals(p.getString(GAME, "")) && p.contains(GAME_NAME) ? p.getString(GAME_NAME, "") : fileName(app, file));
         })) showWorkScreen(WorkService.Work.OPEN);
+        else chosen = file;
     }
 
     static String fileName(Context c, Uri file) {
@@ -464,8 +482,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (kind == WorkService.Work.UPDATE) updater.finished(err, cancelled);
         else if (kind == WorkService.Work.COPY) folderPage.copied(err);
         else if (kind == WorkService.Work.OPEN) {
-            opened = err == null;
-            if (opened) checkAndStart();
+            opened = err == null && chosen == null;
+            if (opened || chosen != null) checkAndStart();
             else {
                 String[] why = err.split(" ", 2);  // the text, and the file's name
                 final String text = getString(Integer.parseInt(why[0]), why[1]);
@@ -537,25 +555,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        final int request = code & (1 << WITH) - 1, with = code >> WITH;
         if (request == ALLOW_FILES && filePage != null) filePage.allowed();
         if (request == Updater.ALLOW || request == Updater.INSTALL) {
             updater.back(request, result);
             return;
         }
-        if (backup.back(request, result == RESULT_OK, data)) return;
+        if (backup.back(request, with, result == RESULT_OK, data)) return;
         if (request == Lossless.PICK) {
             if (result == RESULT_OK && data != null && data.getData() != null) lossless.take(data.getData());
             return;
         }
         if (request == ALLOW_FOLDERS || request == PICK_FOLDER) {
-            folderPage.back(request == PICK_FOLDER, data == null ? null : data.getData());
+            folderPage.back(request == PICK_FOLDER, with - 1, data == null ? null : data.getData());
             return;
         }
         if (request == CHOOSE_DRIVER) {
-            if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
-            else driverChosen();
+            if (with != 0) ask(a -> {});  // until the driver is installed
+            if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData(), with != 0);
+            else driverChosen(with != 0);
             return;
         }
         if (request != CHOOSE || result != RESULT_OK || data == null || data.getData() == null) return;
@@ -568,18 +588,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** A TV has no share menu: the files go into a folder the player chooses. */
-    void saveFiles(List<File> files, boolean withSaves, Runnable saved, Runnable cancelled) {
+    void saveFiles(List<File> files, boolean withSaves, Consumer<MainActivity> saved, Consumer<MainActivity> cancelled) {
         filePage = new FilePage(this, R.string.folder_choose, null, !withSaves, folder -> {
             if (folder == null) {
-                cancelled.run();
+                cancelled.accept(this);
                 return;
             }
+            final String place = filePage.shown(folder);
             withProgress(R.string.folder_copying, () -> {
                 for (File f : files) Backup.copyWhole(this, f, new File(folder, f.getName()));
                 return folder;
-            }, there -> new GameDialog(this).title(R.string.backup_save_file)
-                    .message(there != null ? getString(R.string.folder_now, filePage.shown(folder)) : getString(R.string.folder_not_written)).cancelable(false)
-                    .button(R.string.opt_ok, there != null ? saved : cancelled).show());
+            }, (now, there) -> now.tellWithin(a -> new GameDialog(a).title(R.string.backup_save_file)
+                    .message(there != null ? a.getString(R.string.folder_now, place) : a.getString(R.string.folder_not_written)).cancelable(false)
+                    .button(R.string.opt_ok, () -> (there != null ? saved : cancelled).accept(a)).show()));
         });
         filePage.ask();
     }
@@ -612,10 +633,31 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    /** `done` gets what `work` returned, or null when it failed. */
-    <T> void withProgress(int message, Callable<T> work, Consumer<T> done) {
-        GameDialog progress = new GameDialog(this).message(message).cancelable(false);
-        progress.show();
+    // ---- what goes on when Android, or the app itself, builds the activity anew
+
+    private static final class Job<T> {
+        final int message;
+        final BiConsumer<MainActivity, T> done;
+        T got;
+        boolean over;
+
+        Job(int message, BiConsumer<MainActivity, T> done) {
+            this.message = message;
+            this.done = done;
+        }
+
+        void end(MainActivity a) { done.accept(a, got); }
+    }
+
+    private static Job<?> job;
+    private GameDialog progress;
+    private boolean startWaits;  // for the job
+
+    /** `done` gets the activity that is there by then, and what `work` returned, or null when it failed. Without a `message` the page stays as it is. */
+    <T> void withProgress(int message, Callable<T> work, BiConsumer<MainActivity, T> done) {
+        final Job<T> mine = new Job<>(message, done);
+        job = mine;
+        showJob();
         new Thread(() -> {
             T got = null;
             try {
@@ -624,12 +666,56 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 Log.w(TAG, "files", e);
             }
             final T result = got;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                progress.dismiss();
-                done.accept(result);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                mine.got = result;
+                mine.over = true;
+                if (instance != null) instance.showJob();
             });
         }, "files").start();
+    }
+
+    private void showJob() {
+        if (job == null || isFinishing() || isDestroyed()) return;
+        if (!job.over) {
+            if (job.message == 0) return;
+            progress = new GameDialog(this).message(job.message).cancelable(false);
+            progress.show();
+            return;
+        }
+        final Job<?> ended = job;
+        job = null;
+        if (progress != null) progress.dismiss();
+        progress = null;
+        ended.end(this);
+        if (startWaits) checkAndStart();
+    }
+
+    private static Consumer<MainActivity> stands;  // a question that has to be answered
+    private boolean asking;  // it is shown here
+
+    /** Shown again by an activity built anew, until answered() or a restart. */
+    void ask(Consumer<MainActivity> question) {
+        stands = question;
+        asking = true;
+        if (playing && menusPausing == 0) holdGame(true);
+        question.accept(this);
+    }
+
+    private boolean stillAsks() {
+        if (stands != null && !asking) ask(stands);
+        return stands != null;
+    }
+
+    void answered() {
+        stands = null;
+        asking = false;
+        checkAndStart();
+    }
+
+    /** What came of an answer: if it belongs to the question that stands, it takes its place. */
+    private void tellWithin(Consumer<MainActivity> words) {
+        if (stands != null) ask(words);
+        else words.accept(this);
     }
 
     // ---- the pages: our banner, below its title a card with text, a progress bar and buttons
@@ -917,7 +1003,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!tv) Linkify.addLinks(t, Linkify.WEB_URLS);
         List<File> logs = CrashLogs.list(this, prefs);
         new GameDialog(this).title(R.string.menu_about).content(t).within(bannerDialogBox)
-                .button(tv ? R.string.crash_save : R.string.crash_share_all, () -> CrashLogs.share(this, prefs, logs, () -> {}, () -> {}), !logs.isEmpty())
+                .button(tv ? R.string.crash_save : R.string.crash_share_all, () -> CrashLogs.share(this, prefs, logs, a -> {}, a -> {}), !logs.isEmpty())
                 .button(R.string.game_log_share, () -> CrashLogs.askGameLog(this, prefs))
                 .button(R.string.opt_ok, null).show();
     }
@@ -1219,6 +1305,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, STATE_UNKEPT = 7, LAST_SESSION = 8, QUICK_SLOT = 9, BEFORE_SLOT = 10;
     private static final long RUNS_FINE_MS = 20000, WRITE_WAIT_MS = 60000;
     private static boolean begun;  // the game, in this process
+    private static boolean toGoOn;  // it still waits for the state it goes on from
     private boolean leaveSaved;
 
     String stateLabel(int slot) {
@@ -1629,6 +1716,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     handler.postDelayed(this, 100);
                     return;
                 }
+                toGoOn = false;
                 final int slot = Native.newestState();
                 final String made = slot == 0 ? "" : Native.stateInfo(slot)[2];
                 if (slot == 0 || made.equals(prefs.getString("start_skip", ""))) {
@@ -1808,38 +1896,46 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- the graphics driver, on Adreno chips
 
-    private static boolean gpuLossSeen;
+    private File gpuLossNote() { return new File(CrashLogs.work(this), "gpu_lost"); }
 
     /** The driver that lost the chip in the last run (vk_note_device_lost), or null: its name and, when it was not the system's, its folder. */
     private String[] gpuLoss() {
-        File note = new File(CrashLogs.work(this), "gpu_lost");
-        if (!note.exists()) return null;
+        final File note = gpuLossNote();
+        if (!note.exists() || !GpuDrivers.supported()) return null;
         List<String> lines = new ArrayList<>();
         try {
             lines = java.nio.file.Files.readAllLines(note.toPath());
         } catch (IOException e) {
             Log.w(TAG, "gpu_lost", e);
         }
-        //noinspection ResultOfMethodCallIgnored
-        note.delete();
         while (lines.size() < 3) lines.add("");
-        return GpuDrivers.supported() ? new String[] {lines.get(1).trim(), lines.get(2).trim()} : null;
+        return new String[] {lines.get(1).trim(), lines.get(2).trim()};
     }
 
-    /** After such a run: another driver can be chosen before the game starts. `then` goes on with the start, unless a new driver restarts the app. */
-    private boolean offerDriverAfterLoss(Runnable then) {
+    /** After such a run: another driver can be chosen before the game starts. */
+    private boolean offerDriverAfterLoss() {
         final String[] loss = gpuLoss();
         if (loss == null) return false;
+        ask(a -> a.askDriverAfterLoss(loss));
+        return true;
+    }
+
+    private void forgetGpuLoss() {
+        gpuLossDecided = true;
+        final File note = gpuLossNote();
+        if (note.exists() && !note.delete()) Log.w(TAG, "not deleted: " + note);
+    }
+
+    private void askDriverAfterLoss(String[] loss) {
         String driver = loss[0].isEmpty() ? getString(R.string.gpu_lost_unknown_driver) : loss[0];
-        GameDialog d = new GameDialog(this).title(R.string.gpu_lost_title).cancelable(false).button(R.string.gpu_lost_start, then);
-        if (loss[1].isEmpty()) d.message(getString(R.string.gpu_lost_system, driver)).button(R.string.gpu_lost_choose, () -> chooseDriver(then));
-        else d.message(getString(R.string.gpu_lost_custom, driver)).button(R.string.gpu_lost_choose_other, () -> chooseDriver(then))
+        GameDialog d = new GameDialog(this).title(R.string.gpu_lost_title).cancelable(false).button(R.string.gpu_lost_start, () -> driverChosen(true));
+        if (loss[1].isEmpty()) d.message(getString(R.string.gpu_lost_system, driver)).button(R.string.gpu_lost_choose, () -> pickDriver(true));
+        else d.message(getString(R.string.gpu_lost_custom, driver)).button(R.string.gpu_lost_choose_other, () -> pickDriver(true))
                 .button(R.string.gpu_lost_system_driver, () -> {
                     prefs.edit().putString("gpu_driver", "").commit();
-                    then.run();
+                    driverChosen(true);
                 });
         d.show();
-        return true;
     }
 
     /** Has the renderer load the chosen driver. Returns the name of one that did not work at its last start: the system's runs from now on. */
@@ -1892,6 +1988,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void restartWithDriver(String id) {
         prefs.edit().putString("gpu_driver", id).commit();
+        forgetGpuLoss();
         restart(null, false);
     }
 
@@ -1912,7 +2009,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private Runnable afterDriver;  // runs once the choice is over without a restart
 
-    private void driverChosen() {
+    /** `starts`: it was made before the game's start, which goes on now */
+    private void driverChosen(boolean starts) {
+        if (starts) {
+            forgetGpuLoss();
+            answered();
+            return;
+        }
         Runnable then = afterDriver;
         afterDriver = null;
         if (then != null) then.run();
@@ -1920,21 +2023,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void chooseDriver(Runnable then) {
         afterDriver = then;
+        pickDriver(false);
+    }
+
+    private void pickDriver(boolean starts) {
         if (hasPicker())
             try {
-                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOOSE_DRIVER);
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOOSE_DRIVER | (starts ? 1 << WITH : 0));
+                if (starts) ask(a -> {});  // its answer comes in any case
                 return;
             } catch (ActivityNotFoundException e) {
                 Log.w(TAG, "no file chooser: " + e);
             }
         filePage = new FilePage(this, R.string.gpu_driver_install, new String[] {".zip"}, true, f -> {
-            if (f != null) installDriver(Uri.fromFile(f));
-            else driverChosen();
+            if (f != null) installDriver(Uri.fromFile(f), starts);
+            else driverChosen(starts);
         });
         filePage.ask();
     }
 
-    private void installDriver(Uri file) {
+    private void installDriver(Uri file, boolean starts) {
         final String[] why = {getString(R.string.gpu_driver_not_package)};
         withProgress(R.string.gpu_driver_installing, () -> {
             try {
@@ -1943,16 +2051,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 why[0] = e.getMessage();
                 throw e;
             }
-        }, id -> {
-            GpuDrivers.Driver d = GpuDrivers.find(this, id);
+        }, (now, id) -> now.tellWithin(a -> {
+            GpuDrivers.Driver d = GpuDrivers.find(a, id);
             if (d == null) {
-                new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_install_failed, why[0])).cancelable(false)
-                        .button(R.string.opt_ok, this::driverChosen).show();
+                new GameDialog(a).title(R.string.opt_gpu_driver).message(a.getString(R.string.gpu_driver_install_failed, why[0])).cancelable(false)
+                        .button(R.string.opt_ok, () -> a.driverChosen(starts)).show();
                 return;
             }
-            new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_installed, d.version.isEmpty() ? d.name : d.name + " (" + d.version + ")"))
-                    .cancelable(false).button(R.string.gpu_driver_later, this::driverChosen).button(R.string.gpu_driver_use_now, () -> restartWithDriver(id)).show();
-        });
+            new GameDialog(a).title(R.string.opt_gpu_driver).message(a.getString(R.string.gpu_driver_installed, d.version.isEmpty() ? d.name : d.name + " (" + d.version + ")"))
+                    .cancelable(false).button(R.string.gpu_driver_later, () -> a.driverChosen(starts)).button(R.string.gpu_driver_use_now, () -> a.restartWithDriver(id)).show();
+        }));
     }
 
     Pads pads() { return pads; }
@@ -2158,7 +2266,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pauseGame();
         tvChanged();
         begun = true;
-        if (first && leaveState()) goOnWhereLeft();
+        if (first) toGoOn = leaveState();
+        if (toGoOn) goOnWhereLeft();
         Native.start();
         if (first) listen();
         handler.post(memoryCheck);
