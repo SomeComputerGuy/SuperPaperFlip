@@ -27,6 +27,8 @@ public:
         std::function<const uint8_t*(uint32_t number)> copy_bytes;  // GxRenderer::copy_bytes()
         // "draw done" (kDrawDone), a token and one that interrupts, with the box at that point
         std::function<void(uint8_t reg, uint32_t value, const BoundingBox::Box& box)> signal;
+        // A copy of before kAside is written to memory while that lasts: these bytes are to stay there.
+        std::function<void(uint32_t address, const uint8_t* bytes, uint32_t size)> stays;
         std::function<void()> delay;  // for tests: before each piece of the stream
     };
     GraphicsThread(const Memory& memory, Host host);
@@ -75,6 +77,7 @@ private:
     void draw(const Registers& r, const Draw& d) override;
     void action(const Registers& r, uint8_t reg, uint32_t value, uint64_t position) override;
     void scene_drawn() override { builder_.scene_drawn(); }
+    void aside(bool begins) override;
     void before() override;
     void after() override;
     void draw_waiting();
@@ -92,6 +95,9 @@ private:
     Parser parser_;
     Frame waiting_;             // finished, to be drawn after the reports
     bool has_waiting_ = false;
+    bool aside_ = false;        // between kAside and kAsideOver
+    BoundingBox::State box_before_{};
+    uint32_t first_aside_ = 0;  // the first frame after kAside
     bool in_one_ = false;       // it is a whole picture; it stays after it was drawn, until the next one
 
     // game thread only

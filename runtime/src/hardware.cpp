@@ -1,5 +1,6 @@
 #include "hardware.h"
 
+#include "system/aside.h"
 #include "system/devices.h"
 
 uint8_t g_ppc_pipe[PPC_PIPE_SIZE];
@@ -33,6 +34,7 @@ uint32_t ppc_hw_read(Cpu* c, uint32_t address, uint32_t size) {
 
 void ppc_hw_write(Cpu* c, uint32_t address, uint32_t v, uint32_t size) {
     hardware::flush_pipe(c);
+    if (console::aside::running() && address >= 0xCC004000 && address >> 12 != 0xCC008) console::aside::leave("it gives a device an order");
     if (address >> 12 == 0xCC008) {
         const uint8_t bytes[] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
         return g_pipe->write(bytes + 4 - size, size);

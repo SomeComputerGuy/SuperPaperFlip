@@ -26,7 +26,7 @@ struct Kept {
 // ---- video.cpp: the video interface, 0xCC002000
 struct VideoState {
     Kept<0x80> registers;
-    uint32_t field_ticks;   // from one retrace to the next: 1/59.94 s, or half of it for 120 pictures a second
+    uint32_t field_ticks;   // from one retrace to the next: 1/59.94 s
     uint64_t field_start;
     uint32_t fields;        // since the start
 };
@@ -81,6 +81,8 @@ constexpr uint32_t kWithInterrupt = 0x10000, kDrawn = 0x20000;
 void graphics_signal(uint32_t signal, const DrawnBox& box = {});
 // Takes the signals of all commands so far. They arrive a fixed time later, whenever the stream is really read.
 void look_for_signals(Cpu* c);
+// What happens aside (aside.h) has its own: those of before are held until `on` is false, and the ones in between are dropped.
+void hold_signals(bool on);
 // for save states: signals that nobody has taken yet; the ones from before a state was loaded are gone
 bool graphics_signals_wait();
 void graphics_loaded();

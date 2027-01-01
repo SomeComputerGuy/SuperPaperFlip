@@ -27,6 +27,7 @@ void interrupts_loaded();  // the machine is one from a save state
 
 // Calls the handlers of what waits, if the code that uses `c` lets interrupts through.
 void take_interrupts(Cpu* c);
+void nobody_interrupted();  // the handler that ran does not go on
 // The code that an interrupt handler has interrupted; nullptr: no handler runs.
 Cpu* interrupted();
 

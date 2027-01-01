@@ -18,6 +18,7 @@ void trace_event(const Cpu* c, const char* what, uint32_t a, uint32_t b) { g_tra
 
 static thread_local uint32_t g_nested = 0;
 uint32_t nested_calls() { return g_nested; }
+void set_nested_calls(uint32_t calls) { g_nested = calls; }
 
 void call_game(Cpu* c, uint32_t address) {
     c->pc = address;

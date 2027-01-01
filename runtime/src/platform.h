@@ -47,7 +47,14 @@ uint64_t thread_cpu_us(pthread_t t);
 bool reserve(void* addr, size_t size);
 // zero-filled read/write memory in a reserved range; with `mirror`, the same pages are there as well
 bool map_memory(void* addr, void* mirror, size_t size);
-std::string last_error();  // of the system, for the two above
+// whole pages of such memory
+size_t page_size();
+bool may_write(void* addr, size_t size, bool on);
+// What to do when a thread writes to a page that may not be written: `written` runs in place of it, as in a signal handler, and the thread
+// tries again if that returns true. To be called once, after install_crash_handler().
+void catch_writes(bool (*written)(void* address));
+void* room_for(size_t size);  // addresses for so much; memory only where it is used
+std::string last_error();  // of the system, for the ones above
 void trim_heap();
 #ifdef _WIN32
 void image_id(uint8_t out[16]);

@@ -5,7 +5,6 @@
 #include "boot.h"
 #include "clock.h"
 #include "machine.h"
-#include "threads.h"
 #include "trace.h"
 
 volatile uint32_t g_ppc_waiting = 0;
@@ -81,7 +80,6 @@ void take_interrupts(Cpu* c) {
     // while a handler runs the next one waits: it would need another stack, and no handler waits for another
     if (g_interrupted || !(c->msr & PPC_MSR_EE)) return;
     while (g_ppc_waiting) {
-        const uint64_t before = work_done(c);
         const uint32_t cause = state().cause & state().mask;
         if (cause) {
             trace(c, "interrupt", cause & -cause);
@@ -89,13 +87,13 @@ void take_interrupts(Cpu* c) {
         } else {
             timer_interrupt(c);
         }
-        away() += work_done(c) - before;
         update(c);
         run_events(c);
     }
 }
 
 Cpu* interrupted() { return g_interrupted; }
+void nobody_interrupted() { g_interrupted = nullptr; }
 
 }  // namespace console
 

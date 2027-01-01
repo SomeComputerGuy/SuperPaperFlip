@@ -3,6 +3,7 @@
 #include "devices.h"
 #include "interrupts.h"
 #include "machine.h"
+#include "rate.h"
 
 namespace console {
 
@@ -26,6 +27,7 @@ void retrace(Cpu* c, uint64_t at) {
     s.fields++;
     schedule(c, Event::Retrace, at + s.field_ticks);
     if (g_on_retrace) g_on_retrace(s.fields);
+    rate::retrace(c);
     // The first two of the four places for interrupts are the starts of the two fields; the game treats them alike. The
     // other two are for watching the beam, which nothing here needs.
     for (uint32_t r : {kInterrupts, kInterrupts + 4}) {

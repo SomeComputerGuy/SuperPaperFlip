@@ -55,6 +55,7 @@ int32_t closed(const std::string& path);  // nobody writes to it any more; 0 or 
 // A change to the player's save files reaches the device on a thread of its own.
 uint32_t changes();   // how many there were
 bool on_its_way();
+extern bool g_storage_at_once;  // for tests: the game's time does not depend on the storage of this device
 bool settle();  // waits for it; false: the device has not taken it, and all is as before
 void add(const std::string& path, std::vector<uint8_t> contents);  // with its folders
 void add_folder(const std::string& path);

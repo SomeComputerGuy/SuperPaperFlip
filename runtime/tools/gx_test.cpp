@@ -176,6 +176,20 @@ void test_parser() {
         CHECK(p.feed(&back, 1) && p.registers().bp(gx::bp::kGenMode) == 0x123 && p.registers().cp(gx::cp::kVertexParts0) == 1 << 9 && p.registers().xf(0) == 5);
         CHECK(p.feed(&back, 1) && p.registers().bp(gx::bp::kGenMode) == 0x123);
     }
+    // so does what the game draws between two pictures, and the bytes that were read before it come once more for nothing
+    {
+        Record out;
+        gx::Parser p(view(mem), out);
+        Stream begun, between;
+        begun.bp(gx::bp::kGenMode, 0x123).xf(0, {5});
+        between.u8(gx::kAside).bp(gx::bp::kGenMode, 0x456).xf(0, {6}).u8(gx::kAsideOver).u8(0).u8(gx::kAgain).u8(uint32_t(begun.size()));
+        CHECK(p.feed(begun.data(), begun.size()) && p.feed(between.data(), between.size()) && !p.unfinished());
+        CHECK(p.registers().bp(gx::bp::kGenMode) == 0x123 && p.registers().xf(0) == 5);
+        p.registers().write_bp(gx::bp::kGenMode, 0x789);
+        for (size_t i = 0; i < begun.size(); ++i) CHECK(p.feed(begun.data() + i, 1));
+        CHECK(p.registers().bp(gx::bp::kGenMode) == 0x789);
+        CHECK(p.feed(begun.data(), begun.size()) && p.registers().bp(gx::bp::kGenMode) == 0x123);
+    }
     // the first part alone is a stream that is not finished yet
     for (size_t n = 0; n < s.size(); ++n) {
         const Result r = parse(view(mem), Bytes(s.begin(), s.begin() + long(n)));
@@ -196,7 +210,7 @@ void test_errors() {
         for (int i = 0; i < 50; ++i) CHECK(parse(view(mem), s, [&] { return rng() % 7; }) == r);
     };
     for (int op = 1; op < 256; ++op) {
-        if (op == 0x08 || op == 0x10 || op == 0x20 || op == 0x28 || op == 0x30 || op == 0x38 || op == 0x40 || op == 0x44 || op == 0x48 || op == gx::kKeepRegisters || op == gx::kRestoreRegisters || op == gx::kSceneDrawn || op == 0x61 || (op & 0xC0) == 0x80) continue;
+        if (op == 0x08 || op == 0x10 || op == 0x20 || op == 0x28 || op == 0x30 || op == 0x38 || op == 0x40 || op == 0x44 || op == 0x48 || op == gx::kKeepRegisters || op == gx::kRestoreRegisters || op == gx::kSceneDrawn || op == gx::kAside || op == gx::kAsideOver || op == gx::kAgain || op == 0x61 || (op & 0xC0) == 0x80) continue;
         expect(Stream().bp(0, 1).u8(uint32_t(op)).u32(0).u32(0), "unknown command");
     }
     expect(Stream().bp(0, 1).u8(1), "(byte 5 of the stream)");

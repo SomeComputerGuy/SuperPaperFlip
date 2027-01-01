@@ -379,6 +379,45 @@ bool map_memory(void* addr, void* mirror, size_t size) {
 #endif
 }
 
+size_t page_size() { return (size_t)sysconf(_SC_PAGESIZE); }
+
+bool may_write(void* addr, size_t size, bool on) { return mprotect(addr, size, on ? PROT_READ | PROT_WRITE : PROT_READ) == 0; }
+
+void* room_for(size_t size) {
+#ifdef MAP_NORESERVE
+    constexpr int kFlags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE;
+#else
+    constexpr int kFlags = MAP_PRIVATE | MAP_ANONYMOUS;
+#endif
+    void* p = mmap(nullptr, size, PROT_READ | PROT_WRITE, kFlags, -1, 0);
+    if (p == MAP_FAILED) abort();
+    return p;
+}
+
+namespace {
+bool (*g_written)(void*) = nullptr;
+struct sigaction g_before_writes[2];  // who else wants to know of the two signals: crash logs
+#ifdef __APPLE__
+constexpr int kWriteSignals[] = {SIGBUS, SIGSEGV};
+#else
+constexpr int kWriteSignals[] = {SIGSEGV};
+#endif
+}  // namespace
+
+void catch_writes(bool (*written)(void* address)) {
+    g_written = written;
+    struct sigaction a{};
+    a.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    a.sa_sigaction = [](int signal, siginfo_t* info, void* context) {
+        if (info->si_code > 0 && g_written(info->si_addr)) return;
+        const struct sigaction& before = g_before_writes[signal != kWriteSignals[0]];
+        if (before.sa_flags & SA_SIGINFO) before.sa_sigaction(signal, info, context);
+        else if (before.sa_handler == SIG_DFL || before.sa_handler == SIG_IGN) sigaction(signal, &before, nullptr);  // the access is tried again, and ends it
+        else before.sa_handler(signal);
+    };
+    for (size_t i = 0; i < std::size(kWriteSignals); i++) sigaction(kWriteSignals[i], &a, &g_before_writes[i]);
+}
+
 void trim_heap() {
 #if defined(__ANDROID__)
     mallopt(M_PURGE, 0);

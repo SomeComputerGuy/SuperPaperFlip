@@ -535,6 +535,34 @@ bool map_memory(void* addr, void* mirror, size_t size) {
     return done;
 }
 
+size_t page_size() {
+    SYSTEM_INFO s;
+    GetSystemInfo(&s);
+    return s.dwPageSize;
+}
+
+bool may_write(void* addr, size_t size, bool on) {
+    DWORD before;
+    return VirtualProtect(addr, size, on ? PAGE_READWRITE : PAGE_READONLY, &before);
+}
+
+// Committed memory counts against what the system can give, but takes none until it is used.
+void* room_for(size_t size) {
+    void* p = VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (!p) abort();
+    return p;
+}
+
+static bool (*g_written)(void*) = nullptr;
+void catch_writes(bool (*written)(void* address)) {
+    g_written = written;
+    AddVectoredExceptionHandler(1, [](EXCEPTION_POINTERS* e) -> LONG {
+        const EXCEPTION_RECORD& r = *e->ExceptionRecord;
+        const bool write = r.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r.NumberParameters >= 2 && r.ExceptionInformation[0] == 1;
+        return write && g_written((void*)r.ExceptionInformation[1]) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
+    });
+}
+
 void log_line(const char* line) {
     fputs(line, stderr);
     fputc('\n', stderr);

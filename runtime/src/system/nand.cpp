@@ -90,7 +90,8 @@ int32_t remove(const std::string& path) {
 
 uint32_t changes() { return g_changes; }
 
-bool on_its_way() { return g_device.valid() && g_device.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
+bool g_storage_at_once = false;
+bool on_its_way() { return !g_storage_at_once && g_device.valid() && g_device.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
 
 bool settle() {
     if (!g_device.valid() || g_device.get()) return true;

@@ -23,6 +23,7 @@
 #include "runtime.h"
 #include "slow_play.h"
 #include "states.h"
+#include "system/aside.h"
 #include "system/devices.h"
 #include "system/machine.h"
 #include "system/mods.h"
@@ -206,9 +207,8 @@ bool file_open() {
 
 void rest() {
     static uint32_t quiet = kSaveSteps;
-    const uint32_t fields = kSaveSteps * rate::parts(), longest = kLongestSave * rate::parts();
     quiet = file_open() ? 0 : std::min(quiet, 1000u) + 1;
-    g_saving = g_drawn && quiet <= fields;
+    g_saving = g_drawn && quiet <= kSaveSteps;
     std::unique_lock<std::mutex> lock(g_mutex);
     const bool paused = g_paused;
     lock.unlock();
@@ -217,8 +217,8 @@ void rest() {
     // a state is taken or loaded at the next function of the game, which then comes back here
     // a pause lets the game finish the save that it is writing
     static uint32_t late = 0;
-    late = paused && quiet <= fields ? late + 1 : 0;
-    const bool writes = late && late < longest;
+    late = paused && quiet <= kSaveSteps ? late + 1 : 0;
+    const bool writes = late && late < kLongestSave;
     const auto goes_on = [writes] { return writes || states::wanted() || g_stopping || (!g_paused && !states::holds()); };
     if (!goes_on()) {
         lock.unlock();
@@ -233,7 +233,7 @@ void rest() {
         g_changed.wait(lock, goes_on);
         g_stood = true;
     }
-    if (quiet <= fields) return;
+    if (quiet <= kSaveSteps) return;
     if (states::wanted() && !g_stopping) return console::at_next_function(states::carry_out);
     if (g_stopping) {
         g_stopped = true;
@@ -242,18 +242,35 @@ void rest() {
     }
 }
 
-// The one place where the game waits for the clock of this device. A picture stays as long as the console shows it; what
-// takes too long delays the game, and it does not hurry afterwards.
+// The places where the game waits for the clock of this device: a picture stays as long as the console shows it, or a part of that with
+// pictures between (rate.h). What takes too long delays the game, and it does not hurry afterwards.
+Clock::time_point g_due{};  // of the last retrace
+std::chrono::nanoseconds field_time() { return std::chrono::nanoseconds((int64_t)(console::machine.video.field_ticks * 1e9 / console::kTicksPerSecond / (scenes::fast() ? kFaster : 1))); }
+
 void pace() {
-    static Clock::time_point due{};
     if (!g_options.paced || !g_drawn) return;  // the start shows nothing
     static int rate = 0;
     if (const int now = frame_rate(); now != rate) rate = now, gfx::set_game_step((int64_t)(1e9 * 1001 / 1000 / rate));
-    const std::chrono::nanoseconds field((int64_t)(console::machine.video.field_ticks * 1e9 / console::kTicksPerSecond / (scenes::fast() ? kFaster : 1)));
     const auto now = Clock::now();
-    due += field;
-    if (now >= due + field) due = now;
-    else std::this_thread::sleep_until(due);
+    const auto field = field_time();
+    g_due += field;
+    if (now >= g_due + field) g_due = now;
+    else std::this_thread::sleep_until(g_due);
+}
+
+// No more than the last two pictures may wait to be drawn.
+void wait_for_drawing() {
+    static uint64_t before[2] = {};
+    const uint64_t here = g_graphics->position();
+    g_graphics->wait_until_drawn(before[0]);
+    before[0] = before[1], before[1] = here;
+}
+
+void before_picture(int part, int parts) {
+    const auto came = Clock::now();
+    wait_for_drawing();
+    if (g_options.paced && g_drawn) std::this_thread::sleep_until(g_due + field_time() * part / parts);
+    g_game.waited += Clock::now() - came;
 }
 
 void tell() {
@@ -273,11 +290,7 @@ void note_room() {
 void retrace(uint32_t fields) {
     static Clock::time_point went_on = Clock::now();
     const auto came = Clock::now();
-    // no more than the pictures of two fields may wait to be drawn
-    static uint64_t before[2] = {};
-    const uint64_t here = g_graphics->position();
-    g_graphics->wait_until_drawn(before[0]);
-    before[0] = before[1], before[1] = here;
+    wait_for_drawing();
     const auto waited = std::exchange(g_game.waited, {}), worked = came - went_on - waited;
     g_game_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(worked).count();
     if (platform::detailed_log()) {
@@ -289,7 +302,7 @@ void retrace(uint32_t fields) {
         }
     }
     rest();
-    if (rate::of_the_game()) scenes::after_field();
+    scenes::after_field();
     note_room();
     g_place = scenes::state() & scenes::kInRoom ? scenes::rooms_entered() + 1 : 0;
     tell();
@@ -349,6 +362,7 @@ void connect(const Options& options) {
         if (reg == gx::bp::kDrawDone && !(value & 2)) return;
         console::graphics_signal(reg == gx::bp::kDrawDone ? console::kDrawn : reg == gx::bp::kToken ? value & 0xFFFF : (value & 0xFFFF) | console::kWithInterrupt, box);
     };
+    host.stays = console::aside::stays;
     host.delay = options.delay;
     g_graphics = std::make_unique<gx::GraphicsThread>(memory(), std::move(host));
     g_pipe = std::make_unique<gx::Pipe>([](const uint8_t* data, size_t size) {
@@ -361,6 +375,7 @@ void connect(const Options& options) {
     console::g_cache_dropped = [](uint32_t address, uint32_t size) { g_graphics->will_read(address, size); };
     console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
+    rate::g_before_picture = before_picture;
     console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
 }
 

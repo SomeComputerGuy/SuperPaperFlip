@@ -16,6 +16,7 @@
 #include "../gx/parser.h"
 #include "../hardware.h"
 #include "../runtime.h"
+#include "aside.h"
 #include "captions.h"
 #include "clock.h"
 #include "health_bars.h"
@@ -406,7 +407,7 @@ void quick_step(Cpu* c) {
 constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
 
 void a_sound(Cpu* c) {  // name, volume, side, later, place, ...
-    if (sound_texts.load(std::memory_order_relaxed)) captions::heard(c->r[3], c->r[7], ld32(g_cameras + 4 * 5));
+    if (!console::aside::running() && sound_texts.load(std::memory_order_relaxed)) captions::heard(c->r[3], c->r[7], ld32(g_cameras + 4 * 5));
 }
 
 }  // namespace

@@ -37,6 +37,14 @@ void schedule(Cpu* c, Event event, uint64_t at);  // kNever: not at all
 uint64_t due(Event event);
 void stop_soon(Cpu* c);  // ppc_clock is called at the next jump back
 
+// An event of ours that the console knows nothing of: the game runs to the tick as without it. `handler` returns false if it cannot be
+// now; then it is called again soon.
+struct OwnEvent { uint64_t at = kNever; bool (*handler)(Cpu* c) = nullptr; };
+void set_own_event(Cpu* c, const OwnEvent& event);
+const OwnEvent& own_event();
+void bring_back(const OwnEvent& event);  // with the machine of then
+bool only_own_event(Cpu* c);  // the clock has to be looked after for that one alone, which is done now
+
 void run_events(Cpu* c);   // all that are due
 void skip_to_next(Cpu* c);  // nothing runs: the clock stands at the next event at once
 

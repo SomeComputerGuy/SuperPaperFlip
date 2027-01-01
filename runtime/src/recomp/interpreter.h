@@ -21,6 +21,5 @@ void set_sites(const std::vector<Site>& sites);
 // for tests: calls and jumps don't use the compiled code, but the natives. g_ppc_text_table still says where functions
 // start, so that both ways check for a thread change at the same places.
 extern bool g_interpret_all;
-extern void (*g_before_instruction)(Cpu* c, uint32_t w, uint32_t pc);
 
 }  // namespace recomp

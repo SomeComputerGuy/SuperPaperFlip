@@ -96,8 +96,18 @@ void GraphicsThread::write_copy(const Copies::Made& c) {
     const uint8_t* bytes = host_.copy_bytes(c.number);
     waits_for_copies_.fetch_add(1, std::memory_order_relaxed);
     flushed_.drop(c.shape.address, c.shape.size());
-    for (uint32_t y = 0; y < c.shape.rows; ++y)
-        if (const uint8_t* to = memory_.at(c.shape.address + y * c.shape.stride, c.shape.row_bytes)) std::memcpy(const_cast<uint8_t*>(to), bytes + size_t(y) * c.shape.row_bytes, c.shape.row_bytes);
+    for (uint32_t y = 0; y < c.shape.rows; ++y) {
+        const uint32_t address = c.shape.address + y * c.shape.stride;
+        const uint8_t *to = memory_.at(address, c.shape.row_bytes), *row = bytes + size_t(y) * c.shape.row_bytes;
+        if (!to) continue;
+        std::memcpy(const_cast<uint8_t*>(to), row, c.shape.row_bytes);
+        if (aside_ && c.frame < first_aside_ && host_.stays) host_.stays(address, row, c.shape.row_bytes);
+    }
+}
+
+void GraphicsThread::aside(bool begins) {
+    if ((aside_ = begins)) box_before_ = box_.state(), first_aside_ = builder_.copies().frame();
+    else box_.set_state(box_before_);
 }
 
 void GraphicsThread::before() {

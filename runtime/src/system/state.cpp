@@ -12,6 +12,7 @@
 #include "ios.h"
 #include "machine.h"
 #include "own_words.h"
+#include "rate.h"
 #include "threads.h"
 
 namespace console {
@@ -97,6 +98,7 @@ void load_state(const Bytes& state, void (*memory)()) {
         threads = std::move(p.threads);
     }
     interrupts_loaded();
+    rate::state_loaded();
     ios_loaded();
     load_threads(threads);
 }
