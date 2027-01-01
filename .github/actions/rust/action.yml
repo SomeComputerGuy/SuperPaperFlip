@@ -29,6 +29,11 @@ runs:
           export PATH="$HOME/.cargo/bin:$PATH"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
         fi
+        # its crates are in the program, so their list and licenses have to be those of this version
+        if ! grep -qF "the Rust standard library $VERSION:" licenses/LICENSE-nod.txt; then
+          echo "::error::licenses/LICENSE-nod.txt is not for Rust $VERSION: take the crates and texts from its library/Cargo.lock and COPYRIGHT-library.html"
+          exit 1
+        fi
         toolchain=$VERSION${HOST:+-$HOST}
         rustup toolchain install "$toolchain" --profile minimal --no-self-update ${HOST:+--force-non-host} ${TARGET:+--target "$TARGET"}
         rustup default "$toolchain"
