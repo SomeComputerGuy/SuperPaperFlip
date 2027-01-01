@@ -1059,6 +1059,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean inFront() { return resumed; }
     boolean menuIsOpen() { return menusOpen > 0; }
+    /** the game stands still behind something of ours */
+    boolean gameHeld() { return menusPausing > 0 || !openDialogs.isEmpty(); }
     boolean hasSecondScreen() { return second.there() || tvConnected() && tvRole() == Displays.IN_HAND; }
 
     /** The options open at once, whatever the game is doing, or close again. A save that it writes is finished behind them (live.cpp). */
@@ -1081,6 +1083,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void openOptions() { if (openDialogs.isEmpty()) onMenu(); }
+
+    /** They open, or close if nothing lies over them. */
+    void switchOptions() {
+        final Dialog newest = openDialogs.isEmpty() ? null : openDialogs.get(openDialogs.size() - 1);
+        if (newest == null || newest == openMenu) onMenu();
+    }
 
     private void afterGameSave(Runnable then) {
         final long until = SystemClock.uptimeMillis() + SAVE_WAIT_MS;

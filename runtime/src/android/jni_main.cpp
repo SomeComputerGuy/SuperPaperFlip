@@ -504,6 +504,15 @@ JNI_FN(jobject, secondPicture)(JNIEnv* env, jclass, jint piece, jintArray size) 
     return env->NewDirectByteBuffer((void*)i.pixels.data(), (jlong)i.pixels.size());
 }
 JNI_FN(jstring, secondText)(JNIEnv* env, jclass, jint which) { return env->NewStringUTF(g_second.page->text(which).c_str()); }
+// What is read aloud of the last secondPieces(): for each the numbers of hud::Spoken in their order. Returns how many there are; none is in `to` if they don't fit.
+JNI_FN(jint, secondSpoken)(JNIEnv* env, jclass, jfloatArray to) {
+    if (!g_second.page) return 0;
+    std::vector<jfloat> out;
+    const std::vector<hud::Spoken> all = g_second.page->spoken();
+    for (const hud::Spoken& p : all) out.insert(out.end(), {(jfloat)p.id, p.x, p.y, p.w, p.h, p.word == hud::Word::None ? -1.0f : (jfloat)p.word, (jfloat)p.text, (jfloat)p.state, (jfloat)p.taps});
+    if ((jsize)out.size() <= env->GetArrayLength(to)) env->SetFloatArrayRegion(to, 0, (jsize)out.size(), out.data());
+    return (jint)all.size();
+}
 // A finger on the level's page (hud::Finger). Returns what the app has to do for it: the sound of its menus (hud::Order::Sound), 16 to open or close its own menu, 32 to keep what is from bit 8 on: "page_filters".
 JNI_FN(jint, secondTouch)(JNIEnv*, jclass, jint what, jfloat x, jfloat y) {
     if (!g_second.page) return 0;

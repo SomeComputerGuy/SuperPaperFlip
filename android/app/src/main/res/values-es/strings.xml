@@ -159,7 +159,7 @@
     <string name="opt_level_page_here">Página de nivel en este dispositivo</string>
     <string name="opt_level_page_hint">Muestra allí, mientras juegas, mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
     <string name="opt_page_boss_hp">PC de los jefes</string>
-    <string name="opt_page_boss_hp_hint">En la página del nivel, en cuanto los golpees. Algunos jefes no usan PC y no tienen barra.</string>
+    <string name="opt_page_boss_hp_hint">En la página del nivel, en cuanto los golpees.</string>
     <string name="opt_page_spoilers">Secretos en la página del nivel</string>
     <string name="opt_page_spoilers_hint">Cuánto revelan los mapas de lo que el juego no muestra</string>
     <string-array name="page_spoilers">
@@ -168,17 +168,28 @@
         <item>Todo</item>
     </string-array>
     <string name="opt_both">Página debajo del juego</string>
-    <string name="opt_both_hint">Arriba el juego y debajo un mapa de la sala con PC, puntos y monedas.</string>
+    <string name="opt_both_hint">Arriba el juego y debajo mapas de la sala y de todo el nivel con lo que queda por encontrar, además de PC, puntos y monedas. Toca allí para cambiar de personaje y de Pixl y para usar objetos.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Puntos</string>
     <string name="page_coins">Monedas</string>
     <string name="page_pixls">Pixl</string>
     <string name="page_items">Objetos</string>
-    <string name="page_game_menu">Menú del juego</string>
+    <string name="page_game_menu">Menú</string>
     <string name="page_settings">Opciones</string>
     <string name="page_tap_again">Toca otra vez</string>
     <string name="page_close">Cerrar</string>
-    <string name="page_what_next">¿Y ahora?</string>
+    <string name="page_what_next">¿Ahora?</string>
+    <string name="page_people">Gente</string>
+    <string name="page_shops">Tiendas</string>
+    <string name="page_things">Cosas</string>
+    <string name="page_save">Bloques de guardar</string>
+    <string name="page_places">Lugares</string>
+    <string name="page_cards">Cartas</string>
+    <string name="page_shown">visible</string>
+    <string name="page_hidden">oculto</string>
+    <string name="page_room_map">Mapa de la sala</string>
+    <string name="page_level_map">Mapa del nivel</string>
+    <string name="page_switched">%1$s: %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles.</string>
     <string name="opt_edge_smoothing">Suavizado de bordes</string>

@@ -21,7 +21,7 @@ struct Device {
     bool on_tv = false;     // the app itself is on a TV
     bool dark = false;      // the device was put down while the game is on a TV
     bool front = false;     // it is seen
-    bool menu = false;      // its own menu is open over the game
+    bool menu = false;      // its own menu, or something else of its own, is open over the game, which stands still
     bool level_page = false;  // the setting: off, the title's page stays in play
     Phase phase = kSetup;
 };
@@ -31,7 +31,7 @@ struct Figures {
     int32_t chapter = 0, part = 0, hp = 0, most_hp = 0, score = 0, next_score = 0, coins = 0;
 };
 
-enum class Touch : uint8_t { None, Menus, All };  // what of the level's page can be touched: nothing, what opens and closes the menus, all
+enum class Touch : uint8_t { None, OwnMenu, Menus, All };  // what of the level's page can be touched: nothing, what closes the app's menu, what opens and closes the menus, all
 
 // What the second display shows now. What it does next also depends on what it shows.
 struct Plan {

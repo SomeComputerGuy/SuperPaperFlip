@@ -16,14 +16,15 @@
 namespace hud {
 
 // The app's own words on it, in the player's language (LevelPage.java has them in this order).
-enum class Word : uint8_t { Hp, Score, Coins, Pixls, Items, GameMenu, Settings, TapAgain, Close, WhatNext, kWords };
+enum class Word : uint8_t { Hp, Score, Coins, Pixls, Items, GameMenu, Settings, TapAgain, Close, WhatNext,
+                            People, Shops, Things, Save, Places, Cards, Shown, Hidden, RoomMap, LevelMap, kWords, None = kWords };
 
 struct Piece {
     enum Kind : uint8_t {
         Picture,   // which: Image::id
         Plate,     // a rounded rectangle; size: how round
         Text,      // which: LevelPage::text(); as large as `size`, or smaller to fit in
-        Words,     // which: Word; the same
+        Words,     // which: Word; the same. From bit 8 on another one that belongs to it, "People: hidden"; count: in so many lines
         Paragraph, // as Text, in as many lines as it takes
         Settings,  // the app's sign for its own menu
         Field,     // what follows is seen only in this rounded rectangle, until
@@ -38,6 +39,16 @@ struct Piece {
     int align = 0;       // -1 left, 0 middle, 1 right
     int count = 1;       // of a picture, more than one: so many of them are there, a number says it
     ImagePtr image;
+};
+
+// What is read aloud to who doesn't see the page, and what can be done with it.
+struct Spoken {
+    int id;              // the same as long as it is the same thing
+    float x, y, w, h;    // in pixels of the display
+    Word word;           // or None
+    int text;            // LevelPage::text(), or -1
+    int state;           // 0: off, 1: on, -1: neither
+    bool taps;
 };
 
 // What whoever hands in a touch has to do for it.
@@ -82,6 +93,7 @@ public:
     void choose(const Choices& c);
     Order touch(Finger what, float x, float y);  // the first finger; it counts when it is lifted from where it was put down
     const std::string& text(int which) const;
+    std::vector<Spoken> spoken();
 
     void finish();                                               // waits for what is being drawn (tools)
     std::string describe() const;                                // in words what can be touched (tools)

@@ -159,7 +159,7 @@
     <string name="opt_level_page_here">この端末のステージ画面</string>
     <string name="opt_level_page_hint">プレイ中に、今いる部屋とステージ全体のマップ、まだ見つけていないもの、HP、スコア、コインを表示します。タップしてキャラクターやフェアリンを交代したり、アイテムを使ったりできます。</string>
     <string name="opt_page_boss_hp">ボスのHP</string>
-    <string name="opt_page_boss_hp_hint">一度こうげきを当てると、ステージ画面に表示します。HPを使わないボスには表示しません。</string>
+    <string name="opt_page_boss_hp_hint">一度こうげきを当てると、ステージ画面に表示します。</string>
     <string name="opt_page_spoilers">ステージ画面のひみつ</string>
     <string name="opt_page_spoilers_hint">ゲームが教えてくれないことを、マップにどこまで表示するか</string>
     <string-array name="page_spoilers">
@@ -168,17 +168,28 @@
         <item>すべて</item>
     </string-array>
     <string name="opt_both">ゲームの下のページ</string>
-    <string name="opt_both_hint">上にゲーム、下に部屋のマップとHP、スコア、コインを表示します。</string>
+    <string name="opt_both_hint">上にゲーム、下に今いる部屋とステージ全体のマップ、まだ見つけていないもの、HP、スコア、コインを表示します。タップしてキャラクターやフェアリンを交代したり、アイテムを使ったりできます。</string>
     <string name="page_hp">HP</string>
     <string name="page_score">スコア</string>
     <string name="page_coins">コイン</string>
     <string name="page_pixls">フェアリン</string>
     <string name="page_items">アイテム</string>
-    <string name="page_game_menu">ゲームメニュー</string>
+    <string name="page_game_menu">メニュー</string>
     <string name="page_settings">設定</string>
     <string name="page_tap_again">もう一度タップ</string>
     <string name="page_close">閉じる</string>
     <string name="page_what_next">次は？</string>
+    <string name="page_people">人</string>
+    <string name="page_shops">お店</string>
+    <string name="page_things">もの</string>
+    <string name="page_save">セーブ</string>
+    <string name="page_places">場所</string>
+    <string name="page_cards">カード</string>
+    <string name="page_shown">表示</string>
+    <string name="page_hidden">非表示</string>
+    <string name="page_room_map">部屋のマップ</string>
+    <string name="page_level_map">ステージのマップ</string>
+    <string name="page_switched">%1$s：%2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末で起きる強いカクつきをおさえますが、反応が少しおくれます。</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>

@@ -2,6 +2,10 @@
 // The level's page on the second screen: what is on it and what a touch does.
 #include <algorithm>
 #include <cstring>
+#include <fstream>
+#include <map>
+#include <set>
+#include <sstream>
 
 #include "hud/page.h"
 #include "system/mods.h"
@@ -50,7 +54,7 @@ struct Shown {
         return o;
     }
     bool says(const std::string& text) const {
-        return std::ranges::any_of(all, [&](const Piece& p) { return p.kind == Piece::Text && page.text(p.which) == text; });
+        return std::ranges::any_of(all, [&](const Piece& p) { return (p.kind == Piece::Text || p.kind == Piece::Paragraph) && page.text(p.which) == text; });
     }
 };
 
@@ -124,7 +128,8 @@ void fingers() {
     check(t.page.touch(Finger::Up, x, y).what == Order::Nothing, "so does another finger");
     check(t.tap("settings").what == Order::OwnMenu && t.tap("menu").what == Order::GameMenu, "the two menus");
     t.device.menu = true, t.run();
-    check(t.has("settings") && !t.has("character.217") && t.tap("character.217").what == Order::Nothing && t.tap("settings").what == Order::OwnMenu, "over an open menu only what closes it");
+    check(t.has("settings") && !t.has("character.217") && t.tap("character.217").what == Order::Nothing && t.tap("settings").what == Order::OwnMenu, "over the app's menu only what closes it");
+    check(!t.has("menu") && t.tap("menu").what == Order::Nothing && t.tap("items").sound == Order::Silent, "not the game's menu, which would open later");
     t.device.menu = false, t.s.moment = Moment::Menu, t.s.menu = kPlusMenu, t.run();
     check(t.tap("menu").what == Order::GameMenu && !t.has("character.217"), "the game's own menu closes the same way");
     t.s.menu = kNoMenu, t.s.moment = Moment::Scene, t.run();
@@ -150,12 +155,12 @@ void maps() {
     strcpy(t.s.room, "wa3_25"), t.run(60);
     check(t.says("51") && t.says("75") && !t.says("50"), "in each part its own");
     strcpy(t.s.room, "dan_21"), t.s.numbers[0] = 19, t.run(60);
-    const auto chests = [&] { return std::ranges::count_if(t.all, [](const Piece& p) { return p.kind == Piece::Picture && p.y > 750 && p.y < 880; }); };
+    const auto chests = [&] { return std::ranges::count_if(t.all, [](const Piece& p) { return p.kind == Piece::Picture && p.y > 690 && p.y < 800; }); };
     check(t.says("<dungeon_001>  <dungeon_002> 20") && t.says("100") && chests() == 9, "the floor of the Pit, and the chests that are left");
     check(t.tap("filter." + std::to_string((int)art::Sign::Things)).what == Order::Filters && !chests() && t.tap("filter." + std::to_string((int)art::Sign::Things)).what == Order::Filters, "which can be switched off there, too");
     t.s.flags[434 / 32] |= 1u << 434 % 32, t.run();
     check(chests() == 8, "one less when it was opened");
-    t.s.numbers[0] = 109, t.run();
+    t.s.numbers[0] = 109, t.run(130);
     check(t.says("<dungeon_001>  <dungeon_002> 10") && chests() == 9, "the other Pit has its own");
 }
 
@@ -166,7 +171,12 @@ void filters() {
     check(t.has("filter." + std::to_string(things)) && !t.has("filter." + std::to_string((int)art::Sign::Shop)), "a filter for each kind that is there " + t.page.describe());
     const size_t all = t.all.size();
     const Order o = t.tap("filter." + std::to_string(things));
-    check(o.what == Order::Filters && o.value == 1 << things && t.all.size() < all && t.has("filter." + std::to_string(things)), "one is switched off, and can be on again");
+    const auto says = [&](Word which, Word how) { return std::ranges::any_of(t.all, [&](const Piece& p) { return p.kind == Piece::Words && p.which == ((int)which | (int)how << 8); }); };
+    check(o.what == Order::Filters && o.value == 1 << things && t.has("filter." + std::to_string(things)) && says(Word::Things, Word::Hidden) && !t.says("1-1"), "one is switched off, can be on again, and it says what that was");
+    const auto read = [&] { return std::ranges::any_of(t.page.spoken(), [&](const Spoken& p) { return p.word == Word::Things && p.taps && !p.state; }); };
+    check(read(), "aloud, too");
+    t.run(130);
+    check(t.all.size() < all && !says(Word::Things, Word::Hidden) && t.says("1-1"), "for a moment");
     t.page.choose({0, 0}), t.run();
     check(t.all.size() == all, "as it was kept");
     const auto hints = [&] { return t.run(3), t.all.size(); };
@@ -179,14 +189,14 @@ void lists() {
     Shown t;
     check(t.has("cards") && !t.says("item 283"), "missing Catch Cards are a list that isn't open at first");
     t.tap("cards");
-    const auto listed = [&] { return std::ranges::count_if(t.all, [&](const Piece& p) { return p.kind == Piece::Text && t.page.text(p.which).starts_with("item "); }); };
+    const auto listed = [&] { return std::ranges::count_if(t.all, [&](const Piece& p) { return p.kind == Piece::Paragraph && t.page.text(p.which).starts_with("item "); }); };
     const auto before = listed();
     check(before > 3 && t.has("close"), "it opens " + t.page.describe());
     memset(t.s.cards, 0xFF, sizeof t.s.cards), t.run();
     check(!listed() && !t.has("cards"), "with all of them there is none");
     t.tap("close");
     memset(t.s.cards, 0, sizeof t.s.cards), strcpy(t.s.room, "ls4_01"), t.s.story = 400, t.run(60), t.tap("cards");
-    check(t.has("cards_page") && t.says("1 / 2  >") && listed() == 22 && t.tap("cards_page").sound && t.says("2 / 2  >") && listed() < 22, "a long one has pages");
+    check(t.has("cards_page") && t.says("1 / 3  >") && listed() == 13 && t.tap("cards_page").sound && t.says("2 / 3  >") && listed() == 13, "a long one has pages");
 
     Shown n;
     n.tap("next"), n.run(3);
@@ -206,9 +216,123 @@ void bosses() {
     check(!t.says("item 453"), "and goes with it");
 }
 
+// ---- is it large enough to read and to touch?
+
+struct Display { const char* name; float w, h, ppi; };
+constexpr Display kDisplays[] = {{"AYN Thor", 1240, 1080, 420}, {"below the game on an unfolded phone", 2184, 740, 368}, {"on a wider one", 2208, 736, 380}, {"on a tall one", 2268, 1164, 426}, {"on a tablet", 1600, 1660, 274},
+                                 {"phone", 1080, 2400, 400}, {"phone on its side", 2400, 1080, 400}, {"small phone", 720, 1600, 270}, {"two screens side by side", 1350, 1800, 401}};
+constexpr float kFinger = 7, kLetter = 2.4f;  // mm; the second one is the em, capitals have 0.74 of it
+constexpr const char* kWords[] = {"hp", "score", "coins", "pixls", "items", "game_menu", "settings", "tap_again", "close", "what_next", "people", "shops", "things", "save", "places", "cards", "shown", "hidden", "room_map", "level_map"};
+static_assert(std::size(kWords) == (size_t)Word::kWords);
+
+// How wide letters are, in hundredths of an em: those of the game, for what it hasn't those of a bold font.
+float wide(const std::string& s) {
+    static const std::pair<const char*, int> kLetters[] = {{" \u00A0\u202F", 44}, {"0ACDEFGHKOPRTUVXYadÀÁÂÃÄÇÉ", 79}, {"MNW%mw", 95}, {"1r-", 48}, {"Il:.,'!i’¡", 24}, {"fjíìï()/", 43}, {"gzstx", 60}};
+    static const std::map<std::string, int> known = [] {
+        std::map<std::string, int> all;
+        for (const auto& [letters, is] : kLetters)
+            for (const char* c = letters; *c;) {
+                const size_t n = (uint8_t)*c < 0x80 ? 1 : (uint8_t)*c < 0xE0 ? 2 : 3;
+                all[std::string(c, n)] = is, c += n;
+            }
+        return all;
+    }();
+    float sum = 0;
+    for (size_t i = 0; i < s.size();) {
+        const size_t n = (uint8_t)s[i] < 0x80 ? 1 : (uint8_t)s[i] < 0xE0 ? 2 : 3;
+        const std::string one = s.substr(i, n);
+        const auto k = known.find(one);
+        const bool russian = n == 2 && (uint8_t)s[i] >= 0xD0;
+        sum += k != known.end() ? (float)k->second / 100 : n == 3 ? 1 : !russian ? 0.72f : std::string("ЖМШЩЮФжмшщыю").find(one) != std::string::npos ? 0.88f : 0.64f;
+        i += n;
+    }
+    return sum;
+}
+
+// So large it is drawn (LevelPage.java)
+float drawn(const std::string& s, const Piece& p) {
+    if (p.count < 2) return std::min(p.size, p.w / wide(s));
+    for (float size = p.size;; size *= 0.95f) {
+        int lines = 1;
+        float x = 0, longest = 0;
+        std::istringstream all(s);
+        for (std::string one; all >> one;) {
+            const float w = wide(one) * size;
+            longest = std::max(longest, w);
+            if (x > 0 && x + 0.44f * size + w > p.w) lines++, x = 0;
+            x += (x > 0 ? 0.44f * size : 0) + w;
+        }
+        if ((uint8_t)s[0] >= 0xE0) lines = (int)std::ceil(longest / p.w), longest = 0;  // in Japanese a line may end anywhere
+        if ((longest <= p.w && (float)lines * 1.2f * size <= p.h) || size < 1) return size;
+    }
+}
+
+void sizes() {
+    std::map<std::string, std::map<std::string, std::string>> languages;
+    for (const std::string l : {"", "-de", "-es", "-fr", "-it", "-ja", "-nl", "-pt", "-ru"}) {
+        std::ifstream file(std::string(SUPERPAPERFLIP_SOURCE "/android/app/src/main/res/values") + l + "/strings.xml");
+        for (std::string line; std::getline(file, line);) {
+            const size_t name = line.find("name=\"page_"), from = line.find('>', name), to = line.find("</", from);
+            if (name != line.npos && to != line.npos) languages[l][line.substr(name + 11, line.find('"', name + 11) - name - 11)] = line.substr(from + 1, to - from - 1);
+        }
+        for (const char* w : kWords) check(!languages[l][w].empty(), std::string("a word for ") + w + " in" + l);
+    }
+    for (const Display& d : kDisplays) {
+        Shown t;
+        std::set<int> seen;
+        std::set<std::string> small;
+        const float mm = d.ppi / 25.4f;
+        const auto look = [&](const char* when) {
+            t.run(20, d.w, d.h);
+            for (const Spoken& b : t.page.spoken()) {
+                if (b.taps && std::min(b.w, b.h) < kFinger * mm) small.insert(std::string(when) + " button " + std::to_string(b.id) + " " + std::to_string(b.w / mm) + " x " + std::to_string(b.h / mm));
+                if (b.x < -0.5f || b.y < -0.5f || b.x + b.w > d.w + 0.5f || b.y + b.h > d.h + 0.5f) small.insert(std::string(when) + " outside " + std::to_string(b.id));
+            }
+            for (const Piece& p : t.all) {
+                if (p.kind == Piece::Text && t.page.text(p.which).find_first_not_of("0123456789 /->") == std::string::npos && drawn(t.page.text(p.which), p) < kLetter * mm) small.insert(std::string(when) + " " + t.page.text(p.which));
+                if (p.kind != Piece::Words) continue;
+                seen.insert(p.which & 255), seen.insert(p.which >> 8);
+                for (auto& [l, words] : languages) {
+                    const std::string s = words[kWords[p.which & 255]] + (p.which >> 8 ? ": " + words[kWords[p.which >> 8]] : "");
+                    if (const float is = drawn(s, p); is < kLetter * mm) small.insert(std::string(when) + " " + s + " " + std::to_string(is / mm));
+                }
+            }
+        };
+        const auto tap = [&](const std::string& button) {
+            float x = -1, y = -1;
+            t.page.find(button, x, y), t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Up, x, y);
+        };
+        t.s.characters = 15, t.s.pixls = 0xFFF, t.s.pixl = 221, t.s.story = 15;
+        t.s.shown_hp = t.s.shown_most_hp = 100, t.s.shown_score = 9999999, t.s.next_score = 9999999, t.s.shown_coins = 999;
+        t.run(60, d.w, d.h), look("page");
+        check(t.has("next") && t.has("pixls") && t.has("character.219") && t.has("cards"), std::string("all there is, on ") + d.name);
+        for (const char* list : {"pixls", "items", "cards", "next"}) {
+            tap(list), look(list);
+            check(t.has("close"), std::string(list) + " open");
+            if (!strcmp(list, "items")) tap("item.1"), look("marked");
+            tap("close"), t.run(20, d.w, d.h);
+        }
+        tap("chapter"), look("the whole level"), tap("chapter");
+        t.page.choose({2, 0, true}), t.s.bosses[0] = t.s.bosses[1] = t.s.bosses[2] = {453, 200, 200}, look("bosses"), tap("chapter"), look("bosses and level");
+        t.s.bosses[0] = t.s.bosses[1] = t.s.bosses[2] = {};
+        for (const art::Sign one : {art::Sign::Shop, art::Sign::People, art::Sign::Places, art::Sign::Things, art::Sign::Save})
+            for (const char* room : {"he1_01", "mac_02", "wa1_05", "dan_21", "ls4_01", "he2_01", "he1_02"}) {
+                strcpy(t.s.room, room), t.run(40, d.w, d.h);
+                if (!t.has("filter." + std::to_string((int)one))) continue;
+                for (int i = 0; i < 2; i++) tap("filter." + std::to_string((int)one)), look(room);
+                break;
+            }
+        std::string all;
+        for (const std::string& one : small) all += "\n  " + one;
+        check(small.empty(), std::string("everything can be read and touched on ") + d.name + all);
+        for (int i = 0; i < (int)Word::Cards; i++) check(seen.contains(i), std::string("seen ") + kWords[i]);
+    }
+}
+
 }  // namespace
 
 void hud_page_tests() {
+    sizes();
     shows();
     switches();
     items();

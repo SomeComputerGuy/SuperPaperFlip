@@ -159,7 +159,7 @@
     <string name="opt_level_page_here">Page du niveau sur cet appareil</string>
     <string name="opt_level_page_hint">Y affiche pendant le jeu les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
     <string name="opt_page_boss_hp">PC des boss</string>
-    <string name="opt_page_boss_hp_hint">Sur la page du niveau, dès que vous les avez touchés. Certains boss n’ont pas de vrais PC et donc pas de barre.</string>
+    <string name="opt_page_boss_hp_hint">Sur la page du niveau, dès que vous les avez touchés.</string>
     <string name="opt_page_spoilers">Secrets sur la page du niveau</string>
     <string name="opt_page_spoilers_hint">Ce que les cartes révèlent et que le jeu ne montre pas</string>
     <string-array name="page_spoilers">
@@ -168,17 +168,28 @@
         <item>Tout</item>
     </string-array>
     <string name="opt_both">Page sous le jeu</string>
-    <string name="opt_both_hint">Le jeu en haut, en dessous la carte de la salle avec PC, points et pièces.</string>
+    <string name="opt_both_hint">Le jeu en haut, en dessous les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Points</string>
     <string name="page_coins">Pièces</string>
     <string name="page_pixls">Pixl</string>
     <string name="page_items">Objets</string>
-    <string name="page_game_menu">Menu du jeu</string>
+    <string name="page_game_menu">Menu</string>
     <string name="page_settings">Options</string>
     <string name="page_tap_again">Touchez encore</string>
     <string name="page_close">Fermer</string>
-    <string name="page_what_next">Et ensuite ?</string>
+    <string name="page_what_next">Ensuite ?</string>
+    <string name="page_people">Gens</string>
+    <string name="page_shops">Boutiques</string>
+    <string name="page_things">Objets</string>
+    <string name="page_save">Sauvegarde</string>
+    <string name="page_places">Lieux</string>
+    <string name="page_cards">Cartes</string>
+    <string name="page_shown">visible</string>
+    <string name="page_hidden">masqué</string>
+    <string name="page_room_map">Carte de la salle</string>
+    <string name="page_level_map">Carte du niveau</string>
+    <string name="page_switched">%1$s : %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes.</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
