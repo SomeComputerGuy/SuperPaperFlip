@@ -96,14 +96,18 @@ std::unique_ptr<Enlarger> Enlarger::open(std::string& error) {
     return e;
 }
 
+// Asked once: several threads want to know it, and ncnn has one instance for all of them.
 std::string Enlarger::chip() {
-    std::string name;
-    if (chips() > 0) {
-        const VkPhysicalDeviceProperties& p = ncnn::get_gpu_info().physicalDeviceProperties();
-        name = std::string(p.deviceName) + " " + std::to_string(p.driverVersion) + " " + std::to_string(p.apiVersion);
-    }
-    ncnn::destroy_gpu_instance();  // the game does not need it
-    return name;
+    static const std::string known = [] {
+        std::string name;
+        if (chips() > 0) {
+            const VkPhysicalDeviceProperties& p = ncnn::get_gpu_info().physicalDeviceProperties();
+            name = std::string(p.deviceName) + " " + std::to_string(p.driverVersion) + " " + std::to_string(p.apiVersion);
+        }
+        ncnn::destroy_gpu_instance();  // the game does not need it
+        return name;
+    }();
+    return known;
 }
 
 std::vector<Color> Enlarger::run(const std::vector<Color>& colors, const Drawing& d) {
