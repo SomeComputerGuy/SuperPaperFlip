@@ -1391,6 +1391,9 @@ const uint32_t kPresentPlainFS[] = {
 const uint32_t kBetweenFS[] = {
 #include "present_between.frag.inc"
 };
+const uint32_t kTilesVS[] = {
+#include "present_tiles.vert.inc"
+};
 const uint32_t kBetweenPlainFS[] = {
 #include "present_between_plain.frag.inc"
 };
@@ -1399,7 +1402,10 @@ struct PresentPipelines {
     VkPipeline full = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;  // plain: neither sharpens nor changes colours
     explicit operator bool() const { return full; }
     VkPipeline copy() const { return plain ? plain : full; }  // full can do it too, if the driver does not take the other
-    VkPipeline between = VK_NULL_HANDLE, betweenPlain = VK_NULL_HANDLE;  // the same for the pictures of between.h, once there are any
+    struct Tiles {
+        VkPipeline calm = VK_NULL_HANDLE, rough = VK_NULL_HANDLE;
+    };
+    Tiles between, betweenPlain;  // the same for the pictures of between.h, once there are any: see present_tiles.vert
 };
 
 struct Swapchain {
@@ -1462,11 +1468,12 @@ VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_p
 
 template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) { return create_module(spv, sizeof spv); }
 
+constexpr uint32_t kBetweenImages = 5;
 constexpr int kPresentNumbers = 20, kBetweenNumbers = 28;  // the push constants of present.frag, and with a moment between two pictures
 struct {
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkShaderModule fs = VK_NULL_HANDLE, plain_fs = VK_NULL_HANDLE;
+    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE, plain_fs = VK_NULL_HANDLE;
     VkSampler exact = VK_NULL_HANDLE;
 } g_between_gpu;
 
@@ -1493,19 +1500,23 @@ void create_present_objects() {
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &R.linearClamp));
 }
 
-VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, uint64_t fragmentId, VkPipelineLayout layout) {
+VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, uint64_t fragmentId, VkPipelineLayout layout, VkShaderModule tiles = VK_NULL_HANDLE, bool rough = false) {
     if (!g_present_vs || !fragment) return VK_NULL_HANDLE;
+    const uint32_t numbers[2] = {between::kTile, rough};
+    const VkSpecializationMapEntry entries[2] = {{0, 0, 4}, {1, 4, 4}};
+    const VkSpecializationInfo constants{2, entries, sizeof numbers, numbers};
     VkPipelineShaderStageCreateInfo st[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                              {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
     st[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-    st[0].module = g_present_vs;
+    st[0].module = tiles ? tiles : g_present_vs;
+    if (tiles) st[0].pSpecializationInfo = &constants;
     st[0].pName = "main";
     st[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
     st[1].module = fragment;
     st[1].pName = "main";
     VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
     VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
-    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    ia.topology = tiles ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
     VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
     vp.viewportCount = vp.scissorCount = 1;
     VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
@@ -1561,11 +1572,11 @@ PresentPipelines create_present_pipelines(VkRenderPass pass) {
 bool create_between_pipelines(PresentPipelines& to, VkRenderPass pass) {
     auto& g = g_between_gpu;
     if (!g.layout) {
-        g.fs = make_module(kBetweenFS), g.plain_fs = make_module(kBetweenPlainFS);
-        VkDescriptorSetLayoutBinding b[4]{};
-        for (uint32_t n = 0; n < 4; ++n) b[n] = {n, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+        g.vs = make_module(kTilesVS), g.fs = make_module(kBetweenFS), g.plain_fs = make_module(kBetweenPlainFS);
+        VkDescriptorSetLayoutBinding b[kBetweenImages]{};
+        for (uint32_t n = 0; n < kBetweenImages; ++n) b[n] = {n, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
         VkDescriptorSetLayoutCreateInfo dl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-        dl.bindingCount = 4, dl.pBindings = b;
+        dl.bindingCount = kBetweenImages, dl.pBindings = b;
         VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g.dsl));
         const VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * kBetweenNumbers};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -1576,10 +1587,12 @@ bool create_between_pipelines(PresentPipelines& to, VkRenderPass pass) {
         VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &g.exact));
     }
     static const bool refused = getenv("SUPERPAPERFLIP_BETWEEN_NO_SHADERS") != nullptr;  // for tests
-    if (refused) return false;
-    to.between = create_present_pipeline(pass, g.fs, compile_journal::module_id(kBetweenFS, sizeof kBetweenFS), g.layout);
-    to.betweenPlain = create_present_pipeline(pass, g.plain_fs, compile_journal::module_id(kBetweenPlainFS, sizeof kBetweenPlainFS), g.layout);
-    return to.between && to.betweenPlain;
+    if (refused || !g.vs) return false;
+    to.between = {create_present_pipeline(pass, g_present_fs, compile_journal::module_id(kPresentFS, sizeof kPresentFS), g.layout, g.vs, false),
+                  create_present_pipeline(pass, g.fs, compile_journal::module_id(kBetweenFS, sizeof kBetweenFS), g.layout, g.vs, true)};
+    to.betweenPlain = {create_present_pipeline(pass, g_present_plain_fs, compile_journal::module_id(kPresentPlainFS, sizeof kPresentPlainFS), g.layout, g.vs, false),
+                       create_present_pipeline(pass, g.plain_fs, compile_journal::module_id(kBetweenPlainFS, sizeof kBetweenPlainFS), g.layout, g.vs, true)};
+    return to.between.calm && to.between.rough && to.betweenPlain.calm && to.betweenPlain.rough;
 }
 
 void destroy_swapchain_objects(Swapchain& sc) {
@@ -1783,7 +1796,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
         if (sc.passNoClear) vkDestroyRenderPass(R.device, sc.passNoClear, nullptr);
         for (const PresentPipelines& p : {sc.pipeline, sc.pipelineNoClear})
-            for (VkPipeline one : {p.full, p.plain, p.between, p.betweenPlain}) vkDestroyPipeline(R.device, one, nullptr);
+            for (VkPipeline one : {p.full, p.plain, p.between.calm, p.between.rough, p.betweenPlain.calm, p.betweenPlain.rough}) vkDestroyPipeline(R.device, one, nullptr);
         auto make_pass = [&](VkAttachmentLoadOp loadOp, VkRenderPass& pass, PresentPipelines& pipe) {
             VkAttachmentDescription a{};
             a.format = fmt.format; a.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -1983,7 +1996,8 @@ struct Shot {
     bool srgb = false;
     // for a moment between the picture before (0) and this one (1), see between.h
     float time = 1;
-    VkImageView before = VK_NULL_HANDLE, motion = VK_NULL_HANDLE, motion_before = VK_NULL_HANDLE;
+    VkImageView before = VK_NULL_HANDLE, motion = VK_NULL_HANDLE, motion_before = VK_NULL_HANDLE, rough = VK_NULL_HANDLE;
+    uint32_t tiles = 0;
     VkOffset2D offset_before{};
     float cells[2] = {}, size[2] = {};
     explicit operator bool() const { return view; }
@@ -2020,13 +2034,22 @@ void draw_shot(VkCommandBuffer cmd, const PresentPipelines& pipelines, const Sho
         pc[20] = scr.cells[0], pc[21] = scr.cells[1];
         pc[22] = 1 / (16 * scr.size[0]), pc[23] = 1 / (16 * scr.size[1]);
         pc[24] = scr.time, pc[25] = (float)scr.offset_before.x, pc[26] = (float)scr.offset_before.y;
+        pc[27] = pc[16] > 0;  // the lines of a television stay where they are
     }
     const bool full = sharpened || scr.srgb || pc[16] > 0;
     const VkPipelineLayout layout = between ? g_between_gpu.layout : g_present_layout;
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, between ? full ? pipelines.between : pipelines.betweenPlain : full ? pipelines.full : pipelines.copy());
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * (between ? kBetweenNumbers : kPresentNumbers), pc);
-    vkCmdDraw(cmd, 4, 1, 0, 0);
+    if (between) {
+        const PresentPipelines::Tiles& p = full ? pipelines.between : pipelines.betweenPlain;
+        for (const VkPipeline one : {p.calm, p.rough}) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, one);
+            vkCmdDraw(cmd, 6 * scr.tiles, 1, 0, 0);
+        }
+    } else {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, full ? pipelines.full : pipelines.copy());
+        vkCmdDraw(cmd, 4, 1, 0, 0);
+    }
     if (mode == 2) {
         VkRect2D full{{0, 0}, turned(ext, turn)};
         vkCmdSetScissor(cmd, 0, 1, &full);
@@ -2042,15 +2065,16 @@ void show_in(VkDescriptorSet set, VkImageView view, VkImageLayout layout) {
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
 }
 void show_between_in(VkDescriptorSet set, const Shot& s) {
-    const VkDescriptorImageInfo images[4] = {{R.linearClamp, s.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, {R.linearClamp, s.before, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                                             {g_between_gpu.exact, s.motion, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, {g_between_gpu.exact, s.motion_before, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+    const VkDescriptorImageInfo images[kBetweenImages] = {{R.linearClamp, s.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, {R.linearClamp, s.before, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                                             {g_between_gpu.exact, s.motion, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, {g_between_gpu.exact, s.motion_before, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                                                          {R.linearClamp, s.rough, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
     VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     w.dstSet = set;
     w.descriptorCount = 1;
     w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    VkWriteDescriptorSet all[4];
-    for (uint32_t n = 0; n < 4; ++n) all[n] = w, all[n].dstBinding = n, all[n].pImageInfo = &images[n];
-    vkUpdateDescriptorSets(R.device, 4, all, 0, nullptr);
+    VkWriteDescriptorSet all[kBetweenImages];
+    for (uint32_t n = 0; n < kBetweenImages; ++n) all[n] = w, all[n].dstBinding = n, all[n].pImageInfo = &images[n];
+    vkUpdateDescriptorSets(R.device, kBetweenImages, all, 0, nullptr);
 }
 void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen& scr, float shape, const ScreenRect& r, VkExtent2D ext, int mode = 0, int turn = 0, bool game = false) {
     if (!scr.img.image) return;
@@ -2330,7 +2354,7 @@ void fg_present_init() {
         VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
         VK_CHECK(vkCreateSemaphore(R.device, &si, nullptr, &s.acquire));
     }
-    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 * std::size(g_fg_slots)};
+    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (1 + kBetweenImages) * std::size(g_fg_slots)};
     VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dp.maxSets = 2 * std::size(g_fg_slots);
     dp.poolSizeCount = 1;
@@ -2425,7 +2449,7 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
     request_display_rate(g_sc.window, false);
     if (!img) return FgShow::FAILED;
     const bool between = img.time < 1;
-    if (between && !g_sc.pipeline.between && !(create_between_pipelines(g_sc.pipeline, g_sc.pass) && create_between_pipelines(g_sc.pipelineNoClear, g_sc.passNoClear))) {
+    if (between && !g_sc.pipeline.between.calm && !(create_between_pipelines(g_sc.pipeline, g_sc.pass) && create_between_pipelines(g_sc.pipelineNoClear, g_sc.passNoClear))) {
         g_between_refused = true;
         return FgShow::FAILED;
     }
@@ -2792,7 +2816,8 @@ void fg_wait_present(bool idle) {
 Shot shot_between(const Shot& real, const between::Pair& pair, float time) {
     Shot s = real;
     s.time = time;
-    s.before = whole_view(*pair.picture), s.motion = whole_view(*pair.motion), s.motion_before = whole_view(*pair.motion_before);
+    s.before = whole_view(*pair.picture), s.motion = whole_view(*pair.motion), s.motion_before = whole_view(*pair.motion_before), s.rough = whole_view(*pair.rough);
+    s.tiles = pair.rough->width * pair.rough->height;
     s.offset_before = pair.part.offset;
     std::copy_n(pair.cells, 2, s.cells), std::copy_n(pair.size, 2, s.size);
     return s;
@@ -3112,7 +3137,7 @@ bool present_frame_between() {
         s = shot_between(real, pair, 1 + time[k]);
     }
     if (made >= 0)
-        for (const Image* i : {pair.picture, pair.motion, pair.motion_before}) job.held.push_back({i->image, made});
+        for (const Image* i : {pair.picture, pair.motion, pair.motion_before, pair.rough}) job.held.push_back({i->image, made});
     job.submission = submit();
     job.arrival = Clock::now();
     {

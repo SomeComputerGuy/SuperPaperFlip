@@ -110,6 +110,7 @@ Moves::Way Moves::take(const Scene& s) {
     float least = 0;
     int slot = -1;
     uint32_t coordinate = 0, channel = 3;
+    bool one_coordinate = true;  // where its textures lie; a pattern that slides over one that stands does not move what is seen
     const auto add = [&](uint32_t n, bool over) {
         const DrawCall& d = f.draws[n];
         const Pipeline& p = s.pipelines[d.pipeline];
@@ -127,12 +128,14 @@ Moves::Way Moves::take(const Scene& s) {
             slot = -1;
             for (unsigned i = 0; i < p.stages && slot < 0; ++i)
                 if (p.order[i] >> 6 & 1) slot = p.order[i] & 7, coordinate = p.order[i] >> 3 & 7, channel = bits(p.swap[2 * bits(p.alpha_in[i], 2, 2) + 1], 2, 2);
+            one_coordinate = true;
+            for (unsigned i = 0; i < p.stages; ++i) one_coordinate &= !(p.order[i] >> 6 & 1) || (p.order[i] >> 3 & 7) == coordinate;
             least = least_alpha(p, st, raster, over);
         }
         if (least > 1) return;
         if (!over) times[d.view] += d.object_count;
 
-        Draw out{n, uint32_t(things.size()), place, least > 0 ? slot : -1, channel, least, false, false, true, d.vertices_in_frame && !over, over};
+        Draw out{n, uint32_t(things.size()), place, least > 0 ? slot : -1, channel, least, false, false, true, d.vertices_in_frame && !over && one_coordinate, over, one_coordinate};
         const uint32_t source = slot >= 0 && coordinate < p.coords ? p.coord_source[coordinate] : ~0u;
         const bool has_coordinate = source != ~0u && bits(source, 4, 3) == 0;
         uint32_t size[2] = {1, 1};
@@ -263,7 +266,7 @@ Moves::Way Moves::take(const Scene& s) {
     state = pipeline = ~0u;
     for (uint32_t n = s.to; n < s.over; ++n) add(n, true);
     for (size_t n = 0; n < draws.size(); ++n)
-        for (size_t i = draws[n].first_thing, end = n + 1 < draws.size() ? draws[n + 1].first_thing : things.size(); i < end && !draws[n].slides; ++i)
+        for (size_t i = draws[n].first_thing, end = n + 1 < draws.size() ? draws[n + 1].first_thing : things.size(); i < end && draws[n].one_coordinate && !draws[n].slides; ++i)
             draws[n].slides = std::memcmp(things[i].now.coord, things[i].before.coord, sizeof things[i].now.coord) != 0;
     if (!std::exchange(has_before_, true)) return Way::First;
     if (now_.flat != before_.flat) return Way::OtherView;

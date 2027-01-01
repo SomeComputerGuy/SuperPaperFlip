@@ -41,6 +41,7 @@ public:
         bool from_position;
         bool slides;           // over some of its objects
         bool over;             // the scene: it stays where it is
+        bool one_coordinate;   // for all its textures
     };
     struct Scene {
         const Frame& frame;

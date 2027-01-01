@@ -21,20 +21,27 @@ const uint32_t kMotionVertex[] = {
 const uint32_t kMotionFragment[] = {
 #include "motion.frag.inc"
 };
+const uint32_t kCoverVertex[] = {
+#include "cover.vert.inc"
+};
+const uint32_t kRoughFragment[] = {
+#include "rough.frag.inc"
+};
 
 constexpr int kMostTimes = 4;
 constexpr uint32_t kLines = 270;  // that the picture of the movement has at most
+constexpr uint32_t kLeastCell = 4;  // finer looks the same (compared with pictures that were left out), and costs small graphics chips the most
 constexpr int kMotions = 3;       // this picture's, that of the one before, and one that may still be needed to show the last
-constexpr VkFormat kMotion = VK_FORMAT_R16G16_SINT;
+constexpr VkFormat kMotion = VK_FORMAT_R16G16_SINT, kRough = VK_FORMAT_R8_UNORM;
 
 struct MotionDraw {  // as in motion.vert
     float size[2], cell, least;
     uint32_t first_thing, stride, position, coord;
-    uint32_t channel, wraps, from_position, slides, over;
+    uint32_t channel, wraps, from_position, over;
 };
 struct Target {
-    Image image;
-    VkFramebuffer frame = VK_NULL_HANDLE;
+    Image image, rough;
+    VkFramebuffer frame = VK_NULL_HANDLE, rough_frame = VK_NULL_HANDLE;
 };
 struct Drawn {
     MotionDraw draw;
@@ -52,7 +59,12 @@ struct {
     VkDescriptorSetLayout things = VK_NULL_HANDLE;
     VkPipelineLayout motion_layout = VK_NULL_HANDLE;
     VkShaderModule motion_vertex = VK_NULL_HANDLE, motion_fragment = VK_NULL_HANDLE;
-    std::map<uint32_t, VkPipeline> draws;  // by cull, depth and slot
+    VkRenderPass rough = VK_NULL_HANDLE;
+    VkDescriptorSetLayout rough_image = VK_NULL_HANDLE;
+    VkPipelineLayout rough_layout = VK_NULL_HANDLE;
+    VkPipeline rough_pipeline = VK_NULL_HANDLE;
+    VkSampler exact = VK_NULL_HANDLE;
+    std::map<uint32_t, VkPipeline> draws;  // by cull, depth, slot and whether its texture slides
 } g_gpu;
 struct {
     VkExtent2D size{}, small{};
@@ -100,7 +112,7 @@ void end_clock() {
 }
 
 bool create() {
-    if (g_gpu.motion) return true;
+    if (g_gpu.motion) return g_gpu.rough_pipeline;
     g_gpu.motion_vertex = create_module(kMotionVertex, sizeof kMotionVertex), g_gpu.motion_fragment = create_module(kMotionFragment, sizeof kMotionFragment);
     if (!g_gpu.motion_vertex || !g_gpu.motion_fragment) return false;
 
@@ -118,24 +130,44 @@ bool create() {
     VkSubpassDescription sub{};
     sub.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     sub.colorAttachmentCount = 1, sub.pColorAttachments = &color, sub.pDepthStencilAttachment = &depth;
+    constexpr VkPipelineStageFlags kReads = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
     constexpr VkPipelineStageFlags writes = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     constexpr VkAccessFlags written = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     const VkSubpassDependency around[2] = {
-        {VK_SUBPASS_EXTERNAL, 0, writes | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, writes, written, written | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT, 0},
-        {0, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, 0}};
+        {VK_SUBPASS_EXTERNAL, 0, writes | kReads, writes, written, written | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT, 0},
+        {0, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, kReads, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, 0}};
     VkRenderPassCreateInfo i{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
     i.attachmentCount = 2, i.pAttachments = a, i.subpassCount = 1, i.pSubpasses = &sub, i.dependencyCount = 2, i.pDependencies = around;
     VK_CHECK(vkCreateRenderPass(R.device, &i, nullptr, &g_gpu.motion));
+    a[0].format = kRough, a[0].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    i.attachmentCount = 1, sub.pDepthStencilAttachment = nullptr;
+    VK_CHECK(vkCreateRenderPass(R.device, &i, nullptr, &g_gpu.rough));
+    const VkDescriptorSetLayoutBinding image{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    VkDescriptorSetLayoutCreateInfo il{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    il.bindingCount = 1, il.pBindings = &image;
+    VK_CHECK(vkCreateDescriptorSetLayout(R.device, &il, nullptr, &g_gpu.rough_image));
+    const VkPushConstantRange picture{VK_SHADER_STAGE_FRAGMENT_BIT, 0, 3 * sizeof(float)};
+    VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    pl.setLayoutCount = 1, pl.pSetLayouts = &g_gpu.rough_image, pl.pushConstantRangeCount = 1, pl.pPushConstantRanges = &picture;
+    VK_CHECK(vkCreatePipelineLayout(R.device, &pl, nullptr, &g_gpu.rough_layout));
+    VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &g_gpu.exact));
+    FixedState rough{create_module(kCoverVertex, sizeof kCoverVertex), create_module(kRoughFragment, sizeof kRoughFragment), g_gpu.rough_layout, g_gpu.rough};
+    rough.blend.colorWriteMask = 15;
+    const VkSpecializationMapEntry entry{0, 0, sizeof kTile};
+    const VkSpecializationInfo constants{1, &entry, sizeof kTile, &kTile};
+    g_gpu.rough_pipeline = rough.vertex && rough.fragment ? make_pipeline(rough, &constants) : VK_NULL_HANDLE;
 
     VkDescriptorSetLayoutBinding b[2]{};
     for (uint32_t n = 0; n < 2; ++n) b[n] = {n, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo l{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     l.bindingCount = 2, l.pBindings = b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &l, nullptr, &g_gpu.things));
-    return true;
+    return g_gpu.rough_pipeline;
 }
 
-VkPipeline pipeline_for(const gx::Pipeline& p, int slot, VkDescriptorSetLayout textures) {
+VkPipeline pipeline_for(const gx::Pipeline& p, int slot, bool slides, VkDescriptorSetLayout textures) {
     if (!g_gpu.motion_layout) {
         const VkDescriptorSetLayout sets[2] = {g_gpu.things, textures};
         const VkPushConstantRange draw{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(MotionDraw)};
@@ -143,21 +175,24 @@ VkPipeline pipeline_for(const gx::Pipeline& p, int slot, VkDescriptorSetLayout t
         i.setLayoutCount = 2, i.pSetLayouts = sets, i.pushConstantRangeCount = 1, i.pPushConstantRanges = &draw;
         VK_CHECK(vkCreatePipelineLayout(R.device, &i, nullptr, &g_gpu.motion_layout));
     }
-    const auto [at, fresh] = g_gpu.draws.try_emplace(uint32_t(p.depth) | uint32_t(p.cull) << 8 | uint32_t(slot + 1) << 16, VK_NULL_HANDLE);
+    const auto [at, fresh] = g_gpu.draws.try_emplace(uint32_t(p.depth) | uint32_t(p.cull) << 8 | uint32_t(slot + 1) << 16 | uint32_t(slides) << 24, VK_NULL_HANDLE);
     if (!fresh) return at->second;
     const rec::CullAndDepth c = GxPipelines::cull_and_depth(p);
     FixedState s{g_gpu.motion_vertex, g_gpu.motion_fragment, g_gpu.motion_layout, g_gpu.motion};
     s.cull = c.cull;
     s.depth.depthTestEnable = c.test, s.depth.depthWriteEnable = c.write, s.depth.depthCompareOp = c.compare;
     s.blend.colorWriteMask = 15;
-    const VkSpecializationMapEntry entry{0, 0, sizeof slot};
-    const VkSpecializationInfo constants{1, &entry, sizeof slot, &slot};
+    const int numbers[2] = {slot, slides};
+    const VkSpecializationMapEntry entries[2] = {{0, 0, 4}, {1, 4, 4}};
+    const VkSpecializationInfo constants{2, entries, sizeof numbers, numbers};
     return at->second = make_pipeline(s, &constants);
 }
 
 void drop(Target& t) {
-    if (t.frame) on_complete([f = t.frame] { vkDestroyFramebuffer(R.device, f, nullptr); });
-    if (t.image.image) retire_image(t.image);
+    for (const VkFramebuffer f : {t.frame, t.rough_frame})
+        if (f) on_complete([f] { vkDestroyFramebuffer(R.device, f, nullptr); });
+    for (const Image* i : {&t.image, &t.rough})
+        if (i->image) retire_image(*i);
     t = {};
 }
 void drop_pictures() {
@@ -171,18 +206,43 @@ bool make_pictures(VkExtent2D size) {
     if (size.width == g_pictures.size.width && size.height == g_pictures.size.height) return true;
     forget();
     drop_pictures();
-    const uint32_t cell = std::max(2u, (size.height + kLines - 1) / kLines);
-    const VkExtent2D small{(size.width + cell - 1) / cell, (size.height + cell - 1) / cell};
+    const uint32_t cell = std::max(kLeastCell, (size.height + kLines - 1) / kLines);
+    const VkExtent2D small{(size.width + cell - 1) / cell, (size.height + cell - 1) / cell}, tiles{(small.width + kTile - 1) / kTile, (small.height + kTile - 1) / kTile};
     if (!make_image(g_pictures.depth, depth_picture().format, small, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, true)) return false;
     for (Target& t : g_pictures.motions) {
-        if (!make_image(t.image, kMotion, small, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)) return false;
+        if (!make_image(t.image, kMotion, small, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT) || !make_image(t.rough, kRough, tiles, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)) return false;
         const VkImageView views[2] = {attachment_view(t.image, 0), attachment_view(g_pictures.depth, 0)};
         VkFramebufferCreateInfo i{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         i.renderPass = g_gpu.motion, i.attachmentCount = 2, i.pAttachments = views, i.width = small.width, i.height = small.height, i.layers = 1;
         VK_CHECK(vkCreateFramebuffer(R.device, &i, nullptr, &t.frame));
+        const VkImageView rough = attachment_view(t.rough, 0);
+        i.renderPass = g_gpu.rough, i.attachmentCount = 1, i.pAttachments = &rough, i.width = tiles.width, i.height = tiles.height;
+        VK_CHECK(vkCreateFramebuffer(R.device, &i, nullptr, &t.rough_frame));
     }
     g_pictures.size = size, g_pictures.small = small, g_pictures.cell = cell;
     return true;
+}
+
+void draw_rough(Target& t) {
+    const VkDescriptorSet set = alloc_descriptor_set(g_gpu.rough_image);
+    const VkDescriptorImageInfo motion{g_gpu.exact, make_view(t.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, t.image.aspect), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    w.dstSet = set, w.descriptorCount = 1, w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, w.pImageInfo = &motion;
+    vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
+    const VkCommandBuffer cmd = command_buffer();
+    VkRenderPassBeginInfo i{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    i.renderPass = g_gpu.rough, i.framebuffer = t.rough_frame, i.renderArea = {{0, 0}, {t.rough.width, t.rough.height}};
+    const ProfName name("rough tiles");
+    vkCmdBeginRenderPass(cmd, &i, VK_SUBPASS_CONTENTS_INLINE);
+    const VkViewport all{0, 0, float(t.rough.width), float(t.rough.height), 0, 1};
+    vkCmdSetViewport(cmd, 0, 1, &all);
+    vkCmdSetScissor(cmd, 0, 1, &i.renderArea);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_gpu.rough_pipeline);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_gpu.rough_layout, 0, 1, &set, 0, nullptr);
+    const float picture[3] = {float(g_pictures.size.width), float(g_pictures.size.height), float(g_pictures.cell)};
+    vkCmdPushConstants(cmd, g_gpu.rough_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof picture, picture);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdEndRenderPass(cmd);
 }
 
 void draw_motion(const Scene& s, const VkDescriptorSet (&things)[2]) {
@@ -216,6 +276,7 @@ void draw_motion(const Scene& s, const VkDescriptorSet (&things)[2]) {
         vkCmdDrawIndexed(cmd, d.index_count, 1, d.first_index, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
+    draw_rough(to);
     end_clock();
 }
 
@@ -267,7 +328,7 @@ Pair pair() {
     Pair p;
     const VkExtent2D part = g_pictures.part.extent, size = g_pictures.size;
     if (!g_leads || !g_pictures.before || !g_pictures.before->image || part.width != size.width || part.height != size.height) return p;
-    p = {g_pictures.before, &g_pictures.motions[g_pictures.now].image, &g_pictures.motions[(g_pictures.now + kMotions - 1) % kMotions].image, g_pictures.part, {}, {}};
+    p = {g_pictures.before, &g_pictures.motions[g_pictures.now].image, &g_pictures.motions[(g_pictures.now + kMotions - 1) % kMotions].image, &g_pictures.motions[g_pictures.now].rough, g_pictures.part, {}, {}};
     p.size[0] = float(size.width), p.size[1] = float(size.height);
     for (int i = 0; i < 2; ++i) p.cells[i] = p.size[i] / float(g_pictures.cell);
     return p;
@@ -299,10 +360,10 @@ void take(const Scene& s, gx::Moves::Way way) {
         const gx::Pipeline& p = s.pipelines[call.pipeline];
         const VkRect2D scissor = s.scissors[call.view];
         if (!scissor.extent.width || !scissor.extent.height) continue;
-        const VkPipeline pipeline = pipeline_for(p, d.slot, s.texture_layout);
+        const VkPipeline pipeline = pipeline_for(p, d.slot, d.slides && !d.over, s.texture_layout);
         if (!pipeline) return fail(Trouble::Driver);
         g_drawn.push_back({{{float(s.size.width), float(s.size.height)}, float(cell), d.least, d.first_thing, gx::layout_words(p.layout), gx::layout_offset(p.layout, gx::part::kPosition), d.coord,
-                            d.channel, uint32_t(d.wraps_x) | uint32_t(d.wraps_y) << 1, d.from_position, d.slides, d.over}, pipeline, s.textures[call.textures], small(scissor), call.first_index, call.index_count, call.vertices_in_frame});
+                            d.channel, uint32_t(d.wraps_x) | uint32_t(d.wraps_y) << 1, d.from_position, d.over}, pipeline, s.textures[call.textures], small(scissor), call.first_index, call.index_count, call.vertices_in_frame});
     }
     const gx::Moves::Counts& c = g_moves.counts;
     g_counts.things += c.things, g_counts.found += c.found, g_counts.jumped += c.jumped, g_counts.own += c.own_vertices, g_counts.own_found += c.own_found, g_counts.several += c.several_matrices, g_counts.draws += g_drawn.size();

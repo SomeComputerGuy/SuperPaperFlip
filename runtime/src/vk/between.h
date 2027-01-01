@@ -46,8 +46,9 @@ struct Timed {  // the processor's part, for the log
     int64_t began;
 };
 
+constexpr uint32_t kTile = 8;  // `rough` has a pixel for each of so many of `motion`, see rough.frag
 struct Pair {
-    Image *picture = nullptr, *motion = nullptr, *motion_before = nullptr;  // `picture`: the one before
+    Image *picture = nullptr, *motion = nullptr, *motion_before = nullptr, *rough = nullptr;  // `picture`: the one before
     VkRect2D part{};     // of `picture`
     float cells[2] = {}, size[2] = {};  // of the small pictures, in part, and of the picture
     explicit operator bool() const { return picture; }

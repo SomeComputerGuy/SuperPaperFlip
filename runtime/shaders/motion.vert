@@ -15,11 +15,10 @@ layout(push_constant) uniform Draw {
     float cell;     // pixels of the picture for one here
     float least;    // alpha that hides what is behind
     uint first_thing, stride, position, coord;
-    uint channel, wraps, from_position, slides, over;
+    uint channel, wraps, from_position, over;
 } draw;
-layout(location = 0) out vec3 now;
-layout(location = 1) out vec3 before;
-layout(location = 2) out vec4 coords;  // now, before
+layout(location = 0) out vec3 before;
+layout(location = 1) out vec4 coords;  // now, before
 
 vec4 on(vec4 rows[4], vec4 p) { return vec4(dot(rows[0], p), dot(rows[1], p), dot(rows[2], p), dot(rows[3], p)); }
 vec4 at(uint first) { return vec4(words[first], words[first + 1u], words[first + 2u], 1.0); }
@@ -32,6 +31,6 @@ void main() {
     uvec4 more = things[thing].more;
     vec4 p = at(more.x + step + draw.position), q = at(more.y + step + draw.position);
     gl_Position = on(things[thing].now.clip, p);
-    now = gl_Position.xyw, before = on(things[thing].before.clip, q).xyw;
+    before = on(things[thing].before.clip, q).xyw;
     coords = vec4(coord(things[thing].now.coord, more.x + step, p), coord(things[thing].before.coord, more.y + step, q));
 }
