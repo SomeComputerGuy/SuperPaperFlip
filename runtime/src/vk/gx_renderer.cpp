@@ -101,13 +101,13 @@ CopyConstants copy_constants(const gx::CopyShape& s, const gx::Copy& c, bool six
     return k;
 }
 
-VkImageView view_of(Image& image) { return make_view(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, image.aspect); }
+VkImageView view_of(Image& image) { return make_view(image); }
 
 constexpr VkImageUsageFlags kPictureUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 constexpr VkImageUsageFlags kMemoryUsage = kPictureUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
 void make_image(Image& image, VkFormat format, uint32_t width, uint32_t height, uint32_t levels, VkImageUsageFlags usage) {
-    if (!create_image(image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, width, height, 1, 1, levels, usage, false, format == depth_picture().format, format == VK_FORMAT_D24_UNORM_S8_UINT, false))
+    if (!create_image(image, format, width, height, levels, usage))
         fatal("no memory for a picture of %ux%u", width, height);
 }
 
@@ -325,7 +325,7 @@ GxRenderer::GxRenderer() {
 GxRenderer::~GxRenderer() {
     wait_idle();
     auto drop = [](Image& image) {
-        for (VkImageView v : image.attachViews) vkDestroyImageView(R.device, v, nullptr);
+        vkDestroyImageView(R.device, image.attachView, nullptr);
         vkDestroyImageView(R.device, image.view, nullptr);
         if (image.image) vmaDestroyImage(R.vma, image.image, image.alloc);
     };
@@ -563,8 +563,12 @@ void GxRenderer::take_sharp() {
 
 void GxRenderer::put_sharp(Sharp& l, const std::vector<uint8_t>& all) {
     const bool blocks = l.drawing;
+    static int left = getenv("SUPERPAPERFLIP_REDRAWN_NO_MEMORY") ? std::atoi(getenv("SUPERPAPERFLIP_REDRAWN_NO_MEMORY")) : -1;  // for tests: the picture with this number can't be made
+    if (left-- == 0 || !create_image(l.image, l.format, l.width, l.height, l.steps + 1 + l.smaller, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) {
+        l.image = {};
+        return LOG("[gx] no memory for a redrawn picture of %ux%u: the original stays", l.width, l.height);
+    }
     const Upload u = upload(all.data(), all.size(), 16);  // a block
-    make_image(l.image, l.format, l.width, l.height, l.steps + 1 + l.smaller, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     prepare(l.image, Use::COPY_DST);
     std::vector<VkBufferImageCopy> regions(l.steps + 1 + l.smaller);
     VkDeviceSize at = u.offset;
@@ -578,7 +582,7 @@ void GxRenderer::put_sharp(Sharp& l, const std::vector<uint8_t>& all) {
     vkCmdCopyBufferToImage(command_buffer(), u.buf, l.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(regions.size()), regions.data());
     prepare_read(l.image, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     constexpr VkComponentSwizzle kGrey = VK_COMPONENT_SWIZZLE_R;
-    l.view = l.format != VK_FORMAT_R8_UNORM ? view_of(l.image) : make_view(l.image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {kGrey, kGrey, kGrey, kGrey}, l.image.aspect);
+    l.view = l.format != VK_FORMAT_R8_UNORM ? view_of(l.image) : make_view(l.image, {kGrey, kGrey, kGrey, kGrey});
     l.view_number = ++views_;
 }
 
@@ -985,7 +989,7 @@ void GxRenderer::make_color(const Image& made) {
     const VkExtent2D size = memory_size();
     if (made.image) color_ = made;
     else make_image(color_, kColor, size.width, size.height, 1, kMemoryUsage);
-    framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.width, size.height), size});
+    framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_), attachment_view(depth_)}, size.width, size.height), size});
     prepare(color_, Use::COPY_DST);
     const VkClearColorValue black{{0, 0, 0, 1}};
     const VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
@@ -997,7 +1001,7 @@ VkFramebuffer GxRenderer::framebuffer(VkExtent2D size) {
     const auto part = std::find_if(whole + 1, framebuffers_.end(), [&](const Framebuffer& f) { return f.color == color_.image; });
     for (const auto f : {whole, part})
         if (f != framebuffers_.end() && f->size.width == size.width && f->size.height == size.height) return f->framebuffer;
-    const Framebuffer made{color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, size.width, size.height), size};
+    const Framebuffer made{color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_), attachment_view(depth_)}, size.width, size.height), size};
     if (part == framebuffers_.end()) framebuffers_.push_back(made);
     else retire_framebuffer(part->framebuffer), *part = made;
     return made.framebuffer;
@@ -1024,7 +1028,7 @@ void GxRenderer::show() {
             if (picture_.image) retire_image(picture_);
             retire_framebuffer(picture_framebuffer_);
             picture_ = third;
-            picture_framebuffer_ = make_framebuffer(copy_pass_, {attachment_view(picture_, 0)}, picture_.width, picture_.height);
+            picture_framebuffer_ = make_framebuffer(copy_pass_, {attachment_view(picture_)}, picture_.width, picture_.height);
         }
         return between::shown(spare_picture_, part_before);
     }
@@ -1114,7 +1118,7 @@ void GxRenderer::change_scene(const gx::Frame& f, uint32_t draws) {
     if (!other_.image)
         make_image(other_, kColor, color_.width, color_.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     if (looks::scene(color_, other_, depth_, distance) && std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) == framebuffers_.end())
-        framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_, 0), attachment_view(depth_, 0)}, color_.width, color_.height), {color_.width, color_.height}});
+        framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_), attachment_view(depth_)}, color_.width, color_.height), {color_.width, color_.height}});
 }
 
 void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
@@ -1361,7 +1365,7 @@ void GxRenderer::copy_to_display(const gx::Copy& c) {
         if (picture_.image) retire_image(picture_);
         picture_ = {};
         make_image(picture_, kColor, size.width, size.height, 1, kPictureUsage);
-        picture_framebuffer_ = make_framebuffer(copy_pass_, {attachment_view(picture_, 0)}, size.width, size.height);
+        picture_framebuffer_ = make_framebuffer(copy_pass_, {attachment_view(picture_)}, size.width, size.height);
     }
     gx::CopyShape whole = s;  // what the texture options say does not concern it
     whole.half = whole.depth = whole.luminance = false;
@@ -1383,7 +1387,7 @@ void GxRenderer::prepare_copies(const gx::Frame& f) {
                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
         now.view = view_of(now.image);
         now.view_number = ++views_;
-        now.framebuffer = make_framebuffer(copy_pass_, {attachment_view(now.image, 0)}, size.width, size.height);
+        now.framebuffer = make_framebuffer(copy_pass_, {attachment_view(now.image)}, size.width, size.height);
         // The resolution has changed: draws before the copy still show what was copied last. A new one has nothing to show.
         prepare(now.image, Use::COPY_DST);
         if (t.image.image) {

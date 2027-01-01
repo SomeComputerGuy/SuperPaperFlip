@@ -37,7 +37,7 @@ struct Scene {
 };
 gx::Moves& moves();
 void take(const Scene& scene, gx::Moves::Way way);
-bool make_image(Image& to, VkFormat format, VkExtent2D size, VkImageUsageFlags usage, bool depth = false);  // false: fail(Memory)
+bool make_image(Image& to, VkFormat format, VkExtent2D size, VkImageUsageFlags usage);  // false: fail(Memory)
 void forget();  // the next picture has none before it
 void shown(Image& before, const VkRect2D& part);  // what the picture just taken takes the place of; stays as it is until the next one is shown
 uint64_t bytes();

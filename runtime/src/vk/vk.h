@@ -41,9 +41,7 @@ struct Image {
     VkImage image = VK_NULL_HANDLE;
     VmaAllocation alloc = nullptr;
     VkFormat format = VK_FORMAT_UNDEFINED;
-    VkImageType type = VK_IMAGE_TYPE_2D;
-    VkImageViewType viewType = VK_IMAGE_VIEW_TYPE_2D;  // natural view type
-    uint32_t width = 0, height = 0, depth = 1, layers = 1, mips = 1;
+    uint32_t width = 0, height = 0, mips = 1;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
     Use use = Use::NONE;
@@ -51,9 +49,8 @@ struct Image {
     // (a reader in another stage needs a barrier of its own)
     VkPipelineStageFlags readStages = 0;
     Use writtenAs = Use::NONE;
-    bool cube = false;  // created cube compatible
-    std::vector<VkImageView> attachViews;  // per layer, for rendering
-    VkImageView view = VK_NULL_HANDLE;     // of all of it, for shaders (whole_view)
+    VkImageView attachView = VK_NULL_HANDLE;  // for rendering (attachment_view)
+    VkImageView view = VK_NULL_HANDLE;        // of all of it, for shaders (whole_view)
     VkImageUsageFlags usage = 0;
 };
 
@@ -92,7 +89,6 @@ struct Renderer {
     std::string driverInfo;  // the running driver's name and version
     VkDriverId driverID = (VkDriverId)0;  // VkPhysicalDeviceDriverProperties::driverID (0: unknown)
     VkPhysicalDeviceFeatures features{};  // enabled features
-    bool mirrorClampToEdge = false;
     bool uploadCached = false;   // transient upload memory is CPU-cached
     bool dynamicState = false;        // VK_EXT_extended_dynamic_state
     bool pipelineStatistics = false;  // SUPERPAPERFLIP_PIPELINE_STATISTICS=1: what the driver says about its shaders, to the log
@@ -161,13 +157,10 @@ void write_upload(uint8_t* to, const void* data, size_t size);
 Upload upload(const void* data, VkDeviceSize size, VkDeviceSize align = 256);
 
 // ---- images
-bool create_image(Image& img, VkImageType type, VkImageViewType viewType, VkFormat format, uint32_t w, uint32_t h,
-                  uint32_t depth, uint32_t layers, uint32_t mips, VkImageUsageFlags usage, bool cube, bool isDepth, bool stencil,
-                  bool dedicated = false);
-VkImageView attachment_view(Image& img, uint32_t layer);
+bool create_image(Image& img, VkFormat format, uint32_t w, uint32_t h, uint32_t mips, VkImageUsageFlags usage);  // false: no memory
+VkImageView attachment_view(Image& img);
 VkImageView whole_view(Image& img);  // lives as long as the picture
-VkImageView make_view(Image& img, VkImageViewType type, uint32_t baseLayer, uint32_t layers, VkComponentMapping sw,
-                      VkImageAspectFlags aspect);
+VkImageView make_view(const Image& img, VkComponentMapping sw = {});
 
 // ---- memory and dynamic resolution (vk_dynres.cpp)
 bool low_memory();

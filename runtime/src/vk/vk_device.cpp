@@ -729,73 +729,71 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
 }
 
 // ---------------------------------------------------------------- images
-bool create_image(Image& img, VkImageType type, VkImageViewType viewType, VkFormat format, uint32_t w, uint32_t h, uint32_t depth,
-                  uint32_t layers, uint32_t mips, VkImageUsageFlags usage, bool cube, bool isDepth, bool stencil,
-                  bool dedicated) {
+static VkImageAspectFlags aspect_of(VkFormat format) {
+    switch (format) {
+    case VK_FORMAT_D16_UNORM: case VK_FORMAT_X8_D24_UNORM_PACK32: case VK_FORMAT_D32_SFLOAT: return VK_IMAGE_ASPECT_DEPTH_BIT;
+    case VK_FORMAT_D24_UNORM_S8_UINT: case VK_FORMAT_D32_SFLOAT_S8_UINT: return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+    default: return VK_IMAGE_ASPECT_COLOR_BIT;
+    }
+}
+
+bool create_image(Image& img, VkFormat format, uint32_t w, uint32_t h, uint32_t mips, VkImageUsageFlags usage) {
     VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    ci.imageType = type;
+    ci.imageType = VK_IMAGE_TYPE_2D;
     ci.format = format;
-    ci.extent = {w, h, depth};
+    ci.extent = {w, h, 1};
     ci.mipLevels = mips;
-    ci.arrayLayers = layers;
+    ci.arrayLayers = 1;
     ci.samples = VK_SAMPLE_COUNT_1_BIT;
     ci.tiling = VK_IMAGE_TILING_OPTIMAL;
     ci.usage = usage;
     ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (cube) ci.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
-    if (dedicated) ai.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
     if (usage & VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT) ai.preferredFlags |= VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT;
     if (vmaCreateImage(R.vma, &ci, &ai, &img.image, &img.alloc, nullptr) != VK_SUCCESS) {
         img.image = VK_NULL_HANDLE;
         return false;
     }
     img.format = format;
-    img.type = type;
-    img.viewType = viewType;
     img.width = w;
     img.height = h;
-    img.depth = depth;
-    img.layers = layers;
     img.mips = mips;
-    img.cube = cube;
-    img.aspect = isDepth ? (VK_IMAGE_ASPECT_DEPTH_BIT | (stencil ? VK_IMAGE_ASPECT_STENCIL_BIT : 0)) : VK_IMAGE_ASPECT_COLOR_BIT;
+    img.aspect = aspect_of(format);
     img.usage = usage;
     img.layout = VK_IMAGE_LAYOUT_UNDEFINED;
     img.use = Use::NONE;
-    img.attachViews.assign(layers, VK_NULL_HANDLE);
+    img.attachView = VK_NULL_HANDLE;
     return true;
 }
 
-VkImageView make_view(Image& img, VkImageViewType type, uint32_t baseLayer, uint32_t layers, VkComponentMapping sw,
-                      VkImageAspectFlags aspect) {
+static VkImageView make_view(const Image& img, VkComponentMapping sw, VkImageAspectFlags aspect) {
     VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
     vi.image = img.image;
-    vi.viewType = type;
+    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
     vi.format = img.format;
     vi.components = sw;
-    vi.subresourceRange = {aspect, 0, img.mips, baseLayer, layers};
+    vi.subresourceRange = {aspect, 0, img.mips, 0, 1};
     VkImageView v = VK_NULL_HANDLE;
     if (vkCreateImageView(R.device, &vi, nullptr, &v) != VK_SUCCESS) return VK_NULL_HANDLE;
     return v;
 }
+VkImageView make_view(const Image& img, VkComponentMapping sw) { return make_view(img, sw, img.aspect); }
 
 VkImageView whole_view(Image& img) {
-    if (!img.view) img.view = make_view(img, img.viewType, 0, img.layers, {}, img.aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT);  // read by shaders, one part only
+    if (!img.view) img.view = make_view(img, {}, img.aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT);  // read by shaders, one part only
     return img.view;
 }
 
-VkImageView attachment_view(Image& img, uint32_t layer) {
-    if (layer >= img.attachViews.size()) return VK_NULL_HANDLE;
-    VkImageView& v = img.attachViews[layer];
+VkImageView attachment_view(Image& img) {
+    VkImageView& v = img.attachView;
     if (!v) {
         VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         vi.image = img.image;
         vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
         vi.format = img.format;
-        vi.subresourceRange = {img.aspect, 0, 1, layer, 1};
+        vi.subresourceRange = {img.aspect, 0, 1, 0, 1};
         static const bool explicitUsage = [] {
             const char* e = getenv("SUPERPAPERFLIP_VK_ATTACHMENT_VIEW_USAGE");
             if (e && !strcmp(e, "1")) return true;
@@ -1075,9 +1073,8 @@ static bool custom_driver_failed(const char* step, const std::string& cause) {
 static std::string vk_result_text(VkResult r) { return "VkResult " + std::to_string((int)r); }
 
 static bool g_display_timing = false, g_present_wait = false;
-bool g_store_none = false;
 static bool open_device() {
-    R.mirrorClampToEdge = R.shaderFloat16 = R.dynamicState = R.pipelineStatistics = false;
+    R.shaderFloat16 = R.dynamicState = R.pipelineStatistics = false;
     load_vulkan();
     uint32_t apiVersion = VK_API_VERSION_1_0;
     vkEnumerateInstanceVersion(&apiVersion);
@@ -1209,21 +1206,9 @@ static bool open_device() {
     VkPhysicalDeviceFeatures& en = R.features;
     en.textureCompressionBC = avail.textureCompressionBC;
     en.textureCompressionASTC_LDR = avail.textureCompressionASTC_LDR;
-    en.samplerAnisotropy = avail.samplerAnisotropy;
-    en.depthClamp = avail.depthClamp;
-    en.depthBiasClamp = avail.depthBiasClamp;
-    en.imageCubeArray = avail.imageCubeArray;
-    en.independentBlend = avail.independentBlend;
     en.fullDrawIndexUint32 = avail.fullDrawIndexUint32;  // more objects in a draw call
     en.dualSrcBlend = avail.dualSrcBlend;
     en.logicOp = avail.logicOp;
-    en.geometryShader = avail.geometryShader;
-    en.largePoints = avail.largePoints;
-    en.occlusionQueryPrecise = avail.occlusionQueryPrecise;
-    en.wideLines = avail.wideLines;
-    en.shaderClipDistance = avail.shaderClipDistance;
-    en.fragmentStoresAndAtomics = avail.fragmentStoresAndAtomics;
-    en.vertexPipelineStoresAndAtomics = avail.vertexPipelineStoresAndAtomics;
     en.shaderStorageImageExtendedFormats = avail.shaderStorageImageExtendedFormats;  // r8 for frame generation
 
     vkEnumerateDeviceExtensionProperties(R.pd, nullptr, &n, nullptr);
@@ -1235,12 +1220,6 @@ static bool open_device() {
         for (auto& e : exts) all += std::string(all.empty() ? "" : " ") + e.extensionName;
         LOG("[vk] device extensions: %s", all.c_str());
     }
-    if (has_ext(exts, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME)) {
-        devExts.push_back(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME);
-        R.mirrorClampToEdge = true;
-    }
-    g_store_none = has_ext(exts, VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
-    if (g_store_none) devExts.push_back(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
     g_display_timing = has_ext(exts, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
     if (g_display_timing) devExts.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
     if (has_ext(exts, "VK_KHR_portability_subset")) devExts.push_back("VK_KHR_portability_subset");
@@ -1324,8 +1303,7 @@ static bool open_device() {
     vi.physicalDevice = R.pd;
     vi.device = R.device;
     vi.instance = R.instance;
-    // 64 MB blocks instead of 256 MB: with textures freed (evict_unused_textures) most blocks stayed
-    // partly used, and a block goes back to the system only when empty
+    // 64 MB blocks instead of 256 MB: a block goes back to the system only when nothing in it is used any more
     vi.preferredLargeHeapBlockSize = low_memory() ? 8ull << 20 : 64ull << 20;
     VK_CHECK(vmaCreateAllocator(&vi, &R.vma));
 
@@ -1344,11 +1322,10 @@ static bool open_device() {
             fclose(f);
         }
     }
-    LOG("[vk] device: %s (Vulkan %u.%u.%u, driver %08X); BC %s, aniso %s, depth clamp %s, cube arrays %s, mirror-clamp %s, uniform range %u",
+    LOG("[vk] device: %s (Vulkan %u.%u.%u, driver %08X); BC %s, ASTC %s, uniform range %u",
         R.props.deviceName, VK_API_VERSION_MAJOR(R.props.apiVersion), VK_API_VERSION_MINOR(R.props.apiVersion),
-        VK_API_VERSION_PATCH(R.props.apiVersion), R.props.driverVersion, en.textureCompressionBC ? "yes" : "no (unpacked)",
-        en.samplerAnisotropy ? "yes" : "no", en.depthClamp ? "yes" : "no", en.imageCubeArray ? "yes" : "no",
-        R.mirrorClampToEdge ? "yes" : "no", R.props.limits.maxUniformBufferRange);
+        VK_API_VERSION_PATCH(R.props.apiVersion), R.props.driverVersion, en.textureCompressionBC ? "yes" : "no",
+        en.textureCompressionASTC_LDR ? "yes" : "no", R.props.limits.maxUniformBufferRange);
     return true;
 }
 
@@ -2867,7 +2844,7 @@ bool create_composite(uint32_t w, uint32_t h) {
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &g_comp.passNoClear));
         g_comp.pipeline = create_present_pipelines(g_comp.pass);
     }
-    fg::resize(w, h);
+    if (!fg::resize(w, h)) return false;
     std::vector<VkImageView> views = fg::inputs();
     g_comp.w = w;
     g_comp.h = h;
@@ -2922,6 +2899,14 @@ void apply_between() {
     g_sc.stale = true;
 }
 
+// The present mode (FIFO with frame generation) and the wish for a display rate differ: a new swapchain.
+void frame_generation_changed() {
+    refresh_clock::want(gen_paced());
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    request_display_rate(g_sc.window, true);
+    g_sc.stale = true;
+}
+
 void apply_frame_generation() {
     FgRequest r;
     {
@@ -2935,11 +2920,7 @@ void apply_frame_generation() {
         fg::unload();
     }
     if (r.on) fg::load(r.cfg);  // logs why if the DLL can't be used
-    refresh_clock::want(gen_paced());
-    // present mode (FIFO with frame generation) and the display rate hint differ: new swapchain
-    std::lock_guard<std::mutex> wl(g_window_mutex);
-    request_display_rate(g_sc.window, true);
-    g_sc.stale = true;
+    frame_generation_changed();
 }
 
 void start_present_thread() {
@@ -2972,9 +2953,13 @@ bool present_frame_fg() {
             vkQueueWaitIdle(R.queue);
         }
         if (!rec::enabled()) poll();
-        std::lock_guard<std::mutex> lk(g_fgq_mutex);  // the present thread is idle
+        std::unique_lock<std::mutex> lk(g_fgq_mutex);  // the present thread is idle
         destroy_composite();
-        if (!create_composite(w, h)) return false;
+        if (!create_composite(w, h)) {
+            lk.unlock();
+            frame_generation_changed();
+            return false;
+        }
     }
     // the game's frame interval decides if generated frames fit the display's refresh rate
     static Clock::time_point last{};
@@ -3212,10 +3197,10 @@ static void attach_drc_window(ANativeWindow* w) {
     sc.window = w;
     if (w) ANativeWindow_acquire(w);
     LOG("[vk] second display %s", w ? "attached" : "detached");
-    // the main window's swapchain made again after it: on a Tegra X1 (Nvidia) one made before an extra window's
-    // held the game at 20 fps (vsync off, a second display joining while playing) until it was made again (the
-    // VSync switch, a restart: 28-30 fps); not understood, but this is what helped
-    if (w) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+    // The main window's swapchain is made again after it: on a Tegra X1 one from before an extra window held Paint Splash at 20 fps
+    // (VSync off, a second display joining while playing) until it was made again. The cause is not known.
+    constexpr uint32_t kNvidia = 0x10DE;
+    if (w && R.props.vendorID == kNvidia) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
 }
 
 void set_drc_window(ANativeWindow* w) {
@@ -3277,8 +3262,7 @@ void retire_image(const Image& old) {
     wait_until_shown(old.image);
     end_pass();
     on_complete([old] {
-        for (VkImageView v : old.attachViews)
-            if (v) vkDestroyImageView(R.device, v, nullptr);
+        if (const VkImageView v = old.attachView; v) vkDestroyImageView(R.device, v, nullptr);
         if (old.view) vkDestroyImageView(R.device, old.view, nullptr);
         vmaDestroyImage(R.vma, old.image, old.alloc);
     });
@@ -3356,7 +3340,6 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
     uint32_t w = part ? part->extent.width : src.width, h = part ? part->extent.height : src.height;
     VkFormat f = src.format;
     bool depth = (src.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
-    uint32_t layers = depth ? std::max(src.layers, 1u) : 1;  // depth: all array slices side by side
     uint32_t bpp;
     switch (f) {
     case VK_FORMAT_R8_UNORM: bpp = 1; break;
@@ -3368,7 +3351,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
     default: LOG("[gfx] dump: unsupported format %d", (int)f); return;
     }
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = (VkDeviceSize)w * h * bpp * layers;
+    bi.size = (VkDeviceSize)w * h * bpp;
     bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
@@ -3378,18 +3361,11 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
     VmaAllocationInfo info{};
     if (vmaCreateBuffer(R.vma, &bi, &ai, &buf, &alloc, &info) != VK_SUCCESS) return;
     prepare(src, Use::COPY_SRC);
-    std::vector<VkBufferImageCopy> regions;
-    for (uint32_t z = 0; z < layers; z++) {
-        VkBufferImageCopy c{};
-        c.bufferOffset = (VkDeviceSize)z * w * h * bpp;
-        c.imageSubresource = {depth ? (VkImageAspectFlags)VK_IMAGE_ASPECT_DEPTH_BIT : (VkImageAspectFlags)VK_IMAGE_ASPECT_COLOR_BIT,
-                              0, z, 1};
-        if (part) c.imageOffset = {part->offset.x, part->offset.y, 0};
-        c.imageExtent = {w, h, 1};
-        regions.push_back(c);
-    }
-    vkCmdCopyImageToBuffer(command_buffer(), src.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, (uint32_t)regions.size(),
-                           regions.data());
+    VkBufferImageCopy c{};
+    c.imageSubresource = {depth ? (VkImageAspectFlags)VK_IMAGE_ASPECT_DEPTH_BIT : (VkImageAspectFlags)VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    if (part) c.imageOffset = {part->offset.x, part->offset.y, 0};
+    c.imageExtent = {w, h, 1};
+    vkCmdCopyImageToBuffer(command_buffer(), src.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, 1, &c);
     copied_for_host(buf);
     std::string file = name;
     // the pixels are copied out on the render thread; converting and encoding the PNG (tens of ms for
@@ -3401,30 +3377,26 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
         vmaDestroyBuffer(R.vma, buf, alloc);
         auto encode = [=]() {
             const uint8_t* raw = copy->data();
-            uint32_t W = w * layers;
-            std::vector<uint8_t> px((size_t)W * h * 4);
+            std::vector<uint8_t> px((size_t)w * h * 4);
             if (depth) {
                 // grey image, contrast-stretched to the range of values present
-                for (uint32_t z = 0; z < layers; z++) {
-                    std::vector<float> v((size_t)w * h);
-                    for (size_t i = 0; i < v.size(); i++) {
-                        size_t k = (size_t)z * w * h + i;
-                        if (f == VK_FORMAT_D16_UNORM) v[i] = ((const uint16_t*)raw)[k] / 65535.0f;
-                        else if (f == VK_FORMAT_D24_UNORM_S8_UINT || f == VK_FORMAT_X8_D24_UNORM_PACK32)
-                            v[i] = (((const uint32_t*)raw)[k] & 0xFFFFFF) / 16777215.0f;
-                        else v[i] = ((const float*)raw)[k];
-                    }
-                    float lo = 1, hi = 0;
-                    for (float x : v) if (x < 1.0f) { lo = std::min(lo, x); hi = std::max(hi, x); }
-                    for (uint32_t y = 0; y < h; y++)
-                        for (uint32_t x = 0; x < w; x++) {
-                            float d = v[(size_t)y * w + x];
-                            uint8_t g = d >= 1.0f ? 255 : (uint8_t)std::clamp((d - lo) / std::max(hi - lo, 1e-6f) * 230.0f, 0.0f, 230.0f);
-                            uint8_t* o = &px[((size_t)y * W + z * w + x) * 4];
-                            o[0] = o[1] = o[2] = g;
-                            o[3] = 255;
-                        }
+                std::vector<float> v((size_t)w * h);
+                for (size_t i = 0; i < v.size(); i++) {
+                    if (f == VK_FORMAT_D16_UNORM) v[i] = ((const uint16_t*)raw)[i] / 65535.0f;
+                    else if (f == VK_FORMAT_D24_UNORM_S8_UINT || f == VK_FORMAT_X8_D24_UNORM_PACK32)
+                        v[i] = (((const uint32_t*)raw)[i] & 0xFFFFFF) / 16777215.0f;
+                    else v[i] = ((const float*)raw)[i];
                 }
+                float lo = 1, hi = 0;
+                for (float x : v) if (x < 1.0f) { lo = std::min(lo, x); hi = std::max(hi, x); }
+                for (uint32_t y = 0; y < h; y++)
+                    for (uint32_t x = 0; x < w; x++) {
+                        float d = v[(size_t)y * w + x];
+                        uint8_t g = d >= 1.0f ? 255 : (uint8_t)std::clamp((d - lo) / std::max(hi - lo, 1e-6f) * 230.0f, 0.0f, 230.0f);
+                        uint8_t* o = &px[((size_t)y * w + x) * 4];
+                        o[0] = o[1] = o[2] = g;
+                        o[3] = 255;
+                    }
             } else {
                 for (size_t i = 0; i < (size_t)w * h; i++) {
                     uint8_t* o = &px[i * 4];
@@ -3457,7 +3429,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
                         }
                 }
             }
-            if (write_png(file.c_str(), px.data(), W, h)) LOG("[gfx] wrote a picture file (%ux%u)", W, h);
+            if (write_png(file.c_str(), px.data(), w, h)) LOG("[gfx] wrote a picture file (%ux%u)", w, h);
             if (async) g_pictures_writing--;
         };
         if (async) std::thread([encode] {
@@ -3517,8 +3489,8 @@ Screen* picture_between(float time, VkExtent2D window) {
     if (made.img.width != size.width || made.img.height != size.height) {
         if (made.img.image) retire_image(made.img), on_complete([f = frame] { vkDestroyFramebuffer(R.device, f, nullptr); });
         made.img = {};
-        if (!create_image(made.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, false, false, false)) fatal("no memory for a picture in between");
-        const VkImageView view = attachment_view(made.img, 0);
+        if (!create_image(made.img, VK_FORMAT_R8G8B8A8_UNORM, size.width, size.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) fatal("no memory for a picture in between");
+        const VkImageView view = attachment_view(made.img);
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         fi.renderPass = pass, fi.attachmentCount = 1, fi.pAttachments = &view, fi.width = size.width, fi.height = size.height, fi.layers = 1;
         VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &frame));
@@ -3748,8 +3720,7 @@ struct Glance {
         uint32_t w = of.width, h = of.height;
         do {
             w = std::max(1u, w / 2), h = std::max(1u, h / 2);
-            if (!create_image(smaller.emplace_back(), VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, of.format, w, h, 1, 1, 1,
-                              VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false)) return false;
+            if (!create_image(smaller.emplace_back(), of.format, w, h, 1, VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) return false;
         } while (w > kWide);
         VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
         bi.size = (VkDeviceSize)w * h * 4;
@@ -3833,8 +3804,8 @@ void draw_still_window() {
     g_sc.page = page;
     if (!g_still.fb || g_still.life != g_sc.life || g_still.size.width != size.width || g_still.size.height != size.height) {
         drop_still_window();
-        if (!create_image(g_still.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, g_sc.format, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false)) return;
-        g_still.view = make_view(g_still.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        if (!create_image(g_still.img, g_sc.format, size.width, size.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) return;
+        g_still.view = make_view(g_still.img);
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         fi.renderPass = g_sc.pass;
         fi.attachmentCount = 1;

@@ -295,16 +295,16 @@ struct Net {
     double gpuMs = 0;
     uint32_t gpuSamples = 0;
     bool fresh = true;                           // images not yet in GENERAL layout
+    bool short_of_memory = false;
 };
 Net g;
 
 Tex* new_tex(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags extra = 0, bool storage = true) {
     auto t = std::make_unique<Tex>();
     const VkImageUsageFlags usage = (storage ? VK_IMAGE_USAGE_STORAGE_BIT : 0) | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | extra;
-    if (!create_image(t->img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, fmt, std::max(w, 1u), std::max(h, 1u), 1, 1, 1,
-                      usage, false, false, false))
-        fatal("frame generation: out of memory");
-    t->view = make_view(t->img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    static int left = getenv("SUPERPAPERFLIP_LSFG_NO_MEMORY") ? atoi(getenv("SUPERPAPERFLIP_LSFG_NO_MEMORY")) : -1;  // for tests: the image with this number can't be made
+    if (!g.short_of_memory && left-- != 0 && create_image(t->img, fmt, std::max(w, 1u), std::max(h, 1u), 1, usage)) t->view = make_view(t->img);
+    else g.short_of_memory = true;
     g.texs.push_back(std::move(t));
     return g.texs.back().get();
 }
@@ -805,6 +805,12 @@ bool resize(uint32_t w, uint32_t h) {
         for (auto& pair : g.maskScr)
             for (auto& t : pair) t = new_tex(d.fw, d.fh, VK_FORMAT_R8G8B8A8_UNORM);
         for (uint32_t m = 0; m < 6; m++) g.mask[m] = new_tex(d.fw >> m, d.fh >> m, VK_FORMAT_R8_UNORM);
+    }
+    if (g.short_of_memory) {
+        LOG("[fg] no memory for the network at %ux%u; frame generation disabled", w, h);
+        unload();
+        set_error("why_no_memory");
+        return false;
     }
 
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};

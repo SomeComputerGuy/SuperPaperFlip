@@ -34,7 +34,7 @@ std::string tell_error();
 const Config& config();
 
 // Render thread. Size the network for input frames of w x h (recreates everything; GPU idle).
-bool resize(uint32_t w, uint32_t h);
+bool resize(uint32_t w, uint32_t h);  // false: no memory for it, and it is unloaded
 // The images to draw the frames into in turn, and the one record() takes next (left in GENERAL layout).
 std::vector<VkImageView> inputs();
 uint32_t input();

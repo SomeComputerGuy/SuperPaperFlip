@@ -214,14 +214,14 @@ bool make_pictures(VkExtent2D size) {
     drop_pictures();
     const uint32_t cell = std::max(kLeastCell, (size.height + kLines - 1) / kLines);
     const VkExtent2D small{(size.width + cell - 1) / cell, (size.height + cell - 1) / cell}, tiles{(small.width + kTile - 1) / kTile, (small.height + kTile - 1) / kTile};
-    if (!make_image(g_pictures.depth, depth_picture().format, small, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, true)) return false;
+    if (!make_image(g_pictures.depth, depth_picture().format, small, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)) return false;
     for (Target& t : g_pictures.motions) {
         if (!make_image(t.image, kMotion, small, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT) || !make_image(t.rough, kRough, tiles, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)) return false;
-        const VkImageView views[2] = {attachment_view(t.image, 0), attachment_view(g_pictures.depth, 0)};
+        const VkImageView views[2] = {attachment_view(t.image), attachment_view(g_pictures.depth)};
         VkFramebufferCreateInfo i{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         i.renderPass = g_gpu.motion, i.attachmentCount = 2, i.pAttachments = views, i.width = small.width, i.height = small.height, i.layers = 1;
         VK_CHECK(vkCreateFramebuffer(R.device, &i, nullptr, &t.frame));
-        const VkImageView rough = attachment_view(t.rough, 0);
+        const VkImageView rough = attachment_view(t.rough);
         i.renderPass = g_gpu.rough, i.attachmentCount = 1, i.pAttachments = &rough, i.width = tiles.width, i.height = tiles.height;
         VK_CHECK(vkCreateFramebuffer(R.device, &i, nullptr, &t.rough_frame));
     }
@@ -320,9 +320,9 @@ void fail(Trouble why) {
     forget();
 }
 
-bool make_image(Image& to, VkFormat format, VkExtent2D size, VkImageUsageFlags usage, bool depth) {
+bool make_image(Image& to, VkFormat format, VkExtent2D size, VkImageUsageFlags usage) {
     static int left = getenv("SUPERPAPERFLIP_BETWEEN_NO_MEMORY") ? std::atoi(getenv("SUPERPAPERFLIP_BETWEEN_NO_MEMORY")) : -1;  // for tests: the image with this number can't be made
-    if (left-- != 0 && create_image(to, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, size.width, size.height, 1, 1, 1, usage, false, depth, format == VK_FORMAT_D24_UNORM_S8_UINT, false)) return true;
+    if (left-- != 0 && create_image(to, format, size.width, size.height, 1, usage)) return true;
     fail(Trouble::Memory);
     return false;
 }

@@ -204,9 +204,9 @@ bool ensure(Target& t, uint32_t w, uint32_t h, VkFormat format, VkRenderPass pas
     if (t.img.image && t.img.width == w && t.img.height == h && t.img.format == format) return true;
     give_back(t);
     const VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | (pass ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK_IMAGE_USAGE_TRANSFER_DST_BIT);
-    if (!create_image(t.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, w, h, 1, 1, 1, usage, false, false, false)) return t.img = Image{}, false;
+    if (!create_image(t.img, format, w, h, 1, usage)) return t.img = Image{}, false;
     t.frame = R.frame;
-    t.view = make_view(t.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    t.view = make_view(t.img);
     if (!pass) return true;
     VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
     fi.renderPass = pass;
@@ -267,7 +267,7 @@ void run(Step step, const Made& m, VkFramebuffer fb, uint32_t w, uint32_t h, std
 // `to` gets the picture anew: a framebuffer for this pass only
 void over(Step step, const Made& m, Image& to, std::initializer_list<VkImageView> in, const Push& push) {
     prepare(to, Use::COLOR);
-    const VkImageView view = attachment_view(to, 0);
+    const VkImageView view = attachment_view(to);
     VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
     fi.renderPass = m.pass;
     fi.attachmentCount = 1;
