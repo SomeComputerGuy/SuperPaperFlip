@@ -83,9 +83,8 @@ int meminfo_mb(const char* field) {
     return mb;
 #endif
 }
-// devices with little memory (under 4 GB; Tegra X1 3 GB) start at 1x at most (2x went over the line in the
-// first area load, 1x played fine) and have a lower line: they play with ~150 MB of room at the title (Tegra X1
-// TV), so 384 held them at the minimum; the cap goes up as below once there is room
+// Devices under 4 GB play with little room (Tegra X1, 3 GB), so their line is lower. They start at the full
+// resolution like all others: 2160 lines take about 30 MB more than 1080 in this game.
 bool low_ram() {
     static const bool v = [] {
         int t = meminfo_mb("MemTotal");
@@ -161,18 +160,9 @@ float dynres_scale(float setting, double fps) {
             std::lock_guard<std::mutex> lk(g_busy_mu);
             g_busy = {};
         }
-        if (low_ram()) {
-            const int l = dynres::MemoryGuard::one_x_level(setting, g_ctl.lowest);
-            if (l > 0) {
-                g_mem.start_capped(l);
-                g_ctl.force(l);
-                LOG("[dynres] under 4 GB of memory: starts at %.2fx at most (setting %.2fx)", setting * dynres::kLevels[l], setting);
-            }
-        }
     }
     g_ctl.set_lowest(lowest);
     g_mem.cap = std::clamp(g_mem.cap, 0, lowest);
-    g_mem.floor = std::clamp(g_mem.floor, 0, lowest);
     const float before = g_ctl.factor();
     {
         const double dt = std::chrono::duration<double>(now - g_mem_at).count();

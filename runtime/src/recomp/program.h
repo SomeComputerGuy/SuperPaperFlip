@@ -109,6 +109,8 @@ struct Program {
     } found;
     void forget_code();
 
+    uint32_t sda2 = 0, sda = 0;  // r2 and r13 in the whole game, once the start-up code has set them (0: not known)
+
     template <typename F>
     void for_each_word(F f) const {  // the code, then the code cave
         for (const Area& x : areas)

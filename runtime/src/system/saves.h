@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // The game's save files on the device: a folder with the files as the console has them (wiimario00 to 03, banner.bin).
 // A file changes in one step: at any moment, also when the program is ended or the power fails, it is the one before or
-// the new one. The ones before are kept in the folder "backups" as <name>.<number>, the highest number being the latest.
+// the new one. The ones before are kept in the folder "backups" as <name>.<number>, the highest number being the
+// latest: the last kBackups, and for good each with over an hour more play than the file after it. Once its time is up such
+// a one is called <name>.<number>.kept.
 #pragma once
 #include <cstdint>
 #include <cstdio>

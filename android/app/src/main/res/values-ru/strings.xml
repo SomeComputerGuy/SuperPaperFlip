@@ -126,7 +126,7 @@
     <string name="opt_aspect">Соотношение сторон</string>
     <string name="opt_aspect_hint">Оригинал: 16:9 с чёрными полосами. Показать больше: вместо полос видно больше, если экран не 16:9. Растянуть: на весь экран, но всё выглядит шире или выше. Обрезать: на весь экран, но края не видны.</string>
     <string name="opt_frame_rate">Частота кадров</string>
-    <string name="opt_frame_rate_hint">Нативно: игра сама рисует каждый кадр. Интерполяция и Lossless (ваш Lossless.dll): промежуточные кадры вычисляются. Сама игра всегда идёт с частотой 60, поэтому кнопки не реагируют быстрее. При 144 или 165 Гц частота 120 слегка неравномерна</string>
+    <string name="opt_frame_rate_hint">Нативно: игра сама рисует каждый кадр. Интерполяция и Lossless (ваш Lossless.dll): промежуточные кадры вычисляются, поэтому всё видно примерно на один кадр позже. Сама игра всегда идёт с частотой 60, поэтому кнопки не реагируют быстрее. При 144 или 165 Гц частота 120 слегка неравномерна</string>
     <string name="fps_native">Нативно %1$d</string>
     <string name="fps_builtin">Интерполяция %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
@@ -189,12 +189,39 @@
     </string-array>
     <string name="opt_level_page">Страница уровня на втором экране</string>
     <string name="opt_level_page_here">Страница уровня на этом устройстве</string>
-    <string name="opt_level_page_hint">Во время игры показывает там карту комнаты, в которой вы находитесь, а также здоровье, очки и монеты.</string>
+    <string name="opt_level_page_hint">Во время игры показывает там карты комнаты и всего уровня с тем, что ещё не найдено, а также здоровье, очки и монеты. Нажимайте там, чтобы сменить персонажа или пиксла и использовать предметы.</string>
+    <string name="opt_page_boss_hp">Здоровье боссов</string>
+    <string name="opt_page_boss_hp_hint">На странице уровня, как только вы по ним попали.</string>
+    <string name="opt_page_spoilers">Секреты на странице уровня</string>
+    <string name="opt_page_spoilers_hint">Насколько карты раскрывают то, чего не показывает сама игра</string>
+    <string-array name="page_spoilers">
+        <item>Нет</item>
+        <item>Задания, боссы и где спрятано что-то ещё</item>
+        <item>Всё</item>
+    </string-array>
     <string name="opt_both">Страница под игрой</string>
-    <string name="opt_both_hint">Сверху игра, под ней карта комнаты, здоровье, очки и монеты.</string>
+    <string name="opt_both_hint">Сверху игра, под ней карты комнаты и всего уровня с тем, что ещё не найдено, а также здоровье, очки и монеты. Нажимайте там, чтобы сменить персонажа или пиксла и использовать предметы.</string>
     <string name="page_hp">Здоровье</string>
     <string name="page_score">Очки</string>
     <string name="page_coins">Монеты</string>
+    <string name="page_pixls">Пиксл</string>
+    <string name="page_items">Предметы</string>
+    <string name="page_game_menu">Меню</string>
+    <string name="page_settings">Настройки</string>
+    <string name="page_tap_again">Нажмите ещё раз</string>
+    <string name="page_close">Закрыть</string>
+    <string name="page_what_next">Дальше?</string>
+    <string name="page_people">Люди</string>
+    <string name="page_shops">Магазины</string>
+    <string name="page_things">Вещи</string>
+    <string name="page_save">Сохранение</string>
+    <string name="page_places">Места</string>
+    <string name="page_cards">Карточки</string>
+    <string name="page_shown">видно</string>
+    <string name="page_hidden">скрыто</string>
+    <string name="page_room_map">Карта комнаты</string>
+    <string name="page_level_map">Карта уровня</string>
+    <string name="page_switched">%1$s: %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода.</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>
@@ -592,6 +619,10 @@
     <string name="state_not_written">%1$s: не сохранено. Достаточно ли свободного места?</string>
     <string name="game_not_saved">Игра не сохранена. Проверьте свободное место и сохранитесь ещё раз.</string>
     <string name="state_not_loaded">%1$s: не удалось загрузить</string>
+    <string name="state_not_kept">Не загружено: сначала не удалось сохранить текущий момент (%1$s). Если всё равно загрузить, вернуться к нему будет нельзя.</string>
+    <string name="why_no_memory">мало свободной памяти</string>
+    <string name="why_busy">игра была занята</string>
+    <string name="why_not_written">место закончилось или запись запрещена</string>
     <string name="start_last_loading">Загрузка последнего сеанса...</string>
     <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
     <string name="quit_saving">Сохранение последнего сеанса...</string>
@@ -780,7 +811,7 @@
     <string name="folder_uninstall">Android удалит это при удалении приложения.</string>
     <string name="folder_settings_bad">Этот файл настроек не читается. Ничего не изменилось.</string>
     <string name="folder_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
-    <string name="opt_kept_saves_hint">При каждом сохранении в игре прежний файл остаётся: последние десять для каждого. Остаётся и всё сохранение до восстановления. Здесь можно вернуть любое из них.</string>
+    <string name="opt_kept_saves_hint">При каждом сохранении в игре прежний файл остаётся: последние десять для каждого. Остаётся и всё сохранение до восстановления. Сохранение, в котором наиграно на час с лишним больше, чем в следующем, остаётся всегда. Здесь можно вернуть любое из них.</string>
     <string name="folders_hint">Где хранятся сохранения, слоты и настройки</string>
     <string name="kept_save_whole">Всё сохранение до восстановления или до запуска изменённой копии</string>
     <string name="kept_save_file">Файл %1$d, уровень %2$d</string>

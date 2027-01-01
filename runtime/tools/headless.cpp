@@ -32,7 +32,7 @@
 #include "gx/parser.h"
 #include "gx/pipe.h"
 #include "hardware.h"
-#include "hud/map.h"
+#include "hud/page.h"
 #include "hud/plan.h"
 #include "input/recording.h"
 #include "recomp/build_code.h"
@@ -83,7 +83,8 @@ namespace {
           "  --state-at <name>          takes it at the start of this function of the map\n"
           "  --without <name>           this function stays the game's own\n"
           "  --state-again              takes another one as soon as the first is loaded, and loads it, too\n"
-          "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h): each change\n"
+          "  --hud                      what a second screen knows of the game (hud/state.h) and what it shows (hud/plan.h, hud/page.h): each change\n"
+          "  --touch <n>:<button>       at field n that button of its page is touched; pieces: all that is on the page is written; spoilers0 to 2: that option, and the HP of bosses\n"
           "  --place <name> <n>         three numbers with a point, each n fields: where something is\n"
           "  --drawn-again <n>          with --changed: whether each n-th picture between two steps (rate.h) has changed anything\n"
           "  --sums <file> <n>          a sum of the whole memory at each n-th field; the time the storage takes doesn't count\n"
@@ -219,7 +220,9 @@ void wait_at_random() {
 }
 #endif
 
-struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud::RoomMap> map; std::string last, last_plan, last_map; std::vector<float> costs; } g_hud;
+struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud::LevelPage> page; std::string last, last_plan, last_map, last_page; std::multimap<uint32_t, std::string> touches; uint32_t taps = 0; bool pieces = false; std::vector<float> costs; } g_hud;
+
+bool g_memory_there = false;  // the console's
 
 [[noreturn]] void finish(int status) {
 #ifdef HEADLESS_DRAWS
@@ -228,7 +231,7 @@ struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud
     printf("fields %u, pictures %u, boxes that may be too large %u\n", console::machine.video.fields, g_pictures, g_box.unsure());
     for (const auto& [what, n] : g_counts) printf("  %s: %" PRIu64 "\n", what.c_str(), n);
     for (const std::string& f : console::nand::names()) printf("  file %s\n", f.c_str());
-    print_threads();
+    if (g_memory_there) print_threads();
     if (g_list_items) for (const mods::Item& i : mods::items()) printf("item %u %s: %d\n", i.number, i.name.c_str(), i.held);
     if (auto& c = g_hud.costs; !c.empty()) {
         std::ranges::sort(c);
@@ -236,7 +239,7 @@ struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud
         for (float one : c) all += one;
         printf("  what the second screen reads takes in a step: %.1f microseconds, 1 in 10 more than %.1f, 1 in 100 more than %.1f, at most %.1f\n", all / (float)c.size(), c[c.size() * 9 / 10], c[c.size() * 99 / 100], c.back());
     }
-    if (!g_memory_file.empty()) {
+    if (g_memory_there && !g_memory_file.empty()) {
         std::ofstream file(g_memory_file, std::ios::binary);
         file.write((const char*)ppc_ptr(guestmap::kTextBase), guestmap::kTextSize);
         file.write((const char*)ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size);
@@ -478,9 +481,26 @@ void follow_hud(uint32_t fields) {
     const hud::Plan& p = g_hud.plan = hud::next(g_hud.plan, d, s, 1001 / 60000.0f);
     plan << kPages[(int)p.page] << " room " << p.room << (p.black >= 1 ? " dark" : p.black > 0 ? " between" : " seen") << (p.dim > 0 ? " dim" : "");
     if (plan.str() != g_hud.last_plan) printf("field %u: shows %s\n", fields, (g_hud.last_plan = plan.str()).c_str());
-    g_hud.map->finish();
-    const size_t pictures = g_hud.map->show(p.page == hud::Page::Level ? p.room : "", s, live, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, 1192, 768, 1, 1001 / 60000.0f).size();
-    if (const std::string map = (pictures ? "" : "nothing of ") + g_hud.map->describe(); map != g_hud.last_map) printf("field %u: map %s\n", fields, (g_hud.last_map = map).c_str());
+    if (p.page != hud::Page::Level) return;
+    hud::LevelPage& page = *g_hud.page;
+    page.finish();
+    const auto& pieces = page.show(p, s, live, 1240, 1080, 1001 / 60000.0f);
+    if (const std::string map = page.map(); map != g_hud.last_map) printf("field %u: map %s\n", fields, (g_hud.last_map = map).c_str());
+    if (const std::string now = page.describe(); now != g_hud.last_page) printf("field %u: page %s\n", fields, (g_hud.last_page = now).c_str());
+    if (std::exchange(g_hud.pieces, false))
+        for (const hud::Piece& one : pieces) printf("piece %d at %.0f %.0f %.0f %.0f alpha %.2f colour %06X which %d size %.0f align %d count %d%s\n", one.kind, one.x, one.y, one.w, one.h, one.alpha, one.colour, one.which, one.size, one.align, one.count, one.kind == hud::Piece::Text || one.kind == hud::Piece::Paragraph ? (" " + page.text(one.which)).c_str() : "");
+    for (auto [i, end] = g_hud.touches.equal_range(fields); i != end; ++i) {
+        float x = 0, y = 0;
+        if (i->second == "pieces") { g_hud.pieces = true; continue; }
+        if (i->second.starts_with("spoilers")) { page.choose({i->second.back() - '0', 0, true}); continue; }
+        if (!page.find(i->second, x, y)) { printf("field %u: touch %s: not there\n", fields, i->second.c_str()); continue; }
+        page.touch(hud::Finger::Down, x, y);
+        const hud::Order order = page.touch(hud::Finger::Up, x, y);
+        printf("field %u: touch %s: order %d value %d sound %d\n", fields, i->second.c_str(), order.what, order.value & 0xFFFF, order.sound);
+        if (order.what == hud::Order::Switch) mods::set_option("switch", order.value);
+        if (order.what == hud::Order::Refused) mods::set_option("refused", 1);
+        if (order.what == hud::Order::GameMenu) g_hud.taps |= input::kMinus;
+    }
 }
 
 void retrace(uint32_t fields) {
@@ -535,6 +555,7 @@ void retrace(uint32_t fields) {
 input::Remote player(uint64_t time) {
     if (std::exchange(g_state.loaded, false)) g_input.go_to(time - console::machine.video.field_ticks);  // where the reading before was
     input::Remote remote = g_input.at(time);
+    remote.buttons |= std::exchange(g_hud.taps, 0);
     if (g_press_every && ++g_readings % g_press_every < 3) remote.buttons |= input::kTwo;
     if (g_input_log) g_input_log->add(time, remote);
     return scenes::read(remote);
@@ -644,12 +665,16 @@ int run(int argc, char** argv) {
         else if (option == "--input") { text = read_file(next()); if (!g_input.read({text.begin(), text.end()}, error)) fatal("%s", error.c_str()); }
         else if (option == "--write-input") { FILE* f = fopen(next(), "w"); if (!f) usage(); g_input_log = std::make_unique<input::Recorder>(f); }
         else if (option == "--hud") g_hud.on = true;
+        else if (option == "--touch") {  // FIELD:BUTTON of the second screen's page, or FIELD:pieces, FIELD:spoilers0 to 2
+            const std::string given = next();
+            g_hud.touches.insert({whole<uint32_t>(given.substr(0, given.find(':'))), given.substr(given.find(':') + 1)});
+        }
         else if (option == "--own-options") start.settings.own_options = true;
         else if (option == "--language") language = whole<int>(next());
         else if (option == "--saves") start.settings.save_folder = next();
         else if (option == "--memory") g_memory_file = next();
         else if (option == "--drawn-again") drawn_again::begin(std::max(1u, whole<uint32_t>(next())));
-        else if (option == "--sums") { if (!(g_sums = fopen(next(), "w"))) usage(); g_sums_each = std::max(1u, whole<uint32_t>(next())), console::nand::g_storage_at_once = true; }
+        else if (option == "--sums") { if (!(g_sums = fopen(next(), "w"))) usage(); g_sums_each = std::max(1u, whole<uint32_t>(next())); }
         else if (option == "--items") g_list_items = true;
         else if (option == "--sound") { if (!(g_sound.file = fopen(next(), "wb"))) usage(); console::g_on_sound = keep_sound; }
         else if (option == "--state") g_state.take = whole<uint32_t>(next()), g_state.load = whole<uint32_t>(next());
@@ -725,8 +750,11 @@ int run(int argc, char** argv) {
     if (changed && (!mods::find_sites(program, names, source.sites, error) || !rate::find_sites(program, source.sites, error))) fatal("%s", error.c_str());
     if (console::Map all; g_hud.on && (!console::map_of(id, all) || !hud::find(program, all, g_hud.at, error))) fatal("%s", error.c_str());
     if (g_hud.on)
-        g_hud.map = std::make_unique<hud::RoomMap>([&disc] { return art::read_signs(*disc); }), g_hud.map->finish();
+        g_hud.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[&disc] { return art::read_signs(*disc); }, art::read_icons(std::shared_ptr<disc::Partition>(std::shared_ptr<void>(), disc.get())), mods::message,
+            [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [&disc](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); },
+            [&disc](const std::string& name) { return art::figure_sign(*disc, name, "", art::kSignTall); }}), g_hud.page->finish();
     if (!mem::init()) fatal("the console's memory cannot be set up");
+    g_memory_there = true;
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {
         recomp::g_interpret_all = true;
@@ -790,6 +818,7 @@ int run(int argc, char** argv) {
     }
     start.disc = disc.get(), start.program = &program, start.map = names;
     if (!console::prepare(start, error)) fatal("%s", error.c_str());
+    console::nand::take_the_same_time();
 #ifdef HEADLESS_DRAWS
     gfx::init();
     console::run(program.entry);

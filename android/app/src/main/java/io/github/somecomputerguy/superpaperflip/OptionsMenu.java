@@ -808,7 +808,7 @@ final class OptionsMenu extends Dialog {
         final int now = MenuRules.at(rates, a.lossless.rate(rates));
         if (rates.length > 1) {
             String[] names = new String[rates.length];
-            for (int i = 0; i < names.length; i++) names[i] = Lossless.name(a, rates[i]);
+            for (int i = 0; i < names.length; i++) names[i] = a.lossless.shownName(rates[i]);
             choice(R.string.opt_frame_rate, R.string.opt_frame_rate_hint, names, now, 0, i -> a.lossless.choose(rates[i], this::showAgain));
         }
         indentNext = rates.length > 1;
@@ -882,7 +882,9 @@ final class OptionsMenu extends Dialog {
         if (a.bothOffered()) toggle(R.string.opt_both, R.string.opt_both_hint, "both_below", false);
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), Displays.IN_HAND, i -> a.setTvRole(i));
-        if (a.hasSecondScreen()) toggle(a.tvConnected() && !a.otherScreen() ? R.string.opt_level_page_here : R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", false);
+        if (a.hasSecondScreen()) toggle(a.tvConnected() && !a.otherScreen() ? R.string.opt_level_page_here : R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", a.levelPageUsual());
+        if (a.levelPageShown()) toggle(R.string.opt_page_boss_hp, R.string.opt_page_boss_hp_hint, "page_boss_hp", false);
+        if (a.levelPageShown()) choice(R.string.opt_page_spoilers, R.string.opt_page_spoilers_hint, a.getResources().getStringArray(R.array.page_spoilers), a.prefs.getInt("page_spoilers", 0), 0, i -> setNumber("page_spoilers", i));
         if (turns)
             choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes), a.orientation(a.prefs.getInt("screen_orientation", -1)), a.orientation(-1), i -> {
                 a.prefs.edit().putInt("screen_orientation", i).apply();

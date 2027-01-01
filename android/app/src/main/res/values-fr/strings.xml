@@ -126,7 +126,7 @@
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_hint">Original : 16:9 avec des bandes noires. Montrer plus : une plus grande partie de la scène à la place des bandes, sur les écrans qui ne sont pas en 16:9. Étirer : remplit l\'écran, mais tout paraît plus large ou plus haut. Recadrer : remplit l\'écran, mais les bords sont coupés.</string>
     <string name="opt_frame_rate">Fréquence d\'images</string>
-    <string name="opt_frame_rate_hint">Natif : le jeu dessine chaque image. Interpolé et Lossless (votre Lossless.dll) : des images intermédiaires sont calculées. Le jeu lui-même tourne toujours à 60 : les boutons ne répondent pas plus vite. À 144 ou 165 Hz, 120 est légèrement irrégulier</string>
+    <string name="opt_frame_rate_hint">Natif : le jeu dessine chaque image. Interpolé et Lossless (votre Lossless.dll) : des images intermédiaires sont calculées, et tout apparaît environ une image plus tard. Le jeu lui-même tourne toujours à 60 : les boutons ne répondent pas plus vite. À 144 ou 165 Hz, 120 est légèrement irrégulier</string>
     <string name="fps_native">Natif %1$d</string>
     <string name="fps_builtin">Interpolé %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
@@ -189,12 +189,39 @@
     </string-array>
     <string name="opt_level_page">Page du niveau sur le second écran</string>
     <string name="opt_level_page_here">Page du niveau sur cet appareil</string>
-    <string name="opt_level_page_hint">Y affiche pendant le jeu la carte de la salle où vous êtes, avec PC, points et pièces.</string>
+    <string name="opt_level_page_hint">Y affiche pendant le jeu les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
+    <string name="opt_page_boss_hp">PC des boss</string>
+    <string name="opt_page_boss_hp_hint">Sur la page du niveau, dès que vous les avez touchés.</string>
+    <string name="opt_page_spoilers">Secrets sur la page du niveau</string>
+    <string name="opt_page_spoilers_hint">Ce que les cartes révèlent et que le jeu ne montre pas</string>
+    <string-array name="page_spoilers">
+        <item>Aucun</item>
+        <item>Tâches, boss et où se cache autre chose</item>
+        <item>Tout</item>
+    </string-array>
     <string name="opt_both">Page sous le jeu</string>
-    <string name="opt_both_hint">Le jeu en haut, en dessous la carte de la salle avec PC, points et pièces.</string>
+    <string name="opt_both_hint">Le jeu en haut, en dessous les cartes de la salle et de tout le niveau avec ce qui reste à trouver, ainsi que PC, points et pièces. Touchez-y pour changer de personnage ou de Pixl et utiliser des objets.</string>
     <string name="page_hp">PC</string>
     <string name="page_score">Points</string>
     <string name="page_coins">Pièces</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Objets</string>
+    <string name="page_game_menu">Menu</string>
+    <string name="page_settings">Options</string>
+    <string name="page_tap_again">Touchez encore</string>
+    <string name="page_close">Fermer</string>
+    <string name="page_what_next">Ensuite ?</string>
+    <string name="page_people">Gens</string>
+    <string name="page_shops">Boutiques</string>
+    <string name="page_things">Objets</string>
+    <string name="page_save">Sauvegarde</string>
+    <string name="page_places">Lieux</string>
+    <string name="page_cards">Cartes</string>
+    <string name="page_shown">visible</string>
+    <string name="page_hidden">masqué</string>
+    <string name="page_room_map">Carte de la salle</string>
+    <string name="page_level_map">Carte du niveau</string>
+    <string name="page_switched">%1$s : %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes.</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
@@ -592,6 +619,10 @@
     <string name="state_not_written">%1$s : non enregistré. Reste-t-il assez d\'espace libre ?</string>
     <string name="game_not_saved">Votre partie n\'a pas été sauvegardée. Vérifiez l\'espace libre, puis réessayez.</string>
     <string name="state_not_loaded">%1$s : chargement impossible</string>
+    <string name="state_not_kept">Pas chargé : le moment où vous êtes n\'a pas pu être enregistré avant (%1$s). Si vous chargez quand même, vous ne pourrez plus y revenir.</string>
+    <string name="why_no_memory">mémoire libre insuffisante</string>
+    <string name="why_busy">le jeu était occupé</string>
+    <string name="why_not_written">le stockage est plein ou protégé en écriture</string>
     <string name="start_last_loading">Chargement de la dernière session...</string>
     <string name="start_last_unusable">Impossible de charger votre dernière session. Le jeu démarre comme d\'habitude.</string>
     <string name="quit_saving">Enregistrement de la dernière session...</string>
@@ -780,7 +811,7 @@
     <string name="folder_uninstall">Android supprime cela quand l\'application est désinstallée.</string>
     <string name="folder_settings_bad">Ce fichier de réglages est illisible. Rien n\'a changé.</string>
     <string name="folder_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
-    <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, le fichier précédent est gardé : les dix derniers de chacun. Toute votre sauvegarde d\'avant une restauration l\'est aussi. Vous pouvez en reprendre une ici.</string>
+    <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, le fichier précédent est gardé : les dix derniers de chacun. Toute votre sauvegarde d\'avant une restauration l\'est aussi. Une sauvegarde qui a plus d\'une heure de jeu de plus que la suivante reste toujours. Vous pouvez en reprendre une ici.</string>
     <string name="folders_hint">Où sont gardés vos sauvegardes, états et réglages</string>
     <string name="kept_save_whole">Sauvegarde entière d\'avant une restauration ou une copie modifiée</string>
     <string name="kept_save_file">Fichier %1$d, niveau %2$d</string>

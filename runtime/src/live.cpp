@@ -13,6 +13,7 @@
 
 #include "best_settings.h"
 #include "crash_info.h"
+#include "field_rate.h"
 #include "guest_map.h"
 #include "gx/pipe.h"
 #include "gx/regs.h"
@@ -36,6 +37,7 @@
 #include "vk/lsfg.h"
 #include "vk/still_picture.h"
 #include "vk/vk.h"
+#include "vk/vk_vsync.h"
 #include "vk/vk_window.h"
 
 namespace live {
@@ -92,6 +94,7 @@ PlayedWith g_played_with;
 std::atomic<uint64_t> g_game_us{0};  // that the game's thread has worked
 std::atomic<uint32_t> g_place{0};    // another number for each room that was entered; 0: none is open
 std::atomic<bool> g_stood{false};    // since the last picture
+std::atomic<bool> g_pausing{false};  // from the wish on: stopping the game slows the last pictures
 
 gx::Memory memory() { return {ppc_ptr(guestmap::kTextBase), guestmap::kTextSize, ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size}; }
 
@@ -153,7 +156,7 @@ void note_played() {
     const double game = (double)(us - std::exchange(worked, us)) / 1000;
     const uint32_t shaders = g_renderer->pipelines().counts().waits, place = g_place;
     const bool waited = std::exchange(waits, shaders) != shaders;  // happens once, says nothing about the settings
-    const bool fast = scenes::fast(), stood = g_stood.exchange(false) || fast, moved = std::exchange(before, place) != place;
+    const bool fast = scenes::fast(), stood = g_stood.exchange(false) || g_pausing || fast, moved = std::exchange(before, place) != place;
     g_slow = slow_play::on_picture(place && !stood && !(scenes::state() & scenes::kHint), frame_rate());
     const PlayedWith with = played_with();
     const std::lock_guard<std::mutex> lock(g_play_mutex);
@@ -245,12 +248,14 @@ void rest() {
 // The places where the game waits for the clock of this device: a picture stays as long as the console shows it, or a part of that with
 // pictures between (rate.h). What takes too long delays the game, and it does not hurry afterwards.
 Clock::time_point g_due{};  // of the last retrace
-std::chrono::nanoseconds field_time() { return std::chrono::nanoseconds((int64_t)(console::machine.video.field_ticks * 1e9 / console::kTicksPerSecond / (scenes::fast() ? kFaster : 1))); }
+std::chrono::nanoseconds field_time() {
+    const double rate = field_rate((double)console::kTicksPerSecond / console::machine.video.field_ticks, gfx::refresh_clock::rate());
+    return std::chrono::nanoseconds((int64_t)(1e9 / rate / (scenes::fast() ? kFaster : 1)));
+}
 
 void pace() {
     if (!g_options.paced || !g_drawn) return;  // the start shows nothing
-    static int rate = 0;
-    if (const int now = frame_rate(); now != rate) rate = now, gfx::set_game_step((int64_t)(1e9 * 1001 / 1000 / rate));
+    gfx::set_game_step((int64_t)(1e9 / field_rate(frame_rate() * 1000.0 / 1001, gfx::refresh_clock::rate())));
     const auto now = Clock::now();
     const auto field = field_time();
     g_due += field;
@@ -274,7 +279,7 @@ void before_picture(int part, int parts) {
 }
 
 void tell() {
-    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0);
+    const uint32_t scene = scenes::state(), now = (console::machine.remote.motor ? kRumbles : 0) | (scene & scenes::kHint ? kSceneHint : 0) | (scene & scenes::kFast ? kSceneFast : 0) | (g_slow ? kSlow : 0) | (gfx::between::trouble() != gfx::between::Trouble::None ? kNoneBetween : 0);
     if (g_news.exchange(now) != now) g_news.notify_all();
 }
 
@@ -381,6 +386,8 @@ void connect(const Options& options) {
 
 void run_graphics() {
     platform::set_thread_name("graphics");
+    platform::set_thread_high_priority();
+    platform::prefer_big_cores();
     g_renderer = std::make_unique<gfx::GxRenderer>();
     g_graphics->set_largest_index(gfx::R.props.limits.maxDrawIndexedIndexValue);
     const auto began = Clock::now();
@@ -422,7 +429,7 @@ uint64_t drawn() { return g_drawn ? g_graphics->drawn() : 0; }
 
 void pause(bool on) {
     const std::lock_guard<std::mutex> lock(g_mutex);
-    g_paused = on;
+    g_paused = g_pausing = on;
     g_changed.notify_all();
 }
 

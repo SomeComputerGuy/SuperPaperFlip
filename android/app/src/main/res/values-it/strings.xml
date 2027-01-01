@@ -126,7 +126,7 @@
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_hint">Originale: 16:9 con bande nere. Espandi: una parte più ampia della scena al posto delle bande, sugli schermi che non sono 16:9. Allunga: riempie lo schermo, ma tutto appare più largo o più alto. Ritaglia: riempie lo schermo, ma i bordi vengono tagliati.</string>
     <string name="opt_frame_rate">Frequenza dei fotogrammi</string>
-    <string name="opt_frame_rate_hint">Nativo: il gioco disegna ogni fotogramma. Interpolato e Lossless (la tua Lossless.dll): i fotogrammi intermedi vengono calcolati. Il gioco stesso va sempre a 60, quindi i tasti non rispondono più in fretta. A 144 o 165 Hz, 120 è leggermente irregolare</string>
+    <string name="opt_frame_rate_hint">Nativo: il gioco disegna ogni fotogramma. Interpolato e Lossless (la tua Lossless.dll): i fotogrammi intermedi vengono calcolati e tutto si vede circa un fotogramma più tardi. Il gioco stesso va sempre a 60, quindi i tasti non rispondono più in fretta. A 144 o 165 Hz, 120 è leggermente irregolare</string>
     <string name="fps_native">Nativo %1$d</string>
     <string name="fps_builtin">Interpolato %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
@@ -189,12 +189,39 @@
     </string-array>
     <string name="opt_level_page">Pagina del livello sul secondo schermo</string>
     <string name="opt_level_page_here">Pagina del livello su questo dispositivo</string>
-    <string name="opt_level_page_hint">Mentre giochi, mostra lì la mappa della stanza in cui sei, con PV, punti e monete.</string>
+    <string name="opt_level_page_hint">Mentre giochi, mostra lì le mappe della stanza e di tutto il livello con ciò che resta da trovare, oltre a PV, punti e monete. Tocca lì per cambiare personaggio e Pixl e usare oggetti.</string>
+    <string name="opt_page_boss_hp">PV dei boss</string>
+    <string name="opt_page_boss_hp_hint">Sulla pagina del livello, appena li hai colpiti.</string>
+    <string name="opt_page_spoilers">Segreti sulla pagina del livello</string>
+    <string name="opt_page_spoilers_hint">Quanto le mappe rivelano di ciò che il gioco non mostra</string>
+    <string-array name="page_spoilers">
+        <item>Nessuno</item>
+        <item>Compiti, boss e dove si nasconde altro</item>
+        <item>Tutto</item>
+    </string-array>
     <string name="opt_both">Pagina sotto il gioco</string>
-    <string name="opt_both_hint">Sopra il gioco, sotto una mappa della stanza con PV, punti e monete.</string>
+    <string name="opt_both_hint">Sopra il gioco, sotto le mappe della stanza e di tutto il livello con ciò che resta da trovare, oltre a PV, punti e monete. Tocca lì per cambiare personaggio e Pixl e usare oggetti.</string>
     <string name="page_hp">PV</string>
     <string name="page_score">Punti</string>
     <string name="page_coins">Monete</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Oggetti</string>
+    <string name="page_game_menu">Menu</string>
+    <string name="page_settings">Opzioni</string>
+    <string name="page_tap_again">Tocca ancora</string>
+    <string name="page_close">Chiudi</string>
+    <string name="page_what_next">E ora?</string>
+    <string name="page_people">Persone</string>
+    <string name="page_shops">Negozi</string>
+    <string name="page_things">Cose</string>
+    <string name="page_save">Salvataggio</string>
+    <string name="page_places">Luoghi</string>
+    <string name="page_cards">Carte</string>
+    <string name="page_shown">visibile</string>
+    <string name="page_hidden">nascosto</string>
+    <string name="page_room_map">Mappa della stanza</string>
+    <string name="page_level_map">Mappa del livello</string>
+    <string name="page_switched">%1$s: %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi.</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>
@@ -592,6 +619,10 @@
     <string name="state_not_written">%1$s: non salvato. C\'è abbastanza spazio libero?</string>
     <string name="game_not_saved">La partita non è stata salvata. Controlla lo spazio libero e salva di nuovo.</string>
     <string name="state_not_loaded">%1$s: impossibile caricare</string>
+    <string name="state_not_kept">Non caricato: non è stato possibile salvare prima il momento in cui sei (%1$s). Se carichi comunque, non potrai tornarci.</string>
+    <string name="why_no_memory">memoria libera insufficiente</string>
+    <string name="why_busy">il gioco era occupato</string>
+    <string name="why_not_written">lo spazio è esaurito o non ci si può scrivere</string>
     <string name="start_last_loading">Caricamento dell\'ultima sessione...</string>
     <string name="start_last_unusable">Impossibile caricare l\'ultima sessione. Il gioco parte come al solito.</string>
     <string name="quit_saving">Salvataggio dell\'ultima sessione...</string>
@@ -780,7 +811,7 @@
     <string name="folder_uninstall">Android lo elimina quando l\'app viene disinstallata.</string>
     <string name="folder_settings_bad">Questo file delle impostazioni non si può leggere. Non è cambiato nulla.</string>
     <string name="folder_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
-    <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato il file precedente: gli ultimi dieci di ciascuno. Anche tutto il tuo salvataggio di prima di un ripristino. Qui puoi riprenderne uno.</string>
+    <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato il file precedente: gli ultimi dieci di ciascuno. Anche tutto il tuo salvataggio di prima di un ripristino. Un salvataggio con oltre un\'ora di gioco in più rispetto a quello successivo resta sempre. Qui puoi riprenderne uno.</string>
     <string name="folders_hint">Dove sono conservati salvataggi, stati e impostazioni</string>
     <string name="kept_save_whole">Salvataggio intero di prima di un ripristino o di una copia modificata</string>
     <string name="kept_save_file">File %1$d, livello %2$d</string>

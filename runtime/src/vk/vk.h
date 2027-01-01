@@ -24,7 +24,7 @@ void vk_note_device_lost();
 void wait_fence(VkFence f);
 // vkCreateGraphicsPipelines with the pipeline cache, one at a time where the driver needs it (vk_device.cpp)
 VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out);
-VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* cis, VkPipeline* out);
+VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* ci, VkPipeline* out);
 VkShaderModule create_module(const uint32_t* words, size_t bytes);  // null: the driver does not take it (vk_device.cpp)
 #define VK_CHECK(x)                                                                     \
     do {                                                                                \
@@ -128,6 +128,9 @@ uint32_t& draws_since_commit();  // draws recorded since the last submission
 void prepare(Image& img, Use use);
 void prepare_read(Image& img, VkPipelineStageFlags stages);
 void retire_image(const Image& old);  // destroyed once the GPU is done with it
+// The pictures of between.h: `image` may be drawn into, freed or change its layout from here on. For what does not go through prepare() or retire_image()
+void wait_until_shown(VkImage image);
+Screen* picture_between(float time, VkExtent2D window = {});  // for tests: the one at this moment between the last two (0 to 1) as an image, null: there is none; as large as the game's picture or as this window
 
 // The seam for the graphics layer: it hands over the frame's finished picture, then ends the frame with swap (vk_window.h).
 // The main screen keeps the picture itself and gives back the one that it had. That one may be empty or of another kind.

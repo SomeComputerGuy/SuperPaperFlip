@@ -5,6 +5,7 @@
 #include <functional>
 
 #include "best_search.h"
+#include "field_rate.h"
 #include "last_pictures.h"
 
 using namespace best_settings;
@@ -338,11 +339,32 @@ void any_device(int number, Random& random) {
     puts("");
 }
 
+// the game's speed on a display (field_rate.h)
+void displays() {
+    constexpr double kConsole = 60 * 1000 / 1001.0;
+    const auto speed = [](const char* what, double shown, double want) {
+        const double got = field_rate(kConsole, shown);
+        const bool ok = std::abs(got - want) < 0.0001;
+        printf("%s: %.4f fields a second: %s\n", what, got, ok ? "ok" : "WRONG");
+        g_bad += !ok;
+    };
+    speed("a display of 60", 60, 59.988);
+    speed("a display of 120", 120, 59.988);
+    speed("a television of 59.94", 59.94, 59.928);
+    speed("a display of 59.95", 59.95, 59.938);
+    speed("a display of 144", 144, kConsole);
+    speed("a display of 90", 90, kConsole);
+    speed("a display of 50", 50, kConsole);
+    speed("a display of 30", 30, kConsole);
+    speed("an unknown display", 0, kConsole);
+}
+
 }  // namespace
 
 int main() {
     known_cases();
     last_pictures();
+    displays();
     Random random;
     for (int i = 0; i < 200000; i++) any_device(i, random);
     printf("answers:");

@@ -126,7 +126,7 @@
     <string name="opt_aspect">Beeldverhouding</string>
     <string name="opt_aspect_hint">Origineel: 16:9 met zwarte balken. Meer tonen: meer van de omgeving in plaats van de balken, op schermen die niet 16:9 zijn. Uitrekken: vult het scherm, maar alles lijkt breder of hoger. Bijsnijden: vult het scherm, maar de randen vallen weg.</string>
     <string name="opt_frame_rate">Framerate</string>
-    <string name="opt_frame_rate_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend. Het spel zelf loopt altijd op 60, dus knoppen reageren niet sneller. Bij 144 of 165 Hz is 120 iets onregelmatig</string>
+    <string name="opt_frame_rate_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend, waardoor alles ongeveer één beeld later te zien is. Het spel zelf loopt altijd op 60, dus knoppen reageren niet sneller. Bij 144 of 165 Hz is 120 iets onregelmatig</string>
     <string name="fps_native">Native %1$d</string>
     <string name="fps_builtin">Geïnterpoleerd %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
@@ -189,12 +189,39 @@
     </string-array>
     <string name="opt_level_page">Levelpagina op het tweede scherm</string>
     <string name="opt_level_page_here">Levelpagina op dit apparaat</string>
-    <string name="opt_level_page_hint">Toont daar terwijl je speelt een kaart van de kamer waarin je bent, met HP, punten en munten.</string>
+    <string name="opt_level_page_hint">Toont daar terwijl je speelt kaarten van de kamer en van het hele level met wat er nog te vinden is, en HP, punten en munten. Tik daar om van personage en Pixl te wisselen en items te gebruiken.</string>
+    <string name="opt_page_boss_hp">HP van bazen</string>
+    <string name="opt_page_boss_hp_hint">Op de levelpagina, zodra je ze hebt geraakt.</string>
+    <string name="opt_page_spoilers">Geheimen op de levelpagina</string>
+    <string name="opt_page_spoilers_hint">Hoeveel de kaarten verklappen dat het spel zelf niet toont</string>
+    <string-array name="page_spoilers">
+        <item>Geen</item>
+        <item>Taken, bazen en waar nog iets verborgen is</item>
+        <item>Alles</item>
+    </string-array>
     <string name="opt_both">Pagina onder het spel</string>
-    <string name="opt_both_hint">Boven het spel, daaronder een kaart van de kamer met HP, punten en munten.</string>
+    <string name="opt_both_hint">Boven het spel, daaronder kaarten van de kamer en van het hele level met wat er nog te vinden is, en HP, punten en munten. Tik daar om van personage en Pixl te wisselen en items te gebruiken.</string>
     <string name="page_hp">HP</string>
     <string name="page_score">Punten</string>
     <string name="page_coins">Munten</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Items</string>
+    <string name="page_game_menu">Menu</string>
+    <string name="page_settings">Opties</string>
+    <string name="page_tap_again">Tik nog eens</string>
+    <string name="page_close">Sluiten</string>
+    <string name="page_what_next">Wat nu?</string>
+    <string name="page_people">Mensen</string>
+    <string name="page_shops">Winkels</string>
+    <string name="page_things">Dingen</string>
+    <string name="page_save">Opslaan</string>
+    <string name="page_places">Plaatsen</string>
+    <string name="page_cards">Kaarten</string>
+    <string name="page_shown">zichtbaar</string>
+    <string name="page_hidden">verborgen</string>
+    <string name="page_room_map">Kaart van de kamer</string>
+    <string name="page_level_map">Kaart van het level</string>
+    <string name="page_switched">%1$s: %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag.</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>
@@ -592,6 +619,10 @@
     <string name="state_not_written">%1$s: niet opgeslagen. Is er genoeg vrije ruimte?</string>
     <string name="game_not_saved">Je spel is niet opgeslagen. Controleer de vrije ruimte en sla opnieuw op.</string>
     <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
+    <string name="state_not_kept">Niet geladen: het moment van nu kon niet eerst worden opgeslagen (%1$s). Laad je toch, dan kun je er niet naar terug.</string>
+    <string name="why_no_memory">te weinig vrij geheugen</string>
+    <string name="why_busy">het spel was bezig</string>
+    <string name="why_not_written">de opslag is vol of kan niet worden beschreven</string>
     <string name="start_last_loading">Laatste sessie laden...</string>
     <string name="start_last_unusable">Je laatste sessie kan niet worden geladen. Het spel start zoals altijd.</string>
     <string name="quit_saving">Laatste sessie opslaan...</string>
@@ -780,7 +811,7 @@
     <string name="folder_uninstall">Android verwijdert dit als de app wordt verwijderd.</string>
     <string name="folder_settings_bad">Dit instellingenbestand kan niet worden gelezen. Er is niets veranderd.</string>
     <string name="folder_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
-    <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft het vorige bestand bewaard: van elk de laatste tien. Ook je hele save van voor een herstel. Hier kun je er een terughalen.</string>
+    <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft het vorige bestand bewaard: van elk de laatste tien. Ook je hele save van voor een herstel. Een save met ruim een uur meer speeltijd dan die erna blijft altijd. Hier kun je er een terughalen.</string>
     <string name="folders_hint">Waar je saves, save states en instellingen staan</string>
     <string name="kept_save_whole">Hele save van voor een herstel of een gewijzigde kopie</string>
     <string name="kept_save_file">Bestand %1$d, level %2$d</string>

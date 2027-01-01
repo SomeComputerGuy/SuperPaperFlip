@@ -15,6 +15,7 @@
 #include "../deep_thread.h"
 #include "../guest_map.h"
 #include "../hardware.h"
+#include "../platform.h"
 #include "../runtime.h"
 #include "clock.h"
 #include "interrupts.h"
@@ -81,6 +82,8 @@ void load(Cpu* c, uint32_t t) {
 }
 
 void run(GuestThread* thread, uint32_t t) {
+    platform::set_thread_high_priority();
+    platform::prefer_big_cores();
     if (!setjmp(thread->end)) {
         if (!thread->entry) {
             thread->turn.acquire();

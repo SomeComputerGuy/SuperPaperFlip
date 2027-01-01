@@ -1,0 +1,723 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "page.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <optional>
+#include <unordered_map>
+
+#include "../system/item_names.h"
+#include "../system/mods.h"
+#include "chapter.h"
+#include "map.h"
+#include "work.h"
+
+namespace hud {
+
+namespace {
+
+constexpr float kEdge = 24, kGap = 12, kRound = 16;
+// A finger needs 7 mm. That is 115 of these units on the smallest display there is for the page (1240 x 1080 on 3.9 inches), so nothing to touch is smaller,
+// and none of the app's own words is smaller than kWord (names from the disc may be, LevelPage.java); the arrangement that gives the largest unit is the one for a display.
+constexpr float kHeadTall = 72, kCounterTall = 120, kTouch = 120, kButtonsTall = 128;
+constexpr float kSmallShare = 0.5f, kLargeShare = 0.76f, kLargestAcross = 190, kLargestDown = 150;  // of the chapter's map: its part of the field, and how large its measure gets there
+constexpr struct Arrangement { float wide, tall; int keys, across, down, card_across, card_down; } kUsual{1240, 1080, 5, 4, 3, 3, 5}, kLow{2320, 640, 5, 6, 2, 6, 3}, kHigh{970, 1560, 3, 3, 4, 2, 7};
+constexpr float kText = 52, kName = 46, kWord = 44;
+constexpr float kGround = 0.1f, kPlate = 0.2f, kChosen = 0.5f;  // how bright: the panel wears where a still picture shines
+constexpr uint32_t kInk = 0x2A1C10, kLight = 0xFFF6DC, kLetters = 0xE6E6E6, kFaint = 0x9A9A9A, kHp = 0xD84848, kScore = 0x4C8CE0;
+// by chapter; the first one is for all that is in none
+constexpr uint32_t kColours[] = {0x8C8C9C, 0x58B858, 0xB070D0, 0xE0A040, 0x5080E0, 0xC08050, 0xD05858, 0x60C0D0, 0x707080};
+constexpr float kHeld = 0.92f, kOpens = 0.15f, kArmed = 4, kTold = 2, kVeil = 0.12f, kLongestVeil = 0.6f;  // seconds
+constexpr size_t kMostTexts = 1000;
+
+constexpr int kFirstPixl = 221, kPixls = 11, kFirstCharacter = 216;
+constexpr int kDrinkIcon = 124, kMenuIcon = 13, kSettingsIcon = 14, kCardIcon = 134, kNextIcon = 94;  // of wicon.bin: a Shroom Shake, "-" and "+" as they are swapped here (own_words.cpp), a Catch Card, the Crystal Ball
+
+// The names of the places in the towns: room, door it was entered by (null: any other), key of the message
+constexpr struct { const char *room, *door, *key; } kTowns[] = {
+    {"mac_01", nullptr, "place_town_03"}, {"mac_02", "dokan_2", "place_town_02_out"}, {"mac_02", "dokan_3", "place_town_tw"}, {"mac_02", "doa6_l", "place_town_tw"},
+    {"mac_02", "doa8_l", "place_town_tw"}, {"mac_02", "doa9_l", "place_town_tw"}, {"mac_02", "doa10_l", "place_town_tw"}, {"mac_02", "doa11_l", "place_town_tw"},
+    {"mac_02", "doa12_l", "place_town_tw"}, {"mac_02", "doa13_l", "place_town_tw"}, {"mac_02", nullptr, "place_town_02"}, {"mac_03", nullptr, "place_town_kagami"},
+    {"mac_04", nullptr, "place_town_b1"}, {"mac_05", "dokan_2", "place_town_b2_out"}, {"mac_05", nullptr, "place_town_b2"}, {"mac_06", nullptr, "place_town_01_out"},
+    {"mac_07", nullptr, "place_town_b1_out"}, {"mac_09", nullptr, "place_town_01"}, {"mac_11", nullptr, "place_town_ura_03"}, {"mac_12", "dokan_2", "place_town_ura_02_out"},
+    {"mac_12", "doa6_l", "place_town_ura_tw"}, {"mac_12", nullptr, "place_town_ura_02"}, {"mac_14", nullptr, "place_town_ura_b1"}, {"mac_15", "dokan_2", "place_town_ura_b2_out"},
+    {"mac_15", nullptr, "place_town_ura_b2"}, {"mac_16", nullptr, "place_town_ura_01_out"}, {"mac_17", nullptr, "place_town_ura_b1_out"}, {"mac_19", nullptr, "place_town_ura_01"}};
+
+std::string place_key(const char* room, const char* door, const Figures& f) {
+    if (f.chapter) return "place_stg" + std::to_string(f.chapter) + '_' + std::to_string(f.part);
+    if (!strncmp(room, "dan_", 4)) return "dungeon_001";
+    for (const auto& t : kTowns)
+        if (!strcmp(t.room, room) && (!t.door || !strcmp(t.door, door))) return t.key;
+    return "";
+}
+
+uint32_t shade(uint32_t colour, float bright) { return mix(0, colour, bright); }
+bool in(const Rect& r, float x, float y) { return x >= r.x && y >= r.y && x < r.right() && y < r.bottom(); }
+Rect inset(const Rect& r, float by) { return {r.x + by, r.y + by, r.w - 2 * by, r.h - 2 * by}; }
+
+struct Button {
+    enum What : uint8_t { Filter, Cards, CardPage, Next, Room, Chapter, Character, Pixls, Items, GameMenu, Settings, Pixl, Item, Close, kWhats } what = Close;
+    int value = 0;
+    bool operator==(const Button&) const = default;
+};
+constexpr const char* kButtons[Button::kWhats] = {"filter", "cards", "cards_page", "next", "room", "chapter", "character", "pixls", "items", "menu", "settings", "pixl", "item", "close"};
+std::string name(const Button& b) { return kButtons[b.what] + (b.value ? "." + std::to_string(b.value) : ""); }
+
+}  // namespace
+
+struct LevelPage::Body {
+    From from;
+    RoomMap room;
+    ChapterMap chapter;
+    Choices choices;
+    uint32_t signs() const { return ~choices.hidden; }
+    bool stage_things = false;                // the row of numbers has some to show
+    int card_page = 0;
+    std::map<int, std::string> fortunes;      // the fortune teller's texts, once they were read
+    bool fortunes_asked = false;
+    bool whole = false;                       // the room's map shows all of it, not what is around the player
+    bool there = true;                        // all maps are as they have to be
+    bool large = false, was_large = false;    // the chapter's map is the large one; as it is drawn
+    float veil = 0, veiled = 0;               // over both maps while they change places
+
+    // of now
+    Plan plan;
+    State s{};
+    const Arrangement* shape = &kUsual;
+    float unit = 1, wide = kUsual.wide, tall = kUsual.tall;  // of the design; it grows with a display of another shape
+    uint32_t colour = 0;
+    std::vector<Piece> pieces;
+    std::vector<std::pair<Button, Rect>> buttons;  // with what a finger may touch, which can be more than what is seen
+    struct Read { Rect at; Word word; std::string text; };
+    std::vector<Read> read;                   // what there is to read besides them
+
+    std::optional<Button> held;
+    bool on_it = false;                       // the finger is still where it was put down
+    enum List : uint8_t { None, OfPixls, OfItems, OfCards, OfNext } open = None, seen = None;
+    float opened = 0;
+    int armed = -1;                           // the place in the bag whose item is used with the next tap
+    int16_t armed_item = 0;
+    float armed_for = 0;
+    int told = -1;                            // the kind of sign that was just switched, and for how long its name stands there
+    float told_for = 0;
+
+    std::map<std::string, std::string, std::less<>> names;  // of the running game, by key; "#" and a number: of an item
+    int texts_from = 0;
+    std::vector<std::string> texts;
+    std::unordered_map<std::string, int> known_texts;
+    std::unordered_map<int, ImagePtr> icons;
+    Work work{"level page"};                  // the last one: its thread ends before anything else goes
+
+    explicit Body(From f) : from(std::move(f)), room(from.signs, from.figure, [this](const std::string& key) { return words_of(key); }), chapter(from.file, [this](art::Sign which) { return room.sign(which); }, [this](const std::string& figure) { return room.person(figure); }, [this](const std::string& key) { return words_of(key); }, [this](int item) { return item_icon(item); }) {}
+
+    // ---- names and pictures
+    const std::string& named(const std::string& key, auto&& ask) {
+        std::string& known = names[key];
+        if (known.empty()) known = ask();
+        return known;
+    }
+    const std::string& message(const std::string& key) { return named(key, [&] { return from.message(key); }); }
+    const std::string& item_name(int item) { return named('#' + std::to_string(item), [&] { return from.name(item); }); }
+    ImagePtr icon(int which) {
+        const auto [i, is_new] = icons.try_emplace(which);
+        if (is_new)
+            work.run([this, which]() -> std::function<void()> {
+                ImagePtr made = image_of(from.icons(which));
+                return [this, which, made] { icons[which] = made; };
+            });
+        return i->second;
+    }
+    ImagePtr item_icon(int item) { return icon(from.icon(item)); }
+
+    // ---- pieces, in the design's measure
+    Piece& put(Piece::Kind kind, const Rect& r, float alpha = 1) {
+        Piece& p = pieces.emplace_back();
+        p.kind = kind, p.x = r.x * unit, p.y = r.y * unit, p.w = r.w * unit, p.h = r.h * unit, p.alpha = alpha;
+        return p;
+    }
+    void plate(const Rect& r, uint32_t rgb, float bright, float alpha = 1, float round = kRound) {
+        Piece& p = put(Piece::Plate, r, alpha);
+        p.colour = shade(rgb, bright), p.size = round * unit;
+    }
+    void picture(const ImagePtr& image, const Rect& r, float alpha = 1) {
+        if (!image) return;
+        const float times = std::min(r.w / (float)image->w, r.h / (float)image->h), w = times * (float)image->w, h = times * (float)image->h;
+        Piece& p = put(Piece::Picture, {r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h}, alpha);
+        p.image = image, p.which = (int)image->id;
+    }
+    int text_id(std::string_view s) {
+        const auto [i, is_new] = known_texts.try_emplace(std::string(s), texts_from + (int)texts.size());
+        if (is_new) texts.emplace_back(s);
+        return i->second;
+    }
+    void text(std::string_view s, const Rect& r, float size, uint32_t rgb = kLetters, int align = 0, float alpha = 1, Piece::Kind kind = Piece::Text) {
+        if (s.empty()) return;
+        const int which = text_id(s);
+        Piece& p = put(kind, r, alpha);
+        p.which = which, p.colour = rgb, p.size = size * unit, p.align = align;
+    }
+    void word(Word w, const Rect& r, uint32_t rgb = kLetters, int align = 0, float alpha = 1, int lines = 1) {
+        Piece& p = put(Piece::Words, r, alpha);
+        p.which = (int)w, p.colour = rgb, p.size = kWord * unit, p.align = align, p.count = lines;
+    }
+    // What `draw` puts there is a button. While it is held it is a little smaller.
+    void button(const Button& b, const Rect& r, auto&& draw) { button(b, r, r, draw); }
+    void button(const Button& b, const Rect& r, const Rect& area, auto&& draw) {
+        const size_t from_here = pieces.size();
+        draw();
+        buttons.push_back({b, area});
+        if (!held || *held != b || !on_it) return;
+        const float x = (r.x + r.w / 2) * unit, y = (r.y + r.h / 2) * unit;
+        for (size_t i = from_here; i < pieces.size(); i++) {
+            Piece& p = pieces[i];
+            p.x = lerp(x, p.x, kHeld), p.y = lerp(y, p.y, kHeld), p.w *= kHeld, p.h *= kHeld, p.size *= kHeld;
+        }
+    }
+
+    // ---- the page
+    void head(const Rect& r) {
+        const Figures& f = plan.figures;
+        if (told >= 0) {
+            picture(room.sign((art::Sign)told), {r.x, r.y, r.h, r.h});
+            word(kind_word(told), {r.x + r.h + kGap, r.y, r.w - r.h - kGap, r.h}, kLetters, -1);
+            pieces.back().align = -1, pieces.back().which |= (int)shown_word(told) << 8;
+            return;
+        }
+        read.push_back({r, Word::None, (f.chapter ? part() + "  " : "") + place()});
+        float x = r.x;
+        if (f.chapter) {
+            const Rect tag{x, r.y, 180, r.h};
+            plate(tag, colour, kChosen);
+            text(part(), tag, kText);
+            x += tag.w + kGap;
+        }
+        text(place(), {x, r.y, r.right() - x, r.h}, kName, kLetters, -1);
+    }
+    std::string part() const { return std::to_string(plan.figures.chapter) + '-' + std::to_string(plan.figures.part); }
+    std::string place() {
+        // Where the player is now says more than the door: a lift leads on in the same room
+        const std::string here = plan.figures.chapter || strcmp(plan.room, s.room) != 0 ? std::string() : chapter_title(plan.room, s.place);
+        const std::string& name = message(here.empty() ? place_key(plan.room, s.door, plan.figures) : here);
+        return floor() ? name + "  " + message("dungeon_002") + ' ' + std::to_string((floor() - 1) % 100 + 1) : name;
+    }
+    static Word kind_word(int sign) {
+        switch ((art::Sign)sign) {
+            case art::Sign::People: return Word::People;
+            case art::Sign::Shop: return Word::Shops;
+            case art::Sign::Things: return Word::Things;
+            case art::Sign::Save: return Word::Save;
+            default: return Word::Places;
+        }
+    }
+    Word shown_word(int sign) const { return signs() >> sign & 1 ? Word::Shown : Word::Hidden; }
+    int here() const { return chapter_room(plan.room, s.place); }  // where the player is for the chapter's map
+    size_t missing_cards() const { return chapter_cards(here(), s).size(); }
+    // Who can be there, from the left, and from the right what the maps show, each kind to be switched off; one that nothing is left of has no button.
+    void people_and_filters(Rect r, float second_row = 0) {
+        const float step = std::min(r.w / (second_row ? 6 : 10), 150.0f);
+        const auto at = [&](float x) { return Rect{x + 4, r.y + 4, step - 8, r.h - 8}; };
+        constexpr art::Sign kHeads[] = {art::Sign::Mario, art::Sign::Peach, art::Sign::Bowser, art::Sign::Luigi};
+        float x = r.x;
+        for (int i = 0; i < 4; i++) {
+            if (!(s.characters >> i & 1)) continue;
+            const Rect plate_of = at(x);
+            button({Button::Character, kFirstCharacter + i}, plate_of, {x, r.y, step, r.h}, [&] {
+                plate(plate_of, colour, s.character == i ? kChosen : kPlate);
+                picture(room.sign(kHeads[i]), inset(plate_of, 12));
+            });
+            x += step;
+        }
+        uint32_t kinds = room.kinds() | (uint32_t)stage_things << (int)art::Sign::Things;
+        for (const int one : chapter_open(here(), s, choices.spoilers)) {
+            const Counts all = chapter_counts(one, s, choices.spoilers);
+            for (size_t i = 0; i < all.size(); i++) kinds |= (uint32_t)(all[i] != 0) << i;
+        }
+        x = r.right(), r.y += second_row;
+        if (const size_t missing = missing_cards()) {
+            x -= step;
+            const Rect plate_of = at(x);
+            button({Button::Cards}, plate_of, {x, r.y, step, r.h}, [&] {
+                plate(plate_of, colour, 0.12f);
+                picture(icon(kCardIcon), inset(plate_of, 12), 0.45f);
+                text(std::to_string(missing), {plate_of.x + 4, plate_of.bottom() - 50, plate_of.w - 10, 48}, kWord, kLetters, 1);
+            });
+        }
+        for (const art::Sign one : {art::Sign::Things, art::Sign::Save, art::Sign::Shop, art::Sign::People, art::Sign::Places}) {
+            const int i = (int)one;
+            if (!(kinds >> i & 1)) continue;
+            x -= step;
+            const Rect plate_of = at(x);
+            button({Button::Filter, i}, plate_of, {x, r.y, step, r.h}, [&] {
+                const bool on = signs() >> i & 1;
+                plate(plate_of, colour, on ? 0.35f : 0.12f);
+                picture(room.sign(one), inset(plate_of, 14), on ? 1 : 0.25f);
+            });
+        }
+    }
+    void bar(const Rect& r, uint32_t rgb, float full) {
+        const Rect all{r.x + 18, r.bottom() - 12, r.w - 36, 6};
+        plate(all, colour, 0.35f, 1, 0), plate({all.x, all.y, all.w * std::clamp(full, 0.0f, 1.0f), all.h}, rgb, 0.8f, 1, 0);
+    }
+    void counter(const Rect& r, Word what, const std::string& number, uint32_t rgb, float full) {
+        read.push_back({r, what, number});
+        plate(r, colour, kPlate);
+        word(what, {r.x + 18, r.y + 4, r.w - 36, 48}, kFaint, -1);
+        text(number, {r.x + 18, r.y + 50, r.w - 36, 56}, kText, kLetters, 1);
+        if (rgb) bar(r, rgb, full);
+    }
+    std::string hp() const { return std::to_string(plan.figures.hp) + " / " + std::to_string(plan.figures.most_hp); }
+    std::string score() const { return std::to_string(plan.figures.score) + (plan.figures.next_score ? " / " + std::to_string(plan.figures.next_score) : ""); }
+    void counters(const Rect& r) {
+        const Figures& f = plan.figures;
+        const bool two = shape == &kHigh;
+        const float few = two ? (r.w - kGap) / 2 : (r.w - 2 * kGap) * 0.275f;
+        const Rect first{r.x, r.y, few, kCounterTall}, last{r.right() - few, r.y, few, kCounterTall};
+        const Rect middle = two ? Rect{r.x, r.y + kCounterTall + kGap, r.w, kCounterTall} : Rect{first.right() + kGap, r.y, last.x - first.right() - 2 * kGap, kCounterTall};
+        counter(first, Word::Hp, hp(), kHp, (float)f.hp / (float)std::max(1, f.most_hp));
+        counter(middle, Word::Score, score(), kScore, f.next_score ? (float)f.score / (float)f.next_score : 1);
+        counter(last, Word::Coins, std::to_string(f.coins), 0, 0);
+    }
+    // Takes its room from that of the maps
+    void bosses(Rect& r) {
+        const auto count = std::ranges::count_if(s.bosses, [](const auto& b) { return b.card != 0; });
+        if (!choices.boss_hp || !count) return;
+        const bool beside = shape == &kLow, below = shape == &kHigh && r.h > 1000;  // the one or the others
+        const float w = beside ? 560 : below ? r.w : (r.w - (float)(count - 1) * kGap) / (float)count, h = beside ? std::min(kCounterTall, (r.h - 2 * kGap) / 3) : kCounterTall;
+        for (int i = 0; i < count; i++) {
+            const auto& b = s.bosses[i];
+            const Rect at{beside ? r.right() - w : r.x + (below ? 0 : (float)i * (w + kGap)), r.y + (beside || below ? (float)i * (h + kGap) : 0), w, h};
+            read.push_back({at, Word::Hp, item_name(b.card) + "  " + std::to_string(b.hp) + " / " + std::to_string(b.most_hp)});
+            plate(at, colour, kPlate);
+            text(item_name(b.card), {at.x + 18, at.y + 4, w - 36, h * 0.42f}, kWord, kLetters, -1);
+            text(std::to_string(b.hp) + " / " + std::to_string(b.most_hp), {at.x + 18, at.y + h * 0.44f, w - 36, h * 0.42f}, kWord, kLetters, 1);
+            bar(at, kHp, (float)b.hp / (float)b.most_hp);
+        }
+        if (beside) return void(r.w -= w + kGap);
+        const float took = (below ? (float)count : 1) * (h + kGap);
+        r.y += took, r.h -= took;
+    }
+    // ---- the maps
+    Tones tones() const { return {mix(colour, 0, 0.2f), mix(colour, 0xFFFFFF, 0.5f), mix(colour, 0, 0.65f)}; }
+    int floor() const { return !strncmp(plan.room, "dan_", 4) ? s.numbers[0] + 1 : 0; }  // of the two Pits: 1 to 200
+    // The name of a part of the town without that of the town, which stands over the map
+    std::string words_of(const std::string& text) {
+        if (!text.starts_with("place_") && !text.starts_with("dungeon_")) return text;
+        std::string name = message(text);
+        const bool other = text.starts_with("place_town_ura_");
+        if (chapter_title(plan.room, s.place).starts_with("place_town_ura_") != other) return name;  // of the other town all of it
+        const std::string &one = message(other ? "place_town_ura_02" : "place_town_02"), &two = message(other ? "place_town_ura_03" : "place_town_03");
+        size_t same = 0;
+        while (same < std::min(one.size(), two.size()) && one[same] == two[same]) same++;
+        while (same && (one[same] & 0xC0) == 0x80) same--;  // not in the middle of a letter
+        const std::string town = one.substr(0, std::min(same, one.find_first_of(" ,")));
+        const size_t at = town.empty() ? name.npos : name.find(town);
+        if (at == name.npos) return name;
+        size_t from = at;
+        if (at > 2 && at + town.size() < name.size())  // "de", "di" before it
+            if (const size_t gap = name.rfind(' ', at - 2); gap != name.npos && at - gap <= 4) from = gap;
+        name.erase(from, at - from + town.size());
+        constexpr const char* kBetween = " ,-:";
+        name.erase(0, name.find_first_not_of(kBetween));
+        name.erase(name.find_last_not_of(kBetween) + 1);
+        return name;
+    }
+    // Paper with what is on it, and all of it is a button
+    bool field(const Button& b, const Rect& r, const std::vector<Sprite>& all) {
+        if (all.empty()) return false;
+        buttons.push_back({b, r});
+        Piece& clip = put(Piece::Field, r);
+        clip.colour = kPaper, clip.size = kRound * unit;
+        for (const Sprite& one : all) {
+            if (!one.text.empty()) {
+                const Rect at{r.x + one.x / unit, r.y + one.y / unit, one.w / unit, one.h / unit};
+                Piece& p = put(Piece::Plate, at, 0.9f * one.alpha);
+                p.colour = kLight, p.size = 8 * unit;
+                text(one.text, {at.x + 4, at.y, at.w - 8, at.h}, at.h * 0.92f, kInk, 0, one.alpha);
+                continue;
+            }
+            Piece& p = pieces.emplace_back();
+            p.kind = Piece::Picture, p.x = r.x * unit + one.x, p.y = r.y * unit + one.y, p.w = one.w, p.h = one.h, p.alpha = one.alpha, p.count = one.count, p.image = one.image, p.which = (int)one.image->id;
+        }
+        put(Piece::End, {});
+        return true;
+    }
+    // Rooms that are all alike: rows of numbers. `now`: the place of the player's, or -1. Returns how high they are.
+    float stages(const Rect& r, int count, int now, auto&& label, auto&& things) {
+        constexpr float kBetween = 6, kLeast = 82, kCell = 92;
+        const int across = std::min(count, (int)((r.w + kBetween) / (kLeast + kBetween))), rows = (count + across - 1) / across;
+        const float w = (r.w - kBetween * (float)(across - 1)) / (float)across, all = (float)rows * (kCell + kBetween) - kBetween;
+        for (int i = 0; i < count; i++) {
+            const Rect at{r.x + (float)(i % across) * (w + kBetween), r.bottom() - all + (float)(i / across) * (kCell + kBetween), w, kCell};
+            plate(at, colour, i == now ? kChosen + 0.15f : i < now ? 0.12f : 0.25f, 1, 8);
+            text(std::to_string(label(i)), {at.x + 2, at.y + 2, w - 4, 48}, kWord, i < now ? kFaint : kLetters);
+            const bool has = things(i);
+            stage_things |= has;
+            if (has && signs() >> (int)art::Sign::Things & 1) picture(room.sign(art::Sign::Things), {at.x + 2, at.y + 52, w - 4, 36});
+        }
+        return all;
+    }
+    float stages(const Rect& r) {
+        stage_things = false;
+        if (const int now = floor()) {  // the chest of each tenth floor
+            const int from = now > 100 ? 100 : 0;
+            return stages(r, 10, (now - from - 1) / 10, [](int i) { return 10 * (i + 1); }, [&](int i) { return i < 9 && !s.flag((uint32_t)(433 + i + (from ? 9 : 0))); });
+        }
+        return 0;
+    }
+    void maps(const Rect& r, const std::shared_ptr<const Live>& live, float seconds) {
+        if (large != was_large) {
+            if ((veil += seconds / kVeil) >= 1) was_large = large, veil = 1, veiled = 0;
+        } else if (veil > 0) {
+            veiled += seconds;
+        }
+        const float numbers = stages(r);
+        const bool rooms = !chapter_page(here()).empty();
+        Rect of_room = r, of_chapter = r;
+        if (rooms) {
+            // The two maps lie beside or below each other, whichever lets the chapter's map be larger: a town is high, a part of the story mostly wide.
+            const auto [wide, high] = chapter_size(here(), s, choices.spoilers);
+            const float share = was_large ? kLargeShare : kSmallShare, across = std::round((r.w - kGap) * share), down = std::round((r.h - kGap) * share);
+            const auto size_of = [&, wide = wide, high = high](float w, float h) { return std::min({w / wide, kLargestAcross, h / high, kLargestDown}); };  // what is small there decides
+            if (size_of(across, r.h) > size_of(r.w, down)) of_chapter.w = across, of_chapter.x = r.right() - across, of_room.w = r.w - across - kGap;
+            else of_chapter.h = down, of_chapter.y = r.bottom() - down, of_room.h = r.h - down - kGap;
+        } else if (numbers) {
+            of_room.h = r.h - numbers - kGap;
+        }
+        const auto size = [&](float v) { return std::round(v * unit); };
+        there = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs()));
+        if (rooms) there &= field({Button::Chapter}, of_chapter, chapter.show(plan.room, s, tones(), size(of_chapter.w), size(of_chapter.h), unit, choices.spoilers, signs()));
+        if (large == was_large && veil > 0 && (there || veiled > kLongestVeil)) veil = std::max(0.0f, veil - seconds / kVeil);
+        if (veil > 0) plate({r.x - 4, r.y - 4, r.w + 8, r.h + 8}, colour, kGround, veil, 0);
+    }
+    // One of the row below: a picture with a word
+    void key(const Button& b, const Rect& r, bool chosen, Word what, auto&& draw) {
+        button(b, inset(r, 4), r, [&] {
+            plate(inset(r, 4), colour, chosen ? kChosen : kPlate);
+            draw(Rect{r.x + 12, r.y + 12, r.w - 24, r.h - 68});
+            word(what, {r.x + 4, r.bottom() - 54, r.w - 8, 46});
+        });
+    }
+    void keys(const Rect& r) {
+        const bool pixls = s.pixls >> 1, next_text = chapter_fortune(s) >= 0;
+        const int count = 3 + pixls + next_text;
+        int i = 0;
+        const auto next = [&] {
+            const int line = i / shape->keys, in_line = std::min(count - line * shape->keys, shape->keys), at = i++ % shape->keys;
+            const float w = r.w / (float)in_line;
+            return Rect{r.x + (float)at * w, r.bottom() - kButtonsTall * (float)((count - 1) / shape->keys + 1 - line), w, kButtonsTall};
+        };
+        if (pixls)
+            key({Button::Pixls}, next(), open == OfPixls, Word::Pixls, [&](const Rect& r) {
+                const bool with = s.pixl >= kFirstPixl;
+                int which = with ? s.pixl : kFirstPixl;
+                while (!with && which < kFirstPixl + kPixls - 1 && !(s.pixls >> (which - kFirstPixl + 1) & 1)) which++;
+                picture(item_icon(which), r, with ? 1 : 0.4f);
+            });
+        key({Button::Items}, next(), open == OfItems, Word::Items, [&](const Rect& r) { picture(icon(kDrinkIcon), r); });
+        if (next_text) key({Button::Next}, next(), open == OfNext, Word::WhatNext, [&](const Rect& r) { picture(icon(kNextIcon), r); });
+        key({Button::GameMenu}, next(), false, Word::GameMenu, [&](const Rect& r) { picture(icon(kMenuIcon), r); });
+        key({Button::Settings}, next(), false, Word::Settings, [&](const Rect& r) { picture(icon(kSettingsIcon), r); });
+    }
+
+    // The Pixls or the items to choose from, over the map
+    void list(const Rect& r, float seconds) {
+        opened = std::clamp(opened + (open ? seconds : -seconds) / kOpens, 0.0f, 1.0f);
+        if (open) seen = open;
+        if (armed >= 0 && ((armed_for += seconds) > kArmed || open != OfItems || s.items[armed] != armed_item)) armed = -1;
+        if (opened <= 0) return;
+        const float a = opened;
+        plate(r, colour, 0.14f, a);
+        // nothing under it can be touched
+        std::erase_if(buttons, [&](const auto& b) { return in(r, b.second.x + b.second.w / 2, b.second.y + b.second.h / 2); });
+        std::erase_if(read, [&](const Read& b) { return in(r, b.at.x + b.at.w / 2, b.at.y + b.at.h / 2); });
+        const size_t before = buttons.size();
+        if (seen == OfNext) advice(r, a);
+        else if (seen == OfCards) cards(r, a);
+        else choice(r, a);
+        if (!open) buttons.resize(before);
+    }
+    void close(const Rect& at, float a) {
+        button({Button::Close}, at, [&] {
+            plate(at, colour, 0.3f, a);
+            word(Word::Close, inset(at, 8), kLetters, 0, a);
+        });
+    }
+    void choice(const Rect& r, float a) {
+        const int kAcross = shape->across, kDown = shape->down;
+        const float w = (r.w - (float)(kAcross + 1) * kGap) / (float)kAcross, h = (r.h - (float)(kDown + 1) * kGap) / (float)kDown;
+        for (int i = 0; i < kAcross * kDown; i++) {
+            const Rect at{r.x + kGap + (float)(i % kAcross) * (w + kGap), r.y + kGap + (float)(i / kAcross) * (h + kGap), w, h};
+            const Rect of{at.x + 12, at.y + 8, w - 24, h - 122}, below{at.x + 8, at.bottom() - 110, w - 16, 106};
+            if (i == kAcross * kDown - 1) {
+                close(at, a);
+            } else if (seen == OfPixls) {
+                if (i >= kPixls || !(s.pixls >> (i + 1) & 1)) continue;
+                button({Button::Pixl, kFirstPixl + i}, at, [&] {
+                    plate(at, colour, s.pixl == kFirstPixl + i ? kChosen : 0.25f, a);
+                    picture(item_icon(kFirstPixl + i), of, a);
+                    text(item_name(kFirstPixl + i), below, kWord, kLetters, 0, a, Piece::Paragraph);
+                });
+            } else if (i < (int)std::size(s.items) && s.items[i] > 0) {
+                button({Button::Item, i + 1}, at, [&] {
+                    const bool again = armed == i;
+                    plate(at, colour, again ? 0.6f : 0.25f, a);
+                    picture(item_icon(s.items[i]), of, a);
+                    if (again) word(Word::TapAgain, below, 0xFFFFFF, 0, a, 2);
+                    else text(item_name(s.items[i]), below, kWord, kLetters, 0, a, Piece::Paragraph);
+                });
+            }
+        }
+    }
+    // The Catch Cards that this part of the story still has
+    void cards(const Rect& r, float a) {
+        const int kAcross = shape->card_across, kDown = shape->card_down, kEach = kAcross * kDown - 2;
+        const std::vector<int> all = chapter_cards(here(), s);
+        const int count = ((int)all.size() + kEach - 1) / kEach;
+        card_page = count ? card_page % count : 0;
+        const float w = (r.w - (float)(kAcross + 1) * kGap) / (float)kAcross, h = (r.h - (float)(kDown + 1) * kGap) / (float)kDown;
+        const auto cell = [&](int i) { return Rect{r.x + kGap + (float)(i % kAcross) * (w + kGap), r.y + kGap + (float)(i / kAcross) * (h + kGap), w, h}; };
+        for (int i = 0; i < kEach && card_page * kEach + i < (int)all.size(); i++) {
+            const Rect at = cell(i);
+            const int item = all[(size_t)(card_page * kEach + i)];
+            if (open) read.push_back({at, Word::None, item_name(item)});
+            plate(at, colour, 0.22f, a);
+            picture(item_icon(item), {at.x + 6, at.y + 14, 80, h - 28}, a);
+            text(item_name(item), {at.x + 92, at.y + 4, w - 96, h - 8}, kWord, kLetters, -1, a, Piece::Paragraph);
+        }
+        if (count > 1) {
+            const Rect at = cell(kEach);
+            button({Button::CardPage}, at, [&] {
+                plate(at, colour, 0.3f, a);
+                text(std::to_string(card_page + 1) + " / " + std::to_string(count) + "  >", inset(at, 10), kWord, kLetters, 0, a);
+            });
+        }
+        close(cell(kEach + 1), a);
+    }
+    // What the fortune teller in Flipside would say now, from the disc, in the game's language
+    void advice(const Rect& r, float a) {
+        if (!fortunes_asked && !message(kNameOfAPlace).empty()) {
+            fortunes_asked = true;
+            work.run([this, name = message(kNameOfAPlace)]() -> std::function<void()> {
+                auto read = std::make_shared<std::map<int, std::string>>(read_fortunes(name));
+                return [this, read] { fortunes = std::move(*read); };
+            });
+        }
+        if (const auto i = fortunes.find(chapter_fortune(s)); i != fortunes.end()) {
+            if (open) read.push_back({{r.x + 60, r.y + 40, r.w - 120, r.h - 200}, Word::None, i->second});
+            text(i->second, {r.x + 60, r.y + 40, r.w - 120, r.h - 200}, 50, kLetters, 0, a, Piece::Paragraph);
+        }
+        close({r.x + r.w / 2 - 180, r.bottom() - 136, 360, 120}, a);
+    }
+    // Each language has a folder; the one that the game reads has this text for the place.
+    static constexpr const char* kNameOfAPlace = "place_town_02";
+    std::map<int, std::string> read_fortunes(const std::string& place) const {
+        std::map<int, std::string> out;
+        for (const std::string folder : {"JP", "KR", "UK", "US", "GE", "FR", "SP", "IT"}) {
+            const bool japanese = folder == "JP";
+            const auto words = [&](std::string_view text) { return japanese ? item_names::from_japanese(item_names::plain(text, true)) : item_names::plain(text); };
+            const auto texts_of = [&](const char* name, auto&& take) {
+                std::vector<uint8_t> file;
+                if (!from.file("msg/" + folder + '/' + name, file)) return;
+                const std::string_view all((const char*)file.data(), file.size());
+                for (size_t at = 0; at < all.size();) {
+                    const size_t end = all.find('\0', at), last = end == all.npos ? end : all.find('\0', end + 1);
+                    if (last == all.npos) return;
+                    take(all.substr(at, end - at), all.substr(end + 1, last - end - 1));
+                    at = last + 1;
+                }
+            };
+            bool is_it = false;
+            texts_of("global.txt", [&](std::string_view key, std::string_view text) {
+                if (key == kNameOfAPlace) is_it = words(text) == place;
+            });
+            if (!is_it) continue;
+            constexpr std::string_view kKey = "fortune_teller_";
+            texts_of("machi.txt", [&](std::string_view key, std::string_view text) {
+                if (!key.starts_with(kKey)) return;
+                std::string one = words(text), line;
+                for (const char c : one)
+                    if (c != '\n') line += c;
+                    else if (!line.empty() && line.back() != ' ' && !japanese) line += ' ';
+                out[atoi(std::string(key.substr(kKey.size())).c_str())] = line;
+            });
+            break;
+        }
+        return out;
+    }
+
+    void draw(const std::shared_ptr<const Live>& live, float seconds) {
+        pieces.clear(), buttons.clear(), read.clear();
+        if (texts.size() > kMostTexts) texts_from += (int)texts.size(), texts.clear(), known_texts.clear();
+        plate({0, 0, wide, tall}, colour, kGround, 1, 0);
+        if (told >= 0 && (told_for += seconds) > kTold) told = -1;
+        const Rect all = inset({0, 0, wide, tall}, kEdge);
+        const bool low = shape == &kLow, high = shape == &kHigh;
+        const float below = high ? 2 * kTouch + 2 * kButtonsTall : low ? kButtonsTall : kTouch + kButtonsTall, top = low ? kCounterTall : kHeadTall + kGap + (high ? 2 * kCounterTall + kGap : kCounterTall);
+        head({all.x, all.y, low ? 1000 : all.w, low ? kCounterTall : kHeadTall});
+        counters(low ? Rect{all.x + 1000 + kGap, all.y, all.w - 1000 - kGap, top} : Rect{all.x, all.y + kHeadTall + kGap, all.w, top - kHeadTall - kGap});
+        Rect map{all.x, all.y + top + kGap, all.w, all.h - top - below - 2 * kGap};
+        // the lists take the room of what isn't needed meanwhile
+        const Rect over{map.x, low ? all.y : map.y, map.w, low ? map.bottom() - all.y : all.bottom() - (high ? 2 * kButtonsTall : kButtonsTall) - kGap - map.y};
+        bosses(map);
+        maps(map, live, seconds);
+        const float row = all.bottom() - below;
+        if (low) {
+            const float side = std::clamp(all.w * 0.48f, 1106.0f, 1500.0f);
+            people_and_filters({all.x, row + (kButtonsTall - kTouch) / 2, side, kTouch}), keys({all.x + side + kGap, row, all.w - side - kGap, kButtonsTall});
+        } else {
+            people_and_filters({all.x, row, all.w, kTouch}, high ? kTouch : 0), keys({all.x, row + (high ? 2 : 1) * kTouch, all.w, below - (high ? 2 : 1) * kTouch});
+        }
+        list(over, seconds);
+    }
+
+    // ---- touches
+    bool allowed(const Button& b) const {
+        if (b.what == Button::Settings) return plan.touch != Touch::None;
+        return plan.touch == Touch::All || (b.what == Button::GameMenu && plan.touch == Touch::Menus);
+    }
+    const Button* at(float x, float y) const {
+        for (auto i = buttons.rbegin(); i != buttons.rend(); ++i)
+            if (in(i->second, x / unit, y / unit)) return allowed(i->first) ? &i->first : nullptr;
+        return nullptr;
+    }
+    Order wish(int value) {
+        if (s.moment != Moment::Play) return {};  // a scene: nothing happens, and nothing is heard
+        open = None;
+        return {Order::Switch, value | mods::kAloud};
+    }
+    Order press(const Button& b) {
+        const bool plays = s.moment == Moment::Play;
+        switch (b.what) {
+            case Button::Room:
+                if (large) large = false;
+                else whole = !whole;
+                return {Order::Nothing, 0, Order::Cursor};
+            case Button::Chapter:
+                large = !large;
+                return {Order::Nothing, 0, Order::Cursor};
+            case Button::Character: case Button::Pixl:
+                if (b.value == (b.what == Button::Pixl ? s.pixl : kFirstCharacter + s.character)) return {plays ? Order::Refused : Order::Nothing};
+                return wish(b.value);
+            case Button::Filter:
+                choices.hidden ^= 1u << b.value, told = b.value, told_for = 0;
+                return {Order::Filters, (int)choices.hidden, Order::Cursor};
+            case Button::CardPage: return card_page++, Order{Order::Nothing, 0, Order::Cursor};
+            case Button::Pixls: case Button::Items: case Button::Cards: case Button::Next: {
+                const List which = b.what == Button::Pixls ? OfPixls : b.what == Button::Items ? OfItems : b.what == Button::Cards ? OfCards : OfNext;
+                open = open == which ? None : which, armed = -1;
+                return {Order::Nothing, 0, open ? Order::Decide : Order::Cancel};
+            }
+            case Button::Item: {
+                const int i = b.value - 1;
+                if (armed == i) return wish(s.items[i]);
+                armed = i, armed_item = s.items[i], armed_for = 0;
+                return {Order::Nothing, 0, Order::Cursor};
+            }
+            case Button::GameMenu:
+                if (!plays && s.menu != kPlusMenu && s.menu != kMinusMenu) return {};
+                open = None;
+                return {Order::GameMenu};
+            case Button::Settings:
+                open = None;
+                return {Order::OwnMenu};
+            default:
+                open = None;
+                return {Order::Nothing, 0, Order::Cancel};
+        }
+    }
+};
+
+LevelPage::LevelPage(From from) : body_(std::make_unique<Body>(std::move(from))) {}
+LevelPage::~LevelPage() = default;
+bool LevelPage::there() const { return body_->there; }
+void LevelPage::choose(const Choices& c) { body_->choices = c; }
+
+const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, const std::shared_ptr<const Live>& live, float w, float h, float seconds) {
+    Body& b = *body_;
+    b.work.take();
+    if (plan.loads != b.plan.loads) b.names.clear();
+    if (strcmp(plan.room, b.plan.room)) b.whole = false;
+    if (strcmp(plan.room, b.plan.room) || plan.touch == Touch::None) b.open = Body::None, b.held.reset(), b.told = -1;
+    b.plan = plan, b.s = s;
+    const auto unit = [&](const Arrangement& a) { return std::min(w / a.wide, h / a.tall); };
+    b.shape = &kUsual;
+    for (const Arrangement* a : {&kLow, &kHigh}) if (unit(*a) > unit(*b.shape)) b.shape = a;
+    b.unit = unit(*b.shape), b.wide = w / b.unit, b.tall = h / b.unit;
+    b.colour = kColours[std::clamp(plan.figures.chapter, 0, (int)std::size(kColours) - 1)];
+    b.draw(live, seconds);
+    return b.pieces;
+}
+
+Order LevelPage::touch(Finger what, float x, float y) {
+    Body& b = *body_;
+    if (what == Finger::Lost) return b.held.reset(), Order{};
+    const Button* const under = b.at(x, y);
+    if (what == Finger::Down) return b.held = under ? std::optional(*under) : std::nullopt, b.on_it = under, Order{};
+    if (!b.held) return {};
+    b.on_it = under && *under == *b.held;
+    if (what == Finger::Moves) return {};
+    const Button pressed = *b.held;
+    b.held.reset();
+    return b.on_it ? b.press(pressed) : Order{};
+}
+
+const std::string& LevelPage::text(int which) const {
+    static const std::string kNone;
+    const int i = which - body_->texts_from;
+    return i >= 0 && i < (int)body_->texts.size() ? body_->texts[(size_t)i] : kNone;
+}
+
+void LevelPage::finish() { body_->room.finish(), body_->chapter.finish(), body_->work.finish(); }
+std::vector<Spoken> LevelPage::spoken() {
+    Body& b = *body_;
+    std::vector<Spoken> all;
+    const auto say = [&](int id, const Rect& r, Word word, const std::string& text = {}, int state = -1, bool taps = false) {
+        all.push_back({id, r.x * b.unit, r.y * b.unit, r.w * b.unit, r.h * b.unit, word, text.empty() ? -1 : b.text_id(text), state, taps});
+    };
+    if (b.plan.touch == Touch::None) return all;
+    for (const auto& [r, word, text] : b.read) say((int)all.size(), r, word, text);
+    for (const auto& [button, r] : b.buttons) {
+        if (!b.allowed(button)) continue;
+        Word word = Word::None;
+        std::string text;
+        int state = -1;
+        switch (button.what) {
+            case Button::Filter: word = Body::kind_word(button.value), state = b.signs() >> button.value & 1; break;
+            case Button::Cards: word = Word::Cards, text = std::to_string(b.missing_cards()); break;
+            case Button::CardPage: word = Word::Cards, text = std::to_string(b.card_page + 1); break;
+            case Button::Next: word = Word::WhatNext; break;
+            case Button::Room: word = Word::RoomMap; break;
+            case Button::Chapter: word = Word::LevelMap; break;
+            case Button::Character: text = b.item_name(button.value), state = b.s.character == button.value - kFirstCharacter; break;
+            case Button::Pixls: word = Word::Pixls, text = b.s.pixl >= kFirstPixl ? b.item_name(b.s.pixl) : ""; break;
+            case Button::Items: word = Word::Items; break;
+            case Button::GameMenu: word = Word::GameMenu; break;
+            case Button::Settings: word = Word::Settings; break;
+            case Button::Pixl: text = b.item_name(button.value), state = b.s.pixl == button.value; break;
+            case Button::Item: text = b.item_name(b.s.items[button.value - 1]), word = b.armed == button.value - 1 ? Word::TapAgain : Word::None; break;
+            default: word = Word::Close;
+        }
+        say(1000 * (button.what + 1) + button.value, r, word, text, state, true);
+    }
+    return all;
+}
+std::string LevelPage::map() const { return body_->room.describe() + " | " + body_->chapter.describe(); }
+std::string LevelPage::describe() const {
+    std::string out;
+    for (const auto& [b, r] : body_->buttons)
+        if (body_->allowed(b)) out += (out.empty() ? "" : " ") + name(b) + (b.what == Button::Item && body_->armed == b.value - 1 ? "!" : "");
+    for (const Piece& p : body_->pieces)
+        if (p.kind == Piece::Text || p.kind == Piece::Paragraph) out += " \"" + text(p.which) + '"';
+    return out;
+}
+bool LevelPage::find(const std::string& button, float& x, float& y) const {
+    for (const auto& [b, r] : body_->buttons)
+        if (name(b) == button) return x = (r.x + r.w / 2) * body_->unit, y = (r.y + r.h / 2) * body_->unit, true;
+    return false;
+}
+
+}  // namespace hud

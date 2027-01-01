@@ -61,11 +61,13 @@ float alpha_of(const Pipeline& p, const State& s, float raster, float texture) {
     return std::clamp(r[0], 0.0f, 1.0f);
 }
 
-// How much alpha the texture needs so that the draw hides what is behind it: 0 always, above 1 never.
-float least_alpha(const Pipeline& p, const State& s, float raster) {
+// How much alpha the texture needs so that the draw hides what is behind it, or with `over`, so that it can be seen at all: 0 always, above 1 never.
+float least_alpha(const Pipeline& p, const State& s, float raster, bool over) {
+    constexpr float kSeen = 0.1f;
     if (!(p.blend & 8)) return 2;  // it leaves the colours alone
     bool half = false;
-    if (p.blend & 1) {
+    if (over) {
+    } else if (p.blend & 1) {
         const uint32_t behind = bits(p.blend, 5, 3);
         if (p.blend >> 11 & 1 || (behind != 0 && behind != 5)) return 2;  // light on what is there
         half = behind == 5;
@@ -74,7 +76,7 @@ float least_alpha(const Pipeline& p, const State& s, float raster) {
     }
     const auto hides = [&](float texture) {
         const float a = alpha_of(p, s, raster, texture);
-        if (half && a < 0.5f) return false;
+        if ((half && a < 0.5f) || (over && p.blend & 1 && a < kSeen)) return false;
         const bool first = passes(bits(p.alpha_test, 0, 3), a, float(s.alpha & 255) / 255), second = passes(bits(p.alpha_test, 3, 3), a, float(s.alpha >> 8 & 255) / 255);
         switch (p.alpha_test >> 6) {
         case 0: return first && second;
@@ -108,10 +110,11 @@ Moves::Way Moves::take(const Scene& s) {
     float least = 0;
     int slot = -1;
     uint32_t coordinate = 0, channel = 3;
-    for (uint32_t n = s.from; n < s.to; ++n) {
+    bool one_coordinate = true;  // where its textures lie; a pattern that slides over one that stands does not move what is seen
+    const auto add = [&](uint32_t n, bool over) {
         const DrawCall& d = f.draws[n];
         const Pipeline& p = s.pipelines[d.pipeline];
-        if (p.topology != Topology::Triangles || p.cull == 3 || s.skip[n]) continue;
+        if (p.topology != Topology::Triangles || p.cull == 3 || s.skip[n]) return;
         const State& st = f.states[d.state];
         const std::vector<uint32_t>& words = d.vertices_in_frame ? f.vertices : s.cached;
         const uint32_t stride = layout_words(p.layout), place = layout_offset(p.layout, part::kPosition);
@@ -125,12 +128,14 @@ Moves::Way Moves::take(const Scene& s) {
             slot = -1;
             for (unsigned i = 0; i < p.stages && slot < 0; ++i)
                 if (p.order[i] >> 6 & 1) slot = p.order[i] & 7, coordinate = p.order[i] >> 3 & 7, channel = bits(p.swap[2 * bits(p.alpha_in[i], 2, 2) + 1], 2, 2);
-            least = least_alpha(p, st, raster);
+            one_coordinate = true;
+            for (unsigned i = 0; i < p.stages; ++i) one_coordinate &= !(p.order[i] >> 6 & 1) || (p.order[i] >> 3 & 7) == coordinate;
+            least = least_alpha(p, st, raster, over);
         }
-        if (least > 1) continue;
-        times[d.view] += d.object_count;
+        if (least > 1) return;
+        if (!over) times[d.view] += d.object_count;
 
-        Draw out{n, uint32_t(things.size()), place, least > 0 ? slot : -1, channel, least, false, false, true, d.vertices_in_frame};
+        Draw out{n, uint32_t(things.size()), place, least > 0 ? slot : -1, channel, least, false, false, true, d.vertices_in_frame && !over && one_coordinate, over, one_coordinate};
         const uint32_t source = slot >= 0 && coordinate < p.coords ? p.coord_source[coordinate] : ~0u;
         const bool has_coordinate = source != ~0u && bits(source, 4, 3) == 0;
         uint32_t size[2] = {1, 1};
@@ -140,7 +145,7 @@ Moves::Way Moves::take(const Scene& s) {
             const TextureUse& use = f.textures[d.textures].slot[slot];
             out.wraps_x = bits(use.mode0, 0, 2) != 0, out.wraps_y = bits(use.mode0, 2, 2) != 0;
             size[0] = bits(use.image, 0, 10) + 1, size[1] = bits(use.image, 10, 10) + 1;
-        } else if (out.slot >= 0) continue;
+        } else if (out.slot >= 0) return;
         draws.push_back(out);
 
         const View& v = f.views[d.view];
@@ -151,9 +156,9 @@ Moves::Way Moves::take(const Scene& s) {
             const Object& o = f.objects[d.first_object + i];
             const ObjectIdentity& id = f.identities[d.first_object + i];
             Known k{};
-            k.own = d.vertices_in_frame, k.layout = p.layout, k.vertices = o.vertices;
+            k.own = d.vertices_in_frame, k.layout = p.layout, k.vertices = o.vertices, k.count = id.vertices;
             uint32_t position = o.position;
-            if (p.layout & part::kMatrices && o.vertices < words.size()) position += words[o.vertices] & 63, ++counts.several_matrices;
+            if (p.layout & part::kMatrices && o.vertices < words.size()) position += words[o.vertices] & 63, counts.several_matrices += !over;
             float e[3][4];
             if (position + 3 > f.rows.size() || o.vertices + place + 3 > words.size()) position = 0;
             std::memcpy(e, &f.rows[position], sizeof e);
@@ -179,14 +184,16 @@ Moves::Way Moves::take(const Scene& s) {
                     if (!out.from_position) r[3] += r[2], r[2] = 0;
                     for (int j = 0; j < 4; ++j) r[j] *= times;
                 }
+            things.push_back({k.place, k.place, o.vertices, o.vertices});
+            if (over) continue;
             // without a list only what it looks like tells it from others; the order is the same from picture to picture
             struct { uint32_t list, place, vertices, kind; } name{id.list, id.place, id.vertices, uint32_t(id.primitive)};
             if (!id.list) name.place = slot >= 0 ? f.textures[d.textures].slot[slot].address : 0, name.kind |= p.layout << 8;
             k.key = hash64(&name, sizeof name);
             now_.things.push_back(k);
-            things.push_back({k.place, k.place, o.vertices, o.vertices, 0, 0});
         }
-    }
+    };
+    for (uint32_t n = s.from; n < s.to; ++n) add(n, false);
     counts.things = uint32_t(things.size());
     now_.flat = !f.views.empty() && f.views[size_t(std::ranges::max_element(times) - times.begin())].projection[6] != 0;
     vertices = now_.vertices;
@@ -204,7 +211,6 @@ Moves::Way Moves::take(const Scene& s) {
         const bool own = a.own && b.own && a.layout == b.layout;
         const float moved = way(a, b, own ? b.first : a.first);
         ++counts.found, counts.own_found += a.own;
-        a.number = b.number;
         a.moved = moved < 0 ? b.moved : moved;
         counts.seen += moved >= 0;
         if (moved > kJump && moved > kFaster * b.moved) {
@@ -245,19 +251,28 @@ Moves::Way Moves::take(const Scene& s) {
             n = n1, m = m1;
         }
     }
+    bool moves = false;
+    const auto same_vertices = [&](uint32_t n) {
+        const Known& k = now_.things[n];
+        const size_t words = size_t(k.count) * layout_words(k.layout), a = k.vertices, b = things[n].vertices_before;
+        return a == b || (a + words <= vertices.size() && b + words <= vertices.size() && !std::memcmp(&vertices[a], &vertices[b], words * 4));
+    };
     for (uint32_t n = 0; n < counts.things; ++n) {
-        counts.own_vertices += now_.things[n].own;
-        if (!now_.things[n].number) next_number_ = next_number_ % 0x7FFE + 1, now_.things[n].number = next_number_;
-        things[n].number = now_.things[n].number;
+        const Thing& t = things[n];
+        const bool own = now_.things[n].own;
+        counts.own_vertices += own;
+        if (!moves) moves = std::memcmp(&t.now, &t.before, sizeof t.now) || (own && !same_vertices(n));
     }
+    state = pipeline = ~0u;
+    for (uint32_t n = s.to; n < s.over; ++n) add(n, true);
     for (size_t n = 0; n < draws.size(); ++n)
-        for (size_t i = draws[n].first_thing, end = n + 1 < draws.size() ? draws[n + 1].first_thing : things.size(); i < end && !draws[n].slides; ++i)
+        for (size_t i = draws[n].first_thing, end = n + 1 < draws.size() ? draws[n + 1].first_thing : things.size(); i < end && draws[n].one_coordinate && !draws[n].slides; ++i)
             draws[n].slides = std::memcmp(things[i].now.coord, things[i].before.coord, sizeof things[i].now.coord) != 0;
     if (!std::exchange(has_before_, true)) return Way::First;
     if (now_.flat != before_.flat) return Way::OtherView;
     if (counts.found * 2 < counts.things) return Way::OtherRoom;
     if (counts.jumped * 2 > counts.seen) return Way::Jump;
-    return Way::Moves;
+    return moves ? Way::Moves : Way::Stands;
 }
 
 }  // namespace gx

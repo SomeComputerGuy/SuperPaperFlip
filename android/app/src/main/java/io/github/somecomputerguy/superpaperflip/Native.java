@@ -82,14 +82,20 @@ final class Native {
     static native boolean sceneFailed();
 
     /** What the second screen shows now (runtime/src/hud/plan.h), one of PAGE_*: the only place that decides it. NONE: it has no window. It fades by `seconds`. */
-    static native int secondPage(boolean there, boolean dark, boolean onTv, boolean front, boolean menu, float seconds, float[] look, int[] values);
-    /** The map of the room for the level's page (runtime/src/hud/map.h), after secondPage(). Returns how many pictures are in `sprites`, SPRITE numbers each: which, x, y, width, height, how strong, how many it stands for. */
-    static native int secondMap(int w, int h, float unit, int colour, float seconds, float[] sprites);
-    static native java.nio.ByteBuffer secondPicture(int sprite, int[] size);
-    static final int SPRITE = 7;
-    static final int PAGE_NONE = 0, PAGE_BLACK = 1, PAGE_TITLE = 2, PAGE_LEVEL = 3;
-    static final int BLACK = 0, DIM = 1, SECOND_LOOK = 2;  // of `look`: how far it is covered by black, and how far it is at half its brightness
-    static final int CHAPTER = 0, PART = 1, HP = 2, MOST_HP = 3, SCORE = 4, NEXT_SCORE = 5, COINS = 6, SECOND_VALUES = 7;  // of `values`; chapter 0: none
+    static native int secondPage(boolean there, boolean dark, boolean onTv, boolean front, boolean menu, float seconds, float[] look);
+    /** What is on the level's page (runtime/src/hud/page.h), after secondPage(). Returns how many pieces there are, PIECE numbers each; none of them is in `pieces` if they don't fit. */
+    static native int secondPieces(int w, int h, float seconds, float[] pieces);
+    static native java.nio.ByteBuffer secondPicture(int piece, int[] size);
+    static native String secondText(int which);
+    static native int secondTouch(int what, float x, float y);  // what the app has to do for it, see LevelPage
+    /** What is read aloud of the last secondPieces(): SPOKEN numbers each, as secondPieces(). */
+    static native int secondSpoken(float[] spoken);
+    static final int PIECE = 11, SPOKEN = 9;
+    static final int PAGE_NONE = 0, PAGE_BLACK = 1, PAGE_TITLE = 2, PAGE_LEVEL = 3, PAGE_DARK = 4, PAGE_FILES = 5, PAGE_GAME = 6;
+    /** Of `look`: how far it is covered by black, how far it is at half its brightness, the game's fade over it
+     * (hud::Fade: shape, how far closed, its middle, 0xRRGGBB), and the two colours below the save files. */
+    static final int BLACK = 0, DIM = 1, FADE = 2, FILES = 7, SECOND_LOOK = 9;
+    static native java.nio.ByteBuffer fadeShape(int shape, int[] size);
 
     static native float placeScene(float w, float h, float side, float[] taken, float cardWide, float cardTall);
     static native void placeSecondScene(float w, float h);
@@ -108,10 +114,11 @@ final class Native {
     static native int started();  // of 10000: what has to be there before the first picture
     static native boolean gameShown();
     static native void setSurface(Surface surface);
+    static native void setSecondSurface(Surface surface);  // for the same picture on the second screen (PAGE_GAME)
     static native void setPaused(boolean on);
     static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
     static native boolean saving();
-    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8;
+    static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8, NONE_BETWEEN = 16;
     static native boolean inRoom();  // toTitle() works
     static native void toTitle();
     static native int waitForNews(int known);  // until what the game wants to show beside its picture is something else
@@ -121,7 +128,7 @@ final class Native {
 
     // save states: slots 1 to 5 are the player's, 6 and 7 the automatic ones, 8 the last session, 9 the shortcut's, 10 the moment before that was loaded (runtime/src/states.h)
     static native void saveState(int slot);
-    static native void loadState(int slot);  // the player's shortcut: the moment before is saved, too
+    static native void loadState(int slot, boolean keep);  // keep: with the player's shortcut the moment before is saved, too
     static native boolean removeState(int slot);
     static native String[] stateInfo(int slot);  // "1": used, "1": can be loaded, seconds since 1970, place, picture
     static native String[] bestOptions();
@@ -149,6 +156,7 @@ final class Native {
     static native String checkFrameGenDll(String path);        // null: a Lossless.dll that can be used
     static native boolean frameGenDllTested(String path);
     static native void setBetween(int times);                  // our own pictures in between, 0: none
+    static native String betweenError();                       // why there are none, else ""
     static native String frameGenError();                      // why it did not start, else ""
     static native boolean frameGenRiskyGpu();
     static native void setFrameGenRiskAccepted(boolean on);

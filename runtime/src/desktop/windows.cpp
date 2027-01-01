@@ -13,6 +13,7 @@
 #include <cstring>
 #include <ctime>
 #include <future>
+#include <utility>
 
 #include "../live.h"
 #include "../runtime.h"
@@ -107,7 +108,7 @@ ANativeWindow g_game;
 bool g_shown = false, g_lent = false;
 Uint64 g_pointer_moved = 0;
 Uint64 g_match_at = 0;  // when match_display() is due
-SDL_Rect g_place{SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 0, 0};  // the window's own before full screen
+Options g_place;
 
 #ifdef __APPLE__
 constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_METAL;
@@ -155,7 +156,6 @@ void match_display() {
 void full_screen(bool on) {
     SDL_Window* const w = g_game.sdl;
     if (on) {
-        if (!fullscreen()) SDL_GetWindowPosition(w, &g_place.x, &g_place.y), SDL_GetWindowSize(w, &g_place.w, &g_place.h);
         match_display();
         if (const SDL_DisplayMode* const mode = SDL_GetWindowFullscreenMode(w)) keep_display(*mode);
     }
@@ -165,12 +165,19 @@ void full_screen(bool on) {
         SDL_SyncWindow(w);
         display_keeper::stop();
         // window managers push the window into the smaller screen
-        if (g_place.w) SDL_SetWindowSize(w, g_place.w, g_place.h), SDL_SetWindowPosition(w, g_place.x, g_place.y);
+        if (g_place.placed() && !g_place.maximized) SDL_SetWindowSize(w, g_place.width, g_place.height), SDL_SetWindowPosition(w, g_place.x, g_place.y);
     }
     if (done || !on || !SDL_GetWindowFullscreenMode(w)) return;
     LOG("[window] the display does not switch: %s", SDL_GetError());
     SDL_SetWindowFullscreenMode(w, nullptr);
     SDL_SetWindowFullscreen(w, true);
+}
+
+Options::Now now_of(SDL_Window* window) {
+    Options::Now now{SDL_GetWindowFlags(window), {}, SDL_GetTicks()};
+    SDL_GetWindowPosition(window, &now.window.x, &now.window.y);
+    SDL_GetWindowSize(window, &now.window.w, &now.window.h);
+    return now;
 }
 
 void destroy(ANativeWindow& w) {
@@ -182,8 +189,19 @@ void destroy(ANativeWindow& w) {
     w.sdl = nullptr;
 }
 
-bool create(ANativeWindow& w, const char* title, const Options& o) {
-    w.sdl = SDL_CreateWindow(title, o.width, o.height, flags());
+bool on_a_display(const SDL_Rect& window) {
+    SDL_DisplayID* all = SDL_GetDisplays(nullptr);
+    bool found = false;
+    for (int i = 0; all && all[i] && !found; i++) {
+        SDL_Rect display;
+        found = SDL_GetDisplayBounds(all[i], &display) && SDL_HasRectIntersection(&window, &display);
+    }
+    SDL_free(all);
+    return found;
+}
+
+bool create(ANativeWindow& w, const Options& o) {
+    w.sdl = make(o, flags());
     if (!w.sdl) {
         LOG("[window] cannot open a window: %s", SDL_GetError());
         return false;
@@ -195,7 +213,7 @@ bool create(ANativeWindow& w, const char* title, const Options& o) {
         return false;
     }
 #endif
-    if (o.x != SDL_WINDOWPOS_CENTERED) SDL_SetWindowPosition(w.sdl, o.x, o.y);
+    g_place.opened(now_of(w.sdl));
     // Wayland tells on which of several displays a window is once it is shown: then show() looks
     if (o.fullscreen && ((flags() & SDL_WINDOW_HIDDEN) || !several_displays())) full_screen(true);
     else if (o.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);
@@ -249,9 +267,24 @@ Graphics graphics(std::string& name) {
     return found;
 }
 
+SDL_Window* make(const Options& o, SDL_WindowFlags flags) {
+    const bool placed = o.placed() && on_a_display({o.x, o.y, o.width, o.height});
+    const SDL_PropertiesID p = SDL_CreateProperties();
+    SDL_SetStringProperty(p, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "SuperPaperFlip");
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_X_NUMBER, placed ? o.x : SDL_WINDOWPOS_CENTERED);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_Y_NUMBER, placed ? o.y : SDL_WINDOWPOS_CENTERED);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, o.width);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, o.height);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, (Sint64)(flags | (o.maximized ? SDL_WINDOW_MAXIMIZED : 0)));
+    SDL_Window* const window = SDL_CreateWindowWithProperties(p);
+    SDL_DestroyProperties(p);
+    return window;
+}
+
 bool open(const Options& options) {
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
-    if (!create(g_game, "SuperPaperFlip", options)) return false;
+    g_place = options;
+    if (!create(g_game, options)) return false;
     gfx::set_window(&g_game);
     return true;
 }
@@ -277,14 +310,27 @@ void match_display_soon(Uint64 ms) { g_match_at = SDL_GetTicks() + ms; }
 // Windows and X11 minimise a window that switched the display once another one is used.
 void keep_shown(bool on) { SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, on ? "0" : "auto"); }
 
-Options place() {
-    Options o;
-    o.fullscreen = fullscreen();
-    if (o.fullscreen) return o;
-    SDL_GetWindowSize(g_game.sdl, &o.width, &o.height);
-    SDL_GetWindowPosition(g_game.sdl, &o.x, &o.y);
-    return o;
+void Options::follow(SDL_Window* window) {
+    const Now now = now_of(window);
+    if (!(now.flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED))) {
+        // SDL on X11 forgets it when a window is shown for the first time in full screen on another display
+        if (now.flags & SDL_WINDOW_FULLSCREEN) {
+            if (!std::exchange(told_, true) && maximized && on_x11()) SDL_MaximizeWindow(window);
+        } else told_ = false;
+    }
+    follow(now);
 }
+
+Options Options::of(SDL_Window* window) const {
+    SDL_Rect display;
+    const SDL_DisplayID id = SDL_GetDisplayForWindow(window);
+    const bool known = SDL_GetDisplayBounds(id, &display);
+    // not the size that the display has for the game
+    if (const SDL_DisplayMode* own = SDL_GetDesktopDisplayMode(id)) display.w = own->w, display.h = own->h;
+    return of(now_of(window), known ? &display : nullptr);
+}
+
+Options place() { return g_place.of(g_game.sdl); }
 
 bool other_shape() {
     const SDL_DisplayMode* own = desktop_behind();
@@ -368,6 +414,7 @@ void tick() {
         LOG("[window] the display shows %.2f pictures a second", hz);
         lossless::apply();
     }
+    if (g_game.sdl) g_place.follow(g_game.sdl);
     if (g_match_at && SDL_GetTicks() >= g_match_at && g_game.sdl) match_display();
     if (g_shown && !g_lent && SDL_GetTicks() - g_pointer_moved >= kPointerRests) SDL_HideCursor();
 }

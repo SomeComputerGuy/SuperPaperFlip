@@ -461,6 +461,12 @@ static void all_or_nothing() {
     backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", [](const std::string&) { return false; });
     check(backup::restore({true, true, true}, settings(), refused).empty() && backup::settle() == "restore_not_ended", "settings that cannot be written, neither the new nor the old ones");
     backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", take_settings);
+    put(settings(), words("volume=7"));
+    check(finish() && read(settings()) == words("volume=1"), "and settings changed after it are lost at the next start, so nothing but that may follow");
+    before_all();
+    backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", [](const std::string&) { return false; });
+    check(restored({true, true, true}) == "restore_not_ended", "after the same again");
+    backup::use((g_at / "save").string(), (g_at / "states").string(), "settings.test", take_settings);
     check(finish() && all_of_it() == "old" && nothing_left(), "are put back at the next start");
     before_all(), fs::remove_all(g_at / "save/R8PE");
     restore({true, true, true}), put(g_at / "save/restored/save/R8PE/wiimario01", {});

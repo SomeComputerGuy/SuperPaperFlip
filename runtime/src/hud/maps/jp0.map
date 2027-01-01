@@ -1,14 +1,16 @@
+npcTribes data 803D14F0
 camPtrTbl data 8049D880
 marioWork data 804A2758
 seqWork data 804A4660
 mobjWp data 80542230
 acWp data 80542270
 caseWp data 80542298
+effWp data 805422B0
 itemWp data 80542300
-evtDoorWp data 80542340
 shopWp data 80542350
 seqCurrent data 805423D8
 seqNext data 805423DC
+seqLoadWp data 805423F0
 levelUpWp data 805423F8
 charmWp data 80542400
 pluswinWp data 80542410
@@ -27,6 +29,7 @@ windowCheckOpen func 8003B064
 acRunning func 8003F5A4
 camCheck3d func 8005824C
 sceneCheck func 80058B68
+effNameToPtr func 80061A78
 fadeIsFinish func 800676E0
 itemNameToPtr func 800792CC
 doorMoving func 800E1208
@@ -39,9 +42,11 @@ evt_mobj_thako func 800F5DCC
 evt_mobj_eria_block func 800F929C
 evt_mobj_hip_kui func 800FA370
 evt_mobj_save_blk func 800FAD2C
+evt_npc_set_property func 801042B4
 evt_shop_set_defs func 801112D8
 marioKeyOffChk func 80122120
 seqMain func 8017B2B0
+loadMain func 8017C4F0
 levelUpCheck func 80180ABC
 charmCheck func 80181D78
 spmarioGetSystemLevel func 801A79F4

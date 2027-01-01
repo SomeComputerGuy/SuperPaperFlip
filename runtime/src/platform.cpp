@@ -32,6 +32,7 @@
 #include <pthread/qos.h>
 #include <sys/sysctl.h>
 #else
+#include <sched.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <malloc.h>
@@ -40,7 +41,6 @@
 #endif
 #ifdef __ANDROID__
 #include <android/log.h>
-#include <sched.h>
 
 #include <atomic>
 #include <cerrno>
@@ -84,6 +84,7 @@ struct Adpf {
     int (*reportActual)(APerformanceHintSession*, int64_t);
     int (*setThreads)(APerformanceHintSession*, const int32_t*, size_t);  // Android 14+, may be null
     int (*setTarget)(APerformanceHintSession*, int64_t);
+    void (*closeSession)(APerformanceHintSession*);
     APerformanceHintSession* session = nullptr;
     bool ok = false, failed = false;
     int64_t targetNs = 0;
@@ -175,7 +176,8 @@ bool adpf_load() {
     g_adpf.reportActual = (decltype(g_adpf.reportActual))dlsym(lib, "APerformanceHint_reportActualWorkDuration");
     g_adpf.setThreads = (decltype(g_adpf.setThreads))dlsym(lib, "APerformanceHint_setThreads");
     g_adpf.setTarget = (decltype(g_adpf.setTarget))dlsym(lib, "APerformanceHint_updateTargetWorkDuration");
-    if (!g_adpf.getManager || !g_adpf.createSession || !g_adpf.reportActual || !g_adpf.setTarget) {
+    g_adpf.closeSession = (decltype(g_adpf.closeSession))dlsym(lib, "APerformanceHint_closeSession");
+    if (!g_adpf.getManager || !g_adpf.createSession || !g_adpf.reportActual || !g_adpf.setTarget || !g_adpf.closeSession) {
         log_line("[perf] performance hints unavailable (Android 12 or older)");
         return false;
     }
@@ -235,8 +237,15 @@ void perf_hint_frame(int64_t step_ns) {
         return;
     }
     if (changed) g_adpf.setTarget(g_adpf.session, target);
-    if (g_hint_changed && g_adpf.setThreads) g_adpf.setThreads(g_adpf.session, g_hint_tids.data(), g_hint_tids.size());
-    g_hint_changed = false;
+    // Refused if one of the threads has just ended: the session stays as it is, and the next frame asks again.
+    if (g_hint_changed && g_adpf.setThreads) {
+        g_hint_changed = g_adpf.setThreads(g_adpf.session, g_hint_tids.data(), g_hint_tids.size()) != 0;
+    } else if (g_hint_changed) {
+        if (APerformanceHintSession* next = g_adpf.createSession(g_adpf.getManager(), g_hint_tids.data(), g_hint_tids.size(), target)) {
+            g_adpf.closeSession(std::exchange(g_adpf.session, next));
+            g_hint_changed = false;
+        }
+    }
     if (busiest > 0) g_adpf.reportActual(g_adpf.session, busiest);
     static int64_t sum = 0, n = 0;
     if (!detailed_log()) return;
@@ -284,8 +293,10 @@ void set_thread_high_priority() {
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 #else
     // Android's THREAD_PRIORITY_URGENT_DISPLAY; the scheduler favours big cores for low nice values.
-    // Fails quietly where the app may not raise priorities.
+    // Fails quietly where the app may not raise priorities. Threads started from here begin at the usual priority.
     setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), -8);
+    const sched_param usual{};
+    sched_setscheduler(0, SCHED_OTHER | SCHED_RESET_ON_FORK, &usual);
 #endif
 }
 

@@ -719,6 +719,7 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
         img.readStages |= readStages;
         return;
     }
+    wait_until_shown(img.image);
     end_pass();
     VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
     VkPipelineStageFlags srcStage = broad ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
@@ -941,13 +942,13 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
     return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
 }
 
-VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* cis, VkPipeline* out) {
+VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* ci, VkPipeline* out) {
     if (serial_pipelines()) {
         std::unique_lock lk(g_pipeline_mutex);
-        return vkCreateComputePipelines(R.device, R.pipelineCache, count, cis, nullptr, out);
+        return vkCreateComputePipelines(R.device, R.pipelineCache, count, ci, nullptr, out);
     }
     std::shared_lock lk(g_pipeline_mutex);
-    return vkCreateComputePipelines(R.device, R.pipelineCache, count, cis, nullptr, out);
+    return vkCreateComputePipelines(R.device, R.pipelineCache, count, ci, nullptr, out);
 }
 
 VkShaderModule create_module(const uint32_t* words, size_t bytes) {
@@ -1130,6 +1131,11 @@ static bool open_device() {
         VkPhysicalDeviceProperties pr{};
         vkGetPhysicalDeviceProperties(pd, &pr);
         return pr.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU;
+    });
+    std::stable_partition(pds.begin(), pds.end(), [](VkPhysicalDevice pd) {
+        VkPhysicalDeviceProperties pr{};
+        vkGetPhysicalDeviceProperties(pd, &pr);
+        return pr.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
     });
     VkSurfaceKHR probeSurface = VK_NULL_HANDLE;
     if (ANativeWindow* presentWindow = present_window_snapshot()) {
@@ -1387,11 +1393,24 @@ const uint32_t kPresentFS[] = {
 const uint32_t kPresentPlainFS[] = {
 #include "present_plain.frag.inc"
 };
+const uint32_t kBetweenFS[] = {
+#include "present_between.frag.inc"
+};
+const uint32_t kTilesVS[] = {
+#include "present_tiles.vert.inc"
+};
+const uint32_t kBetweenPlainFS[] = {
+#include "present_between_plain.frag.inc"
+};
 
 struct PresentPipelines {
     VkPipeline full = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;  // plain: neither sharpens nor changes colours
     explicit operator bool() const { return full; }
     VkPipeline copy() const { return plain ? plain : full; }  // full can do it too, if the driver does not take the other
+    struct Tiles {
+        VkPipeline calm = VK_NULL_HANDLE, rough = VK_NULL_HANDLE;
+    };
+    Tiles between, betweenPlain;  // the same for the pictures of between.h, once there are any: see present_tiles.vert
 };
 
 struct Swapchain {
@@ -1402,6 +1421,8 @@ struct Swapchain {
     VkExtent2D extent{};
     VkExtent2D window_size{};  // larger than extent if the window system enlarges what is drawn
     bool page = false;         // one of the app is drawn, not the game
+    VkExtent2D game{};         // the size of the game's picture
+    float shape = 1;           // and its width / height as it is to be seen
     int turn = 0;
     bool turnOnly = false;
     std::vector<VkImage> images;
@@ -1452,7 +1473,14 @@ VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_p
 
 template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) { return create_module(spv, sizeof spv); }
 
-constexpr int kPresentNumbers = 20;  // the push constants of present.frag
+constexpr uint32_t kBetweenImages = 5;
+constexpr int kPresentNumbers = 20, kBetweenNumbers = 28;  // the push constants of present.frag, and with a moment between two pictures
+struct {
+    VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE, plain_fs = VK_NULL_HANDLE;
+    VkSampler exact = VK_NULL_HANDLE;
+} g_between_gpu;
 
 void create_present_objects() {
     g_present_vs = make_module(kPresentVS);
@@ -1477,19 +1505,23 @@ void create_present_objects() {
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &R.linearClamp));
 }
 
-VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, uint64_t fragmentId) {
+VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, uint64_t fragmentId, VkPipelineLayout layout, VkShaderModule tiles = VK_NULL_HANDLE, bool rough = false) {
     if (!g_present_vs || !fragment) return VK_NULL_HANDLE;
+    const uint32_t numbers[2] = {between::kTile, rough};
+    const VkSpecializationMapEntry entries[2] = {{0, 0, 4}, {1, 4, 4}};
+    const VkSpecializationInfo constants{2, entries, sizeof numbers, numbers};
     VkPipelineShaderStageCreateInfo st[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                              {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
     st[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-    st[0].module = g_present_vs;
+    st[0].module = tiles ? tiles : g_present_vs;
+    if (tiles) st[0].pSpecializationInfo = &constants;
     st[0].pName = "main";
     st[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
     st[1].module = fragment;
     st[1].pName = "main";
     VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
     VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
-    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    ia.topology = tiles ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
     VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
     vp.viewportCount = vp.scissorCount = 1;
     VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
@@ -1519,10 +1551,10 @@ VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, u
     pi.pDepthStencilState = &zs;
     pi.pColorBlendState = &cb;
     pi.pDynamicState = &ds;
-    pi.layout = g_present_layout;
+    pi.layout = layout;
     pi.renderPass = pass;
-    const uint64_t stageIds[2]{compile_journal::module_id(kPresentVS, sizeof kPresentVS), fragmentId};
-    const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
+    const uint64_t ids[3]{tiles ? compile_journal::module_id(kTilesVS, sizeof kTilesVS) : compile_journal::module_id(kPresentVS, sizeof kPresentVS), fragmentId, rough};
+    const uint64_t journalId = compile_journal::pipeline_id(ids, tiles ? 3 : 2);
     if (compile_journal::left_out(compile_journal::kPipeline, journalId)) return VK_NULL_HANDLE;
     VkPipeline p = VK_NULL_HANDLE;
     VkResult r;
@@ -1538,8 +1570,38 @@ VkPipeline create_present_pipeline(VkRenderPass pass, VkShaderModule fragment, u
 }
 
 PresentPipelines create_present_pipelines(VkRenderPass pass) {
-    return {create_present_pipeline(pass, g_present_fs, compile_journal::module_id(kPresentFS, sizeof kPresentFS)),
-            create_present_pipeline(pass, g_present_plain_fs, compile_journal::module_id(kPresentPlainFS, sizeof kPresentPlainFS))};
+    return {create_present_pipeline(pass, g_present_fs, compile_journal::module_id(kPresentFS, sizeof kPresentFS), g_present_layout),
+            create_present_pipeline(pass, g_present_plain_fs, compile_journal::module_id(kPresentPlainFS, sizeof kPresentPlainFS), g_present_layout)};
+}
+
+bool create_between_pipelines(PresentPipelines& to, VkRenderPass pass) {
+    auto& g = g_between_gpu;
+    if (!g.layout) {
+        g.vs = make_module(kTilesVS), g.fs = make_module(kBetweenFS), g.plain_fs = make_module(kBetweenPlainFS);
+        VkDescriptorSetLayoutBinding b[kBetweenImages]{};
+        for (uint32_t n = 0; n < kBetweenImages; ++n) b[n] = {n, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+        VkDescriptorSetLayoutCreateInfo dl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+        dl.bindingCount = kBetweenImages, dl.pBindings = b;
+        VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g.dsl));
+        const VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * kBetweenNumbers};
+        VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+        pl.setLayoutCount = 1, pl.pSetLayouts = &g.dsl, pl.pushConstantRangeCount = 1, pl.pPushConstantRanges = &pc;
+        VK_CHECK(vkCreatePipelineLayout(R.device, &pl, nullptr, &g.layout));
+        VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+        si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &g.exact));
+    }
+    static const bool refused = getenv("SUPERPAPERFLIP_BETWEEN_NO_SHADERS") != nullptr;  // for tests: the driver takes all but one
+    const uint64_t full = compile_journal::module_id(kPresentFS, sizeof kPresentFS), plain = compile_journal::module_id(kPresentPlainFS, sizeof kPresentPlainFS);
+    const PresentPipelines::Tiles sharp = {create_present_pipeline(pass, g_present_fs, full, g.layout, g.vs, false),
+                                           refused ? VK_NULL_HANDLE : create_present_pipeline(pass, g.fs, compile_journal::module_id(kBetweenFS, sizeof kBetweenFS), g.layout, g.vs, true)};
+    const PresentPipelines::Tiles copied = {create_present_pipeline(pass, g_present_plain_fs, plain, g.layout, g.vs, false),
+                                            create_present_pipeline(pass, g.plain_fs, compile_journal::module_id(kBetweenPlainFS, sizeof kBetweenPlainFS), g.layout, g.vs, true)};
+    const bool all = g.vs && sharp.calm && sharp.rough && copied.calm && copied.rough;
+    if (all) to.between = sharp, to.betweenPlain = copied;
+    else
+        for (const VkPipeline one : {sharp.calm, sharp.rough, copied.calm, copied.rough}) vkDestroyPipeline(R.device, one, nullptr);
+    return all;
 }
 
 void destroy_swapchain_objects(Swapchain& sc) {
@@ -1742,7 +1804,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (sc.format != fmt.format) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
         if (sc.passNoClear) vkDestroyRenderPass(R.device, sc.passNoClear, nullptr);
-        for (VkPipeline p : {sc.pipeline.full, sc.pipeline.plain, sc.pipelineNoClear.full, sc.pipelineNoClear.plain}) vkDestroyPipeline(R.device, p, nullptr);
+        for (const PresentPipelines& p : {sc.pipeline, sc.pipelineNoClear})
+            for (VkPipeline one : {p.full, p.plain, p.between.calm, p.between.rough, p.betweenPlain.calm, p.betweenPlain.rough}) vkDestroyPipeline(R.device, one, nullptr);
         auto make_pass = [&](VkAttachmentLoadOp loadOp, VkRenderPass& pass, PresentPipelines& pipe) {
             VkAttachmentDescription a{};
             a.format = fmt.format; a.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -1806,10 +1869,11 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 }
 
 constexpr uint64_t kCoveredAfter = 100 * 1000000ull;
-bool takes_picture(Swapchain& sc, uint64_t waitNs) {
+// `mayWait`: so many pictures may still wait for the display
+bool takes_picture(Swapchain& sc, uint64_t waitNs, uint64_t mayWait = 0) {
     if (native_window::covered(sc.window)) return false;
-    if (!g_present_wait || !sc.fifo || !sc.shownId) return true;
-    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId, sc.covered ? 0 : waitNs);
+    if (!g_present_wait || !sc.fifo || sc.shownId <= mayWait) return true;
+    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId - mayWait, sc.covered ? 0 : waitNs);
     if ((r == VK_TIMEOUT) != sc.covered && (waitNs || r != VK_TIMEOUT)) {
         sc.covered = r == VK_TIMEOUT;
         LOG("[vk] the window %s", sc.covered ? "is covered: the game goes on without it" : "is seen again");
@@ -1845,14 +1909,15 @@ bool raspberry_pi4() { return R.props.vendorID == 0x14E4 && R.props.deviceID == 
 // the display, a little softer than our shader.
 // So the window's picture is as large as the game's there, with the same bars beside it.
 VkExtent2D drawn_size(const Swapchain& sc, VkExtent2D window) {
-    const VkExtent2D game = R.tv.part.extent;
-    if (!raspberry_pi4() || looks::enlarges() || looks::television() > 0 || !native_window::window_system_enlarges(sc.window) || sc.page || gen_on() || g_drc_visible || g_tv_rect.w || !R.tv.img.image) return window;
+    const VkExtent2D game = sc.game;
+    if (!raspberry_pi4() || looks::enlarges() || looks::television() > 0 || !native_window::window_system_enlarges(sc.window) || sc.page || fg::loaded() || g_drc_visible || g_tv_rect.w || !game.width) return window;
     float at[4];
-    fit({}, R.tv.shape, at, window, fit_mode());
+    fit({}, sc.shape, at, window, fit_mode());
     const auto with_bars = [](uint32_t size, float share) { return uint32_t(int(size) + 2 * int(std::lround(size * (1 / share - 1) / 2))); };
     const VkExtent2D size{with_bars(game.width, at[2]), with_bars(game.height, at[3])};
     return size.width <= window.width && size.height <= window.height ? size : window;
 }
+void note_game(Swapchain& sc) { sc.game = R.tv.img.image ? R.tv.part.extent : VkExtent2D{}, sc.shape = R.tv.shape; }
 // of the game's picture, in the pixels of the window's
 float picture_shape(const Swapchain& sc) {
     return R.tv.shape * sc.extent.width / sc.window_size.width * sc.window_size.height / sc.extent.height;
@@ -1939,11 +2004,18 @@ struct Shot {
     VkRect2D part{};  // empty: it is as large as the window and finished
     float shape = 1;
     bool srgb = false;
+    // for a moment between the picture before (0) and this one (1), see between.h
+    float time = 1;
+    VkImageView before = VK_NULL_HANDLE, motion = VK_NULL_HANDLE, motion_before = VK_NULL_HANDLE, rough = VK_NULL_HANDLE;
+    uint32_t tiles = 0;
+    VkOffset2D offset_before{};
+    float cells[2] = {}, size[2] = {};
     explicit operator bool() const { return view; }
-    bool operator==(const Shot& o) const { return view == o.view; }
+    bool operator==(const Shot& o) const { return view == o.view && time == o.time; }
 };
 void draw_shot(VkCommandBuffer cmd, const PresentPipelines& pipelines, const Shot& scr, VkDescriptorSet set, float shape, const ScreenRect& r, VkExtent2D ext, int mode, int turn, bool game) {
-    float pc[kPresentNumbers] = {};
+    float pc[kBetweenNumbers] = {};
+    const bool between = scr.time < 1;
     fit(r, shape, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
@@ -1968,10 +2040,26 @@ void draw_shot(VkCommandBuffer cmd, const PresentPipelines& pipelines, const Sho
     const bool enlarged = std::max(pc[14] / (pc[2] * ext.width), pc[15] / (pc[3] * ext.height)) < 0.95f;  // as in present.frag
     const bool sharpened = enlarged && !raspberry_pi4();  // the sampler alone enlarges too, softer and four times faster
     pc[5] = sharpened ? kUpscaleSharpness : 0;
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sharpened || scr.srgb || pc[16] > 0 ? pipelines.full : pipelines.copy());
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
-    vkCmdDraw(cmd, 4, 1, 0, 0);
+    if (between) {
+        pc[20] = scr.cells[0], pc[21] = scr.cells[1];
+        pc[22] = 1 / (16 * scr.size[0]), pc[23] = 1 / (16 * scr.size[1]);
+        pc[24] = scr.time, pc[25] = (float)scr.offset_before.x, pc[26] = (float)scr.offset_before.y;
+        pc[27] = pc[16] > 0;  // the lines of a television stay where they are
+    }
+    const bool full = sharpened || scr.srgb || pc[16] > 0;
+    const VkPipelineLayout layout = between ? g_between_gpu.layout : g_present_layout;
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &set, 0, nullptr);
+    vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * (between ? kBetweenNumbers : kPresentNumbers), pc);
+    if (between) {
+        const PresentPipelines::Tiles& p = full ? pipelines.between : pipelines.betweenPlain;
+        for (const VkPipeline one : {p.calm, p.rough}) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, one);
+            vkCmdDraw(cmd, 6 * scr.tiles, 1, 0, 0);
+        }
+    } else {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, full ? pipelines.full : pipelines.copy());
+        vkCmdDraw(cmd, 4, 1, 0, 0);
+    }
     if (mode == 2) {
         VkRect2D full{{0, 0}, turned(ext, turn)};
         vkCmdSetScissor(cmd, 0, 1, &full);
@@ -1985,6 +2073,18 @@ void show_in(VkDescriptorSet set, VkImageView view, VkImageLayout layout) {
     w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w.pImageInfo = &ii;
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
+}
+void show_between_in(VkDescriptorSet set, const Shot& s) {
+    const VkDescriptorImageInfo images[kBetweenImages] = {{R.linearClamp, s.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, {R.linearClamp, s.before, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                                             {g_between_gpu.exact, s.motion, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, {g_between_gpu.exact, s.motion_before, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                                                          {R.linearClamp, s.rough, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+    VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    w.dstSet = set;
+    w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    VkWriteDescriptorSet all[kBetweenImages];
+    for (uint32_t n = 0; n < kBetweenImages; ++n) all[n] = w, all[n].dstBinding = n, all[n].pImageInfo = &images[n];
+    vkUpdateDescriptorSets(R.device, kBetweenImages, all, 0, nullptr);
 }
 void draw_screen(VkCommandBuffer cmd, const PresentPipelines& pipelines, Screen& scr, float shape, const ScreenRect& r, VkExtent2D ext, int mode = 0, int turn = 0, bool game = false) {
     if (!scr.img.image) return;
@@ -2052,9 +2152,10 @@ bool take_window_picture(WindowPicture& to, uint64_t waitNs) {
 bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* page = nullptr) {
     if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
     g_sc.page = page;
+    note_game(g_sc);
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
-    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0))) return false;
+    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0, 1))) return false;
     if (!take_window_picture(to, waitNs)) return false;
     const uint32_t idx = to.image;
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
@@ -2112,14 +2213,23 @@ bool present_frame(DrcPage* page = nullptr) {
 std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skipped{0}, g_extra_shown{0};
 std::atomic<DrcPage*> g_drc_page{nullptr};
 
+std::atomic<int> g_shared{-1};  // pictures of the game on the second display since it was asked for; -1: it is not
+
 void present_drc_window() {
+    const bool shares = g_shared.load(std::memory_order_relaxed) >= 0;
+    if (!shares && !g_drc_page.load(std::memory_order_acquire)) {
+        g_unshown &= ~kDrcWindow;
+        return;
+    }
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     Swapchain& sc = g_sc_drc;
+    Screen& game = shares ? R.tv : R.drc;
+    const float shape = shares ? R.tv.shape : game.img.image ? own_shape(game) : 1;
     if (const VkResult r = g_drc_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(sc, r);
     else if (r == VK_SUBOPTIMAL_KHR) look_for_turn(sc);
     DrcPage* const page = g_drc_page.load(std::memory_order_acquire);
     if (page && !page->changed() && !sc.stale && !(g_unshown & kDrcWindow)) return;
-    if (!sc.window || !(page || R.drc.img.image) || !ensure_swapchain(sc, false)) return;
+    if (!sc.window || !(page || game.img.image) || !ensure_swapchain(sc, false)) return;
     if (!sc.acquireFence) {
         VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         VK_CHECK(vkCreateFence(R.device, &fi, nullptr, &sc.acquireFence));
@@ -2164,16 +2274,17 @@ void present_drc_window() {
     sc.acquirePending = false;
     idx = sc.acquiredIdx;
     g_extra_shown.fetch_add(1, std::memory_order_relaxed);
-    if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    if (game.img.image) prepare(game.img, Use::SAMPLED);
     if (page) page->prepare();
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
+    const bool covered = !page && sc.passNoClear && sc.pipelineNoClear && trim_covers({quad_pixels(shape, ScreenRect{}, sc.extent, 0, false)}, {0, 0, (int)sc.extent.width, (int)sc.extent.height});
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    bi.renderPass = sc.pass;
-    bi.framebuffer = sc.fbs[idx];
+    bi.renderPass = covered ? sc.passNoClear : sc.pass;
+    bi.framebuffer = covered ? sc.fbsNoClear[idx] : sc.fbs[idx];
     bi.renderArea = {{0, 0}, out};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
@@ -2184,12 +2295,13 @@ void present_drc_window() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     if (sc.pipeline && !(page && page->covers())) {
-        draw_screen(cmd, sc.pipeline, R.drc, own_shape(R.drc), ScreenRect{}, sc.extent, 0, sc.turn);
+        draw_screen(cmd, covered ? sc.pipelineNoClear : sc.pipeline, game, shape, ScreenRect{}, sc.extent, 0, sc.turn);
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
     show_drawn(sc, idx, submit({}, {sc.renderDone[idx]}), g_drc_present_failed, false);
     g_unshown &= ~kDrcWindow;
+    if (int n = g_shared.load(std::memory_order_relaxed); n >= 0) g_shared.compare_exchange_strong(n, n + 1, std::memory_order_relaxed);
     g_extra_present_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(clock() - t1).count(), std::memory_order_relaxed);
 }
 
@@ -2216,6 +2328,11 @@ struct FgJob {
     bool timed = false, planned = false;
     int64_t at[FgPacer::kMaxSlots] = {};
     refresh_clock::Clock clock;
+    struct Held {
+        VkImage image;
+        int until;  // the last of its pictures that shows it
+    };
+    std::vector<Held> held;
 };
 std::atomic<uint64_t> g_frames_completed{0}, g_frames_submitted{0};
 std::atomic<int64_t> g_frame_done_ns[16], g_record_done_ns[128];
@@ -2224,14 +2341,18 @@ std::mutex g_fgq_mutex;
 std::condition_variable g_fgq_cv;
 std::deque<FgJob> g_fgq;
 bool g_fg_busy = false;
+std::vector<VkImage> g_fg_held;  // of all jobs: what the present thread has yet to draw into the window. One may be there twice
 
 // present thread
 struct PresentSlot {
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;
     VkSemaphore acquire = VK_NULL_HANDLE;
-    VkDescriptorSet set = VK_NULL_HANDLE;
+    VkDescriptorSet set = VK_NULL_HANDLE, between = VK_NULL_HANDLE;
+    float timed = -1;  // times the picture in between that it had; the `area` of between::took()
 };
+VkQueryPool g_fg_clock = VK_NULL_HANDLE;
+std::atomic<bool> g_between_refused{false};
 VkCommandPool g_fg_cmdpool = VK_NULL_HANDLE;
 PresentSlot g_fg_slots[12];
 uint32_t g_fg_next = 0;
@@ -2254,9 +2375,9 @@ void fg_present_init() {
         VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
         VK_CHECK(vkCreateSemaphore(R.device, &si, nullptr, &s.acquire));
     }
-    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64};
+    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (1 + kBetweenImages) * std::size(g_fg_slots)};
     VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-    dp.maxSets = 64;
+    dp.maxSets = 2 * std::size(g_fg_slots);
     dp.poolSizeCount = 1;
     dp.pPoolSizes = &size;
     VK_CHECK(vkCreateDescriptorPool(R.device, &dp, nullptr, &g_fg_dpool));
@@ -2289,16 +2410,25 @@ struct FgSent {
 uint32_t g_fg_present_id = 0;
 FgSent g_fg_sent[64];
 
+// when the pictures of a window were on the display, each told once
+uint32_t past_times(VkSwapchainKHR of, VkPastPresentationTimingGOOGLE (&t)[16]) {
+    // never room for more than there are: gamescope's layer before 3.17 removes as many as there is room for and destroys memory
+    uint32_t n = 0;
+    if (vkGetPastPresentationTimingGOOGLE(R.device, of, &n, nullptr) != VK_SUCCESS || !n) return 0;
+    n = std::min<uint32_t>(n, std::size(t));
+    const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, of, &n, t);
+    return r == VK_SUCCESS || r == VK_INCOMPLETE ? n : 0;
+}
+
 void fg_read_shown() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!g_display_timing || !g_sc.sc || g_sc.stale) return;
     VkPastPresentationTimingGOOGLE t[16];
-    uint32_t n = 16;
+    uint32_t n = 0;
     refresh_clock::Clock v;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, g_sc.sc, &n, t);
-        if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
+        if (!(n = past_times(g_sc.sc, t))) return;
     }
     const bool clock = refresh_clock::read(v);
     const int64_t slept = native_window::slept();
@@ -2344,9 +2474,16 @@ void fg_show(uint32_t idx, bool paced, int64_t desired, FgSent sent, const VkSub
 
 FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desired = 0, const FgSent& sent = {}) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (img.part.extent.width) g_sc.game = img.part.extent, g_sc.shape = img.shape;
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
     request_display_rate(g_sc.window, false);
     if (!img) return FgShow::FAILED;
+    const bool between = img.time < 1;
+    const auto made = [](PresentPipelines& p, VkRenderPass pass) { return p.between.calm || create_between_pipelines(p, pass); };
+    if (between && (g_between_refused || !made(g_sc.pipeline, g_sc.pass) || !made(g_sc.pipelineNoClear, g_sc.passNoClear))) {
+        g_between_refused = true;
+        return FgShow::FAILED;
+    }
     const uint32_t ring = paced ? 12 : 3;
     g_fg_next %= ring;
     const uint32_t slot = g_fg_next;
@@ -2370,21 +2507,26 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
         g_sc.stale = true;
     g_fg_next = (g_fg_next + 1) % ring;
     vkResetFences(R.device, 1, &ps.fence);
-    if (!ps.set) {
+    VkDescriptorSet& set = between ? ps.between : ps.set;
+    if (!set) {
         VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         ai.descriptorPool = g_fg_dpool;
         ai.descriptorSetCount = 1;
-        ai.pSetLayouts = &g_present_dsl;
-        VK_CHECK(vkAllocateDescriptorSets(R.device, &ai, &ps.set));
+        ai.pSetLayouts = between ? &g_between_gpu.dsl : &g_present_dsl;
+        VK_CHECK(vkAllocateDescriptorSets(R.device, &ai, &set));
     }
+    if (uint64_t t[2]; ps.timed >= 0 && vkGetQueryPoolResults(R.device, g_fg_clock, 2 * slot, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && t[1] > t[0])
+        between::took(float(double(t[1] - t[0]) * R.props.limits.timestampPeriod * 1e-6), ps.timed);
+    ps.timed = -1;
     const bool finished = !img.part.extent.width;
-    show_in(ps.set, img.view, finished ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    if (between) show_between_in(set, img);
+    else show_in(set, img.view, finished ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     VkCommandBuffer cmd = ps.cmd;
     vkResetCommandBuffer(cmd, 0);
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     VK_CHECK(vkBeginCommandBuffer(cmd, &bi));
-    prof_shown_begin(cmd, slot, timed, "picture", g_sc.extent.width, g_sc.extent.height);
+    prof_shown_begin(cmd, slot, timed, between ? "picture in between" : "picture", g_sc.extent.width, g_sc.extent.height);
     // the image was written by work submitted earlier on this queue
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
@@ -2403,21 +2545,33 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
         rb.clearValueCount = 1;
         rb.pClearValues = &clear;
     }
+    if (between && gpu_timestamps()) {
+        if (!g_fg_clock) {
+            VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+            qi.queryType = VK_QUERY_TYPE_TIMESTAMP, qi.queryCount = 2 * std::size(g_fg_slots);
+            VK_CHECK(vkCreateQueryPool(R.device, &qi, nullptr, &g_fg_clock));
+        }
+        const bool follows = g_sc.extent.width != g_sc.window_size.width || g_sc.extent.height != g_sc.window_size.height;
+        ps.timed = follows ? (float)(img.part.extent.height * img.part.extent.height) / (480 * 480) : 0.0f;
+        vkCmdResetQueryPool(cmd, g_fg_clock, 2 * slot, 2);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_fg_clock, 2 * slot);
+    }
     vkCmdBeginRenderPass(cmd, &rb, VK_SUBPASS_CONTENTS_INLINE);
     VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (!finished) {
-        if (g_tv_rect.w >= 0) draw_shot(cmd, noClear ? g_sc.pipelineNoClear : g_sc.pipeline, img, ps.set, shape, g_tv_rect, g_sc.extent, fit_mode(), 0, true);
+        if (g_tv_rect.w >= 0) draw_shot(cmd, noClear ? g_sc.pipelineNoClear : g_sc.pipeline, img, set, shape, g_tv_rect, g_sc.extent, fit_mode(), 0, true);
     } else if (VkPipeline pipe = (noClear ? g_sc.pipelineNoClear : g_sc.pipeline).copy()) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     float pc[kPresentNumbers] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height};  // the whole window; already display encoded
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &ps.set, 0, nullptr);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
+    if (ps.timed >= 0) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_fg_clock, 2 * slot + 1);
     prof_shown_end(cmd, slot);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
@@ -2593,7 +2747,21 @@ void fg_present_by(const Shot& img, bool timed, int64_t desired, int64_t giveUp,
     }
 }
 
-void fg_present_paced(const FgJob& job) {
+// Its pictures up to `until` are with the graphics chip: what is drawn into their images from now on comes after them.
+void fg_give_back(FgJob& job, int until) {
+    if (job.held.empty()) return;
+    {
+        std::lock_guard<std::mutex> lk(g_fgq_mutex);
+        std::erase_if(job.held, [&](const FgJob::Held& h) {
+            if (h.until > until) return false;
+            g_fg_held.erase(std::ranges::find(g_fg_held, h.image));
+            return true;
+        });
+    }
+    g_fgq_cv.notify_all();
+}
+
+void fg_present_paced(FgJob& job) {
     fg_read_shown();
     const int n = (int)std::min(job.images.size(), (size_t)FgPacer::kMaxSlots);
     const int64_t* const at = job.at;
@@ -2612,9 +2780,15 @@ void fg_present_paced(const FgJob& job) {
         }
         fg_present_by(job.images[k], job.timed, at[k] - v.period / 2, at[k] + (k == job.real ? 3 : 0) * v.period,
                       {k == job.real, made, ns_of(job.arrival), &g_frame_done_ns[job.frame % 16], kFgBlit});
+        fg_give_back(job, k);
     }
 }
 
+// For tests: every so many pictures one gives way, and in the present thread, at others, one comes late.
+int between_late() {
+    static const int n = getenv("SUPERPAPERFLIP_BETWEEN_LATE") ? atoi(getenv("SUPERPAPERFLIP_BETWEEN_LATE")) : 0;
+    return n;
+}
 
 void fg_present_thread() {
     platform::set_thread_name("present");
@@ -2631,6 +2805,7 @@ void fg_present_thread() {
             g_fg_busy = true;
         }
         if (job.submission) job.arrival = wait_record_submitted(job.submission);
+        if (static uint64_t jobs = 0; between_late() && ++jobs % (between_late() + 1) == 0) std::this_thread::sleep_for(std::chrono::milliseconds(40));
         if (last != Clock::time_point{}) {
             double d = std::chrono::duration<double>(job.arrival - last).count();
             if (d > 0.24e-9 * g_game_step && d < 0.2) interval += (d - interval) * 0.1;
@@ -2648,6 +2823,7 @@ void fg_present_thread() {
                 if (fg_present(job.images[k], job.timed) == FgShow::SHOWN) fg_count_present(!(job.images[k] == real));
             }
         }
+        fg_give_back(job, INT_MAX);
         refresh_clock::Clock known;
         if (job.paced && !refresh_clock::read(known)) fg_seen(Clock::now() + std::chrono::milliseconds(40));
         std::lock_guard<std::mutex> lk(g_fgq_mutex);
@@ -2665,6 +2841,16 @@ void fg_wait_present(bool idle) {
         return;
     }
     while (!g_fgq_cv.wait_for(lk, std::chrono::seconds(2), ready)) LOG("[fg] waiting for the present thread to finish");
+}
+
+Shot shot_between(const Shot& real, const between::Pair& pair, float time) {
+    Shot s = real;
+    s.time = time;
+    s.before = whole_view(*pair.picture), s.motion = whole_view(*pair.motion), s.motion_before = whole_view(*pair.motion_before), s.rough = whole_view(*pair.rough);
+    s.tiles = pair.rough->width * pair.rough->height;
+    s.offset_before = pair.part.offset;
+    std::copy_n(pair.cells, 2, s.cells), std::copy_n(pair.size, 2, s.size);
+    return s;
 }
 
 void fg_wait_images() {
@@ -2752,19 +2938,16 @@ void drop_composed() {
         vkQueueWaitIdle(R.queue);
     }
     if (!rec::enabled()) poll();
-    {
-        std::lock_guard<std::mutex> lk(g_fgq_mutex);
-    }
     destroy_composite();
 }
 
-
 void apply_between() {
-    const int times = fg::loaded() ? 0 : between::times();
-    if (times == g_between) return;
+    if (g_between_refused.exchange(false)) between::fail(between::Trouble::Driver);
+    if (!between::changes(!fg::loaded())) return;
     if (g_between) wait_idle(), fg_wait_present(true);
-    g_between = times;
-    LOG("[between] pictures in between: %d for each of the game's", std::max(times - 1, 0));
+    between::use(!fg::loaded());
+    g_between = between::times();
+    LOG("[between] pictures in between: %d for each of the game's", std::max(g_between - 1, 0));
     refresh_clock::want(gen_paced());
     std::lock_guard<std::mutex> wl(g_window_mutex);
     request_display_rate(g_sc.window, true);
@@ -2917,7 +3100,7 @@ bool present_frame_fg() {
     g_fgq_cv.notify_all();
     return true;
 }
-// The same with the pictures of between.h: they and the game's own go to the window as they are, drawn by the present thread.
+// The same with the pictures of between.h: they and the game's own are drawn into the window by the present thread.
 bool present_frame_between() {
     start_present_thread();
     ScreenRect rect;
@@ -2939,7 +3122,8 @@ bool present_frame_between() {
     }
     last = now;
     const int slots = gen_multiplier();
-    const bool generate = !g_showing_again && between::ready() && slots / interval <= native_window::display_rate() * 1.1;
+    between::Pair pair;
+    if (!g_showing_again && slots / interval <= native_window::display_rate() * 1.1) pair = between::pair();
     FgJob job;
     job.paced = gen_paced();
     refresh_clock::want(job.paced);
@@ -2947,30 +3131,43 @@ bool present_frame_between() {
     if (!job.paced) pacing = {};
     refresh_clock::Clock clock;
     const bool plans = job.paced && !g_showing_again && refresh_clock::read(clock);
-    if (plans && fg_gives_way(pacing, now, kFgBlit, clock)) return false;
-    {
-        const frame_log::Timed timed(frame_log::g_display);
-        fg_wait_images();
-    }
+    if (plans && (fg_gives_way(pacing, now, kFgBlit, clock) || (between_late() && R.frame % (uint64_t)between_late() == 0))) return false;
     float time[FgPacer::kMaxSlots];
     for (int k = 0; k < slots; k++) time[k] = (float)(k + 1 - slots) / (float)slots;
     if (plans) job.planned = fg_plan(pacing, ns_of(Clock::now()), job.frame = g_frames_submitted.load(), 0, kFgBlit, slots, slots - 1, job.at, time, job.clock);
     job.timed = prof_timed();
     job.images.resize((size_t)slots);
     job.real = slots - 1;
-    // the present thread may still have the pictures of the frame before
+
+    // with FSR what is moved is the enlarged picture, which stays for the next one
+    static struct {
+        Image* img = nullptr;
+        VkRect2D part{};
+        uint64_t frame = 0;
+    } before;
     static int turn = 0;
-    turn ^= 1;
-    static VkExtent3D sizes[2];  // what is retired with this submission may still wait to be shown
-    if (const VkExtent3D size{R.tv.img.width, R.tv.img.height, window.width << 16 | window.height}; std::memcmp(&size, &sizes[turn], sizeof size)) fg_wait_present(true), sizes[turn] = size;
-    for (int k = 0; k < slots; k++) {
-        const bool real = k == job.real;
-        if (!real && (!generate || (job.planned && job.at[k] == FgPacer::kDrop))) continue;
-        Screen& made = real ? R.tv : between::make(turn, k, 1 + time[k], R.tv);
-        prepare(made.img, Use::SAMPLED);
-        Screen& shown = enlarged(made, made.shape, rect, window, fit_mode(), 2 + 4 * turn + k);
-        job.images[(size_t)k] = {whole_view(shown.img), shown.part, made.shape, shown.srgb};
+    turn = (turn + 1) % looks::kBetweenPlaces;
+    prepare(R.tv.img, Use::SAMPLED);
+    Screen& shown = enlarged(R.tv, R.tv.shape, rect, window, fit_mode(), looks::kPlaces - looks::kBetweenPlaces + turn);
+    if (&shown != &R.tv) {
+        const auto large = std::exchange(before, {&shown.img, shown.part, R.frame});
+        if (pair && (large.frame + 1 != R.frame || large.part.extent.width != shown.part.extent.width || large.part.extent.height != shown.part.extent.height)) pair = {};
+        if (pair) pair.picture = large.img, pair.part = large.part;
+    } else if (pair) {
+        prepare(*pair.picture, Use::SAMPLED);
     }
+
+    Shot& real = job.images[(size_t)job.real];
+    real = {whole_view(shown.img), shown.part, R.tv.shape, shown.srgb};
+    job.held.push_back({shown.img.image, job.real});
+    int made = -1;
+    for (int k = 0; pair && k < job.real; k++) {
+        if (job.planned && job.at[k] == FgPacer::kDrop) continue;
+        Shot& s = job.images[(size_t)(made = k)];
+        s = shot_between(real, pair, 1 + time[k]);
+    }
+    if (made >= 0)
+        for (const Image* i : {pair.picture, pair.motion, pair.motion_before, pair.rough}) job.held.push_back({i->image, made});
     job.submission = submit();
     job.arrival = Clock::now();
     {
@@ -2979,6 +3176,7 @@ bool present_frame_between() {
     }
     {
         std::lock_guard<std::mutex> lk(g_fgq_mutex);
+        for (const FgJob::Held& h : job.held) g_fg_held.push_back(h.image);
         g_fgq.push_back(std::move(job));
     }
     g_fgq_cv.notify_all();
@@ -2988,6 +3186,13 @@ bool present() { return g_between ? present_frame_between() : gen_on() ? present
 }  // namespace
 
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }
+void share_picture(bool on) {
+    if (on != (g_shared.load(std::memory_order_relaxed) >= 0)) g_shared.store(on ? 0 : -1, std::memory_order_relaxed);
+}
+bool picture_shared() {
+    constexpr int kUntilSeen = 3;  // the first ones are still on their way to the display
+    return g_shared.load(std::memory_order_relaxed) >= kUntilSeen;
+}
 void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_release); }
 void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
 bool vsync_usual() { return native_window::kCanTear && !g_has_mailbox.load(); }
@@ -3116,7 +3321,15 @@ void init() {
 }
 
 // ---------------------------------------------------------------- pictures
+void wait_until_shown(VkImage image) {
+    if (!g_between) return;
+    const frame_log::Timed timed(frame_log::g_display);
+    std::unique_lock<std::mutex> lk(g_fgq_mutex);
+    while (!g_fgq_cv.wait_for(lk, std::chrono::seconds(2), [image] { return std::ranges::find(g_fg_held, image) == g_fg_held.end(); })) LOG("[fg] waiting for a picture that is still to be shown");
+}
+
 void retire_image(const Image& old) {
+    wait_until_shown(old.image);
     end_pass();
     on_complete([old] {
         for (VkImageView v : old.attachViews)
@@ -3293,7 +3506,10 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
             if (write_png(file.c_str(), px.data(), W, h)) LOG("[gfx] wrote %s (%ux%u)", file.c_str(), W, h);
             if (async) g_pictures_writing--;
         };
-        if (async) std::thread(encode).detach();
+        if (async) std::thread([encode] {
+            platform::set_thread_name("picture file");
+            encode();
+        }).detach();
         else encode();
     };
     if (async) {
@@ -3326,18 +3542,64 @@ static void dump_tv(uint64_t frame) {
 }
 
 // SUPERPAPERFLIP_BETWEEN=2 to 4 makes the pictures in between also without a window
-static void make_for_tests() {
-    static const int times = [] {
-        const char* e = getenv("SUPERPAPERFLIP_BETWEEN");
-        return e ? atoi(e) : 0;
-    }();
-    if (!times) return;
-    if (between::ready())
-        for (int k = 1; k < times; k++) {
-            Screen& s = between::make(0, k - 1, (float)k / (float)times, R.tv);
+Screen* picture_between(float time, VkExtent2D window) {
+    const between::Pair pair = between::pair();
+    if (!pair) return nullptr;
+    static Screen made;
+    static VkRenderPass pass = VK_NULL_HANDLE;
+    static PresentPipelines pipelines;
+    static VkFramebuffer frame = VK_NULL_HANDLE;
+    if (!pass) {
+        VkAttachmentDescription a{};
+        a.format = VK_FORMAT_R8G8B8A8_UNORM, a.samples = VK_SAMPLE_COUNT_1_BIT;
+        a.loadOp = a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        a.initialLayout = a.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        const VkAttachmentReference ref{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+        VkSubpassDescription sp{};
+        sp.colorAttachmentCount = 1, sp.pColorAttachments = &ref;
+        VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
+        rp.attachmentCount = 1, rp.pAttachments = &a, rp.subpassCount = 1, rp.pSubpasses = &sp;
+        VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &pass));
+        if (!create_between_pipelines(pipelines, pass)) fatal("no pipelines for pictures in between");
+    }
+    const VkExtent2D size = window.width ? window : R.tv.part.extent;
+    if (made.img.width != size.width || made.img.height != size.height) {
+        if (made.img.image) retire_image(made.img), on_complete([f = frame] { vkDestroyFramebuffer(R.device, f, nullptr); });
+        made.img = {};
+        if (!create_image(made.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, false, false, false)) fatal("no memory for a picture in between");
+        const VkImageView view = attachment_view(made.img, 0);
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = pass, fi.attachmentCount = 1, fi.pAttachments = &view, fi.width = size.width, fi.height = size.height, fi.layers = 1;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &frame));
+        made.part = {{0, 0}, size};
+    }
+    prepare(R.tv.img, Use::SAMPLED);
+    prepare(*pair.picture, Use::SAMPLED);
+    prepare(made.img, Use::COLOR);
+    end_pass();
+    const Shot shot = shot_between({whole_view(R.tv.img), R.tv.part, R.tv.shape, R.tv.srgb}, pair, time);
+    const VkDescriptorSet set = alloc_descriptor_set(g_between_gpu.dsl);
+    show_between_in(set, shot);
+    const VkCommandBuffer cmd = command_buffer();
+    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    bi.renderPass = pass, bi.framebuffer = frame, bi.renderArea = {{0, 0}, size};
+    const ProfName name("picture in between");
+    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    const VkViewport vp{0, 0, (float)size.width, (float)size.height, 0, 1};
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    vkCmdSetScissor(cmd, 0, 1, &bi.renderArea);
+    draw_shot(cmd, pipelines, shot, set, (float)size.width / size.height, {}, size, 1, 0, true);
+    vkCmdEndRenderPass(cmd);
+    return &made;
+}
+
+static void dump_between() {
+    for (int k = 1; k < between::times(); k++)
+        if (Screen* const s = picture_between((float)k / (float)between::times())) {
             char name[64];
             snprintf(name, sizeof name, "frame_%llu_%d.png", (unsigned long long)R.frame, k);
-            if (g_dump_frames.count(R.frame)) dump_texture(s.img, name, true, false, &s.part);
+            dump_texture(s->img, name, true, false, &s->part);
         }
 }
 
@@ -3637,6 +3899,7 @@ void draw_still_window() {
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     if (!g_sc.sc || !g_sc.pass || !g_sc.pipeline || !R.tv.img.image) return;
     const bool page = std::exchange(g_sc.page, false);  // the menu's may be in the window now
+    note_game(g_sc);
     const VkExtent2D size = drawn_size(g_sc, g_sc.window_size);
     g_sc.page = page;
     if (!g_still.fb || g_still.life != g_sc.life || g_still.size.width != size.width || g_still.size.height != size.height) {
@@ -3745,8 +4008,7 @@ void swap() {
     if (R.frame == 120 && !g_driver_fallback)
         if (const char* probe = getenv("SUPERPAPERFLIP_GPU_DRIVER_PROBE"); probe && *probe) remove(probe);
     look_for_light();
-    if (g_dump_frames.count(R.frame)) dump_tv(R.frame);
-    make_for_tests();
+    if (g_dump_frames.count(R.frame)) dump_tv(R.frame), dump_between();
     present_drc_window();
     const unsigned window = g_first_picture.window();
     if (page_over_game() || !present()) submit();

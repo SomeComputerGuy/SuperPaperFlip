@@ -16,11 +16,20 @@ struct Source { const char *room, *name; Cut cut; };
 constexpr Source kSources[kFirstHead][2] = {
     {{"he1_01", "hei_1_door_1", {}}, {"he2_03", "he3_door_01", {}}},                              // Door
     {{"mac_02", "mac_kanban", {0, 0, 0.4922f, 0.336f, 0.15f}}, {nullptr, "n_machi_shop", {}}},   // Shop: the board over the item shops
-    {{nullptr, "n_machi_man01a", {}}, {nullptr, "n_machi_woman01a", {}}},                        // People
-    {{nullptr, "EFF_treasure_map", {}}, {nullptr, "MOBJ_zyo", {}}},                              // Places
+    {{nullptr, "n_machi_dearle", {}}, {nullptr, "n_machi_man01a", {}}},                          // People: Merlon
+    {{nullptr, "MOBJ_at_sui_b", {}}, {nullptr, "MOBJ_zyo", {}}},                                 // Places
     {{nullptr, "MOBJ_thako", {}}, {nullptr, "MOBJ_big_thako", {}}},                              // Things
     {{nullptr, "MOBJ_save_block", {}}, {nullptr, "MOBJ_eria_block", {}}}};                       // Save
 constexpr int kChosen[kFirstHead] = {};  // 0 or 1
+// and those of the services, which are the boards over their doors in Flipside, and of the places
+constexpr Source kMore[] = {
+    {"mac_02", "mac_kanban", {0.5078f, 0.344f, 1, 0.664f, 0.15f}},   // Inn: a bed
+    {"mac_02", "mac_kanban", {0.5078f, 0, 1, 0.336f, 0.15f}},        // Fortune: a crystal ball
+    {"mac_02", "mac_kanban", {0, 0.344f, 0.4922f, 0.664f, 0.15f}},   // Cards
+    {"mac_02", "mac_kanban", {0, 0.672f, 0.4922f, 1, 0.15f}},        // Cook: a pot
+    {"mac_02", "mac_kanban", {0.5078f, 0.672f, 1, 1, 0.15f}},        // Bar: a mug
+    {nullptr, "MOBJ_eria_block", {}}, {nullptr, "MOBJ_zyo", {}}, {nullptr, "MOBJ_hip_kui", {}}, {nullptr, "MOBJ_hunmer_block_lv1", {}}, {nullptr, "MOBJ_BlueJumpStand", {}}, {nullptr, "MOBJ_jump_kumo", {}}};
+static_assert(std::size(kMore) == kSigns - (size_t)Sign::Inn);
 
 constexpr int kFiner = 4, kMostWide = 3 * kSignTall;  // pieces of a pixel on a side
 
@@ -151,12 +160,17 @@ Picture room_sign(disc::Partition& disc, const std::string& room, const std::str
 
 Signs read_signs(disc::Partition& disc, const Larger& larger) {
     Signs all;
-    for (size_t i = 0; i < kFirstHead; i++) {
-        const Source& from = kSources[i][kChosen[i]];
-        all[i] = from.room ? room_sign(disc, from.room, from.name, from.cut, larger) : figure_sign(disc, from.name, "", kSignTall, larger);
-    }
+    const auto read = [&](const Source& from) { return from.room ? room_sign(disc, from.room, from.name, from.cut, larger) : figure_sign(disc, from.name, "", kSignTall, larger); };
+    for (size_t i = 0; i < kFirstHead; i++) all[i] = read(kSources[i][kChosen[i]]);
+    for (size_t i = 0; i < std::size(kMore); i++) all[(size_t)Sign::Inn + i] = read(kMore[i]);
     // The heads with a white rim that the game has for its four: Mario, Luigi, Peach, Bowser. Each kind of disc has another number of pictures.
     std::vector<uint8_t> file;
+    constexpr uint32_t kQuestion = 19;
+    for (const char* language : {"us", "jp"})
+        if (Picture one; disc.file(std::string("win/") + language + "/pause.tpl", file) && picture(Bytes(file), kQuestion, larger, 4, one)) {
+            all[(size_t)Sign::Hint] = trimmed(one);
+            break;
+        }
     if (!disc.file("wicon.tpl", file)) return all;
     const Bytes icons(file);
     const uint32_t count = pictures(icons), first = count == 435 ? 408 : count == 470 ? 445 : count == 479 ? 454 : 0;

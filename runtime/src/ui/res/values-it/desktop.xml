@@ -48,4 +48,8 @@
     <string name="portable_read_only">SuperPaperFlip non può scrivere nella sua cartella portatile:\n%1$s\n\nRendi scrivibile la cartella oppure rinominala per usare le cartelle standard.</string>
     <string name="pc_backup_there">C\'è già un file con questo nome:\n%1$s\n\nSostituirlo?</string>
     <string name="pc_backup_replace">Sostituisci</string>
+    <string name="pc_vsync_off_hint">No: meno ritardo dei comandi, ma l\'immagine può spezzarsi.</string>
+    <string name="pc_wii">Telecomando Wii e Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Per questi controller via Bluetooth su Windows e Mac; Linux li riconosce da solo. Non ancora provato con uno vero. La DolphinBar non è supportata: se ne hai una collegata, lascia disattivato, altrimenti l\'avvio può durare molto di più. Richiede un riavvio.</string>
+    <string name="pc_vsync_generated_hint">La generazione di fotogrammi usa sempre il VSync.</string>
 </resources>

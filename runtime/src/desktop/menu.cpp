@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <future>
 #include <map>
@@ -91,7 +92,7 @@ ui::ImagePtr g_background;
 MenuPainter g_painter;
 SDL_Window* g_window = nullptr;  // while the menu is open
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
-std::function<void()> g_pending;  // asks something as soon as it can
+std::deque<std::function<void()>> g_pending;  // each asks something as soon as it can, one after the other
 Wish g_wish = Wish::None;
 bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_lost_shown = false;
 std::pair<bool, bool> g_shape;  // of the window, as the rows show it
@@ -107,8 +108,9 @@ std::string slot_name(int slot) {
 }
 
 std::string result_text(const states::Last& r) {
-    static constexpr const char* kNames[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded"};
-    return text(kNames[(int)r.result], {slot_name(r.slot)});
+    static constexpr const char* kNames[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded", "why_no_memory", "why_busy", "why_not_written"};
+    const std::string words = text(kNames[(int)r.result], {slot_name(r.slot)});
+    return r.result < states::Result::UnkeptNoMemory ? words : text("state_not_kept", {words});
 }
 
 SDL_Time changed(const std::string& file) {
@@ -244,8 +246,8 @@ std::vector<Row> saves() {
 std::vector<Row> advanced() {
     std::vector<Row> rows = {title("opt_page_advanced")};
     if (gfx::vsync_matters()) {
-        Row vsync = toggle("opt_vsync", "opt_vsync_hint", "vsync", false);
-        if (lossless::running()) vsync.at = 1, vsync.enabled = false;  // each picture has its time then
+        Row vsync = toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual());
+        if (lossless::running()) vsync.at = 1, vsync.enabled = false, vsync.hint = text("pc_vsync_generated_hint");  // each picture has its time then
         rows.push_back(std::move(vsync));
     }
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
@@ -631,6 +633,14 @@ void pad_stick(const SDL_GamepadAxisEvent& e) {
     }
 }
 
+void load_unkept(const states::Last& r) {
+    ask("act_load_state", result_text(r), {{text("opt_cancel"), Button::Cancel}, {text("load_anyway"), Button::Normal}}, [slot = r.slot](int i) {
+        if (i != 1) return;
+        states::load(slot, false);
+        g_leaving = true;
+    });
+}
+
 void watch_results() {
     states::Last r = states::last_result();
     if (g_saving) {
@@ -642,6 +652,7 @@ void watch_results() {
         if (r.result == states::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
     } else if (r.number == g_result) return;
     g_result = r.number;
+    if (r.result >= states::Result::UnkeptNoMemory) return is_open() ? load_unkept(r) : open_with([r] { load_unkept(r); });
     if (r.slot == states::kQuickSlot && !is_open()) return overlay::say(result_text(r));
     if (r.result == states::Result::Loaded) return;
     if (r.result != states::Result::Saved) {
@@ -656,6 +667,14 @@ void watch_results() {
 void watch_saves() {
     const uint32_t now = console::nand::not_kept();
     if (std::exchange(g_not_kept, now) != now) tell(text("game_not_saved"));
+}
+
+void ask_next() {
+    if (g_pending.empty()) return;
+    const auto ask = std::move(g_pending.front());
+    g_pending.pop_front();
+    g_wanted = !g_pending.empty();
+    ask();
 }
 
 }  // namespace
@@ -682,7 +701,7 @@ ui::Rows with_reset(ui::Rows page) {
 }
 
 void open_with(std::function<void()> ask) {
-    g_pending = std::move(ask);
+    g_pending.push_back(std::move(ask));
     g_wanted = true;
 }
 
@@ -743,8 +762,8 @@ Wish tick() {
         watch_results();
         if (g_wanted && windows::shown() && !states::waits_at_start()) {
             g_wanted = false;
-            show(g_pending != nullptr);
-            if (g_pending) std::exchange(g_pending, nullptr)();
+            show(!g_pending.empty());
+            ask_next();
         } else if (windows::shown() && !states::waits_at_start()) {
             if (button_names::Pad pad; controls::take_new(pad)) {
                 show(true);
@@ -777,10 +796,7 @@ Wish tick() {
     files_menu::tick();
     file_check::tick();
     best_menu::tick();
-    if (g_pending && !g_view.asking()) {
-        g_wanted = false;
-        std::exchange(g_pending, nullptr)();
-    }
+    if (!g_view.asking()) ask_next();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
         g_same_page = false;

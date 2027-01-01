@@ -16,6 +16,7 @@
 #include "../system/captions.h"
 #include "../ui/font.h"
 #include "../ui/texts.h"
+#include "../vk/between.h"
 #include "best_menu.h"
 #include "controls.h"
 #include "desktop.h"
@@ -164,6 +165,8 @@ void tick() {
         if (g_settings_hint.seen()) options::set("options_hint", 1);
     }
     const uint32_t news = menu::is_open() ? 0 : live::news();
+    static bool none_between = false;
+    if (const bool none = live::news() & live::kNoneBetween; none != std::exchange(none_between, none) && none) say(ui::text("fg_error", {gfx::between::last_error()}));
     const bool used = options::number("fast_scene_used", 0);
     if (news & live::kSceneFast && !used) options::set("fast_scene_used", 1);
     g_offer_seen = false;

@@ -7,6 +7,7 @@
 #include "hud/live.h"
 #include "hud/plan.h"
 #include "runtime.h"
+#include "system/health_bars.h"
 #include "system/remote.h"
 #include "system_test.h"
 
@@ -32,7 +33,8 @@ struct Memory {
     uint32_t player = at.player = block(0x1490), bag = at.bag = block(0x68C), global = at.global = block(0x800), sequence = at.sequence_work = block(16);
     uint32_t home = work(&Addresses::home, 8), pause = work(&Addresses::pause, 0x40), plus = work(&Addresses::plus_menu, 0x88), search = work(&Addresses::search, 8), level_up = work(&Addresses::level_up, 12),
              charm = work(&Addresses::charm, 4), bars = work(&Addresses::bars, 0x38), doors = work(&Addresses::doors, 0x57C), windows = work(&Addresses::windows, 7 * 0x48), own_hud = work(&Addresses::own_hud, 0x64),
-             fades = work(&Addresses::fades, 0x25C), actions = work(&Addresses::actions, 8), camera = block(0x20);
+             fades = work(&Addresses::fades, 0x25C), actions = work(&Addresses::actions, 8), effects = work(&Addresses::effects, 8), files = work(&Addresses::save_files, 0x58),
+             camera = block(0x20);
     Memory() {
         at.room = global + 0x44, at.story = global + 0x140;
         at.sequence = block(4), at.next_sequence = block(4), at.system_level = block(4), at.cameras = block(4 * 15);
@@ -48,6 +50,37 @@ struct Memory {
     }
     Moment moment() const { return read(at).moment; }
 };
+
+void bosses() {
+    Memory m;
+    st32(m.at.people = m.block(4), m.block(12));
+    const uint32_t work = ld32(m.at.people), list = m.block(6 * 0x748), tribes = m.at.tribes = m.block(535 * 0x68);
+    for (uint32_t i = 0; i < 535; i++) st32(tribes + 0x68 * i + 8, 1000 + i);
+    st32(work + 4, 6), st32(work + 8, list);
+    const auto put = [&](uint32_t i, uint32_t tribe, int32_t most, int32_t hp) {
+        const uint32_t e = list + i * 0x748;
+        return memset(ppc_ptr(e), 0, 0x748), st32(e + 8, 1), st32(e + 0x49C, tribe), st32(e + 0x4EC, most), st32(e + 0x4F0, hp), e;
+    };
+    put(0, 7, 10, 5), put(1, 270, 20, 20), st32(put(2, 286, 30, 10) + 0x46C, 0x20000), put(3, 293, 80, 50), put(4, 318, 40, 33), put(5, 318, 40, 0);
+    State s = read(m.at);
+    check(s.bosses[0].card == 1318 && s.bosses[0].hp == 33 && s.bosses[0].most_hp == 40 && !s.bosses[1].card, "only a boss that was hit and is seen, not its copies");
+    st32(put(0, 313, 99, 99) + 0x51C, 4), st32(put(1, 280, 99, 99) + 0x51C, 2), put(2, 325, 16, 9), put(4, 7, 10, 5);
+    s = read(m.at);
+    check(s.bosses[0].hp == 4 && s.bosses[0].most_hp == 9 && s.bosses[1].hp == 4 && s.bosses[1].most_hp == 6 && s.bosses[2].hp == 9, "those who count hits, and the heads of the Underchomp");
+    st32(work + 4, 1);
+    std::string differ;
+    int all = 0;
+    for (uint32_t tribe = 257; tribe <= 337; tribe++) {
+        const uint32_t e = put(0, tribe, 50, 20);
+        st32(e + 0x510, 1), st32(e + 0x51C, 3), st32(e + 0x52C, 1);
+        const health_bars::Health bar = health_bars::health(e);
+        s = read(m.at);
+        const bool page = s.bosses[0].card, same = page ? s.bosses[0].hp == bar.now && s.bosses[0].most_hp == bar.most && s.bosses[0].card == 1000 + (int)tribe : !bar.now || !health_bars::is_boss(tribe);
+        all += page;
+        if (!same) differ += ' ' + std::to_string(tribe);
+    }
+    check(differ.empty() && all == 31, "the page and the bars in the picture agree on all of them: " + std::to_string(all) + differ);
+}
 
 void counters() {
     Memory m;
@@ -112,15 +145,24 @@ void fades() {
     Memory m;
     m.fade(0, 1, 0x000000FF, 0.25f);
     State s = read(m.at);
-    check(s.dark == 0.25f && s.covered == 0.25f, "a black fade");
+    check(s.fade.shape == Fade::kPlain && !s.fade.colour && s.covered == 0.25f, "a black fade");
     m.fade(0, 1, 0xFFFFFFFF, 0.5f);
     s = read(m.at);
-    check(!s.dark && s.covered == 0.5f, "a white one");
+    check(s.fade.colour == 0xFFFFFF && s.covered == 0.5f, "a white one");
     m.fade(0, 9, 0, 1);
     s = read(m.at);
-    check(!s.dark && s.covered == 1, "a grey one whatever its colour is");
-    m.fade(1, 0x10002, 0, 0.75f);
-    check(read(m.at).dark == 0.75f, "the second one over it");
+    check(s.fade.colour == 0xE6E6E6 && s.covered == 1, "a grey one whatever its colour is");
+    m.fade(0, 1, 0xFF, 0.5f), m.fade(1, 0x10002, 0x102030FF, 0.75f);
+    s = read(m.at);
+    check(s.covered == 0.75f && s.fade.colour == 0x102030, "the second one over it");
+    m.fade(1, 1, 0, 0, 0);
+    std::string shapes;
+    for (uint32_t kind = 1; kind <= 24; kind++) m.fade(0, kind, 0xFF, 0.5f), shapes += std::to_string(read(m.at).fade.shape);
+    check(shapes == "001122330011223300223300", "the shapes of all its kinds");
+    const uint32_t f = m.fade(0, 8, 0xFF, 0.5f);
+    stf32(f + 0x34, 4), stf32(f + 0x40, 0.5f - 4 * 0.25f), stf32(f + 0x48, 2), stf32(f + 0x50, 0.5f - 2 * 0.75f);
+    s = read(m.at);
+    check(s.fade.x == 0.25f && s.fade.y == 0.75f, "and where it closes");
     m.fade(0, 1, 0, 1, 0), m.fade(1, 26, 0, 1);
     s = read(m.at);
     check(!s.covered && s.effect == 1, "a moving picture that covers the room");
@@ -128,6 +170,21 @@ void fades() {
     const bool opens = read(m.at).effect == 2;
     m.fade(1, 27, 0, 1, 3);
     check(opens && !read(m.at).effect, "and one that opens it");
+}
+
+void shown_alone() {
+    Memory m;
+    const uint32_t list = m.block(2 * 0x2C), name = m.block(32);
+    st32(m.effects, 2), st32(m.effects + 4, list), st16(list + 0x2C, 1), st32(list + 0x2C + 0x14, name);
+    const auto with = [&](const char* effect) { return strcpy((char*)ppc_ptr(name), effect), read(m.at).show; };
+    check(with("kemuri") == State::kNoShow && with("stage_clear") == State::kEnding && with("pure_heart_get") == State::kEnding, "a chapter's end, by its effects");
+    st16(list + 0x2C, 0);
+    check(read(m.at).show == State::kNoShow, "not by one that is over");
+    st16(m.player + 0x2C, 0x44);
+    check(read(m.at).show == State::kShow, "the Mega Star");
+    st32(m.files + 0x50, 0xFF9900FF), st32(m.files + 0x54, 0xEBFF5CFF), m.go(kFiles, 0);
+    const State s = read(m.at);
+    check(s.files_ground[0] == 0xFF9900 && s.files_ground[1] == 0xEBFF5C && s.show == State::kNoShow, "the colours below the save files");
 }
 
 uint64_t g_sent = 0;
@@ -156,10 +213,10 @@ void steps() {
     check(!shown(~0ull).steps, "nothing is read as long as nobody looks");
     watch(true);
     const auto step = [&](uint64_t sent, int32_t hp) { g_sent = sent, st32(m.bag + 0xC, hp), console::g_on_step(); };
-    step(100, 1), m.fade(0, 1, 0, 1), step(200, 2), m.fade(0, 1, 0, 0), step(300, 3);
+    step(100, 1), m.fade(0, 1, 0xFF, 1), step(200, 2), m.fade(0, 1, 0xFF, 0), step(300, 3);
     check(!shown(99).steps && shown(100).hp == 1 && shown(199).hp == 1, "a step counts once its picture was drawn");
     const State s = shown(300);
-    check(s.hp == 3 && !s.dark && s.went_black && !shown(300).went_black, "a black picture in between is not missed, and told once");
+    check(s.hp == 3 && !s.covered && s.went_black && !shown(300).went_black, "a black picture in between is not missed, and told once");
     forget();
     const uint32_t loads = shown(~0ull).loads;
     check(!shown(~0ull).steps && loads, "nothing of before stays when a state is loaded");
@@ -176,7 +233,7 @@ void steps() {
 void addresses() {
     // One function for all of them: at each offset the instructions that a check looks for
     console::Map map;
-    recomp::Section code{0x80006000, true, std::vector<uint8_t>(0x10000)}, data{0x80500000, false, std::vector<uint8_t>(0x100)};
+    recomp::Section code{0x80006000, true, std::vector<uint8_t>(0x14000)}, data{0x80500000, false, std::vector<uint8_t>(0x100)};
     const auto put = [](recomp::Section& s, uint32_t at, uint32_t v) { for (int i = 0; i < 4; i++) s.bytes[at - s.addr + i] = (uint8_t)(v >> (24 - 8 * i)); };
     put(code, 0x80006314, 0x3DA08050), put(code, 0x80006318, 0x61AD8000);  // r13 is 80508000
     const auto small = [&](const char* name, uint32_t at, const char* function, uint32_t offset) {
@@ -193,7 +250,8 @@ void addresses() {
     small("levelUpWp", 0x80500030, "levelUpCheck", 0x10), small("charmWp", 0x80500034, "charmCheck", 0x14), small("caseWp", 0x80500038, "sceneCheck", 0x18), small("evtDoorWp", 0x8050003C, "doorMoving", 0);
     small("windowWp", 0x80500040, "windowCheckOpen", 0), small("hudWp", 0x80500044, "hudMain", 0x168), small("fadeWp", 0x80500048, "fadeIsFinish", 0), small("acWp", 0x8050004C, "acRunning", 0);
     small("npcWp", 0x80500050, "npcGetWorkPtr", 0), small("mobjWp", 0x80500054, "mobjReset", 0x10), small("itemWp", 0x80500058, "itemNameToPtr", 0x18);
-    small("shopWp", 0x80500060, "evt_shop_set_defs", 0x3C), wide("liftWp", 0x818E53D8, "evt_machi_set_elv_descs", 0x58, 0x60);
+    small("seqLoadWp", 0x80500064, "loadMain", 0xB8), small("effWp", 0x80500068, "effNameToPtr", 0x24);
+    small("shopWp", 0x80500060, "evt_shop_set_defs", 0x3C), wide("liftWp", 0x818E53D8, "evt_machi_set_elv_descs", 0x58, 0x60), wide("npcTribes", 0x803FC290, "evt_npc_set_property", 0x154, 0x15C);
     uint32_t runs = 0x80006100;
     for (const auto& [name, many] : {std::pair{"evt_mobj_thako", 1}, {"evt_mobj_save_blk", 1}, {"evt_mobj_zyo", 1}, {"evt_mobj_eria_block", 1}, {"evt_mobj_hip_kui", 1}, {"evt_mobj_hunmer_blk", 1}, {"evt_mobj_jumpstand", 1}, {"evt_mobj_jump_kumo", 2}, {"evt_mobj_sui", 2}}) {
         const uint32_t f = map.insert({name, 0x80007000 + 0x400 * (uint32_t)map.size()}).first->second;
@@ -225,11 +283,12 @@ struct Screens {
     Plan p;
     Screens() { d.second = d.front = d.level_page = true, d.phase = Device::kPlaying, s.steps = 1, go(kTitle, ""); }
     void go(int32_t sequence, const char* room) {
-        s.sequence = sequence, s.stage = 1, s.dark = s.covered = 0, s.effect = 0, s.menu = 0, s.card = s.went_black = false;
+        s.sequence = sequence, s.stage = 1, s.covered = 0, s.fade = {}, s.show = State::kNoShow, s.held = false, s.effect = 0, s.menu = 0, s.card = s.went_black = false;
+        s.files_ground[0] = s.files_ground[1] = sequence == kFiles ? 0xFF9900 : 0;
         s.moment = sequence == kGame ? Moment::Play : sequence == kChange ? Moment::Change : sequence == kTitle ? Moment::Title : sequence == kFiles ? Moment::Files : sequence == kOver ? Moment::Over : Moment::Start;
         strcpy(s.room, room);
     }
-    void fade(float black, float any = 0) { s.dark = black, s.covered = std::max(black, any); }
+    void fade(float closed, uint32_t colour = 0) { s.covered = closed, s.fade = {Fade::kPlain, closed, 0.5f, 0.5f, colour}; }
     const Plan& run(float seconds = 1) {
         for (float t = 0; t < seconds; t += kStep) p = next(p, d, s, kStep), s.steps++, s.went_black = false;
         return p;
@@ -269,16 +328,36 @@ void pages() {
     a.d.phase = Device::kStarting, a.run();
     check(a.shows(Page::Title), "and while the game starts");
     a.d.phase = Device::kPlaying, a.s.steps = 1;
-    bool still = true;
-    for (int32_t sequence : {(int32_t)kNone, (int32_t)kLogo, (int32_t)kTitle, (int32_t)kFiles}) a.go(sequence, ""), a.fade(0.5f), a.run(0.2f), still &= a.shows(Page::Title);
-    check(still, "it stays through logo, title and files, without their fades");
-    a.go(kChange, "aa4_01"), strcpy(a.s.next, "title"), a.fade(1), a.run(0.2f), still &= a.shows(Page::Title), a.s.next[0] = 0;
-    a.go(kChange, ""), strcpy(a.s.next, "aa4_01"), a.fade(1), a.run(0.2f), a.go(kGame, "aa4_01"), a.fade(1), a.run(0.2f), still &= a.shows(Page::Title);
-    a.go(kGame, "ls4_12"), strcpy(a.s.door, "prorogue4"), a.run(0.2f);
-    check(still && a.shows(Page::Title), "and while the title shows scenes of its own");
+    for (const auto& [sequence, page] : {std::pair{(int32_t)kNone, Page::Dark}, {(int32_t)kLogo, Page::Dark}, {(int32_t)kTitle, Page::Title}, {(int32_t)kFiles, Page::Files}}) {
+        a.fade(1), a.run(0.2f), a.go(sequence, ""), a.fade(1), a.run(0.2f);
+        check(a.p.black == 1, "black with the game before " + std::to_string(sequence));
+        a.fade(0.5f), a.run(kStep), a.run(kStep);
+        check(a.p.page == page && a.p.black >= 0.5f, "its page comes with the game's fade");
+        a.fade(0), a.run();
+        check(a.shows(page), "and is there as it ends");
+        a.fade(0.4f, 0xFFFFFF), a.run(kStep);
+        check(a.p.black == 0.4f, "a fade of another colour too");
+    }
+    a.fade(0), a.run(), a.fade(0.9f), a.run(kStep), a.fade(1), a.run(kStep), a.fade(0), a.s.files_ground[0] = a.s.files_ground[1] = 0, a.run(kStep);
+    check(a.p.black == 1, "once a file was chosen, the save files don't come back for a moment");
+    a.run(0.3f), a.d.level_there = false, a.go(kGame, "he1_01"), a.run(0.3f);
+    check(a.p.page == Page::Level && a.p.black == 1, "a level's page waits for its maps");
+    a.d.level_there = true, a.run();
+    check(a.shows(Page::Level, "he1_01"), "and comes as a whole");
+    a.d.level_there = false, a.go(kGame, "he2_01"), a.run();
+    check(a.shows(Page::Level, "he2_01"), "but not for ever"), a.d.level_there = true;
+    a.go(kChange, "aa4_01"), strcpy(a.s.next, "title"), a.fade(1), a.run(0.2f);
+    check(a.p.black == 1, "black on the way back to the title");
+    a.go(kGame, "title"), a.s.next[0] = 0, a.run();
+    check(a.shows(Page::Title), "the title's page again");
+    a.go(kGame, "aa4_01"), a.run();
+    check(a.shows(Page::Dark), "dark with the book of the opening");
     a.s.door[0] = a.s.next[0] = 0;
-    for (const char* room : {"aa1_01", "aa2_02", "aa3_01", "xyz_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Black), std::string("black in ") + room);
-    for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp2_01", "gn4_01", "wa1_01", "an1_02", "ls1_01", "mac_02", "dan_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Level, room), std::string("the level's page in ") + room);
+    for (const char* room : {"aa3_01", "xyz_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Black), std::string("black in ") + room);
+    for (const auto& [room, story, dark] : {std::tuple{"aa1_01", 0, true}, {"ls4_11", 9, true}, {"ls1_06", 120, true}, {"ls1_01", 356, false}, {"ls4_11", 380, true}, {"ls4_11", 406, false}})
+        a.s.story = story, a.go(kGame, room), a.run(), check(a.shows(dark ? Page::Dark : Page::Level, dark ? "" : room), std::string(dark ? "a scene of the story in " : "played: ") + room + " " + std::to_string(story));
+    a.s.story = 0;
+    for (const char* room : {"he1_01", "mi4_15", "ta2_04", "sp2_01", "gn4_01", "wa1_01", "an1_02", "mac_02", "dan_01"}) a.go(kGame, room), a.run(), check(a.shows(Page::Level, room), std::string("the level's page in ") + room);
     a.go(kGame, "bos_01"), a.run();
     check(a.shows(Page::Level, "bos_01"), "also where only a boss is");
     a.go(kGame, "mg2_01"), a.run();
@@ -292,7 +371,11 @@ void pages() {
 
     Screens off;
     off.d.level_page = false, off.go(kGame, "he1_01"), off.fade(1), off.s.moment = Moment::Door, off.run();
-    check(off.shows(Page::Title) && !reads(off.d), "with the setting off it is the title's page always, and nothing is read");
+    check(off.p.page != Page::Level && off.p.black == 1, "with the setting off it is black with the game too");
+    off.fade(0), off.s.moment = Moment::Play, off.run();
+    check(off.shows(Page::Title), "then the title's page in place of the level's");
+    off.s.story = 9, off.go(kGame, "ls4_11"), off.run();
+    check(off.shows(Page::Dark), "and the dark one at the castle");
 }
 
 void doors() {
@@ -314,10 +397,8 @@ void doors() {
     a.s.went_black = true, a.go(kChange, "he1_02"), a.s.went_black = true, a.run(kStep);
     check(a.p.black == 1 && !a.p.room[0], "a black picture that was over at once is enough");
     a.go(kGame, "he1_01"), a.run();
-    a.go(kChange, "he1_01"), a.fade(0, 0.5f), a.run(kStep);
-    const bool half = a.p.black == 0.5f;
-    a.go(kGame, "he1_01"), a.fade(0, 1), a.run(0.2f);
-    check(half && a.p.black == 0, "light fades darken the page only on the way to another room");
+    a.go(kChange, "he1_01"), a.fade(0.5f, 0xE6E6E6), a.run(kStep);
+    check(a.p.black == 0.5f && a.p.fade.colour == 0xE6E6E6 && !a.p.plain, "a light fade has its own colour");
     a.go(kChange, "he1_01"), a.s.effect = 1, a.run(0.1f);
     const float some = a.p.black;
     a.run(0.4f);
@@ -330,9 +411,30 @@ void doors() {
     a.run();
     check(old && a.shows(Page::Level, "he1_03"), "a room that changes without a fade is changed in our own black");
     a.go(kGame, "he1_03"), a.fade(1), a.run(kStep), a.s.card = true, a.fade(0), a.run(0.5f);
-    check(a.p.black == 1, "black behind a chapter's title");
-    a.go(kGame, "he1_03"), a.run();
+    check(a.p.black == 1 && a.p.wants_game, "black before a chapter's title");
+    a.d.game_there = true, a.run();
+    check(a.shows(Page::Game), "and the title, as on the first display");
+    a.fade(0.5f, 0xFFFFFF), a.run(kStep);
+    check(!a.p.black, "its fades are in the picture");
+    a.go(kGame, "he1_03"), a.fade(1, 0xFFFFFF), a.run(kStep), a.fade(0.5f, 0xFFFFFF), a.run(kStep);
+    check(a.p.page == Page::Level && !a.p.plain && a.p.fade.closed == 0.5f, "the page comes with the game's fade after it");
+    a.fade(0), a.run();
     check(a.shows(Page::Level, "he1_03"), "and back");
+}
+
+void shows() {
+    Screens a;
+    a.go(kGame, "he1_02"), a.run();
+    a.s.show = State::kShow, a.run(kStep);
+    check(a.p.page == Page::Level && !a.p.black && a.p.wants_game, "the Mega Star: the page stays until the game's picture is there");
+    a.d.game_there = true, a.run(kStep);
+    check(a.shows(Page::Game), "then that one at once");
+    a.s.show = State::kNoShow, a.run();
+    check(a.shows(Page::Level, "he1_02") && !a.p.wants_game, "and the page again after it");
+    a.s.show = State::kEnding, a.s.held = true, a.run(), a.s.show = State::kNoShow, a.run();
+    check(a.shows(Page::Game), "the end of a chapter goes on until the player can act");
+    a.s.held = false, a.run();
+    check(a.shows(Page::Level, "he1_02"), "then it is over");
 }
 
 void loads() {
@@ -358,7 +460,7 @@ void figures() {
     check(rises, "also while the game's own are away: they never run back");
 
     const State before = a.s;
-    a.d.level_page = false, a.s = State{};
+    a.d.level_page = false;
     bool kept = true;
     int seen = 0;
     for (int i = 0; i < 60; i++) {
@@ -366,13 +468,12 @@ void figures() {
         if (a.p.page == Page::Level) seen++, kept &= a.p.figures.coins == 200 && a.p.figures.chapter == 1;
     }
     check(seen > 1 && kept && a.shows(Page::Title), "the page goes with its numbers when it is switched off");
-    a.s = before, a.fade(0.5f), a.d.level_page = true, a.run(), a.d.level_page = false, a.s = State{}, a.run(kStep);
+    a.s = before, a.fade(0.5f), a.d.level_page = true, a.run(), a.d.level_page = false, a.run(kStep);
     check(a.p.page == Page::Level && a.p.black >= 0.5f, "and in the middle of a fade it doesn't get brighter");
-    a.run(), a.s = State{}, a.s.loads = 3, a.run(kStep);
-    a.d.level_page = true, a.p = next(a.p, a.d, a.s, kStep);
-    const bool stays = a.p.page == Page::Title && a.p.black < 1;
-    a.s = before, a.s.loads = 3, a.fade(0), a.p = next(a.p, a.d, a.s, kStep);
-    check(stays && a.p.page == Page::Title && a.p.black < 1, "switched on after a state was loaded: the title fades, it isn't cut");
+    a.fade(0), a.s.loads = 3, a.run(kStep);
+    check(a.p.black == 1, "another moment of the game starts black");
+    a.run(), a.d.level_page = true, a.run(kStep);
+    check(a.p.page == Page::Title && a.p.black < 1, "switched on: the title fades, it isn't cut");
     a.run();
     check(a.shows(Page::Level, "he1_02"), "and the page comes");
 
@@ -393,11 +494,16 @@ void menus() {
     check(!a.p.dim, "but not while what was chosen is done");
     a.go(kGame, "he1_01"), a.s.moment = Moment::Home, a.run();
     const bool home = a.p.dim == 1;
-    a.go(kGame, "he1_01"), a.run(), a.d.menu = true, a.run(0.1f);
-    const bool slowly = a.p.dim > 0 && a.p.dim < 1;
+    check(home, "behind the HOME Menu");
+    a.go(kGame, "he1_01"), a.run(), a.d.menu = true, a.run(kStep);
+    check(a.p.page == Page::Level && a.p.black > 0 && a.p.black < 1, "our menu: the page fades out");
     a.run();
-    check(home && slowly && a.p.dim == 1, "behind the HOME Menu and ours");
-    a.d.menu = false;
+    check(a.p.page == Page::Title && !a.p.black && !a.p.dim && a.p.touch == Touch::None, "and the cast comes");
+    a.d.menu = false, a.run();
+    check(a.shows(Page::Level, "he1_01") && !a.p.black && a.p.touch == Touch::All, "until it is closed");
+    a.s.sequence = kChange, a.s.covered = 1, a.run(), a.d.menu = true, a.run();
+    check(a.p.page == Page::Title && !a.p.black, "also where the game itself is dark");
+    a.d.menu = false, a.go(kGame, "he1_01"), a.run();
     for (Moment m : {Moment::Talk, Moment::Scene, Moment::Search}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01") && !a.p.dim, "a scene changes nothing");
     for (Moment m : {Moment::Message, Moment::Window}) a.s.moment = m, a.run(), check(a.shows(Page::Level, "he1_01"), "the world stands still");
 }
@@ -405,6 +511,7 @@ void menus() {
 }  // namespace
 
 void hud_tests() {
+    bosses();
     counters();
     moments();
     fades();
@@ -413,7 +520,9 @@ void hud_tests() {
     addresses();
     one_screen();
     pages();
+    shown_alone();
     doors();
+    shows();
     loads();
     figures();
     menus();

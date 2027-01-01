@@ -45,6 +45,7 @@ std::condition_variable g_changed;
 int g_save = 0;       // the slot that is wanted
 bool g_quiet = false;  // the player has not asked for it: only success counts
 int g_tries = 0;
+Result g_unkept = Result::None;  // what came of the moment before
 int g_loading = 0;                            // the slot that is read or waits to be loaded
 int g_keeping = 0;                            // the slot that is loaded when the moment before it is saved
 std::unique_ptr<console::StateFile> g_ready;  // read and checked
@@ -93,15 +94,17 @@ void end_save(int slot, bool quiet, const std::function<bool()>& finish) {
     const auto began = Clock::now();
     const bool written = finish();
     LOG("[states] slot %d: %s after %.0f ms", slot, written ? "written" : "could not be written", ms_since(began));
+    std::error_code e;
+    if (written) std::filesystem::remove(path_of(slot, ".png"), e);  // of the state before, should the app end now
     // the picture is written beside it and only takes the place of the one before when the state has
     while (gfx::pictures_pending()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    std::error_code e;
     if (written) std::filesystem::rename(path_of(slot, kNewPicture), path_of(slot, ".png"), e);
     if (!written || e) std::filesystem::remove(path_of(slot, written ? ".png" : kNewPicture), e);
     {
         const std::lock_guard lock(g_mutex);
         g_writing = false;
-        if (!quiet || !written) tell(written ? Result::Saved : Result::NotWritten, slot);  // now, as the menu shows the picture then
+        if (slot == kBeforeSlot) g_unkept = written ? Result::None : Result::UnkeptNotWritten;
+        else if (!quiet || !written) tell(written ? Result::Saved : Result::NotWritten, slot);  // now, as the menu shows the picture then
         g_changed.notify_all();
     }
     live::look_again();
@@ -132,10 +135,14 @@ void take(Cpu* c, uint32_t function, int slot, bool quiet) {
         if (g_save == slot) g_save = 0;
         g_tries = 0;
         if (finish) g_writing = true;
+        else if (slot == kBeforeSlot) g_unkept = room ? Result::UnkeptNotSaved : Result::UnkeptNoMemory;
         else if (!quiet) tell(room ? Result::NotSaved : Result::NoMemory, slot);
         g_changed.notify_all();
     }
-    if (finish) std::thread(end_save, slot, quiet, std::move(finish)).detach();
+    if (finish) std::thread([slot, quiet, finish = std::move(finish)] {
+        platform::set_thread_name("save state");
+        end_save(slot, quiet, finish);
+    }).detach();
 }
 
 std::unique_ptr<console::StateFile> g_loaded;  // load_state() leaves by a jump: nothing that needs an end may be on the stack
@@ -241,26 +248,33 @@ void save(int slot) {
     if ((slot >= 1 && slot <= kSlots) || slot == kQuickSlot) want(slot, false);
 }
 
-// The moment that load() leaves behind. False: it could not be saved.
-static bool keep_moment() {
+// The moment that load() leaves behind. Not None: it could not be saved.
+static Result keep_moment() {
     static Clock::time_point last{};  // the player's shortcut: never two at a time (g_keeping)
     const Slot before = slot(kBeforeSlot);
-    if (before.compatible && last != Clock::time_point{} && Clock::now() - last < kKeptLately) return true;
+    if (before.compatible && last != Clock::time_point{} && Clock::now() - last < kKeptLately) return Result::None;
     const auto wait = [] {
         std::unique_lock lock(g_mutex);
         g_changed.wait(lock, [] { return !g_save && !g_writing; });
     };
     wait();
+    {
+        const std::lock_guard lock(g_mutex);
+        g_unkept = Result::UnkeptNotSaved;  // unless take() or end_save() says otherwise
+    }
     want(kBeforeSlot, true);
     wait();
-    if (slot(kBeforeSlot).order == before.order) return false;
+    {
+        const std::lock_guard lock(g_mutex);
+        if (g_unkept != Result::None) return g_unkept;
+    }
     last = Clock::now();
-    return true;
+    return Result::None;
 }
 
-void load(int slot) {
+void load(int slot, bool keep) {
     if (slot < 1 || slot > kAllSlots) return;
-    bool keep = slot == kQuickSlot;
+    keep &= slot == kQuickSlot;
     {
         const std::lock_guard lock(g_mutex);
         if (g_loading || g_keeping) return;
@@ -269,10 +283,10 @@ void load(int slot) {
     }
     std::thread([slot, keep] {
         if (keep) {
-            const bool kept = keep_moment();
+            const Result kept = keep_moment();
             const std::lock_guard lock(g_mutex);
             g_keeping = 0;
-            if (!kept) return tell(Result::NotLoaded, slot);
+            if (kept != Result::None) return tell(kept, slot);
             if (g_loading) return;
             g_loading = slot;
         }

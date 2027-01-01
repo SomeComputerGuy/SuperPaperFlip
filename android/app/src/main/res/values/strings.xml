@@ -129,7 +129,7 @@
     <string name="opt_aspect">Aspect ratio</string>
     <string name="opt_aspect_hint">Original: 16:9 with black bars. Expand: more of the scene instead of the bars, on screens that are not 16:9. Stretch: fills the screen, but everything looks wider or taller. Crop: fills the screen, but cuts off the edges.</string>
     <string name="opt_frame_rate">Frame rate</string>
-    <string name="opt_frame_rate_hint">Native: the game draws every picture itself. Interpolated and Lossless (your Lossless.dll): pictures are calculated in between. The game itself always runs at 60, so buttons react no faster. At 144 or 165 Hz, 120 is slightly uneven</string>
+    <string name="opt_frame_rate_hint">Native: the game draws every picture itself. Interpolated and Lossless (your Lossless.dll): pictures are calculated in between, which shows everything about one picture later. The game itself always runs at 60, so buttons react no faster. At 144 or 165 Hz, 120 is slightly uneven</string>
     <string name="fps_native">Native %1$d</string>
     <string name="fps_builtin">Interpolated %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
@@ -192,12 +192,39 @@
     </string-array>
     <string name="opt_level_page">Level page on the second screen</string>
     <string name="opt_level_page_here">Level page on this device</string>
-    <string name="opt_level_page_hint">While you play, it shows a map of the room you are in, with HP, score and coins.</string>
+    <string name="opt_level_page_hint">While you play, it shows maps of the room and of the whole level with what is still to be found, and HP, score and coins. Tap there to change characters and Pixls and to use items.</string>
+    <string name="opt_page_boss_hp">HP of bosses</string>
+    <string name="opt_page_boss_hp_hint">On the level page, as soon as you have hit them.</string>
+    <string name="opt_page_spoilers">Secrets on the level page</string>
+    <string name="opt_page_spoilers_hint">How much its maps tell that the game itself does not show</string>
+    <string-array name="page_spoilers">
+        <item>None</item>
+        <item>Tasks, bosses, and where more is hidden</item>
+        <item>Everything</item>
+    </string-array>
     <string name="opt_both">Page below the game</string>
-    <string name="opt_both_hint">The game above, below it a map of the room with HP, score and coins.</string>
+    <string name="opt_both_hint">The game above, below it maps of the room and of the whole level with what is still to be found, and HP, score and coins. Tap there to change characters and Pixls and to use items.</string>
     <string name="page_hp">HP</string>
     <string name="page_score">Score</string>
     <string name="page_coins">Coins</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Items</string>
+    <string name="page_game_menu">Menu</string>
+    <string name="page_settings">Settings</string>
+    <string name="page_tap_again">Tap again</string>
+    <string name="page_close">Close</string>
+    <string name="page_what_next">Next?</string>
+    <string name="page_people">People</string>
+    <string name="page_shops">Shops</string>
+    <string name="page_things">Things</string>
+    <string name="page_save">Save blocks</string>
+    <string name="page_places">Places</string>
+    <string name="page_cards">Cards</string>
+    <string name="page_shown">shown</string>
+    <string name="page_hidden">hidden</string>
+    <string name="page_room_map">Map of the room</string>
+    <string name="page_level_map">Map of the level</string>
+    <string name="page_switched">%1$s: %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Fixes bad stutter on some devices, with slightly more input lag.</string>
     <string name="opt_edge_smoothing">Edge smoothing</string>
@@ -595,6 +622,10 @@
     <string name="state_not_written">%1$s: not saved. Is there enough free space?</string>
     <string name="game_not_saved">Your game was not saved. Check the free storage, then save again.</string>
     <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
+    <string name="state_not_kept">Not loaded: the moment you are at could not be saved first (%1$s). If you load anyway, you can\'t come back to it.</string>
+    <string name="why_no_memory">too little free memory</string>
+    <string name="why_busy">the game was busy</string>
+    <string name="why_not_written">the storage is full or can\'t be written to</string>
     <string name="start_last_loading">Loading the last session...</string>
     <string name="start_last_unusable">Your last session can\'t be loaded. The game starts as usual.</string>
     <string name="quit_saving">Saving the last session...</string>
@@ -783,7 +814,7 @@
     <string name="folder_uninstall">Android deletes this when the app is uninstalled.</string>
     <string name="folder_settings_bad">This settings file can\'t be read. Nothing was changed.</string>
     <string name="folder_not_deleted">Some files could not be deleted. Try it again.</string>
-    <string name="opt_kept_saves_hint">Each time you save in the game, the file from before is kept, the last ten of each. So is your whole save from before a restore. Here you can bring one back.</string>
+    <string name="opt_kept_saves_hint">Each time you save in the game, the file from before is kept, the last ten of each. So is your whole save from before a restore. A save with over an hour more play than the one after it always stays. Here you can bring one back.</string>
     <string name="folders_hint">Where your saves, save states and settings are kept</string>
     <string name="kept_save_whole">Whole save from before a restore or a changed copy</string>
     <string name="kept_save_file">File %1$d, level %2$d</string>

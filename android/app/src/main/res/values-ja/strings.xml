@@ -126,7 +126,7 @@
     <string name="opt_aspect">画面比率</string>
     <string name="opt_aspect_hint">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9以外の画面で、黒帯の部分にもゲーム画面を映します。「引き伸ばし」は画面いっぱいに引き伸ばしますが、映像が横や縦に伸びて見えます。「トリミング」は画面いっぱいに映しますが、端が切れます。</string>
     <string name="opt_frame_rate">フレームレート</string>
-    <string name="opt_frame_rate_hint">「ネイティブ」はゲームが全フレームを描きます。「補間」と「Lossless」（Lossless.dll）は間のフレームを計算して補います。ゲーム自体は常に60で動くため、ボタンの反応は速くなりません。144 Hzや165 Hzの画面では、120はわずかに不均一になります。</string>
+    <string name="opt_frame_rate_hint">「ネイティブ」はゲームが全フレームを描きます。「補間」と「Lossless」（Lossless.dll）は間のフレームを計算して補うため、表示が約1フレーム遅れます。ゲーム自体は常に60で動くため、ボタンの反応は速くなりません。144 Hzや165 Hzの画面では、120はわずかに不均一になります。</string>
     <string name="fps_native">ネイティブ %1$d</string>
     <string name="fps_builtin">補間 %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
@@ -189,12 +189,39 @@
     </string-array>
     <string name="opt_level_page">2画面目のステージ画面</string>
     <string name="opt_level_page_here">この端末のステージ画面</string>
-    <string name="opt_level_page_hint">プレイ中に、今いる部屋のマップとHP、スコア、コインを表示します。</string>
+    <string name="opt_level_page_hint">プレイ中に、今いる部屋とステージ全体のマップ、まだ見つけていないもの、HP、スコア、コインを表示します。タップしてキャラクターやフェアリンを交代したり、アイテムを使ったりできます。</string>
+    <string name="opt_page_boss_hp">ボスのHP</string>
+    <string name="opt_page_boss_hp_hint">一度こうげきを当てると、ステージ画面に表示します。</string>
+    <string name="opt_page_spoilers">ステージ画面のひみつ</string>
+    <string name="opt_page_spoilers_hint">ゲームが教えてくれないことを、マップにどこまで表示するか</string>
+    <string-array name="page_spoilers">
+        <item>表示しない</item>
+        <item>しかけ、ボス、まだ何かがかくされている場所</item>
+        <item>すべて</item>
+    </string-array>
     <string name="opt_both">ゲームの下のページ</string>
-    <string name="opt_both_hint">上にゲーム、下に部屋のマップとHP、スコア、コインを表示します。</string>
+    <string name="opt_both_hint">上にゲーム、下に今いる部屋とステージ全体のマップ、まだ見つけていないもの、HP、スコア、コインを表示します。タップしてキャラクターやフェアリンを交代したり、アイテムを使ったりできます。</string>
     <string name="page_hp">HP</string>
     <string name="page_score">スコア</string>
     <string name="page_coins">コイン</string>
+    <string name="page_pixls">フェアリン</string>
+    <string name="page_items">アイテム</string>
+    <string name="page_game_menu">メニュー</string>
+    <string name="page_settings">設定</string>
+    <string name="page_tap_again">もう一度タップ</string>
+    <string name="page_close">閉じる</string>
+    <string name="page_what_next">次は？</string>
+    <string name="page_people">人</string>
+    <string name="page_shops">お店</string>
+    <string name="page_things">もの</string>
+    <string name="page_save">セーブ</string>
+    <string name="page_places">場所</string>
+    <string name="page_cards">カード</string>
+    <string name="page_shown">表示</string>
+    <string name="page_hidden">非表示</string>
+    <string name="page_room_map">部屋のマップ</string>
+    <string name="page_level_map">ステージのマップ</string>
+    <string name="page_switched">%1$s：%2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末で起きる強いカクつきをおさえますが、反応が少しおくれます。</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>
@@ -592,6 +619,10 @@
     <string name="state_not_written">%1$s：保存できませんでした。空き容量を確認してください。</string>
     <string name="game_not_saved">セーブできませんでした。空き容量を確認して、もう一度セーブしてください。</string>
     <string name="state_not_loaded">%1$s：読み込めませんでした</string>
+    <string name="state_not_kept">読み込みませんでした。先に今の場面を保存できなかったためです（%1$s）。このまま読み込むと、今の場面には戻れません。</string>
+    <string name="why_no_memory">メモリ不足</string>
+    <string name="why_busy">ゲームの処理中</string>
+    <string name="why_not_written">空き容量がないか、書き込めません</string>
     <string name="start_last_loading">前回の続きを読み込み中…</string>
     <string name="start_last_unusable">前回の続きを読み込めません。いつもどおり始めます。</string>
     <string name="quit_saving">前回の続きを保存中…</string>
@@ -780,7 +811,7 @@
     <string name="folder_uninstall">アプリをアンインストールすると、Androidがこれを削除します。</string>
     <string name="folder_settings_bad">この設定ファイルは読み込めません。何も変わっていません。</string>
     <string name="folder_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
-    <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のファイルを残します（それぞれ最新の10個）。復元する前のセーブデータ全体も残ります。ここから戻せます。</string>
+    <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のファイルを残します（それぞれ最新の10個）。復元する前のセーブデータ全体も残ります。次のデータよりプレイ時間が1時間以上長いデータは、ずっと残ります。ここから戻せます。</string>
     <string name="folders_hint">セーブデータ、途中セーブ、設定の保存場所</string>
     <string name="kept_save_whole">復元する前、または改造されたゲームを動かす前のセーブデータ全体</string>
     <string name="kept_save_file">ファイル%1$d、レベル%2$d</string>

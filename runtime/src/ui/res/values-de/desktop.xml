@@ -48,4 +48,8 @@
     <string name="portable_read_only">SuperPaperFlip kann nicht in seinen portablen Ordner schreiben:\n%1$s\n\nMach den Ordner beschreibbar oder benenne ihn um, um die Standardordner zu benutzen.</string>
     <string name="pc_backup_there">Es gibt schon eine Datei mit diesem Namen:\n%1$s\n\nErsetzen?</string>
     <string name="pc_backup_replace">Ersetzen</string>
+    <string name="pc_vsync_off_hint">Aus: weniger Eingabeverzögerung, aber das Bild kann reißen.</string>
+    <string name="pc_wii">Wii-Fernbedienung und Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Für diese Controller über Bluetooth unter Windows und Mac; Linux kennt sie von selbst. Noch nicht mit einem echten ausprobiert. Die DolphinBar wird nicht unterstützt: Ist eine angeschlossen, lass das aus, sonst kann der Start viel länger dauern. Braucht einen Neustart.</string>
+    <string name="pc_vsync_generated_hint">Die Bildgenerierung läuft immer mit VSync.</string>
 </resources>

@@ -6,11 +6,13 @@
 #include <future>
 #include <map>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "gx/wide.h"
 #include "gx/empty_cells.h"
 #include "gx/frame.h"
+#include "gx/word_pool.h"
 #include "gx_pipelines.h"
 #include "redraw/pictures.h"
 #include "vk.h"
@@ -77,6 +79,7 @@ private:
         VkFormat format{};
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        uint32_t view_number = 0;
         uint32_t users = 0;   // textures that have it
         bool drawing = false;  // of a figure: there are thousands, so it goes with its last user
         std::optional<redraw::Pictures::Entry> unread;  // it is read once such pictures are wanted
@@ -84,6 +87,7 @@ private:
     struct Texture {
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        uint32_t view_number = 0;
         // only for a copy of the picture memory
         VkFramebuffer framebuffer = VK_NULL_HANDLE;
         VkBuffer bytes = VK_NULL_HANDLE;
@@ -134,6 +138,7 @@ private:
     void resize(const Options& options);
     Tables upload_tables(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached);
     VkDescriptorSet texture_set(const gx::TextureSet& textures);
+    void drop_texture_sets();
     // `next`: what is cleared after it
     bool parts_of_layer(const gx::Frame& frame, uint32_t draw, const gx::Pipeline& pipeline, const std::vector<gx::Placement>& placed);  // into parts_
     void draw_calls(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const Tables& tables, uint32_t from, uint32_t to, const Clear& next);
@@ -144,9 +149,9 @@ private:
     void copy_picture(const gx::CopyShape& shape, const gx::Copy& copy, uint32_t kind, Image& to, VkFramebuffer framebuffer);
     void copy_to_display(const gx::Copy& copy);
     bool copies_as_it_is(const gx::Copy& copy) const;  // the display copy needs no picture of its own
-    void keep_scene(const gx::Copy& copy);  // for the pictures in between, see between.h
     void take_moves(const gx::Frame& frame, const std::vector<gx::Pipeline>& pipelines, const std::vector<uint32_t>& cached, const Tables& tables);
     void drop_other();
+    void drop_spare(Image& spare);
     void change_scene(const gx::Frame& frame, uint32_t draws);  // the player's settings for the scene, see looks.h
     void copy_to_texture(const gx::Copy& copy);
     Rect scissor(const gx::View& view) const;
@@ -155,20 +160,21 @@ private:
     VkRect2D scaled(const Rect& r, bool whole = false) const;  // whole: an edge of the screen is one only if the other one is, too
     VkRect2D inside_of(const VkRect2D& all, const gx::ScreenPart& part) const;
     VkExtent2D memory_size() const;  // of color_ and depth_
-    void make_color();
+    void make_color(const Image& made = {});
     VkSampler sampler(uint32_t mode, uint32_t larger = 0);
 
     Options options_;
     Image color_, depth_, picture_, other_;  // other_: what color_ was before change_scene, and is again after the next one
+    Image spare_, spare_picture_;  // with the pictures of between.h color_ and picture_ are three in turn: these are shown last, as what the next one comes from
     struct Framebuffer {
         VkImage color;
         VkFramebuffer framebuffer;
         VkExtent2D size;
     };
     VkFramebuffer framebuffer(VkExtent2D size);  // for color_ and depth_ from their upper left corner on
-    std::vector<Framebuffer> framebuffers_;  // of the one or two images that color_ is in turn (show): the first one of each is as large as it
+    std::vector<Framebuffer> framebuffers_;  // of the images that color_ is in turn (show): the first one of each is as large as it
     Rect changed_{};                         // what may have changed in them since they were made
-    VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE, shown_framebuffer_ = VK_NULL_HANDLE;  // of picture_, and of the one before, which is shown and comes back (show)
+    VkFramebuffer picture_framebuffer_ = VK_NULL_HANDLE, shown_framebuffer_ = VK_NULL_HANDLE, spare_framebuffer_ = VK_NULL_HANDLE;  // of picture_, and of the one before, which is shown and comes back (show)
     bool picture_new_ = false;       // since the last one that was shown
     VkRenderPass passes_[2][2][2]{};  // colour cleared, depth cleared, depth kept
     VkRenderPass copy_pass_ = VK_NULL_HANDLE;
@@ -176,14 +182,15 @@ private:
     VkRect2D shown_{};
     Clear clear_;
     bool whole_before_ = true;  // the frame before ended a picture
+    bool showed_ = true;        // it was shown
     std::array<float, 3> last_plane_{};  // where the last triangle had its depth
 
     struct Kept {
         Options options;
-        Image color, depth, picture, other;
+        Image color, depth, picture, other, spare, spare_picture;
         std::vector<Framebuffer> framebuffers;
         Rect changed{};
-        VkFramebuffer picture_framebuffer = VK_NULL_HANDLE, shown_framebuffer = VK_NULL_HANDLE;
+        VkFramebuffer picture_framebuffer = VK_NULL_HANDLE, shown_framebuffer = VK_NULL_HANDLE, spare_framebuffer = VK_NULL_HANDLE;
         bool picture_new = false;
         bool shown_memory = false;
         VkRect2D shown{};
@@ -196,7 +203,10 @@ private:
 
     VkBuffer vertices_ = VK_NULL_HANDLE;  // a copy of the cached vertices
     VmaAllocation vertices_memory_ = nullptr;
+    uint8_t* vertices_mapped_ = nullptr;  // null: they are copied there by the graphics chip
     size_t vertex_words_ = 0;
+    uint64_t vertex_frame_ = 0;
+    const std::shared_ptr<uint64_t> vertex_frame_done_ = std::make_shared<uint64_t>(0);  // the last one that the chip has finished
     std::vector<Texture> textures_;  // by number
     std::vector<uint32_t> old_textures_;  // of the last frame: they go when the next one begins
     std::map<uint64_t, Sharp> sharp_;  // by the hash of the original
@@ -204,6 +214,26 @@ private:
     std::shared_ptr<const redraw::Pictures> pictures_;
     std::unique_ptr<redraw::Reader> reader_;
     Texture white_;                  // for those that a draw does not use
+
+    // Sets stay from frame to frame. A view's number is never given to another one, so a set of a view that is gone is
+    // never found again, and is written anew for others once nobody has used it for some time.
+    using SetKey = std::array<uint64_t, 8>;
+    struct SetHash {
+        size_t operator()(const SetKey& k) const {
+            uint64_t h = 0;
+            for (uint64_t v : k) h = (h ^ v) * 0x9E3779B97F4A7C15ull, h ^= h >> 32;
+            return size_t(h);
+        }
+    };
+    struct KeptSet {
+        VkDescriptorSet set;
+        uint64_t frame;  // of the last use
+    };
+    std::unordered_map<SetKey, KeptSet, SetHash> texture_sets_;
+    std::vector<VkDescriptorPool> set_pools_;
+    const std::shared_ptr<std::vector<VkDescriptorSet>> free_sets_ = std::make_shared<std::vector<VkDescriptorSet>>();
+    uint64_t frame_ = 0;
+    uint32_t views_ = 0;  // how many have a number
 
     VkDescriptorSetLayout state_layout_ = VK_NULL_HANDLE, texture_layout_ = VK_NULL_HANDLE, copy_set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE, copy_layout_ = VK_NULL_HANDLE;

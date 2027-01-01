@@ -43,13 +43,13 @@ ui::Dialog about() {
 
 bool Stage::open(const windows::Options& o) {
     if (window_ || windowless_) return true;
-    window_ = SDL_CreateWindow("SuperPaperFlip", o.width, o.height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
+    window_ = windows::make(o, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     renderer_ = window_ ? SDL_CreateRenderer(window_, nullptr) : nullptr;
     if (!renderer_) {
         close();
         return false;
     }
-    if (o.x != SDL_WINDOWPOS_CENTERED) SDL_SetWindowPosition(window_, o.x, o.y);
+    place_ = o;
     if (o.fullscreen) SDL_SetWindowFullscreen(window_, true);
     SDL_SetRenderVSync(renderer_, 1);
     painter_ = std::make_unique<SdlPainter>(renderer_);
@@ -87,6 +87,7 @@ void Stage::close() {
 
 void Stage::draw() {
     if (!window_) return;
+    place_.follow(window_);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(renderer_, &w, &h);
     if (w <= 0 || h <= 0) return;
@@ -354,12 +355,7 @@ void Stage::show(const ui::SetupPage& page) {
 bool Stage::pass(const SDL_Event& e) { return !window_ || event(e) != kClosed; }
 
 windows::Options Stage::place(windows::Options o) const {
-    if (!window_) return o;
-    o.fullscreen = SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN;
-    if (o.fullscreen) return o;
-    SDL_GetWindowSize(window_, &o.width, &o.height);
-    SDL_GetWindowPosition(window_, &o.x, &o.y);
-    return o;
+    return window_ ? place_.of(window_) : o;
 }
 
 }  // namespace desktop

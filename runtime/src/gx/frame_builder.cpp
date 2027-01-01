@@ -2,6 +2,7 @@
 #include "gx/frame_builder.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -411,6 +412,31 @@ FrameBuilder::Textures FrameBuilder::update_textures(const Registers& r) {
     return Textures::Ready;
 }
 
+// Most of a room is beside, above or below the picture. The place of a side is where x or y is 1 or -1 times w; here a bit
+// further, for "Expand" (up to 1.35 times as much is seen, live.cpp) and for what the numbers lose.
+bool FrameBuilder::outside(const Registers& r, const Extent& box) {
+    constexpr float kSeen = 1.5f;
+    if (!sides_seen_.same(revisions(r, Group::Matrices, Group::MatrixIndex, Group::Projection))) {
+        float m[3][4], p[6];
+        const uint32_t* matrices = r.xf_words(xf::kMatrices);
+        const uint32_t row = bits(r.xf(xf::kMatrixIndex0), 0, 6);
+        for (uint32_t i = 0; i < 3; ++i) std::memcpy(m[i], matrices + size_t((row + i) & (kPositionRows - 1)) * 4, sizeof m[i]);
+        std::memcpy(p, r.xf_words(xf::kProjection), sizeof p);
+        const bool flat = r.xf(xf::kProjection + 6) != 0;
+        for (int i = 0; i < 4; ++i) {
+            const float one = i == 3, other = flat ? one : m[2][i], w = flat ? one : -m[2][i];
+            const float x = p[0] * m[0][i] + p[1] * other, y = p[2] * m[1][i] + p[3] * other;
+            sides_[0][i] = x - kSeen * w, sides_[1][i] = -x - kSeen * w, sides_[2][i] = y - kSeen * w, sides_[3][i] = -y - kSeen * w;
+        }
+    }
+    for (const auto& s : sides_) {
+        float nearest = s[3];
+        for (int i = 0; i < 3; ++i) nearest += s[i] * box.middle[i] - std::abs(s[i]) * box.reach[i];
+        if (nearest > 0) return true;
+    }
+    return false;
+}
+
 void FrameBuilder::update_view(const Registers& r) {
     if (view_seen_.same(revisions(r, Group::Scissor, Group::Viewport, Group::Projection))) return;
     View v;
@@ -538,12 +564,15 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     if (reader.error) return fail(reader.error);
 
     uint32_t count, use = 0;
+    VertexCache::Vertices v;
+    const Extent* box = nullptr;
     if (d.list) {
-        const VertexCache::Vertices v = vertices_.find(reader, d, frame_.new_vertices, why_);
+        v = vertices_.find(reader, d, frame_.new_vertices, why_);
         if (v.count < 0) return fail(why_);
         count = uint32_t(v.count);
         use = v.use;
         object_.vertices = v.first_word;
+        box = &v.box;
     } else {
         const size_t at = frame_.vertices.size();
         frame_.vertices.resize(at + size_t(d.count) * reader.words);
@@ -563,6 +592,12 @@ void FrameBuilder::draw(const Registers& r, const Draw& d) {
     case Textures::Ready: break;
     case Textures::NewFrame: return draw(r, d);  // everything again: the copies it needs are in memory now
     case Textures::Failed: return fail(why_);
+    }
+    // only now: the textures of what is beside the picture are ready when it comes into it
+    if (box && !reader.matrix_bits && topology == Topology::Triangles && outside(r, *box)) {
+        const Beside b{pipeline_number_, uint32_t(frame_.textures.size()) - 1};
+        if (frame_.beside.empty() || frame_.beside.back() != b) frame_.beside.push_back(b);
+        return;
     }
     update_view(r);
     update_matrices(r, reader.matrix_bits);

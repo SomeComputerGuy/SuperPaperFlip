@@ -147,7 +147,7 @@ void Scene::place_menu(float w, float h, Place card, Place below, float gap) {
 
 void Scene::place_alone(float w, float h, bool calm) {
     if (calm && !calm_) leave();
-    menu_ = false;
+    menu_ = dark_ = files_ = false;
     alone_ = true;
     calm_ = calm;
     w_ = w;
@@ -171,6 +171,16 @@ void Scene::place_alone(float w, float h, bool calm) {
     sky_tall_ = std::max(0.0f, below_.feet - kFigureTall * k_ - sky_top_);
     logo_wide_ = std::min(kAloneWide * w, kAloneFill * sky_tall_ * (float)backdrop_->logo.w / (float)backdrop_->logo.h);
     logo_middle_ = sky_top_ + sky_tall_ / 2;
+}
+
+void Scene::place_dark(float w, float h) {
+    place_alone(w, h, true);
+    dark_ = true;
+}
+
+void Scene::place_files(float w, float h) {
+    place_alone(w, h, true);
+    files_ = true;
 }
 
 // where there is room at the left edge; the right one is given mirrored
@@ -578,6 +588,38 @@ void Scene::dash(float seconds, float x, float y, float wide, std::vector<Sprite
     figure(*backdrop_->dash, seconds * kFps, backdrop_->dash->walk, x, y, wide, 0, true);
 }
 
+// They drift to the left, the large ones faster, each at a height of its own.
+void Scene::squares(const Picture& p, int count, float least, float most, float alpha) {
+    if (p.pixels.empty()) return;
+    const auto part = [](float v) { return v - std::floor(v); };
+    for (int i = 0; i < count; i++) {
+        const float large = part((float)i * 0.618034f), size = (least + (most - least) * large * large) * h_, way = w_ + size;
+        const float x = way * part((float)i * 0.754878f - now_ * (0.006f + 0.012f * large)) - size / 2, y = h_ * part((float)i * 0.569840f + 0.1f);
+        out_->push_back({&p, x, y, size, size, 0, alpha});
+    }
+}
+
+// He drifts about, so that nothing of him stands still on the display, and now and then spreads his cape.
+void Scene::hovers() {
+    constexpr float kTall = 0.62f, kMostWide = 0.7f, kRound = 18, kSpreads = 9, kCloses = 14;
+    if (const Picture& gloom = backdrop_->gloom; gloom.h) {  // as dim as behind the book
+        const float wide = h_ * (float)gloom.w / (float)gloom.h;
+        for (float x = -std::fmod(now_ * 0.01f * h_, wide); x < w_; x += wide) out_->push_back({&gloom, x + wide / 2, h_ / 2, wide, h_, 0, 0.6f});
+    }
+    squares(backdrop_->hole, 14, 0.03f, 0.17f, 0.9f);
+    const auto who = studio_->flyer();
+    if (!who) return;
+    const float wide = std::min(kTall * h_ * who->wide / who->tall, kMostWide * w_), at = std::fmod(now_, kRound);
+    const float x = w_ * (0.5f + 0.07f * std::sin(now_ * 2 * kPi / 47)), y = h_ * (0.5f + 0.05f * std::sin(now_ * 2 * kPi / 31) + 0.012f * std::sin(now_ * 2 * kPi / 5));
+    const Clip& opens = who->poses[kOpens];
+    const float takes = opens.frames / kFps;
+    if (at < kSpreads) figure(*who, now_ * kFps, who->poses[kClosed], x, y, wide);
+    else if (at < kSpreads + takes) figure(*who, (at - kSpreads) * kFps, opens, x, y, wide);
+    else if (at < kCloses) figure(*who, now_ * kFps, who->walk, x, y, wide);
+    else if (at < kCloses + takes) figure(*who, std::max(0.0f, opens.frames - (at - kCloses) * kFps - 1), opens, x, y, wide);
+    else figure(*who, now_ * kFps, who->poses[kClosed], x, y, wide);
+}
+
 void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& corners) {
     out.clear();
     corners.clear();
@@ -589,14 +631,18 @@ void Scene::draw(float seconds, std::vector<Sprite>& out, std::vector<Corner>& c
         look_in();
         return stand();
     }
+    if (dark_) return hovers();
     const Backdrop& b = *backdrop_;
-    out.push_back({&b.sky, w_ / 2, h_ / 2, w_, h_});
+    if (!files_) out.push_back({&b.sky, w_ / 2, h_ / 2, w_, h_});
     const auto strip = [&](const Picture& p, float middle, float wide, float tall, float from, float alpha) {
         for (float x = -std::fmod(from, wide); x < w_; x += wide) out.push_back({&p, x + wide / 2, middle, wide, tall, 0, alpha});
     };
-    strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (now_ * 0.008f + 0.5f) * h_, 0.5f);
-    strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
-    strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
+    if (files_) squares(b.frame, 16, 0.12f, 0.6f, 1);
+    else {
+        strip(b.clouds, 0.42f * h_, kCloudsWide * 0.6f * h_, kCloudsTall * 0.6f * h_, (now_ * 0.008f + 0.5f) * h_, 0.5f);
+        strip(b.clouds, 0.2f * h_, kCloudsWide * h_, kCloudsTall * h_, now_ * 0.016f * h_, 0.9f);
+        strip(b.hills, h_ * (1 - kHillsTall / 2), kHillsWide * h_, kHillsTall * h_, 0, 1);
+    }
     hearts();
     if (!alone_) peek();
     if (logo_wide_ > 0) {

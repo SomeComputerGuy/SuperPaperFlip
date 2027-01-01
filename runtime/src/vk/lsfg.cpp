@@ -764,7 +764,7 @@ bool resize(uint32_t w, uint32_t h) {
     g.levels = h * g.fs > 512 ? 7 : 6;
     g.v = g_cfg.performance ? &kPerf : &kQuality;
     g.dummy = new_tex(1, 1, VK_FORMAT_R8G8B8A8_UNORM);
-    for (auto& f : g.frames) f = new_tex(w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false);
+    for (auto& f : g.frames) f = new_tex(w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false);  // a chip may keep what no shader stores to compressed
     for (uint32_t i = 0; i < 7; i++) {
         LevelDims d = dims(i);
         g.luma[i] = new_tex(d.lw, d.lh, VK_FORMAT_R8_UNORM);

@@ -343,7 +343,7 @@ Row button_pictures() {
 
 std::vector<Row> controller_page() {
     const Pad& pad = page_for_last(false);
-    return {title("opt_page_controller"),
+    std::vector<Row> rows = {title("opt_page_controller"),
             {.kind = Row::Open, .label = text("cs_title"), .hint = text("cs_menu_hint"), .act = [](int) {
                  g_pad = controls::last();
                  if (g_pad.key.empty()) return ask("cs_title", text("cs_no_controller"), {{text("opt_ok"), Button::Close}}, nullptr);
@@ -352,6 +352,10 @@ std::vector<Row> controller_page() {
             with_state(page("opt_buttons", text("opt_buttons_hint"), buttons_page), controls::map(pad) == button_names::usual(pad)),
             with_state(page("opt_sticks", text("opt_sticks_hint"), sticks_page), controls::sticks(pad) == pad_map::Sticks{}),
             {.kind = Row::Open, .label = text("teach_title"), .hint = text("teach_hint"), .act = [](int) { wait_for_press(); }}};
+#ifndef __linux__
+    rows.push_back(toggle("pc_wii", "pc_wii_hint", "wii_controllers", false));
+#endif
+    return rows;
 }
 
 }  // namespace

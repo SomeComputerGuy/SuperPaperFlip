@@ -2,6 +2,7 @@
 #include "gx/thread.h"
 
 #include <cstring>
+#include <thread>
 
 #include "gx/regs.h"
 
@@ -12,7 +13,8 @@ constexpr uint8_t kLoadBp = 0x61, kLoadBpBytes = 5;
 // What is written in larger pieces comes from the disc or is a texture, which stays as it is until it was used.
 constexpr uint32_t kKeepBytes = 64 << 10, kMostWritten = 4 << 20;
 constexpr uint32_t kMem2 = 0x10000000;
-constexpr uint32_t kSpin = 50;  // microseconds; several waits follow each other while the game measures its characters
+// microseconds; several waits follow each other while the game measures its characters. With few cores another thread needs this one.
+const uint32_t kSpin = std::thread::hardware_concurrency() - 1u < 4 ? 20 : 50;
 
 bool reports(uint8_t reg) { return reg == bp::kDrawDone || reg == bp::kToken || reg == bp::kTokenInterrupt; }
 

@@ -59,6 +59,11 @@ void Controls::keys(uint32_t buttons, bool shake, bool point) {
     keys_ = buttons, key_shake_ = shake, key_point_ = point;
 }
 
+void Controls::tap(uint32_t buttons) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    keys_pressed_ |= buttons;
+}
+
 void Controls::touch(bool down, float x, float y) {
     const std::lock_guard<std::mutex> lock(mutex_);
     if (down) x_ = std::clamp(x, -1.0f, 1.0f), y_ = std::clamp(y, -1.0f, 1.0f), touch_seen_ = false, pointer_until_ = 0;

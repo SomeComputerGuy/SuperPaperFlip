@@ -152,13 +152,13 @@ final class Folders {
 
     static boolean write(Context c, File f) {
         Properties p = Backup.settings(prefs(c));
-        java.io.StringWriter text = new java.io.StringWriter();
+        java.io.ByteArrayOutputStream text = new java.io.ByteArrayOutputStream();
         try {
             p.store(text, null);
         } catch (IOException e) {
             return false;
         }
-        return Native.folderWrite(f.getPath(), text.toString().getBytes(StandardCharsets.ISO_8859_1));
+        return Native.folderWrite(f.getPath(), text.toByteArray());
     }
 
     /** Settings at another place, with those that are there kept under another name. false: all is as before. */

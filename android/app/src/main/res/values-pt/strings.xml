@@ -126,7 +126,7 @@
     <string name="opt_aspect">Proporção</string>
     <string name="opt_aspect_hint">Original: 16:9 com barras pretas. Mostrar mais: mais do cenário em vez das barras, em ecrãs que não são 16:9. Esticar: preenche o ecrã, mas tudo parece mais largo ou mais alto. Recortar: preenche o ecrã, mas as bordas são cortadas.</string>
     <string name="opt_frame_rate">Taxa de fotogramas</string>
-    <string name="opt_frame_rate_hint">Nativo: o jogo desenha cada fotograma. Interpolado e Lossless (o teu Lossless.dll): são calculados fotogramas intermédios. O jogo em si corre sempre a 60, por isso os botões não respondem mais depressa. A 144 ou 165 Hz, 120 fica ligeiramente irregular</string>
+    <string name="opt_frame_rate_hint">Nativo: o jogo desenha cada fotograma. Interpolado e Lossless (o teu Lossless.dll): são calculados fotogramas intermédios, e tudo aparece cerca de um fotograma mais tarde. O jogo em si corre sempre a 60, por isso os botões não respondem mais depressa. A 144 ou 165 Hz, 120 fica ligeiramente irregular</string>
     <string name="fps_native">Nativo %1$d</string>
     <string name="fps_builtin">Interpolado %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
@@ -189,12 +189,39 @@
     </string-array>
     <string name="opt_level_page">Página do nível no segundo ecrã</string>
     <string name="opt_level_page_here">Página do nível neste dispositivo</string>
-    <string name="opt_level_page_hint">Mostra lá, enquanto jogas, um mapa da sala em que estás, com PV, pontos e moedas.</string>
+    <string name="opt_level_page_hint">Mostra lá, enquanto jogas, mapas da sala e do nível inteiro com o que falta encontrar, e ainda PV, pontos e moedas. Toca lá para trocar de personagem e de Pixl e usar itens.</string>
+    <string name="opt_page_boss_hp">PV dos chefes</string>
+    <string name="opt_page_boss_hp_hint">Na página do nível, assim que os atingires.</string>
+    <string name="opt_page_spoilers">Segredos na página do nível</string>
+    <string name="opt_page_spoilers_hint">Quanto os mapas revelam do que o jogo não mostra</string>
+    <string-array name="page_spoilers">
+        <item>Nenhum</item>
+        <item>Tarefas, chefes e onde se esconde mais alguma coisa</item>
+        <item>Tudo</item>
+    </string-array>
     <string name="opt_both">Página por baixo do jogo</string>
-    <string name="opt_both_hint">Em cima o jogo, por baixo um mapa da sala com PV, pontos e moedas.</string>
+    <string name="opt_both_hint">Em cima o jogo, por baixo mapas da sala e do nível inteiro com o que falta encontrar, e ainda PV, pontos e moedas. Toca lá para trocar de personagem e de Pixl e usar itens.</string>
     <string name="page_hp">PV</string>
     <string name="page_score">Pontos</string>
     <string name="page_coins">Moedas</string>
+    <string name="page_pixls">Pixl</string>
+    <string name="page_items">Itens</string>
+    <string name="page_game_menu">Menu</string>
+    <string name="page_settings">Opções</string>
+    <string name="page_tap_again">Toca de novo</string>
+    <string name="page_close">Fechar</string>
+    <string name="page_what_next">E agora?</string>
+    <string name="page_people">Pessoas</string>
+    <string name="page_shops">Lojas</string>
+    <string name="page_things">Coisas</string>
+    <string name="page_save">Gravação</string>
+    <string name="page_places">Lugares</string>
+    <string name="page_cards">Cartas</string>
+    <string name="page_shown">visível</string>
+    <string name="page_hidden">oculto</string>
+    <string name="page_room_map">Mapa da sala</string>
+    <string name="page_level_map">Mapa do nível</string>
+    <string name="page_switched">%1$s: %2$s</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada.</string>
     <string name="opt_edge_smoothing">Suavização de contornos</string>
@@ -592,6 +619,10 @@
     <string name="state_not_written">%1$s: não guardado. Há espaço livre suficiente?</string>
     <string name="game_not_saved">O jogo não foi guardado. Verifica o espaço livre e guarda de novo.</string>
     <string name="state_not_loaded">%1$s: não foi possível carregar</string>
+    <string name="state_not_kept">Não carregado: não foi possível guardar primeiro o momento em que estás (%1$s). Se carregares mesmo assim, não podes voltar a ele.</string>
+    <string name="why_no_memory">pouca memória livre</string>
+    <string name="why_busy">o jogo estava ocupado</string>
+    <string name="why_not_written">o armazenamento está cheio ou não permite escrever</string>
     <string name="start_last_loading">A carregar a última sessão...</string>
     <string name="start_last_unusable">Não é possível carregar a tua última sessão. O jogo começa como sempre.</string>
     <string name="quit_saving">A guardar a última sessão...</string>
@@ -780,7 +811,7 @@
     <string name="folder_uninstall">O Android apaga isto quando a aplicação é desinstalada.</string>
     <string name="folder_settings_bad">Não é possível ler este ficheiro de definições. Nada mudou.</string>
     <string name="folder_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
-    <string name="opt_kept_saves_hint">Sempre que guardas no jogo, o ficheiro anterior é mantido: os últimos dez de cada um. Também todo o teu jogo guardado de antes de uma reposição. Aqui podes recuperar um.</string>
+    <string name="opt_kept_saves_hint">Sempre que guardas no jogo, o ficheiro anterior é mantido: os últimos dez de cada um. Também todo o teu jogo guardado de antes de uma reposição. Um jogo guardado com mais de uma hora de jogo a mais do que o seguinte fica sempre. Aqui podes recuperar um.</string>
     <string name="folders_hint">Onde ficam os teus jogos guardados, estados e definições</string>
     <string name="kept_save_whole">Todo o jogo guardado de antes de uma reposição ou de uma cópia alterada</string>
     <string name="kept_save_file">Ficheiro %1$d, nível %2$d</string>

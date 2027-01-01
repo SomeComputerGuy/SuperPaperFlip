@@ -115,10 +115,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyOrientation();
         pads = new Pads(prefs, this::openOptions, this::shortcut, this::handsChanged);
         getWindow().setDecorFitsSystemWindows(false);
+        second = new SecondScreen(this);  // load() asks it for what is usual here
         load();
         pads.show();
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
-        second = new SecondScreen(this);
         onTv = new TvOutput(this);
         if (playing) play();
         else {
@@ -163,6 +163,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     final FolderPage folderPage = new FolderPage(this);
     Runnable folderMenu = () -> {};
+
+    /** Not started before: settings changed in the game would be lost when the next start completes or undoes the restore. */
+    private void showRestoreNotEnded() {
+        LinearLayout box = card();
+        box.addView(cardText(getText(Backup.text(notPlaced))));
+        box.addView(cardButton(R.string.opt_quit, v -> quitApp(), false));
+        box.addView(cardButton(R.string.folder_try_again, v -> restartFresh(), true));
+        setContentView(bannerScreen(box, null));
+    }
 
     void showFoldersMissing(List<Integer> missing) {
         Log.i(TAG, "folders not there: " + missing + ", allowed " + Folders.allowed());
@@ -263,6 +272,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (Folders.copyWaits() >= 0) {
             folderPage.copy(Folders.copyWaits());
+            return;
+        }
+        if (notPlaced.equals("restore_not_ended")) {
+            showRestoreNotEnded();
             return;
         }
         if (!opened) {
@@ -1065,6 +1078,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean inFront() { return resumed; }
     boolean menuIsOpen() { return menusOpen > 0; }
+    /** the game stands still behind something of ours */
+    boolean gameHeld() { return menusPausing > 0 || !openDialogs.isEmpty(); }
     boolean hasSecondScreen() { return second.there() || tvConnected() && tvRole() == Displays.IN_HAND; }
 
     /** The options open at once, whatever the game is doing, or close again. A save that it writes is finished behind them (live.cpp). */
@@ -1087,6 +1102,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void openOptions() { if (openDialogs.isEmpty()) onMenu(); }
+
+    /** They are open and nothing lies over them. */
+    boolean optionsOnTop() { return openMenu != null && openMenu.isShowing() && !openDialogs.isEmpty() && openDialogs.get(openDialogs.size() - 1) == openMenu; }
+
+    /** They open, or close if nothing lies over them. */
+    void switchOptions() {
+        final Dialog newest = openDialogs.isEmpty() ? null : openDialogs.get(openDialogs.size() - 1);
+        if (newest == null || newest == openMenu) onMenu();
+    }
 
     private void afterGameSave(Runnable then) {
         final long until = SystemClock.uptimeMillis() + SAVE_WAIT_MS;
@@ -1191,8 +1215,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- save states
 
     private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
-            R.string.state_not_written, R.string.state_not_loaded};
-    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, LAST_SESSION = 8, QUICK_SLOT = 9, BEFORE_SLOT = 10;
+            R.string.state_not_written, R.string.state_not_loaded, R.string.why_no_memory, R.string.why_busy, R.string.why_not_written};
+    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_LOADED = 6, STATE_UNKEPT = 7, LAST_SESSION = 8, QUICK_SLOT = 9, BEFORE_SLOT = 10;
     private static final long RUNS_FINE_MS = 20000, WRITE_WAIT_MS = 60000;
     private static boolean begun;  // the game, in this process
     private boolean leaveSaved;
@@ -1218,13 +1242,28 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    void loadState(int slot) { loadState(slot, 15000, loaded -> {}); }
+    void loadState(int slot) { loadState(slot, true, 15000, loaded -> {}); }
 
-    private void loadState(int slot, long atMost, Consumer<Boolean> done) {
-        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot), r -> {
+    private void loadState(int slot, boolean keep, long atMost, Consumer<Boolean> done) {
+        whenStateDone(slot, 0, atMost, () -> Native.loadState(slot, keep), r -> {
+            if (r != null && r[2] >= STATE_UNKEPT) {
+                loadUnkept(slot, r[2]);
+                return;
+            }
             done.accept(r != null && r[2] != STATE_NOT_LOADED);
             tell(stateText(slot, r == null ? STATE_NOT_LOADED : r[2]));
         });
+    }
+
+    private GameDialog unkept;
+
+    private void loadUnkept(int slot, int result) {
+        if (isFinishing() || isDestroyed() || unkept != null && unkept.isShowing()) return;
+        unkept = new GameDialog(this).title(R.string.act_load_state).message(getString(R.string.state_not_kept, stateText(slot, result)))
+                .button(R.string.opt_cancel, null).button(R.string.load_anyway, () -> loadState(slot, false, 15000, loaded -> {})).destructive();
+        holdForDialog(true);
+        unkept.setOnDismissListener(x -> holdForDialog(false));
+        unkept.show();
     }
 
     private void tell(String text) { Toast.makeText(getApplicationContext(), text, Toast.LENGTH_LONG).show(); }
@@ -1292,6 +1331,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         rumble().run(here && (news & Native.RUMBLES) != 0);
         showFastScene(here ? news : 0);
         showSlowHint(here ? news : 0);
+        final boolean none = (news & Native.NONE_BETWEEN) != 0;
+        if (none && !noneBetween) tell(getString(R.string.fg_error, Native.betweenError()));
+        noneBetween = none;
         showSounds();
     }
 
@@ -1307,7 +1349,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private final Hint slowHint = new Hint(Gravity.BOTTOM);
-    private boolean slow, slowHintNamesButton;
+    private boolean slow, slowHintNamesButton, noneBetween;
 
     /** "Find the best settings" for a few seconds while the game is too slow: what opens the settings, or a tap, starts it */
     private void showSlowHint(int state) {
@@ -1549,7 +1591,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     prefs.edit().putString("start_trying", made).commit();
                     tell(getString(R.string.start_last_loading));
                     // a device that first gets the known shaders ready can need minutes for it
-                    loadState(slot, Long.MAX_VALUE, loaded -> {
+                    loadState(slot, true, Long.MAX_VALUE, loaded -> {
                         if (loaded) handler.postDelayed(MainActivity.this::runsFine, RUNS_FINE_MS);
                         else prefs.edit().putString("start_skip", made).remove("start_trying").commit();
                     });
@@ -1972,7 +2014,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return !tv && !tvConnected() && !second.there() && AppDensity.large(this) && Displays.roomForBoth(r.width(), r.height());
     }
 
-    void applyLevelPage() { SafeStart.option("level_page", both || prefs.getBoolean("level_page", false) ? 1 : 0); }
+    /** On at first where the device has a second screen of its own. */
+    boolean levelPageUsual() { return second.there(); }
+    boolean levelPage() { return prefs.getBoolean("level_page", levelPageUsual()); }
+    boolean levelPageShown() { return both || hasSecondScreen() && levelPage(); }
+    void applyLevelPage() { SafeStart.option("level_page", both || levelPage() ? 1 : 0); }
 
     boolean allOnTv() { return onTv != null && onTv.surface() != null && tvRole() == Displays.PUT_DOWN; }
 
@@ -2100,7 +2146,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private java.util.List<String> perfSettings() {
         final java.util.List<String> l = new java.util.ArrayList<>();
         final int rate = lossless.rate();
-        if (rate != FrameRate.NATIVE) l.add(Lossless.name(this, rate));
+        if (rate != FrameRate.NATIVE) l.add(lossless.shownName(rate));
         if (prefs.getInt("smaa", 0) != 0) l.add("SMAA");
         if (prefs.getInt("fsr", 0) != 0) l.add("FSR 1");
         if (prefs.getInt("paper_shadows", 0) != 0) l.add("Paper shadows");

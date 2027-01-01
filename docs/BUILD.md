@@ -30,7 +30,7 @@ For a device with an x86_64 processor, run `ANDROID_ABI=x86_64 bash tools/androi
 
 ## Linux
 
-On Ubuntu 22.04 or newer, on the processor you build for. You need clang and clang++ (the releases use clang 23 on ARM and the NDK's clang on x86_64), CMake, Ninja, pkg-config, `glslc` (the Android NDK has one for x86_64; `tools/linux/build-glslc.sh` builds it into `build/glslc-linux`) and the development packages listed in [`linux.yml`](../.github/workflows/linux.yml).
+On Ubuntu 22.04 or newer, on the processor you build for. You need clang and clang++ with lld of the same version (the releases use clang 23 on ARM and the NDK's clang on x86_64), CMake, Ninja, pkg-config, `glslc` (the Android NDK has one for x86_64; `tools/linux/build-glslc.sh` builds it into `build/glslc-linux`) and the development packages listed in [`linux.yml`](../.github/workflows/linux.yml).
 
 ```sh
 export CC=clang CXX=clang++

@@ -33,7 +33,7 @@
 | One screen, in 16:9 | Now |
 | While the game is prepared: its own logo, characters and music | Now, tried on Android TV and Linux |
 | Two screens: the game's characters on the lower one while the game is prepared, then a still picture | Now, not tried yet |
-| Two screens: the game on top, below a map of the room with HP, score and coins | Now, off at first, not tried on a device yet |
+| Two screens: the game on top, below maps of the room and of the whole level, drawn as it lies in the game (floors above each other, lifts and pipes up and down), with what is still to be found, the services by their own boards and the people the story needs (each kind can be hidden), HP, score, coins, the HP of bosses and the fortune teller's advice; tap to change characters and Pixls and to use items; the game's cast while the app's menu is open | Now |
 | TV over USB-C: the game there, the controls here with the page of the level (that off at first), or nothing (menus then need Android's screen mirroring) | Now, not tried yet |
 | Unfolded phones and tablets of about 4:3: the game above, the page of the level below it | Now, off at first, not tried yet |
 
@@ -47,7 +47,7 @@
 | Choose the resolution, from half of the Wii's up to 4K, on every display | Now, tried on Android TV from 480 lines on: on the Shield, 4K holds 60 fps in most rooms, not in all, so Automatic draws 1440p there; fewer than 480 not tried on a device yet |
 | Dynamic resolution: lower while the graphics chip is too slow, back up when it can | Now, off by default; not tried on a device yet |
 | Match the display to the game's resolution in full screen (computers) | Now, not tried on a display yet |
-| Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now, not tried on a device yet |
+| Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off) | Now; tried on the Shield at 4K, the offer not yet |
 | Edge smoothing (SMAA) and enlarging with FSR 1 | Now, not tried on a device yet |
 | Sharpness, colors, brightness, contrast, gamma | Now, not tried on a device yet |
 | Colors moved apart for color-blind players (red, green or blue) | Now, by numbers only: not tried by such a player |
@@ -66,7 +66,7 @@
 | --- | --- |
 | 60 fps, as on the Wii | Now |
 | 120, 180 or 240 fps drawn completely (Native), on a display that can show it | Now, not tried on a display yet; the game itself still runs 60 times a second, so it gets no faster and buttons do not react faster; what moves is drawn on its way in between; slightly uneven at 144 or 165 Hz |
-| Up to 240 fps with pictures calculated in between by the app (Interpolated) | Now, not tried on a device yet |
+| Up to 240 fps with pictures calculated in between by the app (Interpolated) | Now; its cost is measured on the Raspberry Pi 4 and the Shield only, and no display with more than 60 Hz was tried yet |
 | Up to 240 fps with Lossless Scaling and your own `Lossless.dll` | Now, not tried on a device yet |
 
 ## Controls
@@ -86,6 +86,7 @@
 | Dead zones of the sticks | Now, not tried yet |
 | Shortcuts for save states, sound and more | Now, not tried yet |
 | Guide for a new controller, and a notice when it is gone | Now, not tried yet |
+| Wii Remotes and Wii U Pro Controllers by Bluetooth on Windows and Mac, as a setting; Linux knows them by itself | Now, not tried with a real one yet |
 | Set up a controller that the computer does not know, by pressing its buttons one after another | Now, not tried with a real one yet |
 | Layout editor and flexible style for the touch controls | Now, not tried yet |
 | Rumble | Now, not tried yet |
@@ -120,13 +121,13 @@
 | Delete one save state | Now |
 | A button that restarts the game | Now |
 | Back to the title screen | Now, tried in tests |
-| Start a new game: finds an empty file and opens the title screen; existing saves are not touched | Now, not tried on a device yet |
+| Start a new game: finds an empty file and opens the title screen; existing saves are not touched | Now, tried on the Shield up to the title screen |
 | A dot on every changed option, and a button that resets the page | Now |
 | A message when a save file could not be written | Now, on computers not tried yet |
 | A damaged save file is shown as damaged, not as a game of level 0 | Now |
 | The picture goes on while a slow drive takes a save | Now, not tried on such a drive yet |
 | Backup and restore of saves, save states and settings in one file | Now, not tried on a device yet |
-| Earlier saves: the last ten of each file with level and play time, and the whole save from before a restore | Now, not tried on a device yet |
+| Earlier saves: the last ten of each file with level and play time, every one with over an hour more play than the one after it, and the whole save from before a restore | Now, not tried on a device yet |
 | Saves from Dolphin | Now, not tried on a device yet |
 | Saves from a Wii (`data.bin`) | Now, with the player's own key file; not tried with a real one yet |
 | Saves, save states and crash logs in Android's Files app | Now, not tried on a device yet |

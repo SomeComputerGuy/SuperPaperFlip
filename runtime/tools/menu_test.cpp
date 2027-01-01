@@ -1,4 +1,4 @@
-// What the options on computers decide without a window: the buttons, keys and sticks, and a hint.
+// What the options on computers decide without a window: the buttons, keys and sticks, a hint, and where the window opens again.
 #include <cmath>
 #include <cstdio>
 #include <ranges>
@@ -22,6 +22,7 @@ static void check(bool ok, const char* what) {
 }
 
 void controllers(void (*check)(bool ok, const char* what));  // menu_controls_test.cpp
+void window_places(void (*check)(bool ok, const char* what));  // frame_test.cpp
 
 int main() {
     using namespace pad_map;
@@ -143,6 +144,7 @@ int main() {
     const Push small = scaled({0.2f, 0.2f}, worn.left), half = scaled({0.55f, 0}, worn.left), all = scaled({0, -0.9f}, worn.left);
     check(small.x == 0 && small.y == 0 && std::fabs(half.x - 0.5f) < 0.001f && all.y == -1, "nothing in the dead zone, everything at the full push");
     controllers(check);
+    window_places(check);
     printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed != 0;
 }

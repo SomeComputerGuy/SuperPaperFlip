@@ -126,3 +126,4 @@ msgSearch func 8003270C
 __spsndSFXOn func 8023A818
 evt_choco_machine_get_bar func 818167E4
 minigameRanking func 8186188C
+evtDoorWp data 805AE020

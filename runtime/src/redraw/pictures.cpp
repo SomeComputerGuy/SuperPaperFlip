@@ -14,6 +14,8 @@
 #include <unistd.h>
 #endif
 
+#include "platform.h"
+
 namespace redraw {
 namespace {
 
@@ -309,6 +311,7 @@ std::future<std::vector<uint8_t>> Reader::read(const Pictures::Entry& e) {
 }
 
 void Reader::work() {
+    platform::set_thread_name("pictures");
     for (;;) {
         std::unique_lock lock(mutex_);
         filled_.wait(lock, [this] { return ends_ || !orders_.empty(); });

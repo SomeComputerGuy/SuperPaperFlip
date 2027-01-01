@@ -25,15 +25,15 @@ constexpr float kElsewhere = 40;  // the way in a step: more is another place
 constexpr float kFollow = 1 / 20.f;  // of a whole bar, a picture
 
 struct Range { uint16_t first, last; };
-constexpr Range kBosses[] = {{270, 273}, {280, 280}, {282, 282}, {284, 284}, {286, 287}, {289, 290}, {292, 292}, {295, 296}, {300, 300}, {304, 305}, {309, 309},
-                             {313, 319}, {327, 327}, {330, 333}, {338, 437}};
-// What enemies throw, their loose parts, blocks and traps
+constexpr Range kBosses[] = {{270, 273}, {280, 280}, {282, 282}, {284, 284}, {286, 286}, {289, 289}, {292, 292}, {295, 296}, {300, 300}, {304, 305}, {309, 309},
+                             {313, 319}, {324, 327}, {330, 333}, {338, 437}};
+// What enemies throw, their loose parts and copies, blocks and traps
 constexpr Range kThings[] = {{17, 17}, {40, 40}, {42, 42}, {44, 44}, {46, 46}, {48, 48}, {50, 50}, {52, 52}, {54, 54}, {56, 56}, {58, 58}, {60, 60}, {62, 62}, {65, 65}, {68, 68},
                              {70, 70}, {72, 72}, {74, 74}, {76, 76}, {79, 79}, {81, 81}, {103, 103}, {105, 105}, {107, 107}, {110, 110}, {112, 112}, {116, 116}, {118, 118},
                              {120, 120}, {127, 127}, {129, 129}, {131, 131}, {133, 133}, {143, 143}, {145, 145}, {147, 147}, {149, 149}, {151, 151}, {153, 153}, {155, 155},
                              {180, 180}, {195, 195}, {197, 197}, {199, 199}, {206, 206}, {208, 208}, {210, 210}, {212, 213}, {215, 216}, {218, 219}, {221, 222}, {231, 231},
-                             {236, 236}, {238, 238}, {240, 240}, {242, 242}, {244, 244}, {262, 267}, {274, 279}, {281, 281}, {283, 283}, {285, 285}, {288, 288}, {291, 291},
-                             {293, 294}, {297, 299}, {301, 303}, {306, 308}, {310, 311}, {320, 326}, {328, 329}, {334, 337}, {438, 439}, {441, 441}, {443, 443}, {445, 445},
+                             {236, 236}, {238, 238}, {240, 240}, {242, 242}, {244, 244}, {262, 267}, {274, 279}, {281, 281}, {283, 283}, {285, 285}, {287, 288}, {290, 291},
+                             {293, 294}, {297, 299}, {301, 303}, {306, 308}, {310, 312}, {320, 323}, {328, 329}, {334, 337}, {438, 439}, {441, 441}, {443, 443}, {445, 445},
                              {447, 447}, {449, 449}, {452, 452}, {463, 463}, {475, 475}, {478, 478}, {481, 481}, {489, 489}, {491, 491}, {494, 494}, {505, 505}, {511, 514},
                              {518, 518}};
 template <size_t N> bool in(const Range (&ranges)[N], uint32_t kind) {
@@ -42,8 +42,7 @@ template <size_t N> bool in(const Range (&ranges)[N], uint32_t kind) {
 
 float number(uint32_t address) { return std::bit_cast<float>(ld32(address)); }
 
-struct Health { int now, most; };
-Health health(uint32_t npc, uint32_t kind) {  // some bosses count hits instead
+Health counted(uint32_t npc, uint32_t kind) {  // some bosses count hits instead
     const auto work = [&](uint32_t i) { return (int)ld32(npc + kWork + 4 * i); };
     switch (kind) {
     case 280: case 284: return {ld32(npc + 0x10) & kLastHit ? 0 : 6 - work(3), 6};  // Mimi as a spider
@@ -90,6 +89,14 @@ int g_scene = 0;                 // so many pictures the player has been held
 
 }  // namespace
 
+bool is_boss(uint32_t kind) { return in(kBosses, kind); }
+Health health(uint32_t npc) {
+    const uint32_t flags = ld32(npc + kFlags), kind = ld32(npc + kKind);
+    if (!(flags & kThere) || flags & kGone || ld32(npc + kMoreFlags) & kUnseen || ld32(npc + kDrawFlags) & kNotDrawn) return {};
+    const Health hp = counted(npc, kind);
+    return hp.now <= 0 || hp.most <= 1 || (!is_boss(kind) && (hp.most >= kEndless || in(kThings, kind))) ? Health{} : hp;
+}
+
 const std::vector<uint8_t>& commands(const Where& where) {
     static Commands c;
     c.bytes.clear();
@@ -106,11 +113,9 @@ const std::vector<uint8_t>& commands(const Where& where) {
 
     const uint32_t count = std::min<uint32_t>(ld32(npcs + 4), g_shown.size());
     for (uint32_t i = 0, npc = ld32(npcs + 8); i < count; i++, npc += kEntrySize) {
-        const uint32_t flags = ld32(npc + kFlags), kind = ld32(npc + kKind);
-        if (!(flags & kThere) || flags & kGone || ld32(npc + kMoreFlags) & kUnseen || ld32(npc + kDrawFlags) & kNotDrawn) continue;
-        const bool boss = in(kBosses, kind);
-        const Health hp = health(npc, kind);
-        if (hp.now <= 0 || hp.most <= 1 || (!boss && (hp.most >= kEndless || in(kThings, kind)))) continue;
+        const Health hp = health(npc);
+        if (hp.now <= 0) continue;
+        const bool boss = is_boss(ld32(npc + kKind));
         const float now = std::min(1.f, (float)hp.now / (float)hp.most);
         float& shown = g_shown[i];
         shown = shown < now ? now : std::max(now, shown - (again ? 0 : kFollow));

@@ -25,6 +25,9 @@ bool picture_area(double& width, double& height);
 // The second picture on its own display (the second screen of dual-screen devices): its window
 // surface, or null.
 void set_drc_window(ANativeWindow* w);
+// Is the game's picture shown there as well? (any thread) It costs nothing as long as it is not.
+void share_picture(bool on);
+bool picture_shared();  // it is there by now
 
 // write the Vulkan pipeline cache to disk (the app is going to the background)
 void save_caches();

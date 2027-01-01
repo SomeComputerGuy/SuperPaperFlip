@@ -15,6 +15,8 @@ Ground ground_from_above(const Live& live);
 // 2D: the shapes are drawn out in depth, so a cut through them at the player's depth is what one sees. What lies at other depths is cut in
 // its middle; `fate` says which is which (Storeys::Own, Other).
 Ground side_view(const Live& live, float depth, std::vector<uint8_t>& fate);
+// Some rooms the game shows from behind: left and right change places, seen from above also front and back.
+void turn_round(Ground& ground, bool from_above);
 // Which shapes are at this depth. As long as the answer is the same, so is the view.
 uint64_t depth_key(const Live& live, float depth);
 
