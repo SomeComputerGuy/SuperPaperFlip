@@ -142,6 +142,10 @@ public:
     void run(const Stream& s) {
         if (!parser_.feed(s.data(), s.size())) failed(parser_.error());
     }
+    void fill(uint32_t address, uint32_t size, uint8_t with) {
+        const std::vector<uint8_t> bytes(size, with);
+        memory_.write(address, bytes);
+    }
     // The texel of a copy, as the game would read it from its memory; red, green, blue, alpha from the highest byte on.
     uint32_t texel(uint32_t address, uint32_t x, uint32_t y, uint32_t width = kSize) {
         builder_.cpu_will_read(address, width * width * 4);
@@ -409,17 +413,22 @@ void test_blending(Console& c) {
 // A file with a redrawn picture for an empty texture: each of its levels has one colour, and the last two are the disc's.
 constexpr uint32_t kLevelColors[] = {0xFF0000FF, 0x00FF00FF, 0x0000FFFF, 0xFFFFFFFF, 0xFFFF00FF};
 constexpr uint32_t kSmaller = 2;
+// The one for a texture whose bytes are all 1: every second pixel is a hole.
+constexpr uint32_t kHoledColors[] = {0x804000FF, 0x008040FF, 0x400080FF, 0x808080FF, 0x408000FF};
 
 void write_picture() {
-    std::vector<uint8_t> levels;
+    std::vector<uint8_t> levels, holed;
     const auto packing = gfx::R.features.textureCompressionBC ? redraw::Packing::BC7 : redraw::Packing::ASTC;
     for (uint32_t l = 0; l < std::size(kLevelColors); ++l) {
         const uint32_t side = kSize * redraw::kTimes >> l;
         redraw::pack(std::vector<uint32_t>(size_t(side) * side, __builtin_bswap32(kLevelColors[l])), int(side), int(side), packing, levels);
+        std::vector<uint32_t> pixels(size_t(side) * side);
+        for (uint32_t i = 0; i < pixels.size(); ++i) pixels[i] = (i % side + i / side) % 2 ? __builtin_bswap32(kHoledColors[l]) : 0;
+        redraw::pack(pixels, int(side), int(side), packing, holed);
     }
-    const std::vector<uint8_t> empty(kSize * kSize * 4);
+    const std::vector<uint8_t> empty(kSize * kSize * 4), ones(kSize * kSize * 4, 1);
     const auto file = redraw::Pictures::make(config::pictures_file(), packing);
-    if (!file || !file->add(gx::hash64(empty.data(), empty.size()), kSize, kSize, levels, kSmaller)) failed("can't write the pictures");
+    if (!file || !file->add(gx::hash64(empty.data(), empty.size()), kSize, kSize, levels, kSmaller) || !file->add(gx::hash64(ones.data(), ones.size()), kSize, kSize, holed, kSmaller)) failed("can't write the pictures");
 }
 
 void test_redrawn(Console& c) {
@@ -444,6 +453,39 @@ void test_redrawn(Console& c) {
     c.options().redrawn = true;
 }
 
+// Layers that are drawn as one: pixels next to each other stop at different ones, and each still gets the right level.
+void test_redrawn_layers(Console& c) {
+    auto layers = [&](uint32_t side) {
+        Commands s;
+        s.clear(kFarthest);
+        s.bp(bp::kDepthMode, 0).bp(bp::kAlphaTest, 7 << 19 | 4 << 16).xf(xf::kColorControl, {0}).xf(xf::kAlphaControl, {0});
+        for (const uint32_t address : {0x60000u, 0x70000u}) {
+            s.texture(address);
+            s.bp(bp::kTexture, 1 << 4 | 1 << 7);
+            s.quad(0, 0, side, side, 0, 0);
+        }
+        s.copy(0x10000);
+        c.run(s);
+        c.end_frame();
+    };
+    const gfx::GxRenderer::Options before = c.options();
+    c.options().skip_empty = false;
+    c.options().sample_place = 0.5f;
+    c.fill(0x70000, kSize * kSize * 4, 1);
+    for (const bool join : {false, true}) {
+        c.options().join_layers = join;
+        for (int n = 0; n < 500 && (layers(kSize), c.texel(0x10000, 5, 5) == kBlack || c.texel(0x10000, 6, 5) == kBlack); ++n) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        for (uint32_t l = 0; l < redraw::kLevels; ++l) {
+            const uint64_t draws = gfx::R.drawCount;
+            layers(kSize * 4 >> l);
+            if (gfx::R.drawCount - draws != (join && c.options().shaders != gfx::GxPipelines::Shaders::General ? 1 : 2)) failed("redrawn layers: not as many draws as expected");
+            for (uint32_t i = 0; i < 64; ++i)
+                check_color("redrawn layers, level " + std::to_string(l) + (join ? ", joined" : ""), c.texel(0x10000, i % 8 + 4, i / 8 + 4), (i % 8 + i / 8) % 2 ? kHoledColors[l] : kLevelColors[l], 2);
+        }
+    }
+    c.options() = before;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -462,7 +504,7 @@ int main(int argc, char** argv) {
     if (gfx::depth_picture().format != (wanted == Bits24 ? VK_FORMAT_X8_D24_UNORM_PACK32 : wanted == Bits24Stencil ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT)) failed("this driver lacks that form of the depth");
     const struct { const char* name; void (*run)(Console&); } tests[] = {
         {"depth compare", test_depth_compare}, {"same plane", test_same_plane}, {"dropped pixels", test_dropped_pixels}, {"depth read back", test_depth_read_back}, {"depth texture", test_depth_texture},
-        {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}, {"drawn again", test_drawn_again}, {"shown", test_shown}};
+        {"copy to a texture", test_copy}, {"blending", test_blending}, {"redrawn", test_redrawn}, {"redrawn layers", test_redrawn_layers}, {"drawn again", test_drawn_again}, {"shown", test_shown}};
     using enum gfx::GxPipelines::Shaders;
     for (const auto shaders : {General, Exact, Fast}) {
         Console c(shaders);

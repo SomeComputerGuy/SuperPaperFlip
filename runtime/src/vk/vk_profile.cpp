@@ -23,7 +23,7 @@ constexpr uint64_t kEvery = 10, kSamples = 30;
 struct Pass {
     uint32_t begin, end;  // query indices
     std::string label;
-    uint32_t draws, firstPs, lastPs;
+    uint32_t draws;
     bool op;      // a transfer or compute command outside the render passes (prof_op)
 };
 struct CmdProf {
@@ -133,7 +133,7 @@ uint32_t query(VkPipelineStageFlagBits stage) {
 
 void begin_timed(std::string label, bool op) {
     if (g_cur->used + 4 > kQueries) return;
-    g_cur->passes.push_back({query(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT), UINT32_MAX, std::move(label), 0, 0, 0, op});
+    g_cur->passes.push_back({query(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT), UINT32_MAX, std::move(label), 0, op});
     g_open = (int)g_cur->passes.size() - 1;
 }
 
@@ -229,12 +229,9 @@ void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nC
     begin_timed(label + at, false);
 }
 
-// a draw with this pixel shader (guest address) was recorded
-void prof_draw(uint32_t ps) {
-    if (!passes_timed() || g_open < 0) return;
-    Pass& p = g_cur->passes[g_open];
-    if (!p.draws++) p.firstPs = ps;
-    p.lastPs = ps;
+// a draw is recorded (vk_record.cpp wrappers)
+void prof_draw(VkCommandBuffer cmd) {
+    if (cmd == R.cmd && passes_timed() && g_open >= 0) g_cur->passes[g_open].draws++;
 }
 
 // the open game render pass ended
@@ -242,11 +239,6 @@ void prof_pass_end() {
     if (!passes_timed() || g_open < 0) return;
     Pass& p = g_cur->passes[g_open];
     p.end = query(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
-    if (p.draws && p.draws <= 2) {  // full-screen effects: one kind per pixel shader
-        char b[24];
-        snprintf(b, sizeof b, p.firstPs == p.lastPs ? " ps %08X" : " ps %08X %08X", p.firstPs, p.lastPs);
-        p.label += b;
-    }
     number(p.label);
     g_open = -1;
 }

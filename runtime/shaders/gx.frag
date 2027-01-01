@@ -88,13 +88,23 @@ vec2 layer_place(uint n) {
 }
 #endif
 
+// Which of the levels of ours that are larger than the game's; `from` in texels: how far it moves to the next pixel
+float larger_level(vec2 from, uint larger) {
+    vec4 change = abs(vec4(dFdx(from), dFdy(from)));
+    float most = max(max(change.x, change.z), max(change.y, change.w));
+    return most > 0.0 ? clamp(log2(most) + float(larger), 0.0, float(larger)) : 0.0;
+}
+
+#ifdef LAYERS
+// `at` in the steps of the texture, whole numbers
+vec4 texel_of_layer(uint n, vec2 at, float level) {
+    vec4 v = read_texture(n, (at + (texture_kind(n) == 1u ? 0.0 : 0.5)) * draw.texture_steps[0].yz, level);
+    return is_short_way() ? v : floor(v * 255.0 + 0.5);
+}
+#else
 // `at` in 1/128 texels, whole numbers; `from` in texels: how far it moves to the next pixel says how small the texture is
 vec4 texel(uint n, vec2 at, vec2 from) {
-#ifdef LAYERS
-    uvec4 use = draw.texture_use[0];  // all have one size
-#else
     uvec4 use = draw.texture_use[n];
-#endif
     uint kind = texture_kind(n);
     float level = 0.0;
     bool linear = kind == 1u;
@@ -115,16 +125,15 @@ vec4 texel(uint n, vec2 at, vec2 from) {
     // a picture of ours in place of the game's: that many of its levels are larger; the others are the game's
     uint larger = bits(use.x, 24, 2);
     if (larger != 0u) {
-        vec4 change = abs(vec4(dFdx(from), dFdy(from)));
-        float most = max(max(change.x, change.z), max(change.y, change.w));
-        if (level > 1.0 / 256.0) level += float(larger);
-        else level = most > 0.0 ? clamp(log2(most) + float(larger), 0.0, float(larger)) : 0.0;
+        float of_ours = larger_level(from, larger);
+        level = level > 1.0 / 256.0 ? level + float(larger) : of_ours;
     }
     // nearest: not on the border of two texels
     vec2 p = (at + (linear ? 0.0 : 0.5)) * uintBitsToFloat(use.zw);
     vec4 v = read_texture(n, p, level);
     return is_short_way() ? v : floor(v * 255.0 + 0.5);
 }
+#endif
 
 // ---- TEV
 vec4 swapped(vec4 c, uint table) {
@@ -616,8 +625,12 @@ void main() {
         layer = which;
         layer_texel = is_short_way() ? seen : floor(seen * 255.0 + 0.5);
     }
-    vec2 at = coordinate(0u), here = trunc(at * 128.0);
-#define LAYER(n) if (!layers_moved() && !found && layer_count() > n) { layer = n; layer_texel = in_steps(0u) ? plain_texel(n, trunc(at), draw.texture_steps[0].yz) : texel(n, here, at); found = colored(result); }
+    // Pixels next to each other may stop at different layers, and the chip can only choose a level where they go the same way.
+    vec2 at = coordinate(0u), here = trunc(in_steps(0u) ? at : at * draw.texture_steps[0].x);
+    uint larger = bits(draw.texture_use[0].x, 24, 2);
+    float level = 0.0;
+    if (!layers_moved() && larger != 0u) level = larger_level(in_steps(0u) ? at / draw.texture_steps[0].x : at, larger);
+#define LAYER(n) if (!layers_moved() && !found && layer_count() > n) { layer = n; layer_texel = texel_of_layer(n, here, level); found = colored(result); }
     LAYER(7u) LAYER(6u) LAYER(5u) LAYER(4u) LAYER(3u) LAYER(2u) LAYER(1u) LAYER(0u)
     if (!found) discard;
     colored(result);

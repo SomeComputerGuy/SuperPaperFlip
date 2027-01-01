@@ -37,7 +37,6 @@
 #include "vk_window.h"
 #include "vk_background_checkpoint.h"
 #include "vk_compile_journal.h"
-#include "vk_spirv_cache.h"
 #include "vk_vsync.h"
 
 namespace gfx {
@@ -869,6 +868,11 @@ static bool compatible_pipeline_cache(const std::vector<uint8_t>& bytes) {
 }
 static constexpr size_t kPcWrapperSize = 32;
 static constexpr size_t kPcMaxBytes = 64u * 1024u * 1024u;
+static uint64_t checksum(const uint8_t* p, size_t n) {
+    uint64_t h = 14695981039346656037ull;
+    for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 1099511628211ull;
+    return h;
+}
 static std::vector<uint8_t> pipeline_cache_head(const std::vector<uint8_t>& bytes) {
     std::vector<uint8_t> out(kPcWrapperSize);
     memcpy(out.data(), "PSVKPC01", 8);
@@ -879,7 +883,7 @@ static std::vector<uint8_t> pipeline_cache_head(const std::vector<uint8_t>& byte
         for (unsigned i = 0; i < 4; ++i) out[at + i] = uint8_t(v >> (i * 8));
     };
     put64(8, bytes.size());
-    put64(16, spirv_cache::checksum(bytes.data(), bytes.size()));
+    put64(16, checksum(bytes.data(), bytes.size()));
     put32(24, R.props.driverVersion);
     put32(28, 1);
     return out;
@@ -898,7 +902,7 @@ static bool unpack_pipeline_cache(std::vector<uint8_t>& file) {
     };
     uint64_t size = get64(8);
     if (size < 16 + VK_UUID_SIZE || size > kPcMaxBytes || size != file.size() - kPcWrapperSize) return false;
-    if (get64(16) != spirv_cache::checksum(file.data() + kPcWrapperSize, size_t(size))) return false;
+    if (get64(16) != checksum(file.data() + kPcWrapperSize, size_t(size))) return false;
     if (get32(24) != R.props.driverVersion || get32(28) != 1) return false;
     file.erase(file.begin(), file.begin() + (long)kPcWrapperSize);
     return compatible_pipeline_cache(file);
@@ -1022,7 +1026,6 @@ static BackgroundCheckpoint& pipeline_saver() {
 void save_caches() {
     pipeline_saver().request();
     pipeline_saver().wait_idle();
-    spirv_cache_save_and_wait();
 }
 
 static std::string g_driver_file;  // the installed driver asked for ("dir/lib"), or ""
@@ -3353,7 +3356,6 @@ bool picture_area(double& width, double& height) {
 
 // ---------------------------------------------------------------- init
 void init() {
-    shader_compiler_init();
     create_device();
     create_present_objects();
     if (const char* e = getenv("SUPERPAPERFLIP_BETWEEN")) between::set(atoi(e));
@@ -4106,10 +4108,7 @@ void swap() {
         LOG("[gfx] all Vulkan memory %.0f MB in %u blocks", vs.total.statistics.blockBytes / 1048576.0, vs.total.statistics.blockCount);
     }
     // keep the driver's compiled pipelines across launches (the app can be killed at any time)
-    if (R.frame % 3600 == 0) {
-        if (spirv_cache_pending()) spirv_cache_request_save();
-        pipeline_saver().request();
-    }
+    if (R.frame % 3600 == 0) pipeline_saver().request();
     trim_upload_chunks();
 }
 

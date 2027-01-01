@@ -249,10 +249,8 @@ void main() {
 #ifndef SMALL
     COORD(2) COORD(3) COORD(4) COORD(5) COORD(6) COORD(7)
 #endif
-#ifdef FAST
     if (in_steps(0u)) coords[0].xy *= draw.texture_steps[stepped_texture(0u)].x;
     if (in_steps(1u)) coords[1].xy *= draw.texture_steps[stepped_texture(1u)].x;
-#endif
 #else
     for (int i = 0; i < 8; ++i) COORD(i)
 #endif
