@@ -1244,8 +1244,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (isFinishing() || isDestroyed() || unkept != null && unkept.isShowing()) return;
         unkept = new GameDialog(this).title(R.string.act_load_state).message(getString(R.string.state_not_kept, stateText(slot, result)))
                 .button(R.string.opt_cancel, null).button(R.string.load_anyway, () -> loadState(slot, false, 15000, loaded -> {})).destructive();
-        holdGame(true);
-        unkept.setOnDismissListener(x -> holdGame(false));
+        holdForDialog(true);
+        unkept.setOnDismissListener(x -> holdForDialog(false));
         unkept.show();
     }
 
