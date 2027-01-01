@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The level's page on the second screen: what is on it and what a touch does.
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <map>
