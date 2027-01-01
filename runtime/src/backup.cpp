@@ -749,6 +749,10 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         while (n >= 0 && !(stopped && stopped()) && (n = ::read(f.fd, part.data(), (unsigned)part.size())) > 0 && (size += (uint64_t)n) <= most && written) written = fwrite(part.data(), 1, (size_t)n, out) == (size_t)n;
         written &= fclose(out) == 0;
         if (!written) return result("files_not_written");
+        if (size > most && !zip && !state && !of_game(name)) {  // no key and no data.bin
+            drop(to);
+            continue;
+        }
         if (size > most) return result("backup_damaged");
         if (!save_file::is_one(name) && (n < 0 || !size)) {  // an empty one stands for it in what Android copies
             drop(to), unread.push_back(f.name);
@@ -845,6 +849,7 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
         if (found.error != "backup_nothing_files") error = found.error;
         unread.insert(found.unread.begin(), found.unread.end());
     }
+    if (!unread.empty() && error == "backup_nothing_folder") error = "backup_nothing_read";
     Found found = result(error);
     found.unread.assign(unread.begin(), unread.end());
     return found;

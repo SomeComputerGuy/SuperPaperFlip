@@ -658,13 +658,17 @@ static void from_consoles() {
     check(backup::read_folder(alone.string()).error == "restore_unreadable", "one that is all there is");
     fs::remove_all(alone), put(alone / "title/R8PE/data.bin", {});
     const auto card = backup::read_folder(alone.string());
-    check(card.error == "backup_nothing_folder" && card.left_out() == "data.bin", "and that of an SD card");
+    check(card.error == "backup_nothing_read" && card.left_out() == "data.bin", "and that of an SD card");
     fs::remove_all(alone), put(alone / "title/R8PE/DATA.BIN", bin);
     check(backup::read_folder(alone.string()).error == "backup_wii_key", "its name may be in large letters");
+    put(alone / "title/R8PE/monkey.pdf", Bytes(2 << 20));
+    check(backup::read_folder(alone.string()).error == "backup_wii_key", "a large file with such a name is no key");
     put(alone / "title/R8PE/key.bin", {});
     check(backup::read_folder(alone.string()).left_out() == "key.bin", "a key that cannot be read is told");
     fs::remove_all(alone), put(alone / "title/RMGE/data.bin", {});
-    check(backup::read_folder(alone.string()).error == "backup_nothing_folder", "but not that of another game");
+    check(backup::read_folder(alone.string()).error == "backup_nothing_read", "whosever it is");
+    put(alone / "title/RMGE/data.bin", words("another game"));
+    check(backup::read_folder(alone.string()).error == "backup_nothing_folder", "one that can be read and is of another game is no save");
 #ifndef _WIN32
     if (geteuid()) {
         put(alone / "b/wiimario00", game(33)), put(alone / "b/wiimario02", game(34)), chmod((alone / "b/wiimario02").string().c_str(), 0);
