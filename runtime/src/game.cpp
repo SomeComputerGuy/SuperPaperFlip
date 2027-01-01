@@ -56,7 +56,7 @@ public:
             if (image) game->disc_ = image->partition(error);
         }
         why = "game_unreadable";
-        if (game->disc_ && !game->load(error, why)) game->disc_ = nullptr;
+        if (game->disc_ && !game->load(found, error, why)) game->disc_ = nullptr;
         if (game->disc_) {
             crash_info::set("game", "game files: " + game->version());
             return game;
@@ -110,7 +110,7 @@ public:
     }
 
 private:
-    bool load(std::string& error, std::string& why) {
+    bool load(const std::string& path, std::string& error, std::string& why) {
         recomp::set_code_patch(nullptr);  // that of a copy opened before
         program_.patch = nullptr;
         uint8_t id[4] = {};
@@ -131,7 +131,7 @@ private:
         changes = console::changes(map_, kOwnOptions);
         recomp::set_code_patch(&changes);
         program_.change(changes);
-        source_.id = program_.sha256, source_.natives = console::find_natives(map_);
+        source_.path = path, source_.id = program_.sha256, source_.natives = console::find_natives(map_);
         if (!mods::find_sites(program_, map_, source_.sites, error) || !rate::find_sites(program_, source_.sites, error) || !hud::find(program_, map_, hud_, error)) return false;
         source_.load = [main = std::move(main), packed = std::move(packed), known](recomp::Program& p, std::string& err) {
             if (!wii::load_program(main, packed, p, err) || !p.discover(err)) return false;

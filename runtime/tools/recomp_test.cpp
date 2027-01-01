@@ -385,7 +385,7 @@ void triple(Cpu* c) { c->f[1].ps0 *= 3; }
 void add_one(Cpu* c) { c->r[3]++; }
 void jump(Cpu* c) { if (c->pc == g_labels.at("site_jump")) c->pc = 0; }
 
-recomp::Source g_source{"test program 1", test_program, {}, {}};
+recomp::Source g_source{"test", "test program 1", test_program, {}, {}};
 
 // finds out where the functions that ours replace and the instructions of "sited" are
 void add_native() {

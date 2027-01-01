@@ -741,7 +741,7 @@ int run(int argc, char** argv) {
     g_state.game = std::stoull(id.substr(0, 16), nullptr, 16);
     const recomp::CodePatch changes = changed ? console::changes(names, start.settings.own_options) : recomp::CodePatch();
     if (changed) recomp::set_code_patch(&changes), program.change(changes);
-    recomp::Source source{id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names), {}};
+    recomp::Source source{folder, id, [&](recomp::Program& p, std::string& e) { return wii::load_program(dol, packed, p, e) && p.discover(e); }, console::find_natives(names), {}};
     for (const std::string& w : without)
         if (!names.contains(w) || std::ranges::none_of(source.natives, [&](const auto& n) { return n.address == names[w]; })) fatal("%s is no function of ours", w.c_str());
     if (!state_at.empty() && !names.contains(state_at)) fatal("the map has no %s", state_at.c_str());

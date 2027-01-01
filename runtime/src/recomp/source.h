@@ -28,6 +28,7 @@ struct Site {
 };
 
 struct Source {
+    std::string path;  // of the player's copy
     std::string id;    // hash of the files the program is made from: a different program is compiled again
     std::function<bool(Program& program, std::string& err)> load;  // fills it in, with program.patch applied
     std::vector<Native> natives;  // sorted by address
