@@ -45,13 +45,13 @@ final class Backup {
             "start_skip", "start_trying", Updater.AUTO, Updater.WAIT, Updater.FAILED, Updater.SKIPPED, "device_id");
     private static final Map<String, Integer> TEXTS = Map.ofEntries(Map.entry("files_not_written", R.string.files_not_written), Map.entry("backup_unreadable", R.string.backup_unreadable),
             Map.entry("backup_damaged", R.string.backup_damaged), Map.entry("restore_unreadable", R.string.restore_unreadable), Map.entry("backup_nothing_files", R.string.backup_nothing_files),
-            Map.entry("backup_nothing_folder", R.string.backup_nothing_folder), Map.entry("backup_wii_key", R.string.backup_wii_key),
+            Map.entry("backup_nothing_folder", R.string.backup_nothing_folder), Map.entry("backup_nothing_read", R.string.backup_nothing_read), Map.entry("backup_wii_key", R.string.backup_wii_key),
             Map.entry("backup_wii_wrong_key", R.string.backup_wii_wrong_key), Map.entry("backup_states_other_app", R.string.backup_states_other_app),
             Map.entry("backup_states_other_edition", R.string.backup_states_other_edition), Map.entry("backup_states_damaged", R.string.backup_states_damaged),
             Map.entry("backup_older_gone", R.string.backup_older_gone), Map.entry("backup_not_placed", R.string.backup_not_placed), Map.entry("backup_not_whole", R.string.backup_not_whole),
             Map.entry("restore_not_ended", R.string.restore_not_ended));
     // these are sentences of their own
-    private static final Set<String> SENTENCES = Set.of("backup_nothing_files", "backup_nothing_folder", "backup_wii_key", "backup_wii_wrong_key", "backup_older_gone");
+    private static final Set<String> SENTENCES = Set.of("backup_nothing_files", "backup_nothing_folder", "backup_nothing_read", "backup_wii_key", "backup_wii_wrong_key", "backup_older_gone");
 
     private final MainActivity a;
     private static final int SAVE = 1, STATES = 2, SETTINGS = 4;  // the first two as in Native
@@ -389,7 +389,7 @@ final class Backup {
             try {
                 final boolean whole = SaveFolder.copy(a.getContentResolver(), one, copy, unwanted);
                 final String[] r = Native.backupReadFolder(copy.getPath(), number);
-                if (!whole && r[0].equals("backup_nothing_folder")) r[0] = "restore_unreadable";
+                if (!whole && r[0].equals("backup_nothing_folder")) r[0] = "backup_nothing_read";
                 return r;
             } finally {
                 SaveFolder.clear(copy);
@@ -405,11 +405,16 @@ final class Backup {
                 String[] names = new String[files.size()];
                 int[] descriptors = new int[files.size()];
                 for (int i = 0; i < names.length; i++) {
-                    final ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(files.get(i), "r", unwanted);
-                    if (f == null) throw new FileNotFoundException(files.get(i).toString());
-                    open.add(f);
                     names[i] = MainActivity.fileName(a, files.get(i));
-                    descriptors[i] = f.getFd();
+                    descriptors[i] = -1;  // cannot be read: the native side tells it
+                    try {
+                        final ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(files.get(i), "r", unwanted);
+                        if (f == null) continue;
+                        open.add(f);
+                        descriptors[i] = f.getFd();
+                    } catch (IOException | RuntimeException e) {
+                        Log.w(TAG, "a file cannot be read: " + CrashReport.kind(e));
+                    }
                 }
                 return Native.backupRead(names, descriptors, number);
             } finally {
@@ -442,7 +447,7 @@ final class Backup {
                 FOUND.unlock();
             }
         }, (now, f) -> {
-            if (f == null) now.backup.failed("backup_damaged");
+            if (f == null) now.backup.failed("files_not_written");
             else if (!f.error.isEmpty()) now.backup.failed(f.error);
             else now.backup.choose(f);
         }, now -> {

@@ -704,11 +704,18 @@ bool copy_over(int whole, int file) {
     }
 }
 
+// `all`: every file could be read. One that could not is an empty file by now.
+static Found told(bool all) {
+    Found found = result("");
+    if (!all && found.error == "backup_damaged") found.error = "restore_unreadable";
+    return found;
+}
+
 Found read(const std::vector<File>& files, const Stopped& stopped) {
     if (!begin()) return result("files_not_written");
     std::error_code e;
     console::wii_save::Key key;
-    bool has_key = false;
+    bool has_key = false, all = true;
     std::vector<Bytes> wii;
     for (const File& f : files) {
         const std::string name = low(f.name);
@@ -716,7 +723,7 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         const uint64_t most = zip ? kAll : state ? kState : kSaveFile;
         if (!zip && !state && !of_game(name) && !name.ends_with(".bin") && !a_key(name)) continue;
         struct stat now{};
-        if (zip && fstat(f.fd, &now) == 0 && S_ISREG(now.st_mode) && lseek(f.fd, 0, SEEK_SET) == 0) {  // else it comes from an app that can only hand it over from its start to its end
+        if (zip && f.fd >= 0 && fstat(f.fd, &now) == 0 && S_ISREG(now.st_mode) && lseek(f.fd, 0, SEEK_SET) == 0) {  // else it comes from an app that can only hand it over from its start to its end
             if ((uint64_t)now.st_size > most) return result("backup_damaged");
             if (const std::string error = unzip(f.fd, stopped); !error.empty()) return result(error);
             continue;
@@ -727,12 +734,15 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
         if (!out) return result("files_not_written");
         std::vector<uint8_t> part(kPart);
         uint64_t size = 0;
-        ssize_t n = 0;
+        ssize_t n = f.fd < 0 ? -1 : 0;  // Windows ends a program that reads from -1
         bool written = true;
-        while (!(stopped && stopped()) && (n = ::read(f.fd, part.data(), (unsigned)part.size())) > 0 && (size += (uint64_t)n) <= most && written) written = fwrite(part.data(), 1, (size_t)n, out) == (size_t)n;
+        while (n >= 0 && !(stopped && stopped()) && (n = ::read(f.fd, part.data(), (unsigned)part.size())) > 0 && (size += (uint64_t)n) <= most && written) written = fwrite(part.data(), 1, (size_t)n, out) == (size_t)n;
         written &= fclose(out) == 0;
         if (!written) return result("files_not_written");
-        if (n < 0 || size > most) return result("backup_damaged");
+        if (size > most) return result("backup_damaged");
+        if (n < 0 && !zip && !state && a_key(name)) continue;  // without it the player is told that one is needed
+        if (n < 0 && !of_game(name)) return result("restore_unreadable");
+        if (n < 0) all = false, fs::resize_file(to, 0, e);  // look() finds it damaged
         if (zip) {
             const std::string error = [&] {
                 const Opened in{::open(to.string().c_str(), O_RDONLY)};
@@ -755,7 +765,7 @@ Found read(const std::vector<File>& files, const Stopped& stopped) {
     }
     for (const Bytes& f : wii)
         if (const std::string error = take_wii(f, has_key ? &key : nullptr); !error.empty()) return result(error);
-    return result("");
+    return told(all);
 }
 
 Found read_folder(const std::string& folder, const Stopped& stopped) {
@@ -776,13 +786,13 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
     std::vector<Place> places;
     std::vector<fs::path> wii, open = {fs::path(folder)};
     std::error_code e;
-    bool there = true;  // the folder itself can be read
+    bool there = true;  // every folder can be read
     for (int seen = 0; !open.empty() && seen < kMaxFolders && !(stopped && stopped()); seen++) {
         const fs::path at = open.front();
         open.erase(open.begin());
         if (at.lexically_normal() == fs::path(g_saves).lexically_normal()) continue;
         Place place{game_of(at), 0, at};
-        for (const std::string& name : names_in(at, seen ? nullptr : &there)) {
+        for (const std::string& name : names_in(at, &there)) {
             if (fs::is_directory(fs::symlink_status(at / name, e))) open.push_back(at / name);
             else if (save_file::is_one(low(name))) place.saved = std::max(place.saved, changed(at / name));
             else if (low(name) == "data.bin") wii.push_back(at);
@@ -802,11 +812,9 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
             if (!saves::write_file((to / low(name)).string(), contents)) return result("files_not_written");
             set_time(to / low(name), changed(places[0].at / name));
         }
-        Found found = result(read ? "" : "restore_unreadable");
-        if (!all && found.error == "backup_damaged") found.error = "restore_unreadable";
-        return found;
+        return read ? told(all) : result("restore_unreadable");
     }
-    std::string error = there ? "backup_nothing_folder" : "restore_unreadable";
+    std::string error = there ? "backup_nothing_folder" : "backup_nothing_read";
     for (const fs::path& at : wii) {
         if (const Opened file{::open((at / "data.bin").string().c_str(), O_RDONLY)}; !game_of(at).empty()) {
             char first;

@@ -665,8 +665,17 @@ static void from_consoles() {
         put(alone / "b/wiimario00", game(33)), put(alone / "b/wiimario02", game(34)), chmod((alone / "b/wiimario02").string().c_str(), 0);
         const auto refused = backup::read_folder(alone.string());
         check(refused.error.empty() && refused.damaged == std::vector<int>{3}, "nor does a file without the right to read it keep the others out");
+        fs::remove_all(alone / "b"), fs::create_directories(alone / "c"), chmod((alone / "c").string().c_str(), 0);
+        check(backup::read_folder(alone.string()).error == "backup_nothing_read", "a folder that cannot be read is told when nothing is found");
+        chmod((alone / "c").string().c_str(), 0700);
     }
 #endif
+    put(alone / "x", game(35));
+    const int good = open((alone / "x").string().c_str(), O_RDONLY);
+    const auto picked = backup::read({{"wiimario00", good}, {"wiimario01", -1}});
+    check(picked.error.empty() && picked.parts.save && picked.damaged == std::vector<int>{2}, "single files: one that cannot be read is told");
+    close(good);
+    check(backup::read({{"wiimario01", -1}}).error == "restore_unreadable" && backup::read({{"data.bin", -1}}).error == "restore_unreadable" && backup::read({{"a.zip", -1}}).error == "restore_unreadable", "and when it is the only one");
     fs::remove_all(nand / "52385045"), fs::remove(nand / "52385050/data/wiimario01");
     const auto other = backup::read_folder((g_at / "dolphin").string());
     check(other.error.empty() && other.other == "R8PP" && restore({true, false, false}) && finish() && levels()[0] == 30, "or that of another version of it");

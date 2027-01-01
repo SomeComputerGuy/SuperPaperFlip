@@ -837,6 +837,7 @@
     <string name="backup_dolphin">Dolphin-Ordner auswählen</string>
     <string name="backup_dolphin_hint">Holt deinen Spielstand aus dem Emulator Dolphin. Wähle den Ordner „Wii“ von Dolphin, einen Ordner darüber oder den Ordner des Spielstands.</string>
     <string name="backup_nothing_folder">In diesem Ordner ist kein Spielstand von Super Paper Mario.</string>
+    <string name="backup_nothing_read">Kein Spielstand von Super Paper Mario gefunden, aber ein Teil dieses Ordners kann nicht gelesen werden.</string>
     <string name="backup_wii_key">Eine Wii verschlüsselt data.bin mit einem Schlüssel, den SuperPaperFlip nicht enthält. Hast du ihn als Datei mit „key“ im Namen, wähle sie zusammen mit data.bin aus. Oder importiere data.bin in Dolphin und wähle dann hier den Dolphin-Ordner.</string>
     <string name="backup_wii_wrong_key">data.bin enthält keinen brauchbaren Spielstand, oder das ist nicht der richtige Schlüssel.</string>
     <string name="backup_other_region">Dieser Spielstand ist von einer anderen Version des Spiels (%1$s, deine: %2$s).</string>

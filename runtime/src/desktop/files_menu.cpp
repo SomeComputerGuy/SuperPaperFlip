@@ -187,9 +187,9 @@ Found read_files(std::vector<std::string> names) {
     if (names.size() == 1 && fs::is_directory(names[0], e)) names = files_in(names[0]);
     std::vector<backup::File> files;
     for (const std::string& name : names)
-        if (const int f = ::open(name.c_str(), O_RDONLY); f >= 0) files.push_back({fs::path(name).filename().string(), f});
+        files.push_back({fs::path(name).filename().string(), ::open(name.c_str(), O_RDONLY)});
     const Found found = backup::read(files, stopped);
-    for (const backup::File& f : files) ::close(f.fd);
+    for (const backup::File& f : files) if (f.fd >= 0) ::close(f.fd);
     return found;
 }
 

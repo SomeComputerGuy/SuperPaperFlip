@@ -837,6 +837,7 @@
     <string name="backup_dolphin">Dolphinのフォルダーを選ぶ</string>
     <string name="backup_dolphin_hint">エミュレーターDolphinのセーブデータを取り込みます。Dolphinの「Wii」フォルダー、その上のフォルダー、またはセーブデータのフォルダーを選んでください。</string>
     <string name="backup_nothing_folder">このフォルダーには「スーパーペーパーマリオ」のセーブデータがありません。</string>
+    <string name="backup_nothing_read">「スーパーペーパーマリオ」のセーブデータは見つかりませんでしたが、このフォルダーの一部を読み込めません。</string>
     <string name="backup_wii_key">Wiiはdata.binを暗号化しますが、その鍵はSuperPaperFlipに含まれていません。名前に「key」が入った鍵のファイルがあれば、data.binと一緒に選んでください。または、data.binをDolphinに取り込んでから、ここでDolphinのフォルダーを選んでください。</string>
     <string name="backup_wii_wrong_key">data.binに使えるセーブデータがないか、鍵が違います。</string>
     <string name="backup_other_region">これは、ゲームの別のバージョン（%1$s）のセーブデータです（お使いのゲーム：%2$s）。</string>

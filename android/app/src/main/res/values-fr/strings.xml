@@ -837,6 +837,7 @@
     <string name="backup_dolphin">Choisir un dossier de Dolphin</string>
     <string name="backup_dolphin_hint">Reprend votre sauvegarde de l\'émulateur Dolphin. Choisissez le dossier « Wii » de Dolphin, un dossier qui le contient ou celui de la sauvegarde.</string>
     <string name="backup_nothing_folder">Ce dossier ne contient aucune sauvegarde de Super Paper Mario.</string>
+    <string name="backup_nothing_read">Aucune sauvegarde de Super Paper Mario trouvée, mais une partie de ce dossier ne peut pas être lue.</string>
     <string name="backup_wii_key">Une Wii chiffre data.bin avec une clé que SuperPaperFlip ne contient pas. Si vous l\'avez dans un fichier dont le nom contient « key », choisissez-le avec data.bin. Ou importez data.bin dans Dolphin, puis choisissez ici le dossier de Dolphin.</string>
     <string name="backup_wii_wrong_key">data.bin ne contient aucune sauvegarde utilisable, ou ce n\'est pas la bonne clé.</string>
     <string name="backup_other_region">Cette sauvegarde vient d\'une autre version du jeu (%1$s ; la vôtre : %2$s).</string>

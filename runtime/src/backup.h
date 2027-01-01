@@ -42,7 +42,7 @@ bool copy_over(int whole, int file);
 
 struct File {
     std::string name;
-    int fd;  // stays open
+    int fd;  // stays open. Below 0: it cannot be read
 };
 struct Found {
     Parts parts;

@@ -837,6 +837,7 @@
     <string name="backup_dolphin">Elegir una carpeta de Dolphin</string>
     <string name="backup_dolphin_hint">Trae tu partida del emulador Dolphin. Elige la carpeta «Wii» de Dolphin, una que la contenga o la carpeta de la partida.</string>
     <string name="backup_nothing_folder">En esta carpeta no hay ninguna partida de Super Paper Mario.</string>
+    <string name="backup_nothing_read">No se ha encontrado ninguna partida de Super Paper Mario, pero una parte de esta carpeta no se puede leer.</string>
     <string name="backup_wii_key">Una Wii cifra data.bin con una clave que SuperPaperFlip no contiene. Si la tienes en un archivo con «key» en el nombre, elígelo junto con data.bin. O importa data.bin en Dolphin y elige después aquí la carpeta de Dolphin.</string>
     <string name="backup_wii_wrong_key">data.bin no contiene ninguna partida utilizable, o esta no es la clave correcta.</string>
     <string name="backup_other_region">Esta partida es de otra versión del juego (%1$s; la tuya: %2$s).</string>

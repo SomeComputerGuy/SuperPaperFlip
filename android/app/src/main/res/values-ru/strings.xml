@@ -837,6 +837,7 @@
     <string name="backup_dolphin">Выбрать папку Dolphin</string>
     <string name="backup_dolphin_hint">Переносит ваше сохранение из эмулятора Dolphin. Выберите папку «Wii» из Dolphin, папку, в которой она лежит, или папку самого сохранения.</string>
     <string name="backup_nothing_folder">В этой папке нет сохранения Super Paper Mario.</string>
+    <string name="backup_nothing_read">Сохранение Super Paper Mario не найдено, но часть этой папки не удалось прочитать.</string>
     <string name="backup_wii_key">Wii шифрует data.bin ключом, которого в SuperPaperFlip нет. Если он есть у вас в файле со словом «key» в имени, выберите его вместе с data.bin. Или импортируйте data.bin в Dolphin, а затем выберите здесь папку Dolphin.</string>
     <string name="backup_wii_wrong_key">В data.bin нет пригодного сохранения, или это не тот ключ.</string>
     <string name="backup_other_region">Это сохранение от другой версии игры (%1$s, ваша: %2$s).</string>

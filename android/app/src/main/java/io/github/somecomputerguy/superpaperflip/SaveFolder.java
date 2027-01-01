@@ -15,7 +15,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /** The save files in a folder that another app shows (Dolphin's own among them), copied with the folders they are in: those say for which game they are. */
 final class SaveFolder {
@@ -29,10 +31,24 @@ final class SaveFolder {
     /** the key of a Wii, which opens its data.bin */
     private static boolean key(String name) { return name.toLowerCase(Locale.ROOT).contains("key"); }
 
+    /** A folder has the name of the game in its path, and the chosen one may be far below that: the end of its own path comes first in the copy. */
+    private static File top(File to, String id) {
+        final String[] path = id.split("[/:]");
+        for (int i = Math.max(0, path.length - 4); i < path.length; i++) {
+            final String name = plain(path[i]);
+            if (!name.isEmpty() && !name.equals(".") && !name.equals("..")) to = new File(to, name.substring(0, Math.min(name.length(), 100)));
+        }
+        return to;
+    }
+
+    private static String plain(String name) { return name.replaceAll("[^A-Za-z0-9._ -]", "_"); }
+
     /** Ends soon once it is `unwanted`. A save that cannot be read is an empty file in the copy. false: a folder could not be read. */
     static boolean copy(ContentResolver from, Uri tree, File to, CancellationSignal unwanted) throws IOException {
         ArrayDeque<String[]> open = new ArrayDeque<>();  // a folder, and where its files go
-        open.add(new String[] {DocumentsContract.getTreeDocumentId(tree), to.getPath()});
+        final String top = DocumentsContract.getTreeDocumentId(tree);
+        open.add(new String[] {top, top(to, top).getPath()});
+        final Set<String> taken = new HashSet<>();
         boolean whole = true;
         final byte[] all = new byte[(int) LARGEST + 1];
         int folders = 0, saves = 0, keys = 0;
@@ -43,9 +59,10 @@ final class SaveFolder {
                 if (c == null) throw new IllegalStateException("no list");
                 while (!unwanted.isCanceled() && c.moveToNext()) {
                     if (c.getString(0) == null || c.getString(1) == null) continue;
-                    final String name = c.getString(1).replaceAll("[^A-Za-z0-9._ -]", "_");
+                    final String name = plain(c.getString(1));
                     if (name.equals(".") || name.equals("..")) continue;
-                    final File file = new File(at[1], name);
+                    File file = new File(at[1], name);
+                    for (int n = 2; !taken.add(file.getPath()); n++) file = new File(new File(at[1], String.valueOf(n)), name);  // two names can be one when they are plain
                     if (Document.MIME_TYPE_DIR.equals(c.getString(2))) {
                         open.add(new String[] {c.getString(0), file.getPath()});
                         continue;
