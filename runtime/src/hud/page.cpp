@@ -22,7 +22,7 @@ namespace {
 
 constexpr float kEdge = 24, kGap = 12, kRound = 16;
 // A finger needs 7 mm. That is 115 of these units on the smallest display there is for the page (1240 x 1080 on 3.9 inches), so nothing to touch is smaller,
-// and no word is smaller than kWord; the arrangement that gives the largest unit is the one for a display.
+// and none of the app's own words is smaller than kWord (names from the disc may be, LevelPage.java); the arrangement that gives the largest unit is the one for a display.
 constexpr float kHeadTall = 72, kCounterTall = 120, kTouch = 120, kButtonsTall = 128, kSmallField = 212;
 constexpr struct Arrangement { float wide, tall; int keys, across, down, card_across, card_down; } kUsual{1240, 1080, 5, 4, 3, 3, 5}, kLow{2320, 640, 5, 6, 2, 6, 3}, kHigh{970, 1560, 3, 3, 4, 2, 7};
 constexpr float kText = 52, kName = 46, kWord = 44;

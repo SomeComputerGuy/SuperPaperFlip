@@ -33,7 +33,7 @@
 | One screen, in 16:9 | Now |
 | While the game is prepared: its own logo, characters and music | Now, tried on Android TV and Linux |
 | Two screens: the game's characters on the lower one while the game is prepared, then a still picture | Now, not tried yet |
-| Two screens: the game on top, below a map of the room with HP, score and coins | Now, off at first, not tried on a device yet |
+| Two screens: the game on top, below maps of the room and of the whole level with what is still to be found (each kind can be hidden), HP, score, coins, the HP of bosses and the fortune teller's advice; tap to change characters and Pixls and to use items | Now, off at first, not tried on a device yet |
 | TV over USB-C: the game there, the controls here with the page of the level (that off at first), or nothing (menus then need Android's screen mirroring) | Now, not tried yet |
 | Unfolded phones and tablets of about 4:3: the game above, the page of the level below it | Now, off at first, not tried yet |
 

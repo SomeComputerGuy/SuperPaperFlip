@@ -43,7 +43,7 @@ final class LevelPage extends View {
     private static final int OWN_MENU = 16, FILTERS = 32;
     private static final int INK = 0xFF2A2018;
     private static final int MOST_TEXTS = 2000;
-    private static final float SMALLEST = 0.7f;  // of a text's size: before it is smaller than that, its words are broken
+    private static final float SMALLEST = 0.62f;  // of a text's size: a word that would have to be smaller to fit is broken instead
 
     private final MainActivity activity;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), smooth = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -191,28 +191,20 @@ final class LevelPage extends View {
         TextPaint own = new TextPaint(paint);
         own.setTextAlign(Paint.Align.LEFT);  // the layout puts each line where it belongs
         own.setTypeface(Lettering.covers(s) ? letters : Typeface.DEFAULT_BOLD);
-        float least = size * SMALLEST;
+        own.setTextSize(size);
+        float widest = 1;
+        for (String word : s.split("[\\s\u2E80-\uFFFF]+")) widest = Math.max(widest, own.measureText(word));  // in the writings from 0x2E80 on a line may end anywhere
+        size *= Math.max(Math.min((place.width() - 1) / widest, 1), SMALLEST);
         StaticLayout lines;
-        boolean fits;
         do {
             own.setTextSize(size);
             lines = StaticLayout.Builder.obtain(s, 0, s.length(), own, (int) place.width()).setAlignment(align < 0 ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER).build();
-            fits = lines.getHeight() <= place.height() && (size <= least || !broken(s, lines));
             size *= 0.95f;
-        } while (!fits && size > 8);
+        } while (lines.getHeight() > place.height() && size > 8);
         canvas.save();
         canvas.translate(place.left, place.centerY() - lines.getHeight() / 2f);
         lines.draw(canvas);
         canvas.restore();
-    }
-
-    /** Does a word go on in the next line? Letters from 0x2E80 on are of writings that may do so. */
-    private static boolean broken(String s, Layout lines) {
-        for (int i = 1; i < lines.getLineCount(); i++) {
-            char before = s.charAt(lines.getLineStart(i) - 1);
-            if (before < 0x2E80 && Character.isLetterOrDigit(before)) return true;
-        }
-        return false;
     }
 
     /** How many a sign stands for, at its lower right corner */

@@ -310,6 +310,10 @@ void sizes() {
         for (const char* list : {"pixls", "items", "cards", "next"}) {
             tap(list), look(list);
             check(t.has("close"), std::string(list) + " open");
+            if (!strcmp(list, "cards") && &d == kDisplays)
+                for (const Piece& p : t.all)
+                    for (const char* name : {"Miauberraschung", "Parabruyinsecte", "Knochentrocken", "Tetraparatroopa"})
+                        if (p.kind == Piece::Paragraph && drawn(name, p) < 0.62f * p.size) small.insert(std::string("a card's name would be broken: ") + name);
             if (!strcmp(list, "items")) tap("item.1"), look("marked");
             tap("close"), t.run(20, d.w, d.h);
         }
