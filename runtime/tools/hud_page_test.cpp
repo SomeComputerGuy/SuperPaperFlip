@@ -18,7 +18,7 @@ struct Shown {
                         return signs;
                     },
                     [](int) { return art::Picture{4, 4, std::vector<uint32_t>(16, ~0u)}; }, [](std::string_view key) { return key == "place_town_02" ? "Place" : "<" + std::string(key) + ">"; }, [](int item) { return "item " + std::to_string(item); },
-                    [](int item) { return item; }, [](const std::string& text) { return text; },
+                    [](int item) { return item; }, 
                     [](const std::string& path, std::vector<uint8_t>& out) {
                         using namespace std::string_literals;
                         const std::string text = path == "msg/US/global.txt" ? "place_town_02\0Flipside\0"s : path == "msg/FR/global.txt" ? "a\0b\0place_town_02\0Place\0"s

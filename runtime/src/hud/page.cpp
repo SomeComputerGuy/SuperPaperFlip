@@ -424,13 +424,8 @@ struct LevelPage::Body {
         if (!fortunes_asked && !message(kNameOfAPlace).empty()) {
             fortunes_asked = true;
             work.run([this, name = message(kNameOfAPlace)]() -> std::function<void()> {
-                bool japanese = false;
-                auto read = std::make_shared<std::map<int, std::string>>(read_fortunes(name, japanese));
-                return [this, read, japanese] {
-                    fortunes = *read;
-                    for (auto& [i, text] : fortunes)
-                        if (japanese) text = from.japanese(text);
-                };
+                auto read = std::make_shared<std::map<int, std::string>>(read_fortunes(name));
+                return [this, read] { fortunes = std::move(*read); };
             });
         }
         if (const auto i = fortunes.find(chapter_fortune(s)); i != fortunes.end()) {
@@ -441,10 +436,11 @@ struct LevelPage::Body {
     }
     // Each language has a folder; the one that the game reads has this text for the place.
     static constexpr const char* kNameOfAPlace = "place_town_02";
-    std::map<int, std::string> read_fortunes(const std::string& place, bool& japanese) const {
+    std::map<int, std::string> read_fortunes(const std::string& place) const {
         std::map<int, std::string> out;
         for (const std::string folder : {"JP", "KR", "UK", "US", "GE", "FR", "SP", "IT"}) {
-            japanese = folder == "JP";
+            const bool japanese = folder == "JP";
+            const auto words = [&](std::string_view text) { return japanese ? item_names::from_japanese(item_names::plain(text, true)) : item_names::plain(text); };
             const auto texts_of = [&](const char* name, auto&& take) {
                 std::vector<uint8_t> file;
                 if (!from.file("msg/" + folder + '/' + name, file)) return;
@@ -458,13 +454,13 @@ struct LevelPage::Body {
             };
             bool is_it = false;
             texts_of("global.txt", [&](std::string_view key, std::string_view text) {
-                if (key == kNameOfAPlace) is_it = (japanese ? item_names::from_japanese(item_names::plain(text, true)) : item_names::plain(text)) == place;
+                if (key == kNameOfAPlace) is_it = words(text) == place;
             });
             if (!is_it) continue;
             constexpr std::string_view kKey = "fortune_teller_";
             texts_of("machi.txt", [&](std::string_view key, std::string_view text) {
                 if (!key.starts_with(kKey)) return;
-                std::string one = item_names::plain(text, japanese), line;
+                std::string one = words(text), line;
                 for (const char c : one)
                     if (c != '\n') line += c;
                     else if (!line.empty() && line.back() != ' ' && !japanese) line += ' ';

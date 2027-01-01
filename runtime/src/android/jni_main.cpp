@@ -469,21 +469,7 @@ static struct {
     std::unique_ptr<hud::LevelPage> page;
     const std::vector<hud::Piece>* pieces = nullptr;
     hud::Choices choices;
-    JNIEnv* env = nullptr;  // of the thread that draws
 } g_second;
-static std::string from_shift_jis(const std::string& text) {
-    JNIEnv* const env = g_second.env;
-    const jclass string = env->FindClass("java/lang/String");
-    const jbyteArray bytes = env->NewByteArray((jsize)text.size());
-    env->SetByteArrayRegion(bytes, 0, (jsize)text.size(), (const jbyte*)text.data());
-    const jstring name = env->NewStringUTF("Shift_JIS"), made = (jstring)env->NewObject(string, env->GetMethodID(string, "<init>", "([BLjava/lang/String;)V"), bytes, name);
-    if (env->ExceptionCheck()) return env->ExceptionClear(), "";
-    const char* const chars = env->GetStringUTFChars(made, nullptr);
-    const std::string out = chars;
-    env->ReleaseStringUTFChars(made, chars);
-    for (const jobject o : {(jobject)string, (jobject)bytes, (jobject)name, (jobject)made}) env->DeleteLocalRef(o);
-    return out;
-}
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
@@ -499,10 +485,9 @@ JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jbo
 // What is on the level's page, after secondPage(). In `to` for each piece the numbers of hud::Piece in their order; if they don't fit, how many pieces there are and nothing in it.
 JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, jfloatArray to) {
     if (!g_game || !g_started) return 0;
-    g_second.env = env;
     if (!g_second.page) {
         g_second.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); }, art::read_icons(g_game->disc(), larger()),
-            mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, from_shift_jis, [disc = g_game->disc()](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); }});
+            mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [disc = g_game->disc()](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); }});
         g_second.page->choose(g_second.choices);
     }
     const auto& all = *(g_second.pieces = &g_second.page->show(g_second.plan, g_second.state, g_second.live, (float)w, (float)h, seconds));

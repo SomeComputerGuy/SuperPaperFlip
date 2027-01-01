@@ -73,7 +73,6 @@ public:
         std::function<std::string(std::string_view key)> message;  // of the game, in its language
         std::function<std::string(int item)> name;
         std::function<int(int item)> icon;
-        std::function<std::string(const std::string&)> japanese;  // from Shift JIS, in show()
         std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file;  // of the disc
     };
     explicit LevelPage(From from);

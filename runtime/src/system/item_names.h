@@ -16,7 +16,7 @@ std::string name(uint32_t messages, uint32_t entry);
 // `text` of a message file without its marks, in UTF-8; `japanese`: as it is there, in Shift JIS
 std::string plain(std::string_view text, bool japanese = false);
 
-// Japanese as the discs have it (Shift JIS), as far as the items' names use it
+// Japanese as the discs have it (Shift JIS)
 std::string from_japanese(std::string_view text);
 
 }  // namespace item_names
