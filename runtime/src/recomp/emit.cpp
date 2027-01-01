@@ -50,6 +50,49 @@ namespace {
 
 int32_t sext(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
 
+// whether the instruction can change that general register
+bool may_write(uint32_t w, uint32_t reg) {
+    if (decode(w).kind == Kind::Unhandled) return true;
+    const uint32_t op = w >> 26, rd = (w >> 21) & 31, ra = (w >> 16) & 31;
+    switch (op) {
+    case 4: {
+        const uint32_t xo6 = (w >> 1) & 63;
+        return (xo6 == 38 || xo6 == 39) && ra == reg;
+    }
+    case 7: case 8: case 12: case 13: case 14: case 15:
+    case 32: case 34: case 40: case 42:
+        return rd == reg;
+    case 33: case 35: case 41: case 43:
+        return rd == reg || ra == reg;
+    case 46:
+        return reg >= rd;
+    case 20: case 21: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+    case 37: case 39: case 45: case 49: case 51: case 53: case 55: case 57: case 61:
+        return ra == reg;
+    case 31: {
+        const uint32_t xo = (w >> 1) & 1023;
+        if (xo == 533 || xo == 597) return true;
+        switch (xo) {
+        case 0: case 4: case 32: case 54: case 86: case 144: case 150: case 151: case 215: case 246:
+        case 278: case 407: case 467: case 470: case 512: case 535:
+        case 598: case 599: case 662: case 663: case 725: case 727:
+        case 854: case 918: case 982: case 983: case 1014:
+            return false;
+        case 24: case 26: case 28: case 60: case 124: case 183: case 247: case 284:
+        case 316: case 412: case 439: case 444: case 476: case 536: case 567:
+        case 631: case 695: case 759: case 792: case 824: case 922: case 954:
+            return ra == reg;
+        case 55: case 119: case 311: case 375:
+            return rd == reg || ra == reg;
+        default:
+            return rd == reg;
+        }
+    }
+    default:
+        return false;
+    }
+}
+
 // the name of guest code at `a`
 std::string sym(uint32_t a) {
     char b[9];
@@ -125,12 +168,20 @@ private:
         }
         return true;
     }
+    // the start-up code sets r2 and r13; thread switches, longjmp and the debugger's code load them
+    bool writes(uint32_t reg) const {
+        for (uint32_t a = cur; a < end; a += 4)
+            if (!P.dataWords.count(a) && may_write(P.word(a), reg)) return true;
+        return false;
+    }
     // the function's code into F; fastTo: F only checks the entry flag and goes to that copy when it is
     // set (which has the slow path), instead of the slow path itself
     void emit_function(llvm::Function* fn, llvm::Function* fastTo) {
         F = fn;
         const uint32_t start = cur;
         if (start >= P.caveLo && start < P.caveHi) F->addFnAttr("superpaperflip-noeabi");
+        for (auto [r, value] : {std::pair{2u, P.sda2}, std::pair{13u, P.sda}})
+            if (value && !writes(r)) F->addFnAttr("superpaperflip-r" + std::to_string(r), std::to_string(value));
         c = F->getArg(0);
         auto* entry = llvm::BasicBlock::Create(C, "entry", F);  // first: the function's entry block
         collect_labels();
@@ -263,26 +314,39 @@ private:
         if (isSlow || P.noted.hardware.count(cur)) ci->setIsNoInline();  // see call()
         B.CreateRetVoid();
     }
-    // an indirect call or jump to the address in pc: game code is looked up in g_ppc_text_table
-    // right here (one range check and load); anything else, or an address without a function, goes
-    // through ppc_dispatch (interpreter.cpp)
-    void dispatch(bool isTail) {
+    // an indirect call or jump to `pc`: game code is looked up in g_ppc_text_table right here (one
+    // range check and load); anything else, or an address without a function, goes through
+    // ppc_dispatch (interpreter.cpp), which reads the address from the Cpu
+    void dispatch(llvm::Value* pc, bool isTail) {
         llvm::Function* d = external("ppc_dispatch");
-        llvm::Value* off = B.CreateSub(load32(offsetof(Cpu, pc)), B.getInt32(guestmap::kTextBase));
+        llvm::Value* off = B.CreateSub(pc, B.getInt32(guestmap::kTextBase));
         llvm::Value* inText = B.CreateICmpULT(off, B.getInt32(guestmap::kTextSize));
         llvm::Value* idx = B.CreateSelect(inText, B.CreateLShr(off, 2), B.getInt32(0));
         llvm::GlobalVariable* table = M.getGlobalVariable("g_ppc_text_table");
         if (!table)
             table = new llvm::GlobalVariable(M, ptrTy, false, llvm::GlobalValue::ExternalLinkage, nullptr, "g_ppc_text_table");
-        llvm::Value* base = B.CreateLoad(ptrTy, table);
+        llvm::LoadInst* base = B.CreateLoad(ptrTy, table);
+        base->setMetadata(llvm::LLVMContext::MD_invariant_load, llvm::MDNode::get(C, {}));
         llvm::Value* fn = B.CreateLoad(ptrTy, B.CreateInBoundsGEP(ptrTy, base, B.CreateZExt(idx, B.getInt64Ty())));
         llvm::Value* found = B.CreateAnd(inText, B.CreateICmpNE(fn, llvm::ConstantPointerNull::get(ptrTy)));
-        llvm::Value* target = B.CreateSelect(found, fn, d);
-        llvm::CallInst* ci = B.CreateCall(fnTy, target, {c});
-        if (isTail) {
-            ci->setTailCallKind(llvm::CallInst::TCK_MustTail);
-            B.CreateRetVoid();
-        }
+        auto* fast = llvm::BasicBlock::Create(C, "", F);
+        auto* slow = llvm::BasicBlock::Create(C, "", F);
+        auto* after = isTail ? nullptr : llvm::BasicBlock::Create(C, "", F);
+        B.CreateCondBr(found, fast, slow, llvm::MDBuilder(C).createBranchWeights(1 << 20, 1));
+        const auto to = [&](llvm::BasicBlock* bb, llvm::Value* target) {
+            B.SetInsertPoint(bb);
+            if (target == d) store32(offsetof(Cpu, pc), pc);
+            llvm::CallInst* ci = B.CreateCall(fnTy, target, {c});
+            if (isTail) {
+                ci->setTailCallKind(llvm::CallInst::TCK_MustTail);
+                B.CreateRetVoid();
+            } else {
+                B.CreateBr(after);
+            }
+        };
+        to(fast, fn);
+        to(slow, d);
+        if (after) B.SetInsertPoint(after);
     }
     // the work of a jump or call, as the interpreter counts it (interpreter.cpp)
     void jump_work(uint32_t addr, uint32_t tgt) {
@@ -347,8 +411,7 @@ private:
             return;
         }
         if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
-        store32(offsetof(Cpu, pc), tgt);
-        dispatch(true);
+        dispatch(B.getInt32(tgt), true);
     }
     void call(uint32_t addr, uint32_t tgt) {
         auto ic = P.importCalls.find(addr);
@@ -363,8 +426,7 @@ private:
         if (tgt == addr + 4) {
             if ((P.word(addr) >> 26) == 18 && tgt == end) {
                 if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
-                store32(offsetof(Cpu, pc), tgt);
-                return dispatch(true);
+                return dispatch(B.getInt32(tgt), true);
             }
             return;
         }
@@ -374,8 +436,7 @@ private:
             if (P.noted.hardware.count(cur)) ci->setIsNoInline();
             return;
         }
-        store32(offsetof(Cpu, pc), tgt);
-        dispatch(false);
+        dispatch(B.getInt32(tgt), false);
     }
     void indirect_jump(uint32_t addr) {
         llvm::Value* ctr = load32(offsetof(Cpu, ctr));
@@ -394,8 +455,7 @@ private:
             B.CreateBr(fallback);
         }
         B.SetInsertPoint(fallback);
-        store32(offsetof(Cpu, pc), ctr);
-        dispatch(true);
+        dispatch(ctr, true);
     }
 
     // whether a conditional branch is taken (nullptr: always); it may count CTR down
@@ -506,8 +566,7 @@ private:
                     resume_point(a);
                     llvm::Value* t = load32(lr ? offsetof(Cpu, lr) : offsetof(Cpu, ctr));
                     store32(offsetof(Cpu, lr), a + 4);
-                    store32(offsetof(Cpu, pc), t);
-                    dispatch(false);
+                    dispatch(t, false);
                 } else if (lr) {
                     B.CreateRetVoid();
                 } else {
@@ -529,6 +588,18 @@ std::string import_symbol(const Import& i) {
     return "imp_" + c_ident(lib) + "_" + c_ident(i.name);
 }
 
+// a function without calls that is small enough to take into every part that calls it, from however far
+static bool is_tiny_leaf(const Program& prog, const Hooks& hooks, uint32_t f, uint32_t maxBytes) {
+    const uint32_t end = prog.funcEnd(f);
+    if (end - f > maxBytes) return false;
+    for (uint32_t a = f; a < end; a += 4) {
+        if (hooks.sites.count(a) || prog.importCalls.count(a) || prog.undefCalls.count(a)) return false;
+        const Kind k = decode(prog.word(a)).kind;
+        if ((k == Kind::Branch || k == Kind::BranchCond || k == Kind::BranchLr || k == Kind::BranchCtr) && (prog.word(a) & 1)) return false;
+    }
+    return true;
+}
+
 std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions) {
     constexpr uint32_t kMaxBytes = 128, kReach = 256 << 10;
     std::set<uint32_t> seen(functions.begin(), functions.end());
@@ -542,8 +613,9 @@ std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, con
             const uint32_t t = (uint32_t)(op == 18 ? sext(w & 0x03FFFFFC, 26) : sext(w & 0xFFFC, 16)) + (w & 2 ? 0 : a);
             if (t >= f && t < end) continue;
             if (!std::binary_search(prog.entries.begin(), prog.entries.end(), t) || (t >= prog.caveLo && t < prog.caveHi)) continue;
-            if (t + kReach < functions.front() || t > functions.back() + kReach) continue;
-            if (prog.funcEnd(t) - t > kMaxBytes || hooks.functions.count(t) || !seen.insert(t).second) continue;
+            const bool near = t + kReach >= functions.front() && t <= functions.back() + kReach;
+            if (near ? prog.funcEnd(t) - t > kMaxBytes : !is_tiny_leaf(prog, hooks, t, kMaxBytes)) continue;
+            if (hooks.functions.count(t) || !seen.insert(t).second) continue;
             copies.push_back(t);
             work.push_back(t);
         }

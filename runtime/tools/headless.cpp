@@ -215,6 +215,8 @@ void wait_at_random() {
 
 struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud::RoomMap> map; std::string last, last_plan, last_map; std::vector<float> costs; } g_hud;
 
+bool g_memory_there = false;  // the console's
+
 [[noreturn]] void finish(int status) {
 #ifdef HEADLESS_DRAWS
     if (!status) while (g_live.drawn < g_pictures) std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -222,7 +224,7 @@ struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud
     printf("fields %u, pictures %u, boxes that may be too large %u\n", console::machine.video.fields, g_pictures, g_box.unsure());
     for (const auto& [what, n] : g_counts) printf("  %s: %" PRIu64 "\n", what.c_str(), n);
     for (const std::string& f : console::nand::names()) printf("  file %s\n", f.c_str());
-    print_threads();
+    if (g_memory_there) print_threads();
     if (g_list_items) for (const mods::Item& i : mods::items()) printf("item %u %s: %d\n", i.number, i.name.c_str(), i.held);
     if (auto& c = g_hud.costs; !c.empty()) {
         std::ranges::sort(c);
@@ -230,7 +232,7 @@ struct { bool on = false; hud::Addresses at; hud::Plan plan; std::unique_ptr<hud
         for (float one : c) all += one;
         printf("  what the second screen reads takes in a step: %.1f microseconds, 1 in 10 more than %.1f, 1 in 100 more than %.1f, at most %.1f\n", all / (float)c.size(), c[c.size() * 9 / 10], c[c.size() * 99 / 100], c.back());
     }
-    if (!g_memory_file.empty()) {
+    if (g_memory_there && !g_memory_file.empty()) {
         std::ofstream file(g_memory_file, std::ios::binary);
         file.write((const char*)ppc_ptr(guestmap::kTextBase), guestmap::kTextSize);
         file.write((const char*)ppc_ptr(guestmap::kMem2Base), guestmap::kMem2Size);
@@ -707,6 +709,7 @@ int run(int argc, char** argv) {
     if (g_hud.on)
         g_hud.map = std::make_unique<hud::RoomMap>([&disc] { return art::read_signs(*disc); }), g_hud.map->finish();
     if (!mem::init()) fatal("the console's memory cannot be set up");
+    g_memory_there = true;
     if (interpret && !code.empty()) recomp::read_missed(code, id);
     if (code.empty() || interpret) {
         recomp::g_interpret_all = true;
@@ -771,6 +774,7 @@ int run(int argc, char** argv) {
     }
     start.disc = disc.get(), start.program = &program, start.map = names;
     if (!console::prepare(start, error)) fatal("%s", error.c_str());
+    console::nand::take_the_same_time();
 #ifdef HEADLESS_DRAWS
     gfx::init();
     console::run(program.entry);

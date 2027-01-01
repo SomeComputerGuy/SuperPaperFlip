@@ -220,6 +220,11 @@ void finder_tests() {
     const Bytes twoPointers = make_dol({{0, kText, code({kBlr, 0, beq(2, 5), kNop, b(4, 7), kNop, kBlr, kNop, kBlr})}, {7, kData, code({at(2), at(5)})}});
     check("a function that ends where another one starts keeps its branches", wii::load_program(twoPointers, {}, shared, err) && shared.discover(err) &&
                                                                                  shared.entries == std::vector<uint32_t>{at(0), at(2), at(5), at(7)});
+    // 2 is known from a pointer; 4 is a jump in the middle of it that nothing reaches
+    recomp::Program leftover;
+    const Bytes deadJump = make_dol({{0, kText, code({kBlr, 0, beq(2, 5), b(3, 6), b(4, 6), kNop, kNop, kBlr})}, {7, kData, code({at(2)})}});
+    check("a jump that nothing reaches does not cut the function around it", wii::load_program(deadJump, {}, leftover, err) && leftover.discover(err) &&
+                                                                                 leftover.entries == std::vector<uint32_t>{at(0), at(2)} && leftover.dataWords.count(at(4)));
     // two ways to one jump, with bounds checks for 2 and for 3 entries
     const uint32_t cmplwi = 10u << 26 | 3 << 16, bgt = 0x41810000;
     recomp::Program merged;

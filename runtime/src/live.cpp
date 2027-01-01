@@ -13,6 +13,7 @@
 
 #include "best_settings.h"
 #include "crash_info.h"
+#include "field_rate.h"
 #include "guest_map.h"
 #include "gx/pipe.h"
 #include "gx/regs.h"
@@ -32,6 +33,7 @@
 #include "vk/looks.h"
 #include "vk/still_picture.h"
 #include "vk/vk.h"
+#include "vk/vk_vsync.h"
 #include "vk/vk_window.h"
 
 namespace live {
@@ -243,7 +245,9 @@ void rest() {
 void pace() {
     static Clock::time_point due{};
     if (!g_options.fields || !g_drawn) return;  // the start shows nothing
-    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / g_options.fields / (scenes::fast() ? kFaster : 1)));
+    const double rate = field_rate(g_options.fields, gfx::refresh_clock::rate());
+    gfx::set_game_step((int64_t)(1e9 / rate));
+    const auto field = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / rate / (scenes::fast() ? kFaster : 1)));
     const auto now = Clock::now();
     due += field;
     if (now >= due + field) due = now;
@@ -356,11 +360,12 @@ void connect(const Options& options) {
     console::g_graphics_part = {save_graphics, graphics_fit, load_graphics};
     console::g_on_retrace = retrace;
     console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
-    if (options.fields) gfx::set_game_step((int64_t)(1e9 / options.fields));
 }
 
 void run_graphics() {
     platform::set_thread_name("graphics");
+    platform::set_thread_high_priority();
+    platform::prefer_big_cores();
     g_renderer = std::make_unique<gfx::GxRenderer>();
     g_graphics->set_largest_index(gfx::R.props.limits.maxDrawIndexedIndexValue);
     const auto began = Clock::now();

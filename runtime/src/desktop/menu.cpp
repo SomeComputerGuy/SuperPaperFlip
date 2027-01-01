@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <future>
 #include <map>
@@ -90,7 +91,7 @@ ui::ImagePtr g_background;
 MenuPainter g_painter;
 SDL_Window* g_window = nullptr;  // while the menu is open
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
-std::function<void()> g_pending;  // asks something as soon as it can
+std::deque<std::function<void()>> g_pending;  // each asks something as soon as it can, one after the other
 Wish g_wish = Wish::None;
 bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_lost_shown = false;
 std::pair<bool, bool> g_shape;  // of the window, as the rows show it
@@ -661,6 +662,14 @@ void watch_saves() {
     if (std::exchange(g_not_kept, now) != now) tell(text("game_not_saved"));
 }
 
+void ask_next() {
+    if (g_pending.empty()) return;
+    const auto ask = std::move(g_pending.front());
+    g_pending.pop_front();
+    g_wanted = !g_pending.empty();
+    ask();
+}
+
 }  // namespace
 
 void prepare(const game::Game& game, art::Larger larger) {
@@ -685,7 +694,7 @@ ui::Rows with_reset(ui::Rows page) {
 }
 
 void open_with(std::function<void()> ask) {
-    g_pending = std::move(ask);
+    g_pending.push_back(std::move(ask));
     g_wanted = true;
 }
 
@@ -743,8 +752,8 @@ Wish tick() {
         watch_results();
         if (g_wanted && windows::shown() && !states::waits_at_start()) {
             g_wanted = false;
-            show(g_pending != nullptr);
-            if (g_pending) std::exchange(g_pending, nullptr)();
+            show(!g_pending.empty());
+            ask_next();
         } else if (windows::shown() && !states::waits_at_start()) {
             if (button_names::Pad pad; controls::take_new(pad)) {
                 show(true);
@@ -777,10 +786,7 @@ Wish tick() {
     files_menu::tick();
     file_check::tick();
     best_menu::tick();
-    if (g_pending && !g_view.asking()) {
-        g_wanted = false;
-        std::exchange(g_pending, nullptr)();
-    }
+    if (!g_view.asking()) ask_next();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
         g_same_page = false;

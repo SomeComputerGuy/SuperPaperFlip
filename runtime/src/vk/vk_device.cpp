@@ -2158,9 +2158,10 @@ void present_drc_window() {
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
+    const bool covered = !page && sc.passNoClear && sc.pipelineNoClear && trim_covers({quad_pixels(own_shape(R.drc), ScreenRect{}, sc.extent, 0, false)}, {0, 0, (int)sc.extent.width, (int)sc.extent.height});
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    bi.renderPass = sc.pass;
-    bi.framebuffer = sc.fbs[idx];
+    bi.renderPass = covered ? sc.passNoClear : sc.pass;
+    bi.framebuffer = covered ? sc.fbsNoClear[idx] : sc.fbs[idx];
     bi.renderArea = {{0, 0}, out};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
@@ -2171,7 +2172,7 @@ void present_drc_window() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     if (sc.pipeline && !(page && page->covers())) {
-        draw_screen(cmd, sc.pipeline, R.drc, own_shape(R.drc), ScreenRect{}, sc.extent, 0, sc.turn);
+        draw_screen(cmd, covered ? sc.pipelineNoClear : sc.pipeline, R.drc, own_shape(R.drc), ScreenRect{}, sc.extent, 0, sc.turn);
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
@@ -2193,7 +2194,7 @@ struct Composite {
 Composite g_comp;
 
 using Clock = std::chrono::steady_clock;
-int64_t g_game_step = 16'683'333;
+std::atomic<int64_t> g_game_step{16'683'333};
 constexpr int64_t kFgBlit = 1'000'000;
 struct FgJob {
     std::vector<const Image*> images;
@@ -3211,7 +3212,10 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode, con
             if (write_png(file.c_str(), px.data(), W, h)) LOG("[gfx] wrote %s (%ux%u)", file.c_str(), W, h);
             if (async) g_pictures_writing--;
         };
-        if (async) std::thread(encode).detach();
+        if (async) std::thread([encode] {
+            platform::set_thread_name("picture file");
+            encode();
+        }).detach();
         else encode();
     };
     if (async) {

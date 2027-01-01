@@ -123,6 +123,14 @@ OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >>
 #else
 #define KNOWN(name, type) int name(type d) __attribute__((const, nothrow));
 #endif
+/* whether this processor multiplies and adds in one step */
+#if defined(__aarch64__)
+#define ppc_has_fma() 1
+#elif defined(PPC_INTERPRETER)
+#define ppc_has_fma() 0
+#else
+int ppc_has_fma(void) __attribute__((const, nothrow));
+#endif
 KNOWN(ppc_is_single, double)
 KNOWN(ppc_is_float, double)
 static inline uint32_t stfs_bits(double d) { return ppc_is_float(d) ? f32_as_u32((float)d) : ppc_stfs_bits(d); }
@@ -455,6 +463,49 @@ OP(mcrxr) {
     c->xer_so = c->xer_ov = c->xer_ca = 0;
 }
 
+/* ---- estimates: espresso_fp.c in place, for all but the rare inputs ---- */
+typedef struct { uint32_t offset, step; } Estimate;
+static const Estimate ops_frsqrte_table[32] = {
+    {0x1a7e800, 0x568}, {0x17cb800, 0x4f3}, {0x1552800, 0x48d}, {0x130c000, 0x435},
+    {0x10f2000, 0x3e7}, {0xeff000, 0x3a2},  {0xd2e000, 0x365},  {0xb7c000, 0x32e},
+    {0x9e5000, 0x2fc},  {0x867000, 0x2d0},  {0x6ff000, 0x2a8},  {0x5ab800, 0x283},
+    {0x46a000, 0x261},  {0x339800, 0x243},  {0x218800, 0x226},  {0x105800, 0x20b},
+    {0x3ffa000, 0x7a4}, {0x3c29000, 0x700}, {0x38aa000, 0x670}, {0x3572000, 0x5f2},
+    {0x3279000, 0x584}, {0x2fb7000, 0x524}, {0x2d26000, 0x4cc}, {0x2ac0000, 0x47e},
+    {0x2881000, 0x43a}, {0x2665000, 0x3fa}, {0x2468000, 0x3c2}, {0x2287000, 0x38e},
+    {0x20c1000, 0x35e}, {0x1f12000, 0x332}, {0x1d79000, 0x30a}, {0x1bf4000, 0x2e6},
+};
+static const Estimate ops_fres_table[32] = {
+    {0x7ff800, 0x3e1}, {0x783800, 0x3a7}, {0x70ea00, 0x371}, {0x6a0800, 0x340},
+    {0x638800, 0x313}, {0x5d6200, 0x2ea}, {0x579000, 0x2c4}, {0x520800, 0x2a0},
+    {0x4cc800, 0x27f}, {0x47ca00, 0x261}, {0x430800, 0x245}, {0x3e8000, 0x22a},
+    {0x3a2c00, 0x212}, {0x360800, 0x1fb}, {0x321400, 0x1e5}, {0x2e4a00, 0x1d1},
+    {0x2aa800, 0x1be}, {0x272c00, 0x1ac}, {0x23d600, 0x19b}, {0x209e00, 0x18b},
+    {0x1d8800, 0x17c}, {0x1a9000, 0x16e}, {0x17ae00, 0x15b}, {0x14f800, 0x15b},
+    {0x124400, 0x143}, {0xfbe00, 0x143},  {0xd3800, 0x12d},  {0xade00, 0x12d},
+    {0x88400, 0x11a},  {0x65000, 0x11a},  {0x41c00, 0x108},  {0x20c00, 0x106},
+};
+INLINE double ops_frsqrte(double input) {
+    uint64_t x = f64_as_u64(input);
+    uint32_t e = (uint32_t)(x >> 52) & 0x7FF;
+    if (PPC_RARE((int64_t)x <= 0 || e == 0 || e == 0x7FF)) return ppc_frsqrte(input);
+    uint32_t idx = (e & 1) << 4 | ((uint32_t)(x >> 48) & 0xF);
+    uint32_t step_mul = (uint32_t)(x >> 37) & 0x7FF;
+    int32_t sum = (int32_t)(ops_frsqrte_table[idx].offset - ops_frsqrte_table[idx].step * step_mul);
+    e = 1023 - (uint32_t)((int32_t)(e - 1021) >> 1);
+    return u64_as_f64(((uint64_t)e << 52) + ((uint64_t)(uint32_t)sum << 26));
+}
+INLINE double ops_fres(double input) {
+    uint64_t x = f64_as_u64(input);
+    uint32_t e = (uint32_t)(x >> 52) & 0x7FF;
+    if (PPC_RARE(e < 895 || e >= 1149)) return ppc_fres(input);
+    uint32_t idx = (uint32_t)(x >> 47) & 0x1F;
+    uint32_t step_mul = (uint32_t)(x >> 37) & 0x3FF;
+    uint32_t sum = ops_fres_table[idx].offset - (ops_fres_table[idx].step * step_mul + 1) / 2;
+    uint64_t sign = x & 0x8000000000000000ull;
+    return u64_as_f64(sign | ((uint64_t)(2045 - e) << 52) | ((uint64_t)sum << 29));
+}
+
 /* ---- single precision results ---- */
 #define RARE_ARGS double a, double b, double c
 #define RARE_FN(name, expr) \
@@ -477,9 +528,7 @@ INLINE float raw_divs(RAW_ARGS) { (void)c; (void)tie; return BOTH(a, b) ? (float
 INLINE float raw_muls(RAW_ARGS) { (void)b; (void)tie; return BOTH(a, c) ? (float)a * (float)c : (float)(a * round25(c)); }
 INLINE float raw_rsp(RAW_ARGS) { (void)b; (void)c; (void)tie; return (float)a; }
 INLINE float raw_madds(RAW_ARGS) {
-#if defined(__aarch64__)
-    if (BOTH(a, c) && ppc_is_single(b)) return fmaf((float)a, (float)c, (float)b);
-#endif
+    if (ppc_has_fma() && BOTH(a, c) && ppc_is_single(b)) return fmaf((float)a, (float)c, (float)b);
     double r = BOTH(a, c) ? a * c + b : fma(a, round25(c), b);
     *tie |= ppc_single_tie(r);
     return (float)r;
@@ -512,7 +561,7 @@ OP(fmsubs) { UNUSED; SET_SINGLE(SINGLE_OP(msubs, F0(A), F0(B), F0(CC))); }
 OP(fmadds) { UNUSED; SET_SINGLE(SINGLE_OP(madds, F0(A), F0(B), F0(CC))); }
 OP(fnmsubs) { UNUSED; SET_SINGLE(SINGLE_OP(nmsubs, F0(A), F0(B), F0(CC))); }
 OP(fnmadds) { UNUSED; SET_SINGLE(SINGLE_OP(nmadds, F0(A), F0(B), F0(CC))); }
-OP(fres) { UNUSED; SET_SINGLE(to_single(ppc_fres(F0(B)))); }
+OP(fres) { UNUSED; SET_SINGLE(to_single(ops_fres(F0(B)))); }
 
 /* ---- op 63: double precision and FPSCR ---- */
 #define SET_DOUBLE(...) do { F0(D) = (__VA_ARGS__); fprc(c, w); } while (0)
@@ -522,7 +571,7 @@ OP(fadd) { UNUSED; SET_DOUBLE(ppc_double(F0(A) + F0(B), F0(A), F0(B), F0(B))); }
 OP(fsqrt) { UNUSED; SET_DOUBLE(ppc_double(sqrt(F0(B)), F0(B), F0(B), F0(B))); }
 OP(fsel) { UNUSED; SET_DOUBLE(ppc_fsel(F0(A), F0(B), F0(CC))); }
 OP(fmul) { UNUSED; SET_DOUBLE(ppc_mul(F0(A), F0(CC))); }
-OP(frsqrte) { UNUSED; SET_DOUBLE(ppc_frsqrte(F0(B))); }
+OP(frsqrte) { UNUSED; SET_DOUBLE(ops_frsqrte(F0(B))); }
 OP(fmsub) { UNUSED; SET_DOUBLE(ppc_madd(F0(A), F0(CC), F0(B), 1, 0)); }
 OP(fmadd) { UNUSED; SET_DOUBLE(ppc_madd(F0(A), F0(CC), F0(B), 0, 0)); }
 OP(fnmsub) { UNUSED; SET_DOUBLE(ppc_madd(F0(A), F0(CC), F0(B), 1, 1)); }
@@ -563,8 +612,8 @@ INLINE V2f vec_subs(VEC_ARGS, int* tie) { (void)c; (void)tie; return SINGLE2(a, 
 INLINE V2f vec_divs(VEC_ARGS, int* tie) { (void)c; (void)tie; return SINGLE2(a, b) ? NARROW(a) / NARROW(b) : NARROW(a / b); }
 INLINE V2f vec_muls(VEC_ARGS, int* tie) { (void)b; (void)tie; return SINGLE2(a, c) ? NARROW(a) * NARROW(c) : NARROW(a * round25v(c)); }
 INLINE V2f vec_madds(VEC_ARGS, int* tie) {
+    if (ppc_has_fma() && SINGLE2(a, c) && ppc_is_single2(b)) return __builtin_elementwise_fma(NARROW(a), NARROW(c), NARROW(b));
 #if defined(__aarch64__)
-    if (SINGLE2(a, c) && ppc_is_single2(b)) return __builtin_elementwise_fma(NARROW(a), NARROW(c), NARROW(b));
     V2d r = __builtin_elementwise_fma(a, round25v(c), b);
 #else
     V2d r = SINGLE2(a, c) ? a * c + b : __builtin_elementwise_fma(a, round25v(c), b);
@@ -615,8 +664,8 @@ OP(ps_sel) {
     double v0 = ppc_fsel(F0(A), F0(B), F0(CC)), v1 = ppc_fsel(F1(A), F1(B), F1(CC));
     F0(D) = v0; F1(D) = v1;
 }
-OP(ps_res) { UNUSED; PAIR(to_single(ppc_fres(F0(B))), to_single(ppc_fres(F1(B)))); }
-OP(ps_rsqrte) { UNUSED; PAIR(to_single(ppc_frsqrte(F0(B))), to_single(ppc_frsqrte(F1(B)))); }
+OP(ps_res) { UNUSED; PAIR(to_single(ops_fres(F0(B))), to_single(ops_fres(F1(B)))); }
+OP(ps_rsqrte) { UNUSED; PAIR(to_single(ops_frsqrte(F0(B))), to_single(ops_frsqrte(F1(B)))); }
 OP(ps_cmp0) { UNUSED; cr_set_f(c, D >> 2, F0(A), F0(B)); }
 OP(ps_cmp1) { UNUSED; cr_set_f(c, D >> 2, F1(A), F1(B)); }
 #define UNARY(e0, e1) do { double v0 = (e0), v1 = (e1); F0(D) = v0; F1(D) = v1; fprc(c, w); } while (0)

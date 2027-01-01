@@ -98,6 +98,7 @@ private:
     enum class Textures { Ready, NewFrame, Failed };
     Textures update_textures(const Registers& r);  // NewFrame: the frame had to end, the draw starts again; Failed: see why_
     bool write_copies(uint32_t address, uint32_t size);  // true: the frame had to end for it
+    bool outside(const Registers& r, const Extent& box);  // of the picture, with everything in it
     void update_view(const Registers& r);
     void update_matrices(const Registers& r, uint16_t matrix_bits);
     void update_state(const Registers& r, uint16_t matrix_bits);
@@ -128,6 +129,8 @@ private:
     bool had_normals_ = false;
     uint32_t all_positions_ = 0, all_normals_ = 0;  // rows with the whole matrix memory
     Seen pipeline_seen_, second_seen_, textures_seen_, view_seen_, position_seen_, coords_seen_, values_seen_;
+    Seen sides_seen_;
+    std::array<std::array<float, 4>, 4> sides_{};  // of the picture, for the positions of a list's vertices
     Seen fog_seen_, lights_seen_, indirect_seen_, all_positions_seen_, all_normals_seen_;
 
     uint32_t draws_ = 0;   // commands of this frame
