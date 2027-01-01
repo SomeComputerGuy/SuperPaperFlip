@@ -37,7 +37,7 @@ const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"dyn_res", 0}, {
                                            {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"talk_on", 0}, {"hold_again", 0},
                                            {"cheats", 0}, {"hard", 0}, {"no_warning", 0}, {"hud_away", 0}, {"free_walk", 0}, {"other_enemies", 0}, {"health_bars", 0},
                                            {"sound_texts", 0}, {"slow_hint", 0}, {"smaa", 0}, {"fsr", 0}, {"paper_shadows", 0}, {"old_tv", 0}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100}, {"colours_apart", 0}};
-bool g_plain = false;
+bool g_plain = false, g_exchanged = false;
 
 void apply(const std::string& name) {
     const auto number = [](const std::string& n, int usual) { return in_use(n, usual); };
@@ -110,6 +110,7 @@ bool set(const std::string& name, const std::string& value) {
 bool set(const std::string& name, int value) { return set(name, std::to_string(value)); }
 
 bool clear() {
+    g_exchanged = true;
     const std::string game = word("game"), accepted = word("game_accepted");
     const bool written = g_file.clear();
     profiles::first_start();
@@ -118,7 +119,8 @@ bool clear() {
 }
 
 bool copy_to(const std::string& file) { return g_file.copy_to(file); }
-bool take(const std::string& file) { return g_file.take(file); }
+bool take(const std::string& file) { return g_file.take(file) && (g_exchanged = true); }
+bool exchanged() { return g_exchanged; }
 
 void apply_all() {
     for (const auto& [name, value] : g_file.shared()) apply(name);

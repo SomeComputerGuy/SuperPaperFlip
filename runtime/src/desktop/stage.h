@@ -60,6 +60,7 @@ private:
 
     const bool windowless_;
     SDL_Window* window_ = nullptr;
+    windows::Options place_;
     SDL_Renderer* renderer_ = nullptr;
     std::unique_ptr<SdlPainter> painter_;
     ui::Canvas canvas_;
