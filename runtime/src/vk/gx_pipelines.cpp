@@ -760,7 +760,7 @@ VkPipeline GxPipelines::build_general(const Pipeline& p) const {
 VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
     // if the driver dies of it, the next start leaves it out, and all of them if that is not the end of it
     const uint64_t id = gx::hash64(&key, sizeof key);
-    if (no_fast_ || compile_journal::left_out(compile_journal::kPipeline, id)) return VK_NULL_HANDLE;
+    if (no_fast_ || compile_journal::left_out(compile_journal::kFast, id)) return VK_NULL_HANDLE;
     FixedState s = fixed_state(key.state);
     auto [vertex, fragment] = shaders_for(key);
     Words made[2];
@@ -784,7 +784,7 @@ VkPipeline GxPipelines::build_fast(const Key& key, double* made_ms) const {
     const VkSpecializationInfo constants{kWords, entries.data(), sizeof key, &key};
     s.vertex = create_module(vertex.data(), vertex.size_bytes());
     s.fragment = create_module(fragment.data(), fragment.size_bytes());
-    compile_journal::Scope journal(compile_journal::kPipeline, id);
+    compile_journal::Scope journal(compile_journal::kFast, id);
     const VkPipeline pipeline = s.vertex && s.fragment ? make_pipeline(s, plain_ ? &constants : nullptr, "fast") : VK_NULL_HANDLE;
     rec::crumb_pipeline(pipeline, "fast", id);
     vkDestroyShaderModule(R.device, s.vertex, nullptr);

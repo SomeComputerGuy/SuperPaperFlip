@@ -24,6 +24,7 @@ thread_local int t_slot = -1;
 thread_local Entry t_entry{};
 std::shared_mutex g_mutex;
 std::unordered_set<uint64_t> g_bad;
+size_t g_bad_fast = 0;
 std::atomic<bool> g_any{false};
 uint64_t key_of(uint32_t type, uint64_t id) { return id ^ uint64_t(type) * 0x9E3779B97F4A7C15ull; }
 const char* name(uint32_t type) {
@@ -31,7 +32,7 @@ const char* name(uint32_t type) {
 }
 }
 size_t open(const std::string& dir, const std::string& key) {
-    if (g_fd.load() >= 0) return g_bad.size();
+    if (g_fd.load() >= 0) return g_bad_fast;
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     const std::string cur = dir + "/compiling.bin", failed = dir + "/compile_failed.bin", keyPath = dir + "/compile_failed.key";
@@ -69,10 +70,11 @@ size_t open(const std::string& dir, const std::string& key) {
     {
         std::unique_lock lock(g_mutex);
         g_bad.clear();
+        g_bad_fast = 0;
         if (FILE* f = fopen(failed.c_str(), "rb")) {
             Entry e;
             while (fread(&e, sizeof e, 1, f) == 1)
-                if (e.type) g_bad.insert(key_of(e.type, e.id));
+                if (e.type && g_bad.insert(key_of(e.type, e.id)).second) g_bad_fast += e.type == kFast;
             fclose(f);
         }
         count = g_bad.size();
@@ -80,7 +82,7 @@ size_t open(const std::string& dir, const std::string& key) {
     }
     if (count) LOG("[vulkan] compile journal: %zu shaders / pipelines left out (they crashed while compiling)", count);
     g_fd.store(::open(cur.c_str(), O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0644));
-    return count;
+    return g_bad_fast;
 }
 
 bool left_out(Type type, uint64_t id) {

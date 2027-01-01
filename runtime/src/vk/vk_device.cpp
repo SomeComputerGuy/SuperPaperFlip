@@ -2184,9 +2184,8 @@ bool present_frame(DrcPage* page = nullptr) {
     return true;
 }
 
-// The game's picture on a second display, too (share_picture): once per game frame, after the main
-// window. It must never hold up the game: a short acquire timeout, mailbox where offered, and a
-// frame that can't be shown is skipped.
+// The game's picture on a second display, too (share_picture): once per game frame, before the main window. It must never hold up
+// the game: it does not wait for an image, takes mailbox where offered, and skips a picture that can't be shown.
 std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skipped{0}, g_extra_shown{0};
 std::atomic<int> g_shared{-1};  // pictures of the game on the second display since it was asked for; -1: it is not
 

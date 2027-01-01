@@ -287,8 +287,12 @@ Push sized(uint32_t w, uint32_t h) {
 
 bool smooth(Image& from, Image& to) {
     const uint32_t w = from.width, h = from.height;
-    const Made &edge = made(EDGE, VK_FORMAT_R8G8_UNORM), &weight = made(WEIGHT, VK_FORMAT_R8G8B8A8_UNORM), &blend = made(BLEND, to.format);
-    if (!edge.pipe || !weight.pipe || !blend.pipe || !table(g_area, areaTexBytes, sizeof areaTexBytes, AREATEX_WIDTH, AREATEX_HEIGHT, VK_FORMAT_R8G8_UNORM) ||
+    const Made& edge = made(EDGE, VK_FORMAT_R8G8_UNORM);
+    if (!edge.pipe) return false;  // the driver dies of it: it need not try the others
+    const Made& weight = made(WEIGHT, VK_FORMAT_R8G8B8A8_UNORM);
+    if (!weight.pipe) return false;
+    const Made& blend = made(BLEND, to.format);
+    if (!blend.pipe || !table(g_area, areaTexBytes, sizeof areaTexBytes, AREATEX_WIDTH, AREATEX_HEIGHT, VK_FORMAT_R8G8_UNORM) ||
         !table(g_search, searchTexBytes, sizeof searchTexBytes, SEARCHTEX_WIDTH, SEARCHTEX_HEIGHT, VK_FORMAT_R8_UNORM) || !ensure(g_edges, w, h, VK_FORMAT_R8G8_UNORM, edge.pass) ||
         !ensure(g_weights, w, h, VK_FORMAT_R8G8B8A8_UNORM, weight.pass))
         return false;

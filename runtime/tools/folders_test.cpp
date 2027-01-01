@@ -279,15 +279,17 @@ static void settings(const fs::path& at) {
 // A program ends in the driver's hands, while it makes a pipeline and after it has made that one's shaders.
 void journal(const std::string& at) {
     using namespace gfx::compile_journal;
-    if (const pid_t child = fork()) waitpid(child, nullptr, 0);
-    else {
+    const auto dies = [&](Type type, uint64_t id) {
+        if (const pid_t child = fork()) return (void)waitpid(child, nullptr, 0);
         open(at, "driver");
-        const Scope pipeline(kPipeline, 42);
+        const Scope pipeline(type, id);
         { const Scope shader(kModule, 7); }
         superpaperflip_compile_journal_on_crash();
         _exit(0);
-    }
-    check(open(at, "driver") == 1 && left_out(kPipeline, 42) && !left_out(kModule, 7), "the next start leaves out the pipeline of which the driver died");
+    };
+    dies(kFast, 42), dies(kPipeline, 1), dies(kPipeline, 2);
+    check(open(at, "driver") == 1, "only the fast pipelines count for leaving out all of them");
+    check(left_out(kFast, 42) && left_out(kPipeline, 2) && !left_out(kModule, 7), "the next start leaves out each pipeline of which the driver died");
 }
 #endif
 

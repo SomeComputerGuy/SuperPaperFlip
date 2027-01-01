@@ -1054,6 +1054,7 @@ void GxRenderer::show() {
             return true;
         });
         if (other_.image) retire_image(other_);
+        no_other_ = false;
         other_ = {};
         make_color(third);
     }
@@ -1090,6 +1091,7 @@ void GxRenderer::drop_spare(Image& spare) {
 }
 
 void GxRenderer::drop_other() {
+    no_other_ = false;
     if (!other_.image) return;
     std::erase_if(framebuffers_, [&](Framebuffer& f) {
         if (f.color != other_.image) return false;
@@ -1114,9 +1116,12 @@ void GxRenderer::change_scene(const gx::Frame& f, uint32_t draws) {
         if (distance.flat) distance.a = 16777215 - port[5] - port[2] * see[5], distance.b = port[2] * see[4] == 0 ? 0 : -1 / (port[2] * see[4]);
         else distance.a = 16777215 - port[5] + port[2] * see[4], distance.b = port[2] * see[5];
     }
+    if (no_other_) return;
     end_pass();
-    if (!other_.image)
-        make_image(other_, kColor, color_.width, color_.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    if (!other_.image && !create_image(other_, kColor, color_.width, color_.height, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) {
+        no_other_ = true;
+        return LOG("[gx] no memory for smoothing, paper shadows, sharpening and colours at %ux%u: the picture stays without them", color_.width, color_.height);
+    }
     if (looks::scene(color_, other_, depth_, distance) && std::ranges::find(framebuffers_, color_.image, &Framebuffer::color) == framebuffers_.end())
         framebuffers_.push_back({color_.image, make_framebuffer(passes_[0][0][1], {attachment_view(color_), attachment_view(depth_)}, color_.width, color_.height), {color_.width, color_.height}});
 }

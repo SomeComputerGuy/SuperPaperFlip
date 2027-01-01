@@ -164,6 +164,7 @@ private:
     VkSampler sampler(uint32_t mode, uint32_t larger = 0);
 
     Options options_;
+    bool no_other_ = false;  // there was no memory for it, in this size
     Image color_, depth_, picture_, other_;  // other_: what color_ was before change_scene, and is again after the next one
     Image spare_, spare_picture_;  // with the pictures of between.h color_ and picture_ are three in turn: these are shown last, as what the next one comes from
     struct Framebuffer {
