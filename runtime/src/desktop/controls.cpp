@@ -18,6 +18,7 @@
 #include "../ui/texts.h"
 #include "options.h"
 #include "shortcuts.h"
+#include "steam_overlay.h"
 #include "teach.h"
 
 namespace desktop::controls {
@@ -112,6 +113,7 @@ bool key_down(int code) {
 // Of all controllers and the keyboard together: a function counts if one of them does it, a stick as far as it is pushed most.
 void send() {
     if (g_held) return;
+    if (steam_overlay::open()) return live::controls().pad({}), live::controls().keys(0, false);
     std::erase_if(g_ignored_keys, [](int key) { return !SDL_GetKeyboardState(nullptr)[key]; });
     input::Pad pad;
     bool does[pad_map::kFunctions] = {};
@@ -269,7 +271,7 @@ void init() {
 void end() { use_motor(nullptr); }
 
 void event(const SDL_Event& e) {
-    if (teach::event(e, !g_held)) g_unknown = e.jbutton.which;
+    if (teach::event(e, !g_held && !steam_overlay::open())) g_unknown = e.jbutton.which;
     switch (e.type) {
     case SDL_EVENT_GAMEPAD_ADDED: return add(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_REMOVED: return remove(e.gdevice.which);
@@ -313,6 +315,8 @@ void event(const SDL_Event& e) {
 }
 
 void tick() {
+    static bool steam = false;
+    if (steam_overlay::open() != steam) steam = !steam, send();
     next_notch(SDL_GetTicks());
     const Open* p = !g_held && !g_keys_used && options::number("rumble", 1) ? find(g_last) : nullptr;
     use_motor(p ? p->sdl : nullptr);
@@ -396,6 +400,20 @@ Map map(const Pad& pad) {
 Map map_of(SDL_JoystickID id) {
     const Open* p = find(id);
     return map(p ? p->about : Pad{});
+}
+
+Choosing in_menu(const Pad& pad) {
+    const Map m = map(pad);
+    return pad_map::selects(m, SDL_GAMEPAD_BUTTON_SOUTH) ? Choosing{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST} : Choosing{SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH};
+}
+
+Choosing at_start(const Pad& pad) {
+    const bool set = pad.face[1] == SDL_GAMEPAD_BUTTON_LABEL_A || options::number(setting(kAsked, pad), 0) || !options::word(setting(kButtons, pad)).empty();
+    return set ? in_menu(pad) : Choosing{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST};
+}
+
+std::string choosing_hint(const Pad& pad, const Choosing& b) {
+    return pad.key.empty() ? "" : ui::text("pick_buttons", {button_names::mark(pad, b.choose), button_names::mark(pad, b.back)});
 }
 
 // The game's texts show the buttons of the controller used last. The keyboard, and a controller whose letters are not known: its own.

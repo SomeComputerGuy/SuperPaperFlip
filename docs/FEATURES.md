@@ -9,7 +9,7 @@
 | Feature | State |
 | --- | --- |
 | Android TV | Now |
-| Linux, on x86-64 and ARM | Now |
+| Linux, on x86-64 and ARM: AppImage, Flatpak or `.tar.gz` | Now, the Flatpak is not tried on a Steam Deck yet |
 | Android phones and handhelds | Now, tried on the AYN Thor |
 | Windows, on x86-64 and ARM | Now, only the start of the program is tested |
 | Mac, on Apple silicon and Intel | Now, only the start of the program is tested |

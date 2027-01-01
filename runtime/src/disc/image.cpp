@@ -201,12 +201,12 @@ std::unique_ptr<Image> open_kept(const std::string& mark, const std::string& wor
 }
 
 // Unpacks archives in archives until there is an image; `folder` is where it is then.
-bool unpack_image(int fd, const std::string& work, int depth, std::string& folder, std::string& err) {
+bool unpack_image(int fd, const std::string& work, int depth, std::string& folder, std::string& err, const std::function<bool()>& stopped) {
     std::error_code e;
     folder = work + "/" + std::to_string(depth);
     fs::remove_all(folder, e);
     fs::create_directories(folder, e);
-    const std::string why = unpack(fd, folder);
+    const std::string why = unpack(fd, folder, stopped);
     if (why == kNotAnArchive) return false;  // and `err` says what is wrong with it as an image
     if (!why.empty()) return err = why, false;
     err = "no disc image in this archive";
@@ -215,9 +215,10 @@ bool unpack_image(int fd, const std::string& work, int depth, std::string& folde
         if (Image::open(name, reason)) return true;
         const int packed = depth < 2 ? ::open(name.c_str(), O_RDONLY | O_CLOEXEC) : -1;
         if (packed < 0) continue;
-        const bool found = unpack_image(packed, work, depth + 1, inner, reason);
+        const bool found = unpack_image(packed, work, depth + 1, inner, reason, stopped);
         ::close(packed);
         if (found) return folder = inner, true;
+        if (stopped && stopped()) return err = reason, false;
     }
     return false;
 }
@@ -340,7 +341,7 @@ std::unique_ptr<Partition> Image::partition(std::string& err) const {
     return partition;
 }
 
-std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err) {
+std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err, const std::function<bool()>& stopped) {
     std::error_code e;
     if (auto image = Image::open(path, err)) {
         if (!work.empty() && !path.starts_with(work + "/")) fs::remove_all(work, e);
@@ -357,7 +358,7 @@ std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std:
         lseek(fd, 0, SEEK_SET);
         const std::string unfinished = work + "/unfinished";
         std::string folder;
-        if (unpack_image(fd, unfinished, 0, folder, err)) {
+        if (unpack_image(fd, unfinished, 0, folder, err, stopped)) {
             fs::rename(folder, work + "/" + kept_name(mark, folder), e);
             if (!e) image = open_kept(mark, work, path);
             if (!image) err = "cannot write to " + work;

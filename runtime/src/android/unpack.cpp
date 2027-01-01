@@ -46,7 +46,7 @@ std::string safe_name(std::string n) {
 
 }  // namespace
 
-std::string unpack(int fd, const std::string& dest) {
+std::string unpack(int fd, const std::string& dest, const std::function<bool()>& stopped) {
     archive* a = archive_read_new();
     archive_read_support_format_zip(a);
     archive_read_support_format_rar(a);
@@ -95,7 +95,8 @@ std::string unpack(int fd, const std::string& dest) {
         while ((n = archive_read_data(a, buf, sizeof buf)) > 0) {
             const uint64_t before = total;
             total += (uint64_t)n;
-            if (total > kMost) err = "the archive's contents are too large";
+            if (stopped && stopped()) err = "stopped";
+            else if (total > kMost) err = "the archive's contents are too large";
             else if (total >> 26 != before >> 26 && !has_room(dest, 0)) err = "not enough free space to unpack " + name;
             written = err.empty() && fwrite(buf, 1, (size_t)n, f) == (size_t)n;
             if (!written) break;

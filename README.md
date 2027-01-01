@@ -68,8 +68,9 @@ Download it from the [releases page](https://github.com/SomeComputerGuy/SuperPap
 | Android with an Intel or AMD processor | `x86_64` .apk |
 | Windows PC | `windows-x86_64` .zip |
 | Windows 11 PC with an ARM processor | `windows-aarch64` .zip |
-| Linux PC | `linux-x86_64` .AppImage |
-| Linux on a 64-bit ARM processor | `linux-aarch64` .AppImage |
+| Linux PC | `linux-x86_64` .AppImage or .flatpak |
+| Steam Deck | `linux-x86_64` .flatpak |
+| Linux on a 64-bit ARM processor | `linux-aarch64` .AppImage or .flatpak |
 | Mac with Apple silicon | `macos-arm64` .zip |
 | Mac with an Intel processor | `macos-x86_64` .zip |
 
@@ -120,6 +121,14 @@ You can also [build it yourself](docs/BUILD.md).
 - **Windows:** unpack the whole folder and start `SuperPaperFlip.exe`.
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable and start it.
+  - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start SuperPaperFlip from the app menu. The first installation also downloads the runtime it needs from Flathub.
+  - The Flatpak may read your home folder, your cards and drives, and network drives that your system has connected in your home folder or under `/run/media`, `/media` or `/mnt`, and write only to `Documents/SuperPaperFlip` there. For anything else, choose the file with the button instead of dropping it on the window.
+- **Steam Deck:** not yet tried on a real one.
+  - Switch to **Desktop Mode** and download the .flatpak file.
+  - Double-click it and choose **Install** in Discover.
+  - Right-click SuperPaperFlip in the app menu and choose **Add to Steam**.
+  - Go back to **Game Mode**. You find it in your library under **Non-Steam**.
+  - Start it there. It looks for your game by itself, or you pick it with the controller, from the internal storage or a microSD card that the Steam Deck has formatted. Then let it get ready.
 - **Mac:** unpack it and open `SuperPaperFlip`.
   - macOS blocks it the first time, because the app is not notarized by Apple. Click **Done**.
   - Then open **System Settings > Privacy & Security** and click **Open Anyway**.
@@ -130,6 +139,9 @@ You can also [build it yourself](docs/BUILD.md).
 <summary><b>4. Pick your game and play</b></summary>
 
 - **Pick the file:** choose your disc image. On a computer you can also drop it on the window.
+- **Network drive:** on a computer, a game that you choose in the app, or drop on its window, is copied to the computer once if it's on a network drive. After that, the drive isn't needed.
+  - The Flatpak only copies from drives it can see (see step 3). A game on any other drive is played from there.
+  - A game that SuperPaperFlip is started with, by a shortcut or a launcher, is played from where it is.
 - **First-time setup:** the app prepares the game for your device.
   - On the Shield TV Pro this took between 12 and 22 minutes in our tests.
   - You can stop it and go on later.
@@ -146,12 +158,14 @@ You can also [build it yourself](docs/BUILD.md).
 - **Android:** `Android/data/io.github.somecomputerguy.superpaperflip/files`
 - **Windows:** `%LOCALAPPDATA%\SuperPaperFlip\data`
 - **Linux:** `~/.local/share/superpaperflip`, or under `XDG_DATA_HOME` if you set it
+  - **Flatpak:** `~/.var/app/io.github.somecomputerguy.superpaperflip/data/superpaperflip`. It does not see what the AppImage has saved: use **Back up** in the one and **Restore** in the other.
 - **Mac:** `~/Library/Application Support/SuperPaperFlip`
 
 **Playing from a USB drive** (Windows, Linux and Mac):
 - Make an empty folder called `portable` next to the program.
 - Everything is kept in there from then on (what you already have isn't moved for you).
 - When you download a new version yourself, move the folder next to the new program.
+- Not possible with the Flatpak.
 - **Mac tip:** if macOS ignores it, move `SuperPaperFlip.app` on its own to another folder in Finder, put `portable` next to it and start it again. Do this after every version that you download yourself, too.
 
 </details>
@@ -164,6 +178,7 @@ You can also [build it yourself](docs/BUILD.md).
    - **Android phone or handheld:** connect it to a computer to reach the folder.
    - **Android TV:** open the options, choose the **?** at the top right and **Share game logs**. Turn on **Include save files** and save the .zip to a USB drive. The `save` folder is in it. Or copy the folder with `adb pull /sdcard/Android/data/io.github.somecomputerguy.superpaperflip/files/save`.
 3. Install the new version over the old one. On a computer, just start the new one.
+   - **Flatpak:** SuperPaperFlip tells you about a new version and opens the download page. Install the new file like the first one.
 
 **After updating:**
 - Your game, your saves and your settings are still there.
@@ -462,6 +477,7 @@ SuperPaperFlip starts from the code of [Paint Splash](https://github.com/SomeCom
 - **Also for Android:** libadrenotools (BSD-2-Clause)
 - **Also for computers:** SDL (Zlib)
 - **Also for the Mac:** MoltenVK (Apache-2.0), with cereal (BSD-3-Clause, `licenses/LICENSE-cereal.txt`)
+- **Also in the Flatpak:** the Vulkan layer of [gamescope](https://github.com/ValveSoftware/gamescope) (BSD-2-Clause), for the Steam Deck's Game Mode; its license texts are in the Flatpak's `licenses.txt`
 
 The program shows the full license texts under **About and licenses**.
 

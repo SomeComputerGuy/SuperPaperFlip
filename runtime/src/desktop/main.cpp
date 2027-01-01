@@ -35,6 +35,7 @@
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
 #include "best_menu.h"
+#include "browse.h"
 #include "controls.h"
 #include "crash_page.h"
 #include "desktop.h"
@@ -48,6 +49,7 @@
 #include "places.h"
 #include "profiles.h"
 #include "stage.h"
+#include "steam_overlay.h"
 #include "teach.h"
 #include "updater.h"
 
@@ -98,6 +100,8 @@ std::string folder(const char* variable, const char* below_home, const char* nam
     if (!places::portable().empty()) return (places::portable() / name).string();
     const char* set = getenv(variable);
     const char* home = getenv("HOME");
+    // Flatpak before 1.14 does not set XDG_STATE_HOME
+    if (!set && places::in_flatpak() && getenv("XDG_DATA_HOME")) return (fs::path(getenv("XDG_DATA_HOME")).parent_path() / below_home / "superpaperflip").string();
     const fs::path base = set && *set == '/' ? fs::path(set) : fs::path(home && *home ? home : ".") / below_home;
     return (base / "superpaperflip").string();
 }
@@ -153,9 +157,9 @@ void use_folders() {
 }
 
 // What the options left to be done before the game runs. false: some files are still there.
-bool tidy(const fs::path& cache) {
+bool tidy(const fs::path& data, const fs::path& cache) {
     bool done = places::all().carry_out();
-    const std::pair<const char*, fs::path> all[] = {{"forget_shaders", cache / "shaders"}, {"remove_game", cache / "code"}, {"remove_game", cache / "code-pictures"}, {"remove_game", cache / "shaders"}};
+    const std::pair<const char*, fs::path> all[] = {{"forget_shaders", cache / "shaders"}, {"remove_game", data / "game"}, {"remove_game", cache / "code"}, {"remove_game", cache / "code-pictures"}, {"remove_game", cache / "shaders"}};
     for (const auto& [option, folder] : all) {
         if (!options::number(option, 0)) continue;
         std::error_code e;
@@ -242,6 +246,7 @@ int run(int argc, char** argv) {
     if (!SDL_Init(a.prepare ? 0 : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
 #ifdef __linux__
     watch_display();
+    if (!a.prepare) steam_overlay::start();
 #endif
     options::load((data / "settings").string());
     use_texts(options::word("language"));
@@ -256,8 +261,11 @@ int run(int argc, char** argv) {
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
     options::use_own((data / "this-computer").string(), (data / "settings").string());
-    places::load(data, {cache, state});
-    if (!a.prepare && !places::reachable(stage, a.windows)) leave();
+    places::load(data, {cache, state, data / "game", data / "game-copying", data / "game-before-copy", data / "game-left"});
+    if (!places::wait(stage, a.windows)) leave();
+    const std::vector<fs::path> needed = places::all().needed();
+    // without a player it goes on with a folder that is gone, but not with one whose drive would be waited for at every file
+    if ((!a.prepare || std::any_of(needed.begin(), needed.end(), [](const fs::path& p) { return browse::away(p); })) && !places::reachable(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     const std::string settings_file = places::all().at(Kind::Settings).string();
     options::load(settings_file);
@@ -265,7 +273,7 @@ int run(int argc, char** argv) {
     updater::use(data.string());
     lossless::use(data.string());
     profiles::first_start();
-    const bool tidied = tidy(cache);
+    const bool tidied = tidy(data, cache);
     fs::create_directories(cache / "shaders", e);
     fs::create_directories(code, e);
     if (options::number("safe_start", 0)) options::set("safe_start", 0), options::be_plain();
@@ -301,7 +309,7 @@ int run(int argc, char** argv) {
         if (next == AfterCrash::Leave) leave();
         if (next == AfterCrash::Safe) options::be_plain();
     }
-    const std::unique_ptr<game::Game> game = setup(stage, path);
+    const std::unique_ptr<game::Game> game = setup(stage, data.string(), path);
     if (!game) leave();
     backup::play(game->version().substr(0, 4));
     const auto redrawn = [&] { return redraw::larger(config::pictures_file(), game->version()); };

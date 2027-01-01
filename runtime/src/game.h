@@ -1,5 +1,6 @@
 // The seam between the app and the game: where the parts that know the console come in.
 #pragma once
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -27,7 +28,8 @@ struct Game {
 
 // The disc reader: opens the player's copy of the game. nullptr: it can't be played, and `why` is
 // the name of the text that tells the player (android/app/src/main/res/values/strings.xml); `file` is what it names.
-std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file = nullptr);
+// `stopped`: asked while an archive is unpacked; true ends it.
+std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file = nullptr, const std::function<bool()>& stopped = nullptr);
 
 // A copy whose program somebody has changed, but which fits one of the known versions: open() says "game_changed", and changed() is
 // the number of that program ("" after an original one was opened). After accept() with it, at any start, open() opens it. By one thread at a time.

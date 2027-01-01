@@ -13,6 +13,9 @@ namespace folders {
 enum class Kind { Save, States, Settings };
 constexpr int kKinds = 3;
 
+// A drive that does not answer now: what is on it counts as not there, instead of being waited for
+extern bool (*g_away)(const std::filesystem::path& path);
+
 const char* name(Kind kind);
 bool belongs(Kind kind, const std::filesystem::path& file);
 bool holds(Kind kind, const std::filesystem::path& at);
@@ -36,6 +39,7 @@ struct Copy {
     uint64_t need = 0, free = 0;
 };
 Result copy(Copy& job);
+Result copy_files(Copy& job, const std::vector<std::filesystem::path>& files);  // those of `from`, whatever they are, to the new folder `to`; checked as well
 int64_t changed(Kind kind, const std::filesystem::path& at);  // seconds since 1970
 constexpr bool newer(int64_t a, int64_t b) { return a > b + 2; }
 bool make(Kind kind, const std::filesystem::path& at);
@@ -64,7 +68,13 @@ enum class Fit { Good, Same, Inside, NotWritable };
 
 class Places {
 public:
-    void load(const std::filesystem::path& file, const std::filesystem::path& standard, std::vector<std::filesystem::path> closed, bool relative = false);
+    void load(const std::filesystem::path& file, const std::filesystem::path& standard, std::vector<std::filesystem::path> closed, bool relative = false) {
+        read(file, standard, std::move(closed), relative);
+        mend();
+    }
+    void read(const std::filesystem::path& file, const std::filesystem::path& standard, std::vector<std::filesystem::path> closed, bool relative);  // touches none of the folders
+    void mend();                                       // ends what was cut off in them
+    std::vector<std::filesystem::path> needed() const;  // the player's own folders in use, and those of a job
     std::string written(const std::filesystem::path& path) const;
     std::filesystem::path found(const std::string& written) const;
 

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.somecomputerguy.superpaperflip</id>
+  <name>SuperPaperFlip</name>
+  <summary>Play Super Paper Mario from your own copy of the Wii disc</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.somecomputerguy">
+    <name>SomeComputerGuy</name>
+  </developer>
+  <description>
+    <p>SuperPaperFlip runs Super Paper Mario on computers and Android devices, with the game's own code translated on your device. It is unofficial and not connected to Nintendo.</p>
+    <p>It contains no part of the game. You need a disc image that you made from your own Wii disc. The first start prepares the game for your computer, which takes several minutes.</p>
+    <ul>
+      <li>All eight releases of the disc, read directly from RVZ, WBFS, ISO and other common formats</li>
+      <li>Keyboard, mouse and game controllers, with buttons that you can change</li>
+      <li>Save states, game changes and cheats, and backups of your save and settings</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.somecomputerguy.superpaperflip.desktop</launchable>
+  <url type="homepage">https://github.com/SomeComputerGuy/SuperPaperFlip</url>
+  <url type="bugtracker">https://github.com/SomeComputerGuy/SuperPaperFlip/issues</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">mild</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

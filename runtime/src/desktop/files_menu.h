@@ -9,7 +9,8 @@ namespace desktop::files_menu {
 
 std::vector<ui::Row> rows();
 // `job` runs on a thread of its own, behind a dialog; what it returns runs when it has ended.
-void work(const char* status, std::function<std::function<void()>()> job);
+void work(const char* status, std::function<std::function<void()>()> job, bool can_stop = false);
+void look(std::function<std::function<void()>()> job);  // one that changes nothing: the player need not wait for its drive
 void tick();
 void reset();
 

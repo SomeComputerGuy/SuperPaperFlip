@@ -110,10 +110,7 @@ std::string installed() { return text(!there() ? "fg_not_installed" : g_tested ?
 
 Row choose_dll() {
     return {.kind = Row::Open, .label = text("opt_fg_choose_dll"), .hint = installed(), .act = [](int) {
-                chooser::open(window(), kDll, false, [](bool opened, const std::vector<std::string>& files) {
-                    if (!opened) tell_now(text("pc_no_chooser"));
-                    else if (!files.empty()) take(files[0]);
-                });
+                chooser::open(window(), text("opt_fg_choose_dll"), kDll, {.endings = {"dll"}, .also = {{"Steam", browse::home() / ".local/share/Steam/steamapps/common"}}}, [](const std::vector<std::string>& files) { take(files[0]); });
             }};
 }
 
@@ -161,6 +158,8 @@ int fps() { return rate().fps(); }
 void apply() {
     const Rate r = rate();
     mods::set_option("frame_rate", r.drawn);
+    // nearly as many pictures as refreshes: without VSync the two drift past each other and pictures show twice in bursts. Not on a slower display, which would hold the game back
+    gfx::set_vsync_by_rate(r.times() == 1 && r.drawn >= 90 && windows::refresh_rate() >= (float)r.drawn * 0.998f ? r.drawn : 0);
     gfx::request_frame_generation(r.lossless(), g_dll.string().c_str(), options::number("fg_quality", 0) != 0, (float)options::number("fg_flow", 50) / 100, r.times(), options::number("fg_ui_detection", 1) != 0);
     gfx::between::set(r.builtin() ? r.times() : 0);
 }

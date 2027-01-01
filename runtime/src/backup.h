@@ -52,8 +52,9 @@ struct Found {
     std::string error;
 };
 // Each puts what it finds into a folder of its own, for restore().
-Found read(const std::vector<File>& files);
-Found read_folder(const std::string& folder);  // of Dolphin, or of an SD card, or one above it
+using Stopped = std::function<bool()>;  // true: the player does not wait for the rest
+Found read(const std::vector<File>& files, const Stopped& stopped = nullptr);
+Found read_folder(const std::string& folder, const Stopped& stopped = nullptr);  // of Dolphin, or of an SD card, or one above it
 Found read_kept(const std::string& id);
 // restore() puts it beside what is in use, settle() makes it so: at once for the save states and settings, at the next start for
 // the save. After an error of either all is as it was, except after "restore_not_ended": then the next start completes it or puts

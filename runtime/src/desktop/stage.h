@@ -8,6 +8,8 @@
 
 #include "../ui/dialog.h"
 #include "../ui/setup_page.h"
+#include "browse.h"
+#include "controls.h"
 #include "desktop.h"
 #include "sdl_painter.h"
 
@@ -23,7 +25,14 @@ public:
     bool windowless() const { return windowless_; }
     bool is_open() const { return window_ != nullptr; }
     void close();
-    int ask(const ui::SetupPage& page, bool takes_file = false);  // then kDropped, too: a file was dropped on the window
+    // takes_file: then kDropped, too: a file was dropped on the window. kNothing: goes_on ended it
+    int ask(const ui::SetupPage& page, bool takes_file = false, const std::function<bool()>& goes_on = nullptr);
+    int line() const { return view_.focus - (int)page_.buttons.size(); }  // of the list on the page, the one chosen now
+    int choose(const ui::SetupPage& page, const std::string& title, browse::Walk& walk, std::string& path);  // 0: path is chosen. kBack: nothing was. kNothing: there is no window for it
+    bool wait(const ui::SetupPage& page) { return frame(page) != kClosed; }  // a little; what is pressed meanwhile does nothing
+    // Goes on drawing until done(): what is done by then reads from a drive that can be slow or switched off. A page comes only when it takes long.
+    // 0: done. kBack: the player did not wait for it, or limit (ms) was over
+    int wait(const std::function<bool()>& done, const std::function<std::string()>& words, Uint64 limit = 0, const windows::Options* options = nullptr);
     const std::string& dropped() const { return dropped_; }
     int ask(ui::Dialog dialog);
 
@@ -40,7 +49,6 @@ public:
         std::function<bool()> fixed;  // it can no longer be stopped
     };
     Work work(ui::SetupPage page, const Job& job);
-    bool wait(const ui::SetupPage& page) { return frame(page) != kClosed; }  // a little; what is pressed meanwhile does nothing
     bool pass(const SDL_Event& e);
     void show(const ui::SetupPage& page);
     void use(std::shared_ptr<disc::Partition> disc, art::Larger larger);  // from now on the pages show the pictures of this game
@@ -50,6 +58,9 @@ private:
     int frame(const ui::SetupPage& page);
     int event(const SDL_Event& e);
     void tell_info();
+    controls::Choosing list_buttons() const;
+    std::string list_hint() const;
+    int look_for(const std::string& title, browse::Walk& walk, std::string& path);
     void toggle_fullscreen();
     void tell(ui::Dialog dialog);
     void draw();
@@ -74,7 +85,12 @@ private:
     Uint64 fades_ = 0;  // since when the page before does
     Uint64 next_ = 0;   // when the next picture is due, in nanoseconds
     const Uint64 started_ = SDL_GetTicks();
-    bool visible_ = false, axis_ = false, told_ = false;
+    SDL_JoystickID pad_ = 0;  // used last
+    Uint64 repeat_at_ = 0;
+    int axis_ = -1, held_x_ = 0, held_y_ = 0;
+    float drag_ = 0;
+    bool dragged_ = false;
+    bool visible_ = false, told_ = false;
 };
 
 void use_texts(const std::string& chosen);  // a language, "": the system's

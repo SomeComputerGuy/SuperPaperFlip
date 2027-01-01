@@ -44,14 +44,14 @@ uint32_t seconds_now() {
 class PaperGame final : public Game {
 public:
     // The disc's program with its map; nullptr: `why`, a text's name
-    static std::unique_ptr<PaperGame> open(const std::string& path, std::string& why, std::string* file) {
+    static std::unique_ptr<PaperGame> open(const std::string& path, std::string& why, std::string* file, const std::function<bool()>& stopped) {
         auto game = std::make_unique<PaperGame>();
         std::string error, incomplete, found = path;
         std::error_code e;
         if (std::filesystem::exists(path + "/sys/boot.bin", e)) {
             game->disc_ = disc::open_folder(path, error, &incomplete);
         } else {
-            const auto image = disc::open_any(found, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error);
+            const auto image = disc::open_any(found, config::cache_dir.empty() ? "" : config::cache_dir + "/disc", error, stopped);
             if (image && image->game_id().compare(0, 3, "R8P")) return why = "game_wrong", nullptr;
             if (image) game->disc_ = image->partition(error);
         }
@@ -176,7 +176,7 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file) { return PaperGame::open(path, why, file); }
+std::unique_ptr<Game> open(const std::string& path, std::string& why, std::string* file, const std::function<bool()>& stopped) { return PaperGame::open(path, why, file, stopped); }
 
 std::string changed() { return g_changed; }
 void accept(const std::string& program) { g_accepted = program; }

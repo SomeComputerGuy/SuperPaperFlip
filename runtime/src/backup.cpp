@@ -704,7 +704,7 @@ bool copy_over(int whole, int file) {
     }
 }
 
-Found read(const std::vector<File>& files) {
+Found read(const std::vector<File>& files, const Stopped& stopped) {
     if (!begin()) return result("files_not_written");
     std::error_code e;
     console::wii_save::Key key;
@@ -721,9 +721,9 @@ Found read(const std::vector<File>& files) {
         if (!out) return result("files_not_written");
         std::vector<uint8_t> part(kPart);
         uint64_t size = 0;
-        ssize_t n;
+        ssize_t n = 0;
         bool written = true;
-        while ((n = ::read(f.fd, part.data(), (unsigned)part.size())) > 0 && (size += (uint64_t)n) <= most && written) written = fwrite(part.data(), 1, (size_t)n, out) == (size_t)n;
+        while (!(stopped && stopped()) && (n = ::read(f.fd, part.data(), (unsigned)part.size())) > 0 && (size += (uint64_t)n) <= most && written) written = fwrite(part.data(), 1, (size_t)n, out) == (size_t)n;
         written &= fclose(out) == 0;
         if (!written) return result("files_not_written");
         if (n < 0 || size > most) return result("backup_damaged");
@@ -749,7 +749,7 @@ Found read(const std::vector<File>& files) {
     return result("");
 }
 
-Found read_folder(const std::string& folder) {
+Found read_folder(const std::string& folder, const Stopped& stopped) {
     if (!begin()) return result("files_not_written");
     // a console names the folder by the game's letters as numbers: title/00010000/52385045/data
     const auto game_of = [](const fs::path& at) -> std::string {
@@ -767,7 +767,7 @@ Found read_folder(const std::string& folder) {
     std::vector<Place> places;
     std::vector<fs::path> wii, open = {fs::path(folder)};
     std::error_code e;
-    for (int seen = 0; !open.empty() && seen < kMaxFolders; seen++) {
+    for (int seen = 0; !open.empty() && seen < kMaxFolders && !(stopped && stopped()); seen++) {
         const fs::path at = open.front();
         open.erase(open.begin());
         if (at.lexically_normal() == fs::path(g_saves).lexically_normal()) continue;

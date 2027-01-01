@@ -1,5 +1,5 @@
-add_executable(menu_test EXCLUDE_FROM_ALL runtime/tools/menu_test.cpp runtime/tools/menu_controls_test.cpp runtime/tools/frame_test.cpp runtime/src/desktop/frame.cpp runtime/src/desktop/pad_map.cpp runtime/src/desktop/controls.cpp
-               runtime/src/desktop/button_names.cpp runtime/src/desktop/teach.cpp runtime/src/input/controls.cpp)
+add_executable(menu_test EXCLUDE_FROM_ALL runtime/tools/menu_test.cpp runtime/tools/menu_controls_test.cpp runtime/tools/frame_test.cpp runtime/tools/browse_test.cpp runtime/src/desktop/frame.cpp runtime/src/desktop/pad_map.cpp runtime/src/desktop/controls.cpp
+               runtime/src/desktop/button_names.cpp runtime/src/desktop/teach.cpp runtime/src/desktop/browse.cpp runtime/src/desktop/network_drives.cpp runtime/src/disc/files.cpp runtime/src/folders.cpp runtime/src/system/save_file.cpp runtime/src/input/controls.cpp)
 target_include_directories(menu_test PRIVATE runtime/include runtime/src ${vma_SOURCE_DIR}/include ${volk_SOURCE_DIR} ${vulkan_headers_SOURCE_DIR}/include)
 target_compile_definitions(menu_test PRIVATE VK_NO_PROTOTYPES)
 target_link_libraries(menu_test PRIVATE SDL3::SDL3)
