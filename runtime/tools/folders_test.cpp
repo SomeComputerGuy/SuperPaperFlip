@@ -248,6 +248,9 @@ static void settings(const fs::path& at) {
     put(at / "restored", "volume=20\ngame=/there/game.iso\n");
     check(next.take((at / "restored").string()) && is(next, "volume", "20") && is(next, "game", "") && read(synced) == "volume=20\n", "settings of a backup");
     check(!next.take((at / "nothing").string()) && is(next, "volume", "20"), "those that cannot be read change nothing");
+    next.set("game", "/here/game.iso"), next.set("fg_risk_ok", "1"), next.set("reset_settings", "1");
+    check(next.clear({"game", "reset_settings"}) && next.written(kPatience) && read(synced).empty() && read(own) == "game=/here/game.iso\nreset_settings=1\n", "all are reset but those that stay, and the order until the rest is written");
+    next.set("volume", "20"), next.forget("reset_settings"), next.written(kPatience);
 #ifndef _WIN32
     if (geteuid() == 0) {
         printf("NOT TESTED as root: folders that are closed\n");

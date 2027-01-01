@@ -298,7 +298,7 @@ int run(int argc, char** argv) {
     const std::string settings_file = places::all().at(Kind::Settings).string();
     apart([&] {
         options::load(settings_file);
-        if (options::number("reset_settings", 0)) options::clear(), options::written(kWriteTime);
+        if (options::number("reset_settings", 0)) options::reset(kWriteTime);
         return true;
     });
     use_texts(options::word("language"));

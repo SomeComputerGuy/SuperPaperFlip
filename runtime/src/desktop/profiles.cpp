@@ -37,8 +37,12 @@ Profile this_device() {
 }  // namespace
 
 void first_start() {
+    if (options::empty()) as_new();
+}
+
+void as_new() {
     const Profile device = this_device();
-    if (device == kCustom || !options::empty()) return;
+    if (device == kCustom) return;
     for (const auto& [name, value] : kProfiles[device]) options::set(name, value);
     options::set("profile", device);
 }

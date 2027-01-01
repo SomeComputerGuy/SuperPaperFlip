@@ -113,14 +113,11 @@ bool set(const std::string& name, const std::string& value) {
 
 bool set(const std::string& name, int value) { return set(name, std::to_string(value)); }
 
-bool clear() {
+void reset(std::chrono::milliseconds patience) {
     g_exchanged = true;
-    const std::string game = word("game"), accepted = word("game_accepted"), crash = word("start_crash_seen");
-    const bool written = g_file.clear();
-    profiles::first_start();
-    if (!accepted.empty()) set("game_accepted", accepted);
-    if (!crash.empty()) set("start_crash_seen", crash);
-    return set("game", game) && written;
+    g_file.clear({"game", "game_accepted", "start_crash_seen", "reset_settings"});
+    profiles::as_new();
+    if (written(patience)) forget("reset_settings");  // last: should the power fail before, the next start does it again
 }
 
 bool written(std::chrono::milliseconds patience) { return g_file.written(patience); }

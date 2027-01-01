@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace desktop {
@@ -24,7 +25,7 @@ public:
     // false: one of this computer's could not be written. What came of the others tells written()
     bool set(const std::string& name, const std::string& value);
     bool forget(const std::string& name);
-    bool clear();
+    bool clear(const std::set<std::string>& but);  // `but` are some of this computer's
     bool written(std::chrono::milliseconds patience) const;  // waits for it so long at most
 
     // for a backup: all that is of use on another computer

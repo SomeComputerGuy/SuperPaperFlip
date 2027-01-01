@@ -167,15 +167,17 @@ bool SettingsFile::forget(const std::string& name) {
     return changed(name);
 }
 
-bool SettingsFile::clear() {
+bool SettingsFile::clear(const std::set<std::string>& but) {
+    Values mine;
     {
         const std::lock_guard lock(s_->mutex);
         s_->shared.clear();
-        s_->own.clear();
+        std::erase_if(s_->own, [&](const auto& v) { return !but.contains(v.first); });
+        mine = s_->own;
         s_->unread = s_->own_unread = false;
         write_soon();
     }
-    return write(own_file_, {});
+    return write(own_file_, mine);
 }
 
 bool SettingsFile::copy_to(const std::string& file) const { return write(file, shared()); }
