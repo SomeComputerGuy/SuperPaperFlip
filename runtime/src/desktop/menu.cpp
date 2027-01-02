@@ -255,19 +255,12 @@ void ask_reset(const ui::Rows& page) {
     sure("reset_page_title", text("reset_page_text") + "\n" + names, "reset_settings_go", [page] { reset_page(page); });
 }
 
-// `begin` leaves a note among the options for the next start (main.cpp), which comes at once. What it returns does the rest of
-// that on another thread; false, or nothing returned: it is not done, and `undo` takes the note back
-Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<std::function<bool()>()> begin, std::function<void()> undo = nullptr) {
+Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<std::function<bool()>()> order, std::function<void()> undo = nullptr) {
     return {.kind = Row::Delete, .label = text(label), .hint = text(hint), .values = {text(go)}, .act = [=](int) {
-                sure(head, text(words), yes, [begin, undo] {
+                sure(head, text(words), yes, [order, undo] {
                     const auto fail = [] { tell_now(text("folder_not_saved")); };
-                    const std::function<bool()> rest = begin();
-                    if (!rest) {
-                        if (undo) undo();
-                        return fail();
-                    }
-                    files_menu::work("files_reading", [rest, undo, fail]() -> Errands::Outcome {
-                        if (rest()) return {.now = nullptr, .say = [] { want(Wish::Restart); }};
+                    files_menu::work("files_reading", [give = order(), undo, fail]() -> Errands::Outcome {
+                        if (give()) return {.now = nullptr, .say = [] { want(Wish::Restart); }};
                         return {.now = undo, .say = files_menu::stopped() ? Errands::Then() : fail};
                     }, true);
                 });
@@ -319,7 +312,7 @@ std::vector<Row> advanced() {
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));
-    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { return options::set("forget_shaders", 1) ? [] { return true; } : std::function<bool()>(); }));
+    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { return [] { return options::set("forget_shaders", 1); }; }));
     return rows;
 }
 
@@ -497,12 +490,12 @@ std::vector<Row> game() {
     }});
     if (!options::is_plain()) rows.push_back(safe_mode());
     rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", [] {
-        return options::set("reset_settings", 1) ? [] { return true; } : std::function<bool()>();
+        return [] { return options::set("reset_settings", 1); };
     }, [] { options::set("reset_settings", 0); }));
     if (!places::by_launcher()) {
         rows.push_back(heading("opt_group_delete"));
         rows.push_back(restarting("opt_remove_game", "opt_remove_game_hint", "remove_game_go", "remove_game_title", "remove_game_text", "remove_game_go", [] {
-            return options::set("remove_game", 1) && options::set("game", "") ? [all = places::all()]() mutable { return all.order(folders::Kind::States, files_menu::stopped); } : std::function<bool()>();
+            return [all = places::all()]() mutable { return options::set("remove_game", 1) && options::set("game", "") && all.order(folders::Kind::States, files_menu::stopped); };
         }, [game = options::word("game")] { options::set("remove_game", 0), options::set("game", game); }));
     }
     return rows;
@@ -895,7 +888,7 @@ Wish tick() {
     file_check::tick();
     lost_disc::tick();
     best_menu::tick();
-    if (!g_view.asking()) ask_next();
+    if (!g_leaving && !g_view.asking()) ask_next();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
         g_same_page = false;

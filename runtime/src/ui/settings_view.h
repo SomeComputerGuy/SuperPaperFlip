@@ -106,6 +106,13 @@ private:
         int focus;
         float scroll;
     };
+    struct Target {
+        unsigned turn = 0;
+        int row = -1, sub = 0, tab = -1, foot = -1;
+        bool info = false, music = false, before = false;
+        bool operator==(const Target&) const = default;
+    };
+    Target pressed_;
     unsigned turn_ = 0, slid_turn_ = 0;
     int tab_ = 0, row_ = -1, sub_ = 0, foot_ = 1, anchor_ = -1, slid_row_ = -1;
     Zone zone_ = kRows;
