@@ -20,8 +20,4 @@ final class OnscreenControls {
     static String layoutKey(SharedPreferences p) { return flexible(p) ? "onscreen_layout_flex" : "onscreen_layout"; }
 
     static String layout(SharedPreferences p) { return p.getString(layoutKey(p), p.getString("onscreen_layout", "")); }
-
-    static final int MENU_PLACES = 7;  // 0: where there is room, then as MenuRules.place()
-
-    static int menuPlace(SharedPreferences p) { return MenuRules.pick(p.getInt("menu_place", 0), MENU_PLACES, 0); }
 }

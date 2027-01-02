@@ -460,17 +460,6 @@
     <string name="opt_touch_buzz_hint">Cet appareil vibre brièvement quand vous appuyez sur un bouton à l\'écran</string>
     <string name="opt_stick_follows">La croix suit le pouce</string>
     <string name="opt_stick_follows_hint">La croix ou le stick suit quand votre pouce glisse au-delà de son bord. Non : il reste en place.</string>
-    <string name="opt_menu_place">Bouton de menu</string>
-    <string name="opt_menu_place_hint">Place du bouton à l\'écran qui ouvre ces réglages. Il s\'écarte devant un autre bouton.</string>
-    <string-array name="menu_places">
-        <item>Automatique</item>
-        <item>En haut à gauche</item>
-        <item>En haut au centre</item>
-        <item>En haut à droite</item>
-        <item>En bas à gauche</item>
-        <item>En bas au centre</item>
-        <item>En bas à droite</item>
-    </string-array>
     <string name="edit_size_minus">Taille −</string>
     <string name="edit_size_plus">Taille +</string>
     <string name="edit_hide">Masquer</string>

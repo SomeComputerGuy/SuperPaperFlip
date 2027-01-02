@@ -1521,7 +1521,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // who leaves the app comes back to the menu, not into the middle of a fight
-    private void menuForReturn() { if (playing && openDialogs.isEmpty() && !isFinishing() && !isChangingConfigurations()) onMenu(); }
+    private void menuForReturn() {
+        if (!playing || !openDialogs.isEmpty() || isFinishing() || isChangingConfigurations() || touch == null || touch.editing()) return;
+        slowHint.hide();
+        onMenu();
+    }
+
+    private boolean userLeaves;
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        userLeaves = true;
+    }
 
     /** onDestroy() ends the game; the last session is on the device by then. */
     void quitApp() {
@@ -1775,7 +1787,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean touching() { return touch != null && touch.used() && touch.shown(); }
 
     private String fastButton() {
-        if (touching()) return "A";
+        if (touching()) return "X";
         for (int f : new int[] {InputMapper.FAST, InputMapper.FLIP_TOO, InputMapper.FLIP}) {
             final String name = pads.inUse(this, f);
             if (!name.isEmpty()) return name;
@@ -1785,6 +1797,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void handsChanged() {
         if (!playing || touch == null) return;
+        pads.touching(touching());
         final InputDevice hands = touch.used() ? null : pads.inUse();
         rumble().setController(hands);
         motion.setController(hands);
@@ -1914,7 +1927,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private static boolean muted;
 
-    private void shortcut(int function) {
+    void shortcut(int function) {
         if (!openDialogs.isEmpty() || !Native.gameShown()) return;
         switch (function) {
             case InputMapper.SAVE_STATE:
@@ -2555,6 +2568,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surface = picture.getHolder();
         sizeSurface();
         touch = new TouchView(this, pads::mousePoints, this::handsChanged);
+        pads.touching(touching());
         pagePlace = new FrameLayout(this);
         pagePlace.setBackgroundColor(0xFF000000);
         pagePlace.setVisibility(View.GONE);
@@ -2762,7 +2776,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Native.bestStop();
             Native.saveCaches();
             MenuMusic.play(this, false);
+            if (userLeaves || !getSystemService(android.os.PowerManager.class).isInteractive()) menuForReturn();
         }
+        userLeaves = false;
         if (isFinishing()) jobs.gone(this);
         super.onPause();
     }

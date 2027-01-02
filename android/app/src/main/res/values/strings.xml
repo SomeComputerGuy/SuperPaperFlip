@@ -463,17 +463,6 @@
     <string name="opt_touch_buzz_hint">This device buzzes briefly when you press a button on the screen</string>
     <string name="opt_stick_follows">The directions follow the thumb</string>
     <string name="opt_stick_follows_hint">The cross or the stick moves along when your thumb slides past its edge. Off: it stays in place.</string>
-    <string name="opt_menu_place">Menu button</string>
-    <string name="opt_menu_place_hint">The place of the button on the screen that opens these settings. It moves aside for another button.</string>
-    <string-array name="menu_places">
-        <item>Automatic</item>
-        <item>Top left</item>
-        <item>Top center</item>
-        <item>Top right</item>
-        <item>Bottom left</item>
-        <item>Bottom center</item>
-        <item>Bottom right</item>
-    </string-array>
     <string name="edit_size_minus">Size −</string>
     <string name="edit_size_plus">Size +</string>
     <string name="edit_hide">Hide</string>

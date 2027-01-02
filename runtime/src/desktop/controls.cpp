@@ -219,7 +219,7 @@ int late_button(const Open& p) { return p.map.code[pad_map::kJump] == kTogether[
 
 void arrives(SDL_JoystickID id, int button, bool down) {
     Open* const p = find(id);
-    if (!p || !p->about.wii_remote || std::ranges::find(kTogether, button) == std::end(kTogether)) return pressed(id, button, down);
+    if (!p || !p->about.wii_remote || p->map.code[pad_map::kMap] != pad_map::kNone || std::ranges::find(kTogether, button) == std::end(kTogether)) return pressed(id, button, down);
     if (g_held) return p->together.forget(), pressed(id, button, down);
     const int late = late_button(*p), other = kTogether[late == kTogether[0]];
     const Together::Now now = button == late ? p->together.late(down, SDL_GetTicks()) : p->together.other(down, SDL_GetTicks());

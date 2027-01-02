@@ -21,7 +21,7 @@
 
 ## Touch
 
-- The buttons have the names of the Wii Remote's. Touch beside them to point at the picture.
+- The buttons are those of a Nintendo controller. Touch beside them to point at the picture.
 - Move, resize or hide each button with **Edit on-screen layout**.
 
 ## Keyboard and mouse

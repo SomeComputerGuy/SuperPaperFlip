@@ -460,17 +460,6 @@
     <string name="opt_touch_buzz_hint">Dit apparaat trilt kort als je op een knop op het scherm drukt</string>
     <string name="opt_stick_follows">Het richtingkruis volgt de duim</string>
     <string name="opt_stick_follows_hint">Het kruis of de stick schuift mee als je duim voorbij de rand glijdt. Uit: het blijft op zijn plek.</string>
-    <string name="opt_menu_place">Menuknop</string>
-    <string name="opt_menu_place_hint">Plaats van de knop op het scherm die deze instellingen opent. Voor een andere knop schuift hij opzij.</string>
-    <string-array name="menu_places">
-        <item>Automatisch</item>
-        <item>Linksboven</item>
-        <item>Midden boven</item>
-        <item>Rechtsboven</item>
-        <item>Linksonder</item>
-        <item>Midden onder</item>
-        <item>Rechtsonder</item>
-    </string-array>
     <string name="edit_size_minus">Grootte −</string>
     <string name="edit_size_plus">Grootte +</string>
     <string name="edit_hide">Verbergen</string>

@@ -460,17 +460,6 @@
     <string name="opt_touch_buzz_hint">Este dispositivo vibra un instante cuando pulsas un botón en la pantalla</string>
     <string name="opt_stick_follows">La cruceta sigue al pulgar</string>
     <string name="opt_stick_follows_hint">La cruceta o el stick se mueven contigo cuando el pulgar pasa de su borde. No: se quedan en su sitio.</string>
-    <string name="opt_menu_place">Botón de menú</string>
-    <string name="opt_menu_place_hint">Lugar del botón de la pantalla que abre estos ajustes. Se aparta si hay otro botón.</string>
-    <string-array name="menu_places">
-        <item>Automático</item>
-        <item>Arriba a la izquierda</item>
-        <item>Arriba en el centro</item>
-        <item>Arriba a la derecha</item>
-        <item>Abajo a la izquierda</item>
-        <item>Abajo en el centro</item>
-        <item>Abajo a la derecha</item>
-    </string-array>
     <string name="edit_size_minus">Tamaño −</string>
     <string name="edit_size_plus">Tamaño +</string>
     <string name="edit_hide">Ocultar</string>

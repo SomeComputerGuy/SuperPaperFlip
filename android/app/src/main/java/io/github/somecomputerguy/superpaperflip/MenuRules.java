@@ -88,29 +88,4 @@ final class MenuRules {
     static int volumeAt(float part) { return volume(Math.round(part * 100 / VOLUME_STEP) * VOLUME_STEP); }
 
     static int side(java.util.Random r) { return r.nextBoolean() ? 1 : -1; }
-
-    /** The place of the button that opens the menu, {left, top, right, bottom}: below the picture `pic` (x, y, width, height),
-     *  else at the bottom beside it, else on it. */
-    static float[] button(float w, float h, float[] pic, float size, float min, float wide) {
-        float gap = Math.max(1f, size * 0.15f), bar = h - pic[1] - pic[3], bh = Math.min(size, bar - 2 * gap);
-        if (bh >= min) return around(w / 2, h - bar / 2, Math.min(bh * wide, w - 2 * gap), bh);
-        float side = w - pic[0] - pic[2], bw = Math.min(size * wide, side - 2 * gap);
-        bh = bw / wide;
-        if (bh >= min) return around(w - side / 2, h - gap - bh / 2, bw, bh);
-        return around(w / 2, h - gap - size / 2, size * wide, size);
-    }
-
-    /** The same at one of six places: the top's left, middle and right, then the bottom's. It moves on from a corner while it covers a button. */
-    static float[] place(int place, float w, float h, float wide, float high, java.util.function.Predicate<float[]> covers) {
-        final float gap = high * 0.15f, y = place < 3 ? gap + high / 2 : h - gap - high / 2;
-        final float from = place % 3 == 0 ? gap + wide / 2 : place % 3 == 2 ? w - gap - wide / 2 : w / 2;
-        for (float x = from; Math.abs(x - from) <= Math.abs(w / 2 - from); x += Math.signum(w / 2 - from) * high / 4) {
-            final float[] box = around(x, y, wide, high);
-            if (!covers.test(box)) return box;
-            if (from == w / 2) break;
-        }
-        return around(from, y, wide, high);
-    }
-
-    private static float[] around(float x, float y, float w, float h) { return new float[] {x - w / 2, y - h / 2, x + w / 2, y + h / 2}; }
 }

@@ -30,13 +30,15 @@ constexpr struct { PadButton button; Action action; } kPadLayout[] = {
 constexpr struct { const char* label; float x, y, radius; Action action; } kTouchLayout[] = {
     {"\u25B2", 0.30f, 0.44f, 0.095f, {kUp}}, {"\u25BC", 0.30f, 0.16f, 0.095f, {kDown}},
     {"\u25C0", 0.16f, 0.30f, 0.095f, {kLeft}}, {"\u25B6", 0.44f, 0.30f, 0.095f, {kRight}},
-    {"2", -0.18f, 0.20f, 0.10f, {kTwo}},
-    {"1", -0.40f, 0.16f, 0.09f, {kOne}},
-    {"1+2", -0.40f, 0.37f, 0.07f, {kOne | kTwo}},
-    {"A", -0.18f, 0.44f, 0.09f, {kA}},
-    {"B", -0.18f, 0.66f, 0.07f, {kB}},
-    {"\u2248", -0.38f, 0.56f, 0.07f, {.shake = true}},
-    {"\u2013", -0.16f, 0.90f, 0.06f, {kMinus}},
+    {"A", -0.15f, 0.30f, 0.09f, {kTwo}},
+    {"B", -0.30f, 0.15f, 0.09f, {kOne}},
+    {"X", -0.30f, 0.45f, 0.09f, {kA}},
+    {"Y", -0.45f, 0.30f, 0.09f, {kOne | kTwo}},
+    {"L", 0.10f, 0.90f, 0.07f, {}},
+    {"R", -0.10f, 0.90f, 0.07f, {kA}},
+    {"\u2248", -0.12f, 0.61f, 0.07f, {.shake = true}},
+    {"\u2013", 0.25f, 0.93f, 0.05f, {kMinus}},
+    {"+", -0.25f, 0.93f, 0.05f, {}},
 };
 
 }  // namespace input

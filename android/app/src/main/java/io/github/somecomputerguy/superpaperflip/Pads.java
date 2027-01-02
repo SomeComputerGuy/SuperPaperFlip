@@ -40,7 +40,7 @@ final class Pads {
     private KeyMap keys;
     private final Map<Integer, Integer> keysHeld = new HashMap<>();  // and what they do
     private boolean keysUsed;  // after the controller used last
-    private boolean onMap;
+    private boolean onMap, touching;
     private final Set<Integer> mapKeys = new HashSet<>();
     private InputDevice keysOf;  // the keyboard or the remote used last
 
@@ -163,11 +163,22 @@ final class Pads {
 
     /** the game's texts show the buttons of device(); its own while the keyboard is used */
     void show() {
+        marks();
+        changed.run();
+    }
+
+    void touching(boolean now) {
+        if (touching == now) return;
+        touching = now;
+        marks();
+    }
+
+    private void marks() {
         final int pictures = InputMapper.pictures(prefs);
         if (pictures > InputMapper.GAMES_OWN) map().showAs(pictures);
+        else if (pictures != InputMapper.GAMES_OWN && touching) Native.setButtonMarks("A", "B", "X", 0);
         else if (pictures == InputMapper.GAMES_OWN || device() == null || keysUsed) InputMapper.hide();
         else map().show();
-        changed.run();
     }
 
     private void used(int device) {
@@ -232,7 +243,7 @@ final class Pads {
         mapKeys.clear();
     }
 
-    String[] mapMarks(Context c) { return device() != null && !keysUsed ? map().mapMarks(c) : keys.mapMarks(); }
+    String[] mapMarks(Context c) { return touching ? new String[] {"", "", "", "", "", "", "", ""} : device() != null && !keysUsed ? map().mapMarks(c) : keys.mapMarks(); }
 
     int onMap(float[] push) {
         int does = 0;

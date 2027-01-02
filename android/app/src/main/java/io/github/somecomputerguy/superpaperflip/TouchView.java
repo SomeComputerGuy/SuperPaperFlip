@@ -2,23 +2,19 @@ package io.github.somecomputerguy.superpaperflip;
 
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.FrameLayout;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** The buttons on the screen (kTouchLayout in runtime/src/input/layout.h), and the one that opens the options. A finger beside them
+/** The buttons on the screen (kTouchLayout in runtime/src/input/layout.h). A finger beside them
  *  points at the picture, or steers if the directions come to it (the flexible style). The left mouse button always points. */
-final class TouchView extends FrameLayout {
+final class TouchView extends View {
     private static final int NOBODY = -1;
-    private static final float WIDE = 1.6f;  // the button of the options, for its height
     private static final float REACH = 1.15f;  // a finger may be this much further from the middle than the edge
 
     private static final float REACH_TO_FIND = 1.35f;  // in the editor
@@ -60,48 +56,17 @@ final class TouchView extends FrameLayout {
     private final Control ways;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int held, pointing = NOBODY;
-    private int onMenu = NOBODY;  // a later finger on the button that opens the options: Android gives it to this view
     private int steering = NOBODY, steered;  // the finger on the directions, and which it presses
     private float steerX, steerY, pushX, pushY;  // their middle meanwhile, and the push, up to 1
     private final boolean touchable;
     private boolean shown, buzz, flexible, follows;
     private boolean used;  // the player's hand was on the screen last, not on a controller or a keyboard
     private final Rumble rumble;
-    private int mode, menuPlace;
+    private int mode;
     private float size, opacity;
-    private final View menu;
-    private final Runnable mouse, changed;
+    private final int mapBit, settingsBit;
+    private final Runnable mouse, changed, map, settings;
     private final java.util.function.BooleanSupplier optionsOpen;
-
-    /** The button that opens the options; what the picture has beside its ring lies outside the button's height. */
-    private static final class MenuButton extends View {
-        private static final float RING = 256f / 356;  // the ring's part of the picture's width
-        private static final float RING_SIZE = 0.93f;  // of the button's height
-        private final Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG), art = new Paint(Paint.FILTER_BITMAP_FLAG);
-
-        private final Bitmap picture;
-
-        MenuButton(MainActivity a) {
-            super(a);
-            picture = BitmapFactory.decodeResource(a.getResources(), R.drawable.ctl_menu_overlay);
-            setContentDescription(a.getString(R.string.menu_button_settings));
-            art.setAlpha(153);
-        }
-
-        @Override
-        protected void drawableStateChanged() {
-            super.drawableStateChanged();
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            float x = getWidth() / 2f, y = getHeight() / 2f, r = Math.min(x, y);
-            clear.setColor(isPressed() ? 0xA0303030 : 0x73303030);
-            c.drawCircle(x, y, r, clear);
-            GameUi.drawFit(c, picture, x, y, 2 * r * RING_SIZE / RING, art);
-        }
-    }
 
     /** `mouse`: it points; `changed`: they are shown or hidden, or the player's hand goes to the screen or away from it */
     TouchView(MainActivity a, Runnable mouse, Runnable changed) {
@@ -110,18 +75,29 @@ final class TouchView extends FrameLayout {
         this.mouse = mouse;
         this.changed = changed;
         optionsOpen = a::menuIsOpen;
-        setWillNotDraw(false);
         touchable = a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         paint.setTextAlign(Paint.Align.CENTER);
         controls[0] = ways = new Control("ways", (1 << WAYS) - 1);
-        for (int i = 1; i < controls.length; i++) controls[i] = new Control(labels[WAYS + i - 1], 1 << (WAYS + i - 1));
-        menu = new MenuButton(a);
-        menu.setOnClickListener(v -> a.openOptions());
-        menu.setFocusable(false);
-        addView(menu, new LayoutParams(0, 0));
+        for (int i = 1; i < controls.length; i++) controls[i] = new Control(stored(labels[WAYS + i - 1]), 1 << (WAYS + i - 1));
+        mapBit = bit("L");
+        settingsBit = bit("+");
+        map = () -> a.shortcut(InputMapper.LEVEL_MAP);
+        settings = a::openOptions;
         look(a.prefs, a.tv);
         used = shown;
     }
+
+    private static String stored(String label) {
+        return switch (label) {
+            case "A" -> "2";
+            case "B" -> "1";
+            case "X" -> "A";
+            case "Y" -> "1+2";
+            default -> label;
+        };
+    }
+
+    private int bit(String label) { return 1 << java.util.Arrays.asList(labels).indexOf(label); }
 
     /** what the options say of them */
     void look(SharedPreferences p, boolean tv) {
@@ -131,7 +107,6 @@ final class TouchView extends FrameLayout {
         flexible = OnscreenControls.flexible(p);
         follows = p.getBoolean("stick_follows", true);
         opacity = Math.max(LEAST_OPACITY, Math.min(1, p.getFloat("onscreen_opacity", OPACITY)));
-        menuPlace = OnscreenControls.menuPlace(p);
         read(OnscreenControls.layout(p));
         shown = touchable && mode != OnscreenControls.NEVER;
         setShown();
@@ -151,7 +126,6 @@ final class TouchView extends FrameLayout {
 
     private void setShown() {
         changed.run();
-        menu.setVisibility(shown ? VISIBLE : GONE);
         invalidate();
     }
 
@@ -161,32 +135,12 @@ final class TouchView extends FrameLayout {
         layOut();
     }
 
-    private void placeMenu() {
-        float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density, wide = Math.min(w, h * 16 / 9), tall = wide * 9 / 16;
-        if (w <= 0 || h <= 0) return;
-        float high = Math.max(Math.min(w, h) * 0.6f / 7, 40 * d);
-        float[] box = MenuRules.button(w, h, new float[] {(w - wide) / 2, (h - tall) / 2, wide, tall}, high, 28 * d, WIDE);
-        if (coversOne(box)) box = MenuRules.button(w, h, new float[] {0, 0, w, h}, high, 28 * d, WIDE);
-        if (menuPlace > 0) box = MenuRules.place(menuPlace - 1, w, h, high * WIDE, high, this::coversOne);
-        LayoutParams lp = new LayoutParams((int) (box[2] - box[0]), (int) (box[3] - box[1]));
-        lp.leftMargin = (int) box[0];
-        lp.topMargin = (int) box[1];
-        post(() -> menu.setLayoutParams(lp));
-    }
-
-    private boolean coversOne(float[] b) {
-        for (Control c : controls)
-            if (usable(c) && Math.hypot(Math.max(0, Math.max(b[0] - c.x, c.x - b[2])), Math.max(0, Math.max(b[1] - c.y, c.y - b[3]))) < c.r) return true;
-        return false;
-    }
-
     /** where a press belongs to a button, with the reach around it */
     List<RectF> taken() {
         List<RectF> all = new ArrayList<>();
         if (!shown) return all;
         for (Control c : controls)
             if (usable(c)) all.add(new RectF(c.x - c.r * REACH, c.y - c.r * REACH, c.x + c.r * REACH, c.y + c.r * REACH));
-        all.add(new RectF(menu.getLeft(), menu.getTop(), menu.getRight(), menu.getBottom()));
         return all;
     }
 
@@ -204,7 +158,6 @@ final class TouchView extends FrameLayout {
             c.x = c.px * w;
             c.y = c.py * h;
         }
-        placeMenu();
         invalidate();
     }
 
@@ -311,22 +264,14 @@ final class TouchView extends FrameLayout {
         final boolean byMouse = KeyMap.ofMouse(e);
         if (started && byMouse) mouse.run();
         if (started) use(!byMouse);
-        if (action == MotionEvent.ACTION_POINTER_DOWN && onMenu == NOBODY && overMenu(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) {
-            onMenu = finger;
-            menu.setPressed(true);
-        } else if (started && (byMouse || at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0)) {
+        if (started && (byMouse || at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0)) {
             if (!byMouse && steers(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) steering = finger;
             else if (pointing == NOBODY) pointing = finger;
         }
         int now = 0;
-        boolean opens = false;
         for (int i = 0; i < e.getPointerCount(); i++) {
             final boolean gone = ended && i == e.getActionIndex();
-            if (e.getPointerId(i) == onMenu) {
-                if (!gone) continue;
-                opens = overMenu(e.getX(i), e.getY(i));
-                leaveMenu();
-            } else if (e.getPointerId(i) == pointing) {
+            if (e.getPointerId(i) == pointing) {
                 Native.setPointer(!gone, e.getX(i) / getWidth(), e.getY(i) / getHeight());
                 if (gone) pointing = NOBODY;
             } else if (e.getPointerId(i) == steering) {
@@ -337,21 +282,12 @@ final class TouchView extends FrameLayout {
             }
         }
         hold(now | steered);
-        if (opens) menu.performClick();
         return true;
-    }
-
-    private boolean overMenu(float x, float y) { return menu.getVisibility() == VISIBLE && x >= menu.getLeft() && x < menu.getRight() && y >= menu.getTop() && y < menu.getBottom(); }
-
-    private void leaveMenu() {
-        onMenu = NOBODY;
-        menu.setPressed(false);
     }
 
     void release() {
         if (pointing != NOBODY) Native.setPointer(false, 0, 0);
         pointing = NOBODY;
-        if (onMenu != NOBODY) leaveMenu();
         letGo();
         hold(0);
     }
@@ -360,10 +296,13 @@ final class TouchView extends FrameLayout {
 
     private void hold(int now) {
         if (now == held) return;
-        if ((now & ~held) != 0 && buzz) rumble.tap();
+        final int fresh = now & ~held;
+        if (fresh != 0 && buzz) rumble.tap();
         held = now;
         Native.setTouchButtons(now);
         invalidate();
+        if ((fresh & mapBit) != 0) post(map);
+        if ((fresh & settingsBit) != 0) post(settings);
     }
 
     // ---- the editor: "place and look of each" as "name=x,y,size,hidden,opacity;..."
@@ -426,8 +365,6 @@ final class TouchView extends FrameLayout {
         sliderOpen = false;
         chosen = null;
         dragging = pinching = sliding = NOBODY;
-        menu.setClickable(!on);  // a finger on it may be for a button under it
-        menu.setVisibility(on || shown ? VISIBLE : GONE);
         layOut();
     }
 

@@ -46,7 +46,7 @@ final class InputMapper {
         wiiRemote = wiiRemote(d);
         own = d == null ? "" : "@" + d.getDescriptor();
         map = new ButtonMap(usual());
-        load(p.getString(SETTING + own, d == null || letters ? "" : p.getString(SETTING, "")));
+        load(p.getString(SETTING + own, d == null || letters || wiiRemote ? "" : p.getString(SETTING, "")));
         loadSticks(p.getString(STICKS + own, p.getString(STICKS, "")));
     }
 
@@ -69,7 +69,7 @@ final class InputMapper {
             u[PIXL] = KeyEvent.KEYCODE_BUTTON_1;
             u[FLIP] = KeyEvent.KEYCODE_BUTTON_B;
             u[QUICK] = KeyEvent.KEYCODE_BUTTON_A;
-            u[FLIP_TOO] = 0;
+            u[FLIP_TOO] = u[SHAKE] = u[SHAKE_TOO] = u[POINTER] = 0;
         } else if (rightStick) {
             u[LEVEL_MAP] = KeyEvent.KEYCODE_BUTTON_L1;
         } else {
@@ -99,7 +99,7 @@ final class InputMapper {
         return code == e.getKeyCode() ? e : new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), code, e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
     }
 
-    boolean together(int code) { return wiiRemote && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_2); }
+    boolean together(int code) { return mapTogether(LEVEL_MAP) && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_2); }
 
     int late() { return map.code[JUMP] == KeyEvent.KEYCODE_BUTTON_B ? KeyEvent.KEYCODE_BUTTON_2 : KeyEvent.KEYCODE_BUTTON_B; }
 

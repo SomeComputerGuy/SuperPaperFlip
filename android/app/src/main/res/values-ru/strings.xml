@@ -460,17 +460,6 @@
     <string name="opt_touch_buzz_hint">Устройство коротко вибрирует, когда вы нажимаете кнопку на экране</string>
     <string name="opt_stick_follows">Крестовина следует за пальцем</string>
     <string name="opt_stick_follows_hint">Крестовина или стик сдвигается, когда палец уходит за край. Выкл.: остаётся на месте.</string>
-    <string name="opt_menu_place">Кнопка меню</string>
-    <string name="opt_menu_place_hint">Место кнопки на экране, которая открывает эти настройки. Если там другая кнопка, она сдвигается.</string>
-    <string-array name="menu_places">
-        <item>Автоматически</item>
-        <item>Вверху слева</item>
-        <item>Вверху по центру</item>
-        <item>Вверху справа</item>
-        <item>Внизу слева</item>
-        <item>Внизу по центру</item>
-        <item>Внизу справа</item>
-    </string-array>
     <string name="edit_size_minus">Размер −</string>
     <string name="edit_size_plus">Размер +</string>
     <string name="edit_hide">Скрыть</string>

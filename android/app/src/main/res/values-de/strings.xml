@@ -460,17 +460,6 @@
     <string name="opt_touch_buzz_hint">Dieses Gerät vibriert kurz, wenn du eine Taste auf dem Bildschirm drückst</string>
     <string name="opt_stick_follows">Das Steuerkreuz folgt dem Daumen</string>
     <string name="opt_stick_follows_hint">Kreuz oder Stick wandern mit, wenn dein Daumen über den Rand gleitet. Aus: Sie bleiben an ihrem Platz.</string>
-    <string name="opt_menu_place">Menütaste</string>
-    <string name="opt_menu_place_hint">Platz der Taste auf dem Bildschirm, die diese Einstellungen öffnet. Einer anderen Taste weicht sie aus.</string>
-    <string-array name="menu_places">
-        <item>Automatisch</item>
-        <item>Oben links</item>
-        <item>Oben Mitte</item>
-        <item>Oben rechts</item>
-        <item>Unten links</item>
-        <item>Unten Mitte</item>
-        <item>Unten rechts</item>
-    </string-array>
     <string name="edit_size_minus">Größe −</string>
     <string name="edit_size_plus">Größe +</string>
     <string name="edit_hide">Ausblenden</string>

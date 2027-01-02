@@ -68,7 +68,10 @@ final class MapOver extends FrameLayout {
 
     private void turn(boolean on) {
         open = on;
-        if (on) page = place();
+        if (on) {
+            if (page == own && place() != own) leave();
+            page = place();
+        }
         own.setVisibility(page == own ? VISIBLE : INVISIBLE);
         own.setEnabled(on);
         pads.onMap(on);

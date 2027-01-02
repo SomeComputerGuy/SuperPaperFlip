@@ -460,17 +460,6 @@
     <string name="opt_touch_buzz_hint">Este dispositivo vibra por um instante quando carregas num botão no ecrã</string>
     <string name="opt_stick_follows">A cruz segue o polegar</string>
     <string name="opt_stick_follows_hint">A cruz ou o stick acompanha quando o polegar passa da borda. Desligado: fica no lugar.</string>
-    <string name="opt_menu_place">Botão de menu</string>
-    <string name="opt_menu_place_hint">Lugar do botão no ecrã que abre estas definições. Afasta-se se lá houver outro botão.</string>
-    <string-array name="menu_places">
-        <item>Automático</item>
-        <item>Em cima à esquerda</item>
-        <item>Em cima ao centro</item>
-        <item>Em cima à direita</item>
-        <item>Em baixo à esquerda</item>
-        <item>Em baixo ao centro</item>
-        <item>Em baixo à direita</item>
-    </string-array>
     <string name="edit_size_minus">Tamanho −</string>
     <string name="edit_size_plus">Tamanho +</string>
     <string name="edit_hide">Esconder</string>

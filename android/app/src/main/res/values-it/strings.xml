@@ -460,17 +460,6 @@
     <string name="opt_touch_buzz_hint">Questo dispositivo vibra per un attimo quando premi un pulsante sullo schermo</string>
     <string name="opt_stick_follows">La croce segue il pollice</string>
     <string name="opt_stick_follows_hint">La croce o lo stick si sposta quando il pollice scivola oltre il bordo. No: resta al suo posto.</string>
-    <string name="opt_menu_place">Tasto menu</string>
-    <string name="opt_menu_place_hint">Posizione del tasto sullo schermo che apre queste impostazioni. Si sposta se c’è un altro tasto.</string>
-    <string-array name="menu_places">
-        <item>Automatico</item>
-        <item>In alto a sinistra</item>
-        <item>In alto al centro</item>
-        <item>In alto a destra</item>
-        <item>In basso a sinistra</item>
-        <item>In basso al centro</item>
-        <item>In basso a destra</item>
-    </string-array>
     <string name="edit_size_minus">Dimensione −</string>
     <string name="edit_size_plus">Dimensione +</string>
     <string name="edit_hide">Nascondi</string>

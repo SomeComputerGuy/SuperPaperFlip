@@ -1250,11 +1250,6 @@ final class OptionsMenu extends Dialog {
         if (never) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, this::touchPage);
         if (never) dimLast();
-        choice(R.string.opt_menu_place, R.string.opt_menu_place_hint, a.getResources().getStringArray(R.array.menu_places), OnscreenControls.menuPlace(a.prefs), 0, i -> {
-            a.prefs.edit().putInt("menu_place", i).apply();
-            a.applyControlsLook();
-        });
-        if (never) dimLast();
     }
 
     private void touchPage() {
