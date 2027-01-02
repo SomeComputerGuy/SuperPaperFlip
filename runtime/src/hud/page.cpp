@@ -457,7 +457,8 @@ struct LevelPage::Body {
         if (has_layout()) {
             room.take();
             laid.look(plan.room, s, live, tones(), unit, choices.spoilers, signs());
-            if (now.room != LevelMap::kHere && (!laid.known(now.room) || now.room == laid.here())) now.room = LevelMap::kHere;
+            for (int* const one : {&now.room, &was_shown.room})
+                if (*one != LevelMap::kHere && (!laid.known(*one) || *one == laid.here())) *one = LevelMap::kHere;
             if (!laid.known(picked) || picked == laid.here()) picked = LevelMap::kHere;
             const bool framed = handed && !focus && !open;
             if (framed) plate(inset(was_shown.large ? of_room : of_chapter, -kFrame), kFocus, 1, 1, kRound + kFrame);
@@ -497,6 +498,7 @@ struct LevelPage::Body {
         return {Order::Nothing, 0, Order::Cursor};
     }
     Order show_level() {
+        if (!now.large) return {};
         picked = now.room, now = {}, sign.reset(), laid.unlight();
         return {Order::Nothing, 0, Order::Cursor};
     }
@@ -833,13 +835,13 @@ struct LevelPage::Body {
             case Hands::Mario:
                 if (open) return {};
                 focus.reset(), laid.unlight(), whole = false, picked = LevelMap::kHere;
-                if (has_layout() && now.large && now.room == LevelMap::kHere) laid.mario();
+                if (zooms() && now.room == LevelMap::kHere) laid.mario();
                 now.room = LevelMap::kHere, sign.reset();
                 return moved;
             case Hands::Left: case Hands::Right: {
                 const int step = key == Hands::Left ? -1 : 1;
                 if (focus || open) return go((float)step, 0), moved;
-                return has_layout() && (now.large ? laid.letter(step) : pick(step)) ? moved : Order{};
+                return has_layout() && (now.large ? zooms() && laid.letter(step) : pick(step)) ? moved : Order{};
             }
             default: return go(0, key == Hands::Up ? -1.0f : 1.0f), moved;
         }
@@ -939,11 +941,11 @@ const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, cons
     Body& b = *body_;
     b.work.take();
     if (plan.loads != b.plan.loads) b.names.clear();
-    if (strcmp(plan.room, b.plan.room)) b.whole = false;
+    if (strcmp(plan.room, b.plan.room)) b.whole = false, b.sign.reset();
     if (strcmp(plan.room, b.plan.room) || (plan.touch != b.plan.touch && plan.touch != Touch::All)) b.open = Body::None, b.held.reset(), b.grip.reset(), b.told = -1;
     const State& before = b.s;
     const bool other = s.loads != before.loads || s.sequence == kTitle || s.sequence == kFiles;
-    if (other) b.was = {};
+    if (other) b.was = {}, b.now = {}, b.picked = LevelMap::kHere, b.sign.reset();
     const uint64_t found = s.found | (other ? 0 : before.found | chapter_found(b.was, s));
     b.plan = plan, b.s = s, b.s.found = found;
     if (s.in_room()) b.was = s;
@@ -992,7 +994,8 @@ void LevelPage::hand(bool on, const Marks& marks) {
     Body& b = *body_;
     b.marks = marks;
     if (b.handed == on) return;
-    b.handed = on, b.open = Body::None, b.focus.reset(), b.focus_back.reset(), b.list_open = false, b.keys_down = ~0u, b.keys_for = 0, b.told = -1, b.laid.unlight(), b.picked = b.now.room = LevelMap::kHere;
+    b.handed = on, b.open = Body::None, b.focus.reset(), b.focus_back.reset(), b.list_open = false, b.keys_down = ~0u, b.keys_for = 0, b.told = -1, b.laid.unlight(), b.picked = LevelMap::kHere;
+    if (!on) b.now.room = LevelMap::kHere;
 }
 Order LevelPage::steer(const Hands& hands, float seconds) {
     Body& b = *body_;

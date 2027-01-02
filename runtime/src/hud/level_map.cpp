@@ -710,7 +710,8 @@ std::vector<LevelMap::Found> LevelMap::rooms() {
     std::vector<Found> all;
     const MapLevel* const level = level_of(b.facts.here);
     const auto& drawn = b.drawn[Body::Level];
-    if (!level || !drawn || level_of(drawn->field.facts.here) != level) return all;
+    const auto& wanted = b.wanted[Body::Level];
+    if (!level || b.arrives || !drawn || level_of(drawn->field.facts.here) != level || (wanted && (drawn->field.w != wanted->w || drawn->field.h != wanted->h))) return all;
     for (const int room : drawn->field.facts.known)
         if (known(room)) all.push_back({room, paper_of(*place_of(*level, room)).on(drawn->field.window), b.label(room)});
     const auto number = [&](const Found& one) {
@@ -733,19 +734,19 @@ int LevelMap::room_at(float x, float y, float finger) {
 std::optional<LevelMap::Sign> LevelMap::sign_at(float x, float y, float finger) const {
     const View& v = body_->view;
     const Sprite* best = nullptr;
-    float least = finger;
+    std::pair least{finger, std::numeric_limits<float>::max()};
     for (const Sprite& one : body_->in_room) {
         if (one.says < 0) continue;
         const Rect r = rect_of(one);
-        const float far = std::hypot(std::max({r.x - x, x - r.right(), 0.0f}), std::max({r.y - y, y - r.bottom(), 0.0f})) + 0.1f * std::hypot(r.x + r.w / 2 - x, r.y + r.h / 2 - y);
+        const std::pair far{std::hypot(std::max({r.x - x, x - r.right(), 0.0f}), std::max({r.y - y, y - r.bottom(), 0.0f})), std::hypot(r.x + r.w / 2 - x, r.y + r.h / 2 - y)};
         if (far < least) least = far, best = &one;
     }
     if (!best || v.w <= 0) return {};
-    return Sign{best->says, best->item, v.now.x + (best->x + best->w / 2) / v.now.scale, v.now.y - (best->y + best->h / 2) / v.now.scale, best->w, best->h};
+    return Sign{best->says, best->item, v.now.x + (best->x + best->w / 2) / v.now.scale, v.now.y - (best->y + best->h) / v.now.scale, best->w, best->h};
 }
 Rect LevelMap::on_field(const Sign& sign) const {
     const Spot at = body_->view.now.at(sign.x, sign.y);
-    return {at.x - sign.w / 2, at.y - sign.h / 2, sign.w, sign.h};
+    return {at.x - sign.w / 2, at.y - sign.h, sign.w, sign.h};
 }
 
 float LevelMap::level_height(int room, float w, float h, float unit) {
@@ -952,9 +953,11 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, int which, b
     seen.above |= d.field.deep;
     b.room_paper = seen;
     const Spot world = is_here ? seen.world(b.now.place[0], b.now.place[1], b.now.place[2]) : Spot{(float)seen.at.w / 2, (float)seen.at.h / 2}, at = d.field.window.at(world.x, world.y);
-    if (b.view.w <= 0) {
-        b.view.least = large ? std::min(1.0f, fits / d.field.window.scale) : 1, b.view.most = large ? std::max(2.0f, 2 * kRoomMost * unit / d.field.window.scale) : 1;
-        if (const MapRoom& all = *place_of(*level, shown); large && !is_here && b.begins.room == shown) b.view.chosen = true, b.view.x = b.begins.x * (float)seen.at.w, b.view.y = b.begins.y * (float)(all.up[1] - all.up[0]);
+    b.view.least = large ? std::clamp(fits / d.field.window.scale, 0.01f, 1.0f) : 1, b.view.most = large ? std::max(2.0f, 2 * kRoomMost * unit / d.field.window.scale) : 1;
+    if (b.view.w <= 0 && large && !is_here && b.begins.room == shown) {
+        const MapRoom& all = *place_of(*level, shown);
+        b.view.chosen = true, b.view.x = b.begins.x * (float)seen.at.w, b.view.y = b.begins.y * (float)(all.up[1] - all.up[0]);
+        b.begins.room = -1;
     }
     const float quick = b.mx < 0 ? 1 : std::min(1.0f, seconds * 12);
     b.mx = lerp(b.mx < 0 ? at.x : b.mx, at.x, quick), b.my = lerp(quick == 1 ? at.y : b.my, at.y, quick);

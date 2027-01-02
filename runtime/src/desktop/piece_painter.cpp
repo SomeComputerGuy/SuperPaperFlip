@@ -60,7 +60,7 @@ void label(ui::Canvas& canvas, const std::string& text, const ui::Rect& in, floa
     const std::u32string s = ui::wide(text);
     const ui::Font& font = ui::font(ui::kGame, s);
     const float edge = in.h * kLabelEdge, wide = std::min(in.w, font.width(s, size) + 2 * edge);
-    const ui::Rect at{std::clamp(middle - wide / 2, in.x, in.right() - wide), in.y, wide, in.h}, rim{at.x - in.h * kLabelRim, at.y - in.h * kLabelRim, at.w + 2 * in.h * kLabelRim, at.h + 2 * in.h * kLabelRim};
+    const ui::Rect at{in.x + std::clamp(middle - wide / 2 - in.x, 0.0f, std::max(0.0f, in.w - wide)), in.y, wide, in.h}, rim{at.x - in.h * kLabelRim, at.y - in.h * kLabelRim, at.w + 2 * in.h * kLabelRim, at.h + 2 * in.h * kLabelRim};
     canvas.round(rim, rim.h / 3, letters), canvas.round(at, at.h / 3, colour);
     one_line(canvas, text, {at.x + edge, at.y, at.w - 2 * edge, at.h}, size, 0, letters);
 }

@@ -224,7 +224,7 @@ void zooms() {
     Seen now = map();
     check(near(now.paper.w, 1.44f * large.paper.w), "a wheel enlarges it");
     t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x - 40, y), t.page.touch(Finger::Moves, x - 60, y);
-    check(!t.page.touch(Finger::Up, x - 60, y).sound && (t.run(), near(map().paper.w, now.paper.w)) && t.has("back"), "a finger moves it, and that is no tap");
+    check(!t.page.touch(Finger::Up, x - 60, y).sound && (t.run(), near(map().paper.w, now.paper.w) && map().paper.x < now.paper.x - 15) && t.has("back"), "a finger moves it, and that is no tap");
     now = map();
     t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x, y, 2, 50), t.page.touch(Finger::Moves, x, y, 2, 75), t.page.touch(Finger::Moves, x, y, 1), t.page.touch(Finger::Up, x, y), t.run();
     check(near(map().paper.w, 1.5f * now.paper.w), "two fingers enlarge it");
@@ -459,7 +459,13 @@ void sizes() {
             if (!strcmp(list, "items")) tap("item.1"), look("marked");
             tap("close"), t.run(20, d.w, d.h);
         }
-        tap("chapter"), t.run(40, d.w, d.h), look("a room"), tap("back"), t.run(40, d.w, d.h);
+        t.s.story = 20, t.run(40, d.w, d.h);
+        const Rect room = room_on(t, "he1_02");
+        const float room_x = room.x + room.w / 2, room_y = room.y + room.h / 2;
+        t.page.touch(Finger::Down, room_x, room_y), t.page.touch(Finger::Up, room_x, room_y), t.run(40, d.w, d.h);
+        check(room.w > 0 && t.has("back"), std::string("a room opens on ") + d.name), look("a room");
+        tap("back"), t.run(40, d.w, d.h), check(t.has("chapter") && !t.has("back"), "and closes");
+        t.s.story = 15, t.run(40, d.w, d.h);
         t.page.choose({2, 0, true}), t.s.bosses[0] = t.s.bosses[1] = t.s.bosses[2] = {453, 200, 200}, look("bosses");
         t.s.bosses[0] = t.s.bosses[1] = t.s.bosses[2] = {};
         for (const art::Sign one : {art::Sign::Shop, art::Sign::People, art::Sign::Places, art::Sign::Things, art::Sign::Save})
