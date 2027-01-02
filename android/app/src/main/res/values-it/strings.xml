@@ -245,7 +245,7 @@
     <string name="page_hand_letter">Lettera successiva</string>
     <string name="page_hand_row">Segni e tasti in basso</string>
     <string name="page_hand_back">Indietro, chiudi la mappa</string>
-    <string name="page_hand_guide">Questa pagina</string>
+    <string name="page_hand_guide">Segni, poi questa pagina</string>
     <string name="opt_open_map">Apri la mappa</string>
     <string name="opt_level_map_hint">Apre sopra il gioco, che intanto aspetta, le mappe della stanza e di tutto il livello con ciò che resta da trovare. Il suo tasto si sceglie in «Configura tasti».</string>
     <string name="page_switched">%1$s: %2$s</string>

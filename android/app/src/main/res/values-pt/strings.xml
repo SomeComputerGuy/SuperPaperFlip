@@ -245,7 +245,7 @@
     <string name="page_hand_letter">Letra seguinte</string>
     <string name="page_hand_row">Sinais e botões em baixo</string>
     <string name="page_hand_back">Voltar, fechar o mapa</string>
-    <string name="page_hand_guide">Esta página</string>
+    <string name="page_hand_guide">Sinais e esta página</string>
     <string name="opt_open_map">Abrir o mapa</string>
     <string name="opt_level_map_hint">Abre por cima do jogo, que entretanto espera, mapas da sala e do nível inteiro com o que falta encontrar. O botão escolhe-se em “Configurar botões”.</string>
     <string name="page_switched">%1$s: %2$s</string>

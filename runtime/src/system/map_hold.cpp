@@ -7,7 +7,7 @@
 namespace map_hold {
 namespace {
 
-constexpr int kSteps = 30;
+constexpr int kWishSteps = 60, kUnaskedSteps = 30;
 
 std::atomic<bool> g_on{false}, g_open{false}, g_holds{false}, g_wish{false}, g_menu{false}, g_fresh{false};
 bool g_refused = false;
@@ -43,8 +43,8 @@ void state_loaded() {
 
 input::Remote read(input::Remote remote) {
     if (g_fresh.exchange(false)) g_waited = 0;
-    if ((g_wish || menu_wanted()) && ++g_waited > kSteps) g_wish = g_menu = false, g_refused = true;
-    if (holds() && ++g_unasked > kSteps) g_open = g_holds = false;
+    if ((g_wish || menu_wanted()) && ++g_waited > kWishSteps) g_wish = g_menu = false, g_refused = true;
+    if (holds() && ++g_unasked > kUnaskedSteps) g_open = g_holds = false;
     if (holds()) {
         g_kept = remote.buttons;
         remote = {};

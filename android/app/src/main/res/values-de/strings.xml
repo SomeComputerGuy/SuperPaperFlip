@@ -245,7 +245,7 @@
     <string name="page_hand_letter">Nächster Buchstabe</string>
     <string name="page_hand_row">Zeichen und Tasten unten</string>
     <string name="page_hand_back">Zurück, Karte schließen</string>
-    <string name="page_hand_guide">Diese Seite</string>
+    <string name="page_hand_guide">Zeichen, dann diese Seite</string>
     <string name="opt_open_map">Karte öffnen</string>
     <string name="opt_level_map_hint">Öffnet über dem Spiel, das solange wartet, Karten des Raums und des ganzen Levels mit allem, was noch zu finden ist. Die Taste dafür wählst du unter „Tasten einrichten“.</string>
     <string name="page_switched">%1$s: %2$s</string>

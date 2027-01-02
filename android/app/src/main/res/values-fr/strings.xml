@@ -245,7 +245,7 @@
     <string name="page_hand_letter">Lettre suivante</string>
     <string name="page_hand_row">Signes et boutons du bas</string>
     <string name="page_hand_back">Retour, fermer la carte</string>
-    <string name="page_hand_guide">Cette page</string>
+    <string name="page_hand_guide">Signes, puis cette page</string>
     <string name="opt_open_map">Ouvrir la carte</string>
     <string name="opt_level_map_hint">Ouvre par-dessus le jeu, qui attend pendant ce temps, des cartes de la salle et de tout le niveau avec ce qui reste à trouver. Son bouton se choisit dans « Configurer les boutons ».</string>
     <string name="page_switched">%1$s : %2$s</string>

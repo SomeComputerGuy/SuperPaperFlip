@@ -245,7 +245,7 @@
     <string name="page_hand_letter">Volgende letter</string>
     <string name="page_hand_row">Tekens en knoppen onderaan</string>
     <string name="page_hand_back">Terug, kaart sluiten</string>
-    <string name="page_hand_guide">Deze pagina</string>
+    <string name="page_hand_guide">Tekens, dan deze pagina</string>
     <string name="opt_open_map">Kaart openen</string>
     <string name="opt_level_map_hint">Opent over het spel, dat intussen wacht, kaarten van de kamer en het hele level met wat nog te vinden is. De knop ervoor kies je bij ‘Knoppen instellen’.</string>
     <string name="page_switched">%1$s: %2$s</string>

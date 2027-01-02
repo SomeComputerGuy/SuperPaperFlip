@@ -486,13 +486,13 @@ void level_map(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites
     check(game() == input::kRight, "also the same button again");
 
     allowed = false, map_hold::open();
-    for (int i = 0; i < 20; i++) game();
+    for (int i = 0; i < 50; i++) game();
     check(!map_hold::is_open(), "where the game allows no menu there is no map");
     allowed = true, game();
-    check(map_hold::is_open() && heard_now() == "SFX_SYS_MENU_OPEN1", "a wish waits half a second for the player to land");
+    check(map_hold::is_open() && heard_now() == "SFX_SYS_MENU_OPEN1", "a wish waits a second for the player to land");
     map_hold::close(), game(), heard_now();
     allowed = false, map_hold::open();
-    for (int i = 0; i < 40; i++) game();
+    for (int i = 0; i < 70; i++) game();
     allowed = true, game();
     check(!map_hold::is_open() && heard_now() == "SFX_SYS_SELECT_NG1", "then it ends with the sound for what is not possible");
     map_hold::open(), game(0x1000);

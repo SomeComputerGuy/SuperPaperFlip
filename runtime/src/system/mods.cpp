@@ -224,7 +224,8 @@ std::atomic<int> g_waited{0};  // how long the wish for another character is the
 void every_step(Cpu* c) {  // after the game's scripts, before the number of coins on the screen moves
     g_next = 0;
     if (wish && ++g_waited > kPatience) g_refused = g_refused || wish & kAloud, wish = 0;
-    if (g_refused.exchange(false) | map_hold::take_refused()) refusal(c);
+    const bool map_refused = map_hold::take_refused();
+    if (g_refused.exchange(false) || map_refused) refusal(c);
     if (!in_game() && (gifts || g_any_waiting)) forget_gifts();
     fill_bag(c);
     if (cheat(coins)) st32(g_pouch + 0x1C, kMostCoins);
