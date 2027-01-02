@@ -40,7 +40,8 @@ fs::path nfs_part(int i) {
 
 }  // namespace
 
-Files files_of(const fs::path& game) {
+Files files_of(const fs::path& chosen) {
+    const fs::path game = chosen.has_filename() ? chosen : chosen.parent_path();
     Files out;
     std::error_code e;
     std::string ending = game.extension().string();

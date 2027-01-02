@@ -40,12 +40,16 @@ void save_tests(const std::string& folder) {
     std::string err;
     check(saves::read(folder, files, err) && files.empty(), "a new folder for save files " + err);
     bool good = true;
-    for (int i = 1; i <= 14; i++) good &= saves::write(folder, "slot", Bytes(100, (uint8_t)i));
-    check(good && read(folder + "/slot") == Bytes(100, 14), "a save file is written");
-    check(count(folder + "/backups") == saves::kBackups && read(folder + "/backups/slot.13") == Bytes(100, 13) && read(folder + "/backups/slot.4") == Bytes(100, 4), "the last ones are kept");
+    for (int i = 1; i <= 14; i++) good &= saves::write(folder, "banner.bin", Bytes(100, (uint8_t)i));
+    check(good && read(folder + "/banner.bin") == Bytes(100, 14), "a save file is written");
+    check(count(folder + "/backups") == saves::kBackups && read(folder + "/backups/banner.bin.13") == Bytes(100, 13) && read(folder + "/backups/banner.bin.4") == Bytes(100, 4), "the last ones are kept");
 
-    std::ofstream(folder + "/slot.new") << "half";  // what a write leaves that did not end
-    check(saves::read(folder, files, err) && files.size() == 1 && files["slot"] == Bytes(100, 14) && !fs::exists(folder + "/slot.new"), "half a file is not read");
+    std::ofstream(folder + "/banner.bin.new") << "half";  // what a write leaves that did not end
+    check(saves::read(folder, files, err) && files.size() == 1 && files["banner.bin"] == Bytes(100, 14) && !fs::exists(folder + "/banner.bin.new"), "half a file is not read");
+    std::ofstream(folder + "/.DS_Store") << "x";
+    files.clear();
+    check(saves::read(folder, files, err, [](const std::string& name) { return name == "banner.bin"; }) && files.size() == 1, "files of others are not read");
+    fs::remove(folder + "/.DS_Store");
 
     {  // several threads at once: every write succeeds, and what is there is always one of them
         const std::string busy = folder + "/busy";
@@ -53,9 +57,9 @@ void save_tests(const std::string& folder) {
         std::vector<std::thread> threads;
         std::map<std::string, Bytes> none;
         saves::read(busy, none, err);
-        for (int t = 0; t < 4; t++) threads.emplace_back([&, t] { for (int i = 0; i < 40; i++) bad += !saves::write(busy, "slot", Bytes(5000 + t, (uint8_t)t)); });
+        for (int t = 0; t < 4; t++) threads.emplace_back([&, t] { for (int i = 0; i < 40; i++) bad += !saves::write(busy, "banner.bin", Bytes(5000 + t, (uint8_t)t)); });
         for (std::thread& t : threads) t.join();
-        const Bytes last = read(busy + "/slot");
+        const Bytes last = read(busy + "/banner.bin");
         check(!bad && last.size() >= 5000 && last == Bytes(last.size(), (uint8_t)(last.size() - 5000)) && count(busy + "/backups") <= saves::kBackups, "several threads write one save file");
         fs::remove_all(busy);
     }
@@ -64,7 +68,7 @@ void save_tests(const std::string& folder) {
     nand::clear();
     nand::add_folder("/tmp");
     constexpr uint32_t kPaths = 0x80100000;
-    check(nand::keep_on_device("/title/data", folder, err) && nand::find("/title/data/slot"), "the console has the save files " + err);
+    check(nand::keep_on_device("/title/data", folder, err) && nand::find("/title/data/banner.bin"), "the console has the save files " + err);
     const auto move = [&](const char* from, const char* to) {
         memset(ppc_ptr(kPaths), 0, 128), strcpy((char*)ppc_ptr(kPaths), from), strcpy((char*)ppc_ptr(kPaths + 64), to);
         const int32_t result = nand::control(8, kPaths, 0, 0);
@@ -78,14 +82,14 @@ void save_tests(const std::string& folder) {
     check(nand::closed("/title/data/slot2") == 0 && nand::settle() && read(folder + "/slot2") == Bytes(50, 8), "a save file that was written to is on the device when it is closed");
 
     // a folder where the new file should go: the write fails, and nothing else changes
-    fs::create_directories(folder + "/slot.new/in the way");
-    nand::add("/tmp/slot", Bytes(9, 9));
+    fs::create_directories(folder + "/banner.bin.new/in the way");
+    nand::add("/tmp/banner.bin", Bytes(9, 9));
     const uint32_t told = nand::not_kept();
-    check(move("/tmp/slot", "/title/data/slot") == nand::kNotWritten && read(folder + "/slot") == Bytes(100, 14) && *nand::find("/title/data/slot") == Bytes(100, 14) && nand::find("/tmp/slot"),
+    check(move("/tmp/banner.bin", "/title/data/banner.bin") == nand::kNotWritten && read(folder + "/banner.bin") == Bytes(100, 14) && *nand::find("/title/data/banner.bin") == Bytes(100, 14) && nand::find("/tmp/banner.bin"),
           "the game is told when a save file cannot be written, and the old one stays");
     check(nand::not_kept() == told + 1, "so is the player");
-    fs::remove_all(folder + "/slot.new");
-    check(move("/tmp/slot", "/title/data/slot") == 0 && read(folder + "/slot") == Bytes(9, 9), "it can be written again afterwards");
+    fs::remove_all(folder + "/banner.bin.new");
+    check(move("/tmp/banner.bin", "/title/data/banner.bin") == 0 && read(folder + "/banner.bin") == Bytes(9, 9), "it can be written again afterwards");
     nand::clear();
 
     // files that the game would take for a game of level 0

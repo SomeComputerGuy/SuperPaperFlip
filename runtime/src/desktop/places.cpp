@@ -6,6 +6,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -170,14 +171,14 @@ bool wait(Stage& stage, const windows::Options& options) {
 
 fs::path unfinished_backup() { return g_data / "backup-unfinished"; }
 
+static bool lock_beside(const fs::path& folder) {
+    std::error_code e;
+    const fs::path base = folder.parent_path(), found = fs::canonical(base, e);
+    return platform::lock_file(((e ? base : found) / ".superpaperflip.lock").string(), false);
+}
+
 bool lock() {
-    for (const Kind kind : {Kind::Save, Kind::States}) {
-        if (!all().custom(kind) || all().missing(kind)) continue;
-        std::error_code e;
-        const fs::path base = all().at(kind).parent_path(), found = fs::canonical(base, e);
-        if (!platform::lock_file(((e ? base : found) / ".superpaperflip.lock").string(), false)) return false;
-    }
-    return true;
+    return std::ranges::all_of(std::array{Kind::Save, Kind::States}, [](Kind kind) { return all().missing(kind) || lock_beside(all().at(kind)); });
 }
 
 bool reachable(Stage& stage, const windows::Options& options) {
@@ -221,9 +222,11 @@ bool reachable(Stage& stage, const windows::Options& options) {
 
 bool change(Stage& stage, const windows::Options& options) {
     folders::Job job;
-    const auto taken = at_start(stage, options, [] {
+    bool used = false;
+    const auto taken = at_start(stage, options, [&used] {
         folders::Job found;
         const folders::Waits waits = all().take(found);
+        used = waits == folders::Waits::Job && found.kind != Kind::Settings && !lock_beside(found.to);
         return std::pair(waits, found);
     });
     if (!taken) return false;
@@ -236,6 +239,7 @@ bool change(Stage& stage, const windows::Options& options) {
         return ask(stage, "folder_failed_title", why + "\n\n" + text("folder_failed_text", {shown(from)}), {{text("opt_ok"), Button::Main}}) != Stage::kClosed;
     };
     if (waits == folders::Waits::Stuck) return failed(text("folder_not_saved"));
+    if (used) return failed(text("pc_running"));
     struct Change {
         folders::Copy copy = {};
         std::atomic<float> done{0};

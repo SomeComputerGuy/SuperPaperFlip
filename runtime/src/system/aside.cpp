@@ -200,6 +200,7 @@ void wait_for_graphics() {
 void no_more() {
     if (!g_page) return;
     const Busy busy;
+    g_late = 0;
     std::ranges::fill(g_open, 1);
     each_open([](uint32_t first, uint32_t end) { may_write(first, end, true); });
 }

@@ -368,11 +368,13 @@ int newest() {
 void save_on_leave() {
     {
         const std::lock_guard lock(g_mutex);
-        if (g_hold || g_loading) return;
+        if (g_hold || g_loading || g_keeping) return;
     }
     want(kLastSlot, true);
     std::unique_lock lock(g_mutex);
-    if (!g_changed.wait_for(lock, kLeave, [] { return !g_save; })) LOG("[states] leaving: the game has not come to a place for a state yet");
+    if (g_changed.wait_for(lock, kLeave, [] { return !g_save; })) return;
+    LOG("[states] leaving: the game has not come to a place for a state yet");
+    if (live::disc_lost() && g_save == kLastSlot) g_save = 0, g_changed.notify_all();
 }
 
 void played(bool held) {

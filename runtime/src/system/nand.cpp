@@ -111,7 +111,7 @@ void clear() { settle(), g_files.clear(), g_folders = {"/"}, g_changed.clear(), 
 
 bool keep_on_device(const std::string& folder, const std::string& where, std::string& err) {
     std::map<std::string, std::vector<uint8_t>> files;
-    if (!saves::read(where, files, err)) return false;
+    if (!saves::read(where, files, err, [](const std::string& name) { return save_file::is_one(name) || name == "banner.bin"; })) return false;
     add_folder(folder);
     for (auto& [name, contents] : files) {
         if (save_file::is_one(name) && save_file::look(contents).state == save_file::State::Damaged) {

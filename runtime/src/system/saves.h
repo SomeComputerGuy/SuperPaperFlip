@@ -16,7 +16,7 @@ namespace console::saves {
 constexpr uint32_t kBackups = 10;  // for each file
 
 // false: the folder cannot be made or read
-bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err);
+bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err, bool (*ours)(const std::string& name) = nullptr);
 // Both return false when the device may not have the change. Mostly the file is the one before then, but a change whose last
 // step failed, the flush of its folder, is there and may be gone after a power cut.
 bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents);

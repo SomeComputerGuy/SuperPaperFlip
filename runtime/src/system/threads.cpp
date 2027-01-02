@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <semaphore>
 #include <type_traits>
 #include <utility>
@@ -81,6 +82,12 @@ void load(Cpu* c, uint32_t t) {
     for (uint32_t i = 0; i < 8; i++) c->gqr[i] = ld32(t + kGqr + 4 * i);
 }
 
+std::mutex g_waking;
+void wake(GuestThread* thread) {
+    const std::lock_guard lock(g_waking);
+    thread->turn.release();
+}
+
 void run(GuestThread* thread, uint32_t t) {
     platform::set_thread_high_priority();
     platform::prefer_big_cores();
@@ -106,6 +113,7 @@ void run(GuestThread* thread, uint32_t t) {
         }
         fatal("a thread of the game (%08X) ran past its end", t);
     }
+    { const std::lock_guard lock(g_waking); }
     delete thread;
 }
 
@@ -115,7 +123,7 @@ GuestThread* host_thread(uint32_t t) {
         if (ld32(t + kPc) == it->second->pc && ld32(t + 4) == it->second->stack) return it->second;
         // The game has ended that thread from outside and uses its OSThread again.
         it->second->over = true;
-        it->second->turn.release();
+        wake(it->second);
         g_threads.erase(it);
     }
     auto* thread = new GuestThread;
@@ -132,7 +140,7 @@ void change_to(Cpu* c, uint32_t t) {
     next->cpu.preempt = g_at_function ? kAtFunction : 0;
     g_running = next;
     const bool over = me->over;  // later the next one may set it, and releases this one then
-    next->turn.release();
+    wake(next);
     if (!over) me->turn.acquire();
     if (me->over) longjmp(me->end, 1);
 }
@@ -426,14 +434,14 @@ bool threads_fit(const std::vector<uint8_t>& data) { return read_threads(data, n
 void load_threads(const std::vector<uint8_t>& data) {
     GuestThread* me = g_running;
     for (const auto& [address, t] : g_threads)
-        if (t != me) t->over = true, t->turn.release();
+        if (t != me) t->over = true, wake(t);
     g_threads.clear();
     read_threads(data, &g_threads);
     for (const auto& [address, t] : g_threads) pthread_detach(platform::deep_thread([t, address] { run(t, address); }));
     g_running = g_threads.at(ld32(kCurrentThread));
     g_running->took_state = true;
     g_running->cpu.budget = g_running->left.budget;
-    g_running->turn.release();
+    wake(g_running);
     longjmp(me->end, 1);
 }
 

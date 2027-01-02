@@ -184,7 +184,7 @@ bool put_in_place(FILE* f, bool written, const std::string& part, const std::str
     return false;
 }
 
-bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err) {
+bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>& files, std::string& err, bool (*ours)(const std::string& name)) {
     const std::lock_guard lock(g_one);
     std::error_code e;
     fs::create_directories(folder, e);
@@ -195,7 +195,7 @@ bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>
         const std::string name = it->path().filename().string();
         const bool file = it->is_regular_file(e);
         if (e) break;
-        if (!file) continue;
+        if (!file || (ours && !ours(name))) continue;
         if (!read_file(folder + "/" + name, files[name])) return err = "cannot read the save file " + folder + "/" + name, false;
     }
     return e ? (err = "cannot read the folder for save files " + folder, false) : true;

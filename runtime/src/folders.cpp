@@ -331,7 +331,7 @@ bool same(const fs::path& a, const fs::path& b) {
     std::error_code e;
     if (fs::equivalent(a, b, e) && !e) return true;
     const fs::path x = fs::weakly_canonical(a, e), y = fs::weakly_canonical(b, e);
-    return x == y;
+    return x.empty() || y.empty() ? a.lexically_normal() == b.lexically_normal() : x == y;
 }
 
 bool inside(const fs::path& path, const fs::path& folder) {

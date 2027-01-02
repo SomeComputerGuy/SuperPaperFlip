@@ -7,6 +7,7 @@
 #include "../guest_map.h"
 #include "../hardware.h"
 #include "../runtime.h"
+#include "aside.h"
 #include "devices.h"
 #include "interrupts.h"
 #include "ios.h"
@@ -88,6 +89,7 @@ void load_state(const Bytes& state, void (*memory)()) {
     {
         Parts p;
         if (!read(state, p)) fatal("a state that does not fit is loaded");
+        aside::no_more();
         if (g_graphics_part.load) g_graphics_part.load(p.graphics, memory);
         else memory();
         own_words::state_loaded();

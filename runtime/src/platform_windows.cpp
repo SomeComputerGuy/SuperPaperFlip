@@ -171,10 +171,14 @@ static DWORD rename_once(const std::wstring& from, const std::wstring& to) {
     return done || MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 0 : GetLastError();
 }
 
+static void may_be_replaced(const std::wstring& path) {
+    if (const DWORD now = GetFileAttributesW(path.c_str()); now != INVALID_FILE_ATTRIBUTES && (now & FILE_ATTRIBUTE_READONLY)) SetFileAttributesW(path.c_str(), now & ~FILE_ATTRIBUTE_READONLY);
+}
+
 int __wrap_rename(const char* from, const char* to) {
     const std::wstring a = wide(from), b = wide(to);
     // elsewhere a "read-only" file can be replaced too (the flag for it is refused before Windows 10 1809)
-    if (const DWORD now = GetFileAttributesW(b.c_str()); now != INVALID_FILE_ATTRIBUTES && (now & FILE_ATTRIBUTE_READONLY)) SetFileAttributesW(b.c_str(), now & ~FILE_ATTRIBUTE_READONLY);
+    may_be_replaced(b);
     const DWORD e = until_free(true, [&] { return rename_once(a, b); });
     return e ? failed(e) : 0;
 }
@@ -186,6 +190,10 @@ void __wrap__ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE
     until_free(true, [&] {
         e.clear();
         __real__ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE(from, to, &e);
+        if (std::error_code f; e == std::errc::permission_denied && std::filesystem::is_regular_file(from, f)) {
+            may_be_replaced(to.native());
+            if (!rename_once(from.native(), to.native())) e.clear();
+        }
         return e == std::errc::permission_denied ? ERROR_ACCESS_DENIED : ERROR_SUCCESS;
     });
     if (error) *error = e;
