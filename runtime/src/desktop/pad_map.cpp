@@ -14,7 +14,7 @@ constexpr int kLentBase = -2;  // written in the place of a lent button: this mi
 constexpr int kFirstFunctions = 15;  // before the others could be chosen
 constexpr uint32_t kBits[kFunctions] = {input::kEast, input::kSouth, input::kShoulderRight, input::kWest, input::kNorth, input::kTriggerLeft, input::kTriggerRight, input::kShoulderLeft,
                                         0, input::kSelect, 0, input::kPadUp, input::kPadDown, input::kPadLeft, input::kPadRight,
-                                        0, 0, 0, 0, 0, 0, 0, 0, input::kFastForward, 0, 0};
+                                        0, 0, 0, 0, 0, 0, 0, 0, input::kFastForward, 0, 0, 0};
 constexpr struct { Function function; int key; } kMoreKeys[] = {
     {kJump, SDL_SCANCODE_K}, {kPlus, SDL_SCANCODE_KP_ENTER}, {kPlus, SDL_SCANCODE_BACKSPACE},
     {kUp, SDL_SCANCODE_W}, {kDown, SDL_SCANCODE_S}, {kLeft, SDL_SCANCODE_A}, {kRight, SDL_SCANCODE_D}};
@@ -49,6 +49,7 @@ Map by_place(bool right_stick) {
                   {kShake, kLeftTrigger}, {kShakeToo, kRightTrigger}, {kPointer, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {kOptions, SDL_GAMEPAD_BUTTON_START}, {kPlus, SDL_GAMEPAD_BUTTON_BACK},
                   {kUp, SDL_GAMEPAD_BUTTON_DPAD_UP}, {kDown, SDL_GAMEPAD_BUTTON_DPAD_DOWN}, {kLeft, SDL_GAMEPAD_BUTTON_DPAD_LEFT}, {kRight, SDL_GAMEPAD_BUTTON_DPAD_RIGHT}});
     if (right_stick) m.code[kPointer] = kNone;
+    m.code[kMap] = right_stick ? SDL_GAMEPAD_BUTTON_LEFT_SHOULDER : std::exchange(m.code[kFlipToo], kNone);
     return m;
 }
 
@@ -117,11 +118,11 @@ bool Map::shuts_settings(int f, int to, const Map& usual) const {
 }
 
 uint32_t bits(int function) { return function == kNone ? 0 : kBits[function]; }
-bool of_the_app(int function) { return (function >= kSaveState && function <= kFullscreen) || function == kNextCharacter || function == kNextPixl || function == kOptions || function == kOptionsToo; }
+bool of_the_app(int function) { return (function >= kSaveState && function <= kFullscreen) || function == kNextCharacter || function == kNextPixl || function == kMap || function == kOptions || function == kOptionsToo; }
 
 Map usual_keys() {
     return with({{kJump, SDL_SCANCODE_SPACE}, {kPixl, SDL_SCANCODE_J}, {kFlipToo, SDL_SCANCODE_I}, {kQuick, SDL_SCANCODE_L}, {kFlip, SDL_SCANCODE_F}, {kShake, SDL_SCANCODE_R}, {kPointer, SDL_SCANCODE_Q},
-                 {kPlus, SDL_SCANCODE_RETURN}, {kUp, SDL_SCANCODE_UP}, {kDown, SDL_SCANCODE_DOWN}, {kLeft, SDL_SCANCODE_LEFT}, {kRight, SDL_SCANCODE_RIGHT}});
+                 {kPlus, SDL_SCANCODE_RETURN}, {kUp, SDL_SCANCODE_UP}, {kDown, SDL_SCANCODE_DOWN}, {kLeft, SDL_SCANCODE_LEFT}, {kRight, SDL_SCANCODE_RIGHT}, {kMap, SDL_SCANCODE_M}});
 }
 
 bool key_assignable(int code) {
@@ -142,7 +143,7 @@ std::string write(const Map& map) {
     return s;
 }
 
-std::optional<Map> read(const std::string& s, bool keys) {
+std::optional<Map> read(const std::string& s, const Map& usual, bool keys) {
     const std::vector<int> all = numbers(s);
     if (all.size() < kFirstFunctions || all.size() > kFunctions) return std::nullopt;
     Map m;
@@ -151,6 +152,8 @@ std::optional<Map> read(const std::string& s, bool keys) {
         if (code != kNone && !(keys ? key_assignable(code) : of_pad(code))) return std::nullopt;
         (all[i] < kNone ? m.lent : m.code)[i] = code;
     }
+    for (size_t i = all.size(); i < kFunctions; i++)
+        if (m.function(usual.code[i]) == kNone && std::ranges::find(m.lent, usual.code[i]) == m.lent.end()) m.code[i] = usual.code[i];
     return m;
 }
 
@@ -159,6 +162,14 @@ MenuButtons menu_buttons(const Map& map, const Map& usual) {
     const int select = map.code[kJump] == b ? b : a;
     const bool on_the_right = pixl >= SDL_GAMEPAD_BUTTON_SOUTH && pixl <= SDL_GAMEPAD_BUTTON_NORTH;
     return {select, on_the_right && pixl != select ? pixl : select == a ? b : a};
+}
+
+MapButtons map_buttons(const Map& map, const Map& usual) {
+    const MenuButtons menu = menu_buttons(map, usual);
+    MapButtons b{menu.select, menu.back, kNone, kNone};
+    for (const int f : {kQuick, kFlip, kPixl, kJump})
+        if (const int code = usual.code[f]; code != b.select && code != b.back) (b.mario == kNone ? b.mario : b.guide) = code;
+    return b;
 }
 
 Push scaled(Push p, const Zone& zone) {

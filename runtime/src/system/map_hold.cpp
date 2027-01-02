@@ -9,7 +9,7 @@ namespace {
 
 constexpr int kSteps = 30;
 
-std::atomic<bool> g_on{false}, g_open{false}, g_holds{false}, g_wish{false}, g_fresh{false};
+std::atomic<bool> g_on{false}, g_open{false}, g_holds{false}, g_wish{false}, g_menu{false}, g_fresh{false};
 bool g_refused = false;
 int g_waited = 0, g_unasked = 0;
 uint32_t g_kept = 0;
@@ -24,11 +24,16 @@ void set_on(bool on) {
 bool on() { return g_on; }
 
 void open() {
-    if (g_on && !g_open) g_fresh = true, g_wish = true;
+    if (g_on && !g_open) g_fresh = true, g_menu = false, g_wish = true;
 }
 
-void close() { g_open = g_wish = false; }
+void close() { g_open = g_wish = g_menu = false; }
 bool is_open() { return g_open; }
+void game_menu() {
+    close();
+    g_fresh = g_menu = true;
+}
+
 bool holds() { return g_open || g_holds; }
 
 void state_loaded() {
@@ -38,7 +43,7 @@ void state_loaded() {
 
 input::Remote read(input::Remote remote) {
     if (g_fresh.exchange(false)) g_waited = 0;
-    if (g_wish && ++g_waited > kSteps) g_wish = false, g_refused = true;
+    if ((g_wish || menu_wanted()) && ++g_waited > kSteps) g_wish = g_menu = false, g_refused = true;
     if (holds() && ++g_unasked > kSteps) g_open = g_holds = false;
     if (holds()) {
         g_kept = remote.buttons;
@@ -51,7 +56,8 @@ input::Remote read(input::Remote remote) {
 }
 
 bool wanted() { return g_wish; }
-void forget() { g_wish = false; }
+bool menu_wanted() { return g_menu && !holds(); }
+void forget() { g_wish = g_menu = false; }
 
 void opened() {
     if (g_wish.exchange(false)) g_open = g_holds = true;

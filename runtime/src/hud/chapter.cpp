@@ -267,6 +267,14 @@ Counts chapter_counts(int room, const State& s, int spoilers) {
         if (m.room == room && is_there(m, s) && shown(m, s, spoilers)) out[(size_t)kind_of(m)] += m.count;
     return out;
 }
+Counts chapter_taken(int room, const State& s, int spoilers) {
+    Counts out{};
+    for (const ChapterMark& m : kMarks) {
+        const bool flagged = m.done >= 0 && s.flag((uint32_t)m.done), passed = m.done < 0 && s.story > m.to;
+        if (m.room == room && kind_of(m) == art::Sign::Things && (flagged || passed) && shown(m, s, spoilers)) out[(size_t)art::Sign::Things] += m.count;
+    }
+    return out;
+}
 bool chapter_hides(int room, const State& s, int spoilers) {
     return std::ranges::any_of(kMarks, [&](const ChapterMark& m) { return m.room == room && is_there(m, s) && !shown(m, s, spoilers); });
 }
@@ -281,15 +289,21 @@ art::Sign chapter_button(const ChapterMark& m) { return kind_of(m); }
 std::string chapter_written(int from, int to, const State& s) { return written(from, to, s.story); }
 const char* chapter_number(int room, const State& s) { return number_of(room, s.story); }
 
-std::vector<int> chapter_cards(int room, const State& s) {
+namespace {
+std::vector<int> cards_of(int room) {
     if (room < 0) return {};
     const auto part = [](int r) { return kRooms[r].page >= 0 ? std::to_string(kRooms[r].page) : std::string(kRooms[r].name, 3); };
     const std::string own = part(room);
     std::vector<int> out;
-    for (const ChapterCard& c : kCards) {
-        const int bit = c.card - 282;
-        if (part(c.room) == own && !(s.cards[bit / 32] >> bit % 32 & 1) && std::ranges::find(out, (int)c.card) == out.end()) out.push_back(c.card);
-    }
+    for (const ChapterCard& c : kCards)
+        if (part(c.room) == own && std::ranges::find(out, (int)c.card) == out.end()) out.push_back(c.card);
+    return out;
+}
+}
+int chapter_card_count(int room) { return (int)cards_of(room).size(); }
+std::vector<int> chapter_cards(int room, const State& s) {
+    std::vector<int> out = cards_of(room);
+    std::erase_if(out, [&](int card) { return s.cards[(card - 282) / 32] >> (card - 282) % 32 & 1; });
     return out;
 }
 // The game takes the first text whose number is not below the story's.

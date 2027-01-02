@@ -38,6 +38,7 @@
 #include "last_session.h"
 #include "lossless.h"
 #include "lost_disc.h"
+#include "map_view.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
 #include "overlay.h"
@@ -576,6 +577,13 @@ Row switched_page(const char* label, ui::Rows rows, std::initializer_list<const 
 std::vector<Row> mods() {
     return {heading("opt_group_modifiers"), switched_page("opt_group_challenge", challenges_page, {"hard", "other_enemies"}), switched_page("opt_group_cheats", cheats_page, {"cheats"}),
             heading("opt_group_playing"),
+            {.kind = Row::Open, .label = text("opt_open_map"), .act = [](int) {
+                 g_leaving = true;
+                 map_view::open();
+             }, .enabled = options::in_use("level_map", 1) != 0},
+            toggle("page_level_map", "opt_level_map_hint", "level_map", true),
+            toggle("opt_page_boss_hp", "opt_page_boss_hp_hint", "page_boss_hp", false),
+            choice("opt_page_spoilers", "opt_page_spoilers_hint", "page_spoilers", {0, 1, 2}, ui::text_list("page_spoilers"), 0),
             toggle("opt_free_walk", "opt_free_walk_hint", "free_walk", false),
             toggle("opt_health_bars", "opt_health_bars_hint", "health_bars", false),
             toggle("opt_hud_away", "opt_hud_away_hint", "hud_away", false),

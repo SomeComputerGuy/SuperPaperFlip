@@ -2147,7 +2147,8 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (page) page->prepare();
     const int tvMode = fit_mode();
-    Screen& game = page ? R.tv : enlarged(R.tv, picture_shape(g_sc), g_sc.extent, tvMode, 0);
+    const bool shows_game = !page || page->over_game();
+    Screen& game = !shows_game ? R.tv : enlarged(R.tv, picture_shape(g_sc), g_sc.extent, tvMode, 0);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
@@ -2166,10 +2167,8 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
+    if (const PresentPipelines& pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline; pipe && shows_game && drawn) draw_screen(cmd, pipe, game, picture_shape(g_sc), g_sc.extent, tvMode, 0, true);
     if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
-    else if (const PresentPipelines& pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
-        if (drawn) draw_screen(cmd, pipe, game, picture_shape(g_sc), g_sc.extent, tvMode, 0, true);
-    }
     vkCmdEndRenderPass(cmd);
     on_complete([free = to.free] { g_acquire_free.push_back(free); });
     to.submitId = submit({to.free}, {g_sc.renderDone[idx]});
@@ -3936,7 +3935,10 @@ void swap() {
     if (g_dump_frames.count(R.frame)) dump_tv(R.frame), dump_between();
     present_drc_window();
     const unsigned window = g_first_picture.window();
-    if (page_over_game() || !present()) submit();
+    if (DrcPage* const page = page_over_game()) {
+        if (page->over_game() && gen_on()) fg_wait_present(true);
+        if (!page->over_game() || !present_frame(page)) submit();
+    } else if (!present()) submit();
     else {
         const std::unique_lock<std::mutex> wl = window_for_drawing();
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, true, window);

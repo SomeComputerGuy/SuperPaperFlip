@@ -9,6 +9,7 @@
 
 #include "../art/icons.h"
 #include "../art/signs.h"
+#include "hands.h"
 #include "live.h"
 #include "plan.h"
 #include "raster.h"
@@ -17,7 +18,9 @@ namespace hud {
 
 // The app's own words on it, in the player's language (LevelPage.java has them in this order).
 enum class Word : uint8_t { Hp, Score, Coins, Pixls, Items, GameMenu, Settings, TapAgain, Close, WhatNext,
-                            People, Shops, Things, Save, Places, Cards, Shown, Hidden, RoomMap, LevelMap, kWords, None = kWords };
+                            People, Shops, Things, Save, Places, Cards, Shown, Hidden, RoomMap, LevelMap, Guide,
+                            KeyHere, KeyLetter, KeyStory, KeyPale, KeyLands, KeyHalf, KeyThings, KeyPlaces, KeyCards, KeyCounts,
+                            HandMove, HandZoom, HandMap, HandMario, HandLetter, HandRow, HandBack, HandGuide, kWords, None = kWords };
 
 struct Piece {
     enum Kind : uint8_t {
@@ -59,6 +62,7 @@ struct Order {
         GameMenu,  // the button for the game's own menu is pressed
         OwnMenu,   // the app's menu opens or closes
         Filters,   // `value` is kept for the next start: Choices::hidden
+        Leave,
     } what = Nothing;
     int value = 0;
     enum Sound : uint8_t { Silent, Cursor, Decide, Cancel } sound = Silent;  // of the app's menus
@@ -93,6 +97,9 @@ public:
     void choose(const Choices& c);
     Order touch(Finger what, float x, float y, int fingers = 1, float apart = 0);
     void wheel(float steps, float x, float y);
+    void hand(bool on, const Marks& marks = {});
+    bool handed() const;
+    Order steer(const Hands& hands, float seconds);
     const std::string& text(int which) const;
     std::vector<Spoken> spoken();
 

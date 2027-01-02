@@ -9,11 +9,13 @@ bool on();
 void open();
 void close();
 bool is_open();
+void game_menu();
 bool holds();
 void state_loaded();
 input::Remote read(input::Remote remote);
 
 bool wanted();
+bool menu_wanted();
 void forget();
 void opened();
 bool stays();

@@ -500,6 +500,15 @@ void level_map(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites
     step = Closed, game();
     check(step == Closed, "and the wish is gone");
 
+    map_hold::open(), game(), heard_now();
+    map_hold::game_menu(), game();
+    check(step == Closed && !map_hold::holds() && heard_now() == "SFX_SYS_MENU_CLOSE1", "on the way to the game's own menu the map closes");
+    game();
+    check(step == Page && !map_hold::holds(), "then that menu opens");
+    step = Closed;
+    for (int i = 0; i < 40; i++) game();
+    check(step == Closed && heard_now().empty(), "once");
+
     map_hold::open(), game();
     mods::state_loaded(), step = Ours, heard_now();
     check(!map_hold::holds(), "a loaded state ends the map");

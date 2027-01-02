@@ -12,10 +12,10 @@ namespace desktop::pad_map {
 
 enum Function {
     kJump, kPixl, kFlipToo, kQuick, kFlip, kShake, kShakeToo, kPointer, kOptions, kPlus, kOptionsToo, kUp, kDown, kLeft, kRight,
-    kPointUp, kPointDown, kPointLeft, kPointRight, kSaveState, kLoadState, kMute, kFullscreen, kFast, kNextCharacter, kNextPixl, kFunctions
+    kPointUp, kPointDown, kPointLeft, kPointRight, kSaveState, kLoadState, kMute, kFullscreen, kFast, kNextCharacter, kNextPixl, kMap, kFunctions
 };
 // as the options list them
-constexpr Function kOrder[kFunctions] = {kJump, kPixl, kFlip, kFlipToo, kQuick, kPointer, kShake, kShakeToo, kPlus, kOptions, kOptionsToo, kUp, kDown, kLeft, kRight,
+constexpr Function kOrder[kFunctions] = {kJump, kPixl, kFlip, kFlipToo, kQuick, kPointer, kShake, kShakeToo, kPlus, kMap, kOptions, kOptionsToo, kUp, kDown, kLeft, kRight,
                                          kPointUp, kPointDown, kPointLeft, kPointRight, kFast, kNextCharacter, kNextPixl, kSaveState, kLoadState, kMute, kFullscreen};
 // buttons beside those of SDL_GamepadButton
 constexpr int kNone = -1, kLeftTrigger = 100, kRightTrigger = 101;
@@ -58,7 +58,7 @@ bool key_assignable(int code);
 std::vector<int> more_keys(const Map& keys, int function);  // which do it too until they are given to something else
 
 std::string write(const Map& map);
-std::optional<Map> read(const std::string& written, bool keys = false);
+std::optional<Map> read(const std::string& written, const Map& usual, bool keys = false);
 
 // In the menus the button that jumps selects, if it is the A or the B of the usual map, else its A does. The one for the Pixl goes back,
 // if it is one of the four on the right and does not select, else the other one of A and B.
@@ -66,6 +66,10 @@ struct MenuButtons {
     int select, back;
 };
 MenuButtons menu_buttons(const Map& map, const Map& usual);
+struct MapButtons {
+    int select, back, mario, guide;
+};
+MapButtons map_buttons(const Map& map, const Map& usual);
 
 constexpr int kStickStep = 5, kDeadMost = 45, kFullLeast = 50;
 struct Zone {

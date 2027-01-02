@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "../hud/hands.h"
 #include "button_names.h"
 #include "pad_map.h"
 
@@ -23,6 +24,10 @@ struct Press {
     bool down;
 };
 bool next(Press& press);  // of the controllers while hold() is on
+
+void on_map(bool on);
+hud::Hands hands();
+hud::Marks marks();
 
 // The controller whose settings the options show: the one used last. Without one: those of every controller that has none of its own.
 button_names::Pad last();

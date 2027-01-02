@@ -36,7 +36,10 @@ final class LevelPage extends View {
     private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, PARAGRAPH = 4, FIELD = 5, END = 6;  // Piece::Kind
     private static final int[] WORD = {R.string.page_hp, R.string.page_score, R.string.page_coins, R.string.page_pixls, R.string.page_items, R.string.page_game_menu, R.string.page_settings,
             R.string.page_tap_again, R.string.page_close, R.string.page_what_next, R.string.page_people, R.string.page_shops, R.string.page_things, R.string.page_save, R.string.page_places,
-            R.string.page_cards, R.string.page_shown, R.string.page_hidden, R.string.page_room_map, R.string.page_level_map};  // hud::Word
+            R.string.page_cards, R.string.page_shown, R.string.page_hidden, R.string.page_room_map, R.string.page_level_map,
+            R.string.page_guide, R.string.page_key_here, R.string.page_key_letter, R.string.page_key_story, R.string.page_key_pale, R.string.page_key_lands, R.string.page_key_half, R.string.page_key_things,
+            R.string.page_key_places, R.string.page_key_cards, R.string.page_key_counts, R.string.page_hand_move, R.string.page_hand_zoom, R.string.page_hand_map, R.string.page_hand_mario, R.string.page_hand_letter,
+            R.string.page_hand_row, R.string.page_hand_back, R.string.page_hand_guide};  // hud::Word
     private static final int DOWN = 0, MOVES = 1, UP = 2, LOST = 3;  // hud::Finger
     private static final int[] SOUND = {-1, MenuSounds.CURSOR, MenuSounds.DECIDE, MenuSounds.CANCEL};  // hud::Order::Sound
     private static final int OWN_MENU = 16, FILTERS = 32;

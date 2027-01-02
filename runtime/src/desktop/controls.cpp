@@ -49,7 +49,7 @@ struct Open {
 std::vector<Open> g_pads;
 SDL_JoystickID g_last = 0;     // the controller used last
 bool g_keys_used = false;      // the keyboard or the mouse was used after it
-bool g_held = false, g_options = false;
+bool g_held = false, g_options = false, g_on_map = false;
 std::deque<Press> g_presses;
 Map g_keys = pad_map::usual_keys();
 std::set<int> g_ignored_keys;
@@ -146,7 +146,35 @@ void send() {
     live::controls().keys(g_keys.function(SDL_SCANCODE_U) == pad_map::kNone && key_down(SDL_SCANCODE_U) ? input::kB : 0, false);  // the Remote's B, for which the game has no use
 }
 
+using hud::Hands;
+constexpr struct { int key; uint32_t does; } kMapKeys[] = {
+    {SDL_SCANCODE_RETURN, Hands::Accept}, {SDL_SCANCODE_ESCAPE, Hands::Back}, {SDL_SCANCODE_Y, Hands::Mario}, {SDL_SCANCODE_X, Hands::Guide},
+    {SDL_SCANCODE_UP, Hands::Up}, {SDL_SCANCODE_DOWN, Hands::Down}, {SDL_SCANCODE_LEFT, Hands::Left}, {SDL_SCANCODE_RIGHT, Hands::Right},
+    {SDL_SCANCODE_SPACE, Hands::Accept}, {SDL_SCANCODE_KP_ENTER, Hands::Accept}, {SDL_SCANCODE_BACKSPACE, Hands::Back}};
+constexpr int kMoveKeys[] = {SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D}, kCloserKeys[] = {SDL_SCANCODE_PAGEUP, SDL_SCANCODE_EQUALS, SDL_SCANCODE_KP_PLUS},
+              kFartherKeys[] = {SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_MINUS, SDL_SCANCODE_KP_MINUS};
+
+uint32_t key_on_map(int code) {
+    const auto at = std::ranges::find_if(kMapKeys, [code](const auto& k) { return k.key == code; });
+    return at == std::end(kMapKeys) || g_keys.code[pad_map::kMap] == code ? 0 : at->does;
+}
+
+uint32_t button_on_map(const Open& p, int button) {
+    if (p.map.code[pad_map::kMap] == button) return 0;
+    const pad_map::MapButtons b = pad_map::map_buttons(p.map, button_names::usual(p.about));
+    return button == b.select                       ? Hands::Accept
+           : button == b.back                       ? Hands::Back
+           : button == b.mario                      ? Hands::Mario
+           : button == b.guide                      ? Hands::Guide
+           : button == SDL_GAMEPAD_BUTTON_DPAD_UP    ? Hands::Up
+           : button == SDL_GAMEPAD_BUTTON_DPAD_DOWN  ? Hands::Down
+           : button == SDL_GAMEPAD_BUTTON_DPAD_LEFT  ? Hands::Left
+           : button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? Hands::Right
+                                                     : 0;
+}
+
 void does_now(int function) {
+    if (g_on_map && (function == pad_map::kNextCharacter || function == pad_map::kNextPixl)) return;
     if (function == pad_map::kOptions || function == pad_map::kOptionsToo) g_options = true;
     else if (function != pad_map::kNone && pad_map::of_the_app(function)) shortcuts::run(function);
 }
@@ -172,7 +200,7 @@ void pressed(SDL_JoystickID id, int button, bool down) {
         return;
     }
     if (down && button == SDL_GAMEPAD_BUTTON_GUIDE) g_options = true;
-    else if (down) does_now(p->map.function(button));
+    else if (down && !(g_on_map && button_on_map(*p, button))) does_now(p->map.function(button));
     send();
 }
 
@@ -212,7 +240,9 @@ void remove(SDL_JoystickID id) {
 }
 
 void key_pressed(int code, bool alt) {
-    if (code == SDL_SCANCODE_ESCAPE) g_options = true;
+    const bool on_map = g_on_map && key_on_map(code);
+    if (code == SDL_SCANCODE_ESCAPE && !on_map) g_options = true;
+    if (on_map) return use_keys();
     const int function = alt && code == SDL_SCANCODE_RETURN ? pad_map::kNone : function_of_key(code);
     if (function == pad_map::kNone) return;
     use_keys();
@@ -386,6 +416,45 @@ void hold(bool on) {
     send();
 }
 
+void on_map(bool on) { g_on_map = on; }
+
+Hands hands() {
+    Hands h;
+    if (g_held || steam_overlay::open()) return h;
+    for (const Open& p : g_pads) {
+        for (const int button : p.down)
+            if (!p.ignored.contains(button)) h.keys |= button_on_map(p, button);
+        const Push left = pad_map::scaled(pushed(p.sdl, false), p.sticks.left), right = pad_map::scaled(pushed(p.sdl, true), p.sticks.right);
+        h.x += left.x, h.y += left.y, h.zoom -= right.y;
+        for (const auto& [trigger, way] : {std::pair{pad_map::kRightTrigger, 1.0f}, {pad_map::kLeftTrigger, -1.0f}})
+            if (p.down.contains(trigger) && p.map.code[pad_map::kMap] != trigger) h.zoom += way;
+    }
+    const auto down = [](int key) { return g_keys.code[pad_map::kMap] != key && key_down(key); };
+    for (const auto& k : kMapKeys)
+        if (down(k.key)) h.keys |= k.does;
+    h.y += (float)down(kMoveKeys[2]) - (float)down(kMoveKeys[0]), h.x += (float)down(kMoveKeys[3]) - (float)down(kMoveKeys[1]);
+    h.zoom += (float)std::ranges::any_of(kCloserKeys, down) - (float)std::ranges::any_of(kFartherKeys, down);
+    if (const float far = std::hypot(h.x, h.y); far > 1) h.x /= far, h.y /= far;
+    h.zoom = std::clamp(h.zoom, -1.0f, 1.0f);
+    return h;
+}
+
+hud::Marks marks() {
+    const auto both = [](const std::string& a, const std::string& b) { return a.empty() || b.empty() ? a + b : a + " " + b; };
+    const Open* p = g_keys_used ? nullptr : find(g_last);
+    if (!p) {
+        const auto key = [](int code) { return g_keys.code[pad_map::kMap] == code ? "" : button_names::key(code); };
+        const auto of = [&](uint32_t does) { return key(std::ranges::find_if(kMapKeys, [does](const auto& k) { return k.does == does; })->key); };
+        return {both(both(key(kMoveKeys[0]), key(kMoveKeys[1])), both(key(kMoveKeys[2]), key(kMoveKeys[3]))), both(key(kCloserKeys[0]), key(kFartherKeys[0])), of(Hands::Accept), of(Hands::Mario),
+                both(of(Hands::Left), of(Hands::Right)), both(of(Hands::Up), of(Hands::Down)), of(Hands::Back), of(Hands::Guide)};
+    }
+    const auto mark = [&](int button) { return button == p->map.code[pad_map::kMap] ? "" : button_names::short_mark(p->about, button); };
+    const pad_map::MapButtons b = pad_map::map_buttons(p->map, button_names::usual(p->about));
+    const std::string triggers = both(mark(pad_map::kLeftTrigger), mark(pad_map::kRightTrigger));
+    return {p->about.wii_remote ? "" : ui::text("stick_left"), p->about.one_stick ? triggers : ui::text("stick_right"), mark(b.select), mark(b.mario),
+            both(mark(SDL_GAMEPAD_BUTTON_DPAD_LEFT), mark(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)), both(mark(SDL_GAMEPAD_BUTTON_DPAD_UP), mark(SDL_GAMEPAD_BUTTON_DPAD_DOWN)), mark(b.back), mark(b.guide)};
+}
+
 bool next(Press& press) {
     if (g_presses.empty()) return false;
     press = g_presses.front();
@@ -397,8 +466,8 @@ Pad last() { return about(g_last); }
 
 Map map(const Pad& pad) {
     if (!pad.key.empty())
-        if (const auto own = pad_map::read(options::word(setting(kButtons, pad)))) return *own;
-    return pad_map::read(options::word(kButtons)).value_or(button_names::usual(pad));
+        if (const auto own = pad_map::read(options::word(setting(kButtons, pad)), button_names::usual(pad))) return *own;
+    return pad_map::read(options::word(kButtons), button_names::usual(pad)).value_or(button_names::usual(pad));
 }
 
 Map map_of(SDL_JoystickID id) { return map(about(id)); }
@@ -445,7 +514,7 @@ Push stick(SDL_JoystickID id, bool right) {
     return p ? pushed(p->sdl, right) : Push{};
 }
 
-Map keys() { return pad_map::read(options::word(kKeys), true).value_or(pad_map::usual_keys()); }
+Map keys() { return pad_map::read(options::word(kKeys), pad_map::usual_keys(), true).value_or(pad_map::usual_keys()); }
 
 void keep_keys(const Map& map) {
     options::set(kKeys, pad_map::write(map));
@@ -473,6 +542,7 @@ std::string in_use(int function) {
 std::string settings_in_use() {
     for (const int f : {pad_map::kOptions, pad_map::kOptionsToo})
         if (const std::string name = in_use(f); !name.empty()) return name;
+    if (const Open* p = g_keys_used ? nullptr : find(g_last); p && p->about.wii_remote) return "HOME";
     return "Esc";
 }
 

@@ -43,7 +43,8 @@ std::map<std::string, std::string> all_of(const std::string& start) {
 }
 }  // namespace desktop::options
 
-namespace desktop::shortcuts { void run(int) {} }
+static int g_ran = desktop::pad_map::kNone;
+namespace desktop::shortcuts { void run(int function) { g_ran = function; } }
 static redraw::buttons::Marks g_marks;
 namespace redraw::buttons { void use(const Marks& m) { g_marks = m; } }
 
@@ -206,6 +207,33 @@ void steam(void (*check)(bool ok, const char* what), SDL_JoystickID id) {
     SDL_SetEventFilter(nullptr, nullptr);
 }
 
+void map(void (*check)(bool ok, const char* what), SDL_JoystickID id) {
+    SDL_Joystick* j = SDL_GetJoystickFromID(id);
+    const auto button = [&](int b, bool down) { SDL_SetJoystickVirtualButton(j, b, down), loop(60ms); };
+    const auto axis = [&](int a, int to) { SDL_SetJoystickVirtualAxis(j, a, (Sint16)to), loop(60ms); };
+    const auto tap = [&](int b) { return g_ran = pad_map::kNone, button(b, true), button(b, false), g_ran; };
+    check(tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == pad_map::kMap, "L asks for the map");
+    controls::on_map(true);
+    button(SDL_GAMEPAD_BUTTON_EAST, true);
+    const bool accepts = controls::hands().keys == hud::Hands::Accept;
+    button(SDL_GAMEPAD_BUTTON_EAST, false), button(SDL_GAMEPAD_BUTTON_DPAD_LEFT, true);
+    check(accepts && controls::hands().keys == hud::Hands::Left, "the map hears the buttons");
+    button(SDL_GAMEPAD_BUTTON_DPAD_LEFT, false), axis(SDL_GAMEPAD_AXIS_LEFTX, 32767), axis(SDL_GAMEPAD_AXIS_RIGHTY, -32767);
+    hud::Hands h = controls::hands();
+    check(h.x == 1 && h.y == 0 && h.zoom == 1 && !h.keys, "the left stick moves, the right one brings it closer");
+    axis(SDL_GAMEPAD_AXIS_LEFTX, 0), axis(SDL_GAMEPAD_AXIS_RIGHTY, 0), axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 32767);
+    check(controls::hands().zoom == -1, "so does a trigger");
+    axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768);
+    check(tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == pad_map::kMap && controls::marks().map == "B" && controls::marks().back == "A", "L closes it, and the signs name what is printed on the buttons in those places");
+    SDL_Event key{};
+    key.type = SDL_EVENT_KEY_DOWN, key.key.scancode = SDL_SCANCODE_ESCAPE, key.key.down = true;
+    controls::options_wanted(), controls::event(key);
+    const bool stays = !controls::options_wanted();
+    controls::on_map(false), controls::event(key);
+    check(stays && controls::options_wanted(), "Escape closes the map, without it the settings open");
+    press(id, SDL_GAMEPAD_BUTTON_DPAD_UP);
+}
+
 }  // namespace
 
 void controllers(void (*check)(bool ok, const char* what)) {
@@ -271,6 +299,7 @@ void controllers(void (*check)(bool ok, const char* what)) {
     loop(100ms);
     check(still && g_started == 2 && g_stopped == 1, "the motor stands still behind the options and goes on after them");
     steam(check, own);
+    map(check, own);
     SDL_DetachVirtualJoystick(pro);
     loop(100ms);
     controls::end();

@@ -442,12 +442,13 @@ constexpr uint32_t kMenuButton = 0x1000, kMenuCall = 0x178, kOwnMenuCall = 0x480
 bool g_map_asked = false, g_page_is_ours = false;
 void map_button(Cpu* c) {
     g_map_asked = false;
-    if (!map_hold::wanted()) return;
+    const bool map = map_hold::wanted();
+    if (!map && !map_hold::menu_wanted()) return;
     if (c->r[3] & kMenuButton) return map_hold::forget();
-    g_map_asked = true, c->r[3] |= kMenuButton;
+    g_map_asked = map, c->r[3] |= kMenuButton;
 }
 void map_opens(Cpu* c) {
-    if (!std::exchange(g_map_asked, false)) return;
+    if (!std::exchange(g_map_asked, false)) return map_hold::forget();
     map_hold::opened();
     sound(c, "SFX_SYS_MENU_OPEN1");
     c->pc = 0;
