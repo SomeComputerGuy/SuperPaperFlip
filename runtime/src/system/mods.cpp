@@ -439,7 +439,8 @@ void quick_step(Cpu* c) {
     g_next = 0, wish = 0;
 }
 
-constexpr uint32_t kMenuButton = 0x1000, kMenuCall = 0x178, kOwnMenuCall = 0x48000028;
+constexpr uint32_t kMenuButton = 0x1000, kMenuCall = 0x178, kOwnMenuCall = 0x48000028, kPageStep = 0x3C, kPageEnd = 0x67C;
+uint32_t g_page_work = 0;
 bool g_map_asked = false, g_page_is_ours = false;
 void map_button(Cpu* c) {
     g_map_asked = false;
@@ -452,6 +453,7 @@ void map_opens(Cpu* c) {
     if (!std::exchange(g_map_asked, false)) return map_hold::forget();
     map_hold::opened();
     sound(c, "SFX_SYS_MENU_OPEN1");
+    st32(ld32(c->r[13] + (int16_t)g_page_work) + 0x1C, kPageStep);
     c->pc = 0;
 }
 void map_stays(Cpu* c) {
@@ -485,7 +487,7 @@ const std::vector<Place> kPlaces = {
     {"npcTakeDamage", 0xBFC, 0x901804F0, kAll, enemy_hp},
     {"pausewinUpdate", 0x250, 0x2C030000, kAll, quick_buttons}, {"pausewinUpdate", 0x2A8, 0x9083001C, kAll, quick_step},
     {"pausewinUpdate", 0x4F0, 0x41800010, kAll, used_item},
-    {"pausewinUpdate", 0xF4, 0x546004E7, kAll, map_button}, {"pausewinUpdate", kMenuCall, 0x48000000, kBranch, map_opens, 0, nullptr, kMenuCall + 4},
+    {"pausewinUpdate", 0xF4, 0x546004E7, kAll, map_button}, {"pausewinUpdate", kMenuCall, 0x48000000, kBranch, map_opens, 0, nullptr, kPageEnd},
     {"pausewinUpdate", 0x65C, 0x48000001, kCall, map_stays, 0, nullptr, 0x660},
     {"itemHandlePickupEffect", 0x8C, 0x48000001, kCall, picked_coins}, {"itemHandlePickupEffect", 0x120, 0x48000001, kCall, picked_coins},
     {"itemBlkGiveContainingItem", 0x150, 0x48000001, kCall, picked_coins}, {"itemBlkGiveContainingItem", 0x15C, 0x48000001, kCall, picked_coins},
@@ -534,6 +536,9 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
     if (word(at + 0x18) >> 16 != 0x83ED) return err = "the program is not as expected in msgSearch", false;  // lwz r31, ..(r13)
     g_message_place = word(at + 0x18) & 0xFFFF;
     if (!find("pausewinUpdate", at)) return false;
+    if (word(at + kMenuCall + 4) >> 16 != 0x806D || word(at + kMenuCall + 8) != (0x38000000 | kPageStep) || word(at + kMenuCall + 12) != 0x9003001C || word(at + kMenuCall + 16) != (0x48000000 | (kPageEnd - kMenuCall - 16)))
+        return err = "the program is not as expected in pausewinUpdate", false;
+    g_page_work = word(at + kMenuCall + 4) & 0xFFFF;
     g_page_is_ours = word(at + kMenuCall) == kOwnMenuCall;
     if (!find("hudMain", at)) return false;
     if (word(at + 0x7C) >> 16 != 0x808D) return err = "the program is not as expected in hudMain", false;

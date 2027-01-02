@@ -455,6 +455,8 @@ void level_map(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites
     const auto heard_now = [] { return std::exchange(g_last_sound, ""); };
     input::Remote hands;
     hands.buttons = input::kTwo | input::kRight;
+    constexpr uint32_t kPage = kNpcs + 0xB00;
+    st32(c.r[13] - 0x75D0, kPage), st32(kPage + 0x1C, 1);
     enum { Closed, Ours, Page } step = Closed;
     bool allowed = true;
     const auto game = [&](uint32_t pressed = 0) {
@@ -473,6 +475,7 @@ void level_map(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites
     map_hold::open();
     game();
     check(step == Ours && map_hold::is_open() && heard_now() == "SFX_SYS_MENU_OPEN1", "the map opens by the rules and with the sound of the game's menu");
+    check(ld32(kPage + 0x1C) == 0x3C, "the game's page is in the step in which it waits for its end");
     bool still = true;
     for (int i = 0; i < 100; i++) still &= !game() && step == Ours;
     check(still, "the game waits and hears none of the buttons");
@@ -538,6 +541,9 @@ void mods_tests() {
         text.bytes[hud] = 0x80, text.bytes[hud + 1] = 0x8D, text.bytes[hud + 2] = 0x82;
         const uint32_t search = at(map, "msgSearch", 0x18) - kCode;
         text.bytes[search] = 0x83, text.bytes[search + 1] = 0xED, text.bytes[search + 2] = 0x80, text.bytes[search + 3] = 0x18;
+        uint32_t page = at(map, "pausewinUpdate", 0x17C) - kCode;  // its step becomes 0x3C, then the end of the function
+        for (const uint32_t code : {0x806D8A30u, 0x3800003Cu, 0x9003001Cu, 0x480004F4u})
+            for (int i = 0; i < 4; i++) text.bytes[page++] = (uint8_t)(code >> (24 - 8 * i));
         recomp::Program p;
         p.add(std::move(text));
         return p;
@@ -581,7 +587,7 @@ void mods_tests() {
     check(mods::find_sites(ours, map, found, err), "the places are found with the menu on another button " + err);
     std::set<std::pair<uint32_t, uint32_t>> jumps;
     for (const recomp::Site& s : found) if (s.to) jumps.insert({s.address, s.to});
-    check(jumps == std::set<std::pair<uint32_t, uint32_t>>{{at(map, "pausewinUpdate", 0x178), at(map, "pausewinUpdate", 0x17C)}, {at(map, "pausewinUpdate", 0x65C), at(map, "pausewinUpdate", 0x660)}}, "the map skips only the two calls of the game's page");
+    check(jumps == std::set<std::pair<uint32_t, uint32_t>>{{at(map, "pausewinUpdate", 0x178), at(map, "pausewinUpdate", 0x67C)}, {at(map, "pausewinUpdate", 0x65C), at(map, "pausewinUpdate", 0x660)}}, "the map skips only the two calls of the game's page");
     level_map(map, sites);
     for (const char* name : {"cheats", "intro_skip", "instant_text", "one_is_no"}) mods::set_option(name, 0);
     mods::set_option("skip_fade", 1);
