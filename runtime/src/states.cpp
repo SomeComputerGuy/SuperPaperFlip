@@ -330,7 +330,7 @@ void set_auto(int minutes) { g_minutes = std::max(minutes, 0); }
 
 bool working() {
     const std::lock_guard lock(g_mutex);
-    return g_save || g_writing || gfx::pictures_pending();
+    return g_save || g_writing || gfx::pictures_pending() || live::saving();
 }
 
 void hold_start(bool on) {
