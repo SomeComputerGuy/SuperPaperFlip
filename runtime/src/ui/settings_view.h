@@ -106,8 +106,8 @@ private:
         int focus;
         float scroll;
     };
-    unsigned turn_ = 0;
-    int tab_ = 0, row_ = -1, sub_ = 0, foot_ = 1, anchor_ = -1;
+    unsigned turn_ = 0, slid_turn_ = 0;
+    int tab_ = 0, row_ = -1, sub_ = 0, foot_ = 1, anchor_ = -1, slid_row_ = -1;
     Zone zone_ = kRows;
     std::vector<Page> pages_;
     std::vector<Row> rows_;
