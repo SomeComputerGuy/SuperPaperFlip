@@ -11,6 +11,7 @@ Cpu new_console(uint32_t field_ticks = 1000000);  // without a game: `Cpu` stand
 void input_tests();                             // system_input_test.cpp
 void sound_tests();                             // system_sound_test.cpp
 void save_tests(const std::string& new_folder);  // system_save_test.cpp
+void untrusted_tests(const std::string& folder);  // untrusted_test.cpp
 void crash_redact_tests();                      // crash_redact_test.cpp
 void mods_tests();                              // system_mods_test.cpp
 void hud_tests();                               // hud_test.cpp

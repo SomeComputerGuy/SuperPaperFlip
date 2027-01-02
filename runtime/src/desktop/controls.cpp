@@ -104,7 +104,7 @@ void add(SDL_JoystickID id) {
     g_pads.back().turns = SDL_GamepadHasSensor(sdl, SDL_SENSOR_GYRO);
     for (SDL_SensorType s : {SDL_SENSOR_GYRO, SDL_SENSOR_ACCEL})
         if (SDL_GamepadHasSensor(sdl, s)) SDL_SetGamepadSensorEnabled(sdl, s, true);
-    LOG("[input] controller: %s", about.name.c_str());
+    LOG("[input] controller %04x:%04x", SDL_GetGamepadVendor(sdl), SDL_GetGamepadProduct(sdl));
     g_lost = false;
     use(id);
 }

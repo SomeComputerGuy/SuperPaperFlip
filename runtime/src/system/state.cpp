@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "state.h"
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <memory>
 
 #include "../guest_map.h"
@@ -53,11 +55,22 @@ bool read(const Bytes& state, Parts& p) {
         to.resize(has);
         return part(to.data(), has);
     };
-    return part(p.machine.get(), sizeof(Machine)) && part(&p.pipe, sizeof p.pipe) && bytes(p.files) && bytes(p.graphics) && bytes(p.threads) && at == state.size() && threads_fit(p.threads) && nand::files_fit(p.files) &&
+    return part(p.machine.get(), sizeof(Machine)) && part(&p.pipe, sizeof p.pipe) && bytes(p.files) && bytes(p.graphics) && bytes(p.threads) && at == state.size() && counts_fit(*p.machine, p.pipe) && threads_fit(p.threads) && nand::files_fit(p.files) &&
            (!g_graphics_part.fits || g_graphics_part.fits(p.graphics));
 }
 
 }  // namespace
+
+bool counts_fit(const Machine& m, const gx::Pipe::State& pipe) {
+    const auto in_memory = [](uint64_t at, uint64_t size) {
+        return (at >= guestmap::kTextBase && at + size <= guestmap::kTextBase + (uint64_t)guestmap::kTextSize) || (at >= guestmap::kMem2Base && at + size <= guestmap::kMem2Base + (uint64_t)guestmap::kMem2Size);
+    };
+    const IosState& ios = m.ios;
+    return gx::Pipe::fits(pipe) && ios.reply_count <= std::size(ios.replies) && ios.waiting <= ios.reply_count &&
+           std::all_of(ios.replies, ios.replies + ios.reply_count, [&](const IosState::Reply& r) { return !r.length || in_memory(r.target, r.length); }) &&
+           std::ranges::all_of(ios.files, [](const IosState::File& f) { return memchr(f.path, 0, sizeof f.path) != nullptr; }) &&
+           m.sound.later_count <= std::size(m.sound.later) && m.sound.mail_count <= std::size(m.sound.mails) && m.graphics.signal_count <= std::size(m.graphics.signals);
+}
 
 bool save_state(Cpu* c, uint32_t function, Bytes& out, std::string& why) {
     hardware::flush_pipe(c);

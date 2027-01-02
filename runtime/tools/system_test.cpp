@@ -636,6 +636,7 @@ int main(int argc, char** argv) {
     input_tests();
     sound_tests();
     save_tests(std::string(argv[1]) + "/saves");
+    untrusted_tests(argv[1]);
     crash_redact_tests();
     mods_tests();
     hud_map_tests();

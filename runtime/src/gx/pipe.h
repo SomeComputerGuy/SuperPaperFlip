@@ -37,6 +37,7 @@ public:
     };
     const State& state() const { return state_; }  // for a save state
     void set_state(const State& s) { state_ = s; }
+    static bool fits(const State& s) { return s.held < sizeof s.line && !((s.base | s.end | s.position) & ~kLine); }
 
 private:
     static constexpr uint32_t kLine = 0x1FFFFFE0, kWrapped = 0x20000000;

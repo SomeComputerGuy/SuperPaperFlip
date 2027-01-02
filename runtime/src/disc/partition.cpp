@@ -31,7 +31,9 @@ bool Partition::lay_out(const std::vector<uint8_t>& boot, const std::vector<uint
         const uint64_t name = 12ull * count + (be32(entry) & 0xFFFFFF);
         const uint8_t* end = name < table.size() ? (const uint8_t*)memchr(&table[name], 0, table.size() - name) : nullptr;
         if (!end) return err = "the disc's file table is damaged", false;
-        const std::string path = levels.back().path + std::string((const char*)&table[name], (const char*)end);
+        const std::string own((const char*)&table[name], (const char*)end);
+        if (own.empty() || own == "." || own == ".." || own.find_first_of("/\\:") != own.npos) return err = "the disc's file table is damaged", false;
+        const std::string path = levels.back().path + own;
         if (entry[0]) levels.push_back({path + "/", be32(entry + 8)});
         else if (be32(entry + 8)) parts_[(uint64_t)be32(entry + 4) << 2] = {path, be32(entry + 8)};
     }

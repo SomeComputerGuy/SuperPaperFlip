@@ -38,6 +38,7 @@ void send_later(Cpu* c, uint32_t mail, uint64_t ticks) {
 
 void mail_arrives(Cpu* c, uint64_t) {
     SoundState& s = state();
+    if (!s.later_count) return;
     if (s.mail_count == 8) fatal("the game does not read the sound processor's mails");
     s.mails[s.mail_count++] = s.later[0].value;
     memmove(s.later, s.later + 1, sizeof *s.later * --s.later_count);

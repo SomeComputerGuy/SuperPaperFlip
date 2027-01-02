@@ -68,6 +68,7 @@ void put_off(Cpu* c) {
 
 void reply_due(Cpu* c, uint64_t) {
     IosState& s = state();
+    if (s.waiting >= s.reply_count) return;
     IosState::Reply& next = s.replies[s.waiting];
     if (next.request == g_changes_device) {
         if (nand::on_its_way()) return put_off(c);

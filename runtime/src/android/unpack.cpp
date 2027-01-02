@@ -18,6 +18,7 @@
 
 namespace {
 
+constexpr int kMostFiles = 100'000;
 constexpr uint64_t kMost = 2 * 8'511'160'320;  // written for one archive: two Wii discs with two layers
 constexpr uint64_t kKeepFree = 128 << 20;
 constexpr uint64_t kWiiDisc = 4'699'979'776;
@@ -132,12 +133,19 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
             err = kNotAnArchive;
             break;
         }
+        if (stopped && stopped()) {
+            err = "stopped";
+            break;
+        }
         if (archive_entry_is_encrypted(e)) {
             err = locked();
             break;
         }
         if (archive_entry_filetype(e) != AE_IFREG) continue;  // folders come with their files; no links
-        files++;
+        if (++files > kMostFiles) {
+            err = "the archive has too many files";
+            break;
+        }
         const char* given = archive_entry_pathname_utf8(e);
         if (!given) given = archive_entry_pathname(e);
         std::string name = given ? safe_name(plain(given)) : "file";

@@ -35,6 +35,7 @@ void update_line(Cpu* c) {
 
 void signal_arrives(Cpu* c, uint64_t) {
     GraphicsState& s = state();
+    if (!s.signal_count) return;
     const uint32_t what = s.signals[0].what;
     const DrawnBox& box = s.signals[0].box;
     const uint16_t edges[] = {box.left, box.right, box.top, box.bottom};

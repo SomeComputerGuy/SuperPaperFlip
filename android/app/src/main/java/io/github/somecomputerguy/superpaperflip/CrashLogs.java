@@ -300,7 +300,7 @@ final class CrashLogs {
         }
         int r = e.getReason();
         s.append("EXIT: ").append(r >= 0 && r < REASONS.length ? REASONS[r] : "reason " + r).append(" (status ").append(e.getStatus()).append(")\n");
-        s.append("  description: ").append(e.getDescription() != null ? e.getDescription() : "-").append('\n');
+        s.append("  description: ").append(e.getDescription() != null ? CrashReport.scrub(e.getDescription()) : "-").append('\n');
         s.append("  when: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date(e.getTimestamp())))
                 .append(", importance ").append(e.getImportance()).append(", PSS ").append(e.getPss() / 1024).append(" MB, RSS ")
                 .append(e.getRss() / 1024).append(" MB\n");
@@ -308,7 +308,7 @@ final class CrashLogs {
         if (r == android.app.ApplicationExitInfo.REASON_ANR) {
             s.append("  [trace]\n");
             try (java.io.InputStream in = e.getTraceInputStream()) {
-                if (in != null) s.append(text(in, 200_000));
+                if (in != null) for (String l : text(in, 200_000).split("\n")) s.append(CrashReport.scrub(l)).append('\n');
             } catch (java.io.IOException ignored) {
             }
         }
@@ -357,9 +357,10 @@ final class CrashLogs {
         Arrays.sort(fs);
         for (File f : fs) {
             if (f.isDirectory()) {
-                addSaves(out, f, at + f.getName() + "/");
+                if (f.getName().matches("R8P[EPJK]")) addSaves(out, f, at + f.getName() + "/");
                 continue;
             }
+            if (!f.getName().matches("wiimario0[0-3]|banner\\.bin")) continue;
             byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
             out.putNextEntry(new java.util.zip.ZipEntry(at + f.getName()));
             out.write(b);

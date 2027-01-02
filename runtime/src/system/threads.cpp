@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <set>
 #include <mutex>
 #include <semaphore>
 #include <type_traits>
@@ -409,12 +410,14 @@ bool save_threads(Cpu* c, uint32_t function, std::vector<uint8_t>& out, std::str
 namespace {
 bool read_threads(const std::vector<uint8_t>& data, std::map<uint32_t, GuestThread*>* threads) {
     size_t at = 0;
+    std::set<uint32_t> seen;
     while (at < data.size()) {
         Saved s;
         if (data.size() - at < sizeof s) return false;
         memcpy(&s, &data[at], sizeof s);
         at += sizeof s;
-        if (s.calls > (data.size() - at) / 4) return false;
+        if (s.calls > (data.size() - at) / 4 || s.left.pipe > PPC_PIPE_SIZE || !seen.insert(s.thread).second) return false;
+        s.left.thread = nullptr;
         if (threads) {
             auto* t = new GuestThread;
             t->at = s.at, t->start = s.start, t->after = s.after, t->pc = s.pc, t->stack = s.stack, t->left = s.left;
@@ -438,7 +441,9 @@ void load_threads(const std::vector<uint8_t>& data) {
     g_threads.clear();
     read_threads(data, &g_threads);
     for (const auto& [address, t] : g_threads) pthread_detach(platform::deep_thread([t, address] { run(t, address); }));
-    g_running = g_threads.at(ld32(kCurrentThread));
+    const auto current = g_threads.find(ld32(kCurrentThread));
+    if (current == g_threads.end()) fatal("the save state is damaged");
+    g_running = current->second;
     g_running->took_state = true;
     g_running->cpu.budget = g_running->left.budget;
     wake(g_running);
