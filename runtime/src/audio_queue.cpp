@@ -86,7 +86,8 @@ void pull(int16_t* out, int frames) {
     const bool ends = g_playing && (stops || avail < wanted + kFade);
     const uint32_t n = !g_playing ? 0 : std::min({avail, wanted, stops ? kFade : wanted});
     // far too much, as after a device that stood still: goes on at the usual delay
-    const uint32_t skip = g_playing && !ends && avail > 3 * target ? avail - target : 0;
+    const uint32_t left = std::max(target, wanted + kFade);
+    const uint32_t skip = g_playing && !ends && avail > std::max(3 * target, left) ? avail - left : 0;
     const uint32_t fade = std::min(n, kFade);
     for (uint32_t i = 0; i < n; i++) {
         const int16_t* now = g_ring + ((r + i) & (kCapacity - 1)) * 2;

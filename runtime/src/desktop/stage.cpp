@@ -469,6 +469,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         page.detail = job.detail ? job.detail() : ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         const bool asking = dialog_ && !told_;
         const int pressed = frame(page);
+        if (pressed == kClosed && result == Work::Cancelled) result = Work::Closed;
         if (result != Work::Done || pressed == kNothing || pressed == kDropped) continue;
         if (asking) dialog_.reset();
         if (pressed == kClosed || (asking && pressed == 1)) {

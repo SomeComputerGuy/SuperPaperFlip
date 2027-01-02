@@ -17,8 +17,8 @@
 namespace audio {
 namespace {
 
-// Enough for devices that ask for large pieces
-constexpr int kTarget = kRate * 60 / 1000;
+constexpr int kLeast = kRate * 60 / 1000, kSpare = kRate * 20 / 1000;
+std::atomic<int> g_target{kLeast};
 
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_active{false};  // a stream exists and consumes the ring
@@ -38,6 +38,7 @@ void grow_on_xrun(AAudioStream* s) {
 aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, int32_t frames) {
     grow_on_xrun(stream);
     auto* out = (int16_t*)data;
+    g_target = std::max(g_target.load(), frames + kSpare);
     queue::pull(out, frames);
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
@@ -86,6 +87,7 @@ void open_stream() {  // g_stream_mutex held
     // how much it pulls at a time
     int32_t burst = std::max<int32_t>(AAudioStream_getFramesPerBurst(g_stream), 1);
     g_burst = burst;
+    g_target = std::max(kLeast, burst + kSpare);
     g_xruns = 0;
     AAudioStream_setBufferSizeInFrames(g_stream, std::max(burst * 2, (kRate * 20 / 1000 + burst - 1) / burst * burst));
     if ((r = AAudioStream_requestStart(g_stream)) != AAUDIO_OK) {
@@ -135,11 +137,11 @@ void push(const int16_t* stereo, int frames) {
 
 // without a device it counts as full as it should be
 int buffered_frames() {
-    if (!g_active) return kTarget;
+    if (!g_active) return g_target;
     return queue::size();
 }
 
-int target_frames() { return kTarget; }
+int target_frames() { return g_target; }
 
 void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
