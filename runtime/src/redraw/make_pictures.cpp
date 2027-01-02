@@ -394,20 +394,22 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     }
     std::string error;
     const std::string opening = "opening, " + chip, with_matrices = "matrices, " + chip;
-    const int ended = pictures->ended_by(opening);
+    const int ended_opening = pictures->ended_by(opening);
     const bool matrices = !pictures->ended_by(with_matrices);
-    if (ended) LOG("[redraw] the app ended %d times while the graphics chip was tried", ended);
+    bool began = false;
+    if (ended_opening) LOG("[redraw] the app ended %d times while the graphics chip was tried", ended_opening);
     if (!matrices) LOG("[redraw] the app ended while cooperative matrices were tried: they are left out");
-    if (ended >= kOpenings) pictures->failed(chip, true);
+    if (ended_opening >= kOpenings) pictures->failed(chip, true);
     else if (!pictures->gave_up(chip)) {
         const auto begins = [&] {
+            began = true;
             pictures->trying(opening);
             if (matrices) pictures->trying(with_matrices);
         };
         if (!enlarger->use_chip(error, matrices, begins)) pictures->failed(chip, error.empty());
-        if (matrices) pictures->tried(with_matrices);
+        if (began && matrices) pictures->tried(with_matrices);
     }
-    pictures->tried(opening);
+    if (began || pictures->gave_up(chip)) pictures->tried(opening);
     if (!enlarger->by_chip()) LOG("[redraw] the processor does it: %s", error.empty() ? "this graphics chip can't" : error.c_str());
     // The game may run on another driver than this one: what the file has is what that one could read (gx_renderer.cpp).
     const auto reads = [&](Packing p) { return p == Packing::BC7 ? enlarger->reads_bc7() : enlarger->reads_astc(); };
@@ -421,6 +423,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
             for (int n = 0; n < ended[i]; n++) pictures->trying(starts[i].first);
         if (!enlarger->by_chip()) pictures->failed(chip, error.empty());
         if (!matrices) pictures->trying(with_matrices);
+        for (int n = 0; !began && !pictures->gave_up(chip) && n < ended_opening; n++) pictures->trying(opening);
     }
 
     // the title, the figures, the levels, what lies alone (effects, maps, windows, icons), the HOME menu

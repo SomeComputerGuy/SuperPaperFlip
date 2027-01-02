@@ -24,6 +24,7 @@ struct Sprite {
     bool own = false;   // these words are what the place itself is called, not where something leads: with something dark behind them
     uint32_t plate = 0;
     bool disc = false;
+    int says = -1, item = 0;
 };
 // Signs that are wider than high are a little less high, so that all look equally large
 inline float even(const Image& i) { return std::min(1.0f, std::sqrt((float)i.h / (float)i.w)); }

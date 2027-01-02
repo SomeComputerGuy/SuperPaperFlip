@@ -20,7 +20,9 @@ namespace hud {
 enum class Word : uint8_t { Hp, Score, Coins, Pixls, Items, GameMenu, Settings, TapAgain, Close, WhatNext,
                             People, Shops, Things, Save, Places, Cards, Shown, Hidden, RoomMap, LevelMap, Guide,
                             KeyHere, KeyLetter, KeyStory, KeyPale, KeyLands, KeyHalf, KeyThings, KeyPlaces, KeyCards, KeyCounts,
-                            HandMove, HandZoom, HandMap, HandMario, HandLetter, HandRow, HandBack, HandGuide, kWords, None = kWords };
+                            HandMove, HandZoom, HandMap, HandMario, HandLetter, HandRow, HandBack, HandGuide,
+                            MarkChest, MarkItem, MarkCard, MarkTreasure, MarkSave, MarkHeal, MarkShop, MarkInn, MarkFortune, MarkCardShop, MarkCook, MarkBar,
+                            MarkPerson, MarkLock, MarkStar, MarkPillar, MarkBoss, MarkJoins, MarkTask, MarkSecret, MarkChapter, MarkWay, MarkUse, kWords, None = kWords };
 
 struct Piece {
     enum Kind : uint8_t {
@@ -30,7 +32,9 @@ struct Piece {
         Words,     // which: Word; the same. From bit 8 on another one that belongs to it, "People: hidden"; count: in so many lines
         Paragraph, // as Text, in as many lines as it takes
         Field,     // what follows is seen only in this rounded rectangle, until
-        End
+        End,
+        Label,
+        NamedLabel
     };
     Kind kind = End;
     float x = 0, y = 0, w = 0, h = 0;  // in pixels of the display

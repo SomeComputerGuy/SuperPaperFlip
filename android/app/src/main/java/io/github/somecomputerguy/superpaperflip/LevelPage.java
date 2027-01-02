@@ -33,19 +33,22 @@ import java.util.Set;
 /** The page of a level on the second screen: draws what runtime/src/hud/page.h says, and hands it the finger. */
 final class LevelPage extends View {
     private static final int KIND = 0, X = 1, Y = 2, W = 3, H = 4, ALPHA = 5, COLOUR = 6, WHICH = 7, SIZE = 8, ALIGN = 9, COUNT = 10;  // of a piece
-    private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, PARAGRAPH = 4, FIELD = 5, END = 6;  // Piece::Kind
+    private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, PARAGRAPH = 4, FIELD = 5, END = 6, LABEL = 7, NAMED_LABEL = 8;  // Piece::Kind
     private static final int[] WORD = {R.string.page_hp, R.string.page_score, R.string.page_coins, R.string.page_pixls, R.string.page_items, R.string.page_game_menu, R.string.page_settings,
             R.string.page_tap_again, R.string.page_close, R.string.page_what_next, R.string.page_people, R.string.page_shops, R.string.page_things, R.string.page_save, R.string.page_places,
             R.string.page_cards, R.string.page_shown, R.string.page_hidden, R.string.page_room_map, R.string.page_level_map,
             R.string.page_guide, R.string.page_key_here, R.string.page_key_letter, R.string.page_key_story, R.string.page_key_pale, R.string.page_key_lands, R.string.page_key_half, R.string.page_key_things,
             R.string.page_key_places, R.string.page_key_cards, R.string.page_key_counts, R.string.page_hand_move, R.string.page_hand_zoom, R.string.page_hand_map, R.string.page_hand_mario, R.string.page_hand_letter,
-            R.string.page_hand_row, R.string.page_hand_back, R.string.page_hand_guide};
+            R.string.page_hand_row, R.string.page_hand_back, R.string.page_hand_guide,
+            R.string.page_mark_chest, R.string.page_mark_item, R.string.page_mark_card, R.string.page_mark_treasure, R.string.page_mark_save, R.string.page_mark_heal, R.string.page_mark_shop, R.string.page_mark_inn, R.string.page_mark_fortune,
+            R.string.page_mark_card_shop, R.string.page_mark_cook, R.string.page_mark_bar, R.string.page_mark_person, R.string.page_mark_lock, R.string.page_mark_star, R.string.page_mark_pillar, R.string.page_mark_boss,
+            R.string.page_mark_joins, R.string.page_mark_task, R.string.page_mark_secret, R.string.page_mark_chapter, R.string.page_mark_way, R.string.page_mark_use};
     private static final int DOWN = 0, MOVES = 1, UP = 2, LOST = 3;  // hud::Finger
     private static final int[] SOUND = {-1, MenuSounds.CURSOR, MenuSounds.DECIDE, MenuSounds.CANCEL};  // hud::Order::Sound
     private static final int OWN_MENU = 16, FILTERS = 32;
     private static final int INK = 0xFF2A2018;
     private static final int MOST_TEXTS = 2000;
-    private static final float SMALLEST = 0.62f;  // of a text's size: a word that would have to be smaller to fit is broken instead
+    private static final float SMALLEST = 0.62f, LABEL_EDGE = 0.4f, LABEL_RIM = 0.06f;  // of a text's size: a word that would have to be smaller to fit is broken instead
 
     private final MainActivity activity;
     private final boolean over;
@@ -95,7 +98,7 @@ final class LevelPage extends View {
         int[] size = new int[2];
         for (int i = 0; i < count; i++) {
             int kind = (int) room[i * Native.PIECE + KIND], which = (int) room[i * Native.PIECE + WHICH];
-            if (kind == TEXT || kind == PARAGRAPH) known(which);
+            if (kind == TEXT || kind == PARAGRAPH || kind == NAMED_LABEL) known(which);
             if (kind != PICTURE) continue;
             there.add(which);
             if (pictures.containsKey(which)) continue;
@@ -189,6 +192,8 @@ final class LevelPage extends View {
                 else text(canvas, words(which), size, (int) pieces[i + ALIGN], letters);
             } else if (kind == PARAGRAPH) {
                 paragraph(canvas, known(which), size, (int) pieces[i + ALIGN], letters);
+            } else if (kind == LABEL || kind == NAMED_LABEL) {
+                label(canvas, kind == LABEL ? words(which) : known(which), size, pieces[i + COUNT], letters);
             } else if (kind == FIELD) {
                 canvas.save();
                 round.reset();
@@ -210,6 +215,24 @@ final class LevelPage extends View {
         if (wide > place.width()) paint.setTextSize(size * place.width() / wide);
         paint.setTextAlign(align < 0 ? Paint.Align.LEFT : align > 0 ? Paint.Align.RIGHT : Paint.Align.CENTER);
         canvas.drawText(s, align < 0 ? place.left : align > 0 ? place.right : place.centerX(), place.centerY() - (paint.ascent() + paint.descent()) / 2, paint);
+    }
+
+    private void label(Canvas canvas, String s, float size, float middle, Typeface letters) {
+        if (s == null) return;
+        int ground = paint.getColor(), ink = (ground & 0xFF000000) | (INK & 0xFFFFFF);
+        float high = place.height(), edge = high * LABEL_EDGE, rim = high * LABEL_RIM;
+        paint.setTypeface(Lettering.covers(s) ? letters : Typeface.DEFAULT_BOLD);
+        paint.setTextSize(size);
+        float wide = Math.min(place.width(), paint.measureText(s) + 2 * edge), left = Math.max(place.left, Math.min(middle - wide / 2, place.right - wide));
+        place.set(left - rim, place.top - rim, left + wide + rim, place.bottom + rim);
+        paint.setColor(ink);
+        canvas.drawRoundRect(place, high / 3, high / 3, paint);
+        place.inset(rim, rim);
+        paint.setColor(ground);
+        canvas.drawRoundRect(place, high / 3, high / 3, paint);
+        place.inset(edge, 0);
+        paint.setColor(ink);
+        text(canvas, s, size, 0, letters);
     }
 
     /** As many lines as it takes, in the middle of `place`, as large as `size` or as fits. */

@@ -10,6 +10,7 @@
 #include <sstream>
 #include <thread>
 
+#include "hud/chapter.h"
 #include "hud/page.h"
 #include "system/mods.h"
 #include "system_test.h"
@@ -161,11 +162,9 @@ void maps() {
         for (const Piece& p : t.all) if (p.kind == Piece::Field) one = p.w * p.h;
         return one;
     };
-    const float small = area();
+    const float usual = area();
     check(t.has("chapter") && t.page.map().find("he1_01!") != std::string::npos, "the part's rooms beside the room's map " + t.page.map());
-    check(t.tap("chapter").sound == Order::Cursor && area() > 1.3f * small, "a tap makes them the large map");
-    t.tap("chapter");
-    check(area() == small, "and small again");
+    check(t.tap("room").sound == Order::Silent && area() == usual, "the room has no picture here, so nothing can be opened");
     strcpy(t.s.room, "wa1_05"), t.run(60);
     check(t.has("chapter") && t.says("1") && t.says("25") && !t.says("26"), "the gates of Sammer's Kingdom have their numbers");
     strcpy(t.s.room, "dan_21"), t.s.numbers[0] = 19, t.run(60);
@@ -178,38 +177,83 @@ void maps() {
     check(t.says("<dungeon_001>  <dungeon_002> 10") && chests() == 9, "the other Pit has its own");
 }
 
+Rect room_on(Shown& t, const char* name) {
+    for (const Spoken& one : t.page.spoken()) if (one.id == 100000 + chapter_room(name)) return {one.x, one.y, one.w, one.h};
+    return {};
+}
+Order touch_at(Shown& t, float x, float y, int times = 40) {
+    t.page.touch(Finger::Down, x, y);
+    const Order o = t.page.touch(Finger::Up, x, y);
+    t.run(times);
+    return o;
+}
+const Piece* label(const Shown& t) {
+    const auto i = std::ranges::find_if(t.all, [](const Piece& p) { return p.kind == Piece::Label || p.kind == Piece::NamedLabel; });
+    return i == t.all.end() ? nullptr : &*i;
+}
+
 void zooms() {
     Shown t;
     strcpy(t.s.room, "he1_01"), t.s.story = 20, t.run(60);
     struct Seen { Rect field, paper; };
-    const auto level = [&] {
+    const auto map = [&] {
         const auto i = std::ranges::find(t.all, Piece::Field, &Piece::kind);
-        return Seen{{i->x, i->y, i->w, i->h}, {i[1].x, i[1].y, i[1].w, i[1].h}};
+        return i == t.all.end() ? Seen{} : Seen{{i->x, i->y, i->w, i->h}, {i[1].x, i[1].y, i[1].w, i[1].h}};
     };
     const auto near = [](float a, float b) { return std::fabs(a - b) < 1.5f; };
-    const auto covers = [&](const Seen& s) { return s.paper.x < s.field.x + 1.5f && s.paper.y < s.field.y + 1.5f && s.paper.right() > s.field.right() - 1.5f && s.paper.bottom() > s.field.bottom() - 1.5f; };
-    const Seen usual = level();
-    const float x = usual.field.x + 0.3f * usual.field.w, y = usual.field.y + 0.6f * usual.field.h;
+    const Seen usual = map();
+    float x = usual.field.x + 0.3f * usual.field.w, y = usual.field.y + 0.6f * usual.field.h;
+    t.page.wheel(3, x, y), t.run();
+    t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x + 50, y, 2, 50), t.page.touch(Finger::Moves, x + 90, y, 2, 90), t.page.touch(Finger::Up, x, y), t.run(40);
+    check(t.has("chapter") && !t.has("back") && near(map().paper.w, usual.paper.w) && near(map().paper.x, usual.paper.x), "the level's map neither moves nor grows, and a drag there is no tap");
+    bool beside = false;
+    for (float down = 5; down < usual.field.h && !beside; down += 10)
+        for (float right = 5; right < usual.field.w && !beside; right += 10) {
+            const float px = usual.field.x + right, py = usual.field.y + down;
+            beside = std::ranges::none_of(t.page.spoken(), [&](const Spoken& one) { return one.id >= 100000 && px > one.x - 70 && px < one.x + one.w + 70 && py > one.y - 70 && py < one.y + one.h + 70; });
+            if (beside) check(touch_at(t, px, py).sound == Order::Silent && t.has("chapter"), "nothing happens beside the rooms");
+        }
+    check(beside, "there is a place without a room");
+
+    const Rect second = room_on(t, "he1_02");
+    check(second.w > 0 && touch_at(t, second.x + second.w / 2, second.y + second.h / 2).sound == Order::Cursor && t.has("back") && !t.has("chapter"), "a tap on a room opens that one " + t.page.describe());
+    check(t.page.map().starts_with("room") && map().field.h > 1.3f * usual.field.h, "as high as both maps were");
+    const Seen large = map();
+    x = large.field.x + 0.5f * large.field.w, y = large.field.y + 0.5f * large.field.h;
     t.page.wheel(2, x, y), t.run();
-    Seen now = level();
-    check(near(now.paper.w, 1.44f * usual.paper.w) && near((x - now.paper.x) / now.paper.w * usual.paper.w, x - usual.paper.x) && near((y - now.paper.y) / now.paper.h * usual.paper.h, y - usual.paper.y), "a wheel enlarges the map, and what is under the pointer stays there");
-    strcpy(t.s.room, "he1_02"), t.run(60);
-    check(near(level().paper.w, now.paper.w) && near(level().paper.x, now.paper.x), "another room changes nothing of it");
+    Seen now = map();
+    check(near(now.paper.w, 1.44f * large.paper.w), "a wheel enlarges it");
     t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x - 40, y), t.page.touch(Finger::Moves, x - 60, y);
-    check(!t.page.touch(Finger::Up, x - 60, y).sound && (t.run(), near(level().paper.x, now.paper.x - 60)), "a finger moves it, and that is no tap");
-    t.page.touch(Finger::Down, x, y);
-    for (int i = 1; i < 40; i++) t.page.touch(Finger::Moves, x + 60 * (float)i, y + 60 * (float)i);
-    t.page.touch(Finger::Up, x, y), t.run(), now = level();
-    check(covers(now) && near(now.paper.x, now.field.x), "not beyond its edge");
-    t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x + 50, y, 2, 50), t.page.touch(Finger::Moves, x + 50, y, 2, 75), t.page.touch(Finger::Moves, x, y, 1), t.page.touch(Finger::Up, x, y), t.run();
-    check(near(level().paper.w, 1.5f * now.paper.w) && covers(level()), "two fingers enlarge it");
-    t.page.wheel(20, x, y), t.run();
-    check(near(level().paper.w, 4 * usual.paper.w), "up to four times");
-    check(t.tap("chapter").sound == Order::Cursor && near(level().paper.w, usual.paper.w) && level().field.h == usual.field.h, "a tap shows all of it again");
-    t.page.wheel(3, x, y), t.page.wheel(-9, x, y), t.run();
-    check(near(level().paper.w, usual.paper.w) && near(level().paper.x, usual.paper.x), "and it never gets smaller than that");
-    t.page.wheel(3, x, y), strcpy(t.s.room, "he2_01"), t.run(60);
-    check(near(level().paper.w, level().field.w), "another level begins with all of it");
+    check(!t.page.touch(Finger::Up, x - 60, y).sound && (t.run(), near(map().paper.w, now.paper.w)) && t.has("back"), "a finger moves it, and that is no tap");
+    now = map();
+    t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x, y, 2, 50), t.page.touch(Finger::Moves, x, y, 2, 75), t.page.touch(Finger::Moves, x, y, 1), t.page.touch(Finger::Up, x, y), t.run();
+    check(near(map().paper.w, 1.5f * now.paper.w), "two fingers enlarge it");
+
+    t.page.wheel(-30, x, y), t.run(20);
+    std::set<int> said;
+    Piece one{};
+    for (float down = 30; down < large.field.h; down += 55)
+        for (float right = 30; right < large.field.w; right += 55) {
+            now = map();
+            touch_at(t, large.field.x + right, large.field.y + down, 2);
+            if (!label(t)) continue;
+            one = *label(t), said.insert(one.which);
+            check(t.has("back") && near(map().paper.w, now.paper.w) && near(map().paper.x, now.paper.x), "a tap leaves the map as it is");
+            check(one.x >= large.field.x && one.y >= large.field.y && one.x + one.w <= large.field.right() && one.y + one.h <= large.field.bottom(), "the label is within the map");
+        }
+    check(!said.empty() && std::ranges::all_of(said, [](int w) { return w >= (int)Word::KeyHere && w < (int)Word::kWords; }), "signs say what they are: " + std::to_string(said.size()));
+    t.run(130);
+    check(!label(t), "for a moment");
+    t.page.wheel(-30, x, y), t.run();
+    check(map().paper.w <= large.paper.w + 1.5f && map().paper.w < map().field.w + 1.5f, "all of the room can be seen");
+    check(t.tap("back").sound == Order::Cursor && (t.run(40), t.has("chapter")) && !t.has("back") && near(map().paper.w, usual.paper.w), "the arrow leads back to the level");
+    const Rect first = room_on(t, "he1_02");
+    touch_at(t, first.x + 5, first.y + 5), strcpy(t.s.room, "he2_01"), t.run(60);
+    check(t.has("back") && t.page.map().find("he1_02!") == std::string::npos, "in another level it shows the player's room");
+    t.tap("back"), t.run(40);
+    check(t.has("chapter") && room_on(t, "he2_01").w > 0, "and that level");
+    t.s.story = 0, strcpy(t.s.room, "he1_01"), t.run(60);
+    check(room_on(t, "he1_06").w == 0, "a room that isn't found yet is not there to be opened");
 }
 
 void filters() {
@@ -318,7 +362,7 @@ struct Display { const char* name; float w, h, ppi; };
 constexpr Display kDisplays[] = {{"AYN Thor", 1240, 1080, 420}, {"below the game on an unfolded phone", 2184, 740, 368}, {"on a wider one", 2208, 736, 380}, {"on a tall one", 2268, 1164, 426}, {"on a tablet", 1600, 1660, 274},
                                  {"phone", 1080, 2400, 400}, {"phone on its side", 2400, 1080, 400}, {"small phone", 720, 1600, 270}, {"two screens side by side", 1350, 1800, 401}};
 constexpr float kFinger = 7, kLetter = 2.4f, kMapLetter = 1.2f;  // mm; the second one is the em, capitals have 0.74 of it
-constexpr const char* kWords[] = {"hp", "score", "coins", "pixls", "items", "game_menu", "settings", "tap_again", "close", "what_next", "people", "shops", "things", "save", "places", "cards", "shown", "hidden", "room_map", "level_map", "guide", "key_here", "key_letter", "key_story", "key_pale", "key_lands", "key_half", "key_things", "key_places", "key_cards", "key_counts", "hand_move", "hand_zoom", "hand_map", "hand_mario", "hand_letter", "hand_row", "hand_back", "hand_guide"};
+constexpr const char* kWords[] = {"hp", "score", "coins", "pixls", "items", "game_menu", "settings", "tap_again", "close", "what_next", "people", "shops", "things", "save", "places", "cards", "shown", "hidden", "room_map", "level_map", "guide", "key_here", "key_letter", "key_story", "key_pale", "key_lands", "key_half", "key_things", "key_places", "key_cards", "key_counts", "hand_move", "hand_zoom", "hand_map", "hand_mario", "hand_letter", "hand_row", "hand_back", "hand_guide", "mark_chest", "mark_item", "mark_card", "mark_treasure", "mark_save", "mark_heal", "mark_shop", "mark_inn", "mark_fortune", "mark_card_shop", "mark_cook", "mark_bar", "mark_person", "mark_lock", "mark_star", "mark_pillar", "mark_boss", "mark_joins", "mark_task", "mark_secret", "mark_chapter", "mark_way", "mark_use"};
 static_assert(std::size(kWords) == (size_t)Word::kWords);
 
 // How wide letters are, in hundredths of an em: those of the game, for what it hasn't those of a bold font.
@@ -381,7 +425,7 @@ void sizes() {
         const auto look = [&](const char* when) {
             t.run(20, d.w, d.h);
             for (const Spoken& b : t.page.spoken()) {
-                if (b.taps && std::min(b.w, b.h) < kFinger * mm) small.insert(std::string(when) + " button " + std::to_string(b.id) + " " + std::to_string(b.w / mm) + " x " + std::to_string(b.h / mm));
+                if (b.taps && b.id < 100000 && std::min(b.w, b.h) < kFinger * mm) small.insert(std::string(when) + " button " + std::to_string(b.id) + " " + std::to_string(b.w / mm) + " x " + std::to_string(b.h / mm));
                 if (b.x < -0.5f || b.y < -0.5f || b.x + b.w > d.w + 0.5f || b.y + b.h > d.h + 0.5f) small.insert(std::string(when) + " outside " + std::to_string(b.id));
             }
             const Piece* last = nullptr;
@@ -415,8 +459,8 @@ void sizes() {
             if (!strcmp(list, "items")) tap("item.1"), look("marked");
             tap("close"), t.run(20, d.w, d.h);
         }
-        tap("chapter"), look("the whole level"), tap("chapter");
-        t.page.choose({2, 0, true}), t.s.bosses[0] = t.s.bosses[1] = t.s.bosses[2] = {453, 200, 200}, look("bosses"), tap("chapter"), look("bosses and level");
+        tap("chapter"), t.run(40, d.w, d.h), look("a room"), tap("back"), t.run(40, d.w, d.h);
+        t.page.choose({2, 0, true}), t.s.bosses[0] = t.s.bosses[1] = t.s.bosses[2] = {453, 200, 200}, look("bosses");
         t.s.bosses[0] = t.s.bosses[1] = t.s.bosses[2] = {};
         for (const art::Sign one : {art::Sign::Shop, art::Sign::People, art::Sign::Places, art::Sign::Things, art::Sign::Save})
             for (const char* room : {"he1_01", "mac_02", "wa1_05", "dan_21", "ls4_01", "he2_01", "he1_02"}) {
@@ -436,7 +480,7 @@ void sizes() {
         std::string all;
         for (const std::string& one : small) all += "\n  " + one;
         check(small.empty(), std::string("everything can be read and touched on ") + d.name + all);
-        for (int i = 0; i < (int)Word::kWords; i++) if (i != (int)Word::Guide && i != (int)Word::Cards && i != (int)Word::RoomMap && i != (int)Word::LevelMap && i != (int)Word::Hidden && i != (int)Word::Shown) check(seen.contains(i), std::string("seen ") + kWords[i]);
+        for (int i = 0; i < (int)Word::kWords; i++) if (i != (int)Word::Guide && i != (int)Word::Cards && i != (int)Word::RoomMap && i != (int)Word::LevelMap && i != (int)Word::Hidden && i != (int)Word::Shown && i < (int)Word::MarkChest) check(seen.contains(i), std::string("seen ") + kWords[i]);
     }
 }
 
@@ -452,7 +496,7 @@ std::string lit_button(const Shown& t) {
     for (const Piece& p : t.all) if (p.kind == Piece::Plate && p.colour == 0xFFC83C) best = &p;
     if (!best) return "";
     const float x = best->x + best->w / 2, y = best->y + best->h / 2;
-    for (const std::string& name : {"room", "chapter", "pixls", "items", "next", "menu", "settings", "close", "cards", "character.216", "character.217", "filter.1", "filter.2", "filter.3", "filter.4", "filter.5", "item.1", "item.4", "pixl.221", "pixl.222"}) {
+    for (const std::string& name : {"room", "chapter", "back", "pixls", "items", "next", "menu", "settings", "close", "cards", "character.216", "character.217", "filter.1", "filter.2", "filter.3", "filter.4", "filter.5", "item.1", "item.4", "pixl.221", "pixl.222"}) {
         float at_x = 0, at_y = 0;
         if (t.page.find(name, at_x, at_y) && std::fabs(at_x - x) < 2 && std::fabs(at_y - y) < 2) return name;
     }
@@ -466,8 +510,9 @@ void hands() {
     t.page.hand(true, {"L", "R", "A", "Y", "< >", "^ v", "B", "X"}), t.page.steer({Hands::Back}, 1 / 60.0f), t.run(60);
     check(t.has("leave") && t.says("B") && lit_button(t) == "chapter", "then it says how they are given back, and which map they move " + lit_button(t));
     check(t.page.steer({Hands::Back}, 1 / 60.0f).what == Order::Nothing, "what is still held from before does nothing");
-    check(presses(t, Hands::Accept).sound == Order::Cursor && (t.run(60), lit_button(t)) == "another", "the map of the room, which has no picture here " + lit_button(t));
-    presses(t, Hands::Accept), t.run(60);
+    check(presses(t, Hands::Right).sound == Order::Cursor && presses(t, Hands::Accept).sound == Order::Cursor && (t.run(60), t.has("back")) && t.page.map().starts_with("room"), "right picks the next room, and A opens it " + t.page.describe());
+    check(presses(t, Hands::Accept).sound == Order::Cursor && (t.run(60), t.has("chapter")) && !t.has("back"), "A leads back to the level");
+    presses(t, Hands::Mario);
     presses(t, Hands::Down);
     const std::string filter = lit_button(t);
     check(filter.starts_with("filter."), "down leads to the filters " + filter);
