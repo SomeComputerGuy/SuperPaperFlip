@@ -101,7 +101,7 @@ public:
     bool there() const;                                          // the last show() had all it needs; maps are drawn beside it
     void finish();                                               // waits for what is being drawn (tools)
     std::string describe() const;                                // in words what can be touched (tools)
-    std::string map() const;                                     // RoomMap::describe() and ChapterMap::describe()
+    std::string map() const;                                     // LevelMap::describe(), or RoomMap's
     bool find(const std::string& button, float& x, float& y) const;  // the middle of one (tools)
 
 private:

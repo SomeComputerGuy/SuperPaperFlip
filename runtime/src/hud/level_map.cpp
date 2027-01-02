@@ -894,7 +894,7 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
         const int other = one->at_b ? f.link->a : f.link->b;
         const std::string text = f.link->a == f.link->b || (one->at_b && f.link->what & ChapterLink::OneWay) ? std::string() : other < 0 ? b.name_of(f.link->out) : [&] { const std::string t = chapter_written(one->at_b ? f.link->b : f.link->a, other, b.now); return t.starts_with("place_") || t.starts_with("room_") || t.starts_with("dungeon_") || t.starts_with("in_") ? b.name_of(t) : t; }();
         std::vector<Sprite> parts;
-        const auto same = [&](const Placed* o) { return o != one && o->x < one->x && one->x - o->x < 2 * kLarge.disc * unit && !std::strcmp(b.facts.ways[(size_t)o->way].row->letter, f.row->letter); };
+        const auto same = [&](const Placed* o) { return o != one && o->x < one->x && one->x - o->x < (f.link->a == f.link->b ? 0.3f : 2) * kLarge.disc * unit && !std::strcmp(b.facts.ways[(size_t)o->way].row->letter, f.row->letter); };
         if (f.row->letter[0] && std::ranges::none_of(ends, same)) parts.push_back(b.disc(f, 0, 0, kLarge.disc * unit));  // two ways that end at one place have one letter
         if (!text.empty()) parts.push_back(b.plate(door_x < 0 ? "\u00AB " + text : door_x > w ? text + " \u00BB" : text, 0, 0, kLarge.plate * unit, f.on));
         if (parts.empty()) continue;
@@ -913,7 +913,7 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
                 const float y = f.on ? std::clamp(beside, top, std::max(top, low - high)) : beside;
                 const Rect r{x, y, across, high};
                 float cost = 0.02f * across * high * (float)up + 0.01f * std::fabs(x + across / 2 - mid) * high + (x < left || x + across > right ? kMost : 0) + (y < top ? 3 * (top - y) * across : 0) + (y + high > low ? 3 * (y + high - low) * across : 0);
-                for (const Rect& o : taken) cost += cover(r, o);
+                for (const Rect& o : taken) cost += 2 * cover(r, o);
                 for (const Placed* o : ends) cost += o == one ? 0 : 1.5f * cover(r, rect_of(o->sprite));
                 if (cost < least) least = cost, best = r;
             }

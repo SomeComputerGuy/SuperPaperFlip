@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The two maps of the level's page for levels that have a layout (layouts.inc): the whole level, and the room around the player. Both are drawn from one list
+// The two maps of a level's page (layouts.inc): the whole level, and the room around the player. Both are drawn from one list
 // of rooms, ways and things by the same code, each through a window of its own, so what one says the other says too.
 #pragma once
 #include <functional>
@@ -34,7 +34,7 @@ struct MapLevel { int16_t page, room, rooms, way, ways, goal, goals; };  // wher
 
 class LevelMap {
 public:
-    // As for ChapterMap
+    // `file`: a file of the disc, asked on the map's own thread. `sign`, `person`: RoomMap's
     LevelMap(std::function<bool(const std::string& path, std::vector<uint8_t>& out)> file, std::function<ImagePtr(art::Sign)> sign, std::function<ImagePtr(const std::string& figure)> person, Words words, std::function<ImagePtr(int item)> item);
     ~LevelMap();
     static bool has(int room);

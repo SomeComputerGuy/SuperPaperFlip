@@ -26,7 +26,6 @@ constexpr float kEdge = 24, kGap = 12, kRound = 16;
 // A finger needs 7 mm. That is 115 of these units on the smallest display there is for the page (1240 x 1080 on 3.9 inches), so nothing to touch is smaller,
 // and none of the app's own words is smaller than kWord (names from the disc may be, LevelPage.java); the arrangement that gives the largest unit is the one for a display.
 constexpr float kHeadTall = 72, kCounterTall = 120, kLineTall = 64, kTouch = 120, kButtonsTall = 128;
-constexpr float kSmallShare = 0.5f, kLargeShare = 0.76f, kLargestAcross = 190, kLargestDown = 150;  // of the chapter's map: its part of the field, and how large its measure gets there
 constexpr struct Arrangement { float wide, tall; int keys, across, down, card_across, card_down; } kUsual{1240, 1080, 5, 4, 3, 3, 5}, kLow{2320, 640, 5, 6, 2, 6, 3}, kHigh{970, 1560, 3, 3, 4, 2, 7};
 constexpr float kText = 52, kName = 46, kWord = 44;
 constexpr float kGround = 0.1f, kPlate = 0.2f, kChosen = 0.5f;  // how bright: the panel wears where a still picture shines
@@ -58,7 +57,6 @@ std::string name(const Button& b) { return kButtons[b.what] + (b.value ? "." + s
 struct LevelPage::Body {
     From from;
     RoomMap room;
-    ChapterMap chapter;
     LevelMap laid;                            // both maps, where the level has a layout
     Choices choices;
     uint32_t signs() const { return ~choices.hidden; }
@@ -73,8 +71,6 @@ struct LevelPage::Body {
     bool there = true;                        // all maps are as they have to be
     bool large = false, was_large = false;    // the chapter's map is the large one; as it is drawn
     int was_bosses = 0;                       // whose bars the maps, as they are drawn, leave room for
-    bool was_beside = false;                  // they lie beside each other, not below
-    const std::vector<int>* was_page = nullptr;  // the part of the story that they show
     float veil = 0, veiled = 0;               // over both maps while they change places
 
     // of now
@@ -111,7 +107,7 @@ struct LevelPage::Body {
     std::unordered_map<int, ImagePtr> icons;
     Work work{"level page"};                  // the last one: its thread ends before anything else goes
 
-    explicit Body(From f) : from(std::move(f)), room(from.signs, from.figure, [this](const std::string& key) { return words_of(key); }), chapter(from.file, [this](art::Sign which) { return room.sign(which); }, [this](const std::string& figure) { return room.person(figure); }, [this](const std::string& key) { return words_of(key); }, [this](int item) { return item_icon(item); }),
+    explicit Body(From f) : from(std::move(f)), room(from.signs, from.figure, [this](const std::string& key) { return words_of(key); }),
         laid(from.file, [this](art::Sign which) { return room.sign(which); }, [this](const std::string& figure) { return room.person(figure); }, [this](const std::string& key) { return words_of(key); }, [this](int item) { return item_icon(item); }) {}
 
     // ---- names and pictures
@@ -399,37 +395,18 @@ struct LevelPage::Body {
         return 0;
     }
     void maps(const Rect& all, const std::shared_ptr<const Live>& live, float seconds) {
-        const std::vector<int>* const page = &chapter_page(here());
-        const bool rooms = !page->empty();
-        const auto sizes = [&](const Rect& r) {  // of the chapter's map: how wide beside the other one, how high below it
-            const float share = was_large ? kLargeShare : kSmallShare;
-            return std::pair{std::round((r.w - kGap) * share), std::round((r.h - kGap) * share)};
-        };
-        // The two maps lie beside or below each other, whichever lets the chapter's map be larger: a town is high, a part of the story mostly wide.
-        // That can change with each door that is opened.
-        const auto beside = [&] {
-            if (!rooms || has_layout()) return false;
-            const Rect r = beside_bosses(all, was_bosses);
-            const auto [across, down] = sizes(r);
-            const auto [wide, high] = chapter_size(here(), s, choices.spoilers);
-            const auto size_of = [&, wide = wide, high = high](float w, float h) { return std::min({w / wide, kLargestAcross, h / high, kLargestDown}); };  // what is small there decides
-            return size_of(across, r.h) > size_of(r.w, down);
-        };
-        if (page != was_page) was_page = page, was_beside = beside();
-        const auto as_drawn = [&] { return large == was_large && boss_count() == was_bosses && beside() == was_beside; };
+        const auto as_drawn = [&] { return large == was_large && boss_count() == was_bosses; };
         if (!as_drawn()) {
-            if ((veil += seconds / kVeil) >= 1) was_large = large, was_bosses = boss_count(), was_beside = beside(), veil = 1, veiled = 0;
+            if ((veil += seconds / kVeil) >= 1) was_large = large, was_bosses = boss_count(), veil = 1, veiled = 0;
         } else if (veil > 0) {
             veiled += seconds;
         }
         const Rect r = beside_bosses(all, was_bosses);
         const float numbers = stages(r);
         Rect of_room = r, of_chapter = r;
-        if (rooms) {
-            auto [across, down] = sizes(r);
-            if (has_layout()) down = LevelMap::level_height(here(), r.w, r.h - kGap, 1, was_large);
-            if (was_beside) of_chapter.w = across, of_chapter.x = r.right() - across, of_room.w = r.w - across - kGap;
-            else of_chapter.h = down, of_chapter.y = r.bottom() - down, of_room.h = r.h - down - kGap;
+        if (has_layout()) {
+            const float down = LevelMap::level_height(here(), r.w, r.h - kGap, 1, was_large);
+            of_chapter.h = down, of_chapter.y = r.bottom() - down, of_room.h = r.h - down - kGap;
         } else if (numbers) {
             of_room.h = r.h - numbers - kGap;
         }
@@ -442,7 +419,6 @@ struct LevelPage::Body {
         } else {
             const bool drawn = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs(), choices.spoilers));
             there = drawn || room.none();
-            if (rooms) there &= field({Button::Chapter}, of_chapter, chapter.show(plan.room, s, tones(), size(of_chapter.w), size(of_chapter.h), unit, choices.spoilers, signs()));
         }
         if (as_drawn() && veil > 0 && (there || veiled > kLongestVeil)) veil = std::max(0.0f, veil - seconds / kVeil);
         if (veil > 0) plate({r.x - 4, r.y - 4, r.w + 8, r.h + 8}, colour, kGround, veil, 0);
@@ -806,7 +782,7 @@ const std::string& LevelPage::text(int which) const {
     return i != body_->texts.end() ? i->second : kNone;
 }
 
-void LevelPage::finish() { body_->room.finish(), body_->chapter.finish(), body_->laid.finish(), body_->work.finish(); }
+void LevelPage::finish() { body_->room.finish(), body_->laid.finish(), body_->work.finish(); }
 std::vector<Spoken> LevelPage::spoken() {
     Body& b = *body_;
     std::vector<Spoken> all;
@@ -840,7 +816,7 @@ std::vector<Spoken> LevelPage::spoken() {
     }
     return all;
 }
-std::string LevelPage::map() const { return body_->has_layout() ? body_->laid.describe() : body_->room.describe() + " | " + body_->chapter.describe(); }
+std::string LevelPage::map() const { return body_->has_layout() ? body_->laid.describe() : body_->room.describe(); }
 std::string LevelPage::describe() const {
     std::string out;
     for (const auto& [b, r] : body_->buttons)
