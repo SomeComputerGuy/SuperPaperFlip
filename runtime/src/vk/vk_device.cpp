@@ -1233,7 +1233,7 @@ static bool open_device() {
     en.textureCompressionASTC_LDR = avail.textureCompressionASTC_LDR;
     en.fullDrawIndexUint32 = avail.fullDrawIndexUint32;  // more objects in a draw call
     en.dualSrcBlend = avail.dualSrcBlend;
-    en.logicOp = avail.logicOp;
+    en.logicOp = avail.logicOp && R.props.vendorID != 0x14E4;  // Mesa's driver for the Raspberry Pi (26.2.4) names it and draws a plain copy
     en.shaderStorageImageExtendedFormats = avail.shaderStorageImageExtendedFormats;  // r8 for frame generation
 
     vkEnumerateDeviceExtensionProperties(R.pd, nullptr, &n, nullptr);
