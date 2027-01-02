@@ -5,9 +5,21 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
 
 extern const char redraw_param[], redraw_param_end[];  // cmake/redraw.cmake
 extern const unsigned char redraw_model[];
+void log_msg(const char* fmt, ...);
+
+extern "C" void superpaperflip_ncnn_log(const char* format, ...) {
+    char line[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof line, format, args);
+    va_end(args);
+    log_msg("[ncnn] %s", line);
+}
 
 namespace redraw {
 namespace {
@@ -52,10 +64,11 @@ static int chips() {
 
 bool Enlarger::powervr() { return ncnn::get_gpu_info().vendor_id() == 0x1010; }
 
-static std::unique_ptr<ncnn::Net> load(bool by_chip) {
+static std::unique_ptr<ncnn::Net> load(bool by_chip, bool plain = false) {
     auto net = std::make_unique<ncnn::Net>();
     net->opt.use_vulkan_compute = by_chip;
-    net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip;
+    net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip && !plain;
+    if (plain) net->opt.use_fp16_uniform = net->opt.use_cooperative_matrix = net->opt.use_subgroup_ops = net->opt.use_shader_local_memory = false;
     net->opt.num_threads = 1;
     if (by_chip) net->set_vulkan_device(ncnn::get_default_gpu_index());
     // where ncnn uses memory again, PowerVR's results are wrong now and then: https://github.com/Tencent/ncnn/issues/6935
@@ -95,8 +108,13 @@ std::unique_ptr<Enlarger> Enlarger::open() {
 }
 
 bool Enlarger::use_chip(std::string& error) {
-    if (!(chip_ = load(true))) error = "the network can't be loaded";
-    else if (!right(*chip_, error)) chip_.reset();
+    for (const bool plain : {false, true}) {
+        error.clear();
+        if (!(chip_ = load(true, plain))) error = "the network can't be loaded";
+        else if (right(*chip_, error)) break;
+        chip_.reset();
+        log_msg("[redraw] the graphics chip can't do it%s", plain ? " the plain way either" : ", now the plain way");
+    }
     return by_chip();
 }
 void Enlarger::leave_chip() { chip_.reset(); }
