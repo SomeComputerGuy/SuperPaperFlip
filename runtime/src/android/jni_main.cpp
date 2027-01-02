@@ -581,7 +581,7 @@ static jint give_pieces(JNIEnv* env, const std::vector<hud::Piece>& all, jfloatA
     return (jint)all.size();
 }
 JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, jfloatArray to) {
-    if (!g_game || !g_started) return 0;
+    if (!g_game || !g_started || (!g_screens.level_page && !map_hold::on())) return 0;
     level_page();
     return give_pieces(env, g_second.page->show(g_second.plan, g_second.state, g_second.live, (float)w, (float)h, seconds), to);
 }

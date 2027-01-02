@@ -230,17 +230,16 @@ uint32_t mix(uint32_t a, uint32_t b, float t) {
 bool Ground::near(float x, float z) const {
     for (size_t i = 0; i < floor.size(); i += 9) {
         if (kinds[i / 9] == Obstacle) continue;
-        float side = 0, edge = kMost;
-        bool in = true;
+        float edge = kMost;
+        bool left = false, right = false;
         for (int k = 0; k < 3; k++) {
             const float *a = &floor[i + 3 * k], *b = &floor[i + 3 * ((k + 1) % 3)];
             const float ex = b[0] - a[0], ez = b[2] - a[2], px = x - a[0], pz = z - a[2], turn = ex * pz - ez * px;
-            if (k == 0) side = turn;
-            in &= turn * side >= 0;
+            left |= turn > 0, right |= turn < 0;
             const float t = std::clamp((px * ex + pz * ez) / std::max(1e-6f, ex * ex + ez * ez), 0.0f, 1.0f);
             edge = std::min(edge, (px - t * ex) * (px - t * ex) + (pz - t * ez) * (pz - t * ez));
         }
-        if (in || edge < kReach * kReach) return true;
+        if (left != right || edge < kReach * kReach) return true;
     }
     return false;
 }

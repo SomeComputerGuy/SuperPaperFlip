@@ -32,7 +32,8 @@ final class InputMapper {
     final ButtonMap map;
     final int maker;
     final int[] sticks = {15, 100, 15, 100};  // dead zone and full push of the left stick, then of the right one, percent
-    private final boolean letters, known, any, rightStick, wiiRemote;
+    private final boolean letters, known, any, rightStick;
+    final boolean wiiRemote;
     private final String own;  // of its settings, after their names
 
     /** `d`: the controller, or null */
@@ -64,8 +65,11 @@ final class InputMapper {
         }
         if (rightStick) u[POINTER] = 0;  // the stick points
         if (wiiRemote) {
-            u[LEVEL_MAP] = u[OPTIONS];
-            u[OPTIONS] = 0;
+            u[JUMP] = KeyEvent.KEYCODE_BUTTON_2;
+            u[PIXL] = KeyEvent.KEYCODE_BUTTON_1;
+            u[FLIP] = KeyEvent.KEYCODE_BUTTON_B;
+            u[QUICK] = KeyEvent.KEYCODE_BUTTON_A;
+            u[FLIP_TOO] = 0;
         } else if (rightStick) {
             u[LEVEL_MAP] = KeyEvent.KEYCODE_BUTTON_L1;
         } else {
@@ -77,7 +81,29 @@ final class InputMapper {
 
     private static boolean wiiRemote(InputDevice d) { return nintendo(d) && named(d, "wii remote") && !named(d, "classic") && !named(d, "pro controller"); }
 
-    boolean onlyHomeOpens() { return wiiRemote && !map.opensSettings(); }
+    static KeyEvent own(KeyEvent e) {
+        if (e.getScanCode() == 0 || !wiiRemote(e.getDevice())) return e;
+        final int code = switch (e.getScanCode()) {
+            case 103 -> KeyEvent.KEYCODE_DPAD_LEFT;
+            case 105 -> KeyEvent.KEYCODE_DPAD_DOWN;
+            case 106 -> KeyEvent.KEYCODE_DPAD_UP;
+            case 108 -> KeyEvent.KEYCODE_DPAD_RIGHT;
+            case 257 -> KeyEvent.KEYCODE_BUTTON_1;
+            case 258 -> KeyEvent.KEYCODE_BUTTON_2;
+            case 304 -> KeyEvent.KEYCODE_BUTTON_B;
+            case 305 -> KeyEvent.KEYCODE_BUTTON_A;
+            case 407 -> KeyEvent.KEYCODE_BUTTON_START;
+            case 412 -> KeyEvent.KEYCODE_BUTTON_SELECT;
+            default -> e.getKeyCode();
+        };
+        return code == e.getKeyCode() ? e : new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), code, e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
+    }
+
+    boolean together(int code) { return wiiRemote && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_2); }
+
+    int late() { return map.code[JUMP] == KeyEvent.KEYCODE_BUTTON_B ? KeyEvent.KEYCODE_BUTTON_2 : KeyEvent.KEYCODE_BUTTON_B; }
+
+    boolean mapTogether(int function) { return wiiRemote && function == LEVEL_MAP && map.code[LEVEL_MAP] == 0; }
 
     static final int ACCEPTS = 1, LEAVES = 2, TO_MARIO = 4, GUIDE = 8, WAY_UP = 16, WAY_DOWN = 32, WAY_LEFT = 64, WAY_RIGHT = 128;
 
@@ -111,13 +137,14 @@ final class InputMapper {
     private String mapMarks(int one, int other) { return (mapMark(one) + " " + mapMark(other)).trim(); }
 
     String[] mapMarks(Context c) {
-        return new String[] {wiiRemote ? "" : c.getString(R.string.stick_left), rightStick ? c.getString(R.string.stick_right) : mapMarks(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2), mapMark(selecting()), mapMark(onMapAt(0)),
+        return new String[] {wiiRemote ? "" : c.getString(R.string.stick_left), wiiRemote ? "" : rightStick ? c.getString(R.string.stick_right) : mapMarks(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2), mapMark(selecting()), mapMark(onMapAt(0)),
                 mapMarks(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT), mapMarks(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN), mapMark(goingBack()), mapMark(onMapAt(1))};
     }
 
     /** the usual map, but the four on the right by their places on Nintendo's controllers */
     int[] byPlace() {
         final int[] m = map.usual.clone();
+        if (wiiRemote) return m;
         final int[] function = new int[4];
         function[EAST] = JUMP;
         function[SOUTH] = PIXL;
@@ -393,5 +420,5 @@ final class InputMapper {
     }
 
     /** of the button that does it; the right stick where it does */
-    String inUse(Context c, int function) { return stickPoints(function) ? c.getString(R.string.pad_right_stick) : name(c, map.code[function]); }
+    String inUse(Context c, int function) { return mapTogether(function) ? "A + 2" : stickPoints(function) ? c.getString(R.string.pad_right_stick) : name(c, map.code[function]); }
 }

@@ -129,7 +129,7 @@ Ground side_view(const Live& live, float depth, std::vector<uint8_t>& fate) {
     fate.clear();
     Side out{{}, fate};
     std::vector<std::pair<Line, uint8_t>> walls;
-    float low = kMost, high = kLeast;
+    float low = kMost, high = kLeast, lowest = kMost, highest = kLeast;
     for (size_t i = 0; i < live.shapes.size(); i++) {
         const Shape& s = *live.shapes[i];
         if (!s.counts(false) || live.moves[i] || !near_enough(s.box)) continue;
@@ -151,11 +151,13 @@ Ground side_view(const Live& live, float depth, std::vector<uint8_t>& fate) {
         }
         out.solids(lines, kind, whose);
         for (const Line& l : lines) {
+            if (l.up > kGroundUp) lowest = std::min({lowest, l.y0, l.y1}), highest = std::max({highest, l.y0, l.y1});
             if (l.up > kGroundUp && whose == Storeys::Own) low = std::min({low, l.y0, l.y1}), high = std::max({high, l.y0, l.y1});
             if (std::fabs(l.up) < kFlatUp) walls.push_back({l, whose});
         }
     }
     // The walls at the ends of a room go up to the sky and down to nothing.
+    if (low > high) low = lowest, high = highest;
     low -= kThick, high += kDeep;
     for (const auto& [l, whose] : walls) {
         const float top = std::min(std::max(l.y0, l.y1), high), foot = std::max(std::min(l.y0, l.y1), low), x = l.x0 * kSmaller;

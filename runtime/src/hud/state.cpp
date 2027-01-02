@@ -192,6 +192,8 @@ std::shared_ptr<const Live> g_live;  // of g_shown
 LiveReader g_reader;                  // the game's thread
 uint32_t g_count = 0, g_loads = 0;  // only the game's thread writes them
 
+bool g_black_missed = false;
+
 State g_before{};
 void step() {
     const bool watched = g_watched.load(std::memory_order_relaxed);
@@ -204,7 +206,8 @@ void step() {
     const uint64_t position = g_position ? g_position() : 0;
     std::shared_ptr<const Live> live = g_reader.read(g_at, s);
     const std::lock_guard<std::mutex> lock(g_mutex);
-    if (g_steps.size() == kMost) g_steps.pop_front();
+    if (!g_watched) return;
+    if (g_steps.size() == kMost) g_black_missed |= g_steps.front().state.covered >= 1, g_steps.pop_front();
     g_steps.push_back({position, s, std::move(live)});
 }
 
@@ -315,7 +318,7 @@ void follow(State& before, State& now) {
 void watch(bool on) {
     if (g_watched.exchange(on) == on) return;
     const std::lock_guard<std::mutex> lock(g_mutex);
-    g_steps.clear(), g_live = nullptr, g_shown = {}, g_shown.loads = g_loads;
+    g_steps.clear(), g_live = nullptr, g_black_missed = false, g_shown = {}, g_shown.loads = g_loads;
 }
 
 void forget() {
@@ -323,12 +326,12 @@ void forget() {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_loads++;
     g_reader.forget();
-    g_steps.clear(), g_live = nullptr, g_shown = {}, g_shown.loads = g_loads;
+    g_steps.clear(), g_live = nullptr, g_black_missed = false, g_shown = {}, g_shown.loads = g_loads;
 }
 
 State shown(uint64_t drawn, std::shared_ptr<const Live>* live) {
     const std::lock_guard<std::mutex> lock(g_mutex);
-    bool went_black = false;
+    bool went_black = std::exchange(g_black_missed, false);
     for (; !g_steps.empty() && g_steps.front().position <= drawn; g_steps.pop_front()) g_shown = g_steps.front().state, g_live = std::move(g_steps.front().live), went_black |= g_shown.covered >= 1;
     State s = g_shown;
     s.went_black = went_black;

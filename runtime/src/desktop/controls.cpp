@@ -20,6 +20,7 @@
 #include "shortcuts.h"
 #include "steam_overlay.h"
 #include "teach.h"
+#include "together.h"
 
 namespace desktop::controls {
 namespace {
@@ -44,6 +45,7 @@ struct Open {
     Sticks sticks;
     std::set<int> down, ignored = {};  // ignored: held since before hold() ended
     bool used[2] = {};                 // each stick, until it is let go
+    Together together = {};
 };
 
 std::vector<Open> g_pads;
@@ -179,6 +181,13 @@ void does_now(int function) {
     else if (function != pad_map::kNone && pad_map::of_the_app(function)) shortcuts::run(function);
 }
 
+bool zooms(const Open& p, int button) { return (button == pad_map::kLeftTrigger || button == pad_map::kRightTrigger) && p.map.code[pad_map::kMap] != button; }
+
+bool moves_map(int code) {
+    const auto among = [code](const auto& keys) { return std::ranges::find(keys, code) != std::end(keys); };
+    return g_keys.code[pad_map::kMap] != code && (among(kMoveKeys) || among(kCloserKeys) || among(kFartherKeys));
+}
+
 bool is_new(const Pad& pad) {
     return !options::number(setting(kAsked, pad), 0) && options::word(setting(kButtons, pad)).empty() && !g_offered.contains(pad.key);
 }
@@ -200,8 +209,26 @@ void pressed(SDL_JoystickID id, int button, bool down) {
         return;
     }
     if (down && button == SDL_GAMEPAD_BUTTON_GUIDE) g_options = true;
-    else if (down && !(g_on_map && button_on_map(*p, button))) does_now(p->map.function(button));
+    else if (down && !(g_on_map && (button_on_map(*p, button) || zooms(*p, button)))) does_now(p->map.function(button));
     send();
+}
+
+constexpr int kTogether[] = {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_NORTH};
+
+int late_button(const Open& p) { return p.map.code[pad_map::kJump] == kTogether[0] ? kTogether[1] : kTogether[0]; }
+
+void arrives(SDL_JoystickID id, int button, bool down) {
+    Open* const p = find(id);
+    if (!p || !p->about.wii_remote || std::ranges::find(kTogether, button) == std::end(kTogether)) return pressed(id, button, down);
+    if (g_held) return p->together.forget(), pressed(id, button, down);
+    const int late = late_button(*p), other = kTogether[late == kTogether[0]];
+    const Together::Now now = button == late ? p->together.late(down, SDL_GetTicks()) : p->together.other(down, SDL_GetTicks());
+    if (now == Together::Passes) return pressed(id, button, down);
+    if (now != Together::Both) return;
+    use(id);
+    p->down.insert(other), p->ignored.insert(other);
+    send();
+    does_now(pad_map::kMap);
 }
 
 void turn_motor(bool on) { SDL_RumbleGamepad(g_motor, on ? g_strength : 0, on ? g_strength : 0, on ? kMotorRuns : 0); }
@@ -240,11 +267,11 @@ void remove(SDL_JoystickID id) {
 }
 
 void key_pressed(int code, bool alt) {
-    const bool on_map = g_on_map && key_on_map(code);
+    if (alt && code == SDL_SCANCODE_RETURN) g_ignored_keys.insert(code);
+    const bool on_map = g_on_map && (key_on_map(code) || moves_map(code));
     if (code == SDL_SCANCODE_ESCAPE && !on_map) g_options = true;
     if (on_map) return use_keys();
     const int function = alt && code == SDL_SCANCODE_RETURN ? pad_map::kNone : function_of_key(code);
-    if (alt && code == SDL_SCANCODE_RETURN) g_ignored_keys.insert(code);
     if (function == pad_map::kNone) return;
     use_keys();
     does_now(function);
@@ -308,13 +335,25 @@ void init() {
 
 void end() { use_motor(nullptr); }
 
+void turn(SDL_Event& e) {
+    if (e.type != SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.type != SDL_EVENT_GAMEPAD_BUTTON_UP) return;
+    if (!button_names::describe(SDL_GetGamepadFromID(e.gbutton.which)).sideways) return;
+    switch (e.gbutton.button) {
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: e.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_LEFT; break;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: e.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_DOWN; break;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: e.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_RIGHT; break;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: e.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_UP; break;
+    default: break;
+    }
+}
+
 void event(const SDL_Event& e) {
     if (teach::event(e, !g_held && !steam_overlay::open())) g_unknown = e.jbutton.which;
     switch (e.type) {
     case SDL_EVENT_GAMEPAD_ADDED: return add(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_REMOVED: return remove(e.gdevice.which);
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-    case SDL_EVENT_GAMEPAD_BUTTON_UP: return pressed(e.gbutton.which, e.gbutton.button, e.gbutton.down);
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: return arrives(e.gbutton.which, e.gbutton.button, e.gbutton.down);
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
         if (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
             return pressed(e.gaxis.which, e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? pad_map::kLeftTrigger : pad_map::kRightTrigger, e.gaxis.value > kTriggerDown);
@@ -357,6 +396,8 @@ void tick() {
     static bool steam = false;
     if (steam_overlay::open() != steam) steam = !steam, drop_mouse(), live::point(false, 0, 0), send();
     next_notch(SDL_GetTicks());
+    for (Open& pad : g_pads)
+        while (const auto down = pad.together.next(SDL_GetTicks())) pressed(pad.about.id, late_button(pad), *down);
     const Open* p = !g_held && !g_keys_used && options::number("rumble", 1) ? find(g_last) : nullptr;
     use_motor(p ? p->sdl : nullptr);
 }
@@ -429,7 +470,7 @@ Hands hands() {
         const Push left = pad_map::scaled(pushed(p.sdl, false), p.sticks.left), right = pad_map::scaled(pushed(p.sdl, true), p.sticks.right);
         h.x += left.x, h.y += left.y, h.zoom -= right.y;
         for (const auto& [trigger, way] : {std::pair{pad_map::kRightTrigger, 1.0f}, {pad_map::kLeftTrigger, -1.0f}})
-            if (p.down.contains(trigger) && p.map.code[pad_map::kMap] != trigger) h.zoom += way;
+            if (p.down.contains(trigger) && !p.ignored.contains(trigger) && zooms(p, trigger)) h.zoom += way;
     }
     const auto down = [](int key) { return g_keys.code[pad_map::kMap] != key && key_down(key); };
     for (const auto& k : kMapKeys)
@@ -537,6 +578,7 @@ int wheel_code(const SDL_MouseWheelEvent& wheel) {
 std::string in_use(int function) {
     const Open* p = g_keys_used ? nullptr : find(g_last);
     const int code = p ? p->map.code[function] : g_keys.code[function];
+    if (p && p->about.wii_remote && function == pad_map::kMap && code == pad_map::kNone) return button_names::kMapOnRemote;
     if (code == pad_map::kNone || (p && button_names::short_mark(p->about, code).empty())) return "";
     return p ? button_names::mark(p->about, code) : button_names::key(code);
 }
@@ -544,7 +586,6 @@ std::string in_use(int function) {
 std::string settings_in_use() {
     for (const int f : {pad_map::kOptions, pad_map::kOptionsToo})
         if (const std::string name = in_use(f); !name.empty()) return name;
-    if (const Open* p = g_keys_used ? nullptr : find(g_last); p && p->about.wii_remote) return "HOME";
     return "Esc";
 }
 

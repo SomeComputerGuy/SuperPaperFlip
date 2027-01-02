@@ -226,7 +226,7 @@ ChapterWay chapter_way(const State& s, int spoilers, const char* room, const flo
         if (!to && l.kind != ChapterLink::Warp && l.kind != ChapterLink::Hole) continue;
         for (const bool at_b : {false, true}) {
             const int own = at_b ? l.b : l.a, other = at_b ? l.a : l.b;
-            if (own < 0 || whole[(size_t)own] != from) continue;
+            if (own < 0 || whole[(size_t)own] != from || (!to && at_b && l.what & ChapterLink::OneWay)) continue;
             if (to && (there >= 0 ? other < 0 ? !l.out[0] || !in_town(there) || kRooms[there].page == r.page || !strcmp(l.out, "town_ura") != !strncmp(kRooms[there].title, "place_town_ura", 14) : whole[(size_t)other] != there : other < 0 || strcmp(kRooms[other].title, to))) continue;
             if (const float far = from_door(l, at_b, place); far < least) least = far, best = &l, from_b = at_b;
         }

@@ -230,7 +230,7 @@ struct RoomMap::Page {
     float fade = 1, waited = 0, astray = 0, mx = kLost, mz = 0;
     int storey = 0;
     std::vector<Want> wanted;
-    const View* marked = nullptr;
+    std::shared_ptr<const View> marked;
     std::vector<Marker> markers, people;
     size_t people_shown = 0;
     std::shared_ptr<const Live> peopled;
@@ -318,7 +318,7 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
         }
         v->extent = extent(v->ground);
         if (!s.deep && v->extent.w > 0) v->extent = with_walls(v->ground, v->extent, ways);
-        if (was && v->extent.w > 0) {
+        if (was && was->w > 0 && v->extent.w > 0) {
             const float x = std::min(was->x, v->extent.x), y = std::min(was->y, v->extent.y);
             v->extent = {x, y, std::max(was->right(), v->extent.right()) - x, std::max(was->bottom(), v->extent.bottom()) - y};
         }
@@ -419,10 +419,10 @@ std::vector<Want> RoomMap::Page::wants(bool persons, bool deep) const {
 
 void RoomMap::Page::mark() {
     std::vector<Want> all = wants(false, view->deep);
-    if (marked == view.get() && all == wanted) return;
+    if (marked == view && all == wanted) return;
     std::vector<Marker> old;
-    if (marked == view.get()) old.swap(markers);
-    wanted = std::move(all), marked = view.get();
+    if (marked == view) old.swap(markers);
+    wanted = std::move(all), marked = view;
     markers.clear();
     const RoomPlan& p = view->plan;
     const float w = (float)p.image->w, h = (float)p.image->h, each = kSignTall * unit, edge = kInside * unit;

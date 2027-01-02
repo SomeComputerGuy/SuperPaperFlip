@@ -83,13 +83,13 @@ bool rumble(void*, Uint16 low, Uint16) {
     return true;
 }
 
-SDL_JoystickID plug(Uint16 vendor, Uint16 product) {
+SDL_JoystickID plug(Uint16 vendor, Uint16 product, const char* name = "Test", int axes = SDL_GAMEPAD_AXIS_COUNT) {
     SDL_VirtualJoystickDesc d;
     SDL_INIT_INTERFACE(&d);
     d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
     d.vendor_id = vendor, d.product_id = product;
-    d.naxes = SDL_GAMEPAD_AXIS_COUNT, d.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
-    d.name = "Test";
+    d.naxes = (Uint16)axes, d.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+    d.name = name;
     d.Rumble = rumble;
     return SDL_AttachVirtualJoystick(&d);
 }
@@ -97,8 +97,8 @@ SDL_JoystickID plug(Uint16 vendor, Uint16 product) {
 void loop(std::chrono::milliseconds time) {
     for (const auto until = std::chrono::steady_clock::now() + time; std::chrono::steady_clock::now() < until;) {
         SDL_Event e;
-        if (SDL_WaitEventTimeout(&e, 50))
-            do controls::event(e);
+        if (SDL_WaitEventTimeout(&e, 5))
+            do controls::turn(e), controls::event(e);
             while (SDL_PollEvent(&e));
         controls::tick();
     }
@@ -234,6 +234,47 @@ void map(void (*check)(bool ok, const char* what), SDL_JoystickID id) {
     press(id, SDL_GAMEPAD_BUTTON_DPAD_UP);
 }
 
+void remote(void (*check)(bool ok, const char* what)) {
+    const SDL_JoystickID id = plug(0x057E, 0x0306, "Nintendo Wii Remote", 0);
+    loop(100ms);
+    SDL_Joystick* j = SDL_GetJoystickFromID(id);
+    const auto button = [&](int b, bool down, int ms = 20) { SDL_SetJoystickVirtualButton(j, b, down), loop(std::chrono::milliseconds(ms)); };
+    constexpr int kA = SDL_GAMEPAD_BUTTON_EAST, kTwo = SDL_GAMEPAD_BUTTON_NORTH;
+    button(SDL_GAMEPAD_BUTTON_WEST, true), button(SDL_GAMEPAD_BUTTON_WEST, false);
+    button_names::Pad pad;
+    controls::take_new(pad);
+    uint64_t time = 0;
+    const auto now = [&] { return live::controls().read(time += 1000000).buttons; };
+    now(), g_ran = pad_map::kNone;
+    button(kTwo, true, 150);
+    const uint32_t jump = now();
+    button(kA, true, 150);
+    const uint32_t both = now();
+    check(jump && both != jump && g_ran != pad_map::kMap, "a flip in the middle of a jump stays one");
+    button(kA, false, 150), button(kTwo, false);
+    now();
+    for (const auto& [first, second] : {std::pair{kA, kTwo}, {kTwo, kA}}) {
+        g_ran = pad_map::kNone;
+        button(first, true), button(second, true, 150);
+        now();
+        const bool opens = g_ran == pad_map::kMap && !now();
+        g_ran = pad_map::kNone;
+        button(first, false, 100), button(second, false, 100);
+        check(opens && g_ran == pad_map::kNone && !now(), "A and 2 together open the map, and the game does not hold either");
+    }
+    button(kA, true), button(kA, false, 10);
+    bool heard = false;
+    for (int i = 0; i < 15; i++) loop(10ms), heard |= now() != 0;
+    check(heard && !now(), "a short A alone arrives");
+    button(SDL_GAMEPAD_BUTTON_DPAD_UP, true);
+    const uint32_t left = now();
+    button(SDL_GAMEPAD_BUTTON_DPAD_UP, false);
+    press(id, SDL_GAMEPAD_BUTTON_START);
+    check(left == input::kLeft && controls::in_use(pad_map::kMap) == "A + 2" && controls::settings_in_use() == "+", "the directional pad lies as the Remote is held");
+    SDL_DetachVirtualJoystick(id);
+    loop(100ms);
+}
+
 }  // namespace
 
 void controllers(void (*check)(bool ok, const char* what)) {
@@ -300,6 +341,7 @@ void controllers(void (*check)(bool ok, const char* what)) {
     check(still && g_started == 2 && g_stopped == 1, "the motor stands still behind the options and goes on after them");
     steam(check, own);
     map(check, own);
+    remote(check);
     SDL_DetachVirtualJoystick(pro);
     loop(100ms);
     controls::end();

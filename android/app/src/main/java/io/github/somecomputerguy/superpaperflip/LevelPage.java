@@ -139,7 +139,7 @@ final class LevelPage extends View {
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent e) {
-        if (e.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(e);
+        if (!isEnabled() || e.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(e);
         Native.secondWheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL), e.getX() - getPaddingLeft(), e.getY() - getPaddingTop());
         return true;
     }
@@ -377,7 +377,7 @@ final class LevelPage extends View {
                 tell(id, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
                 return true;
             }
-            if (action != AccessibilityNodeInfo.ACTION_CLICK) return false;
+            if (action != AccessibilityNodeInfo.ACTION_CLICK || !isEnabled()) return false;
             read();
             int i = find(id);
             if (i < 0 || all[i + TAPS] == 0) return false;

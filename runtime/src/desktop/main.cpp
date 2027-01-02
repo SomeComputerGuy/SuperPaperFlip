@@ -423,6 +423,7 @@ int run(int argc, char** argv) {
         if (SDL_WaitEventTimeout(&event, menu::is_open() ? menu::patience() : map_view::patience(controls::connected() ? 3 : windows::shown() ? 50 : 15))) {
             do {
                 if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED && !event.adevice.recording) audio::output_added();
+                controls::turn(event);
                 if (overlay::event(event) || map_view::event(event)) continue;
                 controls::event(event);
                 if (menu::is_open()) menu::event(event);

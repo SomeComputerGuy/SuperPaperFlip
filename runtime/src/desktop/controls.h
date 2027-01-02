@@ -12,6 +12,7 @@ namespace desktop::controls {
 
 void init();
 void end();  // before SDL's
+void turn(SDL_Event& e);
 void event(const SDL_Event& e);
 void tick();
 bool options_wanted();  // since the last call: the button or key for the options was pressed

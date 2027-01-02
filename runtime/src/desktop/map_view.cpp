@@ -104,7 +104,8 @@ void choose() {
 }
 
 bool event(const SDL_Event& e) {
-    if (!g_open || !g_page) return false;
+    if (!g_open || !g_page || menu::is_open()) return false;
+    if (e.type >= SDL_EVENT_FINGER_DOWN && e.type <= SDL_EVENT_FINGER_CANCELED && SDL_GetTouchDeviceType(e.tfinger.touchID) != SDL_TOUCH_DEVICE_DIRECT) return false;
     SDL_Window* const window = windows::game();
     const float density = SDL_GetWindowPixelDensity(window);
     const auto finger = [&] {
@@ -120,8 +121,9 @@ bool event(const SDL_Event& e) {
             carry(g_page->touch(hud::Finger::Down, e.button.x * density, e.button.y * density));
             return true;
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (e.button.button == SDL_BUTTON_LEFT && std::exchange(g_mouse, false)) carry(g_page->touch(hud::Finger::Up, e.button.x * density, e.button.y * density));
-            return false;
+            if (e.button.button != SDL_BUTTON_LEFT || !std::exchange(g_mouse, false)) return false;
+            carry(g_page->touch(hud::Finger::Up, e.button.x * density, e.button.y * density));
+            return true;
         case SDL_EVENT_MOUSE_MOTION:
             if (g_mouse) carry(g_page->touch(hud::Finger::Moves, e.motion.x * density, e.motion.y * density));
             return false;
@@ -169,6 +171,7 @@ void tick() {
     const hud::State state = g_open ? hud::shown(live::drawn(), &live) : hud::State{};
     if (!g_over.step(g_open, g_page && g_page->there(), state, std::move(live), seconds)) return hide();
     if (g_open) g_page->hand(true, controls::marks()), carry(g_page->steer(controls::hands(), seconds));
+    if (menu::is_open()) return;
     draw(seconds);
 }
 

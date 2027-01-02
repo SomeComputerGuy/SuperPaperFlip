@@ -106,6 +106,8 @@ struct LevelPage::Body {
     Marks marks;
     std::optional<Button> focus, focus_back;
     size_t list_from = 0;
+    size_t list_reads = 0;
+    Rect under_list;
     bool list_open = false;
     uint32_t keys_down = ~0u;
     float keys_for = 0;
@@ -343,14 +345,16 @@ struct LevelPage::Body {
             const Rect left = beside_bosses(r, count);
             plate(beside ? Rect{left.right(), r.y, r.right() - left.right(), r.h} : Rect{r.x, r.y, r.w, left.y - r.y}, colour, kGround, 1, 0);
         }
-        for (int i = 0; i < count; i++) {
-            const auto& b = s.bosses[i];
+        int i = -1;
+        for (const auto& b : s.bosses) {
+            if (!b.card) continue;
+            i++;
             const Rect at{beside ? r.right() - w : r.x + (below ? 0 : (float)i * (w + kGap)), r.y + (beside || below ? (float)i * (h + kGap) : 0), w, h};
             read.push_back({at, Word::Hp, item_name(b.card) + "  " + std::to_string(b.hp) + " / " + std::to_string(b.most_hp)});
             plate(at, colour, kPlate);
             text(item_name(b.card), {at.x + 18, at.y + 4, w - 36, h * 0.42f}, kWord, kLetters, -1);
             text(std::to_string(b.hp) + " / " + std::to_string(b.most_hp), {at.x + 18, at.y + h * 0.44f, w - 36, h * 0.42f}, kWord, kLetters, 1);
-            bar(at, kHp, (float)b.hp / (float)b.most_hp);
+            bar(at, kHp, (float)b.hp / (float)std::max<int>(1, b.most_hp));
         }
     }
     // ---- the maps
@@ -398,6 +402,7 @@ struct LevelPage::Body {
                 text(one.text, one.disc ? at : Rect{at.x + 4, at.y, at.w - 8, at.h}, at.h * (one.disc ? 0.86f : 0.92f), one.own || one.plate ? kLight : kInk, 0, one.alpha);
                 continue;
             }
+            if (!one.image) continue;
             Piece& p = pieces.emplace_back();
             p.kind = Piece::Picture, p.x = r.x * unit + one.x, p.y = r.y * unit + one.y, p.w = one.w, p.h = one.h, p.alpha = one.alpha, p.count = one.count, p.image = one.image, p.which = (int)one.image->id;
         }
@@ -499,6 +504,7 @@ struct LevelPage::Body {
         std::erase_if(buttons, [&](const auto& b) { return in(r, b.second.x + b.second.w / 2, b.second.y + b.second.h / 2); });
         std::erase_if(read, [&](const Read& b) { return in(r, b.at.x + b.at.w / 2, b.at.y + b.at.h / 2); });
         const size_t before = list_from = buttons.size();
+        list_reads = read.size();
         if (seen == OfNext) advice(r, a);
         else if (seen == OfSigns || seen == OfHands) guide(r, a);
         else if (seen == OfCards) cards(r, a);
@@ -699,6 +705,7 @@ struct LevelPage::Body {
         } else {
             people_and_filters({all.x, row, all.w, kTouch}, high ? kTouch : 0), keys({all.x, row + (high ? 2 : 1) * kTouch, all.w, below - (high ? 2 : 1) * kTouch});
         }
+        under_list = over;
         list(over, seconds);
         settle_focus();
     }
@@ -876,9 +883,10 @@ void LevelPage::choose(const Choices& c) { body_->choices = c; }
 const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, const std::shared_ptr<const Live>& live, float w, float h, float seconds) {
     Body& b = *body_;
     b.work.take();
+    if (w < 1 || h < 1) return b.pieces.clear(), b.buttons.clear(), b.read.clear(), b.pieces;
     if (plan.loads != b.plan.loads) b.names.clear();
     if (strcmp(plan.room, b.plan.room)) b.whole = false;
-    if (strcmp(plan.room, b.plan.room) || plan.touch == Touch::None) b.open = Body::None, b.held.reset(), b.grip.reset(), b.told = -1;
+    if (strcmp(plan.room, b.plan.room) || (plan.touch != b.plan.touch && plan.touch != Touch::All)) b.open = Body::None, b.held.reset(), b.grip.reset(), b.told = -1;
     const State& before = b.s;
     const bool other = s.loads != before.loads || s.sequence == kTitle || s.sequence == kFiles;
     if (other) b.was = {};
@@ -928,7 +936,7 @@ void LevelPage::hand(bool on, const Marks& marks) {
     Body& b = *body_;
     b.marks = marks;
     if (b.handed == on) return;
-    b.handed = on, b.open = Body::None, b.focus.reset(), b.focus_back.reset(), b.list_open = false, b.keys_down = ~0u, b.told = -1, b.laid.unlight();
+    b.handed = on, b.open = Body::None, b.focus.reset(), b.focus_back.reset(), b.list_open = false, b.keys_down = ~0u, b.keys_for = 0, b.told = -1, b.laid.unlight();
     if (on) b.kept_large = std::exchange(b.large, true);
     else b.large = b.kept_large;
 }
@@ -940,7 +948,7 @@ Order LevelPage::steer(const Hands& hands, float seconds) {
     if (b.open) keys |= (hands.x < -kPushed ? Hands::Left : hands.x > kPushed ? Hands::Right : 0) | (hands.y < -kPushed ? Hands::Up : hands.y > kPushed ? Hands::Down : 0);
     uint32_t fresh = keys & ~b.keys_down;
     b.keys_for = keys & kWays && !(fresh & kWays) ? b.keys_for + seconds : 0;
-    if (b.keys_down != ~0u && b.keys_for > kAgainAfter) b.keys_for -= kAgain, fresh |= keys & kWays;
+    if (b.keys_down != ~0u && b.keys_for > kAgainAfter) b.keys_for = kAgainAfter - kAgain, fresh |= keys & kWays;
     b.keys_down = keys;
     if (b.plan.touch == Touch::None) return fresh & Hands::Back ? Order{Order::Leave} : Order{};
     if (!b.open && b.has_layout()) {
@@ -969,9 +977,12 @@ std::vector<Spoken> LevelPage::spoken() {
         all.push_back({id, r.x * b.unit, r.y * b.unit, r.w * b.unit, r.h * b.unit, word, text.empty() ? -1 : b.text_id(text), state, taps});
     };
     if (b.plan.touch == Touch::None) return all;
-    for (const auto& [r, word, text] : b.read) say((int)all.size(), r, word, text);
-    for (const auto& [button, r] : b.buttons) {
-        if (!b.allowed(button)) continue;
+    const auto covered = [&](const Rect& r) { return b.open && b.opened > 0 && in(b.under_list, r.x + r.w / 2, r.y + r.h / 2); };
+    for (size_t i = 0; i < b.read.size(); i++)
+        if (const auto& [r, word, text] = b.read[i]; i >= b.list_reads || !covered(r)) say((int)i, r, word, text);
+    for (size_t i = 0; i < b.buttons.size(); i++) {
+        const auto& [button, r] = b.buttons[i];
+        if (!b.allowed(button) || (i < b.list_from && covered(r))) continue;
         Word word = Word::None;
         std::string text;
         int state = -1;

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -11,6 +12,7 @@ import android.view.MotionEvent;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
@@ -29,6 +31,8 @@ final class Pads {
         Set<Integer> heard = new HashSet<>();  // the shortcuts that are held, in the game or in a menu
         final float[] pushed = new float[4];
         final boolean[] stickUsed = new boolean[2];  // until it is let go
+        final Together together = new Together();
+        List<Integer> analog = List.of();
         boolean optionsAxis, optionsKey;  // the button for the options is held as an axis, as a key, in the game or in a menu
     }
 
@@ -132,7 +136,7 @@ final class Pads {
     /** what does it on the controller or the keyboard that is in use, as it stands in a sentence; "": nothing */
     String inUse(Context c, int function) {
         final InputMapper m = map();
-        if (device() != null && !keysUsed) return m.map.code[function] == 0 && !m.stickPoints(function) ? "" : m.inUse(c, function);
+        if (device() != null && !keysUsed) return m.map.code[function] == 0 && !m.stickPoints(function) && !m.mapTogether(function) ? "" : m.inUse(c, function);
         final int key = keys.map.code[function];
         return key == 0 || (remote(keysOf) && !keysOf.hasKeys(key)[0]) ? "" : KeyMap.name(c, key);
     }
@@ -141,7 +145,7 @@ final class Pads {
     String optionsInUse(Context c) {
         if (device() == null || keysUsed) return remote(keysOf) ? c.getString(R.string.opt_back) : "Esc";
         final String name = inUse(c, InputMapper.OPTIONS);
-        return !name.isEmpty() ? name : map().onlyHomeOpens() ? "HOME" : inUse(c, InputMapper.OPTIONS_TOO);
+        return !name.isEmpty() ? name : inUse(c, InputMapper.OPTIONS_TOO);
     }
 
     /** it has keys, but not those of a keyboard */
@@ -218,7 +222,10 @@ final class Pads {
         p.heard = now;
     }
 
-    private static boolean forMap(Pad p, int function) { return p.map.onMap(p.map.map.code[function]) != 0; }
+    private static boolean forMap(Pad p, int function) {
+        final int code = p.map.map.code[function];
+        return function != InputMapper.LEVEL_MAP && (code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2) || p.map.onMap(code) != 0;
+    }
 
     void onMap(boolean on) {
         onMap = on;
@@ -233,7 +240,7 @@ final class Pads {
         for (Pad p : pads.values()) {
             if (p.map == null) continue;
             final Set<Integer> held = new HashSet<>(p.keys.keySet());
-            for (int f : p.axes) if (f >= 0) held.add(p.map.map.code[f]);
+            held.addAll(p.analog);
             for (int code : held) does |= p.map.onMap(code);
             x += p.pushed[0];
             y += p.pushed[1];
@@ -253,10 +260,10 @@ final class Pads {
         return does & 255;
     }
 
-    private boolean mapKey(int code, boolean down, InputDevice from) {
+    private boolean mapKey(int code, boolean down, boolean first, InputDevice from) {
         if (!onMap || keys.onMap(code) == 0) return false;
         if (!down) return mapKeys.remove(code);
-        mapKeys.add(code);
+        if (first) mapKeys.add(code);
         usedKeys(from);
         return true;
     }
@@ -267,7 +274,7 @@ final class Pads {
         final boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (!down && e.getAction() != KeyEvent.ACTION_UP) return false;
         if (!isPad(e.getDevice())) {
-            if (mapKey(code, down, e.getDevice())) return true;
+            if (mapKey(code, down, e.getRepeatCount() == 0, e.getDevice())) return true;
             if (code != KeyEvent.KEYCODE_ESCAPE) return keyboard(code, down, e.getRepeatCount() == 0, e.getDevice());
             if (optionsPressed(e)) options.run();
             return true;
@@ -275,12 +282,37 @@ final class Pads {
         if (!InputMapper.assignable(code)) return false;
         final Pad p = pad(e.getDeviceId());
         used(e.getDeviceId());
-        if (!down) p.keys.remove(code);
-        else if (e.getRepeatCount() == 0) p.keys.put(code, p.map.function(code));
-        send();
-        hear(p, true);
+        if (p.map.together(code)) together(p, e);
+        else button(p, code, down, e.getRepeatCount() == 0);
         if (optionsPressed(e)) options.run();
         return true;
+    }
+
+    private void button(Pad p, int code, boolean down, boolean first) {
+        if (!down) p.keys.remove(code);
+        else if (first) p.keys.put(code, p.map.function(code));
+        send();
+        hear(p, true);
+    }
+
+    private void together(Pad p, KeyEvent e) {
+        final int code = e.getKeyCode(), late = p.map.late(), device = e.getDeviceId();
+        final boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (down && e.getRepeatCount() > 0) return;
+        switch (code == late ? p.together.late(down, e.getEventTime()) : p.together.other(down, e.getEventTime())) {
+            case PASSES -> button(p, code, down, true);
+            case WAITS -> handler.postAtTime(() -> {
+                final Boolean then = pads.get(device) == p ? p.together.next(SystemClock.uptimeMillis()) : null;
+                if (then != null && p.map != null) button(p, late, then, true);
+            }, e.getEventTime() + Together.WITHIN);
+            case BOTH -> {
+                p.keys.remove(code == late ? KeyEvent.KEYCODE_BUTTON_B + KeyEvent.KEYCODE_BUTTON_2 - late : code);
+                send();
+                hear(p, true);
+                shortcut.accept(InputMapper.LEVEL_MAP);
+            }
+            case ENDS -> { }
+        }
     }
 
     private boolean keyboard(int code, boolean down, boolean first, InputDevice from) {
@@ -312,8 +344,8 @@ final class Pads {
 
     /** true if it was a button or the wheel of the mouse that does something */
     boolean mouse(MotionEvent e) {
-        if (onMap) return false;
         final int notch = KeyMap.wheel(e), button = KeyMap.mouseButton(e);
+        if (onMap && (notch != 0 || e.getActionMasked() != MotionEvent.ACTION_BUTTON_RELEASE)) return false;
         if (notch == 0) return button != 0 && keyboard(button, e.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS, true, null);
         if (keys.function(notch) < 0) return false;
         if (wheel.size() < NOTCHES) {
@@ -354,6 +386,7 @@ final class Pads {
         final float[] pushed = InputMapper.pushed(e);
         for (int i = 0; i < 4; i++) p.pushed[i] = pushed[i] * p.map.scale(pushed[i & 2], pushed[(i & 2) + 1], i & 2);
         final Set<Integer> before = p.axes;
+        p.analog = InputMapper.analogButtons(e);
         p.axes = functions(p, e);
         p.held.retainAll(p.axes);
         p.axes.removeAll(p.held);
