@@ -64,7 +64,7 @@ void start() {
     g_view.ask(running({}), [](int) {
         best_settings::cancel();
         g_stopping = true;
-        g_view.say(running({}));
+        g_view.ask(running({}), {});
     });
 }
 
