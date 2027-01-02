@@ -116,7 +116,7 @@ ssize_t pwrite(int fd, const void* in, size_t n, off_t at) {
 }
 
 int mkdir(const char* path, int) {
-    if (_mkdir(path) == 0) return 0;
+    if (_wmkdir(wide(path).c_str()) == 0) return 0;
     const DWORD now = GetFileAttributesW(wide(path).c_str());
     if (now != INVALID_FILE_ATTRIBUTES && (now & FILE_ATTRIBUTE_DIRECTORY)) errno = EEXIST;
     return -1;

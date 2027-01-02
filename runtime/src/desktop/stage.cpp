@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <mutex>
 #include <utility>
+#include <vector>
 
 #include "../build_info.h"
 #include "../deep_thread.h"
@@ -31,6 +32,12 @@ void say(std::string words) {
     std::replace(words.begin(), words.end(), '\n', ' ');
     printf("%s\n", words.c_str());
     fflush(stdout);
+}
+
+std::vector<std::pair<SDL_JoystickID, SDL_Gamepad*>> g_opened;
+
+void gone(SDL_JoystickID id) {
+    std::erase_if(g_opened, [id](const auto& p) { return p.first == id && (SDL_CloseGamepad(p.second), true); });
 }
 
 }  // namespace
@@ -210,7 +217,9 @@ int Stage::event(const SDL_Event& e) {
         default: break;
         }
         break;
-    case SDL_EVENT_GAMEPAD_ADDED: SDL_OpenGamepad(e.gdevice.which); break;
+    case SDL_EVENT_GAMEPAD_ADDED:
+        if (SDL_Gamepad* const pad = SDL_OpenGamepad(e.gdevice.which)) g_opened.push_back({e.gdevice.which, pad});
+        break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY) break;
         if (abs(e.gaxis.value) < kRest) {
@@ -239,6 +248,7 @@ int Stage::event(const SDL_Event& e) {
         }
         break;
     case SDL_EVENT_GAMEPAD_REMOVED:
+        gone(e.gdevice.which);
         if (axis_of_ == e.gdevice.which) axis_ = -1;
         [[fallthrough]];
     case SDL_EVENT_GAMEPAD_BUTTON_UP: repeat_at_ = 0; break;
@@ -518,7 +528,11 @@ void Stage::show(const ui::SetupPage& page) {
     rest();
 }
 
-bool Stage::pass(const SDL_Event& e) { return !window_ || event(e) != kClosed; }
+bool Stage::pass(const SDL_Event& e) {
+    if (window_) return event(e) != kClosed;
+    if (e.type == SDL_EVENT_GAMEPAD_REMOVED) gone(e.gdevice.which);
+    return true;
+}
 
 windows::Options Stage::place(windows::Options o) const {
     return window_ ? place_.of(window_) : o;

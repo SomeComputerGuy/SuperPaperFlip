@@ -3,13 +3,20 @@
 
 #include <chrono>
 #include <exception>
+#include <filesystem>
 #include <future>
 #include <memory>
+#include <string>
 #include <type_traits>
 #include <utility>
 
 #include "deep_thread.h"
 #include "runtime.h"
+
+inline std::string without_paths(const std::exception& e) {
+    const auto* const file = dynamic_cast<const std::filesystem::filesystem_error*>(&e);
+    return file ? file->code().message() : e.what();
+}
 
 // For all that reads from a drive of the player's: one that is asleep takes its time, and a network drive that is off may never answer.
 // The work is done on a thread of its own and owns everything it uses, so whoever asked can go on without the answer
@@ -22,7 +29,7 @@ template <class F> auto on_thread(F work) {
         try {
             out = work();
         } catch (const std::exception& e) {
-            LOG("[thread] %s", e.what());
+            LOG("[thread] %s", without_paths(e).c_str());
         }
         told->set_value(std::move(out));
     }));

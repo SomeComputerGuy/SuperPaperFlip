@@ -405,6 +405,12 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
         if (SDL_GetWindowFromID(e.window.windowID) == g_game.sdl) match_display_soon(kDisplaySettles);
         return true;
+#ifdef __APPLE__
+    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+        if (SDL_GetWindowFromID(e.window.windowID) == g_game.sdl) options::set("fullscreen", e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
+        return true;
+#endif
     case SDL_EVENT_MOUSE_MOTION:
         g_pointer_moved = SDL_GetTicks();
         SDL_ShowCursor();

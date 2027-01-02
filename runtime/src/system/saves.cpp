@@ -196,15 +196,15 @@ bool read(const std::string& folder, std::map<std::string, std::vector<uint8_t>>
         const bool file = it->is_regular_file(e);
         if (e) break;
         if (!file || (ours && !ours(name))) continue;
-        if (!read_file(folder + "/" + name, files[name])) return err = "cannot read the save file " + folder + "/" + name, false;
+        if (!read_file(folder + "/" + name, files[name])) return err = "cannot read the save file " + name, false;
     }
-    return e ? (err = "cannot read the folder for save files " + folder, false) : true;
+    return e ? (err = "cannot read the folder for save files", false) : true;
 }
 
 bool write(const std::string& folder, const std::string& name, const std::vector<uint8_t>& contents) {
     const std::lock_guard lock(g_one);
     if (back_up(folder, name) && write_file(folder + "/" + name, contents)) return true;
-    LOG("[saves] %s could not be written to %s", name.c_str(), folder.c_str());
+    LOG("[saves] %s could not be written", name.c_str());
     return false;
 }
 

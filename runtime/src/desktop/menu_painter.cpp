@@ -1,11 +1,15 @@
 #include "menu_painter.h"
 
+#include <utility>
+
 #include "../live.h"
 
 namespace desktop {
 namespace {
 
 constexpr uint64_t kKept = 120;
+
+MenuPainter* g_shown = nullptr;
 
 }  // namespace
 
@@ -16,6 +20,7 @@ void MenuPainter::show(std::shared_ptr<const ui::Canvas> page) {
         taken_ = false;
     }
     gfx::set_page(this);
+    if (MenuPainter* const before = std::exchange(g_shown, this); before && before != this) before->taken_ = true;
     if (!over_game_) live::show_page();
 }
 

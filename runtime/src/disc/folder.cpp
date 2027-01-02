@@ -24,12 +24,12 @@ public:
         folder_ = folder;
         std::vector<uint8_t> boot, table, loader, program;
         const std::string sys = folder + "/sys/";
-        if (!read_whole(sys + "boot.bin", boot) || !read_whole(sys + "fst.bin", table)) return err = folder + " holds no unpacked Wii disc", false;
+        if (!read_whole(sys + "boot.bin", boot) || !read_whole(sys + "fst.bin", table)) return err = "the folder holds no unpacked Wii disc", false;
         const struct { const std::string path; std::vector<uint8_t>* to; } more[] = {
             {folder + "/tmd.bin", &metadata_}, {sys + "apploader.img", &loader}, {sys + "main.dol", &program}};
         const auto lacks = [&](const std::string& path) {
             if (incomplete) *incomplete = path.substr(folder.size() + 1);
-            return err = path + " is missing or too short", false;
+            return err = path.substr(folder.size() + 1) + " is missing or too short", false;
         };
         for (const auto& m : more) if (!read_whole(m.path, *m.to)) return lacks(m.path);
         if (!lay_out(boot, table, (uint32_t)loader.size(), (uint32_t)program.size(), err)) return false;

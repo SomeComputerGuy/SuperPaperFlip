@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <utility>
@@ -63,6 +64,7 @@ public:
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(over, &w, &h);
         const float density = SDL_GetWindowPixelDensity(over);
+        if (window_ && SDL_GetWindowFlags(window_) & SDL_WINDOW_HIDDEN) hide();
         if (w <= 0 || h <= 0 || density <= 0 || (words == words_ && w == w_ && h == h_)) return;
         std::vector<std::u32string> lines(1);
         for (const char32_t c : ui::wide(words)) c == U'\n' ? lines.emplace_back() : lines.back() += c;
@@ -143,6 +145,12 @@ bool in_front() {
     return flags & SDL_WINDOW_INPUT_FOCUS && !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN));
 }
 
+bool left_alone() {
+    static const bool above_all = !strcmp(SDL_GetCurrentVideoDriver(), "x11");
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(windows::game());
+    return flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN) || (above_all && !(flags & SDL_WINDOW_INPUT_FOCUS));
+}
+
 }  // namespace
 
 void tick() {
@@ -151,6 +159,11 @@ void tick() {
     static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
     if (wine) return;
 #endif
+    if (left_alone()) {
+        g_note.hide(), g_sounds.hide(), g_figures.hide();
+        g_figures_next = 0;
+        return;
+    }
     if (const std::string words = sounds(); !words.empty()) g_sounds.show(windows::game(), words, kSoundSize, kSoundsEnd);
     else g_sounds.hide();
     if (!performance::shown()) g_figures.hide(), g_figures_next = 0;

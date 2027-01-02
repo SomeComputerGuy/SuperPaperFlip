@@ -93,7 +93,7 @@ private:
         try {
             look_for(now, drives);
         } catch (const std::exception& e) {  // the files are not the player's choice: what was found until then counts
-            LOG("[setup] search: %s", e.what());
+            LOG("[setup] search: %s", without_paths(e).c_str());
         }
         now.done = true;
     }

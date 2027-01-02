@@ -24,6 +24,7 @@ void crash_redact_tests() {
     check(linux_line("open /home/anna/Games/a.iso failed") == "open ~/Games/a.iso failed" && linux_line("/home/anna") == "~" && linux_line("\"/home/anna\", 3") == "\"~\", 3", "a crash log has no home folder");
     check(linux_line("/home/annabel/x /home/bert/y") == "~/x ~/y", "nor one of somebody else");
     check(line("/mnt/data/anna/", "anna", "/mnt/data/anna/x /mnt/data/annas") == "~/x /mnt/data/<user>s", "wherever it is");
+    check(linux_line("/run/media/bert/STICK/a /media/bert/b /Volumes/Berts/c") == "~/STICK/a ~/b ~/c", "nor the name of a drive's owner");
     const auto windows_line = [](const std::string& text) { return line("C:\\Users\\Anna Lee", "Anna Lee", text); };
     check(windows_line("C:\\Users\\Anna Lee\\AppData\\x.dll") == "~\\AppData\\x.dll" && windows_line("c:/users/anna lee/x") == "~/x" && windows_line("by ANNA LEE.") == "by <user>.", "on Windows in any spelling");
     check(line(nullptr, nullptr, "/storage/emulated/0/Roms/a /data/user/10/app/b") == "~/Roms/a ~/app/b", "on Android without a name");

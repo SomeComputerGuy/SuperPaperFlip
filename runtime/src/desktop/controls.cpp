@@ -16,6 +16,7 @@
 #include "../redraw/buttons.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
+#include "desktop.h"
 #include "options.h"
 #include "shortcuts.h"
 #include "steam_overlay.h"
@@ -46,6 +47,7 @@ struct Open {
     std::set<int> down, ignored = {};  // ignored: held since before hold() ended
     bool used[2] = {};                 // each stick, until it is let go
     Together together = {};
+    bool turns = false;
 };
 
 std::vector<Open> g_pads;
@@ -99,6 +101,7 @@ void add(SDL_JoystickID id) {
     if (!sdl) return;
     const Pad about = button_names::describe(sdl);
     g_pads.push_back({sdl, about, map(about), sticks(about), {}});
+    g_pads.back().turns = SDL_GamepadHasSensor(sdl, SDL_SENSOR_GYRO);
     for (SDL_SensorType s : {SDL_SENSOR_GYRO, SDL_SENSOR_ACCEL})
         if (SDL_GamepadHasSensor(sdl, s)) SDL_SetGamepadSensorEnabled(sdl, s, true);
     LOG("[input] controller: %s", about.name.c_str());
@@ -304,17 +307,18 @@ void sense(const SDL_GamepadSensorEvent& e) {
     if (g_sensing && g_sensing != e.which) forget_sensors();
     if (e.sensor == SDL_SENSOR_ACCEL) {
         for (int i = 0; i < 3; i++) g_felt[i] = e.data[i] / kStandardGravity;
-        return;
-    }
-    if (e.sensor != SDL_SENSOR_GYRO) return;
+        if (const Open* const p = find(e.which); !p || p->turns) return;
+    } else if (e.sensor != SDL_SENSOR_GYRO) return;
+    const bool turns = e.sensor == SDL_SENSOR_GYRO;
     g_sensing = e.which;
-    float turning[3];
-    for (int i = 0; i < 3; i++) turning[i] = e.data[i] * 180 / std::numbers::pi_v<float>;
-    if (g_sensed && e.sensor_timestamp > g_sensed) live::controls().motion(turning, g_felt, std::min((float)(e.sensor_timestamp - g_sensed) / 1e9f, 0.1f));
+    float turning[3] = {};
+    if (turns) for (int i = 0; i < 3; i++) turning[i] = e.data[i] * 180 / std::numbers::pi_v<float>;
+    if (g_sensed && e.sensor_timestamp > g_sensed) live::controls().motion(turns ? turning : nullptr, g_felt, std::min((float)(e.sensor_timestamp - g_sensed) / 1e9f, 0.1f));
     g_sensed = e.sensor_timestamp;
 }
 
 void point(bool down, SDL_Window* window, float x, float y) {
+    if (window != windows::game()) return down ? void() : live::point(false, 0, 0);
     int w = 0, h = 0;
     SDL_GetWindowSize(window, &w, &h);
     if (w > 0 && h > 0) live::point(down, x / w, y / h);
@@ -337,7 +341,7 @@ void end() { use_motor(nullptr); }
 
 void turn(SDL_Event& e) {
     if (e.type != SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.type != SDL_EVENT_GAMEPAD_BUTTON_UP) return;
-    if (!button_names::describe(SDL_GetGamepadFromID(e.gbutton.which)).sideways) return;
+    if (const Open* const p = find(e.gbutton.which); !(p ? p->about : button_names::describe(SDL_GetGamepadFromID(e.gbutton.which))).sideways) return;
     switch (e.gbutton.button) {
     case SDL_GAMEPAD_BUTTON_DPAD_UP: e.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_LEFT; break;
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: e.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_DOWN; break;

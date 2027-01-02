@@ -61,6 +61,9 @@ struct Redactor {
                 else if (prefix(rest, "/data/user_de/", false, false)) begin = 14;
                 else if (prefix(rest, "/Users/", true, false)) begin = 7;
                 else if (prefix(rest, "/home/", true, false)) begin = 6;
+                else if (prefix(rest, "/run/media/", false, false)) begin = 11;
+                else if (prefix(rest, "/media/", false, false)) begin = 7;
+                else if (prefix(rest, "/Volumes/", true, false)) begin = 9;
                 else if (rest.size() >= 9 && lower(rest[0]) >= 'a' && lower(rest[0]) <= 'z' && rest[1] == ':' &&
                          prefix(rest.substr(2), "/Users/", true, true)) begin = 9;
                 if (begin) {

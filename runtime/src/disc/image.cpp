@@ -335,7 +335,7 @@ std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std:
     const int given = open_file(path);
     if (work.empty() || (given < 0 && !fs::is_regular_file(path, e))) return nullptr;
     const int fd = given < 0 ? ::open(path.c_str(), O_RDONLY | O_CLOEXEC) : dup(given);
-    if (fd < 0) return err = "cannot read " + path, nullptr;
+    if (fd < 0) return err = "the file cannot be read", nullptr;
     const std::optional<std::string> read = mark_of(fd);
     if (!read) return ::close(fd), err = "the archive cannot be read", nullptr;
     const std::string& mark = *read;
@@ -352,7 +352,7 @@ std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std:
         if (unpack_image(fd, unfinished, 0, folder, err, known, stopped)) {
             fs::rename(folder, work + "/" + kept_name(mark, folder), e);
             if (!e) image = open_kept(mark, work, path);
-            if (!image) err = "cannot write to " + work;
+            if (!image) err = "the unpacked image cannot be written";
         }
         if (why && !known.empty()) *why = known;
         fs::remove_all(image ? unfinished : work, e);
