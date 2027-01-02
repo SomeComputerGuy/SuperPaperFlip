@@ -104,15 +104,15 @@ jobs:
           tools/macos/package.sh build/macos out "$VERSION"
           sh tools/release/code_mark.sh build/macos superpaperflip-macos-${{ matrix.cpu }} > out/superpaperflip-macos-${{ matrix.cpu }}.code
 
+      - name: The program starts
+        run: python3 tools/macos/test.py out/*.zip
+
       - uses: actions/upload-artifact@v7
         with:
           name: superpaperflip-macos-${{ matrix.cpu }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
           compression-level: 0
-
-      - name: The program starts
-        run: python3 tools/macos/test.py out/*.zip
 
       - id: passed
         run: echo "${{ matrix.cpu }}=yes" >> "$GITHUB_OUTPUT"

@@ -1,3 +1,4 @@
+import io
 import os
 import re
 import struct
@@ -18,7 +19,7 @@ TEXT_EXT = {".py", ".txt", ".md", ".json", ".sh", ".command", ".bat", ".ps1", ".
             ".cfg", ".ini", ".xml", ".plist", ".toml", ".yml", ".yaml", ".rsp", ""}
 KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 GAME_SYMBOL = re.compile(rb"\b_?f_[0-9A-F]{8}\b")
-BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
+BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.\w+)/(?=[\w.-])|[A-Za-z]:[/\\]+a[/\\]")
 LINUX = ("superpaperflip",)
 MAC = ("SuperPaperFlip.app/Contents/MacOS/superpaperflip", "SuperPaperFlip.app/Contents/Frameworks/libMoltenVK.")
 DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("SuperPaperFlip.exe",), "windows-aarch64": ("SuperPaperFlip.exe",),
@@ -37,6 +38,11 @@ def machine(data):
 
 def check(name, data, problems, abi=None):
     n = name.replace("\\", "/")
+    if n.endswith(".zip"):
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for inner in z.namelist():
+                check(name + "/" + inner, z.read(inner), problems, abi)
+        return
     if abi in MACHINE and data.startswith(b"MZ") and machine(data) != MACHINE[abi]:
         problems.append(name + ": made for another processor than " + abi)
     for pat, why in BAD_NAME:
@@ -49,7 +55,7 @@ def check(name, data, problems, abi=None):
         problems.append(name + ": made from the game")
     if (n.endswith(".so") or data.startswith(PROGRAM)) and GAME_SYMBOL.search(data):
         problems.append(name + ": compiled game code (f_XXXXXXXX symbols)")
-    if data.startswith(PROGRAM) and ("/" not in n or ".app/" in n) and BUILD_PATH.search(data):
+    if data.startswith(PROGRAM) and ("/" not in n or ".app/" in n or n.endswith(".so")) and BUILD_PATH.search(data):
         problems.append(name + ": path of the build machine")
     if os.path.splitext(n)[1].lower() in TEXT_EXT and b"\0" not in data[:8192] and KEYLIKE.search(data):
         problems.append(name + ": key-like string")
