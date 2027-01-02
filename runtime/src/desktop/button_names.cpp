@@ -40,7 +40,9 @@ std::string word(const std::string& mark) {
 }
 
 pad_map::Map for_remote(const Pad& pad, pad_map::Map m) {
-    if (pad.wii_remote) m.code[pad_map::kFlipToo] = m.code[pad_map::kMap], m.code[pad_map::kMap] = std::exchange(m.code[pad_map::kOptions], kNone);
+    if (!pad.wii_remote) return m;
+    if (pad.sideways) m.code[pad_map::kJump] = SDL_GAMEPAD_BUTTON_NORTH, m.code[pad_map::kPixl] = SDL_GAMEPAD_BUTTON_WEST, m.code[pad_map::kFlip] = SDL_GAMEPAD_BUTTON_EAST, m.code[pad_map::kQuick] = SDL_GAMEPAD_BUTTON_SOUTH;
+    m.code[pad_map::kMap] = m.code[pad_map::kFlipToo] = kNone;
     return m;
 }
 
@@ -73,6 +75,7 @@ Pad describe(SDL_Gamepad* p) {
         const std::string called = own ? own : "";
         const auto says = [&](const char* s) { return called.find(s) != called.npos; };
         d.wii_remote = says("Wii Remote") && !says("Classic") && !says("Pro Controller");
+        d.sideways = d.wii_remote && !says("Nunchuk");
         if (d.wii_remote) d.face[2] = d.face[3] = SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
     }
     if (d.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT) std::ranges::copy(kRightJoyCon, d.face);

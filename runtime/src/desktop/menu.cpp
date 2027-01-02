@@ -582,12 +582,21 @@ Row switched_page(const char* label, ui::Rows rows, std::initializer_list<const 
     return r;
 }
 
+void leave_menu() {
+    const std::string now = options::word("language", config::language);
+    if (now == config::language || now == g_language_before) return void(g_leaving = true);
+    ask("opt_language", text("language_restart"), {{text("opt_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
+        if (i == 1) g_wish = Wish::Restart;
+        else g_leaving = true;
+    });
+}
+
 std::vector<Row> mods() {
     return {heading("opt_group_modifiers"), switched_page("opt_group_challenge", challenges_page, {"hard", "other_enemies"}), switched_page("opt_group_cheats", cheats_page, {"cheats"}),
             heading("opt_group_playing"),
             {.kind = Row::Open, .label = text("opt_open_map"), .act = [](int) {
-                 g_leaving = true;
-                 map_view::open();
+                 leave_menu();
+                 if (g_leaving) map_view::open();
              }, .enabled = options::in_use("level_map", 1) != 0},
             toggle("page_level_map", "opt_level_map_hint", "level_map", true),
             toggle("opt_page_boss_hp", "opt_page_boss_hp_hint", "page_boss_hp", false),
@@ -606,15 +615,6 @@ std::vector<Row> mods() {
             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
             heading("opt_group_picture"),
             toggle("opt_redrawn", "opt_redrawn_hint", "redrawn", true)};
-}
-
-void leave_menu() {
-    const std::string now = options::word("language", config::language);
-    if (now == config::language || now == g_language_before) return void(g_leaving = true);
-    ask("opt_language", text("language_restart"), {{text("opt_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
-        if (i == 1) g_wish = Wish::Restart;
-        else g_leaving = true;
-    });
 }
 
 void pause(bool on) {
@@ -725,7 +725,10 @@ void pad_button(const SDL_GamepadButtonEvent& e) {
 
 void pad_stick(const SDL_GamepadAxisEvent& e) {
     if (e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
-    if (controls_menu::sticks_shown()) return (void)(g_axis = 0, g_repeat_at = 0);
+    if (controls_menu::sticks_shown()) {
+        if (std::exchange(g_axis, 0)) g_repeat_at = 0;
+        return;
+    }
     if (g_axis && g_axis_of != e.which && controls::about(g_axis_of).id) return;
     const int side = e.axis == SDL_GAMEPAD_AXIS_LEFTX ? 1 : 2;
     if (abs(e.value) < kRest && g_axis == side) {

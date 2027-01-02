@@ -2774,6 +2774,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         onTv.release();
         if (instance == this) {
+            if (mapOver != null) endMap();
             MenuSounds.release();
             instance = null;
         }
@@ -2804,7 +2805,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean workBackDown;
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
+    public boolean dispatchKeyEvent(KeyEvent pressed) {
+        final KeyEvent e = InputMapper.own(pressed);
         if (playing) return gameKey(e) || super.dispatchKeyEvent(e);
         if (ignoresInput() || SetupMusic.key(e)) return true;
         // while the code is prepared, Back asks whether to stop

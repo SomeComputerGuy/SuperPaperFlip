@@ -10,7 +10,7 @@
 namespace hud {
 
 inline bool there(uint32_t at, uint32_t size) {
-    const auto in = [&](uint32_t base, uint32_t length) { return at >= base && at - base <= length - size; };
+    const auto in = [&](uint32_t base, uint32_t length) { return at >= base && size <= length && at - base <= length - size; };
     return !(at & 3) && (in(guestmap::kTextBase, guestmap::kTextSize) || in(guestmap::kMem2Base, guestmap::kMem2Size));
 }
 struct Part {  // of the memory, `size` bytes that are all there, or none

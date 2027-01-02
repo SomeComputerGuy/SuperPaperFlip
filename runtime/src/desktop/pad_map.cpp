@@ -152,8 +152,12 @@ std::optional<Map> read(const std::string& s, const Map& usual, bool keys) {
         if (code != kNone && !(keys ? key_assignable(code) : of_pad(code))) return std::nullopt;
         (all[i] < kNone ? m.lent : m.code)[i] = code;
     }
-    for (size_t i = all.size(); i < kFunctions; i++)
-        if (m.function(usual.code[i]) == kNone && std::ranges::find(m.lent, usual.code[i]) == m.lent.end()) m.code[i] = usual.code[i];
+    for (size_t i = all.size(); i < kFunctions; i++) {
+        const int code = usual.code[i], holder = m.function(code);
+        if (code == kNone || std::ranges::find(m.lent, code) != m.lent.end()) continue;
+        if (holder == kNone) m.code[i] = code;
+        else if (usual.code[holder] == kNone) m.lent[i] = code;
+    }
     return m;
 }
 

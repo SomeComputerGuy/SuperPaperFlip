@@ -37,9 +37,10 @@ final class MapOver extends FrameLayout {
     private void move(float seconds) {
         final boolean is = Native.mapOpen();
         if (is != open) turn(is);
-        if (open && page != own && activity.levelPageBelow() != page) {
-            page = own;
-            own.setVisibility(VISIBLE);
+        if (open && place() != page) {
+            if (page == own) leave();
+            page = place();
+            own.setVisibility(page == own ? VISIBLE : INVISIBLE);
         }
         if (open) {
             Native.handPage(true, pads.mapMarks(activity));
@@ -55,12 +56,19 @@ final class MapOver extends FrameLayout {
         if (!open && !Native.mapAsked() && !(page == own && look[Native.GROUND] > 0)) activity.mapGone(this);
     }
 
+    private LevelPage place() {
+        final LevelPage below = activity.levelPageBelow();
+        return below != null ? below : own;
+    }
+
+    private void leave() {
+        Native.overPage(false, 1, look);
+        setBackgroundColor(Color.TRANSPARENT);
+    }
+
     private void turn(boolean on) {
         open = on;
-        if (on) {
-            page = activity.levelPageBelow();
-            if (page == null) page = own;
-        }
+        if (on) page = place();
         own.setVisibility(page == own ? VISIBLE : INVISIBLE);
         own.setEnabled(on);
         pads.onMap(on);
@@ -68,9 +76,10 @@ final class MapOver extends FrameLayout {
     }
 
     void end() {
-        if (!open) return;
-        Native.askMap(false);
-        turn(false);
-        if (page == own) Native.overPage(false, 1, look);
+        if (open) {
+            Native.askMap(false);
+            turn(false);
+        }
+        if (page == own) leave();
     }
 }

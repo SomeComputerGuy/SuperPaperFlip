@@ -217,7 +217,8 @@ final class GameDialog extends Dialog {
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
+    public boolean dispatchKeyEvent(KeyEvent pressed) {
+        final KeyEvent e = InputMapper.own(pressed);
         if (MainActivity.instance != null) MainActivity.instance.pads().optionsPressed(e);
         if (MainActivity.ignoresInput()) return true;
         int code = e.getKeyCode();

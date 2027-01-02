@@ -11,6 +11,7 @@
 #include "../platform.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
+#include "controls.h"
 #include "menu_audio.h"
 #include "options.h"
 
@@ -297,6 +298,7 @@ int Stage::frame(const ui::SetupPage& page) {
     SDL_UpdateJoysticks();  // the main loop has switched SDL's own look at them off
     SDL_Event e;
     while (result == kNothing && SDL_PollEvent(&e)) {
+        controls::turn(e);
         result = event(e);
         if (dialog_) {
             if (result == kBack) result = dialog_->cancel;

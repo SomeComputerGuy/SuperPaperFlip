@@ -454,7 +454,8 @@ final class OptionsMenu extends Dialog {
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
+    public boolean dispatchKeyEvent(KeyEvent pressed) {
+        final KeyEvent e = InputMapper.own(pressed);
         final boolean options = a.pads().optionsPressed(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN && a.pads().usedInMenu(e.getDevice()) && ofPad) fill();
         if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime()) || closing || MainActivity.ignoresInput()) return true;

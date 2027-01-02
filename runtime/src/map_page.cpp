@@ -28,8 +28,8 @@ std::unique_ptr<hud::LevelPage> make(std::shared_ptr<disc::Partition> disc, art:
 void carry_out(const hud::Order& order) {
     switch (order.what) {
         case hud::Order::Switch:
-            map_hold::close();
             mods::set_option("switch", order.value);
+            map_hold::close();
             break;
         case hud::Order::Refused: mods::set_option("refused", 1); break;
         case hud::Order::GameMenu: map_hold::holds() ? map_hold::game_menu() : live::controls().tap(input::kMinus); break;
@@ -39,10 +39,13 @@ void carry_out(const hud::Order& order) {
 }
 
 bool Over::step(bool open, bool page_there, const hud::State& state, std::shared_ptr<const hud::Live> live, float seconds) {
-    if (open && !std::exchange(open_, open)) plan_ = {}, state_ = {}, live_ = nullptr;
+    if (open && !std::exchange(open_, open)) plan_ = {};
     open_ = open;
     ground_ = std::clamp(ground_ + (open ? seconds : -seconds) / kTurns, 0.0f, 1.0f);
-    if (!open) return ground_ > 0;
+    if (!open) {
+        if (ground_ <= 0) state_ = {}, live_ = nullptr;
+        return ground_ > 0;
+    }
     state_ = state, live_ = std::move(live);
     hud::Device d;
     d.second = d.front = d.level_page = true, d.phase = hud::Device::kPlaying, d.level_there = page_there;

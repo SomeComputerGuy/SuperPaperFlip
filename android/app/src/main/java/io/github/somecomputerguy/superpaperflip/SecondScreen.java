@@ -286,6 +286,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
+            if (shown == level) shown = null;
             PageScene.close(PageScene.SECOND);
         }
     }

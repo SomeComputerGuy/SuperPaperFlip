@@ -114,7 +114,7 @@ std::vector<Row> buttons_page() {
     for (const int f : pad_map::kOrder) {
         head(rows, f);
         const bool stick = f == pad_map::kPointer && map.code[f] == kNone && !pad.key.empty() && !pad.one_stick;
-        rows.push_back({.kind = Row::Open, .label = names[f], .values = {stick ? text("pad_right_stick") : button_names::mark(pad, map.code[f])}, .act = [f, stick](int) {
+        rows.push_back({.kind = Row::Open, .label = names[f], .values = {stick ? text("pad_right_stick") : f == pad_map::kMap && map.code[f] == kNone && pad.wii_remote ? button_names::kMapOnRemote : button_names::mark(pad, map.code[f])}, .act = [f, stick](int) {
                             const Pad pad = controls::last();
                             capture(Mode::Button, f, text("opt_buttons_press", {button_names::functions()[f], stick ? text("pad_right_stick") : button_names::place(pad, controls::map(pad).code[f])}));
                         }});

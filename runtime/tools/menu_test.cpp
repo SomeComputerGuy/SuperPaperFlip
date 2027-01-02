@@ -36,9 +36,11 @@ int main() {
     check(usual.code[kPointer] == kNone && one_stick.function(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == kPointer, "the pointer has a button only without a right stick");
     check(usual.function(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == kMap && one_stick.function(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) == kMap && one_stick.code[kFlipToo] == kNone && one_stick.code[kFlip] != kNone && of_the_app(kMap) && !bits(kMap), "the map has L, or R where L points");
     button_names::Pad wii;
-    wii.key = "x", wii.one_stick = wii.wii_remote = true;
+    wii.key = "x", wii.one_stick = wii.wii_remote = wii.sideways = true;
     wii.face[0] = SDL_GAMEPAD_BUTTON_LABEL_B, wii.face[1] = SDL_GAMEPAD_BUTTON_LABEL_A;
-    check(button_names::usual(wii).function(SDL_GAMEPAD_BUTTON_START) == kMap && button_names::short_mark(wii, SDL_GAMEPAD_BUTTON_START) == "+" && button_names::by_place(wii) == button_names::usual(wii), "on a Wii Remote it is the +, the options are on HOME");
+    const Map remote = button_names::usual(wii);
+    check(remote.function(SDL_GAMEPAD_BUTTON_START) == kOptions && remote.function(SDL_GAMEPAD_BUTTON_BACK) == kPlus && remote.code[kMap] == kNone && button_names::short_mark(wii, SDL_GAMEPAD_BUTTON_START) == "+" && button_names::by_place(wii) == remote, "+ and - of a Wii Remote do what they do on the others, no single button opens the map");
+    check(button_names::short_mark(wii, remote.code[kJump]) == "2" && button_names::short_mark(wii, remote.code[kPixl]) == "1" && button_names::short_mark(wii, remote.code[kFlip]) == "A", "the rest is as on a Wii");
     const auto four = [](const MapButtons& b, int select, int back, int mario, int guide) { return b.select == select && b.back == back && b.mario == mario && b.guide == guide; };
     check(four(map_buttons(usual, usual), SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH), "A, B, Y and X on the map");
 

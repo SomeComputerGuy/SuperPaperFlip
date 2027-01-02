@@ -102,6 +102,7 @@ Mask Raster::mask(const Outline& shape, float grow, float down) const {
             float left = 1e9f, right = -1e9f;
             cross(h, y, left, right);
             if (grow > 0) cross_grown(h, grow, y, left, right);
+            if (left > right) continue;
             const int from = std::max(0, (int)std::ceil((left - m.x) * kColumns - 0.5f)), to = std::min(m.w * kColumns, (int)std::ceil((right - m.x) * kColumns - 0.5f));
             if (from >= to) continue;
             uint32_t* line = &bits[(size_t)(row / kRows) * m.w];

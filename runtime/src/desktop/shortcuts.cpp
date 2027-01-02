@@ -4,6 +4,7 @@
 
 #include "../audio_out.h"
 #include "../states.h"
+#include "../system/map_hold.h"
 #include "../system/mods.h"
 #include "../ui/texts.h"
 #include "apart.h"
@@ -47,7 +48,7 @@ void run(int function) {
 
 void tick() {
     if (!g_quick.waits()) return;
-    if (menu::is_open()) return g_quick.drop();
+    if (menu::is_open() || map_hold::is_open()) return g_quick.drop();
     if (bool used = false; g_quick.done(used)) {
         if (used) states::load(states::kQuickSlot);
         else overlay::say(text("opt_quick_slot") + ": " + text("opt_slot_empty"));
