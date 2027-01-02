@@ -628,7 +628,8 @@ bool Places::note_orders(const std::vector<Old>& orders) const {
 }
 
 bool Places::order(Kind kind, const std::function<bool()>& stopped) {
-    std::vector<Old> all = orders();
+    before_ = orders();
+    std::vector<Old> all = before_;
     all.push_back({kind, at(kind)});
     if (kind == Kind::States)
         for (const Old& o : old())
@@ -641,6 +642,8 @@ bool Places::order(const Old& old) {
     all.push_back(old);
     return note_orders(all);
 }
+
+bool Places::take_back() const { return note_orders(before_); }
 
 bool Places::carry_out() {
     std::vector<Old> now = orders(), wait;

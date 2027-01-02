@@ -15,28 +15,32 @@ void Errands::look(Read read) {
 }
 
 void Errands::work(const char* status, Change change, bool can_stop) {
-    if (change_.waits()) {
-        next_ = {status, std::move(change), can_stop, std::chrono::steady_clock::now()};
-        next_at_ = {menu_.turn(), false};
-        return;
-    }
+    Next next{status, std::move(change), can_stop, std::chrono::steady_clock::now(), {menu_.turn(), false}};
+    change_.waits() ? next_.push_back(std::move(next)) : begin(std::move(next));
+}
+
+void Errands::begin(Next next) {
     stop_ = left_ = false;
-    status_ = status;
-    can_stop_ = can_stop;
+    status_ = next.status;
+    can_stop_ = next.can_stop;
     change_at_ = {menu_.turn(), false};
-    change_.ask(std::move(change));
+    change_.ask(std::move(next.change));
 }
 
 void Errands::end_change(Outcome outcome) {
     const unsigned turn = menu_.turn();
-    Next next = std::exchange(next_, {});
-    const bool waited = next.change && turn == next_at_.turn;
-    if ((change_at_.shown && turn == change_at_.turn) || (waited && next_at_.shown)) menu_.dismiss();
-    change_at_.shown = next_at_.shown = false;
+    const auto shown = [turn](const Dialog& d) { return d.shown && d.turn == turn; };
+    if (shown(change_at_) || (!next_.empty() && shown(next_.back().at))) menu_.dismiss();
+    change_at_.shown = false;
+    for (Next& n : next_)
+        if (n.at.turn == turn) n.at = {menu_.turn(), false};
     if (outcome.now) outcome.now();
-    // it may ask for a restart: nothing else begins then
     if (outcome.say) menu_.say(std::move(outcome.say));
-    else if (waited) work(next.status, std::move(next.change), next.can_stop);
+    if (outcome.restarts) next_.clear();
+    if (next_.empty()) return;
+    Next next = std::move(next_.front());
+    next_.pop_front();
+    begin(std::move(next));
 }
 
 void Errands::tick() {
@@ -50,9 +54,9 @@ void Errands::tick() {
     } else if (!there) look_.drop();
     else if (look_.slow() && !look_at_.shown) show(look_at_, "files_reading", "opt_cancel", [this] { look_.drop(); });
     if (!change_.waits() || !menu_.open()) return;
-    if (next_.change) {
-        if (menu_.turn() != next_at_.turn) next_ = {};
-        else if (!next_at_.shown && std::chrono::steady_clock::now() - next_.since >= Apart<Then>::kSlow) show(next_at_, "pick_late", "opt_cancel", [this] { next_ = {}; });
+    if (!next_.empty() && next_.back().at.turn == menu_.turn()) {
+        Next& n = next_.back();
+        if (!n.at.shown && std::chrono::steady_clock::now() - n.since >= Apart<Then>::kSlow) show(n.at, "pick_late", "opt_cancel", [this] { next_.pop_back(); });
         return;
     }
     if (change_at_.turn != menu_.turn()) change_at_.shown = false;  // another dialog took its place
@@ -65,8 +69,9 @@ void Errands::tick() {
 
 void Errands::leave() {
     look_.drop();
-    next_ = {};
-    look_at_.shown = change_at_.shown = next_at_.shown = false;
+    std::erase_if(next_, [](const Next& n) { return n.can_stop; });
+    look_at_.shown = change_at_.shown = false;
+    for (Next& n : next_) n.at.shown = false;
 }
 
 }  // namespace desktop

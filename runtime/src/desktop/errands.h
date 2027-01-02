@@ -2,6 +2,7 @@
 // be on a drive that is asleep or has gone. The player is told when it takes long, and need not wait.
 #pragma once
 #include <atomic>
+#include <deque>
 #include <functional>
 
 #include "apart.h"
@@ -14,6 +15,7 @@ public:
     // now: as soon as it has ended, whatever the player does meanwhile. say: a dialog, as soon as no other is shown
     struct Outcome {
         Then now, say;
+        bool restarts = false;
     };
     using Read = std::function<Then()>;
     using Change = std::function<Outcome()>;
@@ -39,24 +41,26 @@ public:
     void stop() { stop_ = true; }  // the program ends
 
 private:
+    struct Dialog {
+        unsigned turn = 0;
+        bool shown = false;
+    };
     struct Next {
         const char* status = nullptr;
         Change change;
         bool can_stop = false;
         Apart<Then>::Clock::time_point since;
+        Dialog at;
     };
-    struct Dialog {
-        unsigned turn = 0;
-        bool shown = false;
-    };
+    void begin(Next next);
     void show(Dialog& dialog, const char* status, const char* button, Then pressed);
     void end_change(Outcome outcome);
 
     const Menu menu_;
     Apart<Then> look_;
     Apart<Outcome> change_;
-    Next next_;  // begins when the change before it has ended
-    Dialog look_at_, change_at_, next_at_;
+    std::deque<Next> next_;
+    Dialog look_at_, change_at_;
     const char* status_ = nullptr;
     bool can_stop_ = false, left_ = false;
     std::atomic<bool> stop_{false};

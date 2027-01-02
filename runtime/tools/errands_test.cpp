@@ -134,6 +134,36 @@ void errands(Check check) {
         again->asleep = false;
         check(until(e, [&] { return runs == 3; }) && most == 1 && player.dialog.empty() && again->asked == 2, "two changes never run at the same time");
     }
+    for (const bool restarts : {false, true}) {
+        Player player;
+        Errands e(player.menu());
+        const auto drive = sleeping();
+        std::string done;
+        e.work("backup", [&, drive, restarts]() -> Errands::Outcome {
+            drive->answer();
+            return {nullptr, [&] { player.ask("written"); }, restarts};
+        });
+        e.work("one", [&]() -> Errands::Outcome { return {[&] { done += "1"; }, nullptr}; });
+        player.turn++;
+        e.work("two", [&]() -> Errands::Outcome { return {[&] { done += "2"; }, nullptr}; });
+        player.turn++;
+        drive->asleep = false;
+        if (restarts) check(until(e, [&] { return player.dialog == "written"; }) && !until(e, [&] { return !done.empty(); }, 50ms), "nothing begins before a restart");
+        else check(until(e, [&] { return done == "12"; }) && player.dialog == "written", "what waits is done in its order, also after a message and on another page");
+    }
+    {
+        Player player;
+        Errands e(player.menu());
+        const auto drive = sleeping();
+        std::string done;
+        e.work("backup", [&, drive]() -> Errands::Outcome { return drive->answer(), Errands::Outcome{}; });
+        e.work("restarting", [&]() -> Errands::Outcome { return {[&] { done += "r"; }, nullptr}; }, true);
+        e.work("deleting", [&]() -> Errands::Outcome { return {[&] { done += "d"; }, nullptr}; });
+        e.leave();
+        player.open = false;
+        drive->asleep = false;
+        check(until(e, [&] { return !done.empty(); }) && !until(e, [&] { return done != "d"; }, 50ms), "after the menu is closed only what needs no restart is still done");
+    }
     {
         Player player;
         Errands e(player.menu());

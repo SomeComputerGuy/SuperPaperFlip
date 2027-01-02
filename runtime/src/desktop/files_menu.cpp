@@ -137,7 +137,8 @@ void put_back() {
         fs::remove(settings_now(), e);
         if (stopped()) return backup::forget(), Errands::Outcome{};
         if (error.empty()) error = backup::settle();
-        return {.now = nullptr, .say = [=] { say_restored(error, parts, refused); }};
+        const bool restarts = error.empty() ? parts.save || parts.settings : error == "restore_not_ended";
+        return {.now = nullptr, .say = [=] { say_restored(error, parts, refused); }, .restarts = restarts};
     }, true);
 }
 

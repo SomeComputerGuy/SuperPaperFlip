@@ -93,6 +93,7 @@ public:
     void end_drop(const Old& old, bool gone);   // and after it
     // `stopped`: asked once the folders are read, and then nothing is noted
     bool order(Kind kind, const std::function<bool()>& stopped = nullptr);  // at the next start: the files in use, and the older save states that are kept
+    bool take_back() const;
     bool carry_out();                           // at the start
 
     bool want(const Job& job);
@@ -113,6 +114,7 @@ private:
     std::filesystem::path file_, orders_, standard_;
     std::vector<std::filesystem::path> closed_;
     Lines lines_;
+    std::vector<Old> before_;
     bool relative_ = false;
 };
 
