@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -241,7 +242,7 @@ void keep_only(const std::string& dir, const std::string& path, const std::vecto
     if (DIR* d = opendir(dir.c_str())) {
         while (dirent* e = readdir(d)) {
             std::string n = e->d_name;
-            if ((n.starts_with("set_") || n.starts_with("m_")) && !keep.count(n)) unlink((dir + "/" + n).c_str());
+            if ((n.starts_with("set_") || n.starts_with("m_") || n.ends_with(".part")) && !keep.count(n)) unlink((dir + "/" + n).c_str());
         }
         closedir(d);
     }
@@ -283,6 +284,7 @@ bool finish_code_cache(const std::string& dir, const std::string& key, const std
     m += "---\n" + key;
     std::string path = manifest_path(dir, key);
     if (!write_file(path + ".tmp", m) || rename((path + ".tmp").c_str(), path.c_str()) != 0) {
+        unlink((path + ".tmp").c_str());
         err = kStorageFull + (": " + path);
         return false;
     }
@@ -458,7 +460,8 @@ bool load_game_code(const Source& source, const std::string& dir, std::string& e
     jd.addGenerator(std::make_unique<SelfGenerator>(res));
 #ifdef _WIN32
     llvm::orc::SymbolMap own;
-    for (auto [name, at] : {std::pair<const char*, void*>{"__ImageBase", (void*)slab.base()}, {STACK_PROBE}})
+    for (auto [name, at] : {std::pair<const char*, void*>{"__ImageBase", (void*)slab.base()}, {STACK_PROBE}, {"fma", (void*)(double (*)(double, double, double))fma}, {"fmaf", (void*)fmaf}, {"sqrt", (void*)(double (*)(double))sqrt}, {"memcpy", (void*)(void* (*)(void*, const void*, size_t))memcpy},
+                            {"memmove", (void*)(void* (*)(void*, const void*, size_t))memmove}, {"memset", (void*)(void* (*)(void*, int, size_t))memset}})
         own[keep->getExecutionSession().intern(name)] = {llvm::orc::ExecutorAddr::fromPtr(at), llvm::JITSymbolFlags::Exported};
     if (auto e = jd.define(llvm::orc::absoluteSymbols(std::move(own)))) {
         err = llvm::toString(std::move(e));

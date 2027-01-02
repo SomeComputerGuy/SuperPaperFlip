@@ -2,6 +2,7 @@
 #include "compile.h"
 
 #include <llvm/ADT/StringMap.h>
+#include <llvm/Support/ErrorHandling.h>
 #include <llvm/Support/FileSystem.h>
 #include <llvm/TargetParser/Host.h>
 
@@ -270,11 +271,13 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
         code.insert(code.end(), copies.begin(), copies.end());
         for (uint32_t f : code) {
             uint32_t end = prog.funcEnd(f);
-            put(f), put(end), put(prog.inText(end) && isEntry(end));
+            put(f), put(end), put((prog.inText(end) && isEntry(end)) + 2 * hooks.functions.count(end));
             put(prog.checked.count(f) + 2 * prog.noted.hardware.count(f) + 4 * hooks.functions.count(f));
             for (uint32_t a = f; a < end; a += 4) {
                 uint32_t w = prog.word(a), op = w >> 26;
-                put(w);
+                put(w), put(prog.dataWords.count(a));
+                if (const auto jump = prog.jumpTables.find(a); jump != prog.jumpTables.end())
+                    for (const uint32_t target : jump->second.targets) put(target);
                 if (const auto s = hooks.sites.find(a); s != hooks.sites.end()) put(0x73697465), put(s->second.to), put(s->second.when);  // "site"
                 if (auto h = prog.hardware.find(a); h != prog.hardware.end()) put(1 + h->second.pipe());
                 // targets outside the function: a call / tail call when they are entries, else a dispatch
@@ -330,6 +333,8 @@ struct alignas(ModuleSlot) Shared {
 }
 
 bool compile_part(const CompileOptions& opt, const std::string& memory, const std::string& sum, size_t index) {
+    std::set_new_handler([] { TerminateProcess(GetCurrentProcess(), (UINT)STATUS_NO_MEMORY); });
+    llvm::install_bad_alloc_error_handler([](void*, const char*, bool) { TerminateProcess(GetCurrentProcess(), (UINT)STATUS_NO_MEMORY); });
     size_t size = 0;
     auto* shared = (Shared*)platform::shared_memory(memory, size);
     if (!shared || size < sizeof(Shared) || shared->modules > size / sizeof(ModuleSlot) || shared->plan > size || Shared::size(shared->modules, shared->plan) > size || index >= shared->modules) return false;

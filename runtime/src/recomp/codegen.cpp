@@ -309,6 +309,12 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
     progress.share = kEmitShare + kOptimizeShare;
     progress.generateFrom = process_seconds();
     cg.run(*m);
+    out.close();
+    if (out.has_error()) {
+        out.clear_error();
+        err = kStorageFull + (": " + path);
+        return false;
+    }
     return true;
 }
 
