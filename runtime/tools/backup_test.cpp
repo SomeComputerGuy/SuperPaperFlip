@@ -674,6 +674,10 @@ static void from_consoles() {
         put(alone / "b/wiimario00", game(33)), put(alone / "b/wiimario02", game(34)), chmod((alone / "b/wiimario02").string().c_str(), 0);
         const auto refused = backup::read_folder(alone.string());
         check(refused.error.empty() && refused.damaged == std::vector<int>{3}, "nor does a file without the right to read it keep the others out");
+        fs::create_directories(alone / "closed"), chmod((alone / "closed").string().c_str(), 0);
+        const auto beside = backup::read_folder(alone.string());
+        check(beside.error.empty() && beside.left_out() == "3, closed/", "a folder that cannot be read is told beside a save that was found");
+        chmod((alone / "closed").string().c_str(), 0700), fs::remove_all(alone / "closed");
         fs::remove_all(alone / "b"), fs::create_directories(alone / "c"), chmod((alone / "c").string().c_str(), 0);
         check(backup::read_folder(alone.string()).error == "backup_nothing_read", "a folder that cannot be read is told when nothing is found");
         chmod((alone / "c").string().c_str(), 0700);

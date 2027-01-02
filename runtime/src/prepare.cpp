@@ -37,7 +37,7 @@ bool ready(const game::Game& game) {
 }
 bool complete(const game::Game& game) { return ready(game) && (!pictures_missing(game) || !redraw::no_room(config::pictures_file()).empty()); }
 void want_pictures(bool on) { g_wanted = on; }
-void try_pictures_again() { redraw::try_again(config::pictures_file()); }
+bool try_pictures_again() { return redraw::try_again(config::pictures_file()); }
 
 std::string run(const game::Game& game) {
     g_draws = false;

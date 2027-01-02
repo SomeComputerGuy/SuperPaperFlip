@@ -10,7 +10,7 @@ namespace preparing {
 bool ready(const game::Game& game);     // the code
 bool complete(const game::Game& game);  // and the pictures, as far as this device can and the player wants them
 void want_pictures(bool on);
-void try_pictures_again();  // the next run() tries what failed before, too
+bool try_pictures_again();  // the next run() tries what failed before, too; false: that could not be written down
 // Makes what is missing; takes minutes. "" or why not: the name of a text. If draws(), that is about the pictures, and the game can start; it is the name
 // of a text then, too, or "space <bytes needed> <bytes free>" if the storage has no room for them.
 // "" as well if it was cancelled at the pictures.

@@ -10,6 +10,7 @@
 #include "../backup.h"
 #include "../runtime.h"
 #include "chooser.h"
+#include "desktop.h"
 #include "places.h"
 #include "rows.h"
 
@@ -55,6 +56,8 @@ void choose_parts(ui::Dialog d, const char* go, std::function<void()> then, std:
 void failed(const std::string& error, const std::string& left_out = "") {
     // these are sentences of their own
     const bool whole = error.starts_with("backup_nothing") || error.starts_with("backup_wii");
+    const size_t folder = error.starts_with("space ") ? error.find(' ', error.find(' ', 6) + 1) : error.npos;
+    if (folder != error.npos) return tell_now(not_opened(error) + "\n" + places::shown(error.substr(folder + 1)), "backup_title");
     tell_now((whole ? text(error) : text("backup_failed", {text(error)})) + (left_out.empty() ? "" : "\n\n" + text("backup_file_damaged", {left_out})), "backup_title");
 }
 

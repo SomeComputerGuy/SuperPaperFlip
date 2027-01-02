@@ -345,8 +345,9 @@ art::Larger larger(const std::string& path, const std::string& version) {
     };
 }
 
-void try_again(const std::string& path) {
-    if (const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt)) pictures->try_again();
+bool try_again(const std::string& path) {
+    const std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt);
+    return pictures && pictures->try_again();
 }
 
 static std::string space(uint64_t needed, const std::string& path) {

@@ -25,6 +25,7 @@ final class Pads {
         boolean oneStick;
         final Map<Integer, Integer> keys = new HashMap<>();  // the buttons held and what they do; a change of `map` does not let go of them
         Set<Integer> axes = new HashSet<>();  // what is done by triggers and a hat: the same button may come as a key, as an axis or as both
+        Set<Integer> held = new HashSet<>();  // of those: pressed in a menu and not let go since, so it does nothing in the game
         Set<Integer> heard = new HashSet<>();  // the shortcuts that are held, in the game or in a menu
         final float[] pushed = new float[4];
         final boolean[] stickUsed = new boolean[2];  // until it is let go
@@ -307,6 +308,8 @@ final class Pads {
         for (int i = 0; i < 4; i++) p.pushed[i] = pushed[i] * p.map.scale(pushed[i & 2], pushed[(i & 2) + 1], i & 2);
         final Set<Integer> before = p.axes;
         p.axes = functions(p, e);
+        p.held.retainAll(p.axes);
+        p.axes.removeAll(p.held);
         if (stickUsed(p, pushed) || !before.containsAll(p.axes)) {
             used(e.getDeviceId());
             played.run();
@@ -324,7 +327,8 @@ final class Pads {
     boolean movedInMenu(MotionEvent e) {
         if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
         final Pad p = pad(e.getDeviceId());
-        p.heard = functions(p, e);
+        p.held = functions(p, e);
+        p.heard = new HashSet<>(p.held);
         return optionsPressed(p, e);
     }
 
@@ -355,6 +359,8 @@ final class Pads {
             now.optionsAxis = p.optionsAxis;
             now.optionsKey = p.optionsKey;
             now.heard = p.heard;
+            now.held.addAll(p.axes);
+            now.held.addAll(p.held);
             return now;
         });
         keysHeld.clear();

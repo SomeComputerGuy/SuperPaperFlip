@@ -34,7 +34,7 @@ private:
 // zstd), its contents go to the folder `work`, which must stay as long as the image is used, and `path`
 // becomes the image found there. They stay for the next time the same archive is opened, also by another process while
 // this one uses them, and go when another file is opened. "": without unpacking. `stopped` ends the unpacking.
-// `why` is set when the file need not be damaged: "space <bytes needed> <bytes free>", or "game_locked", the text for one with a password.
+// `why` is set when the file need not be damaged: "space <bytes needed> <bytes free>", or the text for it: "game_locked" with a password, "game_over_4gb" where no file can be that large.
 std::unique_ptr<Image> open_any(std::string& path, const std::string& work, std::string& err, const std::function<bool()>& stopped = nullptr, std::string* why = nullptr);
 
 // Reads all of the game, from an image or an unpacked disc. An image has a checksum for each 1024 bytes, unless it was made without.

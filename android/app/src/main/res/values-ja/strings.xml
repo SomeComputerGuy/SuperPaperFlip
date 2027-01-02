@@ -39,6 +39,7 @@
     <string name="game_wrong">これはWii用「スーパーペーパーマリオ」ではありません。</string>
     <string name="game_unreadable">このファイルからゲームを読み込めません。壊れているか、不完全か、ディスクイメージではない可能性があります。</string>
     <string name="game_locked">このファイルにはパスワードがかかっています。別のアプリまたはパソコンで展開し、中にあったディスクイメージを選んでください。</string>
+    <string name="game_over_4gb">このファイルはここでは展開できません。ドライブの形式（FAT32）が4 GBを超えるファイルに対応していません。別のドライブで展開し、中にあったディスクイメージを選んでください。</string>
     <string name="game_gone">「%1$s」が見つかりません。移動または削除されたか、USBメモリなどが接続されていません。もう一度ゲームを選んでください。</string>
     <string name="game_unknown">SuperPaperFlipはこのバージョンのゲームに対応していません。</string>
     <string name="game_changed_title">このゲームのコピーは改造されています</string>

@@ -16,11 +16,11 @@
 namespace desktop::last_session {
 namespace {
 
-constexpr Uint64 kRunsFine = 20000;
+constexpr Uint64 kRunsFine = 20000, kReadLongest = 30000;
 constexpr const char *kSkip = "start_skip", *kTrying = "start_trying";  // by when the state was made
 
 bool g_waiting = false, g_loading = false, g_left = false;
-Uint64 g_loaded = 0;
+Uint64 g_loaded = 0, g_asked = 0;
 std::string g_made;
 unsigned g_result = 0;
 
@@ -53,6 +53,13 @@ void tick() {
             runs_fine();
         }
     }
+    if (g_loading && states::reads() && SDL_GetTicks() - g_asked > kReadLongest) {  // it is not the state's fault, so the next start tries it again
+        LOG("[states] the drive of the last state does not answer");
+        g_loading = false;
+        runs_fine();
+        menu::tell(ui::text("start_last_unusable"));
+        return states::hold_start(false);
+    }
     if (!g_waiting || !states::waits_at_start()) return;
     if (!g_newest.waits()) g_newest.ask([] {
         const int slot = states::newest();
@@ -81,6 +88,7 @@ void tick() {
     options::set(kTrying, g_made);
     g_loading = true;
     g_result = states::last_result().number;
+    g_asked = SDL_GetTicks();
     LOG("[states] going on from slot %d", slot);
     states::load(slot);
 }

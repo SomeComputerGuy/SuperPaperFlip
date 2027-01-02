@@ -42,6 +42,7 @@
     <string name="game_wrong">This is not Super Paper Mario for the Wii.</string>
     <string name="game_unreadable">The game can\'t be read from this file. It may be damaged or incomplete, or not a disc image.</string>
     <string name="game_locked">This file has a password. Unpack it in another app or on a computer, then choose the disc image that was in it.</string>
+    <string name="game_over_4gb">This file can\'t be unpacked here: the drive is formatted so that it takes no files over 4 GB (FAT32). Unpack it on another drive, then choose the disc image that was in it.</string>
     <string name="game_gone">“%1$s” can\'t be found any more. It was moved or deleted, or its drive is not connected. Please choose your game again.</string>
     <string name="game_unknown">SuperPaperFlip does not know this version of the game.</string>
     <string name="game_changed_title">This copy of the game was changed</string>

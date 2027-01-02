@@ -261,6 +261,10 @@ final class Backup {
     private void failed(String error) { failed(error, ""); }
 
     private void failed(String error, String leftOut) {
+        if (error != null && error.startsWith("space ")) {
+            tell(a.getString(R.string.space_title) + "\n\n" + a.spaceText(error) + "\n" + FilePage.shown(a, new File(error.split(" ", 4)[3])));
+            return;
+        }
         final String words = a.getString(text(error));
         tell((error != null && SENTENCES.contains(error) ? words : a.getString(R.string.backup_failed, words)) + (leftOut.isEmpty() ? "" : "\n\n" + a.getString(R.string.backup_file_damaged, leftOut)));
     }

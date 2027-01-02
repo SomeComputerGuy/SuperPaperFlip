@@ -39,6 +39,7 @@
     <string name="game_wrong">Isto não é o Super Paper Mario para a Wii.</string>
     <string name="game_unreadable">Não é possível ler o jogo deste ficheiro. Pode estar danificado ou incompleto, ou não ser uma imagem de disco.</string>
     <string name="game_locked">Este ficheiro tem uma palavra-passe. Descompacta-o noutra aplicação ou num computador e escolhe depois a imagem de disco que estava nele.</string>
+    <string name="game_over_4gb">Este ficheiro não pode ser descompactado aqui: a unidade está formatada de modo que não aceita ficheiros com mais de 4 GB (FAT32). Descompacta-o noutra unidade e escolhe depois a imagem de disco que estava nele.</string>
     <string name="game_gone">Já não é possível encontrar “%1$s”. Foi movido ou apagado, ou a unidade não está ligada. Escolha o seu jogo novamente.</string>
     <string name="game_unknown">O SuperPaperFlip não conhece esta versão do jogo.</string>
     <string name="game_changed_title">Esta cópia do jogo foi alterada</string>

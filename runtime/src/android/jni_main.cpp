@@ -243,7 +243,7 @@ JNI_FN(jstring, prepare)(JNIEnv* env, jclass) {
 }
 JNI_FN(jint, prepared)(JNIEnv*, jclass) { return (jint)preparing::done(); }  // of 10000
 JNI_FN(jboolean, drawsPictures)(JNIEnv*, jclass) { return preparing::draws(); }  // that is what it is at
-JNI_FN(void, tryPicturesAgain)(JNIEnv*, jclass) { preparing::try_pictures_again(); }  // the next prepare() does
+JNI_FN(jboolean, tryPicturesAgain)(JNIEnv*, jclass) { return preparing::try_pictures_again(); }  // the next prepare() does
 JNI_FN(void, cancelPreparing)(JNIEnv*, jclass) { preparing::cancel(); }
 
 JNI_FN(jint, newCheck)(JNIEnv*, jclass) {
