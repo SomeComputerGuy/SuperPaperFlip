@@ -83,27 +83,54 @@ static std::unique_ptr<ncnn::Net> load(bool by_chip, Way way = Way::Plain) {
     return net;
 }
 
-// Some drivers calculate nonsense without an error (Qualcomm's for the Adreno 740): does this one agree with the processor about a small drawing?
-static bool right(const ncnn::Net& chip, std::string& error) {
-    constexpr int kSide = 40, kMost = 32;  // of 255; right ones are off by less than 5
+// Some drivers calculate nonsense without an error (Qualcomm's for the Adreno 740): does this one agree with the processor about two drawings?
+struct Trial {
+    ncnn::Mat in, out;
+};
+static std::vector<Trial> trials() {
     const std::unique_ptr<ncnn::Net> processor = load(false);
-    if (!processor) return error = "the network can't be loaded", false;
-    ncnn::Mat in(kSide, kSide, 3), results[2];
-    for (int c = 0; c < 3; c++)
-        for (int y = 0; y < kSide; y++)
-            for (int x = 0; x < kSide; x++) {
-                const int dx = x - kSide / 2, dy = y - kSide / 2;
-                in.channel(c).row(y)[x] = dx * dx + dy * dy < 100 + 60 * c ? 0.9f - 0.2f * c : (x / 8 + y / 8) % 2 ? 0.3f : 0.1f * c;
-            }
-    const ncnn::Net* const nets[] = {&chip, processor.get()};
-    for (int i = 0; i < 2; i++) {
-        ncnn::Extractor e = nets[i]->create_extractor();
-        if (e.input("data", in) || e.extract("output", results[i]) || results[i].w != kSide * kTimes || results[i].h != kSide * kTimes || results[i].c != 3) return false;
+    if (!processor) return {};
+    std::vector<Trial> all(2);
+    for (size_t n = 0; n < all.size(); n++) {
+        const int side = n ? kTile + 2 * kSeam : 40;
+        ncnn::Mat& in = all[n].in;
+        in.create(side, side, 3);
+        for (int c = 0; c < 3; c++)
+            for (int y = 0; y < side; y++)
+                for (int x = 0; x < side; x++) {
+                    const int dx = x - side / 2, dy = y - side / 2, r = dx * dx + dy * dy;
+                    in.channel(c).row(y)[x] = n ? 0.5f + 0.3f * std::sin(float(r) / float(150 + 40 * c)) + ((x * 7 + y * 3) % 31 < 4 ? 0.2f : (x / 5 + y / 9) % 3 * 0.05f)
+                                              : r < 100 + 60 * c ? 0.9f - 0.2f * c : (x / 8 + y / 8) % 2 ? 0.3f : 0.1f * c;
+                }
+        ncnn::Extractor e = processor->create_extractor();
+        if (e.input("data", in) || e.extract("output", all[n].out)) return {};
     }
-    for (int c = 0; c < 3; c++)
-        for (int y = 0; y < kSide * kTimes; y++)
-            for (int x = 0; x < kSide * kTimes; x++)
-                if (!(std::abs(results[0].channel(c).row(y)[x] - results[1].channel(c).row(y)[x]) * 255 < kMost)) return false;  // nor if it is no number
+    return all;
+}
+static bool right(const ncnn::Net& chip, const std::vector<Trial>& trials, const char* name) {
+    constexpr int kMost = 32;  // of 255; right ones are off by less than 8
+    for (size_t n = 0; n < trials.size(); n++) {
+        const Trial& t = trials[n];
+        ncnn::Extractor e = chip.create_extractor();
+        ncnn::Mat result;
+        if (e.input("data", t.in) || e.extract("output", result) || result.w != t.out.w || result.h != t.out.h || result.c != t.out.c) {
+            log_msg("[redraw] %s: test picture %zu of %zu has no result", name, n + 1, trials.size());
+            return false;
+        }
+        float furthest = 0;
+        size_t wrong = 0, no_number = 0;
+        for (int c = 0; c < result.c; c++)
+            for (int y = 0; y < result.h; y++)
+                for (int x = 0; x < result.w; x++) {
+                    const float off = std::abs(result.channel(c).row(y)[x] - t.out.channel(c).row(y)[x]) * 255;
+                    no_number += std::isnan(off);
+                    wrong += !(off < kMost);
+                    furthest = std::max(furthest, off);
+                }
+        log_msg("[redraw] %s: test picture %zu of %zu is %s, furthest off by %.1f of 255, %zu of %zu values wrong, %zu no number", name, n + 1, trials.size(),
+                wrong ? "wrong" : "right", furthest, wrong, size_t(result.w) * result.h * result.c, no_number);
+        if (wrong) return false;
+    }
     return true;
 }
 
@@ -112,12 +139,14 @@ std::unique_ptr<Enlarger> Enlarger::open() {
     return chips() < 1 ? nullptr : std::move(e);
 }
 
-bool Enlarger::use_chip(std::string& error) {
+bool Enlarger::use_chip(std::string& error, bool matrices) {
+    const std::vector<Trial> known = trials();
+    if (known.empty()) return error = "the network can't be loaded", false;
     for (const auto& [way, name] : {std::pair{Way::Matrices, "with cooperative matrices"}, {Way::Halves, "without cooperative matrices"}, {Way::Plain, "the plain way"}}) {
-        if (way == Way::Matrices && (powervr() || !ncnn::get_gpu_info().support_cooperative_matrix())) continue;
+        if (way == Way::Matrices && (!matrices || !ncnn::get_gpu_info().support_cooperative_matrix())) continue;
         error.clear();
         if (!(chip_ = load(true, way))) error = "the network can't be loaded";
-        else if (right(*chip_, error)) {
+        else if (right(*chip_, known, name)) {
             log_msg("[redraw] the graphics chip does it %s", name);
             break;
         }

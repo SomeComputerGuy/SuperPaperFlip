@@ -394,10 +394,12 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     }
     std::string error;
     const std::string opening = "opening, " + chip;
-    if (pictures->ended_by(opening) >= (Enlarger::powervr() ? 1 : kOpenings)) pictures->failed(chip, true);
+    const int ended = pictures->ended_by(opening);
+    if (ended) LOG("[redraw] the app ended %d times while the graphics chip was tried: %s", ended, ended < kOpenings ? "now without cooperative matrices" : "now the processor does it");
+    if (ended >= kOpenings) pictures->failed(chip, true);
     else if (!pictures->gave_up(chip)) {
         pictures->trying(opening);
-        if (!enlarger->use_chip(error)) pictures->failed(chip, error.empty());
+        if (!enlarger->use_chip(error, !ended)) pictures->failed(chip, error.empty());
     }
     pictures->tried(opening);
     if (!enlarger->by_chip()) LOG("[redraw] the processor does it: %s", error.empty() ? "this graphics chip can't" : error.c_str());
