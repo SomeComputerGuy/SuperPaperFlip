@@ -13,7 +13,7 @@ struct JobRules {
     long long total = 0;
 
     long long needs(long long work) const { return (tv ? 96 * 1024 + work * 4 : 160 * 1024 + work * 8) << 10; }
-    long long reserve() const { return tv ? std::min(512ll << 20, total / 10) : std::min(3ll << 30, total / 5); }
+    long long reserve() const { return tv ? std::min(512ll << 20, total / 10) : std::min(quarter ? 1ll << 30 : 3ll << 30, total / 5); }
     long long stop_below() const { return tv ? reserve() * 2 / 3 : reserve(); }
 
     bool fits(long long available, const std::vector<PartMemory>& running, long long more) const {

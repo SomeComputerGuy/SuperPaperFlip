@@ -64,11 +64,14 @@ static int chips() {
 
 bool Enlarger::powervr() { return ncnn::get_gpu_info().vendor_id() == 0x1010; }
 
-static std::unique_ptr<ncnn::Net> load(bool by_chip, bool plain = false) {
+enum class Way { Matrices, Halves, Plain };
+
+static std::unique_ptr<ncnn::Net> load(bool by_chip, Way way = Way::Plain) {
     auto net = std::make_unique<ncnn::Net>();
     net->opt.use_vulkan_compute = by_chip;
-    net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip && !plain;
-    if (plain) net->opt.use_fp16_uniform = net->opt.use_cooperative_matrix = net->opt.use_subgroup_ops = net->opt.use_shader_local_memory = false;
+    net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip && way != Way::Plain;
+    if (way != Way::Matrices) net->opt.use_cooperative_matrix = false;
+    if (way == Way::Plain) net->opt.use_fp16_uniform = net->opt.use_subgroup_ops = net->opt.use_shader_local_memory = false;
     net->opt.num_threads = 1;
     if (by_chip) net->set_vulkan_device(ncnn::get_default_gpu_index());
     // where ncnn uses memory again, PowerVR's results are wrong now and then: https://github.com/Tencent/ncnn/issues/6935
@@ -108,12 +111,16 @@ std::unique_ptr<Enlarger> Enlarger::open() {
 }
 
 bool Enlarger::use_chip(std::string& error) {
-    for (const bool plain : {false, true}) {
+    for (const auto& [way, name] : {std::pair{Way::Matrices, "with cooperative matrices"}, {Way::Halves, "without cooperative matrices"}, {Way::Plain, "the plain way"}}) {
+        if (way == Way::Matrices && (powervr() || !ncnn::get_gpu_info().support_cooperative_matrix())) continue;
         error.clear();
-        if (!(chip_ = load(true, plain))) error = "the network can't be loaded";
-        else if (right(*chip_, error)) break;
+        if (!(chip_ = load(true, way))) error = "the network can't be loaded";
+        else if (right(*chip_, error)) {
+            log_msg("[redraw] the graphics chip does it %s", name);
+            break;
+        }
         chip_.reset();
-        log_msg("[redraw] the graphics chip can't do it%s", plain ? " the plain way either" : ", now the plain way");
+        log_msg("[redraw] the graphics chip can't do it %s", name);
     }
     return by_chip();
 }
