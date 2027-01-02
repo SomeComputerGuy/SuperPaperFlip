@@ -23,10 +23,13 @@ namespace {
 
 constexpr uint64_t kWorthIt = 200ull << 20;    // so much more storage than kReserve has to be free before it goes on
 // Names of texts: why some pictures are missing.
-constexpr const char *kNotWritten = "why_not_written", *kChip = "why_chip", *kUnread = "why_unread";
+constexpr const char *kNotWritten = "why_not_written", *kChip = "why_chip", *kUnread = "why_unread", *kNoMemory = "why_no_memory";
 constexpr uint64_t kBytesPerTexel = 600;       // that a picture in work takes, measured
+constexpr uint64_t kByProcessor = 3500;        // and the network besides, when the processor runs it, measured; no more than for kPart texels
+constexpr size_t kPart = 212 * 212;            // (enlarge.cpp)
 constexpr int kDeaths = 2;                     // so often the app may have died while a picture was drawn
 constexpr size_t kFailures = 3;                // in a row: then it is the graphics chip, not the picture
+constexpr int kOpenings = 2;                   // so often the app may have died while the chip was tried
 // So many runs in a row may have ended with the app, without a new picture or with fewer than kSteady. That is more than two bad
 // pictures can cause, so it is the driver.
 constexpr int kEnded = 2 * kDeaths + 1, kEndedEarly = 10;
@@ -106,7 +109,6 @@ bool is_mask(const Drawing& d) {
     return std::ranges::all_of(d.texels, [](uint32_t t) { return t == (t >> 24) * 0x01010101u; });
 }
 
-// All levels of a drawing; empty: the graphics chip failed.
 struct Job {
     uint64_t texture;
     Drawing drawing;
@@ -121,6 +123,12 @@ struct Job {
     std::optional<Drawing> next_to_it = {};      // what that needs besides
     std::vector<uint32_t> icon = {};             // made from a larger picture (heads.h)
     bool ready() const { return way || !icon.empty(); }  // needs neither the chip nor the network
+
+    // What the chip did not do. False: that failed, or was stopped.
+    bool enlarge(Enlarger& enlarger, const Stop& stop) {
+        if (veil && veil->large.empty() && (veil->large = enlarger.run_by_processor(veil->clean, veil->drawing, stop)).empty()) return false;
+        return ready() || mask || !large.empty() || !(large = enlarger.run_by_processor(clean, drawing, stop)).empty();
+    }
 };
 
 // How opaque. The network makes every edge a sharp one, which is right for edges only: a soft shadow or glow is enlarged softly.
@@ -302,6 +310,9 @@ private:
 
 // What is redrawn of a game. Raise it when that becomes more: the next start adds the rest, and what is there stays. The same with
 // the rules, by which some are drawn again.
+// The graphics chip can't show what is made. Where it only can't make it, the processor does.
+static std::string no_use_for(const std::string& chip) { return "shows none, " + chip; }
+
 static std::string all_of(const std::string& version) { return version + ", 3, " + std::to_string(kRules); }
 
 static std::string damaged(const std::vector<std::string>& files, const std::string& version) {
@@ -316,7 +327,7 @@ static std::string damaged(const std::vector<std::string>& files, const std::str
 
 bool done(const std::string& path, const std::string& version) {
     const std::shared_ptr<Pictures> pictures = Pictures::open(path);
-    return pictures && (pictures->finished(all_of(version)) || (pictures->gave_up() && pictures->gave_up(Enlarger::chip())));
+    return pictures && (pictures->finished(all_of(version)) || (pictures->gave_up() && pictures->gave_up(no_use_for(Enlarger::chip()))));
 }
 
 art::Larger larger(const std::string& path, const std::string& version) {
@@ -367,20 +378,28 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         for (const auto& s : starts) pictures->tried(s.first);
         pictures->failed(chip, true);
         LOG("[redraw] it ended %d times without getting on", ended);
-        return kChip;
+        break;
     }
     for (const auto& s : starts) pictures->trying(s.first);
     auto tried = [&] {
         for (const auto& s : starts) pictures->tried(s.first);
     };
-    std::string error;
-    const std::unique_ptr<Enlarger> enlarger = Enlarger::open(error);
+    const std::unique_ptr<Enlarger> enlarger = Enlarger::open();
     if (!enlarger || !(enlarger->reads_bc7() || enlarger->reads_astc())) {
         tried();
-        pictures->failed(chip, error.empty());
-        LOG("[redraw] %s", error.empty() ? "this graphics chip can't do it" : error.c_str());
+        pictures->failed(no_use_for(chip), true);
+        LOG("[redraw] this graphics chip can't show them");
         return kChip;
     }
+    std::string error;
+    const std::string opening = "opening, " + chip;
+    if (pictures->ended_by(opening) >= (Enlarger::powervr() ? 1 : kOpenings)) pictures->failed(chip, true);
+    else if (!pictures->gave_up(chip)) {
+        pictures->trying(opening);
+        if (!enlarger->use_chip(error)) pictures->failed(chip, error.empty());
+    }
+    pictures->tried(opening);
+    if (!enlarger->by_chip()) LOG("[redraw] the processor does it: %s", error.empty() ? "this graphics chip can't" : error.c_str());
     // The game may run on another driver than this one: what the file has is what that one could read (gx_renderer.cpp).
     const auto reads = [&](Packing p) { return p == Packing::BC7 ? enlarger->reads_bc7() : enlarger->reads_astc(); };
     const Packing packing = reads(pictures->packing()) ? pictures->packing() : reads(Packing::BC7) ? Packing::BC7 : Packing::ASTC;
@@ -391,6 +410,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         if (!pictures) return kNotWritten;
         for (int i = 0; i < 2; i++)
             for (int n = 0; n < ended[i]; n++) pictures->trying(starts[i].first);
+        if (!enlarger->by_chip()) pictures->failed(chip, error.empty());
     }
 
     // the title, the figures, the levels, what lies alone (effects, maps, windows, icons), the HOME menu
@@ -422,7 +442,10 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 const uint64_t bytes = j.bytes;
                 std::vector<uint8_t> levels;
                 try {
-                    if (!stopped()) levels = finish(j, packing, stopped);
+                    if (!stopped()) {
+                        if (j.enlarge(*enlarger, stopped)) levels = finish(j, packing, stopped);
+                        else if (!stopped()) fail(kNoMemory);
+                    }
                 } catch (const Stopped&) {}
                 if (!levels.empty() && !storage_has(path, limits.reserve)) full = true;
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
@@ -435,9 +458,9 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
             }
         });
     std::map<uint64_t, size_t> seen;  // with so many smaller levels
-    std::vector<uint64_t> failures;  // in a row
+    size_t failures = 0;  // in a row
     size_t made = 0, left_out = 0;
-    size_t by_chip = 0;  // without those that need no network
+    size_t enlarged = 0;  // without those that need no network
     std::vector<std::string> unread;
     double texels = 0;
     for (const std::string& name : names) {
@@ -473,15 +496,17 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
                 const Way* const way = way_of(p.texture, p.w, p.h);
                 if (soft && !way && !has_edges(p)) continue;
-                // one that the app died of, maybe, is drawn alone; if it does again, it is left out
+                // one that the app died of, maybe, is drawn alone; if it does again, without the chip, and then it is left out
                 const int deaths = pictures->deaths(p.texture);
-                if (deaths >= kDeaths) {
+                const bool by_chip = enlarger->by_chip() && deaths < kDeaths;
+                if (deaths >= 2 * kDeaths) {
                     left_out++;
                     continue;
                 }
                 const int beside = p.repeat_s && !way ? kRepeated : 0, above = p.repeat_t && !way ? kRepeated : 0;
                 Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way};
-                j.bytes = room.take(deaths ? limits.memory : j.drawing.texels.size() * kBytesPerTexel * (soft ? 2 : 1));
+                const size_t size_of_it = j.drawing.texels.size();
+                j.bytes = room.take(deaths ? limits.memory : size_of_it * kBytesPerTexel * (soft ? 2 : 1) + (by_chip || j.way ? 0 : std::min(size_of_it, kPart) * kByProcessor));
                 if (stopped()) break;
                 if (!pictures->begin(j.texture)) {
                     fail(kNotWritten);
@@ -496,32 +521,25 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                 } else if (soft) {
                     j.veil = veil_of(j.drawing);
                     j.mask = is_mask(j.drawing);
-                    j.veil->large = enlarger->run(j.veil->clean, j.veil->drawing);
+                    if (by_chip) j.veil->large = enlarger->run(j.veil->clean, j.veil->drawing);
                     for (uint32_t& t : j.drawing.texels)
                         if (t >> 24) t |= 0xFFu << 24;
                 } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
                 if (!j.ready() && !j.mask) {
                     touch_up(j.texture, j.drawing);
                     j.clean = cleaned(j.drawing, lies_on_ground(j.texture));
-                    j.large = enlarger->run(j.clean, j.drawing);
+                    if (by_chip) j.large = enlarger->run(j.clean, j.drawing);
                 }
-                if ((!j.ready() && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty())) {
-                    // The chip can't do it any more, or not this one, which is then left out like one that the app died of.
-                    failures.push_back(j.texture);
-                    if (failures.size() < kFailures) {
-                        room.give(j.bytes);
-                        continue;
+                if (by_chip && ((!j.ready() && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty()))) {
+                    // the chip can't do it any more, or not this one
+                    if (++failures == kFailures) {
+                        LOG("[redraw] the graphics chip fails: the processor goes on");
+                        if (enlarged < kFailures) pictures->failed(chip);
+                        enlarger->leave_chip();
                     }
-                    for (const uint64_t texture : failures) pictures->give_back(texture);
-                    if (!by_chip) pictures->failed(chip);
-                    fail(kChip);
-                    break;
-                }
+                } else if (by_chip && !j.ready()) failures = 0;
                 made++;
-                if (!j.ready()) {
-                    failures.clear();
-                    if (++by_chip == kSteady) pictures->tried(starts[1].first);
-                }
+                if (!j.ready() && ++enlarged == kSteady) pictures->tried(starts[1].first);
                 texels += double(p.w) * p.h;
                 queue.put(std::move(j));
             }

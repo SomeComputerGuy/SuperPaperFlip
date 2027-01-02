@@ -154,11 +154,7 @@ void pages() {
                 else if (p.h < 25) cramped += std::string(" ") + room + ":" + std::to_string((int)p.h) + "x" + std::to_string((int)p.w);
                 for (const Sprite& o : all) {
                     if (&o == &p || &o == &all[0] || &p == &all[0]) continue;
-                    if ((&p == &all[1] || &o == &all[1]) && o.text.empty() && p.text.empty()) {  // what is there may stand a little behind the player
-                        const float over = std::max(0.0f, std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x)) * std::max(0.0f, std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y));
-                        check(over < 0.5f * std::min(o.w * o.h, p.w * p.h), std::string(room) + ": a sign behind the player " + tell(p) + tell(o));
-                        continue;
-                    }
+                    if ((&p == &all.back() || &o == &all.back()) && o.text.empty() && p.text.empty()) continue;  // the player stands over the signs, which keep their places
                     check(std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x) < (o.text.empty() && p.text.empty() ? -2 : 2) || std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y) < 2, std::string(room) + ": two signs or names on top of each other: " + tell(p) + tell(o));
                 }
             }

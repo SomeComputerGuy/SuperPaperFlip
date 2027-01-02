@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -644,7 +645,6 @@ Rect ChapterMap::Page::spot(const Item& i, const Under& g, int own, const std::v
         if (i.own && !both(r, room, 4 * gap) && !(head && both(*head, room, 0) && both(r, *head, 4 * gap))) c += 300;  // it would seem to be that of another one
         if (i.own && r.y > room.y + room.h / 2) c += r.bottom() > room.bottom() + gap ? 150 : 30;  // there it would seem to be that of what is below
         if (head && !i.image && both(r, *head, gap)) c += 1500;
-        if (head && i.image && both(r, *head, 0)) c += 60 + 400 * (std::min(r.right(), head->right()) - std::max(r.x, head->x)) * (std::min(r.bottom(), head->bottom()) - std::max(r.y, head->y)) / (r.w * r.h);  // rather half behind the player than in another place
         for (size_t k = 0; k < g.mouths.size() && c < cost; k++) {
             const Mouth& m = g.mouths[k];
             if (m.same != (int)k) continue;
@@ -762,8 +762,14 @@ void ChapterMap::Page::Placed::place() {
     const auto wordy = [&](size_t i) { return wanted[i].w > 3 * wanted[i].h; };
     // Whose the rooms are first, then what is in them, and last the numbers of the doors: these can stand outside over their door. With many doors that is too far away for some
     const auto many = [&](size_t i) { return std::ranges::count_if(wanted, [&](const Item& o) { return o.mouth >= 0 && o.room == wanted[i].room; }) > 2 || std::ranges::count_if(under.mouths, [&](const Mouth& m) { return m.room == wanted[i].room; }) > 3; };
-    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth >= 0 && many(i)) plate(i);
-    for (size_t i = 0; i < plates; i++) if (wanted[i].mouth < 0) plate(i);
+    const auto first = [&](bool doors) {
+        taken.clear(), brief.assign(plates, false);
+        for (const bool now : {doors, !doors})
+            for (size_t i = 0; i < plates; i++) if (now ? wanted[i].mouth >= 0 && many(i) : wanted[i].mouth < 0) plate(i);
+        return std::ranges::count(brief, true);
+    };
+    // Where a name finds no space then, the names go before the numbers
+    if (const auto lost = first(true); lost && first(false) >= lost) first(true);
     for (size_t i = 0; i < plates; i++) if (wanted[i].mouth >= 0 && !many(i) && wordy(i)) plate(i);
     for (size_t i = plates; i < wanted.size();) {
         size_t to = i;
@@ -815,7 +821,8 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
     std::vector<Rect> at = there.put;
     std::vector<bool> brief = there.brief;
     p.told = there.told;
-    // The player stands where they are in the game; what is there makes room
+    // The player stands where they are in the game, over the signs: these stay in their places, only plates make room
+    std::optional<Sprite> player;
     if (const ImagePtr head = p.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(p.now.character, 3)))) {
         const ChapterRoom& r = kRooms[room];
         const Rect c = Page::frame(there.key).of(room);
@@ -825,19 +832,15 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         const float x = behind ? 1 - part(0) : part(0), up = above ? 1 - part(2) : part(1);
         const float tall = std::clamp(0.6f * c.h, kHeadLeast * unit, kHeadMost * unit) * even(*head), wide = tall * (float)head->w / (float)head->h;
         const Rect me{std::clamp(c.x + x * c.w - wide / 2, 0.0f, w - wide), std::clamp(c.bottom() - up * c.h - tall, 0.0f, h - tall), wide, tall};
-        for (size_t i = 0; i < at.size(); i++) {
+        for (size_t i = 0; i < there.plates; i++) {
             if (std::min(at[i].right(), me.right()) + kApart * unit <= std::max(at[i].x, me.x) || std::min(at[i].bottom(), me.bottom()) + kApart * unit <= std::max(at[i].y, me.y)) continue;
             std::vector<Rect> others = at;
             others.erase(others.begin() + (long)i);
             float cost = 0;
             at[i] = Page::spot(there.sized(i, brief), there.under, there.index(there.wanted[i].room), others, &me, unit, cost);
-            for (int less = 1; i >= there.plates && cost >= 60 && less < (int)std::size(kSigns); less++) {
-                float other = 0;
-                if (const Rect smaller = Page::spot(there.sized(i, brief, less), there.under, there.index(there.wanted[i].room), others, &me, unit, other); other < cost) cost = other, at[i] = smaller;
-            }
             if (cost >= kNoPlace && there.shortens(i, brief)) brief[i] = true, at[i] = Page::spot(there.sized(i, brief), there.under, there.index(there.wanted[i].room), others, &me, unit, cost);
         }
-        out.push_back({head, me.x, me.y, me.w, me.h});
+        player = {head, me.x, me.y, me.w, me.h};
         p.told += " head " + std::to_string((int)std::lround(100 * x)) + " " + std::to_string((int)std::lround(100 * up)) + ",";
     }
     for (size_t i = 0; i < at.size(); i++) {
@@ -849,6 +852,7 @@ std::vector<Sprite> ChapterMap::show(const char* name, const State& s, const Ton
         if (one.mouth >= 0 && gap_between(at[i], there.under.mouths[(size_t)one.mouth].at) > 30 * unit) p.told += std::string(" far:") + kRooms[one.room].name + ">" + one.text;
         if (one.image && gap_between(at[i], there.rooms[(size_t)there.index(one.room)]) > 0) p.told += std::string(" outside:") + kRooms[one.room].name;
     }
+    if (player) out.push_back(*player);
     return out;
 }
 

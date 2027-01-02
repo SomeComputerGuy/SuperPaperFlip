@@ -80,6 +80,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final long SAVE_WAIT_MS = 15000;
     private static final Set<String> KEPT_ON_RESET = Set.of(GAME, GAME_NAME, ACCEPTED, "crash_seen_ms", "exit_seen_ms");
     private static final int CHOOSE = 1, NOTIFICATIONS = 3, CHOOSE_DRIVER = 4, TV_LINES = 1440, LOW_MEMORY_MB = 4608;
+    private static final int PICTURE_RUNS = 3;  // a graphics driver may crash at them: make_pictures.cpp goes on without it
     private static final long COMPILE_SPACE = 150L << 20;
     private static final String[] GAME_FILES = {".rvz", ".wbfs", ".iso", ".wia", ".gcz", ".ciso", ".nfs", ".zip", ".7z", ".rar", ".gz", ".xz", ".bz2",
             ".zst", ".tar", ".tgz"};
@@ -547,8 +548,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Context app = getApplicationContext();
         Bundle what = PrepareService.Job.of(Uri.parse(prefs.getString(GAME, "")), Native.unpackedGame(), prefs.getString(ACCEPTED, ""), CrashLogs.appInfo(this, prefs), SafeStart.used("redrawn", redrawn() ? 1 : 0) != 0, trial);
         if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> {
-            String err = PrepareService.Job.run(app, what);
-            ready = Native.isPrepared();  // also if it ended at the pictures
+            String err;
+            int runs = 0;
+            do {
+                err = PrepareService.Job.run(app, what);
+                ready = Native.isPrepared();  // also if it ended at the pictures
+            } while (ready && "why_ended".equals(err) && !WorkService.Work.stopping() && ++runs < PICTURE_RUNS);
             return err;
         })) showWorkScreen(WorkService.Work.COMPILE);
     }
