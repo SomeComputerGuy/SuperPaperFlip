@@ -48,7 +48,7 @@ void start_again(const folders::Job& job) {
         if (!all.want(job)) return {.now = nullptr, .say = [] { tell_now(text("folder_not_saved")); }};
         folders::Job taken;
         if (files_menu::stopped()) return all.take(taken), Errands::Outcome{};
-        return {.now = [all] { places::all() = all; }, .say = [] { want(Wish::Restart); }};
+        return {.now = [all] { places::all() = all; }, .say = [] { want(Wish::Restart); }, .restarts = true};
     }, true);
 }
 
