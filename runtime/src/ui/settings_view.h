@@ -66,6 +66,7 @@ public:
     void draw(Canvas& canvas, float seconds);
 
 private:
+    void settle();
     enum Zone { kTabs, kRows, kFoot };
     enum class Corner { None, Music, Info };
     struct Place {

@@ -887,6 +887,11 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_enlarging, R.string.opt_enlarging_hint, new String[] {a.getString(R.string.opt_enlarging_usual), "FSR 1"}, a.prefs.getInt("fsr", 0), 0, i -> setNumber("fsr", i));
     }
 
+    private void pageRows() {
+        toggle(R.string.opt_page_boss_hp, R.string.opt_page_boss_hp_hint, "page_boss_hp", false);
+        choice(R.string.opt_page_spoilers, R.string.opt_page_spoilers_hint, a.getResources().getStringArray(R.array.page_spoilers), a.prefs.getInt("page_spoilers", 0), 0, i -> setNumber("page_spoilers", i));
+    }
+
     /** What is on which screen; without a row the group is not there either. */
     private void screens() {
         boolean turns = !MainActivity.isTv(a);
@@ -896,8 +901,7 @@ final class OptionsMenu extends Dialog {
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), Displays.IN_HAND, i -> a.setTvRole(i));
         if (a.hasSecondScreen()) toggle(a.tvConnected() && !a.otherScreen() ? R.string.opt_level_page_here : R.string.opt_level_page, R.string.opt_level_page_hint, "level_page", a.levelPageUsual());
-        if (a.levelPageShown()) toggle(R.string.opt_page_boss_hp, R.string.opt_page_boss_hp_hint, "page_boss_hp", false);
-        if (a.levelPageShown()) choice(R.string.opt_page_spoilers, R.string.opt_page_spoilers_hint, a.getResources().getStringArray(R.array.page_spoilers), a.prefs.getInt("page_spoilers", 0), 0, i -> setNumber("page_spoilers", i));
+        if (a.levelPageShown()) pageRows();
         if (turns)
             choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes), a.orientation(a.prefs.getInt("screen_orientation", -1)), a.orientation(-1), i -> {
                 a.prefs.edit().putInt("screen_orientation", i).apply();
@@ -1051,6 +1055,12 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_group_challenge, 0, onOff(a.prefs.getBoolean("hard", false) || a.prefs.getBoolean("other_enemies", false)), this::challengesPage);
         pageRow(R.string.opt_group_cheats, 0, onOff(a.prefs.getBoolean("cheats", false)), this::cheatsPage);
         group(R.string.opt_group_playing);
+        if (a.levelMap() && !SafeStart.on) submenu(row(R.string.opt_open_map, 0), () -> {
+            closeToGame();
+            a.openMap();
+        });
+        toggle(R.string.page_level_map, R.string.opt_level_map_hint, "level_map", true);
+        if (!a.levelPageShown()) pageRows();
         toggle(R.string.opt_free_walk, R.string.opt_free_walk_hint, "free_walk", false);
         toggle(R.string.opt_health_bars, R.string.opt_health_bars_hint, "health_bars", false);
         toggle(R.string.opt_hud_away, R.string.opt_hud_away_hint, "hud_away", false);

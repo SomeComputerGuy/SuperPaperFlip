@@ -74,6 +74,8 @@ ChapterWay chapter_way(const State& s, int spoilers, const char* room, const flo
 uint64_t chapter_found(const State& before, const State& now);   // the hidden ways that the player can have come by from one state to the next, as State::found
 using Counts = std::array<int, art::kFirstHead>;                 // by art::group()
 Counts chapter_counts(int room, const State& s, int spoilers);   // what is still there
+Counts chapter_taken(int room, const State& s, int spoilers);
+int chapter_card_count(int room);
 std::vector<int> chapter_cards(int room, const State& s);          // the Catch Cards of this part that the player does not know yet, by item
 int chapter_fortune(const State& s);                            // which of the fortune teller's texts says what to do now, -1: none
 bool chapter_hides(int room, const State& s, int spoilers);      // more than chapter_counts() says

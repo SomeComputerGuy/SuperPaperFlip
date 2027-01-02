@@ -70,7 +70,13 @@ void SettingsView::refill() {
     }
     if (row_ >= (int)rows_.size()) row_ = (int)rows_.size() - 1;
     while (row_ >= 0 && !can(row_)) row_--;
-    if (row_ >= 0 && rows_[row_].kind == Row::Slot && !(sub_ ? rows_[row_].second : rows_[row_].first)) sub_ = !sub_;
+    for (int i = 0; chosen && row_ < 0 && i < (int)rows_.size(); i++)
+        if (can(i)) row_ = i;
+    settle();
+}
+
+void SettingsView::settle() {
+    if (row_ >= 0 && row_ < (int)rows_.size() && rows_[row_].kind == Row::Slot && !(sub_ ? rows_[row_].second : rows_[row_].first)) sub_ = !sub_;
 }
 
 void SettingsView::open(Rows page) {
@@ -82,7 +88,10 @@ void SettingsView::open(Rows page) {
     refill();
     zone_ = kRows;
     for (row_ = 0; row_ < (int)rows_.size() && (!can(row_) || rows_[row_].kind == Row::Title || rows_[row_].kind == Row::Delete); row_++) {}
+    if (row_ == (int)rows_.size())
+        for (row_ = 0; row_ < (int)rows_.size() && !can(row_); row_++) {}
     if (row_ == (int)rows_.size()) row_ = 0;
+    settle();
 }
 
 void SettingsView::play(Sound sound) {
@@ -266,8 +275,8 @@ void SettingsView::move(int way) {
         if (to < 0) zone_ = kTabs;
         else if (to >= (int)rows_.size()) zone_ = kFoot, foot_ = 1;
         else row_ = to;
-        if (zone_ == kRows && rows_[row_].kind == Row::Slot && !(sub_ ? rows_[row_].second : rows_[row_].first)) sub_ = !sub_;
     }
+    if (zone_ == kRows) settle();
     reveal_ = true;
 }
 
@@ -366,7 +375,7 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
     if (view_.contains(x, y))
         for (size_t i = 0; i < places_.size(); i++)
             if (can((int)i) && places_[i].all.contains(x, y)) row = (int)i;
-    if (row >= 0 && rows_[row].kind == Row::Slot) sub = places_[row].second.contains(x, y) ? 1 : places_[row].button.contains(x, y) ? 0 : -1;
+    if (row >= 0 && rows_[row].kind == Row::Slot) sub = rows_[row].second && places_[row].second.contains(x, y) ? 1 : rows_[row].first && places_[row].button.contains(x, y) ? 0 : -1;
     if (row >= 0 && sub >= 0) {
         zone_ = kRows;
         row_ = row;

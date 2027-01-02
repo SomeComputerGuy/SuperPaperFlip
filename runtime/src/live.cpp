@@ -29,6 +29,7 @@
 #include "system/devices.h"
 #include "system/disc_reader.h"
 #include "system/machine.h"
+#include "system/map_hold.h"
 #include "system/mods.h"
 #include "system/rate.h"
 #include "system/scenes.h"
@@ -403,7 +404,7 @@ void connect(const Options& options) {
     };
     console::disc_reader::g_until = disc_until;
     rate::g_before_picture = before_picture;
-    console::g_player = [](uint64_t time) { return scenes::read(g_controls.read(time)); };
+    console::g_player = [](uint64_t time) { return scenes::read(map_hold::read(g_controls.read(time))); };
 }
 
 void run_graphics() {

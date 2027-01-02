@@ -9,6 +9,7 @@
 #include "apart.h"
 #include "browse.h"
 #include "desktop.h"
+#include "map_view.h"
 #include "menu.h"
 #include "menu_audio.h"
 #include "overlay.h"
@@ -25,7 +26,7 @@ void run(int function) {
     static bool silent = false;
     if (!windows::shown() || states::waits_at_start()) return;
     switch (function) {
-    case pad_map::kSaveState: states::save(states::kQuickSlot); break;
+    case pad_map::kSaveState: g_quick.drop(); states::save(states::kQuickSlot); break;
     case pad_map::kLoadState:
         g_quick.ask([] { return states::slot(states::kQuickSlot).used; });
         g_told = false;
@@ -39,6 +40,7 @@ void run(int function) {
     case pad_map::kFullscreen: windows::set_fullscreen(!windows::fullscreen()); break;
     case pad_map::kNextCharacter: mods::set_option("switch", mods::kNextCharacter); break;
     case pad_map::kNextPixl: mods::set_option("switch", mods::kNextPixl); break;
+    case pad_map::kMap: map_view::press(); break;
     default: break;
     }
 }

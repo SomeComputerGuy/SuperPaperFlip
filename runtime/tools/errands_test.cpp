@@ -134,6 +134,28 @@ void errands(Check check) {
         again->asleep = false;
         check(until(e, [&] { return runs == 3; }) && most == 1 && player.dialog.empty() && again->asked == 2, "two changes never run at the same time");
     }
+    {
+        Player player;
+        Errands e(player.menu());
+        const auto drive = sleeping();
+        std::string done;
+        std::atomic<int> at_once{0}, most{0};
+        const auto change = [&](const char* name) {
+            return [&, name]() -> Errands::Outcome {
+                most = std::max(most.load(), ++at_once);
+                std::this_thread::sleep_for(20ms);
+                at_once--;
+                return {[&, name] { done += name; }, nullptr};
+            };
+        };
+        e.work("first", [&, drive]() -> Errands::Outcome {
+            drive->answer();
+            return {nullptr, [&] { e.work("its own", change("1")); }};
+        });
+        e.work("second", change("2"));
+        drive->asleep = false;
+        check(until(e, [&] { return done.size() == 2; }) && done == "12" && most == 1, "a change that begins another one does not lose it to what waits");
+    }
     for (const bool restarts : {false, true}) {
         Player player;
         Errands e(player.menu());

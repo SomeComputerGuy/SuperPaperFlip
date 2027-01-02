@@ -318,7 +318,7 @@ struct Display { const char* name; float w, h, ppi; };
 constexpr Display kDisplays[] = {{"AYN Thor", 1240, 1080, 420}, {"below the game on an unfolded phone", 2184, 740, 368}, {"on a wider one", 2208, 736, 380}, {"on a tall one", 2268, 1164, 426}, {"on a tablet", 1600, 1660, 274},
                                  {"phone", 1080, 2400, 400}, {"phone on its side", 2400, 1080, 400}, {"small phone", 720, 1600, 270}, {"two screens side by side", 1350, 1800, 401}};
 constexpr float kFinger = 7, kLetter = 2.4f, kMapLetter = 1.2f;  // mm; the second one is the em, capitals have 0.74 of it
-constexpr const char* kWords[] = {"hp", "score", "coins", "pixls", "items", "game_menu", "settings", "tap_again", "close", "what_next", "people", "shops", "things", "save", "places", "cards", "shown", "hidden", "room_map", "level_map"};
+constexpr const char* kWords[] = {"hp", "score", "coins", "pixls", "items", "game_menu", "settings", "tap_again", "close", "what_next", "people", "shops", "things", "save", "places", "cards", "shown", "hidden", "room_map", "level_map", "guide", "key_here", "key_letter", "key_story", "key_pale", "key_lands", "key_half", "key_things", "key_places", "key_cards", "key_counts", "hand_move", "hand_zoom", "hand_map", "hand_mario", "hand_letter", "hand_row", "hand_back", "hand_guide"};
 static_assert(std::size(kWords) == (size_t)Word::kWords);
 
 // How wide letters are, in hundredths of an em: those of the game, for what it hasn't those of a bold font.
@@ -426,11 +426,108 @@ void sizes() {
                 break;
             }
         strcpy(t.s.room, "dan_21"), t.run(40, d.w, d.h), look("the Pit");
+        for (const char* name : {"dan_21", "he1_01"}) {
+            strcpy(t.s.room, name), t.run(40, d.w, d.h);
+            tap("guide"), look("the signs"), tap("guide");
+            t.page.hand(true, {"L", "R ZL ZR", "A", "Y", "< >", "^ v", "B", "X"}), look("with buttons");
+            for (int i = 0; i < 3; i++) t.page.steer({}, 0.02f), t.page.steer({Hands::Guide}, 0.02f), look(i ? "the buttons" : "the signs, with buttons");
+            t.page.hand(false);
+        }
         std::string all;
         for (const std::string& one : small) all += "\n  " + one;
         check(small.empty(), std::string("everything can be read and touched on ") + d.name + all);
-        for (int i = 0; i < (int)Word::Cards; i++) check(seen.contains(i), std::string("seen ") + kWords[i]);
+        for (int i = 0; i < (int)Word::kWords; i++) if (i != (int)Word::Guide && i != (int)Word::Cards && i != (int)Word::RoomMap && i != (int)Word::LevelMap && i != (int)Word::Hidden && i != (int)Word::Shown) check(seen.contains(i), std::string("seen ") + kWords[i]);
     }
+}
+
+Order presses(Shown& t, uint32_t key) {
+    t.page.steer({}, 1 / 60.0f);
+    const Order o = t.page.steer({key}, 1 / 60.0f);
+    t.page.steer({}, 1 / 60.0f);
+    t.run(20);
+    return o;
+}
+std::string lit_button(const Shown& t) {
+    const Piece* best = nullptr;
+    for (const Piece& p : t.all) if (p.kind == Piece::Plate && p.colour == 0xFFC83C) best = &p;
+    if (!best) return "";
+    const float x = best->x + best->w / 2, y = best->y + best->h / 2;
+    for (const std::string& name : {"room", "chapter", "pixls", "items", "next", "menu", "settings", "close", "cards", "character.216", "character.217", "filter.1", "filter.2", "filter.3", "filter.4", "filter.5", "item.1", "item.4", "pixl.221", "pixl.222"}) {
+        float at_x = 0, at_y = 0;
+        if (t.page.find(name, at_x, at_y) && std::fabs(at_x - x) < 2 && std::fabs(at_y - y) < 2) return name;
+    }
+    return "another";
+}
+
+void hands() {
+    Shown t;
+    t.s.characters = 3, t.s.pixls = 7, t.run(60);
+    check(!t.has("leave") && t.has("guide") && presses(t, Hands::Accept).sound == Order::Silent, "the page hears no buttons before it is given them");
+    t.page.hand(true, {"L", "R", "A", "Y", "< >", "^ v", "B", "X"}), t.page.steer({Hands::Back}, 1 / 60.0f), t.run(60);
+    check(t.has("leave") && t.says("B") && lit_button(t) == "chapter", "then it says how they are given back, and which map they move " + lit_button(t));
+    check(t.page.steer({Hands::Back}, 1 / 60.0f).what == Order::Nothing, "what is still held from before does nothing");
+    check(presses(t, Hands::Accept).sound == Order::Cursor && (t.run(60), lit_button(t)) == "another", "the map of the room, which has no picture here " + lit_button(t));
+    presses(t, Hands::Accept), t.run(60);
+    presses(t, Hands::Down);
+    const std::string filter = lit_button(t);
+    check(filter.starts_with("filter."), "down leads to the filters " + filter);
+    Order o = presses(t, Hands::Accept);
+    check(o.what == Order::Filters && o.value == 1 << (filter.back() - '0'), "and one is switched");
+    presses(t, Hands::Accept), presses(t, Hands::Down);
+    const std::string key = lit_button(t);
+    check(key == "pixls" || key == "items" || key == "next" || key == "menu" || key == "settings", "below them is the row of buttons " + key);
+    for (int i = 0; i < 6; i++) presses(t, Hands::Left);
+    check(lit_button(t) == "pixls", "which ends at the left " + lit_button(t));
+    presses(t, Hands::Right);
+    check(lit_button(t) == "items", "the items are the next one");
+    presses(t, Hands::Accept);
+    check(t.has("item.1") && lit_button(t) == "item.1", "their list opens with the first one chosen " + lit_button(t));
+    t.page.steer({0, 1, 0, 0}, 1 / 60.0f), t.page.steer({}, 1 / 60.0f), t.run(2);
+    check(lit_button(t) == "item.4", "the stick moves there, too " + lit_button(t));
+    presses(t, Hands::Accept), o = presses(t, Hands::Accept);
+    check(o.what == Order::Switch && o.value == (81 | mods::kAloud), "an item is used with two presses");
+    check(lit_button(t) == "items", "and the row has the frame again " + lit_button(t));
+    for (int i = 0; i < 6; i++) presses(t, Hands::Right);
+    check(lit_button(t) == "settings" && presses(t, Hands::Accept).what == Order::OwnMenu, "the app's menu");
+    presses(t, Hands::Left);
+    check(presses(t, Hands::Accept).what == Order::GameMenu, "the game's menu");
+    check(presses(t, Hands::Back).what == Order::Nothing && lit_button(t) == "chapter" && presses(t, Hands::Back).what == Order::Leave, "back leads to the map and then out of it");
+    check(t.tap("leave").what == Order::Leave && t.has("settings"), "a finger can do that, too");
+    presses(t, Hands::Guide);
+    const auto lines = [&] { return std::ranges::count_if(t.all, [](const Piece& p) { return p.kind == Piece::Words && p.which >= (int)Word::KeyHere && p.which < (int)Word::kWords; }); };
+    check(lines() == 10, "ten lines about the signs");
+    presses(t, Hands::Guide);
+    check(lines() == 8, "then those about the buttons");
+    presses(t, Hands::Guide);
+    check(!lines(), "and the map again");
+    presses(t, Hands::Down), presses(t, Hands::Down);
+    for (int i = 0; i < 6; i++) presses(t, Hands::Left);
+    for (int i = 0; i < 90; i++) t.page.steer({Hands::Right}, 1 / 60.0f), t.run();
+    check(lit_button(t) == "settings", "a held button goes on along the row " + lit_button(t));
+    t.device.dark = true, t.run(60);
+    check(t.page.steer({}, 0.1f).what == Order::Nothing && t.page.steer({Hands::Back}, 0.1f).what == Order::Leave, "it can be left while nothing is shown");
+    t.device.dark = false, t.page.steer({}, 0.1f), t.page.hand(false), t.run(60);
+    check(!t.has("leave") && lit_button(t).empty(), "nothing of it stays when the buttons are given back");
+    t.tap("guide");
+    check(lines() == 10, "a finger opens the page about the signs");
+    t.tap("guide");
+    check(!lines() && !t.has("close"), "and closes it: there are no buttons to speak of");
+}
+
+void counts() {
+    Shown t;
+    const auto things = [&] {
+        int of[2] = {};
+        float x = 0, y = 0;
+        t.page.find("filter." + std::to_string((int)art::Sign::Things), x, y);
+        for (const Piece& p : t.all)
+            if (p.kind == Piece::Text && x > p.x && x < p.x + p.w && std::fabs(p.y + p.h / 2 - y) < 60) sscanf(t.page.text(p.which).c_str(), "%d/%d", &of[0], &of[1]);
+        return std::pair(of[0], of[1]);
+    };
+    const auto before = things();
+    check(before.first == 0 && before.second > 0, "nothing is found at the start");
+    t.s.flags[603 / 32] |= 1u << 603 % 32, t.s.flags[611 / 32] |= 1u << 611 % 32, t.run(2);
+    check(things().second == before.second && things().first >= 1, "what the game has as found counts, and all stay all");
 }
 
 }  // namespace
@@ -446,4 +543,6 @@ void hud_page_tests() {
     filters();
     lists();
     bosses();
+    hands();
+    counts();
 }

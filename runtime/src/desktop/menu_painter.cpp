@@ -16,7 +16,7 @@ void MenuPainter::show(std::shared_ptr<const ui::Canvas> page) {
         taken_ = false;
     }
     gfx::set_page(this);
-    live::show_page();
+    if (!over_game_) live::show_page();
 }
 
 bool MenuPainter::changed() {

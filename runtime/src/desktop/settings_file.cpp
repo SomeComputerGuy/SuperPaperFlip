@@ -60,6 +60,7 @@ bool there(const std::string& file) {
 
 struct SettingsFile::State {
     std::mutex mutex;  // never held while a file is used
+    std::mutex own_writes;
     std::condition_variable rests;
     std::string file;
     Values shared, own;
@@ -123,6 +124,7 @@ void SettingsFile::load(const std::string& file) {
     s_->file = file;
     s_->shared = std::move(values);
     s_->unread = unread;
+    s_->ok = true;
 }
 
 Values SettingsFile::shared() const {
@@ -143,6 +145,8 @@ std::optional<std::string> SettingsFile::find(const std::string& name) const {
 }
 
 bool SettingsFile::changed(const std::string& name) const {
+    std::unique_lock writes(s_->own_writes, std::defer_lock);
+    if (own(name)) writes.lock();
     std::unique_lock lock(s_->mutex);
     if (!own(name)) return write_soon(), true;
     if (s_->own_unread) return false;
@@ -169,6 +173,7 @@ bool SettingsFile::forget(const std::string& name) {
 
 bool SettingsFile::clear(const std::set<std::string>& but) {
     Values mine;
+    const std::lock_guard writes(s_->own_writes);
     {
         const std::lock_guard lock(s_->mutex);
         s_->shared.clear();

@@ -67,6 +67,7 @@ struct DrcPage {
     virtual bool changed() = 0;
     virtual void prepare() = 0;
     virtual bool covers() const = 0;
+    virtual bool over_game() const { return false; }
     virtual void draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) = 0;
 };
 void set_page(DrcPage* page);

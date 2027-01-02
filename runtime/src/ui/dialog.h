@@ -42,7 +42,7 @@ private:
     };
     void measure(const std::string& text, Face face, float size, float spread);
     void wrap_to(float room);
-    void toggle(Canvas& c, const Dialog::Toggle& toggle, Rect to, bool focused, bool down) const;
+    void toggle(Canvas& c, const Dialog::Toggle& toggle, Rect to, bool focused, bool down, float text_scale) const;
     void words(Canvas& c, Rect in, float top, bool centre) const;
 
     Words words_;

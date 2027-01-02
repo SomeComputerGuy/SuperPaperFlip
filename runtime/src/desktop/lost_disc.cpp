@@ -16,6 +16,7 @@ constexpr Uint64 kLong = 3000;
 game::Game* g_game = nullptr;
 std::future<std::string> g_trying;
 Uint64 g_since = 0;    // it does
+bool g_waits = false;
 bool g_slow = false;   // it has taken so long that the player may quit instead
 
 void try_again() {
@@ -42,6 +43,7 @@ ui::Dialog question(const std::string& why) {
 
 // The button comes late: a second press of "Try again" must not end the game.
 void wait_for_it() {
+    g_waits = true;
     ui::Dialog d;
     d.title = text("disc_lost_title");
     d.text = text("disc_trying");
@@ -70,14 +72,15 @@ void ask() {
 }
 
 void tick() {
-    if (!g_trying.valid()) return;
+    if (!g_trying.valid() || (!g_waits && g_view.asking())) return;
     if (!ready(g_trying)) {
         if (!g_slow && SDL_GetTicks() - g_since > kLong) g_slow = true, wait_for_it();
         return;
     }
     const std::string why = g_trying.get();
-    if (why.empty()) g_view.dismiss();
-    else ask_about(why);
+    const bool waits = std::exchange(g_waits, false);
+    if (waits && why.empty()) g_view.dismiss();
+    else if (live::disc_lost()) ask_about(why);
 }
 
 bool at_start(Stage& stage) {

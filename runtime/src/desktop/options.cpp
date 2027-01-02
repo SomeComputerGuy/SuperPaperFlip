@@ -17,6 +17,7 @@
 #include "../vk/vk_window.h"
 #include "desktop.h"
 #include "lossless.h"
+#include "map_view.h"
 #include "menu_audio.h"
 #include "profiles.h"
 #include "settings_file.h"
@@ -37,7 +38,7 @@ std::optional<int> whole(const std::string& s) {
 // Safe mode: the player's settings stay as they are, but these are not used.
 const std::map<std::string, int> kPlain = {{"res_lines", 480}, {"dyn_res", 0}, {"match_display", 0}, {"tv_aspect", 0}, {"frame_rate", 60}, {"between", 0}, {"redrawn", 0}, {"auto_state", 0}, {"leave_state", 0},
                                            {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"one_is_no", 0}, {"talk_on", 0}, {"hold_again", 0},
-                                           {"cheats", 0}, {"hard", 0}, {"no_warning", 0}, {"hud_away", 0}, {"free_walk", 0}, {"other_enemies", 0}, {"health_bars", 0},
+                                           {"cheats", 0}, {"hard", 0}, {"no_warning", 0}, {"hud_away", 0}, {"free_walk", 0}, {"other_enemies", 0}, {"health_bars", 0}, {"level_map", 0},
                                            {"sound_texts", 0}, {"slow_hint", 0}, {"smaa", 0}, {"fsr", 0}, {"paper_shadows", 0}, {"old_tv", 0}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100}, {"colours_apart", 0}};
 bool g_plain = false;
 std::atomic<bool> g_exchanged{false};
@@ -59,6 +60,8 @@ void apply(const std::string& name) {
     else if (name == "effects_volume") console::set_effects_volume(number(name, 100));
     else if (name == "auto_state") states::set_auto(number(name, 0));
     else if (name == "res_lines") live::set_lines(number(name, 0) > 0 ? std::clamp(number(name, 0), 240, 2160) : 0);
+    else if (name == "level_map") mods::set_option(name, on(true));
+    else if (name == "page_spoilers" || name == "page_boss_hp" || name == "page_filters") map_view::choose();
     else if (name == "redrawn") live::set_redrawn(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
     else if (const auto n = whole(word(name, "")); n || (g_plain && kPlain.contains(name))) {
@@ -127,6 +130,7 @@ bool take(const std::string& file) { return g_file.take(file) && (g_exchanged = 
 bool exchanged() { return g_exchanged; }
 
 void apply_all() {
+    apply("level_map");
     for (const auto& [name, value] : g_file.shared()) apply(name);
     if (g_plain) for (const auto& [name, value] : kPlain) apply(name);
 }

@@ -36,7 +36,10 @@ final class LevelPage extends View {
     private static final int PICTURE = 0, PLATE = 1, TEXT = 2, WORDS = 3, PARAGRAPH = 4, FIELD = 5, END = 6;  // Piece::Kind
     private static final int[] WORD = {R.string.page_hp, R.string.page_score, R.string.page_coins, R.string.page_pixls, R.string.page_items, R.string.page_game_menu, R.string.page_settings,
             R.string.page_tap_again, R.string.page_close, R.string.page_what_next, R.string.page_people, R.string.page_shops, R.string.page_things, R.string.page_save, R.string.page_places,
-            R.string.page_cards, R.string.page_shown, R.string.page_hidden, R.string.page_room_map, R.string.page_level_map};  // hud::Word
+            R.string.page_cards, R.string.page_shown, R.string.page_hidden, R.string.page_room_map, R.string.page_level_map,
+            R.string.page_guide, R.string.page_key_here, R.string.page_key_letter, R.string.page_key_story, R.string.page_key_pale, R.string.page_key_lands, R.string.page_key_half, R.string.page_key_things,
+            R.string.page_key_places, R.string.page_key_cards, R.string.page_key_counts, R.string.page_hand_move, R.string.page_hand_zoom, R.string.page_hand_map, R.string.page_hand_mario, R.string.page_hand_letter,
+            R.string.page_hand_row, R.string.page_hand_back, R.string.page_hand_guide};
     private static final int DOWN = 0, MOVES = 1, UP = 2, LOST = 3;  // hud::Finger
     private static final int[] SOUND = {-1, MenuSounds.CURSOR, MenuSounds.DECIDE, MenuSounds.CANCEL};  // hud::Order::Sound
     private static final int OWN_MENU = 16, FILTERS = 32;
@@ -45,6 +48,7 @@ final class LevelPage extends View {
     private static final float SMALLEST = 0.62f;  // of a text's size: a word that would have to be smaller to fit is broken instead
 
     private final MainActivity activity;
+    private final boolean over;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), smooth = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path round = new Path();
     private final RectF place = new RectF();
@@ -52,10 +56,13 @@ final class LevelPage extends View {
     private final Map<Integer, Bitmap> pictures = new HashMap<>();
     private final Map<Integer, String> texts = new HashMap<>();
 
-    LevelPage(Context c, MainActivity activity) {
+    LevelPage(Context c, MainActivity activity, boolean over) {
         super(c);
         this.activity = activity;
+        this.over = over;
     }
+
+    private int read(float seconds) { return over ? Native.overPieces(wide(), tall(), seconds, room) : Native.secondPieces(wide(), tall(), seconds, room); }
 
     private int wide() { return getWidth() - getPaddingLeft() - getPaddingRight(); }
     private int tall() { return getHeight() - getPaddingTop() - getPaddingBottom(); }
@@ -77,10 +84,10 @@ final class LevelPage extends View {
     void show(float seconds) {
         keepClear();
         if (wide() <= 0 || tall() <= 0) return;
-        int count = Native.secondPieces(wide(), tall(), seconds, room);
+        int count = read(seconds);
         if (count * Native.PIECE > room.length) {
             room = new float[count * Native.PIECE * 2];
-            count = Native.secondPieces(wide(), tall(), 0, room);
+            count = read(0);
         }
         if (Arrays.equals(room, 0, count * Native.PIECE, pieces, 0, pieces.length)) return;
         pieces = Arrays.copyOf(room, count * Native.PIECE);
@@ -115,6 +122,7 @@ final class LevelPage extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (!isEnabled()) return false;
         int what = e.getActionMasked();
         int now = what == MotionEvent.ACTION_DOWN ? DOWN : what == MotionEvent.ACTION_UP ? UP : what == MotionEvent.ACTION_CANCEL ? LOST
                 : what == MotionEvent.ACTION_MOVE || what == MotionEvent.ACTION_POINTER_DOWN || what == MotionEvent.ACTION_POINTER_UP ? MOVES : -1;
@@ -137,7 +145,10 @@ final class LevelPage extends View {
     }
 
     private void touched(int what, float x, float y, int fingers, float apart) {
-        int then = Native.secondTouch(what, x, y, fingers, apart);
+        act(Native.secondTouch(what, x, y, fingers, apart));
+    }
+
+    void act(int then) {
         int sound = SOUND[then & 15];
         if (sound >= 0) MenuSounds.play(activity, sound);
         if ((then & OWN_MENU) != 0) activity.switchOptions();
@@ -146,7 +157,7 @@ final class LevelPage extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.drawColor(Color.BLACK);
+        if (!over) canvas.drawColor(Color.BLACK);
         canvas.translate(getPaddingLeft(), getPaddingTop());
         Typeface letters = Lettering.ready(getContext()) ? Lettering.face() : Typeface.DEFAULT_BOLD;
         for (int i = 0; i < pieces.length; i += Native.PIECE) {

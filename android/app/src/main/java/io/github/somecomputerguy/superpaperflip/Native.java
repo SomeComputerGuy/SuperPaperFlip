@@ -91,6 +91,14 @@ final class Native {
     static native int secondPage(boolean there, boolean dark, boolean onTv, boolean front, boolean menu, float seconds, float[] look);
     /** What is on the level's page (runtime/src/hud/page.h), after secondPage(). Returns how many pieces there are, PIECE numbers each; none of them is in `pieces` if they don't fit. */
     static native int secondPieces(int w, int h, float seconds, float[] pieces);
+    static native int overPieces(int w, int h, float seconds, float[] pieces);
+    static native void overPage(boolean open, float seconds, float[] look);
+    static final int GROUND = 0, OVER_PAGE = 1, OVER_LOOK = 2;
+    static native void askMap(boolean open);
+    static native boolean mapOpen();
+    static native boolean mapAsked();
+    static native void handPage(boolean on, String[] marks);
+    static native int steerPage(int keys, float x, float y, float zoom, float seconds);
     static native java.nio.ByteBuffer secondPicture(int piece, int[] size);
     static native String secondText(int which);
     static native int secondTouch(int what, float x, float y, int fingers, float apart);

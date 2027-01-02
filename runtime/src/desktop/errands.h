@@ -51,6 +51,7 @@ private:
         bool can_stop = false;
         Apart<Then>::Clock::time_point since;
         Dialog at;
+        unsigned number = 0;
     };
     void begin(Next next);
     void show(Dialog& dialog, const char* status, const char* button, Then pressed);
@@ -60,6 +61,7 @@ private:
     Apart<Then> look_;
     Apart<Outcome> change_;
     std::deque<Next> next_;
+    unsigned numbers_ = 0;
     Dialog look_at_, change_at_;
     const char* status_ = nullptr;
     bool can_stop_ = false, left_ = false;

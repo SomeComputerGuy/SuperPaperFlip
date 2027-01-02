@@ -118,7 +118,7 @@ bool Lesson::take() {
         used_.insert(axis);
         return true;
     }
-    if (used_.contains(input)) return true;
+    if (used_.contains(input)) return step_ > 1;
     // a trigger that rests at one end of its way
     Sint16 rest = 0;
     if (best->kind == 'a' && !best->value) SDL_GetJoystickAxisInitialState(SDL_GetJoystickFromID(id_), best->index, &rest);

@@ -46,6 +46,7 @@
 #include "last_session.h"
 #include "lossless.h"
 #include "lost_disc.h"
+#include "map_view.h"
 #include "menu.h"
 #include "menu_audio.h"
 #include "options.h"
@@ -301,7 +302,8 @@ int run(int argc, char** argv) {
         if (options::number("reset_settings", 0)) options::reset(kWriteTime);
         return true;
     });
-    use_texts(options::word("language"));
+    const std::string language = options::word("language");
+    use_texts(language);
     updater::use(data.string());
     lossless::use(data.string());
     profiles::first_start();
@@ -324,6 +326,7 @@ int run(int argc, char** argv) {
     if (!apart(places::lock)) return say(stage, a.windows, ui::text("pc_running"));
     use_folders();
     if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) apart([&] { return options::load(settings), true; });
+    if (options::word("language") != language) use_texts(options::word("language"));
     teach::recall();
     const bool fullscreen = options::number("fullscreen", 0) != 0;
     if (!a.windows.handed_over) a.windows.fullscreen |= fullscreen;
@@ -400,6 +403,7 @@ int run(int argc, char** argv) {
     options::apply_all();
     controls::init();
     menu::prepare(*game, larger ? larger : redrawn());
+    map_view::prepare(game->disc(), larger ? larger : redrawn());
     if (!tidied) menu::tell(ui::text("pc_not_deleted"));
     if (!not_restored.empty()) menu::tell(ui::text(not_restored));
     last_session::prepare();
@@ -416,16 +420,17 @@ int run(int argc, char** argv) {
     for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
         SDL_UpdateJoysticks();
-        if (SDL_WaitEventTimeout(&event, menu::is_open() ? menu::patience() : controls::connected() ? 3 : windows::shown() ? 50 : 15)) {
+        if (SDL_WaitEventTimeout(&event, menu::is_open() ? menu::patience() : map_view::patience(controls::connected() ? 3 : windows::shown() ? 50 : 15))) {
             do {
                 if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED && !event.adevice.recording) audio::output_added();
-                if (overlay::event(event)) continue;
+                if (overlay::event(event) || map_view::event(event)) continue;
                 controls::event(event);
                 if (menu::is_open()) menu::event(event);
                 open &= windows::event(event) && stage.pass(event);
             }
             while (SDL_PollEvent(&event));
         }
+        if (!open) break;
         windows::tick();
         controls::tick();
         last_session::tick();
@@ -446,6 +451,7 @@ int run(int argc, char** argv) {
                 overlay::offers() ? best_menu::offer() : menu::open();
             }
             wish = menu::tick();
+            map_view::tick();
             overlay::tick();
             windows::look_for_cover();
             updater::clean_up();
@@ -460,6 +466,7 @@ int run(int argc, char** argv) {
         options::written(kCloseTime);
         end_process(0);
     }
+    map_view::close();
     menu::close(false);
     overlay::hide();
     controls::end();

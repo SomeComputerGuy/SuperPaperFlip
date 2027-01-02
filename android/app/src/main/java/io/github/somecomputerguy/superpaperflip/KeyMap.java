@@ -35,6 +35,7 @@ final class KeyMap {
         u[InputMapper.DOWN] = KeyEvent.KEYCODE_DPAD_DOWN;
         u[InputMapper.LEFT] = KeyEvent.KEYCODE_DPAD_LEFT;
         u[InputMapper.RIGHT] = KeyEvent.KEYCODE_DPAD_RIGHT;
+        u[InputMapper.LEVEL_MAP] = KeyEvent.KEYCODE_M;
         return u;
     }
 
@@ -50,6 +51,41 @@ final class KeyMap {
         if (f >= 0) return f;
         for (int[] m : MORE) if (m[1] == code) return m[0];
         return -1;
+    }
+
+    static final int MOVE_UP = 1 << 8, MOVE_DOWN = 1 << 9, MOVE_LEFT = 1 << 10, MOVE_RIGHT = 1 << 11, CLOSER = 1 << 12, FARTHER = 1 << 13;
+
+    int onMap(int code) {
+        if (code == map.code[InputMapper.LEVEL_MAP]) return 0;
+        return switch (code) {
+            case KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> InputMapper.ACCEPTS;
+            case KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DEL -> InputMapper.LEAVES;
+            case KeyEvent.KEYCODE_Y -> InputMapper.TO_MARIO;
+            case KeyEvent.KEYCODE_X -> InputMapper.GUIDE;
+            case KeyEvent.KEYCODE_DPAD_UP -> InputMapper.WAY_UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN -> InputMapper.WAY_DOWN;
+            case KeyEvent.KEYCODE_DPAD_LEFT -> InputMapper.WAY_LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT -> InputMapper.WAY_RIGHT;
+            case KeyEvent.KEYCODE_W -> MOVE_UP;
+            case KeyEvent.KEYCODE_S -> MOVE_DOWN;
+            case KeyEvent.KEYCODE_A -> MOVE_LEFT;
+            case KeyEvent.KEYCODE_D -> MOVE_RIGHT;
+            case KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> CLOSER;
+            case KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> FARTHER;
+            default -> 0;
+        };
+    }
+
+    private String mapMarks(int... codes) {
+        final List<String> all = new ArrayList<>();
+        for (int code : codes) if (onMap(code) != 0) all.add(key(code));
+        return String.join(" ", all);
+    }
+
+    String[] mapMarks() {
+        return new String[] {mapMarks(KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_D), mapMarks(KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN), mapMarks(KeyEvent.KEYCODE_ENTER),
+                mapMarks(KeyEvent.KEYCODE_Y), mapMarks(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT), mapMarks(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN), mapMarks(KeyEvent.KEYCODE_ESCAPE).isEmpty() ? "" : "Esc",
+                mapMarks(KeyEvent.KEYCODE_X)};
     }
 
     /** the names of what does it, too; "": nothing */

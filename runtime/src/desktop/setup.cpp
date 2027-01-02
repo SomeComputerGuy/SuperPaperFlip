@@ -129,6 +129,13 @@ fs::path fresh(const fs::path& in) {
 
 bool is_below(const fs::path& folder, const fs::path& path) { return std::mismatch(folder.begin(), folder.end(), path.begin(), path.end()).first == folder.end(); }
 
+bool is_in(const fs::path& folder, const fs::path& path) {
+    std::error_code e;
+    for (fs::path at = fs::canonical(path, e); at.has_relative_path(); at = at.parent_path())
+        if (fs::equivalent(at, folder, e)) return true;
+    return is_below(folder, path);
+}
+
 // Shared with the thread that copies: a drive that is gone can hold it for long, and it is left behind then
 struct Copying {
     folders::Copy job;
@@ -278,7 +285,7 @@ private:
         // a start with another game does not replace the one that was copied
         if (chosen || !is_below(own, options::word(kGame))) options::set(kGame, in_use);
         std::error_code e;
-        if (chosen && !is_below(own, in_use)) fs::remove_all(own, e);
+        if (chosen && !is_in(own, in_use)) fs::remove_all(own, e);
         return Next::Ready;
     }
 

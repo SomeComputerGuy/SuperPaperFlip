@@ -43,6 +43,12 @@ public:
     void zoom(Which which, float factor);
     void move(Which which, float dx, float dy);
     void normal(Which which);
+    void mario(Which which);
+    bool letter(Which which, int step);
+    const std::string& lit() const;
+    void unlight();
+    ImagePtr door(bool on, bool landing);
+    static constexpr uint32_t kLetterPlate = 0x2C62B8, kWayPlate = 0xE8700C;
     bool enlarged(Which which) const;
     bool movable(Which which) const;
     uint32_t kinds() const;

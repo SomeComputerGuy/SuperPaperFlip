@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 #include "../ui/texts.h"
 
@@ -36,6 +37,11 @@ std::string word(const std::string& mark) {
     for (const auto& w : kWords)
         if (mark == w[0]) return text(w[1]);
     return mark == "\u2212" ? "\u2013" : mark;
+}
+
+pad_map::Map for_remote(const Pad& pad, pad_map::Map m) {
+    if (pad.wii_remote) m.code[pad_map::kFlipToo] = m.code[pad_map::kMap], m.code[pad_map::kMap] = std::exchange(m.code[pad_map::kOptions], kNone);
+    return m;
 }
 
 }  // namespace
@@ -86,7 +92,7 @@ Pad like(Style style) {
     return p;
 }
 
-pad_map::Map by_place(const Pad& pad) { return pad_map::by_place(!pad.key.empty() && !pad.one_stick); }
+pad_map::Map by_place(const Pad& pad) { return for_remote(pad, pad_map::by_place(!pad.key.empty() && !pad.one_stick)); }
 
 pad_map::Map usual(const Pad& pad) {
     if (pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT) return by_place(pad);  // arrows, and on a Switch the right one is A
@@ -96,7 +102,7 @@ pad_map::Map usual(const Pad& pad) {
         const auto* found = std::ranges::find(pad.face, kLetters[i]);
         at[i] = found == std::end(pad.face) ? kNone : kFace[found - pad.face];
     }
-    return pad_map::by_letters(!pad.key.empty() && !pad.one_stick, at);
+    return for_remote(pad, pad_map::by_letters(!pad.key.empty() && !pad.one_stick, at));
 }
 
 // The usual names of the maker's buttons: no controller tells what is printed on it
@@ -193,7 +199,7 @@ std::vector<std::string> functions() {
     n[kShakeToo] = text("pad_second", {n[kShake]});
     n[kOptionsToo] = text("pad_second", {n[kOptions]});
     std::ranges::copy(ui::text_list("pad_point_ways"), n.begin() + kPointUp);
-    static constexpr const char* kActions[] = {"act_save_state", "act_load_state", "act_mute", "pc_fullscreen", "act_fast", "act_next_character", "act_next_pixl"};
+    static constexpr const char* kActions[] = {"act_save_state", "act_load_state", "act_mute", "pc_fullscreen", "act_fast", "act_next_character", "act_next_pixl", "page_level_map"};
     for (int i = 0; i < (int)std::size(kActions); i++) n[kSaveState + i] = text(kActions[i]);
     return n;
 }

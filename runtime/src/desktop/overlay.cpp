@@ -167,7 +167,7 @@ void tick() {
     }
     const uint32_t news = menu::is_open() ? 0 : live::news();
     static bool none_between = false;
-    if (const bool none = live::news() & live::kNoneBetween; none != std::exchange(none_between, none) && none) say(ui::text("fg_error", {ui::text(gfx::between::last_error())}));
+    if (const bool none = menu::is_open() ? none_between : live::news() & live::kNoneBetween; none != std::exchange(none_between, none) && none) say(ui::text("fg_error", {ui::text(gfx::between::last_error())}));
     if (const std::string why = menu::is_open() ? "" : gfx::fg::tell_error(); !why.empty()) say(ui::text("fg_error", {ui::text(why)}));
     const bool used = options::number("fast_scene_used", 0);
     if (news & live::kSceneFast && !used) options::set("fast_scene_used", 1);
@@ -196,7 +196,7 @@ void hide() {
 bool offers() { return g_offer_seen; }
 
 bool event(const SDL_Event& e) {
-    if (!g_offer_seen || e.type != SDL_EVENT_MOUSE_BUTTON_DOWN || !g_note.pressed(e.button)) return false;
+    if (!g_offer_seen || e.type != SDL_EVENT_MOUSE_BUTTON_DOWN || e.button.button != SDL_BUTTON_LEFT || !g_note.pressed(e.button)) return false;
     best_menu::offer();
     return true;
 }

@@ -23,6 +23,7 @@
 #include "health_bars.h"
 #include "item_names.h"
 #include "machine.h"
+#include "map_hold.h"
 #include "rate.h"
 #include "scenes.h"
 
@@ -212,17 +213,19 @@ uint32_t aside(Cpu* c, uint32_t address, const std::array<uint32_t, 6>& argument
     return answer;
 }
 // The game's sound for a choice that is not possible
-void refusal(Cpu* c) {
+void sound(Cpu* c, std::string_view name) {
     constexpr uint32_t kName = guestmap::kModBase + 0x20;
-    memcpy(ppc_ptr(kName), "SFX_SYS_SELECT_NG1", 19);
+    memcpy(ppc_ptr(kName), name.data(), name.size()), st8(kName + (uint32_t)name.size(), 0);
     aside(c, g_sound, {kName, ~0u, ~0u});
 }
+void refusal(Cpu* c) { sound(c, "SFX_SYS_SELECT_NG1"); }
 std::atomic<int> g_waited{0};  // how long the wish for another character is there
 
 void every_step(Cpu* c) {  // after the game's scripts, before the number of coins on the screen moves
     g_next = 0;
     if (wish && ++g_waited > kPatience) g_refused = g_refused || wish & kAloud, wish = 0;
-    if (g_refused.exchange(false)) refusal(c);
+    const bool map_refused = map_hold::take_refused();
+    if (g_refused.exchange(false) || map_refused) refusal(c);
     if (!in_game() && (gifts || g_any_waiting)) forget_gifts();
     fill_bag(c);
     if (cheat(coins)) st32(g_pouch + 0x1C, kMostCoins);
@@ -436,7 +439,30 @@ void quick_step(Cpu* c) {
     g_next = 0, wish = 0;
 }
 
-constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kUpper = 0xFFFF0000;
+constexpr uint32_t kMenuButton = 0x1000, kMenuCall = 0x178, kOwnMenuCall = 0x48000028;
+bool g_map_asked = false, g_page_is_ours = false;
+void map_button(Cpu* c) {
+    g_map_asked = false;
+    const bool map = map_hold::wanted();
+    if (!map && !map_hold::menu_wanted()) return;
+    if (c->r[3] & kMenuButton) return map_hold::forget();
+    g_map_asked = map, c->r[3] |= kMenuButton;
+}
+void map_opens(Cpu* c) {
+    if (!std::exchange(g_map_asked, false)) return map_hold::forget();
+    map_hold::opened();
+    sound(c, "SFX_SYS_MENU_OPEN1");
+    c->pc = 0;
+}
+void map_stays(Cpu* c) {
+    const bool was = map_hold::holds();
+    if (!was && !g_page_is_ours) return;
+    const bool stays = map_hold::stays();
+    if (was && !stays) sound(c, "SFX_SYS_MENU_CLOSE1");
+    c->r[3] = stays, c->pc = 0;
+}
+
+constexpr uint32_t kAll = 0xFFFFFFFF, kCall = 0xFC000003, kBranch = 0xFC000002, kUpper = 0xFFFF0000;
 
 void a_sound(Cpu* c) {  // name, volume, side, later, place, ...
     if (!console::aside::running() && sound_texts.load(std::memory_order_relaxed)) captions::heard(c->r[3], c->r[7], ld32(g_cameras + 4 * 5));
@@ -459,6 +485,8 @@ const std::vector<Place> kPlaces = {
     {"npcTakeDamage", 0xBFC, 0x901804F0, kAll, enemy_hp},
     {"pausewinUpdate", 0x250, 0x2C030000, kAll, quick_buttons}, {"pausewinUpdate", 0x2A8, 0x9083001C, kAll, quick_step},
     {"pausewinUpdate", 0x4F0, 0x41800010, kAll, used_item},
+    {"pausewinUpdate", 0xF4, 0x546004E7, kAll, map_button}, {"pausewinUpdate", kMenuCall, 0x48000000, kBranch, map_opens, 0, nullptr, kMenuCall + 4},
+    {"pausewinUpdate", 0x65C, 0x48000001, kCall, map_stays, 0, nullptr, 0x660},
     {"itemHandlePickupEffect", 0x8C, 0x48000001, kCall, picked_coins}, {"itemHandlePickupEffect", 0x120, 0x48000001, kCall, picked_coins},
     {"itemBlkGiveContainingItem", 0x150, 0x48000001, kCall, picked_coins}, {"itemBlkGiveContainingItem", 0x15C, 0x48000001, kCall, picked_coins},
     {"mobj_blk", 0x444, 0x48000001, kCall, picked_coins},
@@ -500,11 +528,13 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
         const bool other = s.other && !good(s.offset);
         const uint32_t offset = other ? s.other : s.offset;
         if (!good(offset)) return err = std::string("the program is not as expected in ") + s.function, false;
-        sites.push_back({at + offset, other && s.run_other ? s.run_other : s.run});
+        sites.push_back({at + offset, other && s.run_other ? s.run_other : s.run, s.to ? at + s.to : 0});
     }
     if (!find("msgSearch", at) || !find("pixlCanChange", g_can_change) || !find("__spsndSFXOn", g_sound) || !find("evtDoorWp", g_doors)) return false;
     if (word(at + 0x18) >> 16 != 0x83ED) return err = "the program is not as expected in msgSearch", false;  // lwz r31, ..(r13)
     g_message_place = word(at + 0x18) & 0xFFFF;
+    if (!find("pausewinUpdate", at)) return false;
+    g_page_is_ours = word(at + kMenuCall) == kOwnMenuCall;
     if (!find("hudMain", at)) return false;
     if (word(at + 0x7C) >> 16 != 0x808D) return err = "the program is not as expected in hudMain", false;
     g_hud = word(at + 0x7C);
@@ -514,7 +544,7 @@ bool find_sites(const recomp::Program& program, const console::Map& map, std::ve
 
 void set_seen(float x, float y) { wide = x, tall = y; }
 bool switching() { return g_next; }
-void state_loaded() { forget_gifts(), wish = 0, g_refused = false; }
+void state_loaded() { forget_gifts(), map_hold::state_loaded(), wish = 0, g_refused = false; }
 
 std::vector<Item> items() {
     std::vector<Item> all;
@@ -558,6 +588,7 @@ bool give_item(uint32_t number) {
 
 bool set_option(const std::string& name, int value) {
     if (name == "frame_rate") return rate::want(value), true;
+    if (name == "level_map") return map_hold::set_on(value != 0), true;
     if (name == "talk_on") return scenes::set_talk_on(value != 0), true;
     if (name == "hold_again") return scenes::set_hold(value != 0), true;
     for (const auto& o : kOptions)

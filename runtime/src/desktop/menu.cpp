@@ -38,6 +38,7 @@
 #include "last_session.h"
 #include "lossless.h"
 #include "lost_disc.h"
+#include "map_view.h"
 #include "menu_audio.h"
 #include "menu_painter.h"
 #include "overlay.h"
@@ -115,6 +116,7 @@ bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_same_page = tr
 std::pair<bool, bool> g_shape;  // of the window, as the rows show it
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
 ui::Input g_repeat{};
+SDL_JoystickID g_axis_of = 0;
 int g_axis = 0, g_tab = 0, g_saving_slot = 0;
 unsigned g_result = 0;
 uint32_t g_not_kept = 0;
@@ -263,7 +265,8 @@ struct Order {
 Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<Order()> order) {
     return {.kind = Row::Delete, .label = text(label), .hint = text(hint), .values = {text(go)}, .act = [=](int) {
                 sure(head, text(words), yes, [order] {
-                    files_menu::work("files_reading", [o = order()]() -> Errands::Outcome {
+                    files_menu::work("files_reading", [order]() -> Errands::Outcome {
+                        const Order o = order();
                         const bool given = o.give();
                         if (given && !files_menu::stopped()) return {.now = nullptr, .say = [] { want(Wish::Restart); }, .restarts = true};
                         o.take_back();
@@ -451,7 +454,7 @@ Row safe_mode() {
                 ask(on ? "opt_normal_restart" : "crash_safe_mode", text(on ? "opt_normal_restart_hint" : "opt_safe_restart_hint") + "\n\n" + text("restart_text"),
                     {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [on](int i) {
                         if (i != 1) return;
-                        if (!on) options::set("safe_start", 1);
+                        if (!on && !options::set("safe_start", 1)) return tell_now(text("folder_not_saved"));
                         want(Wish::Restart);
                     });
             }};
@@ -486,7 +489,7 @@ std::vector<Row> game() {
     if (!places::by_launcher()) {
         rows.push_back({.kind = Row::Open, .label = text("opt_other_game"), .hint = text("opt_other_game_hint"), .act = [](int) {
             sure("opt_other_game", text("other_game_text"), "res_restart_now", [] {
-                options::set("game", "");
+                if (!options::set("game", "")) return tell_now(text("folder_not_saved"));
                 g_wish = Wish::Restart;
             });
         }});
@@ -582,6 +585,13 @@ Row switched_page(const char* label, ui::Rows rows, std::initializer_list<const 
 std::vector<Row> mods() {
     return {heading("opt_group_modifiers"), switched_page("opt_group_challenge", challenges_page, {"hard", "other_enemies"}), switched_page("opt_group_cheats", cheats_page, {"cheats"}),
             heading("opt_group_playing"),
+            {.kind = Row::Open, .label = text("opt_open_map"), .act = [](int) {
+                 g_leaving = true;
+                 map_view::open();
+             }, .enabled = options::in_use("level_map", 1) != 0},
+            toggle("page_level_map", "opt_level_map_hint", "level_map", true),
+            toggle("opt_page_boss_hp", "opt_page_boss_hp_hint", "page_boss_hp", false),
+            choice("opt_page_spoilers", "opt_page_spoilers_hint", "page_spoilers", {0, 1, 2}, ui::text_list("page_spoilers"), 0),
             toggle("opt_free_walk", "opt_free_walk_hint", "free_walk", false),
             toggle("opt_health_bars", "opt_health_bars_hint", "health_bars", false),
             toggle("opt_hud_away", "opt_hud_away_hint", "hud_away", false),
@@ -714,13 +724,16 @@ void pad_button(const SDL_GamepadButtonEvent& e) {
 }
 
 void pad_stick(const SDL_GamepadAxisEvent& e) {
-    if ((e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) || controls_menu::sticks_shown()) return;
+    if (e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
+    if (controls_menu::sticks_shown()) return (void)(g_axis = 0, g_repeat_at = 0);
+    if (g_axis && g_axis_of != e.which && controls::about(g_axis_of).id) return;
     const int side = e.axis == SDL_GAMEPAD_AXIS_LEFTX ? 1 : 2;
     if (abs(e.value) < kRest && g_axis == side) {
         g_axis = 0;
         g_repeat_at = 0;
-    } else if (abs(e.value) > kStick && !g_axis) {
+    } else if (abs(e.value) > kStick && (!g_axis || g_axis_of != e.which)) {
         g_axis = side;
+        g_axis_of = e.which;
         press(side == 1 ? (e.value > 0 ? ui::Input::Right : ui::Input::Left) : e.value > 0 ? ui::Input::Down : ui::Input::Up, true);
     }
 }
