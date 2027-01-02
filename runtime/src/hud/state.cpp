@@ -14,7 +14,9 @@
 #include <vector>
 
 #include "../system/health_bars.h"
+#include "../system/map_hold.h"
 #include "../system/remote.h"
+#include "chapter.h"
 #include "live.h"
 #include "game_memory.h"
 
@@ -164,6 +166,7 @@ Moment moment(const Addresses& at, const State& s, const Part& doors) {
         default: return Moment::Start;
     }
     if (s.sequence == kChange || (int32_t)ld32(at.next_sequence) != s.sequence || !s.room[0] || s.stage < 1) return Moment::Change;
+    if (s.menu == kMinusMenu && map_hold::holds()) return Moment::Play;
     if (s.menu) return Moment::Menu;
     const int32_t search = behind(at.search, 8).word(4);
     if (search >= 1 && search <= 5) return Moment::Search;
@@ -189,10 +192,15 @@ std::shared_ptr<const Live> g_live;  // of g_shown
 LiveReader g_reader;                  // the game's thread
 uint32_t g_count = 0, g_loads = 0;  // only the game's thread writes them
 
+State g_before{};
 void step() {
-    if (!g_watched.load(std::memory_order_relaxed)) return g_reader.forget();
+    const bool watched = g_watched.load(std::memory_order_relaxed);
+    if (!watched) g_reader.forget();
+    if (!watched && !map_hold::on()) return void(g_before = {});
     State s = read(g_at);
     s.steps = ++g_count, s.loads = g_loads;
+    follow(g_before, s);
+    if (!watched) return;
     const uint64_t position = g_position ? g_position() : 0;
     std::shared_ptr<const Live> live = g_reader.read(g_at, s);
     const std::lock_guard<std::mutex> lock(g_mutex);
@@ -284,6 +292,7 @@ State read(const Addresses& at) {
         for (uint32_t i = 0; i < 2; i++) s.files_ground[i] = (uint32_t)files.word(0x50 + 4 * i) >> 8;
     }
     s.moment = moment(at, s, behind(at.doors, 0x57C));
+    if (s.menu == kMinusMenu && s.moment == Moment::Play) s.menu = 0;
     return s;
 }
 
@@ -294,6 +303,14 @@ void connect(const Addresses& from, uint64_t (*position)()) {
 }
 
 bool connected() { return g_connected; }
+
+void follow(State& before, State& now) {
+    if (now.loads != before.loads || now.sequence == kTitle || now.sequence == kFiles) before = {};
+    now.found = before.found | chapter_found(before, now);
+    const uint64_t found = now.found;
+    if (now.in_room()) before = now;
+    before.found = found, before.loads = now.loads;
+}
 
 void watch(bool on) {
     if (g_watched.exchange(on) == on) return;

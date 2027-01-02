@@ -734,7 +734,7 @@ const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, cons
     const State& before = b.s;
     const bool other = s.loads != before.loads || s.sequence == kTitle || s.sequence == kFiles;
     if (other) b.was = {};
-    const uint64_t found = other ? 0 : before.found | chapter_found(b.was, s);
+    const uint64_t found = s.found | (other ? 0 : before.found | chapter_found(b.was, s));
     b.plan = plan, b.s = s, b.s.found = found;
     if (s.in_room()) b.was = s;
     const auto unit = [&](const Arrangement& a) { return std::min(w / a.wide, h / a.tall); };

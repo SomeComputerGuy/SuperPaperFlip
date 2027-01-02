@@ -21,6 +21,7 @@ struct Place {
     PpcFunc run;
     uint32_t other = 0;
     PpcFunc run_other = nullptr;  // there, if it isn't the same
+    uint32_t to = 0;
 };
 extern const std::vector<Place> kPlaces;
 

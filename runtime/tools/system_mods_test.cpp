@@ -16,6 +16,7 @@
 #include "system/health_bars.h"
 #include "system/item_names.h"
 #include "system/machine.h"
+#include "system/map_hold.h"
 #include "system/mods.h"
 #include "system/scenes.h"
 #include "system_test.h"
@@ -30,7 +31,8 @@ uint32_t at(const console::Map& map, const char* function, uint32_t offset) { re
 bool g_can = true;
 int g_heard = 0;
 uint32_t g_sound_at = 0, g_can_at = 0, g_bytes = 0;
-void heard(Cpu* c) { g_heard += c->pc == g_sound_at && !strcmp((const char*)ppc_ptr(c->r[3]), "SFX_SYS_SELECT_NG1") && console::nested_calls() == 1, c->r[3] = c->r[4] = 77, c->budget -= 50, c->preempt |= 1, c->pipe = g_bytes; }
+std::string g_last_sound;
+void heard(Cpu* c) { g_last_sound = (const char*)ppc_ptr(c->r[3]), g_heard += c->pc == g_sound_at && !strcmp((const char*)ppc_ptr(c->r[3]), "SFX_SYS_SELECT_NG1") && console::nested_calls() == 1, c->r[3] = c->r[4] = 77, c->budget -= 50, c->preempt |= 1, c->pipe = g_bytes; }
 void can_change(Cpu* c) { c->r[3] = g_can && c->pc == g_can_at, c->r[31] = c->f[1].ps0 = 77, c->budget -= 50, c->preempt |= 1; }  // the game's answer; it uses registers
 
 void game_changes(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
@@ -446,6 +448,70 @@ void hands(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
     remote.buttons = 0, step(10);
 }
 
+void level_map(const console::Map& map, const std::map<uint32_t, PpcFunc>& sites) {
+    Cpu c = {};
+    c.r[13] = kNpcs + 0x7FC0;
+    const auto run = [&](const char* function, uint32_t offset, uint32_t r3) { return c.r[3] = r3, c.pc = 1, sites.at(at(map, function, offset))(&c), c.r[3]; };
+    const auto heard_now = [] { return std::exchange(g_last_sound, ""); };
+    input::Remote hands;
+    hands.buttons = input::kTwo | input::kRight;
+    enum { Closed, Ours, Page } step = Closed;
+    bool allowed = true;
+    const auto game = [&](uint32_t pressed = 0) {
+        const input::Remote got = map_hold::read(hands);
+        if (step == Closed && run("pausewinUpdate", 0xF4, pressed) & 0x1000 && allowed) run("pausewinUpdate", 0x178, 0), step = c.pc ? Page : Ours;
+        else if (step == Ours && !run("pausewinUpdate", 0x65C, 9)) step = Closed;
+        run("pouchMain", 0, 0);
+        return got.buttons;
+    };
+    heard_now();
+    mods::set_option("level_map", 0), map_hold::open();
+    check(game() == hands.buttons && step == Closed && !map_hold::is_open(), "a map that is switched off does not stop the game");
+    check(game(0x1000) == hands.buttons && step == Page, "the game's own button opens its own menu");
+    step = Closed, mods::set_option("level_map", 1);
+    check(game() == hands.buttons && !map_hold::is_open() && heard_now().empty(), "nothing opens without a wish");
+    map_hold::open();
+    game();
+    check(step == Ours && map_hold::is_open() && heard_now() == "SFX_SYS_MENU_OPEN1", "the map opens by the rules and with the sound of the game's menu");
+    bool still = true;
+    for (int i = 0; i < 100; i++) still &= !game() && step == Ours;
+    check(still, "the game waits and hears none of the buttons");
+    map_hold::close();
+    game();
+    check(step == Closed && !map_hold::holds() && heard_now() == "SFX_SYS_MENU_CLOSE1", "it goes on when the map is closed");
+    check(!game(), "what was held at the end was not pressed in the game");
+    hands.buttons = input::kRight | input::kOne;
+    check(game() == input::kOne, "but what is pressed after it was");
+    hands.buttons = 0, game(), hands.buttons = input::kRight;
+    check(game() == input::kRight, "also the same button again");
+
+    allowed = false, map_hold::open();
+    for (int i = 0; i < 20; i++) game();
+    check(!map_hold::is_open(), "where the game allows no menu there is no map");
+    allowed = true, game();
+    check(map_hold::is_open() && heard_now() == "SFX_SYS_MENU_OPEN1", "a wish waits half a second for the player to land");
+    map_hold::close(), game(), heard_now();
+    allowed = false, map_hold::open();
+    for (int i = 0; i < 40; i++) game();
+    allowed = true, game();
+    check(!map_hold::is_open() && heard_now() == "SFX_SYS_SELECT_NG1", "then it ends with the sound for what is not possible");
+    map_hold::open(), game(0x1000);
+    check(step == Page && !map_hold::is_open(), "the game's button pressed in the same moment wins");
+    step = Closed, game();
+    check(step == Closed, "and the wish is gone");
+
+    map_hold::open(), game();
+    mods::state_loaded(), step = Ours, heard_now();
+    check(!map_hold::holds(), "a loaded state ends the map");
+    c.r[3] = 5, c.pc = 1, sites.at(at(map, "pausewinUpdate", 0x65C))(&c);
+    check(c.r[3] == 0 && c.pc == 0 && heard_now().empty(), "one that was made with the map open goes on by itself");
+    step = Closed, map_hold::open(), game();
+    for (int i = 0; i < 40; i++) map_hold::read(hands);
+    check(!map_hold::holds(), "the map ends when the game does not ask for it any more");
+    map_hold::open(), game(), mods::set_option("level_map", 0), game();
+    check(step == Closed && !map_hold::holds(), "and when it is switched off");
+}
+
 }  // namespace
 
 void mods_tests() {
@@ -499,6 +565,15 @@ void mods_tests() {
     game_changes(map, sites);
     cheats(map, sites);
     hands(map, sites);
+    recomp::Program ours = program(0);
+    recomp::CodePatch menu;
+    menu.writes.push_back({at(map, "pausewinUpdate", 0x178), {0x48, 0, 0, 0x28}});
+    ours.change(menu);
+    check(mods::find_sites(ours, map, found, err), "the places are found with the menu on another button " + err);
+    std::set<std::pair<uint32_t, uint32_t>> jumps;
+    for (const recomp::Site& s : found) if (s.to) jumps.insert({s.address, s.to});
+    check(jumps == std::set<std::pair<uint32_t, uint32_t>>{{at(map, "pausewinUpdate", 0x178), at(map, "pausewinUpdate", 0x17C)}, {at(map, "pausewinUpdate", 0x65C), at(map, "pausewinUpdate", 0x660)}}, "the map skips only the two calls of the game's page");
+    level_map(map, sites);
     for (const char* name : {"cheats", "intro_skip", "instant_text", "one_is_no"}) mods::set_option(name, 0);
     mods::set_option("skip_fade", 1);
 }
