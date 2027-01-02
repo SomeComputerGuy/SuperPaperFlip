@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The rooms of a part of the story, the ways between them and what is still there, by the save flags.
 #include <algorithm>
-#include <cmath>
 #include <cstring>
-#include <tuple>
 
 #include "hud/chapter.h"
 #include "hud/page.h"
@@ -27,7 +25,7 @@ void known() {
     check(chapter_page(chapter_room("wa1_05")).size() > 25 && chapter_page(chapter_room("dan_21")).empty() && chapter_page(-1).empty(), "not where all rooms are alike");
     const auto open = [](const char* room, int story) { return chapter_open(chapter_room(room), at(room, story), 0).size(); };
     check(open("wa1_27", 283) == 1, "the World of Nothing shows none of the kingdom that was there");
-    check(open("he1_01", 12) == 5 && open("he1_01", 14) == 6, "Bestovius' house comes with the story");
+    check(open("he1_01", 12) == 2 && open("he1_01", 14) == 3 && open("he1_01", 16) == 6, "Bestovius' house comes with the story, and then what lies behind the door that only a flip reaches");
     check(open("he4_01", 40) < open("he4_01", 60) && open("he4_01", 421) == chapter_page(chapter_room("he4_01")).size(), "so do the rooms behind locked doors");
     const float street[3] = {350, 0, -300}, tower[3] = {-375, 1500, -150}, outside[3] = {0, 0, 1500};
     const int a = chapter_room("mac_02", street), b = chapter_room("mac_02", tower), c = chapter_room("mac_02", outside);
@@ -78,36 +76,11 @@ void ways() {
         const std::string name = std::string(a.name) + " to " + (w.b < 0 ? w.out : kRooms[w.b].name);
         if (w.b < 0) continue;
         if (w.a == w.b) {
-            check(w.out[0] >= 'a' && w.out[0] <= 'z' && !w.out[1] && !(w.what & ChapterLink::Line), name + ": both ends have the same letter");
+            check(w.out[0] >= 'a' && w.out[0] <= 'z' && !w.out[1], name + ": both ends have the same letter");
             continue;
         }
         const ChapterRoom& b = kRooms[w.b];
-        if (!(w.what & ChapterLink::Line)) {
-            check((a.number[0] || a.title[0]) && (b.number[0] || b.title[0]), name + ": both are marked");
-            continue;
-        }
-        check(a.page == b.page, name + ": on one page");
-        const float x[4] = {w.from_x, w.bend == 1 ? w.at : w.from_x, w.bend == 1 ? w.at : w.to_x, w.to_x}, y[4] = {w.from_y, w.bend == 2 ? w.at : w.from_y, w.bend == 2 ? w.at : w.to_y, w.to_y};
-        for (int i = w.bend ? 0 : 2; i < 3; i++) {
-            const float x0 = x[w.bend ? i : 0], y0 = y[w.bend ? i : 0], x1 = x[i + 1], y1 = y[i + 1];
-            for (const ChapterRoom& r : kRooms)
-                if (r.page == a.page) check(std::min(std::max(x0, x1), r.x + r.w) - std::max(std::min(x0, x1), r.x) < 0.01f || std::min(std::max(y0, y1), r.y + r.h) - std::max(std::min(y0, y1), r.y) < 0.01f, name + " does not run over " + r.name);
-        }
-        const auto edge = [](const ChapterRoom& r, float px, float py) { return px > r.x - 0.01f && px < r.x + r.w + 0.01f && py > r.y - 0.01f && py < r.y + r.h + 0.01f; };
-        check(edge(a, w.from_x, w.from_y) && edge(b, w.to_x, w.to_y), name + " begins and ends at its rooms");
-        // Beside, over or under its own door, and no other way's door is nearer: else it reads as the way of that one
-        const auto sign = [](const ChapterRoom& r, float px, float py) { return std::pair{px, py + (r.what & ChapterRoom::Above ? 0 : std::min(r.y + r.h - py, 50 * r.h / (float)std::max(1, r.high[1] - r.low[1])))}; };
-        const auto begins = [&](int of, int to, float px, float py, float dx, float dy) {
-            const ChapterRoom& r = kRooms[of];
-            const auto [sx, sy] = sign(r, dx, dy);
-            if (const bool side = std::min(std::abs(px - r.x), std::abs(px - r.x - r.w)) < 0.01f; side ? std::abs(py - sy) > 0.17f : std::abs(px - sx) > 0.11f) return false;
-            return std::ranges::none_of(kLinks, [&](const ChapterLink& o) {
-                for (const auto& [room, other, ox, oy] : {std::tuple{(int)o.a, (int)o.b, o.ax, o.ay}, {(int)o.b, (int)o.a, o.bx, o.by}})
-                    if (const auto [qx, qy] = sign(r, ox, oy); room == of && other != to && std::hypot(px - qx, py - qy) < std::hypot(px - sx, py - sy) - 0.02f) return true;
-                return false;
-            });
-        };
-        check(begins(w.a, w.b, w.from_x, w.from_y, w.ax, w.ay) && begins(w.b, w.a, w.to_x, w.to_y, w.bx, w.by), name + " begins and ends at its doors");
+        check((a.number[0] || a.title[0]) && (b.number[0] || b.title[0]), name + ": both are marked");
     }
 }
 
@@ -131,78 +104,7 @@ void marks() {
 }
 
 // Every page as the player has it at the end of the story, small and large: all of it on the field, nothing on top of each other, no name over a sign.
-void pages() {
-    const auto dot = [](auto&&) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; };
-    const auto tell = [](const Sprite& p) { return " " + p.text + " " + std::to_string((int)p.x) + " " + std::to_string((int)p.y) + " " + std::to_string((int)p.w) + "x" + std::to_string((int)p.h); };
-    std::string cramped;
-    for (const char* room : {"he1_01", "he2_01", "he3_01", "he4_01", "mi1_01", "mi2_01", "mi3_01", "mi4_01", "ta1_01", "ta2_01", "ta3_01", "ta4_01", "sp1_01", "sp2_01", "sp3_01", "sp4_01", "gn1_01", "gn2_01", "gn3_01", "gn4_01", "an1_01", "an2_01", "an3_01", "an4_01",
-                             "wa1_02", "wa2_01", "wa3_01", "wa4_01", "ls1_01", "ls2_01", "ls3_01", "ls4_01", "mac_02", "mac_12"}) {
-        State s = at(room, 421);
-        for (uint32_t& f : s.flags) f = ~0u;
-        for (const auto& [w, h] : {std::pair{1192.0f, 272.0f}, {590.0f, 556.0f}, {1192.0f, 400.0f}}) {
-            if (const auto [wide, high] = chapter_size(chapter_room(room), s, 2); (w / wide < h / high) != (w < 600)) continue;  // the other arrangement is the one for it
-            ChapterMap map([&](const std::string&, std::vector<uint8_t>&) { return false; }, dot, dot, [](const std::string&) { return std::string("1st Floor Outskirts"); });
-            std::vector<Sprite> all;
-            for (int i = 0; i < 2; i++) all = map.show(room, s, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, w, h, 1, 2, ~0u), map.finish();
-            check(!all.empty(), std::string("a page for ") + room);
-            ChapterMap named([&](const std::string&, std::vector<uint8_t>&) { return false; }, dot, dot, [](const std::string&) { return std::string("Red Apple"); });
-            for (int i = 0; i < 2; i++) named.show(room, s, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, w, h, 1, 2, ~0u), named.finish();
-            check(named.describe().find(" astray:") == std::string::npos, std::string(room) + ": each number is at its own door " + named.describe());
-            for (const Sprite& p : all) {
-                check(p.x >= -1 && p.y >= -1 && p.x + p.w <= w + 1 && p.y + p.h <= h + 1, std::string(room) + ": inside of the field " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.w));
-                if (!p.text.empty()) check(p.h >= 24, std::string(room) + ": a name is large enough to read");
-                else if (p.h < 25) cramped += std::string(" ") + room + ":" + std::to_string((int)p.h) + "x" + std::to_string((int)p.w);
-                for (const Sprite& o : all) {
-                    if (&o == &p || &o == &all[0] || &p == &all[0]) continue;
-                    if ((&p == &all.back() || &o == &all.back()) && o.text.empty() && p.text.empty()) continue;  // the player stands over the signs, which keep their places
-                    check(std::min(o.x + o.w, p.x + p.w) - std::max(o.x, p.x) < (o.text.empty() && p.text.empty() ? -2 : 2) || std::min(o.y + o.h, p.y + p.h) - std::max(o.y, p.y) < 2, std::string(room) + ": two signs or names on top of each other: " + tell(p) + tell(o));
-                }
-            }
-        }
-    }
-    check(cramped.empty(), "signs that are too small to read:" + cramped);
-}
-
-void picture() {
-    int asked = 0;
-    ChapterMap map([&](const std::string&, std::vector<uint8_t>&) { return asked++, false; }, [](art::Sign) { return Image::straight(4, 4, std::vector<uint8_t>(64, 255)); }, [](const std::string&) { return nullptr; });
-    const Tones tones{0x4A7AD6, 0xBED4FA, 0x1E3C8C};
-    State s = at("he1_02", 12);
-    std::vector<Sprite> all;
-    const auto show = [&](float h = 200, uint32_t signs = ~0u) {
-        for (int i = 0; i < 2; i++) all = map.show(s.room, s, tones, 1192, h, 1, 0, signs), map.finish();
-        return all.size();
-    };
-    show();
-    check(all.size() > 3 && all[0].w == 1192 && map.describe().starts_with("he1_01 at he1_02 rooms 5 of 6"), "the picture, signs and the player " + map.describe());
-    const auto in = [](const Sprite& p, float h) { return p.x >= -1 && p.y >= -1 && p.x + p.w <= 1193 && p.y + p.h <= h + 1; };
-    check(std::ranges::all_of(all, [&](const Sprite& p) { return in(p, 200); }), "all of it inside");
-    const int first = asked;
-    const size_t with = all.size();
-    check(first == 5, "each room is read once");
-    strcpy(s.room, "he1_04");
-    check(show() == with && asked == first && map.describe().find("at he1_04") != std::string::npos, "the player goes on, nothing is read again");
-    check(show(400) + 2 >= with && asked == first && std::ranges::all_of(all, [&](const Sprite& p) { return in(p, 400); }), "nor for another size");
-    check(show(400, 0) && std::ranges::count_if(all, [](const Sprite& p) { return p.text.empty(); }) == 2, "the numbers, but no signs where none are asked for");
-    const size_t without = all.size();
-    all = map.show(s.room, s, tones, 1192, 400, 1, 0, ~0u);
-    check(all.size() == without, "until the signs have their places the page stays as it was");
-    map.finish(), all = map.show(s.room, s, tones, 1192, 400, 1, 0, ~0u);
-    check(all.size() > without && asked == first, "then they are there");
-    strcpy(s.room, "dan_21");
-    check(!show(), "a floor of the Pit has no page");
-    // A room whose name is not known in this language: the page is made once, not for each picture
-    int names = 0;
-    const auto other = [&](bool there) {
-        ChapterMap map([](const std::string&, std::vector<uint8_t>&) { return false; }, [](art::Sign) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; }, [](const std::string&) { static const ImagePtr one = Image::straight(4, 4, std::vector<uint8_t>(64, 255)); return one; },
-                       [&](const std::string& key) { return names++, std::string(!there ? "" : key.starts_with("room_") ? kNameless : "Nom"); });
-        for (int i = 0; i < 3; i++) map.show("mi3_01", at("mi3_01", 421), tones, 590, 556, 1, 2, ~0u), map.finish();
-        const int before = names;
-        map.show("mi3_01", at("mi3_01", 421), tones, 590, 556, 1, 2, ~0u);
-        return names - before;
-    };
-    check(other(true) == 0, "no name is asked for again");
-    check(other(false) > 0, "but for as long as the game's texts are not there");
+void names() {
     // A name out of the middle of a message: by letters, not by bytes, over a line's end
     std::map<std::string, std::string, std::less<>> found;
     const auto cut = [&](std::string_view message, const std::string& text) { found.clear(), chapter_names(ChapterRoomName::French, message, [&] { return text; }, found); };
@@ -226,6 +128,5 @@ void hud_chapter_tests() {
     hidden();
     ways();
     marks();
-    pages();
-    picture();
+    names();
 }

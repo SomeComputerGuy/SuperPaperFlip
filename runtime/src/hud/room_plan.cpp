@@ -211,6 +211,13 @@ RoomPlan small_plan(const Ground& r, Rect e, const Tones& tones, float w, float 
     p.image = to.take();
     return p;
 }
+void paint_ground(Raster& to, const Ground& r, float scale, float x, float z, const std::vector<uint8_t>* fate, const Tones& tones, float unit, bool side) {
+    RoomPlan p;
+    p.scale = scale, p.x = x, p.z = z;
+    Drawing d(to, r, p, tones, unit, side);
+    if (!fate) return d.floor(nullptr, 0);
+    d.floor(fate, 1u << Storeys::Other), d.floor(fate, 1u << Storeys::Own | 1u << Storeys::High | 1u << Storeys::Over);
+}
 
 
 

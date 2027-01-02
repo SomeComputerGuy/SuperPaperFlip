@@ -596,14 +596,17 @@ JNI_FN(jint, secondSpoken)(JNIEnv* env, jclass, jfloatArray to) {
     return (jint)all.size();
 }
 // A finger on the level's page (hud::Finger). Returns what the app has to do for it: the sound of its menus (hud::Order::Sound), 16 to open or close its own menu, 32 to keep what is from bit 8 on: "page_filters".
-JNI_FN(jint, secondTouch)(JNIEnv*, jclass, jint what, jfloat x, jfloat y) {
+JNI_FN(jint, secondTouch)(JNIEnv*, jclass, jint what, jfloat x, jfloat y, jint fingers, jfloat apart) {
     if (!g_second.page) return 0;
-    const hud::Order order = g_second.page->touch((hud::Finger)what, x, y);
+    const hud::Order order = g_second.page->touch((hud::Finger)what, x, y, fingers, apart);
     if (order.what == hud::Order::Switch) mods::set_option("switch", order.value);
     if (order.what == hud::Order::Refused) mods::set_option("refused", 1);
     if (order.what == hud::Order::GameMenu) live::controls().tap(input::kMinus);
     if (order.what == hud::Order::Filters) g_second.choices.hidden = (uint32_t)order.value;
     return order.sound | (order.what == hud::Order::OwnMenu ? 16 : 0) | (order.what == hud::Order::Filters ? 32 | order.value << 8 : 0);
+}
+JNI_FN(void, secondWheel)(JNIEnv*, jclass, jfloat steps, jfloat x, jfloat y) {
+    if (g_second.page) g_second.page->wheel(steps, x, y);
 }
 
 // ---- the running game

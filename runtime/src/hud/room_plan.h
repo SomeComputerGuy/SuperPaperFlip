@@ -72,4 +72,6 @@ RoomPlan room_plan(const Ground& room, Rect extent, const Storeys& storeys, int 
 // The whole of a side view as a picture of at most this size, with nothing around it and all of it alike.
 RoomPlan small_plan(const Ground& room, Rect extent, const Tones& tones, float w, float h, float unit);
 
+void paint_ground(Raster& to, const Ground& room, float scale, float x, float z, const std::vector<uint8_t>* fate, const Tones& tones, float unit, bool side);
+
 }  // namespace hud

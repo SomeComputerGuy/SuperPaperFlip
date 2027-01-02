@@ -676,6 +676,7 @@ RoomMap::RoomMap(std::function<art::Signs()> signs, std::function<art::Picture(c
 }
 RoomMap::~RoomMap() = default;
 
+void RoomMap::take() { page_->work.take(); }
 ImagePtr RoomMap::sign(art::Sign which) const { return page_->icons[(size_t)which]; }
 ImagePtr RoomMap::person(const std::string& figure) { return page_->person(figure); }
 uint32_t RoomMap::kinds() const {

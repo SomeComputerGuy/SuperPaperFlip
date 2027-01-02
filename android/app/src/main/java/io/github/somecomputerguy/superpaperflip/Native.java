@@ -93,7 +93,8 @@ final class Native {
     static native int secondPieces(int w, int h, float seconds, float[] pieces);
     static native java.nio.ByteBuffer secondPicture(int piece, int[] size);
     static native String secondText(int which);
-    static native int secondTouch(int what, float x, float y);  // what the app has to do for it, see LevelPage
+    static native int secondTouch(int what, float x, float y, int fingers, float apart);
+    static native void secondWheel(float steps, float x, float y);
     /** What is read aloud of the last secondPieces(): SPOKEN numbers each, as secondPieces(). */
     static native int secondSpoken(float[] spoken);
     static final int PIECE = 11, SPOKEN = 9;
