@@ -325,8 +325,27 @@ static std::string damaged(const std::vector<std::string>& files, const std::str
     return s;
 }
 
+static std::string own_driver() {
+#ifdef __ANDROID__
+    const char* const folder = getenv("SUPERPAPERFLIP_REDRAW_DRIVER_DIR");
+    if (superpaperflip_vulkan && folder) return std::string("driver, ") + folder;
+#endif
+    return "";
+}
+
+static bool takes_own_driver(const Pictures& pictures) {
+    const std::string driver = own_driver();
+    if (driver.empty() || pictures.ended_by(driver) < kOpenings) return !driver.empty();
+#ifdef __ANDROID__
+    LOG("[redraw] the app ended while its own graphics driver started: the system's is used");
+    superpaperflip_vulkan = nullptr;
+#endif
+    return false;
+}
+
 bool done(const std::string& path, const std::string& version) {
     const std::shared_ptr<Pictures> pictures = Pictures::open(path);
+    if (pictures) takes_own_driver(*pictures);
     return pictures && (pictures->finished(all_of(version)) || (pictures->gave_up() && pictures->gave_up(no_use_for(Enlarger::chip()))));
 }
 
@@ -371,6 +390,10 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     std::shared_ptr<Pictures> pictures = Pictures::make(path, std::nullopt);
     if (!pictures) return kNotWritten;
     // a driver that crashes would end the app at each start
+    const std::string driver = own_driver();
+    const int ended_driver = driver.empty() ? 0 : pictures->ended_by(driver);
+    const bool own = takes_own_driver(*pictures);
+    if (own) pictures->trying(driver);
     const std::string chip = Enlarger::chip();
     const std::pair<std::string, int> starts[] = {{chip, kEnded}, {"few pictures, " + chip, kEndedEarly}};
     for (const auto& [name, most] : starts) {
@@ -386,6 +409,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         for (const auto& s : starts) pictures->tried(s.first);
     };
     const std::unique_ptr<Enlarger> enlarger = Enlarger::open();
+    if (own) pictures->tried(driver);
     if (!enlarger || !(enlarger->reads_bc7() || enlarger->reads_astc())) {
         tried();
         pictures->failed(no_use_for(chip), true);
@@ -406,14 +430,21 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
             pictures->trying(opening);
             if (matrices) pictures->trying(with_matrices);
         };
-        if (!enlarger->use_chip(error, matrices, begins)) pictures->failed(chip, error.empty());
+        if (!enlarger->use_chip(error, matrices, begins, cancel) && !cancel()) pictures->failed(chip, error.empty());
         if (began && matrices) pictures->tried(with_matrices);
     }
     if (began || pictures->gave_up(chip)) pictures->tried(opening);
+    if (cancel()) return tried(), "stopped";
     if (!enlarger->by_chip()) LOG("[redraw] the processor does it: %s", error.empty() ? "this graphics chip can't" : error.c_str());
     // The game may run on another driver than this one: what the file has is what that one could read (gx_renderer.cpp).
     const auto reads = [&](Packing p) { return p == Packing::BC7 ? enlarger->reads_bc7() : enlarger->reads_astc(); };
-    const Packing packing = reads(pictures->packing()) ? pictures->packing() : reads(Packing::BC7) ? Packing::BC7 : Packing::ASTC;
+#ifdef __ANDROID__
+    const bool astc = reads(Packing::ASTC);
+#else
+    const bool astc = false;
+#endif
+    const bool stays = reads(pictures->packing()) && (pictures->count() || !astc);
+    const Packing packing = stays ? pictures->packing() : reads(Packing::BC7) && !astc ? Packing::BC7 : Packing::ASTC;
     if (pictures->packing() != packing) {
         const int ended[] = {pictures->ended_by(starts[0].first), pictures->ended_by(starts[1].first)};
         pictures.reset();  // the file begins anew
@@ -423,6 +454,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
             for (int n = 0; n < ended[i]; n++) pictures->trying(starts[i].first);
         if (!enlarger->by_chip()) pictures->failed(chip, error.empty());
         if (!matrices) pictures->trying(with_matrices);
+        for (int n = 0; !own && n < ended_driver; n++) pictures->trying(driver);
         for (int n = 0; !began && !pictures->gave_up(chip) && n < ended_opening; n++) pictures->trying(opening);
     }
 
@@ -459,7 +491,11 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
                         if (j.enlarge(*enlarger, stopped)) levels = finish(j, packing, stopped);
                         else if (!stopped()) fail(kNoMemory);
                     }
-                } catch (const Stopped&) {}
+                } catch (const Stopped&) {
+                } catch (const std::bad_alloc&) {
+                    levels = {};
+                    fail(kNoMemory);
+                }
                 if (!levels.empty() && !storage_has(path, limits.reserve)) full = true;
                 if (levels.empty() || stopped()) pictures->give_back(j.texture);
                 else if (!pictures->add(j.texture, uint32_t(j.drawing.w - 2 * j.beside), uint32_t(j.drawing.h - 2 * j.above), levels, uint32_t(j.smaller.size()), kRules)) {
@@ -476,87 +512,93 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
     size_t enlarged = 0;  // without those that need no network
     std::vector<std::string> unread;
     double texels = 0;
-    for (const std::string& name : names) {
-        if (stopped()) break;
-        std::vector<uint8_t> file;
-        if (!disc.file(name, file)) {
-            LOG("[redraw] can't read %s", name.c_str());
-            unread.push_back(name);
-            continue;
-        }
-        const size_t size = file.size();
-        std::vector<art::Bytes> all_pictures;
-        if (name.starts_with("lyt/") || name.starts_with("map/") || name.starts_with("hbm/")) {
-            std::vector<uint8_t> packed = std::move(file);
-            std::string why;
-            if (!wii::unpack_lz(packed, file, why)) {
-                LOG("[redraw] can't unpack %s: %s", name.c_str(), why.c_str());
+    try {
+        for (const std::string& name : names) {
+            if (stopped()) break;
+            std::vector<uint8_t> file;
+            if (!disc.file(name, file)) {
+                LOG("[redraw] can't read %s", name.c_str());
+                unread.push_back(name);
                 continue;
             }
-            all_pictures = art::packed_pictures(art::Bytes(file));
-        } else all_pictures.emplace_back(file);
-        uint32_t count = 0, n = 0;
-        for (const art::Bytes& tpl : all_pictures) count += art::pictures(tpl);
-        for (const art::Bytes& tpl : all_pictures)
-            for (uint32_t i = 0; i < art::pictures(tpl) && !stopped(); i++, n++) {
-                progress = unsigned(9999 * (read + size * n / count) / std::max<uint64_t>(all, 1));
-                art::Picture p;
-                if (!art::picture(tpl, i, p) || shown_for(p.texture) != p.texture) continue;
-                const auto [known, first] = seen.try_emplace(p.texture, p.smaller.size());
-                if (!first && known->second >= p.smaller.size()) continue;
-                known->second = p.smaller.size();
-                if (const auto e = pictures->find(p.texture); e && e->smaller >= p.smaller.size() && e->rules >= changed_by(p.texture)) continue;
-                const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
-                const Way* const way = way_of(p.texture, p.w, p.h);
-                if (soft && !way && !has_edges(p)) continue;
-                // one that the app died of, maybe, is drawn alone; if it does again, without the chip, and then it is left out
-                const int deaths = pictures->deaths(p.texture);
-                const bool by_chip = enlarger->by_chip() && deaths < kDeaths;
-                if (deaths >= 2 * kDeaths) {
-                    left_out++;
+            const size_t size = file.size();
+            std::vector<art::Bytes> all_pictures;
+            if (name.starts_with("lyt/") || name.starts_with("map/") || name.starts_with("hbm/")) {
+                std::vector<uint8_t> packed = std::move(file);
+                std::string why;
+                if (!wii::unpack_lz(packed, file, why)) {
+                    LOG("[redraw] can't unpack %s: %s", name.c_str(), why.c_str());
                     continue;
                 }
-                const int beside = p.repeat_s && !way ? kRepeated : 0, above = p.repeat_t && !way ? kRepeated : 0;
-                Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way};
-                const size_t size_of_it = j.drawing.texels.size();
-                j.bytes = room.take(deaths ? limits.memory : size_of_it * kBytesPerTexel * (soft ? 2 : 1) + (by_chip || j.way ? 0 : std::min(size_of_it, kPart) * kByProcessor));
-                if (stopped()) break;
-                if (!pictures->begin(j.texture)) {
-                    fail(kNotWritten);
-                    break;
-                }
-                if (const Head* const head = head_of(p.texture, p.w, p.h))
-                    if (const auto large = picture_in(disc, file_of(*head), picture_of(*head))) j.icon = icon(*head, *large);
-                if (const Beside* const other = way ? redraw::beside(*way) : nullptr)
-                    if (auto found = picture_in(disc, other->file, other->texture)) j.next_to_it = Drawing{found->w, found->h, std::move(found->pixels)};
-                if (j.ready()) {
-                    // there is nothing to enlarge
-                } else if (soft) {
-                    j.veil = veil_of(j.drawing);
-                    j.mask = is_mask(j.drawing);
-                    if (by_chip) j.veil->large = enlarger->run(j.veil->clean, j.veil->drawing);
-                    for (uint32_t& t : j.drawing.texels)
-                        if (t >> 24) t |= 0xFFu << 24;
-                } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
-                if (!j.ready() && !j.mask) {
-                    touch_up(j.texture, j.drawing);
-                    j.clean = cleaned(j.drawing, lies_on_ground(j.texture));
-                    if (by_chip) j.large = enlarger->run(j.clean, j.drawing);
-                }
-                if (by_chip && ((!j.ready() && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty()))) {
-                    // the chip can't do it any more, or not this one
-                    if (++failures == kFailures) {
-                        LOG("[redraw] the graphics chip fails: the processor goes on");
-                        if (enlarged < kFailures) pictures->failed(chip);
-                        enlarger->leave_chip();
+                all_pictures = art::packed_pictures(art::Bytes(file));
+            } else all_pictures.emplace_back(file);
+            uint32_t count = 0, n = 0;
+            for (const art::Bytes& tpl : all_pictures) count += art::pictures(tpl);
+            for (const art::Bytes& tpl : all_pictures)
+                for (uint32_t i = 0; i < art::pictures(tpl) && !stopped(); i++, n++) {
+                    progress = unsigned(9999 * (read + size * n / count) / std::max<uint64_t>(all, 1));
+                    art::Picture p;
+                    if (!art::picture(tpl, i, p) || shown_for(p.texture) != p.texture) continue;
+                    const auto [known, first] = seen.try_emplace(p.texture, p.smaller.size());
+                    if (!first && known->second >= p.smaller.size()) continue;
+                    known->second = p.smaller.size();
+                    if (const auto e = pictures->find(p.texture); e && e->smaller >= p.smaller.size() && e->rules >= changed_by(p.texture)) continue;
+                    const bool soft = std::ranges::any_of(p.pixels, [](uint32_t v) { return v >> 24 && v >> 24 != 255; });
+                    const Way* const way = way_of(p.texture, p.w, p.h);
+                    if (soft && !way && !has_edges(p)) continue;
+                    // one that the app died of, maybe, is drawn alone; if it does again, without the chip, and then it is left out
+                    const int deaths = pictures->deaths(p.texture);
+                    const bool by_chip = enlarger->by_chip() && deaths < kDeaths;
+                    if (deaths >= 2 * kDeaths) {
+                        left_out++;
+                        continue;
                     }
-                } else if (by_chip && !j.ready()) failures = 0;
-                made++;
-                if (!j.ready() && ++enlarged == kSteady) pictures->tried(starts[1].first);
-                texels += double(p.w) * p.h;
-                queue.put(std::move(j));
-            }
-        read += size;
+                    const int beside = p.repeat_s && !way ? kRepeated : 0, above = p.repeat_t && !way ? kRepeated : 0;
+                    Job j{p.texture, with_sides(p, beside, above), beside, above, {}, false, {}, {}, nullptr, 0, std::move(p.smaller), way};
+                    const size_t size_of_it = j.drawing.texels.size();
+                    j.bytes = room.take(deaths ? limits.memory : size_of_it * kBytesPerTexel * (soft ? 2 : 1) + (by_chip || j.way ? 0 : std::min(size_of_it, kPart) * kByProcessor));
+                    if (stopped()) break;
+                    if (!pictures->begin(j.texture)) {
+                        fail(kNotWritten);
+                        break;
+                    }
+                    if (const Head* const head = head_of(p.texture, p.w, p.h))
+                        if (const auto large = picture_in(disc, file_of(*head), picture_of(*head))) j.icon = icon(*head, *large);
+                    if (const Beside* const other = way ? redraw::beside(*way) : nullptr)
+                        if (auto found = picture_in(disc, other->file, other->texture)) j.next_to_it = Drawing{found->w, found->h, std::move(found->pixels)};
+                    if (j.ready()) {
+                        // there is nothing to enlarge
+                    } else if (soft) {
+                        j.veil = veil_of(j.drawing);
+                        j.mask = is_mask(j.drawing);
+                        if (by_chip) j.veil->large = enlarger->run(j.veil->clean, j.veil->drawing);
+                        for (uint32_t& t : j.drawing.texels)
+                            if (t >> 24) t |= 0xFFu << 24;
+                    } else if ((j.emblem = emblem_of(j.texture, j.drawing))) take_off(*j.emblem, j.drawing);
+                    if (!j.ready() && !j.mask) {
+                        touch_up(j.texture, j.drawing);
+                        j.clean = cleaned(j.drawing, lies_on_ground(j.texture));
+                        if (by_chip) j.large = enlarger->run(j.clean, j.drawing);
+                    }
+                    if (by_chip && ((!j.ready() && !j.mask && j.large.empty()) || (j.veil && j.veil->large.empty()))) {
+                        // the chip can't do it any more, or not this one
+                        room.give(j.bytes);
+                        j.bytes = room.take(j.bytes + std::min(size_of_it, kPart) * kByProcessor);
+                        if (++failures == kFailures) {
+                            LOG("[redraw] the graphics chip fails: the processor goes on");
+                            if (enlarged < kFailures) pictures->failed(chip);
+                            enlarger->leave_chip();
+                        }
+                    } else if (by_chip && !j.ready()) failures = 0;
+                    made++;
+                    if (!j.ready() && ++enlarged == kSteady) pictures->tried(starts[1].first);
+                    texels += double(p.w) * p.h;
+                    queue.put(std::move(j));
+                }
+            read += size;
+        }
+    } catch (const std::bad_alloc&) {
+        fail(kNoMemory);
     }
     queue.end();
     for (std::thread& w : workers) w.join();
@@ -570,8 +612,8 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         // A disc that is gone looks the same as a damaged one, as the system still has some of its files. But it isn't lost at the same
         // place again, while damaged files stay the same ones: they are left out after the second time.
         const std::string note = damaged(unread, version);
-        if (unread.size() < names.size()) pictures->failed(note);
-        if (!pictures->gave_up(note)) {
+        if (unread.size() < names.size()) pictures->trying(note);
+        if (pictures->ended_by(note) < 2) {
             LOG("[redraw] %zu files of the game can't be read", unread.size());
             return kUnread;
         }

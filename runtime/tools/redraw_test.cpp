@@ -142,6 +142,17 @@ void list(const std::string& path) {
     std::filesystem::copy_file(old, beside, std::filesystem::copy_options::overwrite_existing);
     std::filesystem::remove(old);
     check(same(1), "the list of another file is left aside");
+    {
+        const uint64_t at = Pictures::open(path)->find(0)->at + (levels.size() / 16 + 7) / 8;
+        std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
+        f.seekp(std::streamoff(at));
+        f.write(std::string(16, '\0').data(), 16);
+    }
+    {
+        const auto p = Pictures::open(path);
+        const auto e = p->find(0);
+        check(e && p->read(*e).empty(), "a picture with a hole after a power cut is not shown");
+    }
     Pictures::remove(path);
 }
 

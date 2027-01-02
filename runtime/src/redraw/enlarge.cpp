@@ -87,11 +87,12 @@ static std::unique_ptr<ncnn::Net> load(bool by_chip, Way way = Way::Plain) {
 struct Trial {
     ncnn::Mat in, out;
 };
-static std::vector<Trial> trials() {
+static std::vector<Trial> trials(const std::function<bool()>& cancel) {
     const std::unique_ptr<ncnn::Net> processor = load(false);
     if (!processor) return {};
     std::vector<Trial> all(2);
     for (size_t n = 0; n < all.size(); n++) {
+        if (cancel()) return {};
         const int side = n ? kTile + 2 * kSeam : 40;
         ncnn::Mat& in = all[n].in;
         in.create(side, side, 3);
@@ -139,11 +140,12 @@ std::unique_ptr<Enlarger> Enlarger::open() {
     return chips() < 1 ? nullptr : std::move(e);
 }
 
-bool Enlarger::use_chip(std::string& error, bool matrices, const std::function<void()>& begins) {
-    const std::vector<Trial> known = trials();
+bool Enlarger::use_chip(std::string& error, bool matrices, const std::function<void()>& begins, const std::function<bool()>& cancel) {
+    const std::vector<Trial> known = trials(cancel);
     if (known.empty()) return error = "the network can't be loaded", false;
     begins();
     for (const auto& [way, name] : {std::pair{Way::Matrices, "with cooperative matrices"}, {Way::Halves, "without cooperative matrices"}, {Way::Plain, "the plain way"}}) {
+        if (cancel()) break;
         if (way == Way::Matrices && (!matrices || !ncnn::get_gpu_info().support_cooperative_matrix())) continue;
         error.clear();
         if (!(chip_ = load(true, way))) error = "the network can't be loaded";

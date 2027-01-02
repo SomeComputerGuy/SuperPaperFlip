@@ -1,6 +1,7 @@
 #include "look.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <ranges>
@@ -204,7 +205,8 @@ float Clip::at(float frame) const { return from + (loops ? std::fmod(std::max(fr
 
 // written beside it first: a file that is there is whole
 static void keep(const std::string& folder, const std::string& file, const std::string& all) {
-    const std::filesystem::path to = path_of(file), beside = path_of(file + ".new");
+    static std::atomic<unsigned> writes{0};
+    const std::filesystem::path to = path_of(file), beside = path_of(file + ".new" + std::to_string(writes++));
     std::error_code e;
     std::filesystem::create_directories(path_of(folder), e);
     std::ofstream out(beside, std::ios::binary);
@@ -481,7 +483,7 @@ void Studio::work() {
     std::unique_ptr<HeartMaker> maker;
     std::unique_lock lock(mutex_);
     while (!stop_ && failed < kCount) {
-        Queue* const to = row_.size() < kRowAhead ? &row_ : guests_.size() < kGuestsAhead ? &guests_ : nullptr;
+        Queue* const to = for_ == For::Calm ? nullptr : row_.size() < kRowAhead ? &row_ : guests_.size() < kGuestsAhead ? &guests_ : nullptr;
         if (to || !flyer) {
             const bool flying = !to;
             const int who = flying ? kFlying : to == &guests_ ? std::exchange(guest, (guest + 1) % kCount) : std::exchange(row, (row + 1) % kCount);

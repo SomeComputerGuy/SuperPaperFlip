@@ -110,7 +110,8 @@ void Pictures::take_list(uint64_t size) {
     // after a power cut a part of it may be empty: then the file itself is read
     const auto good = [&](const ListLine& l) {
         const auto kind = Record(l.record.kind);
-        return kind == Record::Picture ? l.at >= sizeof(FileHead) + sizeof(RecordHead) && l.at + l.record.size <= head.end : kind == Record::Begun || kind == Record::Unable || kind == Record::Finished;
+        const RecordHead& r = l.record;
+        return kind == Record::Picture ? r.w <= 4096 && r.h <= 4096 && r.smaller <= 16 && l.at >= sizeof(FileHead) + sizeof(RecordHead) && l.at <= head.end && r.size <= head.end - l.at : kind == Record::Begun || kind == Record::Unable || kind == Record::Finished;
     };
     if (!std::ranges::all_of(lines, good)) return;
     for (const ListLine& l : lines) {
@@ -193,6 +194,7 @@ std::shared_ptr<Pictures> Pictures::make(const std::string& path, std::optional<
     f->packing_ = packing.value_or(Packing::BC7);
     const FileHead head{kMagic, kVersion, f->packing_, 0};
     f->end_ = sizeof head;
+    remove(path);
     if (!(f->file_ = open_file(path, "w+b")) || fwrite(&head, sizeof head, 1, f->file_) != 1 || fflush(f->file_)) return nullptr;
     return f;
 }

@@ -47,6 +47,7 @@ bool with_empty(const std::vector<uint8_t>& stored, Packing packing, std::vector
     for (size_t n = 0; n < count; n++) {
         const bool there = stored[n / 8] >> n % 8 & 1;
         if (there && stored.size() - at < 16) return false;
+        if (there && std::all_of(&stored[at], &stored[at] + 16, [](uint8_t v) { return !v; })) return false;
         if (there) std::memcpy(&blocks[n * 16], &stored[at], 16), at += 16;
         else std::memcpy(&blocks[n * 16], nothing.data(), 16);
     }

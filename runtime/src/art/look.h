@@ -70,7 +70,7 @@ std::unique_ptr<Backdrop> make_backdrop(disc::Partition& disc, const std::string
 class Studio {
 public:
     // Menu: only the figures that Scene::place_menu() shows, others each time, and of the backdrop the cross
-    enum class For { Pages, Menu };
+    enum class For { Pages, Menu, Calm };
     // `larger`: the game's pictures as the app has redrawn them, all of them, or nothing while it has not
     // Whoever lets go of the last one doesn't wait: it ends by itself once it has read what it is at.
     static std::shared_ptr<Studio> open(std::shared_ptr<disc::Partition> disc, std::string folder, For what = For::Pages, Larger larger = {});

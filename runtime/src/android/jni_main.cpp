@@ -404,7 +404,7 @@ JNI_FN(jboolean, secondScene)(JNIEnv* env, jclass self) {
         const auto before = std::exchange(g_page.second, std::move(g_page.coming));
         g_page.at[1].left = leave(1, before, g_page.studio);
     }
-    if (g_page.disc && !g_page.second) g_page.second = g_started ? art::Studio::open(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Pages, larger()) : g_page.studio;
+    if (g_page.disc && !g_page.second) g_page.second = g_started ? art::Studio::open(g_page.disc, config::cache_dir + "/pages", art::Studio::For::Calm, larger()) : g_page.studio;
     return g_page.second && g_page.second->backdrop();
 }
 JNI_FN(jboolean, sceneFailed)(JNIEnv*, jclass) { return g_page.studio && g_page.studio->failed(); }  // there will be none
