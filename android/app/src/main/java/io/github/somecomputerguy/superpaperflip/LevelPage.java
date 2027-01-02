@@ -116,15 +116,28 @@ final class LevelPage extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int what = e.getActionMasked();
-        int now = what == MotionEvent.ACTION_DOWN ? DOWN : what == MotionEvent.ACTION_MOVE ? MOVES : what == MotionEvent.ACTION_UP ? UP
-                : what == MotionEvent.ACTION_CANCEL || what == MotionEvent.ACTION_POINTER_DOWN ? LOST : -1;  // a second finger ends it
+        int now = what == MotionEvent.ACTION_DOWN ? DOWN : what == MotionEvent.ACTION_UP ? UP : what == MotionEvent.ACTION_CANCEL ? LOST
+                : what == MotionEvent.ACTION_MOVE || what == MotionEvent.ACTION_POINTER_DOWN || what == MotionEvent.ACTION_POINTER_UP ? MOVES : -1;
         if (now < 0) return true;
-        touched(now, e.getX() - getPaddingLeft(), e.getY() - getPaddingTop());
+        int gone = what == MotionEvent.ACTION_POINTER_UP ? e.getActionIndex() : -1, fingers = 0;
+        float x = 0, y = 0, apart = 0;
+        for (int i = 0; i < e.getPointerCount(); i++) if (i != gone) { x += e.getX(i); y += e.getY(i); fingers++; }
+        x /= fingers;
+        y /= fingers;
+        for (int i = 0; i < e.getPointerCount(); i++) if (i != gone) apart += (float) Math.hypot(e.getX(i) - x, e.getY(i) - y) / fingers;
+        touched(now, x - getPaddingLeft(), y - getPaddingTop(), fingers, apart);
         return true;
     }
 
-    private void touched(int what, float x, float y) {
-        int then = Native.secondTouch(what, x, y);
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        if (e.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(e);
+        Native.secondWheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL), e.getX() - getPaddingLeft(), e.getY() - getPaddingTop());
+        return true;
+    }
+
+    private void touched(int what, float x, float y, int fingers, float apart) {
+        int then = Native.secondTouch(what, x, y, fingers, apart);
         int sound = SOUND[then & 15];
         if (sound >= 0) MenuSounds.play(activity, sound);
         if ((then & OWN_MENU) != 0) activity.switchOptions();
@@ -358,8 +371,8 @@ final class LevelPage extends View {
             int i = find(id);
             if (i < 0 || all[i + TAPS] == 0) return false;
             float x = all[i + LEFT] + all[i + WIDE] / 2, y = all[i + TOP] + all[i + TALL] / 2;
-            touched(DOWN, x, y);
-            touched(UP, x, y);
+            touched(DOWN, x, y, 1, 0);
+            touched(UP, x, y, 1, 0);
             tell(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
             return true;
         }

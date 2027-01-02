@@ -25,7 +25,10 @@ constexpr float kMargin = 12, kMostScale = 0.34f, kRoomMost = 1.1f, kRoomLeast =
 constexpr float kGone = -900;
 
 // How large things are on a map, in units of the page's design
-struct Sizes { float door, disc, plate, sign, head; };
+struct Sizes {
+    float door, disc, plate, sign, head;
+    Sizes operator*(float by) const { return {door * by, disc * by, plate * by, sign * by, head * by}; }
+};
 constexpr Sizes kSmall{25, 27, 26, 34, 46}, kLarge{56, 40, 38, 54, 60};
 constexpr float kDoorTall = 26;  // of map_art.h's pictures
 
@@ -49,6 +52,15 @@ struct Window {
     Spot at(float px, float py) const { return {(px - x) * scale, (y - py) * scale}; }
     bool operator==(const Window&) const = default;
 };
+// What the player has chosen to see of a map
+struct View {
+    float zoom = 1, most = 1;    // times its usual scale, and how far that goes
+    bool chosen = false;         // moved there by hand: it stays, and does not follow the player
+    float x = 0, y = 0;          // then this is in the middle, in the measure of the game
+    Window now;                  // as it was shown last, and how large
+    float w = 0, h = 0, rests = 0;
+};
+constexpr float kMostZoom = 4, kRest = 0.15f, kSharpens = 0.2f;
 // A room's paper as it is seen: from the side, or from above with z going down
 struct Paper {
     MapRoom at;
@@ -56,12 +68,12 @@ struct Paper {
     Spot world(float x, float y, float z) const {
         const float in = std::clamp(above ? (float)at.up[1] - z : y - (float)at.up[0], 0.0f, (float)(at.up[1] - at.up[0]));
         const float right = std::clamp(turned ? (float)at.across[1] - x : x - (float)at.across[0], 0.0f, (float)(at.across[1] - at.across[0]));
-        return {(float)at.x + right, (float)at.y + in * (float)at.h / (float)std::max(1, at.up[1] - at.up[0])};
+        return {(float)at.x + right * (float)at.w / (float)std::max(1, at.across[1] - at.across[0]), (float)at.y + in * (float)at.h / (float)std::max(1, at.up[1] - at.up[0])};
     }
     Spot world(const int16_t (&p)[3]) const { return world((float)p[0], (float)p[1], (float)p[2]); }
     Rect on(const Window& w) const {
         const Spot p = w.at((float)at.x, (float)(at.y + at.h));
-        return {p.x, p.y, (float)(at.across[1] - at.across[0]) * w.scale, (float)at.h * w.scale};
+        return {p.x, p.y, (float)at.w * w.scale, (float)at.h * w.scale};
     }
 };
 Paper paper_of(const MapRoom& r) { return {r, (row(r.room).what & ChapterRoom::Above) != 0, (row(r.room).what & ChapterRoom::Turned) != 0}; }
@@ -150,6 +162,7 @@ Facts facts_of(const State& s, int spoilers) {
     for (const MapWay& w : std::span(kMapWays).subspan((size_t)level->way, (size_t)level->ways)) {
         const ChapterLink& l = all.links[(size_t)w.link];
         const WayIs is = chapter_way_is(l, s, spoilers);
+        if (l.b < 0 && !l.out[0]) continue;  // the end of the level: its sign stands there
         const bool a = known(l.a), b = known(l.b), open = is == WayIs::Open && a && (b || l.b < 0);
         if (is == WayIs::Hidden || (!open && !w.shut) || (!a && !b)) continue;
         // Of a way that is shut, or whose other end nobody knows yet, no letter tells
@@ -212,7 +225,7 @@ ImagePtr plain(uint32_t rgb) { return std::make_shared<Image>(1, 1, std::vector<
 void paint(Raster& to, Ground in, const std::vector<uint8_t>* fate, const Paper& p, const Window& w, const Tones& tones, float unit) {
     for (size_t i = 0; i < in.floor.size(); i += 3) {
         const float x = in.floor[i] / kSmaller, v = in.floor[i + 2] / kSmaller;  // from the side v is how far down, from above z
-        const float right = p.turned ? (float)p.at.across[1] - x : x - (float)p.at.across[0], up = (p.above ? (float)p.at.up[1] - v : -v - (float)p.at.up[0]) * (float)p.at.h / (float)std::max(1, p.at.up[1] - p.at.up[0]);
+        const float right = (p.turned ? (float)p.at.across[1] - x : x - (float)p.at.across[0]) * (float)p.at.w / (float)std::max(1, p.at.across[1] - p.at.across[0]), up = (p.above ? (float)p.at.up[1] - v : -v - (float)p.at.up[0]) * (float)p.at.h / (float)std::max(1, p.at.up[1] - p.at.up[0]);
         const Spot at = w.at((float)p.at.x + right, (float)p.at.y + up);
         in.floor[i] = at.x, in.floor[i + 2] = at.y;
     }
@@ -251,7 +264,7 @@ struct LevelMap::Body {
     } asked;
     bool arrives = false;  // the player is on the way to another room, and nothing is known of it
     bool missing = false;  // a picture or a name was not there yet
-    struct { const void* image = nullptr; Facts facts; uint32_t signs = 0; std::vector<Sprite> all; } level_stands;  // the level's map but for the player
+    struct { const void* image = nullptr; Facts facts; uint32_t signs = 0; float zoom = 0; std::vector<Sprite> all; } level_stands;  // the level's map but for the player
     std::map<std::tuple<int, int, bool, bool>, ImagePtr> mouths;  // by kind, height, on, landing
     std::map<int, std::pair<ImagePtr, ImagePtr>> things;  // the picture of an item, and the same with a rim
     const ImagePtr dark = plain(kInk);
@@ -274,13 +287,16 @@ struct LevelMap::Body {
         ImagePtr image;
         std::shared_ptr<const Storeys> storeys;
     };
-    std::optional<Field> wanted[2];  // of the level, of the room
-    std::shared_ptr<const Drawn> drawn[2], before;
+    std::optional<Field> wanted[4];  // of the level, of the room; then of each the part that is seen, where that is enlarged
+    std::shared_ptr<const Drawn> drawn[4], before, last_sharp[2];
+    float sharpens[2] = {1, 1};
+    View views[2];
     std::map<int, std::shared_ptr<const Live>> shapes;  // of the thread's own
     float fade = 1, waited = 0;
     int storey = -1;
     float mx = -1, my = 0;  // the player on the room's map
     int of_room = -1;
+    const MapLevel* of_level = nullptr;
     std::string told[2];
     uint32_t has = 0;
     Work work{"level maps"};  // the last one: its thread ends before anything else goes
@@ -341,10 +357,20 @@ struct LevelMap::Body {
         for (size_t i = 0; i < facts.ways.size(); i++) {
             const Facts::Way& f = facts.ways[i];
             for (const bool at_b : {false, true}) {
-                if (!f.end[at_b]) continue;
+                if (!f.end[at_b] || (!now_there && f.link->what & ChapterLink::Near)) continue;
                 const int room = at_b ? f.link->b : f.link->a;
                 const auto p = paper(room);
                 if (!p) continue;
+                // Where one both goes and arrives there is one mouth, and one pipe that leads to several places is one pipe
+                const auto same = [&](const Facts::Way& o) {
+                    for (const bool b : {false, true})
+                        if (o.end[b] && o.open == f.open && o.link->kind == f.link->kind && !std::strcmp(o.row->letter, f.row->letter) && (b ? o.link->b : o.link->a) == room && std::abs(o.row->ends[b][0] - f.row->ends[at_b][0]) < 30 && std::abs(o.row->ends[b][1] - f.row->ends[at_b][1]) < 30) {
+                            const bool lands = b && o.link->what & ChapterLink::OneWay, here = at_b && f.link->what & ChapterLink::OneWay;
+                            if (!lands && (here || (&o < &f && !(f.on && !o.on)) || (&o > &f && o.on && !f.on))) return true;
+                        }
+                    return false;
+                };
+                if (std::ranges::any_of(facts.ways, same)) continue;
                 const Spot world = p->world(f.row->ends[at_b]), at = w.at(world.x, world.y);
                 const bool landing = at_b && f.link->what & ChapterLink::OneWay;
                 const ImagePtr image = mouth_of(*f.link, size.door * unit, f.on, landing);
@@ -366,6 +392,12 @@ struct LevelMap::Body {
             if (now_there && live && m.row->name[0])
                 for (const Live::Thing& t : live->things) if (t.name == m.row->name && t.place[1] > kGone && (t.kind == Live::Thing::Person || t.kind == Live::Thing::Keeper)) x = t.place[0], y = t.place[1], z = t.place[2], walks = t.kind == Live::Thing::Person;
             const Spot world = p->world(x, y, z), at = w.at(world.x, world.y);
+            // Alike and closer than they are wide: one with their number
+            const auto like = [&](const Placed& o) { return !walks && !o.walks && !o.door && o.sprite.image == image && std::fabs(o.x - at.x) < 1.1f * size.sign * unit && std::fabs(o.foot - at.y) < 0.5f * size.sign * unit; };
+            if (const auto one = std::ranges::find_if(to.stands, like); one != to.stands.end()) {
+                one->sprite.count = std::max<int>(1, one->sprite.count) + std::max<int>(1, m.row->count);
+                continue;
+            }
             to.stands.push_back({standing(image, at, size.sign * unit), at.x, at.y});
             to.stands.back().walks = walks;
             if (Sprite& one = to.stands.back().sprite; one.y < 0) one.y = 0;
@@ -390,7 +422,12 @@ struct LevelMap::Body {
     std::string label(int room) {
         const std::string number = chapter_number(room, now), name = row(room).title[0] ? name_of(row(room).title) : std::string();
         if (!name.empty() && !std::strncmp(row(room).name, "mac_", 4)) return name;
-        return number.empty() || (number[0] >= 'A' && !std::strncmp(row(room).name, "mac_", 4)) ? name : name.empty() ? number : number + "  " + name;
+        return half(room, number.empty() || (number[0] >= 'A' && !std::strncmp(row(room).name, "mac_", 4)) ? name : name.empty() ? number : number + "  " + name);
+    }
+    std::string half(int room, const std::string& text) const {  // a card of another scale says so
+        const MapLevel* const level = level_of(room);
+        const MapRoom* const at = level ? place_of(*level, room) : nullptr;
+        return at && at->w < at->across[1] - at->across[0] - 1 ? text + "  \u00BD" : text;
     }
 
     // ---- drawing, on the thread
@@ -504,13 +541,50 @@ struct LevelMap::Body {
         if (wanted[which] && *wanted[which] == k) return;
         wanted[which] = k;
         work.run([this, which, k = std::move(k), live = live, s = now]() -> std::function<void()> {
-            std::shared_ptr<const Drawn> made = which ? draw_room(k, *live, s) : draw_level(k);
+            std::shared_ptr<const Drawn> made = which & 1 ? draw_room(k, *live, s) : draw_level(k);
             return [this, which, made] {
                 if (!wanted[which] || !(*wanted[which] == made->field)) return;
-                if (which && drawn[1] && drawn[1]->field.at.room == made->field.at.room && drawn[1]->field.w == made->field.w) before = drawn[1], fade = 0;
+                if (which > 1) last_sharp[which - 2] = drawn[which], sharpens[which - 2] = 0;
+                if (which == 1 && drawn[1] && drawn[1]->field.at.room == made->field.at.room && drawn[1]->field.w == made->field.w) before = drawn[1], fade = 0;
                 drawn[which] = made;
             };
         });
+    }
+
+    // ---- what is seen of a map
+    void normal(int which) { views[which] = {}, wanted[which + 2].reset(), drawn[which + 2] = last_sharp[which] = nullptr; }
+    // `all`: the window on all of the map, which is w_all x h_all there. `middle`: where the view goes along with the player
+    Window look_at(int which, const Window& all, float w_all, float h_all, float w, float h, const Spot& middle, float most, float seconds) {
+        View& v = views[which];
+        v.most = most, v.zoom = std::clamp(v.zoom, 1.0f, most);
+        Window win = all;
+        win.scale *= v.zoom, w_all *= v.zoom, h_all *= v.zoom;
+        const auto shift = [](float at, float field, float whole) { return whole <= field ? (field - whole) / 2 : std::clamp(field / 2 - at, field - whole, 0.0f); };
+        const Spot at = v.chosen ? win.at(v.x, v.y) : Spot{middle.x * v.zoom, middle.y * v.zoom};
+        win.x -= shift(at.x, w, w_all) / win.scale, win.y += shift(at.y, h, h_all) / win.scale;
+        if (v.chosen) v.x = win.x + w / 2 / win.scale, v.y = win.y - h / 2 / win.scale;  // not beyond the edge, or the way back would take time
+        v.rests = win == v.now ? v.rests + seconds : 0;
+        v.now = win, v.w = w, v.h = h;
+        return win;
+    }
+    static Rect lies(const Field& f, const Window& seen) {
+        const float by = seen.scale / f.window.scale;
+        return {(f.window.x - seen.x) * seen.scale, (seen.y - f.window.y) * seen.scale, f.w * by, f.h * by};
+    }
+    // Over the enlarged picture comes a sharp one of the part that is seen, once the view rests
+    void sharpen(int which, const Field& all, const Window& seen, float w, float h, float seconds, std::vector<Sprite>& out) {
+        const View& v = views[which];
+        if (v.zoom <= 1) return;
+        Field k = all;
+        k.window = seen, k.w = std::ceil(w), k.h = std::ceil(h);
+        if (v.rests >= kRest) order(which + 2, k);
+        sharpens[which] = std::min(1.0f, sharpens[which] + seconds / kSharpens);
+        if (sharpens[which] >= 1) last_sharp[which] = nullptr;
+        for (const auto& one : {last_sharp[which], drawn[which + 2]}) {
+            if (!one || one->field.at.room != all.at.room || one->field.at.up[0] != all.at.up[0] || one->field.deep != all.deep || one->field.unit != all.unit) continue;
+            const Rect r = lies(one->field, seen);
+            out.push_back({one->image, r.x, r.y, r.w, r.h, one == drawn[which + 2] ? sharpens[which] : 1});
+        }
     }
 };
 
@@ -522,12 +596,37 @@ void LevelMap::finish() { body_->work.finish(); }
 bool LevelMap::has(int room) { return level_of(room); }
 uint32_t LevelMap::kinds() const { return body_->has; }
 
+void LevelMap::zoom(Which which, float factor, float x, float y) {
+    View& v = body_->views[which];
+    if (v.w <= 0) return;
+    const float zoom = std::clamp(v.zoom * factor, 1.0f, v.most), scale = v.now.scale * zoom / v.zoom;
+    v.zoom = zoom;
+    v.x = v.now.x + x / v.now.scale - (x - v.w / 2) / scale, v.y = v.now.y - y / v.now.scale + (y - v.h / 2) / scale;
+    v.chosen = zoom > 1;
+}
+void LevelMap::zoom(Which which, float factor) {
+    View& v = body_->views[which];
+    v.zoom = std::clamp(v.zoom * factor, 1.0f, std::max(1.0f, v.most));
+}
+void LevelMap::move(Which which, float dx, float dy) {
+    View& v = body_->views[which];
+    if (v.w <= 0) return;
+    if (!v.chosen) v.x = v.now.x + v.w / 2 / v.now.scale, v.y = v.now.y - v.h / 2 / v.now.scale;
+    v.chosen = true, v.x -= dx / v.now.scale, v.y += dy / v.now.scale;
+}
+void LevelMap::normal(Which which) { body_->normal(which); }
+bool LevelMap::movable(Which which) const {
+    const View& v = body_->views[which];
+    return v.zoom > 1 || (which == Room && body_->drawn[1] && (body_->drawn[1]->field.w > v.w + 1 || body_->drawn[1]->field.h > v.h + 1));
+}
+bool LevelMap::enlarged(Which which) const { return body_->views[which].zoom > 1.01f || body_->views[which].chosen; }
+
 float LevelMap::level_height(int room, float w, float h, float unit, bool large) {
     const MapLevel* const level = level_of(room);
     if (!level) return 0;
     if (large) return std::round(0.8f * h);
     float left = kMost, right = kLeast, low = kMost, high = kLeast;
-    for (const MapRoom& r : rooms_of(*level)) left = std::min(left, (float)r.x), right = std::max(right, (float)(r.x + r.across[1] - r.across[0])), low = std::min(low, (float)r.y), high = std::max(high, (float)(r.y + r.h));
+    for (const MapRoom& r : rooms_of(*level)) left = std::min(left, (float)r.x), right = std::max(right, (float)(r.x + r.w)), low = std::min(low, (float)r.y), high = std::max(high, (float)(r.y + r.h));
     const float m = 2 * kMargin * unit, most = h - 210 * unit;  // the room's map needs that much for its signs and what is written over them
     return std::round(std::clamp((high - low) * (w - m) / (right - left) + m + kSmall.plate * unit, 0.45f * h, std::max(0.45f * h, most)));
 }
@@ -546,7 +645,7 @@ void LevelMap::look(const char* room, const State& s, const std::shared_ptr<cons
     if (asked != b.asked) b.asked = asked, b.facts = facts_of(s, spoilers);
 }
 
-std::vector<Sprite> LevelMap::level(float w, float h) {
+std::vector<Sprite> LevelMap::level(float w, float h, float seconds) {
     Body& b = *body_;
     const MapLevel* const level = level_of(b.facts.here);
     if (!level || b.arrives || b.facts.known.empty()) return {};
@@ -556,27 +655,36 @@ std::vector<Sprite> LevelMap::level(float w, float h) {
     float left = kMost, right = kLeast, low = kMost, high = kLeast;
     for (const int room : b.facts.known) {
         const MapRoom& r = *place_of(*level, room);
-        left = std::min(left, (float)r.x), right = std::max(right, (float)(r.x + r.across[1] - r.across[0])), low = std::min(low, (float)r.y), high = std::max(high, (float)(r.y + r.h));
+        left = std::min(left, (float)r.x), right = std::max(right, (float)(r.x + r.w)), low = std::min(low, (float)r.y), high = std::max(high, (float)(r.y + r.h));
     }
     const float top = m + kSmall.plate * unit / 2;  // a room's number stands out over its upper edge
     k.window.scale = std::min({(w - 2 * m) / (right - left), (h - top - m) / (high - low), kMostScale * unit});
     k.window.x = (left + right) / 2 - w / 2 / k.window.scale, k.window.y = (low + high) / 2 + (top + (h - top - m) / 2) / k.window.scale;
     k.facts.marks.clear();  // they are no part of the picture
+    if (b.of_level != level) b.of_level = level, b.normal(Level);
     b.order(0, k);
     if (!b.drawn[0] || b.drawn[0]->field.w != w || b.drawn[0]->field.h != h || level_of(b.drawn[0]->field.facts.here) != level) return {};
     if (!(b.drawn[0]->field == k)) k = b.drawn[0]->field;
-    std::vector<Sprite> out;
+    std::vector<Sprite> out, marks;
     const auto paper = [&](int room) { return std::optional(paper_of(*place_of(*level, room))); };
-    if (auto& made = b.level_stands; !b.missing && made.image == b.drawn[0].get() && made.facts == b.facts && made.signs == b.signs) {
-        out = made.all;
+    const Spot me = paper(b.facts.here)->world(b.now.place[0], b.now.place[1], b.now.place[2]);
+    const Window seen = b.look_at(Level, k.window, w, h, w, h, k.window.at(me.x, me.y), kMostZoom, seconds);
+    const Rect under = Body::lies(k, seen);
+    out = {{b.drawn[0]->image, under.x, under.y, under.w, under.h}};
+    b.sharpen(Level, k, seen, w, h, seconds, out);
+    // What stands on it is laid out for all of the map at this scale, and what is seen of that is a matter of moving it
+    const float zoom = b.views[Level].zoom, field_w = w, field_h = h;
+    const Sizes size = kSmall * std::clamp(std::sqrt(zoom), 1.0f, 1.45f);
+    k.window.scale *= zoom, w *= zoom, h *= zoom;
+    if (auto& made = b.level_stands; !b.missing && made.image == b.drawn[0].get() && made.facts == b.facts && made.signs == b.signs && made.zoom == zoom) {
+        marks = made.all;
     } else {
-        out = {{b.drawn[0]->image, 0, 0, w, h}};
         b.missing = false;
         Body::Scene scene;
-        b.stand(scene, k.window, kSmall, paper, false, false);
+        b.stand(scene, k.window, size, paper, false, false);
         side_by_side(scene.stands, w);
         std::vector<Rect> taken;
-        struct Disc { size_t at; std::array<Rect, 3> could; };  // a letter, or the name of another town, stands over its door, or right or left of it
+        struct Disc { size_t at; int room; std::array<Rect, 3> could; };  // a letter, or the name of another town, stands over its door, or right or left of it
         std::vector<Disc> discs;
         const auto settle = [&](const Disc& d, const auto& also) {
             Sprite& one = scene.out[d.at];
@@ -584,7 +692,7 @@ std::vector<Sprite> LevelMap::level(float w, float h) {
             for (size_t i = 0; i < d.could.size(); i++) {
                 const Rect& at = d.could[i];
                 float cost = i ? 0.15f * at.w * at.h : 0;
-                if (at.x < 0 || at.right() > w) continue;
+                if (at.x < 0 || at.right() > w || at.y < 0) continue;
                 for (const Placed& o : scene.stands) cost += cover(at, rect_of(o.sprite)) * (o.door ? 0.5f : 1);
                 for (const Disc& o : discs) if (o.at != d.at) cost += cover(at, rect_of(scene.out[o.at]));
                 for (const Rect& o : also) cost += cover(at, o);
@@ -597,12 +705,13 @@ std::vector<Sprite> LevelMap::level(float w, float h) {
             const Facts::Way& f = b.facts.ways[(size_t)s.way];
             const std::string out_to = f.link->b < 0 ? b.name_of(f.link->out) : std::string();  // what no room of this map is
             if ((!f.row->letter[0] && out_to.empty()) || !f.open) continue;
-            Sprite one = b.disc(f, s.sprite.x + s.sprite.w / 2, s.sprite.y - (kSmall.disc - 4) * unit, kSmall.disc * unit);
-            if (!out_to.empty()) one = b.plate(out_to, one.x, one.y, kSmall.plate * unit, f.on), one.x = s.sprite.x + (s.sprite.w - one.w) / 2;
-            if (std::ranges::any_of(scene.out, [&](const Sprite& o) { return o.text == one.text && std::fabs(o.x - one.x) < 1.5f * one.w && std::fabs(o.y - one.y) < one.h; })) continue;  // two ways that end at one place
+            Sprite one = b.disc(f, s.sprite.x + s.sprite.w / 2, s.sprite.y - (size.disc - 4) * unit, size.disc * unit);
+            if (!out_to.empty()) one = b.plate(out_to, one.x, one.y, size.plate * unit, f.on), one.x = s.sprite.x + (s.sprite.w - one.w) / 2;
+            const int room = s.at_b ? f.link->b : f.link->a;
+            if (std::ranges::any_of(discs, [&](const Disc& o) { const Sprite& other = scene.out[o.at]; return o.room == room && other.text == one.text && std::fabs(other.x - one.x) < 1.5f * one.w && std::fabs(other.y - one.y) < one.h; })) continue;  // two ways that end at one place
             scene.out.push_back(one);
             const float beside = s.sprite.y + (s.sprite.h - one.h) / 2;
-            const Disc disc{scene.out.size() - 1, {rect_of(one), {s.sprite.x + s.sprite.w - 3 * unit, beside, one.w, one.h}, {s.sprite.x - one.w + 3 * unit, beside, one.w, one.h}}};
+            const Disc disc{scene.out.size() - 1, room, {rect_of(one), {s.sprite.x + s.sprite.w - 3 * unit, beside, one.w, one.h}, {s.sprite.x - one.w + 3 * unit, beside, one.w, one.h}}};
             discs.push_back(disc);
         }
         std::vector<Rect> plates;
@@ -615,33 +724,36 @@ std::vector<Sprite> LevelMap::level(float w, float h) {
             const std::string text = b.label(room);
             scene.told += std::string(" ") + row(room).name + (room == b.facts.here ? "!" : "") + (room == b.facts.goal ? "^" : "") + "#" + text;
             if (text.empty()) continue;
-            Sprite one = b.plate(text, papers[i].x + 4 * unit, papers[i].y - 0.55f * kSmall.plate * unit, kSmall.plate * unit, room == b.facts.goal);
+            Sprite one = b.plate(text, papers[i].x + 4 * unit, papers[i].y - 0.55f * size.plate * unit, size.plate * unit, room == b.facts.goal);
             float least = kMost;
             Rect best = rect_of(one);
-            for (const bool below : {false, true})
+            enum { Edge, Below, Above };  // over the letters of a room that is narrower than its name
+            for (const int side : {Edge, Below, Above})
                 for (float x = papers[i].x - one.w / 2; x <= papers[i].right() - one.w / 2; x += 4 * unit) {
-                    const Rect at{std::clamp(x, 0.0f, std::max(0.0f, w - one.w)), below ? papers[i].bottom() - 0.45f * one.h : one.y, one.w, one.h};
+                    const Rect at{std::clamp(x, 0.0f, std::max(0.0f, w - one.w)), side == Below ? papers[i].bottom() - 0.45f * one.h : one.y - (side == Above ? size.disc * unit : 0), one.w, one.h};
+                    if (at.y < 0 || (side == Above && one.w < papers[i].w)) continue;
                     // Over the edge at the left is where one looks for it; beside its room it has to be worth it
-                    float cost = std::fabs(x - one.x) * 0.02f * unit + (below ? 60 * unit * unit : 0) + 2 * one.h * std::max({0.0f, papers[i].x - x, x + one.w - papers[i].right()}) * 0.25f + (at.bottom() > h ? kMost : 0);
+                    float cost = std::fabs(x - one.x) * 0.02f * unit + (side == Below ? 60 : side == Above ? 150 : 0) * unit * unit + 2 * one.h * std::max({0.0f, papers[i].x - x, x + one.w - papers[i].right()}) * 0.25f + (at.bottom() > h ? kMost : 0);
                     for (const Rect& o : taken) cost += 2 * cover(at, o);
                     for (const Disc& o : discs) cost += 0.7f * cover(at, rect_of(scene.out[o.at]));
-                    for (size_t n = 0; n < papers.size(); n++) if (n != i) cost += (below ? 3 : 1) * cover(at, papers[n]);  // over the edge between two it is taken for the lower one's
+                    for (size_t n = 0; n < papers.size(); n++) if (n != i) cost += (side == Below ? 3 : 1) * cover(at, papers[n]);  // over the edge between two it is taken for the lower one's
                     if (cost < least) least = cost, best = at;
                 }
             one.x = best.x, one.y = best.y;
             taken.push_back(rect_of(one)), plates.push_back(rect_of(one)), scene.out.push_back(one);
         }
         for (const Disc& one : discs) settle(one, plates);
-        b.put(scene, out);
-        made = {b.drawn[0].get(), b.facts, b.signs, out};
+        b.put(scene, marks);
+        made = {b.drawn[0].get(), b.facts, b.signs, zoom, marks};
         b.told[0] = scene.told;
     }
+    for (Sprite& one : marks)
+        if (one.x += under.x, one.y += under.y; one.x < field_w && one.y < field_h && one.x + one.w > 0 && one.y + one.h > 0) out.push_back(std::move(one));
     if (const ImagePtr head = b.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(b.now.character, 3)))) {
-        const Paper p = *paper(b.facts.here);
-        const Spot world = p.world(b.now.place[0], b.now.place[1], b.now.place[2]), at = k.window.at(world.x, world.y);
-        Sprite me = Body::standing(head, at, kSmall.head * unit);
-        me.x = std::clamp(me.x, 0.0f, w - me.w), me.y = std::max(0.0f, me.y);
-        out.push_back(me);
+        const Spot at = k.window.at(me.x, me.y);
+        Sprite one = Body::standing(head, at, size.head * unit);
+        one.x = std::clamp(one.x, 0.0f, w - one.w) + under.x, one.y = std::max(0.0f, one.y) + under.y;
+        out.push_back(one);
     }
     return out;
 }
@@ -652,7 +764,7 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
     if (!level || b.arrives || !b.live || b.facts.known.empty()) return {};
     const float unit = b.unit, m = kMargin * unit;
     const ChapterRoom& of = row(b.facts.here);
-    if (b.of_room != b.facts.here) b.of_room = b.facts.here, b.drawn[1] = b.before = nullptr, b.wanted[1].reset(), b.mx = -1, b.storey = -1;
+    if (b.of_room != b.facts.here) b.of_room = b.facts.here, b.drawn[1] = b.before = nullptr, b.wanted[1].reset(), b.mx = -1, b.storey = -1, b.normal(Room);
     Body::Field k;
     k.w = w, k.h = h, k.unit = unit, k.tones = b.tones, k.deep = b.now.deep, k.look = b.live->look;
     k.at = *place_of(*level, b.facts.here);
@@ -664,9 +776,14 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
         while (b.now.place[1] < (float)(k.at.up[0] - 30) && k.at.up[0] > of.low[1]) k.at.up[0] = (int16_t)std::max<int>(of.low[1], k.at.up[0] - kStep);
         while (b.now.place[1] > (float)k.at.up[1] && k.at.up[1] < of.high[1]) k.at.up[1] = (int16_t)std::min<int>(of.high[1], k.at.up[1] + kStep);
     }
-    k.at.x = k.at.y = 0, k.at.h = (int16_t)(k.at.up[1] - k.at.up[0]);
+    k.at.x = k.at.y = 0, k.at.w = (int16_t)(k.at.across[1] - k.at.across[0]), k.at.h = (int16_t)(k.at.up[1] - k.at.up[0]);
     // As large as all of it can be; so small that signs cannot be told apart it does not get, then the map goes along with the player
-    const float wide = (float)(k.at.across[1] - k.at.across[0]), fits = std::min({(w - 2 * m) / wide, (h - 2 * m) / (float)k.at.h, kRoomMost * unit});
+    const float wide = (float)(k.at.across[1] - k.at.across[0]);
+    float fits = std::min({(w - 2 * m) / wide, (h - 2 * m) / (float)k.at.h, kRoomMost * unit});
+    if (!p.above)  // over each door there is space for its letter
+        for (const Facts::Way& f : b.facts.ways)
+            for (const bool at_b : {false, true})
+                if (const float up = (float)f.row->ends[at_b][1] - (float)k.at.up[0]; (at_b ? f.link->b : f.link->a) == b.facts.here && f.end[at_b] && f.open && up > 0) fits = std::min(fits, (h - 2 * m - (kLarge.door + kLarge.disc) * unit) / up);
     k.window.scale = whole ? fits : std::max(fits, std::min(kRoomLeast * unit, kRoomMost * unit));
     if (!p.above && (float)k.at.h * k.window.scale < h - 2 * m) {  // the air over it, for what is written there
         const int more = (int)((h - 2 * m) / k.window.scale) - k.at.h;
@@ -689,21 +806,26 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
     b.order(1, k);
     if (!b.drawn[1]) return {};
     const Body::Drawn& d = *b.drawn[1];
-    const Window& win = d.field.window;
     Paper seen = paper_of(d.field.at);
     seen.above |= d.field.deep;
-    const Spot world = seen.world(b.now.place[0], b.now.place[1], b.now.place[2]), at = win.at(world.x, world.y);
+    const Spot world = seen.world(b.now.place[0], b.now.place[1], b.now.place[2]), at = d.field.window.at(world.x, world.y);
     const float quick = b.mx < 0 ? 1 : std::min(1.0f, seconds * 12);
     b.mx = lerp(b.mx < 0 ? at.x : b.mx, at.x, quick), b.my = lerp(quick == 1 ? at.y : b.my, at.y, quick);
     const auto shift = [](float middle, float field, float all) { return all <= field ? (field - all) / 2 : std::clamp(field / 2 - middle, field - all, 0.0f); };
-    const float dx = shift(b.mx, w, d.field.w), dy = shift(b.my - 40 * unit, h, d.field.h);
+    const Window view = b.look_at(Room, d.field.window, d.field.w, d.field.h, w, h, {b.mx, b.my - 40 * unit}, std::clamp(2 * kRoomMost * unit / d.field.window.scale, 2.0f, kMostZoom), seconds);
+    const float zoom = b.views[Room].zoom;
+    const Rect under = Body::lies(d.field, view);
+    const float dx = under.x, dy = under.y;
+    Window win = d.field.window;
+    win.scale *= zoom;
     std::vector<Sprite> out;
     if (b.before && b.fade < 1) {
         b.fade = std::min(1.0f, b.fade + seconds / kTurn);
         const Body::Field& f = b.before->field;
-        out.push_back({b.before->image, shift(b.mx, w, f.w), shift(b.my, h, f.h), f.w, f.h, 1 - b.fade});
+        out.push_back({b.before->image, shift(b.mx * zoom, w, f.w * zoom), shift(b.my * zoom, h, f.h * zoom), f.w * zoom, f.h * zoom, 1 - b.fade});
     } else b.before = nullptr;
-    out.push_back({d.image, dx, dy, d.field.w, d.field.h, b.before ? b.fade : 1});
+    out.push_back({d.image, under.x, under.y, under.w, under.h, b.before ? b.fade : 1});
+    b.sharpen(Room, d.field, view, w, h, seconds, out);
     for (size_t i = 0; i < b.live->shapes.size(); i++) {  // what moves
         const Shape& one = *b.live->shapes[i];
         if (!b.live->moves[i] || !one.counts(d.field.deep) || !one.box.there() || one.box.low[2] > (float)of.high[2] || one.box.high[2] < (float)of.low[2]) continue;
@@ -743,7 +865,7 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
             doors.push_back({Body::standing(b.mouth_of(kDoor, kLarge.door * unit, false, false), on, 0.8f * kLarge.door * unit), way.text, false});
         }
     if (!doors.empty() && b.facts.goal == b.facts.here && b.now.story > 10) std::ranges::max_element(doors, {}, &Door::number)->on = true;
-    side_by_side(scene.stands, d.field.w);
+    side_by_side(scene.stands, under.w);
     // What is written at the doors: the letter that stands on the level's map too, and the number or the name of the room behind. Over the door, one higher where there is no space
     std::vector<Rect> taken;
     std::optional<Sprite> title;  // which room this is, as it stands on the level's map
@@ -763,8 +885,10 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
         const Facts::Way& f = b.facts.ways[(size_t)one->way];
         scene.told += std::string(" ") + (f.open ? "" : "shut ") + (f.on ? "^" : "") + row(f.link->a).name + ">" + (f.link->b < 0 ? "out" : row(f.link->b).name) + (f.open ? f.row->letter : "");
         if (!f.open) continue;
+        const float door_x = one->sprite.x + one->sprite.w / 2 + dx, door_y = one->sprite.y + one->sprite.h / 2 + dy;
+        if (door_x < 0 || door_x > w || door_y < 0 || door_y > h) continue;  // what is written at the edge would be taken for another door's
         const int other = one->at_b ? f.link->a : f.link->b;
-        const std::string text = one->at_b && f.link->what & ChapterLink::OneWay ? std::string() : other < 0 ? b.name_of(f.link->out) : [&] { const std::string t = chapter_written(one->at_b ? f.link->b : f.link->a, other, b.now); return t.starts_with("place_") || t.starts_with("room_") || t.starts_with("dungeon_") || t.starts_with("in_") ? b.name_of(t) : t; }();
+        const std::string text = f.link->a == f.link->b || (one->at_b && f.link->what & ChapterLink::OneWay) ? std::string() : other < 0 ? b.name_of(f.link->out) : [&] { const std::string t = chapter_written(one->at_b ? f.link->b : f.link->a, other, b.now); return t.starts_with("place_") || t.starts_with("room_") || t.starts_with("dungeon_") || t.starts_with("in_") ? b.name_of(t) : t; }();
         std::vector<Sprite> parts;
         const auto same = [&](const Placed* o) { return o != one && o->x < one->x && one->x - o->x < 2 * kLarge.disc * unit && !std::strcmp(b.facts.ways[(size_t)o->way].row->letter, f.row->letter); };
         if (f.row->letter[0] && std::ranges::none_of(ends, same)) parts.push_back(b.disc(f, 0, 0, kLarge.disc * unit));  // two ways that end at one place have one letter
@@ -798,7 +922,7 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
     b.put(scene, out);
     if (title) out.push_back(*title);
     if (const ImagePtr head = b.sign((art::Sign)((int)art::Sign::Mario + std::min<int>(b.now.character, 3)))) {
-        Sprite one = Body::standing(head, {dx + b.mx, dy + b.my}, kLarge.head * unit);
+        Sprite one = Body::standing(head, {dx + b.mx * zoom, dy + b.my * zoom}, kLarge.head * unit);
         one.x = std::clamp(one.x, 0.0f, w - one.w), one.y = std::clamp(one.y, 0.0f, h - one.h);
         out.push_back(one);
     }

@@ -18,8 +18,8 @@ namespace hud {
 struct MapRoom {
     int16_t room;
     int32_t x, y;           // the lower left corner of its paper
-    int16_t h;              // how high that is
-    int16_t across[2], up[2];  // what of the room is on it: x, and y or (seen from above) z. `up` fills `h`
+    int16_t w, h;           // how large that is
+    int16_t across[2], up[2];  // what of the room is on it: x, and y or (seen from above) z. `across` fills `w` and `up` fills `h`
 };
 struct MapWay {
     int16_t link;           // row of chapters.inc
@@ -41,8 +41,16 @@ public:
     static float level_height(int room, float w, float h, float unit, bool large);  // how much of a field of w x h the level's map takes; the room's has the rest
     // The app's thread, once for each picture of the page, before the two below. `unit`: a pixel of the page's design in pixels of the display
     void look(const char* room, const State& s, const std::shared_ptr<const Live>& live, const Tones& tones, float unit, int spoilers, uint32_t signs);
-    std::vector<Sprite> level(float w, float h);
+    std::vector<Sprite> level(float w, float h, float seconds);
     std::vector<Sprite> room(float w, float h, float seconds, bool whole);
+    // What is seen of a map, in pixels of its field and by any small amount. The view stays where a hand has put it until another level, of the room's map another room, comes
+    enum Which { Level, Room };
+    void zoom(Which which, float factor, float x, float y);  // what is at this place stays there
+    void zoom(Which which, float factor);                    // where nobody points: around the player, or what was chosen
+    void move(Which which, float dx, float dy);
+    void normal(Which which);
+    bool enlarged(Which which) const;
+    bool movable(Which which) const;  // there is more of it than is seen
     uint32_t kinds() const;        // a bit for each art::Sign that the room has, shown or not
     void finish();                 // waits for what is being drawn (tools)
     std::string describe() const;  // in words what is seen (tools)

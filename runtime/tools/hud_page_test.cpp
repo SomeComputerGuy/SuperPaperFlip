@@ -162,7 +162,7 @@ void maps() {
         return one;
     };
     const float small = area();
-    check(t.has("chapter") && t.page.map().find("he1_01 at he1_01") != std::string::npos, "the part's rooms beside the room's map " + t.page.map());
+    check(t.has("chapter") && t.page.map().find("he1_01!") != std::string::npos, "the part's rooms beside the room's map " + t.page.map());
     check(t.tap("chapter").sound == Order::Cursor && area() > 1.3f * small, "a tap makes them the large map");
     t.tap("chapter");
     check(area() == small, "and small again");
@@ -176,6 +176,40 @@ void maps() {
     check(chests() == 8, "one less when it was opened");
     t.s.numbers[0] = 109, t.run(130);
     check(t.says("<dungeon_001>  <dungeon_002> 10") && chests() == 9, "the other Pit has its own");
+}
+
+void zooms() {
+    Shown t;
+    strcpy(t.s.room, "he1_01"), t.s.story = 20, t.run(60);
+    struct Seen { Rect field, paper; };
+    const auto level = [&] {  // the first field is the level's; its first picture is all of the map
+        const auto i = std::ranges::find(t.all, Piece::Field, &Piece::kind);
+        return Seen{{i->x, i->y, i->w, i->h}, {i[1].x, i[1].y, i[1].w, i[1].h}};
+    };
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 1.5f; };
+    const auto covers = [&](const Seen& s) { return s.paper.x < s.field.x + 1.5f && s.paper.y < s.field.y + 1.5f && s.paper.right() > s.field.right() - 1.5f && s.paper.bottom() > s.field.bottom() - 1.5f; };
+    const Seen usual = level();
+    const float x = usual.field.x + 0.3f * usual.field.w, y = usual.field.y + 0.6f * usual.field.h;
+    t.page.wheel(2, x, y), t.run();
+    Seen now = level();
+    check(near(now.paper.w, 1.44f * usual.paper.w) && near((x - now.paper.x) / now.paper.w * usual.paper.w, x - usual.paper.x) && near((y - now.paper.y) / now.paper.h * usual.paper.h, y - usual.paper.y), "a wheel enlarges the map, and what is under the pointer stays there");
+    strcpy(t.s.room, "he1_02"), t.run(60);
+    check(near(level().paper.w, now.paper.w) && near(level().paper.x, now.paper.x), "another room changes nothing of it");
+    t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x - 40, y), t.page.touch(Finger::Moves, x - 60, y);
+    check(!t.page.touch(Finger::Up, x - 60, y).sound && (t.run(), near(level().paper.x, now.paper.x - 60)), "a finger moves it, and that is no tap");
+    t.page.touch(Finger::Down, x, y);
+    for (int i = 1; i < 40; i++) t.page.touch(Finger::Moves, x + 60 * (float)i, y + 60 * (float)i);
+    t.page.touch(Finger::Up, x, y), t.run(), now = level();
+    check(covers(now) && near(now.paper.x, now.field.x), "not beyond its edge");
+    t.page.touch(Finger::Down, x, y), t.page.touch(Finger::Moves, x + 50, y, 2, 50), t.page.touch(Finger::Moves, x + 50, y, 2, 75), t.page.touch(Finger::Moves, x, y, 1), t.page.touch(Finger::Up, x, y), t.run();
+    check(near(level().paper.w, 1.5f * now.paper.w) && covers(level()), "two fingers enlarge it");
+    t.page.wheel(20, x, y), t.run();
+    check(near(level().paper.w, 4 * usual.paper.w), "up to four times");
+    check(t.tap("chapter").sound == Order::Cursor && near(level().paper.w, usual.paper.w) && level().field.h == usual.field.h, "a tap shows all of it again");
+    t.page.wheel(3, x, y), t.page.wheel(-9, x, y), t.run();
+    check(near(level().paper.w, usual.paper.w) && near(level().paper.x, usual.paper.x), "and it never gets smaller than that");
+    t.page.wheel(3, x, y), strcpy(t.s.room, "he2_01"), t.run(60);
+    check(near(level().paper.w, level().field.w), "another level begins with all of it");
 }
 
 void filters() {
@@ -194,9 +228,10 @@ void filters() {
     t.page.choose({0, 0}), t.run(2);  // the signs of the level's map get their places on its own thread
     check(t.all.size() == all, "as it was kept");
     const auto hints = [&] { return t.run(3), t.all.size(); };
-    const size_t usual = hints();
+    strcpy(t.s.room, "he2_01"), t.run(60);
+    const size_t there = hints();
     t.page.choose({1, 0});
-    check(hints() > usual, "from the middle step on it says where something is hidden");
+    check(hints() > there, "from the middle step on it says where something is hidden");
 }
 
 void lists() {
@@ -259,7 +294,7 @@ void bosses() {
         check(before == 1, "and there again");
     }
     check(most < 0.2f, "the maps go slowly, not at once: " + std::to_string(most));
-    // a door that opens can let them lie below each other, no longer beside
+    // and a door that opens changes nothing but what stands there
     const auto where = [&] {
         std::vector<std::pair<int, int>> all;
         for (const Piece& p : t.all) if (p.kind == Piece::Field) all.push_back({(int)p.w, (int)p.h});
@@ -273,7 +308,7 @@ void bosses() {
         most = std::max(most, before - seen());
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
-    check(lay.size() == 1 && where().size() == 1 && lay != where() && before == 1 && most < 0.2f, "nor do they when a door opens: " + std::to_string(most));
+    check(lay.size() == 1 && where().size() == 1 && lay == where() && before == 1 && most < 0.2f, "nor do they when a door opens: " + std::to_string(most));
     strcpy(t.s.room, "bos_01"), t.run(30);
     check(t.page.there(), "a room without a map waits for none");
 }
@@ -391,6 +426,7 @@ void sizes() {
                 for (int i = 0; i < 2; i++) tap("filter." + std::to_string((int)one)), look(room);
                 break;
             }
+        strcpy(t.s.room, "dan_21"), t.run(40, d.w, d.h), look("the Pit");
         std::string all;
         for (const std::string& one : small) all += "\n  " + one;
         check(small.empty(), std::string("everything can be read and touched on ") + d.name + all);
@@ -407,6 +443,7 @@ void hud_page_tests() {
     items();
     fingers();
     maps();
+    zooms();
     filters();
     lists();
     bosses();

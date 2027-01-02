@@ -27,7 +27,7 @@ void known() {
     check(chapter_page(chapter_room("wa1_05")).size() > 25 && chapter_page(chapter_room("dan_21")).empty() && chapter_page(-1).empty(), "not where all rooms are alike");
     const auto open = [](const char* room, int story) { return chapter_open(chapter_room(room), at(room, story), 0).size(); };
     check(open("wa1_27", 283) == 1, "the World of Nothing shows none of the kingdom that was there");
-    check(open("he1_01", 12) == 5 && open("he1_01", 14) == 6, "Bestovius' house comes with the story");
+    check(open("he1_01", 12) == 2 && open("he1_01", 14) == 3 && open("he1_01", 16) == 6, "Bestovius' house comes with the story, and then what lies behind the door that only a flip reaches");
     check(open("he4_01", 40) < open("he4_01", 60) && open("he4_01", 421) == chapter_page(chapter_room("he4_01")).size(), "so do the rooms behind locked doors");
     const float street[3] = {350, 0, -300}, tower[3] = {-375, 1500, -150}, outside[3] = {0, 0, 1500};
     const int a = chapter_room("mac_02", street), b = chapter_room("mac_02", tower), c = chapter_room("mac_02", outside);

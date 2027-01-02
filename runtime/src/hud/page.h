@@ -91,7 +91,10 @@ public:
     // The app's thread, for each picture of the page. w and h: of the display. The pieces are there until the next one.
     const std::vector<Piece>& show(const Plan& plan, const State& s, const std::shared_ptr<const Live>& live, float w, float h, float seconds);
     void choose(const Choices& c);
-    Order touch(Finger what, float x, float y);  // the first finger; it counts when it is lifted from where it was put down
+    // The first finger counts when it is lifted from where it was put down. On a map more of them do: x and y are their middle, `apart` how far they are from
+    // it; one that comes or goes is a move too, and Up is the last one.
+    Order touch(Finger what, float x, float y, int fingers = 1, float apart = 0);
+    void wheel(float steps, float x, float y);
     const std::string& text(int which) const;
     std::vector<Spoken> spoken();
 

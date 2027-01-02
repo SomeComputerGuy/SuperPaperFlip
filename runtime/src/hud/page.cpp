@@ -36,6 +36,7 @@ constexpr uint32_t kColours[] = {0x8C8C9C, 0x58B858, 0xB070D0, 0xE0A040, 0x5080E
 constexpr float kHeld = 0.92f, kOpens = 0.15f, kArmed = 4, kTold = 2, kVeil = 0.12f, kLongestVeil = 0.6f;  // seconds
 constexpr float kLongScore = 466, kLineHp = 306, kLineCoins = 180, kLine = 48;  // one line: how wide the longest score is, the plates of HP and coins, the letters
 constexpr size_t kMostTexts = 1000;
+constexpr float kTap = 20, kNotch = 1.2f;  // a finger that goes farther than that is no tap; what one step of a wheel enlarges
 
 constexpr int kFirstPixl = 221, kPixls = 11, kFirstCharacter = 216;
 constexpr int kDrinkIcon = 124, kMenuIcon = 13, kSettingsIcon = 14, kCardIcon = 134, kNextIcon = 94, kHpIcon = 132, kCoinIcon = 151;  // of wicon.bin: a Shroom Shake, "-" and "+" as they are swapped here (own_words.cpp), a Catch Card, the Crystal Ball, the heart of a Shroom, a coin
@@ -89,6 +90,13 @@ struct LevelPage::Body {
 
     std::optional<Button> held;
     bool on_it = false;                       // the finger is still where it was put down
+    struct Grip {                             // of a map, by one finger or more
+        LevelMap::Which map = LevelMap::Level;
+        int fingers = 1;
+        float x = 0, y = 0, apart = 0, far = 0;
+        bool moves = false;                   // no tap any more
+    };
+    std::optional<Grip> grip;
     enum List : uint8_t { None, OfPixls, OfItems, OfCards, OfNext } open = None, seen = None;
     float opened = 0;
     int armed = -1;                           // the place in the bag whose item is used with the next tap
@@ -429,7 +437,7 @@ struct LevelPage::Body {
         if (has_layout()) {
             room.take();
             laid.look(plan.room, s, live, tones(), unit, choices.spoilers, signs());
-            there = field({Button::Chapter}, of_chapter, laid.level(size(of_chapter.w), size(of_chapter.h)));
+            there = field({Button::Chapter}, of_chapter, laid.level(size(of_chapter.w), size(of_chapter.h), seconds));
             there &= field({Button::Room}, of_room, laid.room(size(of_room.w), size(of_room.h), seconds, whole));
         } else {
             const bool drawn = field({Button::Room}, of_room, room.show(plan.room, s, live, tones(), size(of_room.w), size(of_room.h), unit, seconds, whole, signs(), choices.spoilers));
@@ -659,6 +667,35 @@ struct LevelPage::Body {
             if (in(i->second, x / unit, y / unit)) return allowed(i->first) ? &i->first : nullptr;
         return nullptr;
     }
+    const Rect* field_of(LevelMap::Which map) const {
+        const Button b{map == LevelMap::Level ? Button::Chapter : Button::Room};
+        const auto i = std::ranges::find(buttons, b, &std::pair<Button, Rect>::first);
+        return i == buttons.end() ? nullptr : &i->second;
+    }
+    std::optional<LevelMap::Which> map_at(const Button* b) const {
+        if (!b || !has_layout() || (b->what != Button::Room && b->what != Button::Chapter)) return {};
+        return b->what == Button::Room ? LevelMap::Room : LevelMap::Level;
+    }
+    void zoom(LevelMap::Which map, float factor, float x, float y) {
+        if (const Rect* const r = field_of(map)) laid.zoom(map, factor, x - r->x * unit, y - r->y * unit);
+    }
+    // One finger moves the map, two also enlarge it, about their middle. A finger that comes or goes starts from where all are now.
+    void drag(float x, float y, int fingers, float apart) {
+        Grip& g = *grip;
+        if (fingers != g.fingers) {
+            g.moves = true;
+        } else {
+            g.far += std::hypot(x - g.x, y - g.y);
+            if (!g.moves && g.far < kTap * unit) {
+                g.x = x, g.y = y;
+                return;
+            }
+            g.moves = true;
+            if (fingers > 1 && g.apart > 0 && apart > 0) zoom(g.map, apart / g.apart, x, y);
+            if (fingers > 1 || laid.movable(g.map)) laid.move(g.map, x - g.x, y - g.y);
+        }
+        g.fingers = fingers, g.x = x, g.y = y, g.apart = apart;
+    }
     Order wish(int value) {
         if (s.moment != Moment::Play) return {};  // a scene: nothing happens, and nothing is heard
         open = None;
@@ -668,10 +705,12 @@ struct LevelPage::Body {
         const bool plays = s.moment == Moment::Play;
         switch (b.what) {
             case Button::Room:
+                if (has_layout() && laid.enlarged(LevelMap::Room)) return laid.normal(LevelMap::Room), Order{Order::Nothing, 0, Order::Cursor};
                 if (large) large = false;
                 else whole = !whole;
                 return {Order::Nothing, 0, Order::Cursor};
             case Button::Chapter:
+                if (has_layout() && laid.enlarged(LevelMap::Level)) return laid.normal(LevelMap::Level), Order{Order::Nothing, 0, Order::Cursor};
                 large = !large;
                 return {Order::Nothing, 0, Order::Cursor};
             case Button::Character: case Button::Pixl:
@@ -716,7 +755,7 @@ const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, cons
     b.work.take();
     if (plan.loads != b.plan.loads) b.names.clear();
     if (strcmp(plan.room, b.plan.room)) b.whole = false;
-    if (strcmp(plan.room, b.plan.room) || plan.touch == Touch::None) b.open = Body::None, b.held.reset(), b.told = -1;
+    if (strcmp(plan.room, b.plan.room) || plan.touch == Touch::None) b.open = Body::None, b.held.reset(), b.grip.reset(), b.told = -1;
     const State& before = b.s;
     const bool other = s.loads != before.loads || s.sequence == kTitle || s.sequence == kFiles;
     if (other) b.was = {};
@@ -732,17 +771,33 @@ const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, cons
     return b.pieces;
 }
 
-Order LevelPage::touch(Finger what, float x, float y) {
+Order LevelPage::touch(Finger what, float x, float y, int fingers, float apart) {
     Body& b = *body_;
-    if (what == Finger::Lost) return b.held.reset(), Order{};
+    if (what == Finger::Lost) return b.held.reset(), b.grip.reset(), Order{};
     const Button* const under = b.at(x, y);
-    if (what == Finger::Down) return b.held = under ? std::optional(*under) : std::nullopt, b.on_it = under, Order{};
+    if (what == Finger::Down) {
+        b.held = under ? std::optional(*under) : std::nullopt, b.on_it = under, b.grip.reset();
+        if (const auto map = b.map_at(under)) b.grip = {*map, 1, x, y};
+        return {};
+    }
     if (!b.held) return {};
+    if (b.grip) {
+        if (what == Finger::Moves) return b.drag(x, y, fingers, apart), Order{};
+        const Button pressed = *b.held;
+        const bool tap = !b.grip->moves;
+        b.held.reset(), b.grip.reset();
+        return tap ? b.press(pressed) : Order{};
+    }
+    if (fingers > 1) return {};  // a button that is held stays held, whatever another finger does
     b.on_it = under && *under == *b.held;
     if (what == Finger::Moves) return {};
     const Button pressed = *b.held;
     b.held.reset();
     return b.on_it ? b.press(pressed) : Order{};
+}
+
+void LevelPage::wheel(float steps, float x, float y) {
+    if (const auto map = body_->map_at(body_->at(x, y))) body_->zoom(*map, std::pow(kNotch, steps), x, y);
 }
 
 const std::string& LevelPage::text(int which) const {
