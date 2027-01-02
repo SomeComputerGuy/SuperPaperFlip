@@ -99,16 +99,17 @@ std::vector<uint32_t> runs(const recomp::Program& program, uint32_t function) {
 }
 
 void read_fades(const Part& all, State& s) {
-    constexpr uint32_t kEach = 0x90, kFirst = 8;
+    constexpr uint32_t kEach = 0x90, kFirst = 8, kLatest = 0x248;
+    if (const int32_t latest = all.word(kLatest); latest == 2 || latest == 3) {
+        const Part f(all ? all.at + kFirst + latest * kEach : 0, kEach);
+        const uint16_t flags = f.half(0);
+        const int32_t kind = f.word(4);
+        if (flags & 1 && kind > 24 && kind <= 40 && (!(flags & 2) || !(kind & 1))) s.effect = kind & 1 ? 2 : 1;
+    }
     for (uint32_t i = 0; i < 2; i++) {  // the second is laid over the first
         const Part f(all ? all.at + kFirst + i * kEach : 0, kEach);
-        const uint16_t flags = f.half(0);
         const int32_t kind = f.word(4) & 0xFFFF;
-        if (!(flags & 1) || kind < 1 || kind > 40) continue;
-        if (kind > 24) {
-            if (!(flags & 2) || !(kind & 1)) s.effect = kind & 1 ? 2 : 1;
-            continue;
-        }
+        if (!(f.half(0) & 1) || kind < 1 || kind > 24) continue;
         constexpr uint32_t kGrey = 0xE6E6E6;
         constexpr float kLeast = 0.01f;
         const bool grey = (kind >= 9 && kind <= 16) || kind > 22;
@@ -190,7 +191,7 @@ std::deque<Seen> g_steps;
 State g_shown{};
 std::shared_ptr<const Live> g_live;  // of g_shown
 LiveReader g_reader;                  // the game's thread
-uint32_t g_count = 0, g_loads = 0;  // only the game's thread writes them
+uint32_t g_count = 0, g_loads = 0, g_files = 0;  // only the game's thread writes them
 
 bool g_black_missed = false;
 
@@ -201,6 +202,10 @@ void step() {
     if (!watched && !map_hold::on()) return void(g_before = {});
     State s = read(g_at);
     s.steps = ++g_count, s.loads = g_loads;
+    static bool at_files = false;
+    if (s.sequence == kTitle || s.sequence == kFiles) g_files += !std::exchange(at_files, true);
+    else if (s.in_room()) at_files = false;
+    s.files = g_files;
     follow(g_before, s);
     if (!watched) return;
     const uint64_t position = g_position ? g_position() : 0;

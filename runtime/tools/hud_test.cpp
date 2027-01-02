@@ -163,13 +163,17 @@ void fades() {
     stf32(f + 0x34, 4), stf32(f + 0x40, 0.5f - 4 * 0.25f), stf32(f + 0x48, 2), stf32(f + 0x50, 0.5f - 2 * 0.75f);
     s = read(m.at);
     check(s.fade.x == 0.25f && s.fade.y == 0.75f, "and where it closes");
-    m.fade(0, 1, 0, 1, 0), m.fade(1, 26, 0, 1);
+    m.fade(0, 1, 0, 1, 0), m.fade(3, 26, 0, 1), st32(m.fades + 0x248, 3);
     s = read(m.at);
     check(!s.covered && s.effect == 1, "a moving picture that covers the room");
-    m.fade(1, 27, 0, 1);
+    m.fade(3, 27, 0, 1);
     const bool opens = read(m.at).effect == 2;
-    m.fade(1, 27, 0, 1, 3);
+    m.fade(3, 27, 0, 1, 3);
     check(opens && !read(m.at).effect, "and one that opens it");
+    m.fade(3, 26, 0, 1, 3), m.fade(2, 34, 0, 1), st32(m.fades + 0x248, 2);
+    const bool other = read(m.at).effect == 1;
+    st32(m.fades + 0x248, 0);
+    check(other && !read(m.at).effect, "only the latest one counts");
 }
 
 void shown_alone() {

@@ -1,6 +1,8 @@
 #pragma once
 #include <memory>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "canvas.h"
@@ -21,6 +23,7 @@ public:
 
 void use_game_font(std::string file);  // the file's contents
 bool use_system_font(const std::string& file, int index, const std::u32string& needed);
+void find_fonts(std::function<std::pair<std::string, int>(const std::string& language)> find);
 bool has_letters(const std::string& file, int index, const std::u32string& needed);
 
 const Font& font(Face face, const std::u32string& text);

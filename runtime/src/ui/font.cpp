@@ -113,9 +113,8 @@ public:
     }
 
     bool has(const std::u32string& s) const {
-        return ready() && std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || stbtt_FindGlyphIndex(&info_, (int)c) != 0; });
+        return ready() && std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || stbtt_FindGlyphIndex(&info_, c == U'\u2212' || c == U'\u2265' ? drawn(c) : (int)c) != 0; });
     }
-
 
     float width(const std::u32string& s, float size) const override {
         const float k = scale(size);
@@ -195,6 +194,20 @@ private:
 };
 
 SystemFont g_system, g_game;
+std::function<std::pair<std::string, int>(const std::string&)> g_find;
+
+const SystemFont* eastern(const std::u32string& text) {
+    static struct { const char* language; SystemFont font; bool looked = false; } all[] = {{"ja", {}}, {"ko", {}}};
+    std::u32string needed;
+    for (const char32_t c : text) if (c >= 0x3000) needed.push_back(c);
+    if (needed.empty() || g_system.has(needed) || !g_find) return nullptr;
+    for (auto& one : all) {
+        if (!std::exchange(one.looked, true))
+            if (const auto [file, index] = g_find(one.language); !file.empty()) one.font.load(file, index);
+        if (one.font.has(needed)) return &one.font;
+    }
+    return nullptr;
+}
 
 bool one_of(char32_t c, const char32_t* all) { return std::u32string_view(all).find(c) != std::u32string_view::npos; }
 
@@ -246,7 +259,13 @@ void use_game_font(std::string file) {
     if (!g_game.use(std::move(file), 0)) g_game = {};
 }
 
-const Font& font(Face face, const std::u32string& text) { return face == kGame && g_game.has(text) ? g_game : g_system; }
+void find_fonts(std::function<std::pair<std::string, int>(const std::string&)> find) { g_find = std::move(find); }
+
+const Font& font(Face face, const std::u32string& text) {
+    if (face == kGame && g_game.has(text)) return g_game;
+    const SystemFont* const other = eastern(text);
+    return other ? *other : g_system;
+}
 
 std::vector<std::u32string> wrap(const Font& f, const std::u32string& text, float size, float room) {
     std::vector<std::u32string> out;

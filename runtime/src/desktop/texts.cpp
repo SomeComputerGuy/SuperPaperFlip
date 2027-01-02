@@ -22,14 +22,16 @@ struct FontFile {
 #ifdef _WIN32
 FontFile font_file(const std::string& language) {
     std::error_code e;
-    for (const char* name : {language == "ja" ? "YuGothM.ttc" : "segoeui.ttf", language == "ja" ? "meiryo.ttc" : "arial.ttf", language == "ja" ? "msgothic.ttc" : "tahoma.ttf"})
+    const bool ja = language == "ja", ko = language == "ko";
+    for (const char* name : {ja ? "YuGothM.ttc" : ko ? "malgun.ttf" : "segoeui.ttf", ja ? "meiryo.ttc" : ko ? "gulim.ttc" : "arial.ttf", ja ? "msgothic.ttc" : ko ? "batang.ttc" : "tahoma.ttf"})
         if (const std::string file = platform::font_folder() + "/" + name; std::filesystem::exists(file, e)) return {file};
     return {};
 }
 #elif defined(__APPLE__)
 FontFile font_file(const std::string& language) {
     std::error_code e;
-    for (const char* name : {language == "ja" ? "\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W3.ttc" : "Helvetica.ttc", language == "ja" ? "Supplemental/Arial Unicode.ttf" : "Supplemental/Arial.ttf"})
+    const bool ko = language == "ko";
+    for (const char* name : {ko ? "AppleSDGothicNeo.ttc" : language == "ja" ? "\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W3.ttc" : "Helvetica.ttc", ko ? "Supplemental/AppleGothic.ttf" : language == "ja" ? "Supplemental/Arial Unicode.ttf" : "Supplemental/Arial.ttf"})
         if (const std::string file = std::string("/System/Library/Fonts/") + name; std::filesystem::exists(file, e)) return {file};
     return {};
 }
@@ -91,6 +93,10 @@ void use_texts(const std::string& chosen) {
     if (language.empty()) language = "en";
     ui::use_language(language, region);
     config::language = language;
+    ui::find_fonts([](const std::string& which) {
+        const FontFile f = font_file(which);
+        return std::pair{f.file, f.index};
+    });
     if (ready(language)) return;
     LOG("[texts] no font of this system has the letters of \"%s\": English instead", language.c_str());
     ui::use_language("en", region);

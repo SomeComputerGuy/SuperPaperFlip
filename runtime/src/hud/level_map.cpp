@@ -261,7 +261,9 @@ struct LevelMap::Body {
     struct { std::shared_ptr<const void> image; Facts facts; uint32_t signs = 0; std::vector<Sprite> all; } level_stands;
     std::map<std::tuple<int, int, bool, bool>, ImagePtr> mouths;
     std::map<int, std::pair<ImagePtr, ImagePtr>> things;
-    const ImagePtr dark = plain(kInk);
+    const ImagePtr dark = plain(kInk), gold = plain(kPicked);
+    ImagePtr mover;
+    uint32_t mover_tone = 0;
 
     struct Field {
         float w = 0, h = 0, unit = 0;
@@ -805,9 +807,8 @@ std::vector<Sprite> LevelMap::level(float w, float h, float seconds) {
     if (b.framed >= 0 && known(b.framed) && place_of(*level, b.framed)) {
         const Rect r = paper(b.framed)->on(k.window);
         const float thick = 6 * unit;
-        const ImagePtr gold = plain(kPicked);
-        out.push_back({gold, r.x - thick, r.y - thick, r.w + 2 * thick, thick}), out.push_back({gold, r.x - thick, r.bottom(), r.w + 2 * thick, thick});
-        out.push_back({gold, r.x - thick, r.y, thick, r.h}), out.push_back({gold, r.right(), r.y, thick, r.h});
+        out.push_back({b.gold, r.x - thick, r.y - thick, r.w + 2 * thick, thick}), out.push_back({b.gold, r.x - thick, r.bottom(), r.w + 2 * thick, thick});
+        out.push_back({b.gold, r.x - thick, r.y, thick, r.h}), out.push_back({b.gold, r.right(), r.y, thick, r.h});
     }
     const Sizes size = kSmall;
     if (auto& made = b.level_stands; !b.missing && made.image == b.drawn[0] && made.facts == b.facts && made.signs == b.signs) {
@@ -982,12 +983,13 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, int which, b
     } else b.before = nullptr;
     out.push_back({d.image, under.x, under.y, under.w, under.h, b.before ? b.fade : 1});
     b.sharpen(d.field, view, w, h, seconds, live, out);
+    if (const uint32_t tone = mix(b.tones[0], b.tones[1], 0.8f); !b.mover || tone != b.mover_tone) b.mover = plain(tone), b.mover_tone = tone;
     for (size_t i = 0; is_here && i < live->shapes.size(); i++) {
         const Shape& one = *live->shapes[i];
         if (!live->moves[i] || !one.counts(d.field.deep) || !one.box.there() || one.box.low[2] > (float)of.high[2] || one.box.high[2] < (float)of.low[2]) continue;
         const Spot p0 = seen.world(one.box.low[0], one.box.low[1], one.box.low[2]), p1 = seen.world(one.box.high[0], one.box.high[1], one.box.high[2]), a = win.at(p0.x, p0.y), c = win.at(p1.x, p1.y);
         const float wide_ = std::fabs(c.x - a.x), high = std::max(6 * unit, std::fabs(c.y - a.y));
-        if (wide_ >= 6 * unit) out.push_back({plain(mix(b.tones[0], b.tones[1], 0.8f)), dx + std::min(a.x, c.x), dy + std::min(a.y, c.y), wide_, high});
+        if (wide_ >= 6 * unit) out.push_back({b.mover, dx + std::min(a.x, c.x), dy + std::min(a.y, c.y), wide_, high});
     }
     Body::Scene scene;
     b.has = 0;

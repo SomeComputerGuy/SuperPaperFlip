@@ -173,6 +173,7 @@ void SettingsView::ask(Dialog question, std::function<void(int)> answer) {
     question_ = std::move(question);
     answer_ = std::move(answer);
     asking_ = true;
+    held_ = dragged_ = sliding_ = false;
     turn_++;
     dialog_.open(question_);
 }

@@ -30,7 +30,12 @@ struct Sprite {
 inline float even(const Image& i) { return std::min(1.0f, std::sqrt((float)i.h / (float)i.w)); }
 using Words = std::function<std::string(const std::string& key)>;  // what to write for a message of the game; the app's thread
 inline float wide_of(const std::string& words, float tall) {       // about; only who draws the letters knows better
-    return tall * (0.52f * (float)std::ranges::count_if(words, [](char c) { return (c & 0xC0) != 0x80; }) + 0.45f);
+    float wide = 0.45f;
+    for (const char one : words) {
+        const auto c = (unsigned char)one;
+        if ((c & 0xC0) != 0x80) wide += (c >= 0xE3 && c <= 0xED) || c == 0xEF ? 1 : 0.52f;
+    }
+    return tall * wide;
 }
 
 class RoomMap {

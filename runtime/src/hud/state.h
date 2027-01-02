@@ -38,6 +38,7 @@ struct Fade {
 
 struct State {
     uint32_t steps;    // since the start; 0: nothing was read yet
+    uint32_t files;    // times that the game was at its title or its files
     uint32_t loads;    // states of the player that were loaded meanwhile: nothing from before counts then
     Moment moment;
     bool went_black;   // the picture was covered since the last look, if only for a moment
