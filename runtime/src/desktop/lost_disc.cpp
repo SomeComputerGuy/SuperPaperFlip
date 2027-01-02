@@ -72,7 +72,7 @@ void ask() {
 }
 
 void tick() {
-    if (!g_trying.valid()) return;
+    if (!g_trying.valid() || (!g_waits && g_view.asking())) return;
     if (!ready(g_trying)) {
         if (!g_slow && SDL_GetTicks() - g_since > kLong) g_slow = true, wait_for_it();
         return;

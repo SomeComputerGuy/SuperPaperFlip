@@ -88,6 +88,8 @@ void SettingsView::open(Rows page) {
     refill();
     zone_ = kRows;
     for (row_ = 0; row_ < (int)rows_.size() && (!can(row_) || rows_[row_].kind == Row::Title || rows_[row_].kind == Row::Delete); row_++) {}
+    if (row_ == (int)rows_.size())
+        for (row_ = 0; row_ < (int)rows_.size() && !can(row_); row_++) {}
     if (row_ == (int)rows_.size()) row_ = 0;
     settle();
 }

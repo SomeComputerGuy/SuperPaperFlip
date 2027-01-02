@@ -325,7 +325,7 @@ void event(const SDL_Event& e) {
 
 void tick() {
     static bool steam = false;
-    if (steam_overlay::open() != steam) steam = !steam, live::point(false, 0, 0), send();
+    if (steam_overlay::open() != steam) steam = !steam, drop_mouse(), live::point(false, 0, 0), send();
     next_notch(SDL_GetTicks());
     const Open* p = !g_held && !g_keys_used && options::number("rumble", 1) ? find(g_last) : nullptr;
     use_motor(p ? p->sdl : nullptr);

@@ -131,7 +131,7 @@ bool is_below(const fs::path& folder, const fs::path& path) { return std::mismat
 
 bool is_in(const fs::path& folder, const fs::path& path) {
     std::error_code e;
-    for (fs::path at = path; at.has_relative_path(); at = at.parent_path())
+    for (fs::path at = fs::canonical(path, e); at.has_relative_path(); at = at.parent_path())
         if (fs::equivalent(at, folder, e)) return true;
     return is_below(folder, path);
 }

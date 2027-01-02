@@ -286,6 +286,7 @@ void Stage::tell_info() {
 int Stage::frame(const ui::SetupPage& page) {
     turn_to(page);
     int result = kNothing;
+    if (!page_.list && !dialog_) repeat_at_ = 0;
     if (const Uint64 at = SDL_GetTicks(); repeat_at_ && at >= repeat_at_) {
         ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
         const int was = std::exchange(on.focus, on.neighbour(on.focus, held_x_, held_y_));

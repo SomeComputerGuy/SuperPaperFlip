@@ -717,7 +717,7 @@ void pad_button(const SDL_GamepadButtonEvent& e) {
 
 void pad_stick(const SDL_GamepadAxisEvent& e) {
     if (e.axis != SDL_GAMEPAD_AXIS_LEFTX && e.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
-    if (controls_menu::sticks_shown()) return (void)(g_axis = 0);
+    if (controls_menu::sticks_shown()) return (void)(g_axis = 0, g_repeat_at = 0);
     if (g_axis && g_axis_of != e.which && controls::about(g_axis_of).id) return;
     const int side = e.axis == SDL_GAMEPAD_AXIS_LEFTX ? 1 : 2;
     if (abs(e.value) < kRest && g_axis == side) {

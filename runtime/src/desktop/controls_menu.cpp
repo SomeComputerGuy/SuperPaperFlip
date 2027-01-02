@@ -405,7 +405,7 @@ void tick() {
         else if (p.down && g_captured == kNone) {
             g_captured = p.button;
             g_captured_on = p.pad;
-        } else if (!p.down && p.button == g_captured && p.pad == g_captured_on) choose_button(controls::about(p.pad), p.button);
+        } else if (!p.down && p.button == g_captured && p.pad == g_captured_on && controls::about(p.pad).id) choose_button(controls::about(p.pad), p.button);
     }
     if (g_captured != kNone && !controls::about(g_captured_on).id) g_captured = kNone;
     if (g_mode == Mode::Wait) {
