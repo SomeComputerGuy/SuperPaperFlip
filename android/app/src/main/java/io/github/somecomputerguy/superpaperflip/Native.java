@@ -131,7 +131,7 @@ final class Native {
     static native void setSurface(Surface surface);
     static native void setSecondSurface(Surface surface);  // for the same picture on the second screen (PAGE_GAME)
     static native void setPaused(boolean on);
-    static native void saveCaches();  // waits for it: Android may end the app at any time once it is left
+    static native void saveCaches();  // waits for it, a second at most: Android may end the app at any time once it is left
     static native boolean saving();
     static final int RUMBLES = 1, SCENE_HINT = 2, SCENE_FAST = 4, SLOW = 8, NONE_BETWEEN = 16, LOSSLESS_FAILED = 64;
     static native boolean discLost();            // the game's file can't be read: the game stands still until renewGame()

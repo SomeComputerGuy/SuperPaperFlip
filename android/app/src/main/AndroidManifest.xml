@@ -55,7 +55,7 @@
         <activity
             android:name=".MainActivity"
             android:theme="@style/GameTheme"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|touchscreen|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|touchscreen|keyboard|keyboardHidden|navigation|uiMode|density|mcc|mnc|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
             android:preferMinimalPostProcessing="true"

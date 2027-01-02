@@ -1033,6 +1033,11 @@ void save_caches() {
     pipeline_saver().wait_idle();
 }
 
+void save_caches(std::chrono::milliseconds wait_at_most) {
+    pipeline_saver().request();
+    pipeline_saver().wait_idle(wait_at_most);
+}
+
 static std::string g_driver_file;  // the installed driver asked for ("dir/lib"), or ""
 static bool g_driver_fallback = false;  // ... but the system's runs (libadrenotools falls back when it can't load it)
 namespace { ANativeWindow* present_window_snapshot(); ANativeWindow* drc_window_snapshot(); }

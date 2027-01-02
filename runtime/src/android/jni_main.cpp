@@ -671,7 +671,7 @@ JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean on) {
     audio::set_paused(on);
 }
 JNI_FN(void, saveCaches)(JNIEnv*, jclass) {
-    if (g_started) gfx::save_caches();
+    if (g_started) gfx::save_caches(std::chrono::seconds(1));
 }
 // save states: states.h
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { states::save(slot); }

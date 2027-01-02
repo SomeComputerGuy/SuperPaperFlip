@@ -106,9 +106,11 @@ final class BestSettings {
                 }
                 if (stopping[0] != null) {
                     stopping[0].dismiss();
+                    if (!a.inFront()) a.menuForReturn();
                     return;
                 }
                 d.dismiss();
+                if (r[0] == IDLE) a.menuForReturn();
                 show(a, options, now, r, changed);
             }
         }, EVERY);

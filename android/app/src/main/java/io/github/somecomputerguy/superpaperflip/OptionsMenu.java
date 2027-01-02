@@ -412,6 +412,8 @@ final class OptionsMenu extends Dialog {
 
     private boolean closing;
 
+    boolean closing() { return closing; }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);

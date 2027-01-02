@@ -34,7 +34,7 @@ final class FilePage {
     private GameDialog dialog;
     private LinearLayout list;
     private File at;
-    private int turn, filled;
+    private int turn, filled, request = MainActivity.ALLOW_FILES;
 
     FilePage(MainActivity a, int title, String[] endings, boolean own, Consumer<File> done) {
         this.a = a;
@@ -42,6 +42,11 @@ final class FilePage {
         this.endings = endings;
         this.own = own;
         this.done = done;
+    }
+
+    FilePage request(int code) {
+        request = code;
+        return this;
     }
 
     static boolean fits(String name, String[] endings) {
@@ -83,7 +88,7 @@ final class FilePage {
     private boolean ownHasAny() { return endings == null || a.imported(endings).length > 0; }
 
     private boolean openAccess() {
-        return openAccess(a, MainActivity.ALLOW_FILES, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+        return openAccess(a, request, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
     }
 
     /** Opens the page where Android allows something: `own`, the one for this app, or else `all`, the list of apps. */

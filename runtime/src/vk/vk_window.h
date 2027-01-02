@@ -24,6 +24,7 @@ bool picture_shared();  // it is there by now
 
 // write the Vulkan pipeline cache to disk (the app is going to the background)
 void save_caches();
+void save_caches(std::chrono::milliseconds wait_at_most);
 
 // performance overlay: {game fps, game frame time avg ms, worst ms, presented fps, frame generation GPU ms}
 // over the last second, {game frames so far, their seconds} (any thread)

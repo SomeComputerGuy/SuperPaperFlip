@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
+#include <chrono>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
@@ -46,6 +47,10 @@ public:
     void wait_idle() {
         std::unique_lock lock(mutex_);
         idle_.wait(lock, [&] { return !pending_ && !running_; });
+    }
+    void wait_idle(std::chrono::milliseconds at_most) {
+        std::unique_lock lock(mutex_);
+        idle_.wait_for(lock, at_most, [&] { return !pending_ && !running_; });
     }
     void stop() {
         {

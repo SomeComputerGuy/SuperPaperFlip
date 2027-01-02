@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
@@ -74,6 +75,7 @@ import java.util.function.Consumer;
 /** The start pages, and the game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
     static final int ALLOW_FILES = 2, ALLOW_FOLDERS = 8, PICK_FOLDER = 9;
+    private static final int GAME_PAGE = 1;
     static final int WITH = 8;  // above these bits a request says what its answer is for: Android may have ended the app by then
     private static final String TAG = "superpaperflip";
     static final String GAME = "game", GAME_NAME = "game_name", ACCEPTED = "game_accepted";
@@ -510,10 +512,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return s == null ? "" : s.substring(Math.max(s.lastIndexOf('/'), s.lastIndexOf(':')) + 1);
     }
 
+    static String nativePath(Uri file, ParcelFileDescriptor open) {
+        return ContentResolver.SCHEME_FILE.equals(file.getScheme()) ? file.getPath() : "fd:" + open.getFd();
+    }
+
     /** null: it is open; else why not, for notOpened() */
     static String openGame(Context c, Uri file, String language) {
         try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(file, "r")) {
-            return f == null ? "game_unreadable" : Native.openGame("fd:" + f.getFd(), language);
+            return f == null ? "game_unreadable" : Native.openGame(nativePath(file, f), language);
         } catch (FileNotFoundException | SecurityException e) {
             Log.w(TAG, "the game's file: " + CrashReport.kind(e));
             return "game_gone";
@@ -647,7 +653,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private FilePage gamePage() {
-        return filePage = new FilePage(this, R.string.setup_choose, GAME_FILES, true, f -> { if (f != null) open(Uri.fromFile(f)); });
+        return filePage = new FilePage(this, R.string.setup_choose, GAME_FILES, true, f -> { if (f != null) open(Uri.fromFile(f)); }).request(ALLOW_FILES | GAME_PAGE << WITH);
     }
 
     /** the player's files in importDir() that end so */
@@ -679,7 +685,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void took(int code, int result, Intent data) {
         final int request = code & (1 << WITH) - 1, with = code >> WITH;
-        if (request == ALLOW_FILES && filePage != null) filePage.allowed();
+        if (request == ALLOW_FILES) {
+            if (filePage != null) filePage.allowed();
+            else if (with == GAME_PAGE && !playing) gamePage().allowed();
+        }
         if (request == Updater.ALLOW || request == Updater.INSTALL) {
             updater.back(request, result);
             return;
@@ -1391,6 +1400,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private OptionsMenu openMenu;
     private int menusOpen, menusPausing;
+    private static boolean heldBefore;
 
     boolean inFront() { return resumed; }
     boolean menuIsOpen() { return menusOpen > 0; }
@@ -1521,7 +1531,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // who leaves the app comes back to the menu, not into the middle of a fight
-    private void menuForReturn() {
+    void menuForReturn() {
+        if (openMenu != null && openMenu.closing()) openMenu.dismiss();
         if (!playing || !openDialogs.isEmpty() || isFinishing() || isChangingConfigurations() || touch == null || touch.editing()) return;
         slowHint.hide();
         onMenu();
@@ -1714,7 +1725,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** null: the game goes on */
     private static Integer renewGame(Context c, Uri file) {
         try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(file, "r")) {
-            final String why = f == null ? "" : Native.renewGame("fd:" + f.getFd());
+            final String why = f == null ? "" : Native.renewGame(nativePath(file, f));
             return why == null ? null : why.equals("disc_lost_damaged") ? R.string.disc_lost_damaged : why.equals("disc_lost_other") || why.equals("game_wrong") ? R.string.disc_lost_other : R.string.disc_lost_still;
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "the game's file: " + CrashReport.kind(e));
@@ -2717,7 +2728,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void surfaceDestroyed(SurfaceHolder h) {
         ownSurface = null;
-        if (onTv.surface() == null) Native.setSurface(null);
+        if (onTv.surface() == null && (instance == null || instance == this)) Native.setSurface(null);
     }
 
     @Override
@@ -2746,6 +2757,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             onTv.tryAgain();
             tvChanged();
             motion.start();
+            if (heldBefore && menusPausing == 0) onMenu();
+            heldBefore = false;
             pauseGame();
             MenuMusic.play(this, menusOpen > 0);
         }
@@ -2786,7 +2799,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onDestroy() {
         jobs.gone(this);
+        heldBefore = playing && !isFinishing() && menusPausing > 0;
         for (Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
+        handler.removeCallbacks(leaveCheck);
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         onTv.release();
         if (instance == this) {
@@ -2842,7 +2857,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final int code = e.getKeyCode();
         final boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0, up = e.getAction() == KeyEvent.ACTION_UP;
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {  // Home / Guide, where the system passes it on
-            if (up) onMenu();
+            if (up && !touch.editing()) onMenu();
             return true;
         }
         if (code == KeyEvent.KEYCODE_BACK && !Pads.isPad(e.getDevice())) {

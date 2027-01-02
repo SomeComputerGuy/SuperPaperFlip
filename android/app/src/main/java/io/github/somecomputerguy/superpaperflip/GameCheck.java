@@ -32,7 +32,7 @@ final class GameCheck {
         new Thread(() -> {
             String[] found = {"", "", "", "game_unreadable"};
             try (ParcelFileDescriptor f = a.getContentResolver().openFileDescriptor(game, "r")) {
-                if (f != null) found = Native.checkGame("fd:" + f.getFd(), number);
+                if (f != null) found = Native.checkGame(MainActivity.nativePath(game, f), number);
             } catch (java.io.FileNotFoundException | SecurityException e) {
                 android.util.Log.w("superpaperflip", "the check of the game: " + CrashReport.kind(e));
                 found[3] = "game_gone";

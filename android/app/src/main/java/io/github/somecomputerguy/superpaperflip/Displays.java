@@ -33,7 +33,7 @@ final class Displays {
             int type = (Integer) Display.class.getMethod("getType").invoke(d);
             return type == EXTERNAL || type == WIFI;
         } catch (ReflectiveOperationException | RuntimeException e) {
-            return false;
+            return made != null && (made.getConnectionToSinkType() == DeviceProductInfo.CONNECTION_TO_SINK_DIRECT || made.getConnectionToSinkType() == DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE);
         }
     }
 
