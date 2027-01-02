@@ -348,7 +348,7 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
     if (sliding_ && (row_ != slid_row_ || turn_ != slid_turn_ || rows_[row_].kind != Row::Slider)) sliding_ = held_ = false, dragged_ = true;
     if (sliding_ && was_down) {
         if (down) slide_to(x);
-        else sliding_ = false;
+        else sliding_ = held_ = false;
         return;
     }
     if (down && was_down) {
@@ -375,7 +375,10 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
         zone_ = kFoot;
         foot_ = foot;
     }
+    const bool info = info_at_.contains(x, y), music = on_music && music_at_.contains(x, y), before = row >= 0 && rows_[row].kind == Row::Choice && places_[row].button.contains(x, y) && x < places_[row].button.cx();
+    const Target target{turn_, row, sub, tab, foot, info, music, before};
     if (down) {
+        pressed_ = target;
         held_ = view_.contains(x, y);
         dragged_ = false;
         press_y_ = y;
@@ -387,16 +390,15 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
         return;
     }
     if (!was_down) return;
-    const bool click = !dragged_;
+    const bool click = !dragged_ && target == pressed_;
     held_ = dragged_ = false;
     if (!click) return;
-    if (info_at_.contains(x, y)) return corner_asked(Corner::Info);
-    if (on_music && music_at_.contains(x, y)) return corner_asked(Corner::Music);
+    if (info) return corner_asked(Corner::Info);
+    if (music) return corner_asked(Corner::Music);
     if (tab >= 0) return choose_tab(tab);
     if (foot >= 0) return foot ? go_back() : quit_asked();
     if (row < 0 || sub < 0) return;
-    const Rect& b = places_[row].button;
-    press(rows_[row], sub, rows_[row].kind == Row::Choice && b.contains(x, y) && x < b.cx() ? -1 : 1);
+    press(rows_[row], sub, before ? -1 : 1);
 }
 
 float SettingsView::row_height(const Row& r, float width) const {

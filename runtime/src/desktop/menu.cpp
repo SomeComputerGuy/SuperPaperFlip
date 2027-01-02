@@ -256,23 +256,26 @@ void ask_reset(const ui::Rows& page) {
     sure("reset_page_title", text("reset_page_text") + "\n" + names, "reset_settings_go", [page] { reset_page(page); });
 }
 
-// `begin` leaves a note among the options for the next start (main.cpp), which comes at once. What it returns does the rest of
-// that on another thread; false, or nothing returned: it is not done, and `undo` takes the note back
-Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<std::function<bool()>()> begin, std::function<void()> undo = nullptr) {
+struct Order {
+    std::function<bool()> give;
+    std::function<void()> take_back;
+};
+
+Row restarting(const char* label, const char* hint, const char* go, const char* head, const char* words, const char* yes, std::function<Order()> order) {
     return {.kind = Row::Delete, .label = text(label), .hint = text(hint), .values = {text(go)}, .act = [=](int) {
-                sure(head, text(words), yes, [begin, undo] {
-                    const auto fail = [] { tell_now(text("folder_not_saved")); };
-                    const std::function<bool()> rest = begin();
-                    if (!rest) {
-                        if (undo) undo();
-                        return fail();
-                    }
-                    files_menu::work("files_reading", [rest, undo, fail]() -> Errands::Outcome {
-                        if (rest()) return {.now = nullptr, .say = [] { want(Wish::Restart); }};
-                        return {.now = undo, .say = files_menu::stopped() ? Errands::Then() : fail};
+                sure(head, text(words), yes, [order] {
+                    files_menu::work("files_reading", [o = order()]() -> Errands::Outcome {
+                        const bool given = o.give();
+                        if (given && !files_menu::stopped()) return {.now = nullptr, .say = [] { want(Wish::Restart); }, .restarts = true};
+                        o.take_back();
+                        return {.now = nullptr, .say = files_menu::stopped() ? Errands::Then() : [] { tell_now(text("folder_not_saved")); }};
                     }, true);
                 });
             }};
+}
+
+Order at_next_start(const char* option) {
+    return {[option] { return options::set(option, 1); }, [option] { options::set(option, 0); }};
 }
 
 Row to_title() {
@@ -305,7 +308,10 @@ std::vector<Row> saves() {
     for (Row& r : files_menu::rows()) rows.push_back(std::move(r));
     rows.insert(std::ranges::find(rows, text("opt_export"), &Row::label), {to_title(), new_game()});
     rows.push_back(heading("opt_group_delete"));
-    rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] { return [all = places::all()]() mutable { return all.order(folders::Kind::Save, files_menu::stopped); }; }));
+    rows.push_back(restarting("opt_delete_save", "opt_delete_save_hint", "delete_save_go", "delete_save_title", "delete_save_text", "delete_save_go", [] {
+        const auto all = std::make_shared<folders::Places>(places::all());
+        return Order{[all] { return all->order(folders::Kind::Save, files_menu::stopped); }, [all] { all->take_back(); }};
+    }));
     return rows;
 }
 
@@ -320,7 +326,7 @@ std::vector<Row> advanced() {
     rows.push_back(toggle("opt_record_thread", "opt_record_thread_hint", "record_thread", true));
     rows.push_back(toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false));
     rows.push_back(heading("opt_group_delete"));
-    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { return options::set("forget_shaders", 1) ? [] { return true; } : std::function<bool()>(); }));
+    rows.push_back(restarting("opt_shaders", "opt_shaders_hint", "delete_save_go", "opt_shaders", "clear_shaders_text", "clear_shaders_restart", [] { return at_next_start("forget_shaders"); }));
     return rows;
 }
 
@@ -497,14 +503,14 @@ std::vector<Row> game() {
             });
     }});
     if (!options::is_plain()) rows.push_back(safe_mode());
-    rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", [] {
-        return options::set("reset_settings", 1) ? [] { return true; } : std::function<bool()>();
-    }, [] { options::set("reset_settings", 0); }));
+    rows.push_back(restarting("opt_reset_settings", "opt_reset_settings_hint", "reset_settings_go", "reset_settings_title", "reset_settings_text", "reset_settings_go", [] { return at_next_start("reset_settings"); }));
     if (!places::by_launcher()) {
         rows.push_back(heading("opt_group_delete"));
         rows.push_back(restarting("opt_remove_game", "opt_remove_game_hint", "remove_game_go", "remove_game_title", "remove_game_text", "remove_game_go", [] {
-            return options::set("remove_game", 1) && options::set("game", "") ? [all = places::all()]() mutable { return all.order(folders::Kind::States, files_menu::stopped); } : std::function<bool()>();
-        }, [game = options::word("game")] { options::set("remove_game", 0), options::set("game", game); }));
+            const auto all = std::make_shared<folders::Places>(places::all());
+            return Order{[all] { return all->order(folders::Kind::States, files_menu::stopped) && options::set("remove_game", 1) && options::set("game", ""); },
+                         [all, game = options::word("game")] { options::set("remove_game", 0), options::set("game", game), all->take_back(); }};
+        }));
     }
     return rows;
 }
@@ -737,6 +743,8 @@ void load_unkept(const states::Last& r) {
 
 void watch_results() {
     states::Last r = states::last_result();
+    const bool replaces = g_saving || !g_view.asking();
+    const auto say = [&](std::function<void()> dialog) { is_open() && replaces ? dialog() : open_with(std::move(dialog)); };
     if (g_saving) {
         const Uint64 passed = SDL_GetTicks() - g_saving;
         const bool done = r.number != g_result && r.slot == g_saving_slot;
@@ -746,13 +754,10 @@ void watch_results() {
         if (r.result == states::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
     } else if (r.number == g_result) return;
     g_result = r.number;
-    if (r.result >= states::Result::UnkeptNoMemory) return is_open() ? load_unkept(r) : open_with([r] { load_unkept(r); });
+    if (r.result >= states::Result::UnkeptNoMemory) return say([r] { load_unkept(r); });
     if (r.slot == states::kQuickSlot && !is_open()) return overlay::say(result_text(r));
     if (r.result == states::Result::Loaded) return;
-    if (r.result != states::Result::Saved) {
-        if (is_open()) tell_now(result_text(r));
-        else tell(result_text(r));
-    }
+    if (r.result != states::Result::Saved) say([words = result_text(r)] { tell_now(words); });
     if (!is_open()) return;
     g_slots_read.ask(read_slots);
     g_refill_at = SDL_GetTicks() + kPictureLater;
@@ -903,7 +908,7 @@ Wish tick() {
     file_check::tick();
     lost_disc::tick();
     best_menu::tick();
-    if (!g_view.asking()) ask_next();
+    if (!g_leaving && !g_view.asking()) ask_next();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
         g_same_page = false;

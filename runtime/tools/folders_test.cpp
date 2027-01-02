@@ -370,6 +370,7 @@ int main(int argc, char** argv) {
     check(all.run({Kind::States, true, card / "states"}, copy) == Result::Done && read(card / "states/slot1.state") == "state" && load().at(Kind::States) == card / "states", "save states");
     all = load();
     check(!all.order(Kind::States, [] { return true; }) && load().carry_out() && fs::exists(card / "states/slot1.state"), "an order that the player takes back while the folders are read is none");
+    check(all.order(Kind::States) && all.take_back() && load().carry_out() && fs::exists(card / "states/slot1.state"), "nor is one that was taken back after it was noted");
     check(all.order(Kind::States) && load().carry_out() && fs::is_directory(card / "states") && fs::is_empty(card / "states") && !fs::exists(data / "states/slot1.state"), "all of them can be removed");
 
     Places moved;
