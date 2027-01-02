@@ -471,17 +471,15 @@ struct LevelMap::Body {
     void passage(Raster& to, const Field& k, const Facts::Way& f, const MapLevel& level) const {
         if (!f.row->passage || !f.end[0] || !f.end[1]) return;
         Spot p[2];
-        Rect r[2];
         for (const bool b : {false, true}) {
             const Paper paper = paper_of(*place_of(level, b ? f.link->b : f.link->a));
             const Spot world = paper.world(f.row->ends[b]);
-            p[b] = k.window.at(world.x, world.y), r[b] = paper.on(k.window);
+            p[b] = k.window.at(world.x, world.y);
         }
         const float door = kSmall.door * k.unit;
         std::vector<Spot> line;
         if (f.row->passage == 1) {
-            const bool left = r[0].x < r[1].x;  // the first room is the left one
-            line = {{left ? r[0].right() : r[0].x, p[0].y - door / 2}, {left ? r[1].x : r[1].right(), p[1].y - door / 2}};
+            line = {{p[0].x, p[0].y - door / 2}, {p[1].x, p[1].y - door / 2}};
         } else {
             const bool low = p[0].y > p[1].y;
             const float x = (p[0].x + p[1].x) / 2;
@@ -735,7 +733,7 @@ std::vector<Sprite> LevelMap::level(float w, float h, float seconds) {
                     // Over the edge at the left is where one looks for it; beside its room it has to be worth it
                     float cost = std::fabs(x - one.x) * 0.02f * unit + (side == Below ? 60 : side == Above ? 150 : 0) * unit * unit + 2 * one.h * std::max({0.0f, papers[i].x - x, x + one.w - papers[i].right()}) * 0.25f + (at.bottom() > h ? kMost : 0);
                     for (const Rect& o : taken) cost += 2 * cover(at, o);
-                    for (const Disc& o : discs) cost += 0.7f * cover(at, rect_of(scene.out[o.at]));
+                    for (const Disc& o : discs) cost += 3 * cover(at, rect_of(scene.out[o.at]));
                     for (size_t n = 0; n < papers.size(); n++) if (n != i) cost += (side == Below ? 3 : 1) * cover(at, papers[n]);  // over the edge between two it is taken for the lower one's
                     if (cost < least) least = cost, best = at;
                 }
@@ -753,6 +751,12 @@ std::vector<Sprite> LevelMap::level(float w, float h, float seconds) {
         const Spot at = k.window.at(me.x, me.y);
         Sprite one = Body::standing(head, at, size.head * unit);
         one.x = std::clamp(one.x, 0.0f, w - one.w) + under.x, one.y = std::max(0.0f, one.y) + under.y;
+        // The letter of the door where the player stands is seen over the head, or beside it at the top of the map
+        for (Sprite& letter : out)
+            if (letter.disc && cover(rect_of(letter), rect_of(one)) > 0.25f * letter.w * letter.h) {
+                if (one.y - under.y > 0.9f * letter.h) letter.y = one.y - 0.9f * letter.h;
+                else letter.x = one.x + one.w / 2 < w / 2 + under.x ? one.x + 0.9f * one.w : one.x - 0.9f * letter.w;
+            }
         out.push_back(one);
     }
     return out;
@@ -886,13 +890,13 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
         scene.told += std::string(" ") + (f.open ? "" : "shut ") + (f.on ? "^" : "") + row(f.link->a).name + ">" + (f.link->b < 0 ? "out" : row(f.link->b).name) + (f.open ? f.row->letter : "");
         if (!f.open) continue;
         const float door_x = one->sprite.x + one->sprite.w / 2 + dx, door_y = one->sprite.y + one->sprite.h / 2 + dy;
-        if (door_x < 0 || door_x > w || door_y < 0 || door_y > h) continue;  // what is written at the edge would be taken for another door's
+        if (!f.on && (door_x < 0 || door_x > w || door_y < 0 || door_y > h)) continue;  // only the way on is written at the edge, where it goes on
         const int other = one->at_b ? f.link->a : f.link->b;
         const std::string text = f.link->a == f.link->b || (one->at_b && f.link->what & ChapterLink::OneWay) ? std::string() : other < 0 ? b.name_of(f.link->out) : [&] { const std::string t = chapter_written(one->at_b ? f.link->b : f.link->a, other, b.now); return t.starts_with("place_") || t.starts_with("room_") || t.starts_with("dungeon_") || t.starts_with("in_") ? b.name_of(t) : t; }();
         std::vector<Sprite> parts;
         const auto same = [&](const Placed* o) { return o != one && o->x < one->x && one->x - o->x < 2 * kLarge.disc * unit && !std::strcmp(b.facts.ways[(size_t)o->way].row->letter, f.row->letter); };
         if (f.row->letter[0] && std::ranges::none_of(ends, same)) parts.push_back(b.disc(f, 0, 0, kLarge.disc * unit));  // two ways that end at one place have one letter
-        if (!text.empty()) parts.push_back(b.plate(text, 0, 0, kLarge.plate * unit, f.on));
+        if (!text.empty()) parts.push_back(b.plate(door_x < 0 ? "\u00AB " + text : door_x > w ? text + " \u00BB" : text, 0, 0, kLarge.plate * unit, f.on));
         if (parts.empty()) continue;
         float across = -gap;
         for (const Sprite& q : parts) across += q.w + gap;
@@ -905,7 +909,8 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, bool whole) 
                 const bool level = up >= 4;  // at the door's left or right
                 if (level && aside != 0) continue;
                 const float x = level ? up == 4 ? one->sprite.x - across - gap : one->sprite.x + one->sprite.w + gap : std::clamp(mid - across / 2 + aside * across, left, std::max(left, right - across));
-                const float y = level ? one->sprite.y + (one->sprite.h - high) / 2 : one->sprite.y - (high + gap) * (float)(up + 1) + gap;
+                const float beside = level ? one->sprite.y + (one->sprite.h - high) / 2 : one->sprite.y - (high + gap) * (float)(up + 1) + gap;
+                const float y = f.on ? std::clamp(beside, top, std::max(top, low - high)) : beside;
                 const Rect r{x, y, across, high};
                 float cost = 0.02f * across * high * (float)up + 0.01f * std::fabs(x + across / 2 - mid) * high + (x < left || x + across > right ? kMost : 0) + (y < top ? 3 * (top - y) * across : 0) + (y + high > low ? 3 * (y + high - low) * across : 0);
                 for (const Rect& o : taken) cost += cover(r, o);

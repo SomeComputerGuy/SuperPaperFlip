@@ -122,29 +122,29 @@ constexpr MapRoom kMapRooms[] = {
     {196, -2640, -5, 1250, 490, {-700, 550}, {-30, 460}},  // gn4_12: straight under the pipe
     {197, -1250, 69, 500, 260, {-250, 250}, {-30, 230}},  // gn4_13: pipe at the right end
     {0, 0, 0, 2665, 334, {-1415, 1250}, {-30, 304}},  // he1_01: start of the level
-    {5, 2915, 100, 450, 260, {-251, 199}, {-30, 230}},  // he1_06: the house at the right end of 1, and the room behind it at the height of its door
+    {5, 3615, -200, 450, 260, {-251, 199}, {-30, 230}},  // he1_06: the house at the right end of 1; apart, for signs of 1 stand at that end, and lower, for its name
     {2, 1540, -350, 425, 260, {-200, 225}, {-30, 230}},  // he1_03: straight under the pipe
-    {1, 1370, 450, 4496, 260, {-2896, 1600}, {-30, 230}},  // he1_02: the door in the middle of the back wall: behind, so above, door over door
-    {3, 6006, 450, 3996, 290, {-2896, 1100}, {-30, 260}},  // he1_04: next on the way
-    {4, 0, 830, 6000, 930, {-2900, 3100}, {-30, 900}},  // he1_05: the row is full: the way goes on in the next one
+    {1, 1370, 554, 4496, 260, {-2896, 1600}, {-30, 230}},  // he1_02: the door in the middle of the back wall: behind, so above, door over door
+    {3, 6006, 554, 3996, 290, {-2896, 1100}, {-30, 260}},  // he1_04: next on the way
+    {4, 0, 934, 6000, 930, {-2900, 3100}, {-30, 900}},  // he1_05: the row is full: the way goes on in the next one
     {6, 0, 0, 2499, 1040, {-800, 1699}, {-30, 1010}},  // he2_01: start of the level
-    {7, 2639, 900, 4310, 1440, {-810, 3500}, {-30, 1410}},  // he2_02: the high door at the right end: true height
-    {8, 7089, 2174, 3994, 332, {-2244, 1750}, {-57, 275}},  // he2_03: door at the top of the climb: true height
-    {9, 7391, 2596, 420, 260, {-219, 201}, {-30, 230}},  // he2_04: house behind the street: above its door
-    {10, 9751, 2596, 420, 260, {-196, 224}, {-30, 230}},  // he2_05: house behind the street: above its door
-    {11, 9183, 1824, 1000, 260, {-500, 500}, {-30, 230}},  // he2_06: straight under the pipe in the third house
-    {14, 10323, 1824, 420, 260, {-210, 210}, {-30, 230}},  // he2_09: next on the way
-    {12, 10433, 1474, 600, 260, {-300, 300}, {-30, 230}},  // he2_07: the hidden second door: below, for it stands in the middle of 9
-    {13, 8513, 1824, 420, 260, {-210, 210}, {-30, 230}},  // he2_08: its pipe goes down between two houses, beside the other: the free place under the street
+    {7, 2639, 915, 2155, 720, {-810, 3500}, {-30, 1410}},  // he2_02: the high door at the right end: true height
+    {8, 4934, 1523, 3994, 332, {-2244, 1750}, {-57, 275}},  // he2_03: door at the top of the climb: true height
+    {9, 5236, 2065, 420, 260, {-219, 201}, {-30, 230}},  // he2_04: house behind the street: above its door
+    {10, 7596, 2065, 420, 260, {-196, 224}, {-30, 230}},  // he2_05: house behind the street: above its door
+    {11, 7028, 1083, 1000, 260, {-500, 500}, {-30, 230}},  // he2_06: straight under the pipe in the third house
+    {14, 8168, 1083, 420, 260, {-210, 210}, {-30, 230}},  // he2_09: next on the way
+    {12, 8278, 643, 600, 260, {-300, 300}, {-30, 230}},  // he2_07: the hidden second door: below, for it stands in the middle of 9
+    {13, 6358, 1083, 420, 260, {-210, 210}, {-30, 230}},  // he2_08: its pipe goes down between two houses, beside the other: the free place under the street
     {15, 0, 0, 5018, 260, {-2509, 2509}, {-80, 180}},  // he3_01: start of the level
     {16, 5158, 0, 4008, 260, {-2004, 2004}, {-80, 180}},  // he3_02: door at the right end of 1
     {17, 7112, -720, 1600, 630, {-50, 1550}, {-30, 600}},  // he3_02/path: the hidden path in front of 2: in front, so below
     {18, 2355, 420, 4008, 465, {-2004, 2004}, {-80, 385}},  // he3_03: behind the red palm tree: door over door. 70 more, for room 6 lies lower
     {19, 6503, 470, 704, 260, {-104, 600}, {-30, 230}},  // he3_04: next on the way
     {20, 7807, 360, 500, 260, {-250, 250}, {-30, 230}},  // he3_05: the pipe goes down: lower than 4, at the free side
-    {21, 6103, 975, 2506, 390, {-1003, 1503}, {-30, 360}},  // he3_06: door in the back wall: above
-    {22, 4462, 1225, 1501, 260, {-752, 749}, {-30, 230}},  // he3_07: high door at the left end: true height
-    {23, 7256, 1455, 2625, 430, {-1000, 1625}, {-30, 400}},  // he3_08: door in the back wall: above
+    {21, 6103, 1075, 2506, 390, {-1003, 1503}, {-30, 360}},  // he3_06: door in the back wall: above
+    {22, 4462, 1325, 1501, 260, {-752, 749}, {-30, 230}},  // he3_07: high door at the left end: true height
+    {23, 7256, 1555, 2625, 430, {-1000, 1625}, {-30, 400}},  // he3_08: door in the back wall: above
     {24, 0, 0, 1500, 260, {-750, 750}, {-30, 230}},  // he4_01: start of the level
     {25, 1640, -50, 1774, 380, {-850, 924}, {-80, 300}},  // he4_02: door at the right end of 1, arrives at the left end
     {26, 3664, -25, 1700, 260, {-850, 850}, {-30, 230}},  // he4_03: next on the way, arrives at the left end
@@ -155,8 +155,8 @@ constexpr MapRoom kMapRooms[] = {
     {30, 2540, 545, 2050, 260, {-1000, 1050}, {-30, 230}},  // he4_07: next on the way, same height
     {31, 4840, 545, 1200, 1030, {-600, 600}, {-980, 50}},  // he4_08: next on the way: one arrives at the bottom of the shaft
     {32, 2295, 1145, 1250, 640, {-600, 650}, {-30, 610}},  // he4_09: true height of the door half way up the shaft; the free place there is over 7 and 8
-    {33, 2470, 1875, 3000, 260, {-1500, 1500}, {-30, 230}},  // he4_10: the pipe goes straight up into its ground
-    {34, 5720, 1725, 1200, 290, {-600, 600}, {-30, 260}},  // he4_11: next on the way, same height
+    {33, 2470, 1965, 3000, 260, {-1500, 1500}, {-30, 230}},  // he4_10: the pipe goes straight up into its ground
+    {34, 5720, 1815, 1200, 290, {-600, 600}, {-30, 260}},  // he4_11: next on the way, same height
     {354, 0, 0, 2041, 260, {-1044, 997}, {-30, 230}},  // ls1_01: start of the level
     {355, 2181, 0, 2000, 260, {-1000, 1000}, {-30, 230}},  // ls1_02: next on the way
     {356, 4321, 0, 2501, 840, {-1250, 1251}, {-30, 810}},  // ls1_03: next on the way
@@ -269,16 +269,16 @@ constexpr MapRoom kMapRooms[] = {
     {127, 1556, 920, 1010, 260, {-510, 500}, {-30, 230}},  // sp2_02: the locked door: above
     {134, 5418, 2030, 628, 260, {-312, 316}, {-30, 230}},  // sp2_09: straight over the pipe
     {131, 3300, 2030, 420, 260, {-210, 210}, {-30, 230}},  // sp2_06: house behind the village: above, clear of 10
-    {135, 0, 2480, 4512, 340, {-762, 3750}, {-30, 310}},  // sp2_10: the row is full: the way goes on in the next one
-    {130, 4652, 2480, 1603, 415, {-828, 775}, {-30, 385}},  // sp2_05: next on the way
-    {133, 6395, 2755, 420, 260, {-210, 210}, {-30, 230}},  // sp2_08: the last house
+    {135, 0, 2610, 4512, 340, {-762, 3750}, {-30, 310}},  // sp2_10: the row is full: the way goes on in the next one
+    {130, 4652, 2610, 1603, 415, {-828, 775}, {-30, 385}},  // sp2_05: next on the way
+    {133, 6395, 2885, 420, 260, {-210, 210}, {-30, 230}},  // sp2_08: the last house
     {136, 0, 0, 3800, 305, {-1750, 2050}, {-30, 275}},  // sp3_01: start of the level
     {137, 3940, -5, 1600, 296, {-850, 750}, {-30, 266}},  // sp3_02: the gate at the right end
     {138, 4620, 381, 750, 295, {-350, 400}, {-30, 265}},  // sp3_03: the second gate: above
     {139, 5790, -346, 1500, 1455, {-750, 750}, {-30, 1425}},  // sp3_04: the hole at the right end
     {140, 7430, 881, 1017, 325, {-512, 505}, {-30, 295}},  // sp3_05: the hole at the top right: true height
-    {141, 7540, 279, 2000, 330, {-1000, 1000}, {-30, 300}},  // sp3_06: holes in the middle and low on the right: between their heights
-    {142, 4640, -465, 500, 310, {-250, 250}, {-30, 280}},  // sp3_07: the hole low on the left
+    {141, 7540, 149, 2000, 330, {-1000, 1000}, {-30, 300}},  // sp3_06: holes in the middle and low on the right: between their heights
+    {142, 4640, -575, 500, 310, {-250, 250}, {-30, 280}},  // sp3_07: the hole low on the left
     {143, 0, 0, 993, 260, {-494, 499}, {-30, 230}},  // sp4_01: start of the level
     {144, 1133, 0, 1000, 315, {-500, 500}, {-30, 285}},  // sp4_02: next on the way
     {145, 2273, 0, 1000, 555, {-500, 500}, {-30, 525}},  // sp4_03: next on the way
@@ -314,11 +314,11 @@ constexpr MapRoom kMapRooms[] = {
     {99, 1465, 1983, 450, 260, {-225, 225}, {-30, 230}},  // ta3_05: pipe at the right: true height
     {95, 3100, 0, 600, 2330, {-300, 300}, {-30, 2300}},  // ta3_02: inside the tree: beside its outside, or the page were twice as high
     {102, 2210, 1814, 750, 296, {-375, 375}, {-30, 266}},  // ta3_08: pipe to the left, under the ceiling: true height
-    {96, 3100, 2420, 600, 260, {-300, 300}, {2270, 2530}},  // ta3_02/top: up the pipe through the ceiling
+    {96, 3100, 2500, 600, 260, {-300, 300}, {2270, 2530}},  // ta3_02/top: up the pipe through the ceiling
     {100, 3840, 1195, 1000, 260, {-500, 500}, {-30, 230}},  // ta3_06: pipe to the right: true height
     {101, 3840, 1700, 450, 260, {-250, 200}, {-30, 230}},  // ta3_07: pipe to the right, higher: true height
     {97, 5090, 1315, 3000, 1365, {-900, 2100}, {-230, 1135}},  // ta3_03: top of the tree: as high as the page allows, its end at the height of 4
-    {98, 7397, 965, 715, 260, {-418, 297}, {-30, 230}},  // ta3_04: down the pipe, on the ground again
+    {98, 7397, 885, 715, 260, {-418, 297}, {-30, 230}},  // ta3_04: down the pipe, on the ground again
     {103, 0, 0, 1018, 260, {-518, 500}, {-30, 230}},  // ta4_01: start of the level, first floor
     {105, 1158, 0, 500, 260, {-250, 250}, {-30, 230}},  // ta4_03: door at the right end of 1
     {106, 1798, 0, 1500, 260, {-750, 750}, {-30, 230}},  // ta4_04: right door of 3
