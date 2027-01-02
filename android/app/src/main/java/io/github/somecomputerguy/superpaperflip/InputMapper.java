@@ -13,14 +13,14 @@ import java.util.Locale;
 /** Which button of one controller does what in the game, how far its sticks are pushed, and what its maker calls its buttons. */
 final class InputMapper {
     static final int JUMP = 0, PIXL = 1, FLIP_TOO = 2, QUICK = 3, FLIP = 4, SHAKE = 5, SHAKE_TOO = 6, POINTER = 7, OPTIONS = 8, PLUS = 9, OPTIONS_TOO = 10,
-            UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, POINT_UP = 15, POINT_DOWN = 16, POINT_LEFT = 17, POINT_RIGHT = 18, SAVE_STATE = 19, LOAD_STATE = 20, MUTE = 21, FAST = 22, NEXT_CHARACTER = 23, NEXT_PIXL = 24, FUNCTIONS = 25;
+            UP = 11, DOWN = 12, LEFT = 13, RIGHT = 14, POINT_UP = 15, POINT_DOWN = 16, POINT_LEFT = 17, POINT_RIGHT = 18, SAVE_STATE = 19, LOAD_STATE = 20, MUTE = 21, FAST = 22, NEXT_CHARACTER = 23, NEXT_PIXL = 24, LEVEL_MAP = 25, FUNCTIONS = 26;
     // the bits of input::PadButton that do it (runtime/src/input/layout.h). PLUS is the game's menu. The game's code is
     // changed for that: its "-" opens the menu, as "+" does on a Wii, and the page of the Remote's buttons is left out
     private static final int[] BITS = {1 << 1, 1, 1 << 9, 1 << 2, 1 << 3, 1 << 10, 1 << 11, 1 << 8, 0, 1 << 13, 0, 1 << 4, 1 << 5, 1 << 6, 1 << 7,
-            0, 0, 0, 0, 0, 0, 0, 1 << 14, 0, 0};
+            0, 0, 0, 0, 0, 0, 0, 1 << 14, 0, 0, 0};
 
     // as the options list them
-    static final int[] ORDER = {JUMP, PIXL, FLIP, FLIP_TOO, QUICK, POINTER, SHAKE, SHAKE_TOO, PLUS, OPTIONS, OPTIONS_TOO, UP, DOWN, LEFT, RIGHT,
+    static final int[] ORDER = {JUMP, PIXL, FLIP, FLIP_TOO, QUICK, POINTER, SHAKE, SHAKE_TOO, PLUS, LEVEL_MAP, OPTIONS, OPTIONS_TOO, UP, DOWN, LEFT, RIGHT,
             POINT_UP, POINT_DOWN, POINT_LEFT, POINT_RIGHT, FAST, NEXT_CHARACTER, NEXT_PIXL, SAVE_STATE, LOAD_STATE, MUTE};
 
     static final String SETTING = "buttons", STICKS = "sticks";
@@ -32,7 +32,7 @@ final class InputMapper {
     final ButtonMap map;
     final int maker;
     final int[] sticks = {15, 100, 15, 100};  // dead zone and full push of the left stick, then of the right one, percent
-    private final boolean letters, known, any, rightStick;
+    private final boolean letters, known, any, rightStick, wiiRemote;
     private final String own;  // of its settings, after their names
 
     /** `d`: the controller, or null */
@@ -42,6 +42,7 @@ final class InputMapper {
         known = maker != OTHER || (d != null && d.getVendorId() == 0x0955);  // NVIDIA's own
         any = d == null;
         rightStick = d != null && rightStick(d) != null;
+        wiiRemote = wiiRemote(d);
         own = d == null ? "" : "@" + d.getDescriptor();
         map = new ButtonMap(usual());
         load(p.getString(SETTING + own, d == null || letters ? "" : p.getString(SETTING, "")));
@@ -62,7 +63,56 @@ final class InputMapper {
             u[QUICK] = y;
         }
         if (rightStick) u[POINTER] = 0;  // the stick points
+        if (wiiRemote) {
+            u[LEVEL_MAP] = u[OPTIONS];
+            u[OPTIONS] = 0;
+        } else if (rightStick) {
+            u[LEVEL_MAP] = KeyEvent.KEYCODE_BUTTON_L1;
+        } else {
+            u[LEVEL_MAP] = u[FLIP_TOO];
+            u[FLIP_TOO] = 0;
+        }
         return u;
+    }
+
+    private static boolean wiiRemote(InputDevice d) { return nintendo(d) && named(d, "wii remote") && !named(d, "classic") && !named(d, "pro controller"); }
+
+    boolean onlyHomeOpens() { return wiiRemote && !map.opensSettings(); }
+
+    static final int ACCEPTS = 1, LEAVES = 2, TO_MARIO = 4, GUIDE = 8, WAY_UP = 16, WAY_DOWN = 32, WAY_LEFT = 64, WAY_RIGHT = 128;
+
+    private int onMapAt(int place) {
+        final int select = selecting(), back = goingBack();
+        int seen = 0;
+        for (int f : new int[] {QUICK, FLIP, PIXL, JUMP}) {
+            final int code = map.usual[f];
+            if (code != select && code != back && seen++ == place) return code;
+        }
+        return 0;
+    }
+
+    int onMap(int code) {
+        if (code == 0 || code == map.code[LEVEL_MAP]) return 0;
+        if (code == selecting()) return ACCEPTS;
+        if (code == goingBack()) return LEAVES;
+        if (code == onMapAt(0)) return TO_MARIO;
+        if (code == onMapAt(1)) return GUIDE;
+        return switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP -> WAY_UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN -> WAY_DOWN;
+            case KeyEvent.KEYCODE_DPAD_LEFT -> WAY_LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT -> WAY_RIGHT;
+            default -> 0;
+        };
+    }
+
+    private String mapMark(int code) { return code == map.code[LEVEL_MAP] ? "" : shortMark(code); }
+
+    private String mapMarks(int one, int other) { return (mapMark(one) + " " + mapMark(other)).trim(); }
+
+    String[] mapMarks(Context c) {
+        return new String[] {wiiRemote ? "" : c.getString(R.string.stick_left), rightStick ? c.getString(R.string.stick_right) : mapMarks(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2), mapMark(selecting()), mapMark(onMapAt(0)),
+                mapMarks(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT), mapMarks(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN), mapMark(goingBack()), mapMark(onMapAt(1))};
     }
 
     /** the usual map, but the four on the right by their places on Nintendo's controllers */
@@ -270,6 +320,7 @@ final class InputMapper {
         n[FAST] = c.getString(R.string.act_fast);
         n[NEXT_CHARACTER] = c.getString(R.string.act_next_character);
         n[NEXT_PIXL] = c.getString(R.string.act_next_pixl);
+        n[LEVEL_MAP] = c.getString(R.string.page_level_map);
         return n;
     }
 

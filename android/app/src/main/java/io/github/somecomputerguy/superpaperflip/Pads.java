@@ -36,6 +36,8 @@ final class Pads {
     private KeyMap keys;
     private final Map<Integer, Integer> keysHeld = new HashMap<>();  // and what they do
     private boolean keysUsed;  // after the controller used last
+    private boolean onMap;
+    private final Set<Integer> mapKeys = new HashSet<>();
     private InputDevice keysOf;  // the keyboard or the remote used last
 
     static boolean isPad(InputDevice d) {
@@ -139,7 +141,7 @@ final class Pads {
     String optionsInUse(Context c) {
         if (device() == null || keysUsed) return remote(keysOf) ? c.getString(R.string.opt_back) : "Esc";
         final String name = inUse(c, InputMapper.OPTIONS);
-        return name.isEmpty() ? inUse(c, InputMapper.OPTIONS_TOO) : name;
+        return !name.isEmpty() ? name : map().onlyHomeOpens() ? "HOME" : inUse(c, InputMapper.OPTIONS_TOO);
     }
 
     /** it has keys, but not those of a keyboard */
@@ -180,7 +182,7 @@ final class Pads {
 
     private static boolean opensOptions(int function) { return function == InputMapper.OPTIONS || function == InputMapper.OPTIONS_TOO; }
 
-    private static boolean ofTheApp(int function) { return function >= InputMapper.SAVE_STATE && function <= InputMapper.MUTE || function == InputMapper.NEXT_CHARACTER || function == InputMapper.NEXT_PIXL; }
+    private static boolean ofTheApp(int function) { return function >= InputMapper.SAVE_STATE && function <= InputMapper.MUTE || function == InputMapper.NEXT_CHARACTER || function == InputMapper.NEXT_PIXL || function == InputMapper.LEVEL_MAP; }
 
     /** Is it the button or key for the options, and was it pressed just now? It opens them and closes them. A trigger comes as a key and
      *  as an axis, one after the other when it is pulled slowly: that is one press. Hears every key, in the game and in the menus. */
@@ -212,8 +214,51 @@ final class Pads {
         final Set<Integer> now = new HashSet<>(p.axes);
         now.addAll(p.keys.values());
         now.removeIf(f -> !ofTheApp(f));
-        if (act) for (int f : now) if (!p.heard.contains(f)) shortcut.accept(f);
+        if (act) for (int f : now) if (!p.heard.contains(f) && !(onMap && forMap(p, f))) shortcut.accept(f);
         p.heard = now;
+    }
+
+    private static boolean forMap(Pad p, int function) { return p.map.onMap(p.map.map.code[function]) != 0; }
+
+    void onMap(boolean on) {
+        onMap = on;
+        mapKeys.clear();
+    }
+
+    String[] mapMarks(Context c) { return device() != null && !keysUsed ? map().mapMarks(c) : keys.mapMarks(); }
+
+    int onMap(float[] push) {
+        int does = 0;
+        float x = 0, y = 0, zoom = 0;
+        for (Pad p : pads.values()) {
+            if (p.map == null) continue;
+            final Set<Integer> held = new HashSet<>(p.keys.keySet());
+            for (int f : p.axes) if (f >= 0) held.add(p.map.map.code[f]);
+            for (int code : held) does |= p.map.onMap(code);
+            x += p.pushed[0];
+            y += p.pushed[1];
+            zoom -= p.pushed[3];
+            final int own = p.map.map.code[InputMapper.LEVEL_MAP];
+            if (held.contains(KeyEvent.KEYCODE_BUTTON_R2) && own != KeyEvent.KEYCODE_BUTTON_R2) zoom++;
+            if (held.contains(KeyEvent.KEYCODE_BUTTON_L2) && own != KeyEvent.KEYCODE_BUTTON_L2) zoom--;
+        }
+        for (int code : mapKeys) does |= keys.onMap(code);
+        x += ((does & KeyMap.MOVE_RIGHT) != 0 ? 1 : 0) - ((does & KeyMap.MOVE_LEFT) != 0 ? 1 : 0);
+        y += ((does & KeyMap.MOVE_DOWN) != 0 ? 1 : 0) - ((does & KeyMap.MOVE_UP) != 0 ? 1 : 0);
+        zoom += ((does & KeyMap.CLOSER) != 0 ? 1 : 0) - ((does & KeyMap.FARTHER) != 0 ? 1 : 0);
+        final float far = Math.max(1, (float) Math.hypot(x, y));
+        push[0] = x / far;
+        push[1] = y / far;
+        push[2] = Math.max(-1, Math.min(1, zoom));
+        return does & 255;
+    }
+
+    private boolean mapKey(int code, boolean down, InputDevice from) {
+        if (!onMap || keys.onMap(code) == 0) return false;
+        if (!down) return mapKeys.remove(code);
+        mapKeys.add(code);
+        usedKeys(from);
+        return true;
     }
 
     /** true if it was a button of a controller or a key that does something */
@@ -222,6 +267,7 @@ final class Pads {
         final boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (!down && e.getAction() != KeyEvent.ACTION_UP) return false;
         if (!isPad(e.getDevice())) {
+            if (mapKey(code, down, e.getDevice())) return true;
             if (code != KeyEvent.KEYCODE_ESCAPE) return keyboard(code, down, e.getRepeatCount() == 0, e.getDevice());
             if (optionsPressed(e)) options.run();
             return true;
@@ -266,6 +312,7 @@ final class Pads {
 
     /** true if it was a button or the wheel of the mouse that does something */
     boolean mouse(MotionEvent e) {
+        if (onMap) return false;
         final int notch = KeyMap.wheel(e), button = KeyMap.mouseButton(e);
         if (notch == 0) return button != 0 && keyboard(button, e.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS, true, null);
         if (keys.function(notch) < 0) return false;
@@ -364,6 +411,7 @@ final class Pads {
             return now;
         });
         keysHeld.clear();
+        mapKeys.clear();
         send();
     }
 

@@ -119,6 +119,11 @@ final class ButtonMap {
             code[i] = Math.max(0, all[i]);
             lent[i] = Math.max(0, -all[i]);
         }
+        for (int i = f.length; i < code.length; i++) {
+            boolean free = owner(usual[i]) < 0;
+            for (int l : lent) free &= l != usual[i];
+            if (free) code[i] = usual[i];
+        }
         return true;
     }
 }

@@ -48,6 +48,7 @@ final class LevelPage extends View {
     private static final float SMALLEST = 0.62f;  // of a text's size: a word that would have to be smaller to fit is broken instead
 
     private final MainActivity activity;
+    private final boolean over;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), smooth = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path round = new Path();
     private final RectF place = new RectF();
@@ -55,10 +56,13 @@ final class LevelPage extends View {
     private final Map<Integer, Bitmap> pictures = new HashMap<>();
     private final Map<Integer, String> texts = new HashMap<>();
 
-    LevelPage(Context c, MainActivity activity) {
+    LevelPage(Context c, MainActivity activity, boolean over) {
         super(c);
         this.activity = activity;
+        this.over = over;
     }
+
+    private int read(float seconds) { return over ? Native.overPieces(wide(), tall(), seconds, room) : Native.secondPieces(wide(), tall(), seconds, room); }
 
     private int wide() { return getWidth() - getPaddingLeft() - getPaddingRight(); }
     private int tall() { return getHeight() - getPaddingTop() - getPaddingBottom(); }
@@ -80,10 +84,10 @@ final class LevelPage extends View {
     void show(float seconds) {
         keepClear();
         if (wide() <= 0 || tall() <= 0) return;
-        int count = Native.secondPieces(wide(), tall(), seconds, room);
+        int count = read(seconds);
         if (count * Native.PIECE > room.length) {
             room = new float[count * Native.PIECE * 2];
-            count = Native.secondPieces(wide(), tall(), 0, room);
+            count = read(0);
         }
         if (Arrays.equals(room, 0, count * Native.PIECE, pieces, 0, pieces.length)) return;
         pieces = Arrays.copyOf(room, count * Native.PIECE);
@@ -118,6 +122,7 @@ final class LevelPage extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (!isEnabled()) return false;
         int what = e.getActionMasked();
         int now = what == MotionEvent.ACTION_DOWN ? DOWN : what == MotionEvent.ACTION_UP ? UP : what == MotionEvent.ACTION_CANCEL ? LOST
                 : what == MotionEvent.ACTION_MOVE || what == MotionEvent.ACTION_POINTER_DOWN || what == MotionEvent.ACTION_POINTER_UP ? MOVES : -1;
@@ -140,7 +145,10 @@ final class LevelPage extends View {
     }
 
     private void touched(int what, float x, float y, int fingers, float apart) {
-        int then = Native.secondTouch(what, x, y, fingers, apart);
+        act(Native.secondTouch(what, x, y, fingers, apart));
+    }
+
+    void act(int then) {
         int sound = SOUND[then & 15];
         if (sound >= 0) MenuSounds.play(activity, sound);
         if ((then & OWN_MENU) != 0) activity.switchOptions();
@@ -149,7 +157,7 @@ final class LevelPage extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.drawColor(Color.BLACK);
+        if (!over) canvas.drawColor(Color.BLACK);
         canvas.translate(getPaddingLeft(), getPaddingTop());
         Typeface letters = Lettering.ready(getContext()) ? Lettering.face() : Typeface.DEFAULT_BOLD;
         for (int i = 0; i < pieces.length; i += Native.PIECE) {

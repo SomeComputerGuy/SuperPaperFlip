@@ -298,6 +298,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("mono", prefs.getBoolean("mono", false) ? 1 : 0);
         SafeStart.option("record_thread", prefs.getBoolean("record_thread", true) ? 1 : 0);
         applyLevelPage();
+        SafeStart.option("level_map", levelMap() ? 1 : 0);
         applySound();
     }
 
@@ -1413,6 +1414,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (optionsOnce.shown()) optionsOnce.done();
+        endMap();
         showMenu(new OptionsMenu(this));
     }
 
@@ -1930,13 +1932,48 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 Native.setOption("muted", muted ? 1 : 0);
                 say(getString(muted ? R.string.sound_off : R.string.sound_on));
                 break;
-            case InputMapper.NEXT_CHARACTER: Native.setOption("switch", Native.NEXT_CHARACTER); break;
-            case InputMapper.NEXT_PIXL: Native.setOption("switch", Native.NEXT_PIXL); break;
+            case InputMapper.LEVEL_MAP: switchMap(); break;
+            case InputMapper.NEXT_CHARACTER: if (!Native.mapOpen()) Native.setOption("switch", Native.NEXT_CHARACTER); break;
+            case InputMapper.NEXT_PIXL: if (!Native.mapOpen()) Native.setOption("switch", Native.NEXT_PIXL); break;
             default: break;
         }
     }
 
     static boolean muted() { return muted; }
+
+    private MapOver mapOver;
+
+    boolean levelMap() { return prefs.getBoolean("level_map", true); }
+
+    private void switchMap() {
+        if (!Native.mapOpen()) {
+            openMap();
+            return;
+        }
+        MenuSounds.play(this, MenuSounds.CANCEL);
+        Native.askMap(false);
+    }
+
+    void openMap() {
+        final FrameLayout over = overPicture();
+        if (!levelMap() || SafeStart.on || over == null) return;
+        if (mapOver != null && mapOver.getParent() != over) mapGone(mapOver);
+        if (mapOver == null) over.addView(mapOver = new MapOver(this, pads), new FrameLayout.LayoutParams(-1, -1));
+        Native.askMap(true);
+    }
+
+    private void endMap() {
+        Native.askMap(false);
+        if (mapOver != null) mapGone(mapOver);
+    }
+
+    LevelPage levelPageBelow() { return second.levelPage(); }
+
+    void mapGone(MapOver which) {
+        which.end();
+        if (which.getParent() != null) ((ViewGroup) which.getParent()).removeView(which);
+        if (which == mapOver) mapOver = null;
+    }
 
     private void say(String words) { if (!isFinishing() && !isDestroyed()) Toast.makeText(this, words, Toast.LENGTH_SHORT).show(); }
 
@@ -2471,6 +2508,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the picture came to the TV or left it */
     void tvShown() {
         if (!playing || touch == null) return;
+        endMap();
         Native.setSurface(onTv.surface() != null ? onTv.surface() : ownSurface);
         lookAtTv();
     }
@@ -2540,6 +2578,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         pauseGame();
         tvChanged();
+        endMap();
         begun = true;
         if (first) toGoOn = leaveState();
         if (toGoOn) goOnWhereLeft();
@@ -2791,7 +2830,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (code == KeyEvent.KEYCODE_BACK && !Pads.isPad(e.getDevice())) {
             if (pads.keys().ownBack(e)) return true;
             if (!Native.gameShown()) return false;
-            if (up && backDown && !e.isCanceled()) onMenu();
+            if (up && backDown && !e.isCanceled()) {
+                if (Native.mapOpen()) switchMap();
+                else onMenu();
+            }
             backDown = first || down && backDown;
             return true;
         }
@@ -2812,7 +2854,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) ownClick = playing && pads.keys().ownClick(e);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) ownClick = playing && !Native.mapOpen() && pads.keys().ownClick(e);
         return ownClick || !playing && ignoresInput() || super.dispatchTouchEvent(e);
     }
 

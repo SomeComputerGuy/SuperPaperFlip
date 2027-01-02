@@ -47,6 +47,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private boolean wanted;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable again = this::update;
+    private LevelPage shown;
     private int first = -1;  // the display of the app itself; -1: look again whether it is a TV
     private boolean onTv;
     private int failed = -1, tries;  // the display that did not take the picture, and how often
@@ -132,6 +133,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         return Native.secondPage(there, activity.allOnTv(), onTv, wanted, activity.gameHeld(), seconds, look);
     }
 
+    LevelPage levelPage() { return frame() != null ? shown : null; }
+
     boolean there() { return second() != null; }
 
     /** where the page is now, or null */
@@ -174,7 +177,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         still.setImageResource(wide ? R.drawable.second_screen_wide : R.drawable.second_screen);
         still.setScaleType(ImageView.ScaleType.CENTER_CROP);
         all.addView(still);
-        LevelPage level = new LevelPage(c, activity);
+        LevelPage level = new LevelPage(c, activity, false);
         View dark = new View(c);
         dark.setBackgroundColor(Color.BLACK);
         Curtain curtain = new Curtain(c);
@@ -247,6 +250,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
                 invalidate();
             }
             level.setVisibility(page == Native.PAGE_LEVEL ? VISIBLE : INVISIBLE);
+            shown = page == Native.PAGE_LEVEL ? level : null;
             close.setVisibility(page == Native.PAGE_TITLE && activity.optionsOnTop() ? VISIBLE : INVISIBLE);
             if (page == Native.PAGE_LEVEL) level.show(seconds);
             if (page != Native.PAGE_TITLE && page != Native.PAGE_DARK && page != Native.PAGE_FILES) return;

@@ -30,6 +30,7 @@
 #include "../hud/plan.h"
 #include "../input/layout.h"
 #include "../live.h"
+#include "../map_page.h"
 #include "../menu_sounds.h"
 #include "../platform.h"
 #include "../prepare.h"
@@ -41,6 +42,7 @@
 #include "../setup_songs.h"
 #include "../system/ios.h"
 #include "../system/captions.h"
+#include "../system/map_hold.h"
 #include "../system/mods.h"
 #include "../system/rate.h"
 #include "../system/scenes.h"
@@ -498,6 +500,8 @@ static struct {
     std::unique_ptr<hud::LevelPage> page;
     const std::vector<hud::Piece>* pieces = nullptr;
     hud::Choices choices;
+    map_page::Over over;
+    bool over_open = false;
     std::atomic<bool> disc_back{false};  // what could not be read meanwhile is asked for again, by a new page
 } g_second;
 JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
@@ -508,10 +512,16 @@ JNI_FN(void, placeSecondScene)(JNIEnv*, jclass, jfloat w, jfloat h) {
 // Its pictures are read beside the game, which takes seconds: it is made in the black of the game's start, or anew when a lost disc is back.
 void level_page() {
     if (g_second.page) return;
-    g_second.page = std::make_unique<hud::LevelPage>(hud::LevelPage::From{[disc = g_game->disc(), larger = larger()] { return art::read_signs(*disc, larger); }, art::read_icons(g_game->disc(), larger()),
-        mods::message, [](int item) { return mods::item_name((uint32_t)item); }, [](int item) { return mods::item_icon((uint32_t)item); }, [disc = g_game->disc()](const std::string& path, std::vector<uint8_t>& out) { return disc->file(path, out); },
-        [disc = g_game->disc(), larger = larger()](const std::string& name) { return art::figure_sign(*disc, name, "", art::kSignTall, larger); }});
-    g_second.page->choose(g_second.choices);
+    g_second.page = map_page::make(g_game->disc(), larger(), g_second.choices);
+}
+static void drop_page() {
+    g_second.pieces = nullptr;
+    if (g_second.page) std::thread([old = std::move(g_second.page)] {}).detach();
+}
+static bool disc_came_back() {
+    if (!g_second.disc_back.exchange(false)) return false;
+    if (g_second.page) drop_page(), level_page();
+    return true;
 }
 // The shapes of the game's fades. The app's main thread draws them and must not wait for the disc.
 static struct Fades {
@@ -539,17 +549,11 @@ static struct Fades {
 JNI_FN(jint, secondPage)(JNIEnv* env, jclass, jboolean there, jboolean dark, jboolean on_tv, jboolean front, jboolean menu, jfloat seconds, jfloatArray look) {
     hud::Plan& plan = g_second.plan;
     hud::Device& d = g_screens;
-    const bool back = g_second.disc_back.exchange(false);
-    if (back) g_fades.again = true, g_fades.look_again();
-    if (back && g_second.page) {
-        g_second.pieces = nullptr;
-        std::thread([old = std::move(g_second.page)] {}).detach();  // its end waits for what it is reading
-        level_page();
-    }
+    if (disc_came_back()) g_fades.again = true, g_fades.look_again();
     d.second = there, d.dark = dark, d.on_tv = on_tv, d.front = front, d.menu = menu, d.game_there = gfx::picture_shared(), d.level_there = !g_second.page || g_second.page->there();
     d.phase = !g_started ? hud::Device::kSetup : gfx::game_shown() ? hud::Device::kPlaying : hud::Device::kStarting;
     d.known = hud::connected();
-    hud::watch(hud::reads(d));
+    hud::watch(hud::reads(d) || g_second.over_open);
     const hud::State& s = g_second.state = hud::shown(g_started ? live::drawn() : 0, &g_second.live);
     plan = hud::next(plan, d, s, seconds);
     gfx::share_picture(plan.wants_game);
@@ -569,14 +573,31 @@ JNI_FN(jobject, fadeShape)(JNIEnv* env, jclass, jint shape, jintArray size) {
     return env->NewDirectByteBuffer(p.pixels.data(), (jlong)(p.pixels.size() * 4));
 }
 // What is on the level's page, after secondPage(). In `to` for each piece the numbers of hud::Piece in their order; if they don't fit, how many pieces there are and nothing in it.
-JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, jfloatArray to) {
-    if (!g_game || !g_started) return 0;
-    level_page();
-    const auto& all = *(g_second.pieces = &g_second.page->show(g_second.plan, g_second.state, g_second.live, (float)w, (float)h, seconds));
+static jint give_pieces(JNIEnv* env, const std::vector<hud::Piece>& all, jfloatArray to) {
+    g_second.pieces = &all;
     std::vector<jfloat> out;
     for (const hud::Piece& p : all) out.insert(out.end(), {(jfloat)p.kind, p.x, p.y, p.w, p.h, p.alpha, (jfloat)p.colour, (jfloat)p.which, p.size, (jfloat)p.align, (jfloat)p.count});
     if ((jsize)out.size() <= env->GetArrayLength(to)) env->SetFloatArrayRegion(to, 0, (jsize)out.size(), out.data());
     return (jint)all.size();
+}
+JNI_FN(jint, secondPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, jfloatArray to) {
+    if (!g_game || !g_started) return 0;
+    level_page();
+    return give_pieces(env, g_second.page->show(g_second.plan, g_second.state, g_second.live, (float)w, (float)h, seconds), to);
+}
+JNI_FN(jint, overPieces)(JNIEnv* env, jclass, jint w, jint h, jfloat seconds, jfloatArray to) {
+    if (!g_second.page) return 0;
+    return give_pieces(env, g_second.over.show(*g_second.page, (float)w, (float)h, seconds), to);
+}
+JNI_FN(void, overPage)(JNIEnv* env, jclass, jboolean open, jfloat seconds, jfloatArray look) {
+    g_second.over_open = open;
+    hud::watch(hud::reads(g_screens) || open);
+    if (open && disc_came_back()) g_fades.again = true, g_fades.look_again();
+    std::shared_ptr<const hud::Live> live;
+    const hud::State state = open ? hud::shown(live::drawn(), &live) : hud::State{};
+    g_second.over.step(open, g_second.page && g_second.page->there(), state, std::move(live), seconds);
+    const jfloat is[] = {g_second.over.ground(), g_second.over.page()};
+    env->SetFloatArrayRegion(look, 0, (jsize)std::size(is), is);
 }
 // The picture of a piece of the last secondPieces(), as a bitmap has it; it is there until the next one.
 JNI_FN(jobject, secondPicture)(JNIEnv* env, jclass, jint piece, jintArray size) {
@@ -585,7 +606,7 @@ JNI_FN(jobject, secondPicture)(JNIEnv* env, jclass, jint piece, jintArray size) 
     env->SetIntArrayRegion(size, 0, 2, is);
     return env->NewDirectByteBuffer((void*)i.pixels.data(), (jlong)i.pixels.size());
 }
-JNI_FN(jstring, secondText)(JNIEnv* env, jclass, jint which) { return env->NewStringUTF(g_second.page->text(which).c_str()); }
+JNI_FN(jstring, secondText)(JNIEnv* env, jclass, jint which) { return env->NewStringUTF(g_second.page ? g_second.page->text(which).c_str() : ""); }
 // What is read aloud of the last secondPieces(): for each the numbers of hud::Spoken in their order. Returns how many there are; none is in `to` if they don't fit.
 JNI_FN(jint, secondSpoken)(JNIEnv* env, jclass, jfloatArray to) {
     if (!g_second.page) return 0;
@@ -596,15 +617,27 @@ JNI_FN(jint, secondSpoken)(JNIEnv* env, jclass, jfloatArray to) {
     return (jint)all.size();
 }
 // A finger on the level's page (hud::Finger). Returns what the app has to do for it: the sound of its menus (hud::Order::Sound), 16 to open or close its own menu, 32 to keep what is from bit 8 on: "page_filters".
-JNI_FN(jint, secondTouch)(JNIEnv*, jclass, jint what, jfloat x, jfloat y, jint fingers, jfloat apart) {
-    if (!g_second.page) return 0;
-    const hud::Order order = g_second.page->touch((hud::Finger)what, x, y, fingers, apart);
-    if (order.what == hud::Order::Switch) mods::set_option("switch", order.value);
-    if (order.what == hud::Order::Refused) mods::set_option("refused", 1);
-    if (order.what == hud::Order::GameMenu) live::controls().tap(input::kMinus);
+static jint order_done(const hud::Order& order) {
+    map_page::carry_out(order);
     if (order.what == hud::Order::Filters) g_second.choices.hidden = (uint32_t)order.value;
     return order.sound | (order.what == hud::Order::OwnMenu ? 16 : 0) | (order.what == hud::Order::Filters ? 32 | order.value << 8 : 0);
 }
+JNI_FN(jint, secondTouch)(JNIEnv*, jclass, jint what, jfloat x, jfloat y, jint fingers, jfloat apart) { return g_second.page ? order_done(g_second.page->touch((hud::Finger)what, x, y, fingers, apart)) : 0; }
+JNI_FN(jint, steerPage)(JNIEnv*, jclass, jint keys, jfloat x, jfloat y, jfloat zoom, jfloat seconds) { return g_second.page ? order_done(g_second.page->steer({(uint32_t)keys, x, y, zoom}, seconds)) : 0; }
+JNI_FN(void, handPage)(JNIEnv* env, jclass, jboolean on, jobjectArray marks) {
+    if (!g_second.page) return;
+    std::string is[8];
+    for (jsize i = 0; i < (jsize)std::size(is) && i < env->GetArrayLength(marks); i++) is[i] = jstr(env, (jstring)env->GetObjectArrayElement(marks, i));
+    g_second.page->hand(on, {is[0], is[1], is[2], is[3], is[4], is[5], is[6], is[7]});
+}
+JNI_FN(void, askMap)(JNIEnv*, jclass, jboolean open) {
+    if (!open) return map_hold::close();
+    if (!g_game || !g_started || !hud::connected()) return;
+    level_page();
+    map_hold::open();
+}
+JNI_FN(jboolean, mapOpen)(JNIEnv*, jclass) { return map_hold::is_open(); }
+JNI_FN(jboolean, mapAsked)(JNIEnv*, jclass) { return map_hold::wanted(); }
 JNI_FN(void, secondWheel)(JNIEnv*, jclass, jfloat steps, jfloat x, jfloat y) {
     if (g_second.page) g_second.page->wheel(steps, x, y);
 }
@@ -749,7 +782,14 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "muted") audio::set_muted(value != 0);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "detailed_log") platform::set_detailed_log(value != 0);
-    else if (n == "level_page") g_screens.level_page = value != 0;
+    else if (n == "level_page") {
+        g_screens.level_page = value != 0;
+        if (!value && !map_hold::on()) drop_page();
+    }
+    else if (n == "level_map") {
+        mods::set_option(n, value);
+        if (!value && !g_screens.level_page) drop_page();
+    }
     else if (n == "page_spoilers" || n == "page_filters" || n == "page_boss_hp") {
         if (n == "page_spoilers") g_second.choices.spoilers = std::clamp(value, 0, hud::kSpoilers - 1);
         else if (n == "page_boss_hp") g_second.choices.boss_hp = value != 0;
