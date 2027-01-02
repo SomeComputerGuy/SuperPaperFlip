@@ -83,14 +83,14 @@ void DialogView::words(Canvas& c, Rect in, float top, bool centre) const {
     }
 }
 
-void DialogView::toggle(Canvas& c, const Dialog::Toggle& t, Rect to, bool focused, bool down) const {
+void DialogView::toggle(Canvas& c, const Dialog::Toggle& t, Rect to, bool focused, bool down, float text_scale) const {
     constexpr Color kGlow = 0xFFFFF4AE, kEdge = 0xFFF2D21C;
     c.round(to, 14 * d_, focused ? kGlow : 0x1F000000);
     if (focused) ring(c, to, 14 * d_, 3 * d_, kEdge);
     const Rect button{to.right() - (kToggleRight + kSwitch) * d_, to.cy() - kSwitchTall / 2 * d_, kSwitch * d_, kSwitchTall * d_};
     const std::u32string label = wide(t.label);
     const Font& f = font(kGame, label);
-    const float x = to.x + kToggleLeft * d_, room = button.x - x - 6 * d_, size = std::min(17 * kSp * d_, 17 * kSp * d_ * room / std::max(1.0f, f.width(label, 17 * kSp * d_)));
+    const float x = to.x + kToggleLeft * d_, room = button.x - x - 6 * d_, usual = 17 * kSp * d_ * text_scale, size = std::min(usual, usual * room / std::max(1.0f, f.width(label, usual)));
     f.draw(c, label, x, to.cy() - f.height(size) / 2, size, kPlainInk, kPlainInk);
     const Button b{ui::text(t.on ? "opt_on" : "opt_off")};
     art_button(c, b, button, 15 * kSp * d_, d_, focused, down);
@@ -221,7 +221,7 @@ void DialogView::draw(Canvas& c, const Dialog& q, float d, float seconds, Rect w
     at_.assign(n + m, {});
     for (int i = 0; i < m; i++) {
         at_[n + i] = {in.x, y + kToggleGap * d, in.w, kToggle * d};
-        toggle(c, q.toggles[i], at_[n + i], n + i == focus, n + i == focus && n + i == pressed);
+        toggle(c, q.toggles[i], at_[n + i], n + i == focus, n + i == focus && n + i == pressed, text_scale);
         y += (kToggle + kToggleGap) * d;
     }
     y += over_buttons;

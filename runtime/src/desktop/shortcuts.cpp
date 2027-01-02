@@ -25,7 +25,7 @@ void run(int function) {
     static bool silent = false;
     if (!windows::shown() || states::waits_at_start()) return;
     switch (function) {
-    case pad_map::kSaveState: states::save(states::kQuickSlot); break;
+    case pad_map::kSaveState: g_quick.drop(); states::save(states::kQuickSlot); break;
     case pad_map::kLoadState:
         g_quick.ask([] { return states::slot(states::kQuickSlot).used; });
         g_told = false;

@@ -170,6 +170,7 @@ void full_screen(bool on) {
     if (done || !on || !SDL_GetWindowFullscreenMode(w)) return;
     LOG("[window] the display does not switch: %s", SDL_GetError());
     SDL_SetWindowFullscreenMode(w, nullptr);
+    display_keeper::stop();
     SDL_SetWindowFullscreen(w, true);
 }
 

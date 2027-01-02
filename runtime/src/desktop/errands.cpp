@@ -1,5 +1,6 @@
 #include "errands.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace desktop {
@@ -15,7 +16,7 @@ void Errands::look(Read read) {
 }
 
 void Errands::work(const char* status, Change change, bool can_stop) {
-    Next next{status, std::move(change), can_stop, std::chrono::steady_clock::now(), {menu_.turn(), false}};
+    Next next{status, std::move(change), can_stop, std::chrono::steady_clock::now(), {menu_.turn(), false}, ++numbers_};
     change_.waits() ? next_.push_back(std::move(next)) : begin(std::move(next));
 }
 
@@ -30,14 +31,14 @@ void Errands::begin(Next next) {
 void Errands::end_change(Outcome outcome) {
     const unsigned turn = menu_.turn();
     const auto shown = [turn](const Dialog& d) { return d.shown && d.turn == turn; };
-    if (shown(change_at_) || (!next_.empty() && shown(next_.back().at))) menu_.dismiss();
+    if (shown(change_at_) || std::ranges::any_of(next_, [&](const Next& n) { return shown(n.at); })) menu_.dismiss();
     change_at_.shown = false;
     for (Next& n : next_)
         if (n.at.turn == turn) n.at = {menu_.turn(), false};
     if (outcome.now) outcome.now();
     if (outcome.say) menu_.say(std::move(outcome.say));
     if (outcome.restarts) next_.clear();
-    if (next_.empty()) return;
+    if (next_.empty() || change_.waits()) return;
     Next next = std::move(next_.front());
     next_.pop_front();
     begin(std::move(next));
@@ -56,7 +57,7 @@ void Errands::tick() {
     if (!change_.waits() || !menu_.open()) return;
     if (!next_.empty() && next_.back().at.turn == menu_.turn()) {
         Next& n = next_.back();
-        if (!n.at.shown && std::chrono::steady_clock::now() - n.since >= Apart<Then>::kSlow) show(n.at, "pick_late", "opt_cancel", [this] { next_.pop_back(); });
+        if (!n.at.shown && std::chrono::steady_clock::now() - n.since >= Apart<Then>::kSlow) show(n.at, "pick_late", "opt_cancel", [this, number = n.number] { std::erase_if(next_, [number](const Next& of) { return of.number == number; }); });
         return;
     }
     if (change_at_.turn != menu_.turn()) change_at_.shown = false;  // another dialog took its place

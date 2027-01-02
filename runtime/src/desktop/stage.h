@@ -95,6 +95,7 @@ private:
     const Uint64 started_ = SDL_GetTicks();
     SDL_JoystickID pad_ = 0;  // used last
     Uint64 repeat_at_ = 0;
+    SDL_JoystickID axis_of_ = 0;
     int axis_ = -1, held_x_ = 0, held_y_ = 0;
     float drag_ = 0;
     bool dragged_ = false;

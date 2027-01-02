@@ -301,7 +301,8 @@ int run(int argc, char** argv) {
         if (options::number("reset_settings", 0)) options::reset(kWriteTime);
         return true;
     });
-    use_texts(options::word("language"));
+    const std::string language = options::word("language");
+    use_texts(language);
     updater::use(data.string());
     lossless::use(data.string());
     profiles::first_start();
@@ -324,6 +325,7 @@ int run(int argc, char** argv) {
     if (!apart(places::lock)) return say(stage, a.windows, ui::text("pc_running"));
     use_folders();
     if (const std::string settings = places::all().at(Kind::Settings).string(); settings != settings_file) apart([&] { return options::load(settings), true; });
+    if (options::word("language") != language) use_texts(options::word("language"));
     teach::recall();
     const bool fullscreen = options::number("fullscreen", 0) != 0;
     if (!a.windows.handed_over) a.windows.fullscreen |= fullscreen;
@@ -426,6 +428,7 @@ int run(int argc, char** argv) {
             }
             while (SDL_PollEvent(&event));
         }
+        if (!open) break;
         windows::tick();
         controls::tick();
         last_session::tick();

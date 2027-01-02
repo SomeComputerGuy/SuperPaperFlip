@@ -128,18 +128,20 @@ void say_restored(const std::string& error, const Parts& parts, const std::vecto
 }
 
 // Stopped before settle() it changes nothing; after that it is done, and the player has to know.
+Errands::Outcome restore(const Parts& parts) {
+    if (parts.settings && !options::copy_to(settings_now())) return backup::forget(), Errands::Outcome{.now = nullptr, .say = [] { failed("files_not_written"); }};
+    std::vector<std::string> refused;
+    std::string error = backup::restore(parts, settings_now(), refused);
+    std::error_code e;
+    fs::remove(settings_now(), e);
+    if (stopped()) return backup::forget(), Errands::Outcome{};
+    if (error.empty()) error = backup::settle();
+    const bool restarts = error.empty() ? parts.save || parts.settings : error == "restore_not_ended";
+    return {.now = nullptr, .say = [=] { say_restored(error, parts, refused); }, .restarts = restarts};
+}
+
 void put_back() {
-    work("backup_importing", [parts = g_parts]() -> Errands::Outcome {
-        if (parts.settings && !options::copy_to(settings_now())) return backup::forget(), Errands::Outcome{.now = nullptr, .say = [] { failed("files_not_written"); }};
-        std::vector<std::string> refused;
-        std::string error = backup::restore(parts, settings_now(), refused);
-        std::error_code e;
-        fs::remove(settings_now(), e);
-        if (stopped()) return backup::forget(), Errands::Outcome{};
-        if (error.empty()) error = backup::settle();
-        const bool restarts = error.empty() ? parts.save || parts.settings : error == "restore_not_ended";
-        return {.now = nullptr, .say = [=] { say_restored(error, parts, refused); }, .restarts = restarts};
-    }, true);
+    work("backup_importing", [parts = g_parts] { return restore(parts); }, true);
 }
 
 std::string numbers(const std::vector<int>& of) {
@@ -218,14 +220,11 @@ std::vector<Row> restore_page() {
 }
 
 void bring_back(const std::string& id) {
-    work("backup_scanning", [id]() -> Errands::Outcome {
+    work("backup_importing", [id]() -> Errands::Outcome {
         const Found found = backup::read_kept(id);
         if (stopped()) return backup::forget(), Errands::Outcome{};
-        return {.now = nullptr, .say = [found] {
-                    if (!found.error.empty()) return failed(found.error);
-                    g_parts = {.save = true};
-                    put_back();
-                }};
+        if (!found.error.empty()) return {.now = nullptr, .say = [error = found.error] { failed(error); }};
+        return restore({.save = true});
     }, true);
 }
 
