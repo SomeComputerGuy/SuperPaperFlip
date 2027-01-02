@@ -66,10 +66,10 @@ static std::unique_ptr<ncnn::Net> load(bool by_chip) {
 }
 
 // Some drivers calculate nonsense without an error (Qualcomm's for the Adreno 740): does this one agree with the processor about a small drawing?
-static bool right(const ncnn::Net& chip) {
+static bool right(const ncnn::Net& chip, std::string& error) {
     constexpr int kSide = 40, kMost = 32;  // of 255; right ones are off by less than 5
     const std::unique_ptr<ncnn::Net> processor = load(false);
-    if (!processor) return false;
+    if (!processor) return error = "the network can't be loaded", false;
     ncnn::Mat in(kSide, kSide, 3), results[2];
     for (int c = 0; c < 3; c++)
         for (int y = 0; y < kSide; y++)
@@ -96,7 +96,7 @@ std::unique_ptr<Enlarger> Enlarger::open() {
 
 bool Enlarger::use_chip(std::string& error) {
     if (!(chip_ = load(true))) error = "the network can't be loaded";
-    else if (!right(*chip_)) chip_.reset();
+    else if (!right(*chip_, error)) chip_.reset();
     return by_chip();
 }
 void Enlarger::leave_chip() { chip_.reset(); }

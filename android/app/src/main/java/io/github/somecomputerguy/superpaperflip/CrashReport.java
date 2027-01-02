@@ -220,7 +220,7 @@ final class CrashReport {
     private static final String[] PERSONAL_AS = {"content://...", "<email>", "<mac>", "<ip>"};
 
     // places with folders and files that the player has named: nothing tells where such a path with spaces ends but ": "
-    private static final Pattern NAMED = Pattern.compile("/(storage|sdcard|mnt|data/\\S*/cache/disc)/((?!: )[^\"])*");
+    private static final Pattern NAMED = Pattern.compile("/(storage|sdcard|mnt|data/\\S*/cache/shaders/disc)/((?!: )[^\"])*");
     private static final Pattern FOLDERS = Pattern.compile("(/[^\\s/:,;)\"']+)+/([^\\s/:,;)\"']+)");
 
     /** What kind of trouble it was, for the log: the message of an exception mostly has the player's path in it. */

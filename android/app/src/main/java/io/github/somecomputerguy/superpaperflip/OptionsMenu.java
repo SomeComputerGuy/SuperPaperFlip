@@ -1725,7 +1725,7 @@ final class OptionsMenu extends Dialog {
 
     private String date(long seconds) {
         Locale here = a.getResources().getConfiguration().getLocales().get(0);
-        return new SimpleDateFormat(DateFormat.getBestDateTimePattern(here, "MMMdHHmmss"), here).format(new Date(seconds * 1000));
+        return new SimpleDateFormat(DateFormat.getBestDateTimePattern(here, "yMMMdHHmmss"), here).format(new Date(seconds * 1000));
     }
 
     private static final Map<String, Bitmap> pictures = new HashMap<>();  // by file and time; the user interface's thread only

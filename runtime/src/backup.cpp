@@ -150,7 +150,29 @@ fs::path place(const std::string& name) {
     return {};
 }
 
+std::string no_room(const fs::path& folder, uint64_t needed) {
+    std::error_code e;
+    needed += 1 << 20;
+    const auto space = fs::space(folder, e);
+    return e || space.available >= needed ? "" : "space " + std::to_string(needed) + " " + std::to_string(space.available) + " " + folder.string();
+}
+
+uint64_t unzipped(int file) {
+    const std::unique_ptr<archive, Closed> zip(archive_read_new());
+    archive_read_support_format_zip_seekable(zip.get());
+    uint64_t all = 0;
+    if (archive_read_open_fd(zip.get(), file, 1 << 16) != ARCHIVE_OK) return 0;
+    archive_entry* entry;
+    for (int n = 0; n < kMaxEntries && archive_read_next_header(zip.get(), &entry) == ARCHIVE_OK; n++) {
+        const char* name = archive_entry_pathname(entry);
+        if (name && !place(name).empty() && archive_entry_size(entry) > 0) all += (uint64_t)archive_entry_size(entry);
+    }
+    return std::min<uint64_t>(all, kAll);
+}
+
 std::string unzip(int file, const std::function<bool()>& stopped) {
+    if (std::string full = no_room(incoming().parent_path(), unzipped(file)); !full.empty()) return full;
+    if (lseek(file, 0, SEEK_SET) != 0) return "backup_damaged";
     const std::unique_ptr<archive, Closed> zip(archive_read_new());
     archive_read_support_format_zip_seekable(zip.get());  // a file that was cut short has no list of its contents
     if (archive_read_open_fd(zip.get(), file, 1 << 16) != ARCHIVE_OK) return "backup_damaged";
@@ -806,18 +828,20 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
     std::vector<Place> places;
     std::vector<fs::path> wii, open = {fs::path(folder)};
     std::error_code e;
-    bool there = true;  // every folder can be read
+    std::vector<std::string> closed;
     for (int seen = 0; !open.empty() && seen < kMaxFolders && !(stopped && stopped()); seen++) {
         const fs::path at = open.front();
         open.erase(open.begin());
         if (at.lexically_normal() == fs::path(g_saves).lexically_normal()) continue;
         Place place{game_of(at), 0, at};
-        for (const std::string& name : names_in(at, &there)) {
+        bool good = true;
+        for (const std::string& name : names_in(at, &good)) {
             if (fs::is_directory(fs::symlink_status(at / name, e))) open.push_back(at / name);
             else if (save_file::is_one(low(name))) place.saved = std::max(place.saved, changed(at / name));
             else if (low(name) == "data.bin") wii.push_back(at);
         }
         if (place.saved) places.push_back(place);
+        if (!good) closed.push_back(at.filename().string() + "/");
     }
     // the one for this game, then the one that was played last
     std::sort(places.begin(), places.end(), [](const Place& a, const Place& b) { return std::pair(a.game == g_game, a.saved) > std::pair(b.game == g_game, b.saved); });
@@ -835,9 +859,9 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
             if (!saves::write_file((to / low(name)).string(), contents)) return result("files_not_written");
             set_time(to / low(name), changed(places[0].at / name));
         }
-        return read ? told(all) : result("restore_unreadable");
+        return read ? told(all, closed) : result("restore_unreadable");
     }
-    std::string error = there ? "backup_nothing_folder" : "backup_nothing_read";
+    std::string error = closed.empty() ? "backup_nothing_folder" : "backup_nothing_read";
     std::set<std::string> unread;
     for (const fs::path& at : wii) {
         std::vector<File> files;
@@ -877,12 +901,16 @@ std::string restore(const Parts& parts, const std::string& settings, std::vector
     if (!states_written() || (fs::exists(ready(), e) && !clear_ready())) return forget(), "files_not_written";
     List l;
     l.before = free_name();
-    const auto failed = [&] {
+    const auto failed = [&](const std::string& full = "") -> std::string {
         for (const Item& i : state_items(l)) fs::remove(i.next, e);
-        return not_written(give_up());
+        const std::string why = not_written(give_up());
+        return full.empty() || why != "files_not_written" ? why : full;
     };
     if (parts.states) {
         fs::create_directories(g_states, e);
+        uint64_t all = 0;
+        for (const std::string& name : names_in(in / "states"))
+            if (const auto size = fs::file_size(in / "states" / name, e); !e) all += size;
         for (const int n : look().slots) {
             const fs::path state = in / "states" / states::file_name(n, states::kState), picture = in / "states" / states::file_name(n, states::kPicture);
             if (const std::string why = states::why_not(state.string()); !why.empty()) {
@@ -896,7 +924,11 @@ std::string restore(const Parts& parts, const std::string& settings, std::vector
                 fs::remove(i.before, e), fs::remove(i.next, e);
                 if (!i.comes) continue;
                 fs::rename(from, i.next, e);
-                if (e && !fs::copy_file(from, i.next, e)) return failed();  // the folder for the states may be on another drive
+                if (e) {
+                    if (std::string full = no_room(g_states, all); !full.empty()) return failed(full);
+                    if (!fs::copy_file(from, i.next, e)) return failed();
+                    all -= std::min<uint64_t>(all, fs::file_size(i.next, e));
+                }
                 if (!flush(i.next)) return failed();
                 l.states.back().size = fs::file_size(i.next, e);
             }

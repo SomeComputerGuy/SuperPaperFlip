@@ -531,6 +531,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             case "game_unknown" -> R.string.game_unknown;
             case "game_changed" -> R.string.game_changed;
             case "game_locked" -> R.string.game_locked;
+            case "game_over_4gb" -> R.string.game_over_4gb;
             case "save_not_kept" -> R.string.save_not_kept;
             default -> R.string.game_unreadable;
         }, file);
@@ -575,7 +576,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** of "space <bytes needed> <bytes free>", as the native side says it (prepare.h) */
-    private String spaceText(String why) {
+    String spaceText(String why) {
         final String[] bytes = why.split(" ");
         return spaceText(Long.parseLong(bytes[1]), Long.parseLong(bytes[2]));
     }
@@ -1318,8 +1319,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         LinearLayout box = card();
         box.addView(cardText(getString(R.string.pictures_failed, why)));
         box.addView(cardButton(R.string.pictures_go_on, v -> {
-            Native.tryPicturesAgain();
-            runCompile();
+            if (Native.tryPicturesAgain()) runCompile();
+            else showPicturesLeft("why_not_written");
         }, false));
         box.addView(cardButton(R.string.pictures_play, v -> {
             complete = true;

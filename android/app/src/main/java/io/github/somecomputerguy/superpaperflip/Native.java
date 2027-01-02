@@ -23,7 +23,7 @@ final class Native {
     static native String unpackedGame();
     static native boolean isPrepared();
     static native boolean isComplete();
-    static native void tryPicturesAgain();
+    static native boolean tryPicturesAgain();
     static native boolean drawsPictures();
     static native String prepare();
     static native int prepared();

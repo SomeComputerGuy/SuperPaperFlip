@@ -122,6 +122,20 @@ void device() {
         }
         return before ? 1 << 16 : most;
     };
+    const auto after_standstill = [](int piece) {
+        flush();
+        std::vector<int16_t> out(2 * piece), level(2 * 9600, 9000);
+        queue::pull(out.data(), 480);
+        queue::put(level.data(), 9600);
+        queue::pull(out.data(), piece);
+        const bool whole = out[2 * piece - 1] == 9000 && queue::size() >= 0;
+        uint64_t gaps = 0, before = 0, dropped = 0;
+        stats(gaps, before);
+        queue::put(level.data(), 9600);
+        stats(gaps, dropped);
+        return whole && dropped == before;
+    };
+    check(after_standstill(480) && after_standstill(3840) && after_standstill(5280), "a device that takes large pieces never gets ahead of the game");
     check(steepest_step([] { flush(); }) < 100, "a jump to a save state fades the sound out");
     check(steepest_step([] { set_muted(true); }) < 100, "switching it off, too");
     set_muted(false);

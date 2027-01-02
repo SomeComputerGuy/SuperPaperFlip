@@ -345,6 +345,7 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
         }
         return;
     }
+    if (sliding_ && (row_ != slid_row_ || turn_ != slid_turn_ || rows_[row_].kind != Row::Slider)) sliding_ = held_ = false, dragged_ = true;
     if (sliding_ && was_down) {
         if (down) slide_to(x);
         else sliding_ = false;
@@ -380,6 +381,8 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
         press_y_ = y;
         press_scroll_ = scroll_;
         sliding_ = row >= 0 && rows_[row].kind == Row::Slider && places_[row].button.contains(x, y);
+        slid_row_ = row_;
+        slid_turn_ = turn_;
         if (sliding_) slide_to(x);
         return;
     }

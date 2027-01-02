@@ -222,7 +222,20 @@ fs::path home() {
 }
 
 fs::path downloads() { return user_folder(SDL_FOLDER_DOWNLOADS, "Downloads"); }
-std::vector<fs::path> drives() { return find_drives(); }
+
+std::vector<fs::path> drives() {
+    static std::mutex mutex;
+    static std::shared_future<std::vector<fs::path>> answer;
+    static std::vector<fs::path> last;
+    const std::lock_guard lock(mutex);
+    if (!answer.valid()) {
+        answer = on_thread(find_drives).share();
+        answer.wait_for(std::chrono::milliseconds(200));
+    }
+    if (ready(answer)) last = answer.get(), answer = {};
+    return last;
+}
+
 bool is_remote(const fs::path& path) { return !mounts_now()->find(path).empty(); }
 
 bool on_network(const fs::path& path) { return read_mounts().network(path); }
