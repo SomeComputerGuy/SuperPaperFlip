@@ -418,7 +418,7 @@ final class Pads {
     boolean movedInMenu(MotionEvent e) {
         if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
         final Pad p = pad(e.getDeviceId());
-        p.analog = InputMapper.analogButtons(e);
+        p.analog = List.of();
         p.held = functions(p, e);
         p.heard = new HashSet<>(p.held);
         return optionsPressed(p, e);

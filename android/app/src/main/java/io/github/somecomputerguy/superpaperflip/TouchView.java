@@ -263,8 +263,9 @@ final class TouchView extends View {
         }
         final boolean byMouse = KeyMap.ofMouse(e);
         if (started && byMouse) mouse.run();
+        final int unseen = shown ? 0 : mapBit | settingsBit;
         if (started) use(!byMouse);
-        if (started && (byMouse || at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) == 0)) {
+        if (started && (byMouse || (at(e.getX(e.getActionIndex()), e.getY(e.getActionIndex())) & ~unseen) == 0)) {
             if (!byMouse && steers(e.getX(e.getActionIndex()), e.getY(e.getActionIndex()))) steering = finger;
             else if (pointing == NOBODY) pointing = finger;
         }

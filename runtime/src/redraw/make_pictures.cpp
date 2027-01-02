@@ -393,13 +393,19 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         return kChip;
     }
     std::string error;
-    const std::string opening = "opening, " + chip;
+    const std::string opening = "opening, " + chip, with_matrices = "matrices, " + chip;
     const int ended = pictures->ended_by(opening);
-    if (ended) LOG("[redraw] the app ended %d times while the graphics chip was tried: %s", ended, ended < kOpenings ? "now without cooperative matrices" : "now the processor does it");
+    const bool matrices = !pictures->ended_by(with_matrices);
+    if (ended) LOG("[redraw] the app ended %d times while the graphics chip was tried", ended);
+    if (!matrices) LOG("[redraw] the app ended while cooperative matrices were tried: they are left out");
     if (ended >= kOpenings) pictures->failed(chip, true);
     else if (!pictures->gave_up(chip)) {
-        pictures->trying(opening);
-        if (!enlarger->use_chip(error, !ended)) pictures->failed(chip, error.empty());
+        const auto begins = [&] {
+            pictures->trying(opening);
+            if (matrices) pictures->trying(with_matrices);
+        };
+        if (!enlarger->use_chip(error, matrices, begins)) pictures->failed(chip, error.empty());
+        if (matrices) pictures->tried(with_matrices);
     }
     pictures->tried(opening);
     if (!enlarger->by_chip()) LOG("[redraw] the processor does it: %s", error.empty() ? "this graphics chip can't" : error.c_str());
@@ -414,6 +420,7 @@ std::string make_pictures(disc::Partition& disc, const std::string& path, const 
         for (int i = 0; i < 2; i++)
             for (int n = 0; n < ended[i]; n++) pictures->trying(starts[i].first);
         if (!enlarger->by_chip()) pictures->failed(chip, error.empty());
+        if (!matrices) pictures->trying(with_matrices);
     }
 
     // the title, the figures, the levels, what lies alone (effects, maps, windows, icons), the HOME menu

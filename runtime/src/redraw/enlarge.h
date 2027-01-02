@@ -22,7 +22,7 @@ class Enlarger {
 public:
     static std::unique_ptr<Enlarger> open();  // null: there is no graphics chip, not even to show the results
     // Whether the graphics chip does it, and does it right; with `error` why it failed this time. Without this, or if it says no, only the processor is used.
-    bool use_chip(std::string& error, bool matrices);
+    bool use_chip(std::string& error, bool matrices, const std::function<void()>& begins);
     static bool powervr();
     bool by_chip() const { return chip_ != nullptr; }
     void leave_chip();

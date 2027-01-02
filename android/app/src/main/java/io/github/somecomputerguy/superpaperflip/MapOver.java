@@ -41,6 +41,7 @@ final class MapOver extends FrameLayout {
             if (page == own) leave();
             page = place();
             own.setVisibility(page == own ? VISIBLE : INVISIBLE);
+            own.setEnabled(page == own);
         }
         if (open) {
             Native.handPage(true, pads.mapMarks(activity));
@@ -73,16 +74,14 @@ final class MapOver extends FrameLayout {
             page = place();
         }
         own.setVisibility(page == own ? VISIBLE : INVISIBLE);
-        own.setEnabled(on);
+        own.setEnabled(on && page == own);
         pads.onMap(on);
         if (!on) Native.handPage(false, new String[0]);
     }
 
     void end() {
-        if (open) {
-            Native.askMap(false);
-            turn(false);
-        }
+        Native.askMap(false);
+        if (open) turn(false);
         if (page == own) leave();
     }
 }

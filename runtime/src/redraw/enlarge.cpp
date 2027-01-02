@@ -139,9 +139,10 @@ std::unique_ptr<Enlarger> Enlarger::open() {
     return chips() < 1 ? nullptr : std::move(e);
 }
 
-bool Enlarger::use_chip(std::string& error, bool matrices) {
+bool Enlarger::use_chip(std::string& error, bool matrices, const std::function<void()>& begins) {
     const std::vector<Trial> known = trials();
     if (known.empty()) return error = "the network can't be loaded", false;
+    begins();
     for (const auto& [way, name] : {std::pair{Way::Matrices, "with cooperative matrices"}, {Way::Halves, "without cooperative matrices"}, {Way::Plain, "the plain way"}}) {
         if (way == Way::Matrices && (!matrices || !ncnn::get_gpu_info().support_cooperative_matrix())) continue;
         error.clear();

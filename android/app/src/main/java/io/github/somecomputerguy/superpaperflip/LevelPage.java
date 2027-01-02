@@ -120,6 +120,8 @@ final class LevelPage extends View {
         return which >> 8 == 0 ? one : getContext().getString(R.string.page_switched, one, getContext().getString(WORD[which >> 8]));
     }
 
+    private boolean touching;
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (!isEnabled()) return false;
@@ -139,8 +141,8 @@ final class LevelPage extends View {
 
     @Override
     public void setEnabled(boolean enabled) {
-        if (!enabled && isEnabled()) touched(LOST, 0, 0, 0, 0);
         super.setEnabled(enabled);
+        if (!enabled && touching) touched(LOST, 0, 0, 0, 0);
     }
 
     @Override
@@ -151,6 +153,7 @@ final class LevelPage extends View {
     }
 
     private void touched(int what, float x, float y, int fingers, float apart) {
+        touching = what == DOWN || what == MOVES;
         act(Native.secondTouch(what, x, y, fingers, apart));
     }
 
