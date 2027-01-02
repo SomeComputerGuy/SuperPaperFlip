@@ -962,6 +962,7 @@ void GxRenderer::resize(const Options& o) {
     const bool same = color_.image && o.scale_x == options_.scale_x && o.scale_y == options_.scale_y && o.wide == options_.wide;
     options_ = o;
     if (same) return;
+    no_other_ = false;
     end_pass();
     for (Image* i : {&other_, &spare_}) {
         if (i->image) retire_image(*i);
@@ -1131,7 +1132,9 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     if (clear_.color || clear_.alpha) changed_ = changed_.with(clear_.rect);
     prepare(color_, Use::COLOR);
     prepare(depth_, Use::DEPTH);
-    const bool color = clear_.color && clear_.alpha, half = clear_.color != clear_.alpha, free = clear_.rect.contains(touched) && !clear_.rect.empty() && (color || clear_.depth);
+    const VkRect2D cleared = scaled(clear_.rect);
+    const bool clears = cleared.extent.width && cleared.extent.height;
+    const bool color = clear_.color && clear_.alpha, half = clear_.color != clear_.alpha, free = clears && clear_.rect.contains(touched) && (color || clear_.depth);
     VkRenderPassBeginInfo i{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     const Rect area = free ? clear_.rect : Rect{0, 0, kWidth, kHeight};
     i.renderArea = free ? scaled(area) : VkRect2D{{0, 0}, memory_size()};
@@ -1147,20 +1150,19 @@ void GxRenderer::begin_pass(const Rect& touched, const Clear& next) {
     vkCmdBeginRenderPass(command_buffer(), &i, VK_SUBPASS_CONTENTS_INLINE);
     R.pass = i.renderPass;
     prof_pass_begin(color_.width, color_.height, &color_.format, 1, depth_picture().format);
-    if (!free && !clear_.rect.empty()) {
+    if (!free && clears) {
         VkClearAttachment a[2];
         uint32_t n = 0;
         if (color) a[n++] = {VK_IMAGE_ASPECT_COLOR_BIT, 0, values[0]};
         if (clear_.depth) a[n++] = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, values[1]};
-        const VkClearRect r{scaled(clear_.rect), 0, 1};
+        const VkClearRect r{cleared, 0, 1};
         if (n) vkCmdClearAttachments(command_buffer(), n, a, 1, &r);
     }
-    if (half && !clear_.rect.empty()) {  // Vulkan clears colour and alpha only together
-        const VkRect2D r = scaled(clear_.rect);
+    if (half && clears) {  // Vulkan clears colour and alpha only together
         const VkViewport all{0, 0, float(color_.width), float(color_.height), 0, 1};
         vkCmdBindPipeline(command_buffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, clear_.color ? clear_color_ : clear_alpha_);
         vkCmdSetViewport(command_buffer(), 0, 1, &all);
-        vkCmdSetScissor(command_buffer(), 0, 1, &r);
+        vkCmdSetScissor(command_buffer(), 0, 1, &cleared);
         vkCmdPushConstants(command_buffer(), copy_layout_, VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof clear_.value, &clear_.value);
         vkCmdDraw(command_buffer(), 3, 1, 0, 0);
     }
@@ -1359,7 +1361,7 @@ void GxRenderer::copy_to_display(const gx::Copy& c) {
     const gx::CopyShape s(c);
     if (s.source_width <= 0 || s.source_height <= 0) return;
     const VkRect2D part = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}, true);
-    const VkExtent2D size = part.extent;
+    const VkExtent2D size{std::max(part.extent.width, 1u), std::max(part.extent.height, 1u)};
     shown_memory_ = copies_as_it_is(c);
     shown_ = shown_memory_ ? part : VkRect2D{{0, 0}, size};
     if (shown_memory_) return;
@@ -1384,6 +1386,7 @@ void GxRenderer::prepare_copies(const gx::Frame& f) {
         const gx::CopyShape s(c);
         VkExtent2D size = scaled({s.x, s.y, s.x + s.source_width, s.y + s.source_height}, true).extent;
         if (s.half) size = {(size.width + 1) / 2, (size.height + 1) / 2};
+        size = {std::max(size.width, 1u), std::max(size.height, 1u)};
         if (c.texture >= textures_.size()) textures_.resize(c.texture + 1);
         Texture& t = textures_[c.texture];
         if (t.image.image && t.image.width == size.width && t.image.height == size.height) continue;
@@ -1511,6 +1514,7 @@ void GxRenderer::exchange_kept() {
     std::swap(depth_, kept_.depth);
     std::swap(picture_, kept_.picture);
     std::swap(other_, kept_.other);
+    std::swap(no_other_, kept_.no_other);
     std::swap(spare_, kept_.spare);
     std::swap(spare_picture_, kept_.spare_picture);
     std::swap(spare_framebuffer_, kept_.spare_framebuffer);

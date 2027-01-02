@@ -451,7 +451,20 @@ const ShippedShaders& shipped() {
     return s;
 }
 
+std::string journal_key() {
+    std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
+    for (const Source& s : kSources)
+        build += "/" + std::to_string(gx::hash64(s.code.data(), s.code.size_bytes()));
+    build += "/" + std::to_string(ShippedShaders::kSource);
+    return build;
+}
 }  // namespace
+
+// Notes what is being built, so that a state that kills the driver is left to the general shader from the next
+// start on. Other shaders or another driver: everything is tried again.
+size_t open_compile_journal() {
+    return lists_on() ? compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, journal_key()) : 0;
+}
 
 bool GxPipelines::write_known(const char* path) {
     std::vector<Key> keys;
@@ -625,13 +638,8 @@ GxPipelines::GxPipelines(VkPipelineLayout layout, VkRenderPass pass) : layout_(l
     const char* plain = getenv("SUPERPAPERFLIP_PLAIN_CONSTANTS");
     plain_ = plain && *plain == '1';
     if (lists_on()) {
-        // Notes what is being built, so that a state that kills the driver is left to the general shader from the next
-        // start on. Other shaders or another driver: everything is tried again.
-        std::string build = std::to_string(R.props.vendorID) + "/" + std::to_string(R.props.deviceID) + "/" + std::to_string(R.props.driverVersion);
-        for (const Source& s : kSources)
-            build += "/" + std::to_string(gx::hash64(s.code.data(), s.code.size_bytes()));
-        build += "/" + std::to_string(ShippedShaders::kSource);
-        no_fast_ = compile_journal::open(config::cache_dir.empty() ? "." : config::cache_dir, build) >= 3;
+        const std::string build = journal_key();
+        no_fast_ = open_compile_journal() >= 3;
         shaders_.open(cache_file("gx-shaders.bin"), gx::hash64(build.data(), build.size()));
         if (no_fast_) LOG("[gx] the driver crashed over several fast shaders: only the general ones draw");
         read_list();
@@ -797,12 +805,13 @@ void GxPipelines::work(bool until_empty) {
     std::optional<platform::LowPriority> low(std::in_place);
     std::unique_lock lock(mutex_);
     for (;;) {
-        wake_.wait(lock, [&] { return stop_ || until_empty || !queue_.empty() || !general_queue_.empty() || list_changed_ || (caches_changed_ && !building_); });
+        wake_.wait(lock, [&] { return stop_ || until_empty || !queue_.empty() || !general_queue_.empty() || (list_changed_ && !writing_list_) || (caches_changed_ && !building_); });
         if (stop_ || (until_empty && queue_.empty() && general_queue_.empty())) return;
         const auto start = std::chrono::steady_clock::now();
         const bool idle = queue_.empty() && general_queue_.empty();
-        if (list_changed_ && (idle || start - list_written_ > std::chrono::seconds(2))) {  // soon: an app may end at any time
+        if (list_changed_ && !writing_list_ && (idle || start - list_written_ > std::chrono::seconds(2))) {  // soon: an app may end at any time
             list_changed_ = false;
+            writing_list_ = true;
             list_written_ = start;
             std::vector<Key> keys;
             std::vector<const Fast*> order;
@@ -814,6 +823,8 @@ void GxPipelines::work(bool until_empty) {
             lock.unlock();
             write_list(std::move(keys));
             lock.lock();
+            writing_list_ = false;
+            wake_.notify_all();
         } else if (!general_queue_.empty()) {
             General& g = *generals_.at(general_queue_.front());
             general_queue_.pop_front();

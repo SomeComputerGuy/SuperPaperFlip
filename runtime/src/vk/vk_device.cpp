@@ -29,6 +29,7 @@
 #include "first_picture.h"
 #include "between.h"
 #include "fg_pace.h"
+#include "gx_pipelines.h"
 #include "looks.h"
 #include "lsfg.h"
 #include "deep_thread.h"
@@ -2439,6 +2440,8 @@ void fg_show(uint32_t idx, bool paced, int64_t desired, FgSent sent, const VkSub
 
 FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desired = 0, const FgSent& sent = {}) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (const VkResult failed = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); failed < 0) swapchain_failed(g_sc, failed);
+    g_sc.page = false;
     if (img.part.extent.width) g_sc.game = img.part.extent, g_sc.shape = img.shape;
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
     request_display_rate(g_sc.window, false);
@@ -2535,7 +2538,7 @@ FgShow fg_present(const Shot& img, bool timed, bool paced = false, int64_t desir
     } else if (VkPipeline pipe = (noClear ? g_sc.pipelineNoClear : g_sc.pipeline).copy()) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     PresentNumbers pc;  // the whole window; already display encoded
-    pc.part[2] = (float)g_sc.extent.width, pc.part[3] = (float)g_sc.extent.height;
+    pc.part[2] = img.size[0], pc.part[3] = img.size[1];
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, kPresentBytes, &pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
@@ -3038,7 +3041,7 @@ bool present_frame_fg() {
     if (plans) job.planned = fg_plan(pacing, ns_of(Clock::now()), job.frame = g_frames_submitted.load(), kFgBlit, slots, slots - 1, job.at, time, job.clock);
     {
         const ProfName name("Lossless");
-        for (const Image* i : fg::record(cmd, generate, time)) job.images.push_back({fg::view_of(i)});
+        for (const Image* i : fg::record(cmd, generate, time)) job.images.push_back({.view = fg::view_of(i), .size = {(float)i->width, (float)i->height}});
         job.real = (int)job.images.size() - 1;
         if (job.paced && job.images.size() == 1) {
             job.images.insert(job.images.begin(), gen_multiplier() - 1, Shot{});
@@ -3240,7 +3243,7 @@ void request_frame_generation(bool on, const char* dll, bool quality, float flow
     r.cfg.multiplier = multiplier;
     r.cfg.uiDetection = uiDetection;
     std::lock_guard<std::mutex> lk(g_fg_req_mutex);
-    if (r.same(g_fg_req)) return;  // the network would be made again
+    if (r.same(g_fg_req) && (!r.on || g_fg_req_pending || fg::loaded())) return;  // the network would be made again
     g_fg_req = r;
     g_fg_req_pending = true;
 }
@@ -3258,6 +3261,7 @@ bool picture_area(double& width, double& height) {
 // ---------------------------------------------------------------- init
 void init() {
     create_device();
+    open_compile_journal();
     create_present_objects();
     if (const char* e = getenv("SUPERPAPERFLIP_BETWEEN")) between::set(atoi(e));
     if (const char* dll = getenv("SUPERPAPERFLIP_LSFG_DLL"); dll && *dll) {

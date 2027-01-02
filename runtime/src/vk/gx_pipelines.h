@@ -37,6 +37,7 @@ struct DepthPicture {
     float at(float depth) const { return (16777215.0f - depth) / steps; }
 };
 const DepthPicture& depth_picture();
+size_t open_compile_journal();
 enum class DepthForm { Best, Bits24, Bits24Stencil, Float };
 void choose_depth(DepthForm form);  // for tests, before the first use of depth_picture()
 
@@ -182,6 +183,7 @@ private:
     uint32_t building_ = 0;
     bool stop_ = false;
     bool list_changed_ = false;    // states that are not in the file
+    bool writing_list_ = false;
     bool caches_changed_ = false;  // pipelines that the driver has not written to its file
     std::chrono::steady_clock::time_point list_written_{};
     Counts counts_;

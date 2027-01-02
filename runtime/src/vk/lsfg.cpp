@@ -208,7 +208,7 @@ bool read_dll(const std::string& path, std::vector<uint8_t>& file, std::map<uint
 // ---------------------------------------------------------------- state
 Config g_cfg;
 std::atomic<float> g_gpu_ms{0};  // the network's GPU time per game frame, smoothed (performance overlay)
-bool g_loaded = false;
+std::atomic<bool> g_loaded{false};
 std::mutex g_error_mutex;
 std::string g_error;  // why the last load failed: a text's name
 std::atomic<bool> g_untold{false};
@@ -886,7 +886,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate, const float
         // the slot's previous use was kSlots frames ago: usually done, else skip the sample
         uint64_t t[2];
         if (g.frame >= kSlots && vkGetQueryPoolResults(R.device, g.queries, 2 * s, 2, sizeof t, t, sizeof t[0],
-                                                       VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+                                                       VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && t[1] > t[0]) {
             double ms = (t[1] - t[0]) * R.props.limits.timestampPeriod * 1e-6;
             g.gpuMs += ms;
             float prev = g_gpu_ms.load(std::memory_order_relaxed);

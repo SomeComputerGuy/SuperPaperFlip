@@ -194,6 +194,7 @@ private:
         VkFramebuffer picture_framebuffer = VK_NULL_HANDLE, shown_framebuffer = VK_NULL_HANDLE, spare_framebuffer = VK_NULL_HANDLE;
         bool picture_new = false;
         bool shown_memory = false;
+        bool no_other = false;
         VkRect2D shown{};
         Clear clear;
         std::array<float, 3> last_plane{};
