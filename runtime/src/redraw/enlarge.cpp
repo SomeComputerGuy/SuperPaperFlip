@@ -1,5 +1,6 @@
 #include "enlarge.h"
 
+#include <cpu.h>
 #include <gpu.h>
 #include <net.h>
 
@@ -69,7 +70,8 @@ enum class Way { Matrices, Halves, Plain };
 static std::unique_ptr<ncnn::Net> load(bool by_chip, Way way = Way::Plain) {
     auto net = std::make_unique<ncnn::Net>();
     net->opt.use_vulkan_compute = by_chip;
-    net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip && way != Way::Plain;
+    net->opt.use_fp16_packed = net->opt.use_fp16_storage = net->opt.use_fp16_arithmetic = by_chip ? way != Way::Plain : ncnn::cpu_support_arm_asimdhp() != 0;
+    if (!by_chip && net->opt.use_fp16_arithmetic) net->opt.use_winograd63_convolution = false;
     if (way != Way::Matrices) net->opt.use_cooperative_matrix = false;
     if (way == Way::Plain) net->opt.use_fp16_uniform = net->opt.use_subgroup_ops = net->opt.use_shader_local_memory = false;
     net->opt.num_threads = 1;
