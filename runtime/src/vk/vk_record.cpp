@@ -197,7 +197,7 @@ void CmdSetScissor(VkCommandBuffer cmd, uint32_t first, uint32_t count, const Vk
     Writer w(Op::SetScissor, sizeof(Range) + sizeof(VkRect2D) * count); w.put(Range{first, count}); w.array(values, count);
 }
 static void set_cull_and_depth(VkCommandBuffer cmd, const CullAndDepth& s) {
-    // Mesa's driver for the Raspberry Pi (at least up to 26.2.4) takes a changed depth test only together with other sides
+    // WORKAROUND, remove once a Mesa release has commit 74931713: https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/45702
     if (gfx::R.props.vendorID == 0x14E4) vkCmdSetCullModeEXT(cmd, s.cull ^ VK_CULL_MODE_FRONT_BIT);
     vkCmdSetCullModeEXT(cmd, s.cull);
     vkCmdSetDepthTestEnableEXT(cmd, s.test);

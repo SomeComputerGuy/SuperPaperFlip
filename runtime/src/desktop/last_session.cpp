@@ -53,7 +53,7 @@ void tick() {
             runs_fine();
         }
     }
-    if (g_loading && states::reads() && SDL_GetTicks() - g_asked > kReadLongest) {  // it is not the state's fault, so the next start tries it again
+    if (g_loading && states::reads() && SDL_GetTicks() - g_asked > kReadLongest) {
         LOG("[states] the drive of the last state does not answer");
         g_loading = false;
         runs_fine();

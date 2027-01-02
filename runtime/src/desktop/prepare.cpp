@@ -67,7 +67,7 @@ bool prepare(Stage& stage, const windows::Options& options, const game::Game& ga
         if (preparing::draws() && !preparing::cancelled()) {
             if (finished) return true;
             for (;;) {
-                if (const int answer = ask_for_pictures(stage, error); answer != 1) return answer == 0 || stage.windowless();  // the game asks again when it starts
+                if (const int answer = ask_for_pictures(stage, error); answer != 1) return answer == 0 || stage.windowless();
                 if (preparing::try_pictures_again()) break;
                 error = "why_not_written";
             }

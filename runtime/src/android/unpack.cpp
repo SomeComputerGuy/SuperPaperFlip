@@ -179,7 +179,7 @@ std::string unpack(int fd, const std::string& dest, const std::function<bool()>&
         }
         if (!written) {
             err = "cannot write a file (storage full or I/O error)";
-            constexpr uint64_t kFat32 = 0xFFFFFFFF;  // the largest file it takes
+            constexpr uint64_t kFat32 = 0xFFFFFFFF;
             if (!has_room(dest, 0, free)) no_space(size ? earlier + size : 0);
             else if (why && total - earlier > kFat32 - sizeof buf) *why = "game_over_4gb";
             break;

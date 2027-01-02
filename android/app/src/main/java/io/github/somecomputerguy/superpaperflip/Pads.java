@@ -25,7 +25,7 @@ final class Pads {
         boolean oneStick;
         final Map<Integer, Integer> keys = new HashMap<>();  // the buttons held and what they do; a change of `map` does not let go of them
         Set<Integer> axes = new HashSet<>();  // what is done by triggers and a hat: the same button may come as a key, as an axis or as both
-        Set<Integer> held = new HashSet<>();  // of those: pressed in a menu and not let go since, so it does nothing in the game
+        Set<Integer> held = new HashSet<>();
         Set<Integer> heard = new HashSet<>();  // the shortcuts that are held, in the game or in a menu
         final float[] pushed = new float[4];
         final boolean[] stickUsed = new boolean[2];  // until it is let go

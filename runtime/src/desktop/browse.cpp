@@ -223,7 +223,6 @@ fs::path home() {
 
 fs::path downloads() { return user_folder(SDL_FOLDER_DOWNLOADS, "Downloads"); }
 
-// A drive that hangs holds up only the thread that looks; until it has an answer the ones from before count.
 std::vector<fs::path> drives() {
     static std::mutex mutex;
     static std::shared_future<std::vector<fs::path>> answer;

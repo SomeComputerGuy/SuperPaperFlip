@@ -41,7 +41,7 @@ void work(int self) {
     platform::set_thread_name("disc");
     std::unique_lock<std::mutex> lock(g_mutex);
     for (;;) {
-        if (self != g_thread) return g_asked.notify_one();  // another one reads by now: this call was for it
+        if (self != g_thread) return g_asked.notify_one();
         std::shared_ptr<Read> next;
         if (!g_lost) for (const auto& r : g_reads) if (!r->done) { next = r; break; }
         if (!next) {

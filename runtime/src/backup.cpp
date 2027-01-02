@@ -150,7 +150,6 @@ fs::path place(const std::string& name) {
     return {};
 }
 
-// "": there is room for so much in this folder; else "space <bytes needed> <bytes free> <folder>"
 std::string no_room(const fs::path& folder, uint64_t needed) {
     std::error_code e;
     needed += 1 << 20;
@@ -829,7 +828,7 @@ Found read_folder(const std::string& folder, const Stopped& stopped) {
     std::vector<Place> places;
     std::vector<fs::path> wii, open = {fs::path(folder)};
     std::error_code e;
-    std::vector<std::string> closed;  // folders that can't be read
+    std::vector<std::string> closed;
     for (int seen = 0; !open.empty() && seen < kMaxFolders && !(stopped && stopped()); seen++) {
         const fs::path at = open.front();
         open.erase(open.begin());
@@ -925,7 +924,7 @@ std::string restore(const Parts& parts, const std::string& settings, std::vector
                 fs::remove(i.before, e), fs::remove(i.next, e);
                 if (!i.comes) continue;
                 fs::rename(from, i.next, e);
-                if (e) {  // the folder for the states may be on another drive
+                if (e) {
                     if (std::string full = no_room(g_states, all); !full.empty()) return failed(full);
                     if (!fs::copy_file(from, i.next, e)) return failed();
                     all -= std::min<uint64_t>(all, fs::file_size(i.next, e));
