@@ -10,7 +10,7 @@ constexpr MapRoom kMapRooms[] = {
     {310, 5610, -2570, 2650, 480, {-1650, 1000}, {-30, 450}},  // an1_06: the locked door at the bottom of the river: below it
     {311, 8510, -2770, 1615, 340, {-815, 800}, {-30, 310}},  // an1_07: next on the way
     {313, 7460, -2920, 500, 260, {-300, 200}, {-30, 230}},  // an1_09: straight under the pipe
-    {314, 1770, -405, 500, 315, {-300, 200}, {-30, 285}},  // an1_10: straight under the pipe
+    {314, 1770, -525, 500, 315, {-300, 200}, {-30, 285}},  // an1_10: straight under the pipe
     {315, 3559, -350, 500, 260, {-300, 200}, {-30, 230}},  // an1_11: straight under the pipe
     {316, 0, 0, 751, 260, {-350, 401}, {-30, 230}},  // an2_01: start of the level
     {317, 891, 0, 600, 1590, {-300, 300}, {-30, 1560}},  // an2_02: next on the way
@@ -39,11 +39,11 @@ constexpr MapRoom kMapRooms[] = {
     {329, 10815, 3636, 2266, 305, {-1019, 1247}, {-30, 275}},  // an3_04: the end: over stair 7
     {342, 0, 0, 2533, 772, {-714, 1819}, {-30, 742}},  // an4_01: start of the level
     {343, 2673, 525, 2534, 740, {-714, 1820}, {-30, 710}},  // an4_02: the upper, locked door: true height
-    {345, 2783, -707, 2529, 1082, {-714, 1815}, {-30, 1052}},  // an4_04: the lower door: below 3
-    {352, 5562, -767, 499, 260, {-250, 249}, {-30, 230}},  // an4_11: down the pipe at the right end
+    {345, 2783, -797, 2529, 1082, {-714, 1815}, {-30, 1052}},  // an4_04: the lower door: below 3
+    {352, 5562, -857, 499, 260, {-250, 249}, {-30, 230}},  // an4_11: down the pipe at the right end
     {344, 4167, 1355, 3540, 580, {-1819, 1721}, {-30, 550}},  // an4_03: the upper clouds of 3: above, door over door
     {350, 7847, 1605, 2500, 1380, {-700, 1800}, {-30, 1350}},  // an4_09: over the rainbow bridge
-    {351, 10597, 2106, 1000, 260, {-500, 500}, {-30, 230}},  // an4_10: the shrine: true height
+    {351, 10767, 2106, 1000, 260, {-500, 500}, {-30, 230}},  // an4_10: the shrine: true height
     {346, 5457, 525, 2534, 690, {-414, 2120}, {-30, 660}},  // an4_05: the locked door down on the left of 3: beside it
     {347, 2673, 2095, 4584, 1000, {-1064, 3520}, {-200, 800}},  // an4_06: upper left door of 5: above
     {348, 8241, 225, 1534, 807, {-714, 820}, {-30, 777}},  // an4_07: right door of 5: true height
@@ -88,7 +88,7 @@ constexpr MapRoom kMapRooms[] = {
     {166, 3745, 0, 1983, 260, {-993, 990}, {-30, 230}},  // gn2_03: door at the right: same ground
     {167, -2483, 530, 1993, 480, {-993, 1000}, {-30, 450}},  // gn2_04: door in the back wall over the raised hill: above, at the free side
     {168, 1745, -720, 900, 630, {-500, 400}, {-30, 600}},  // gn2_05: straight under the yellow block
-    {169, 954, -350, 420, 260, {-210, 209}, {-30, 230}},  // gn2_06: straight under the crater
+    {169, 954, -470, 420, 260, {-210, 209}, {-30, 230}},  // gn2_06: straight under the crater
     {181, 0, 0, 2700, 1246, {-300, 5100}, {-983, 1510}},  // gn3_13: mine cart 3, from the upper right to the lower left
     {171, 2840, 712, 1450, 1040, {-600, 850}, {-30, 1010}},  // gn3_03: its left door is where mine cart 3 begins: true height
     {170, 577, 1532, 2123, 279, {-948, 1175}, {-30, 249}},  // gn3_01: the pipe at its right end goes down to the upper left of 2
@@ -101,9 +101,9 @@ constexpr MapRoom kMapRooms[] = {
     {172, 7914, -608, 501, 260, {-251, 250}, {-30, 230}},  // gn3_04: behind the rock: beside 9
     {179, 2500, -1005, 5000, 165, {-5000, 5000}, {-30, 300}},  // gn3_11: mine cart 1, from the middle door of 7
     {174, 7640, -1620, 1550, 740, {-1150, 400}, {-30, 710}},  // gn3_06: where the cart ends with the flip: at its right end
-    {175, 0, -1100, 420, 260, {-214, 205}, {-30, 230}},  // gn3_07: where the cart ends without the flip, half way: by itself
-    {180, 0, -1566, 5000, 376, {-5000, 5000}, {-170, 582}},  // gn3_12: mine cart 2, from the door at the right end of 7
-    {176, 5140, -1861, 1950, 530, {-1050, 900}, {95, 625}},  // gn3_08: where mine cart 2 ends
+    {175, 0, -1175, 420, 260, {-214, 205}, {-30, 230}},  // gn3_07: where the cart ends without the flip, half way: by itself
+    {180, 0, -1641, 5000, 376, {-5000, 5000}, {-170, 582}},  // gn3_12: mine cart 2, from the door at the right end of 7
+    {176, 5140, -1936, 1950, 530, {-1050, 900}, {95, 625}},  // gn3_08: where mine cart 2 ends
     {186, 0, 0, 1550, 940, {-1175, 375}, {-30, 910}},  // gn4_02: the hub
     {185, -103, 1090, 2240, 568, {-650, 1590}, {-30, 538}},  // gn4_01: the floor pipe of 1 ends on its top: above, pipe over pipe
     {187, 1690, 375, 448, 260, {-225, 223}, {-30, 230}},  // gn4_03: the locked doors on the right: true height
@@ -204,14 +204,14 @@ constexpr MapRoom kMapRooms[] = {
     {408, 4140, 0, 750, 260, {-375, 375}, {-30, 230}},  // ls4_13: next on the way
     {398, 5030, -190, 2500, 780, {-1250, 1250}, {-120, 660}},  // ls4_03: the hidden door
     {399, 7670, 275, 2500, 765, {-1250, 1250}, {-105, 660}},  // ls4_04: door at the top right: true height
-    {400, 8845, -135, 1500, 260, {-750, 750}, {-30, 230}},  // ls4_05: down the pipe
+    {400, 8845, -205, 1500, 260, {-750, 750}, {-30, 230}},  // ls4_05: down the pipe
     {401, 0, 2680, 4000, 260, {-2000, 2000}, {-30, 230}},  // ls4_06: the row is full: the way goes on in the next one
     {402, 4140, 1249, 1999, 1539, {-1000, 999}, {-150, 1389}},  // ls4_07: first maze, seen from above
     {403, 6279, 1248, 2000, 1540, {-1000, 1000}, {-150, 1390}},  // ls4_08: second maze
     {404, 8419, 1249, 2000, 1539, {-1000, 1000}, {-150, 1389}},  // ls4_09: third maze
     {405, 0, 3140, 2501, 840, {-1250, 1251}, {-30, 810}},  // ls4_10: the row is full again: the last one
     {406, 2641, 3840, 1500, 260, {-750, 750}, {-30, 230}},  // ls4_11: top of the stairs: true height
-    {407, 4391, 3635, 1247, 465, {-1219, 1275}, {-30, 900}},  // ls4_12: only seen in the story, from 11
+    {407, 5291, 3510, 1247, 465, {-1219, 1275}, {-30, 900}},  // ls4_12: only seen in the story, from 11
     {36, 0, 0, 3650, 530, {-3150, 500}, {-190, 340}},  // mi1_01: start of the level
     {40, 3000, -350, 420, 260, {-210, 210}, {-30, 230}},  // mi1_05: under the pipe at the right end, clear of 3
     {43, 3790, 160, 1500, 380, {-1000, 500}, {-30, 350}},  // mi1_08: door at the right end: true height

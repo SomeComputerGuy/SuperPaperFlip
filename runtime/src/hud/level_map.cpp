@@ -581,7 +581,9 @@ struct LevelMap::Body {
         for (const auto& one : {last_sharp[which], drawn[which + 2]}) {
             if (!one || one->field.at.room != all.at.room || one->field.at.up[0] != all.at.up[0] || one->field.deep != all.deep || one->field.unit != all.unit) continue;
             const Rect r = lies(one->field, seen);
-            out.push_back({one->image, r.x, r.y, r.w, r.h, one == drawn[which + 2] ? sharpens[which] : 1});
+            const float alpha = one == drawn[which + 2] ? sharpens[which] : 1;
+            if (alpha >= 1 && r.x < 1 && r.y < 1 && r.right() > w - 1 && r.bottom() > h - 1) for (Sprite& under : out) under.alpha = 0;  // its lines are thinner than the enlarged ones, which would be seen beside them
+            out.push_back({one->image, r.x, r.y, r.w, r.h, alpha});
         }
     }
 };
@@ -706,7 +708,7 @@ std::vector<Sprite> LevelMap::level(float w, float h, float seconds) {
             Sprite one = b.disc(f, s.sprite.x + s.sprite.w / 2, s.sprite.y - (size.disc - 4) * unit, size.disc * unit);
             if (!out_to.empty()) one = b.plate(out_to, one.x, one.y, size.plate * unit, f.on), one.x = s.sprite.x + (s.sprite.w - one.w) / 2;
             const int room = s.at_b ? f.link->b : f.link->a;
-            if (std::ranges::any_of(discs, [&](const Disc& o) { const Sprite& other = scene.out[o.at]; return o.room == room && other.text == one.text && std::fabs(other.x - one.x) < 1.5f * one.w && std::fabs(other.y - one.y) < one.h; })) continue;  // two ways that end at one place
+            if (std::ranges::any_of(discs, [&](const Disc& o) { const Sprite& other = scene.out[o.at]; return o.room == room && other.text == one.text && std::fabs(other.x - one.x) < 0.8f * one.w && std::fabs(other.y - one.y) < one.h; })) continue;  // two ways that end at one place
             scene.out.push_back(one);
             const float beside = s.sprite.y + (s.sprite.h - one.h) / 2;
             const Disc disc{scene.out.size() - 1, room, {rect_of(one), {s.sprite.x + s.sprite.w - 3 * unit, beside, one.w, one.h}, {s.sprite.x - one.w + 3 * unit, beside, one.w, one.h}}};
@@ -715,6 +717,13 @@ std::vector<Sprite> LevelMap::level(float w, float h, float seconds) {
         std::vector<Rect> plates;
         for (const Disc& one : discs) settle(one, plates);
         // A room's plate stands on its upper edge, from the left on where it covers nothing
+        std::vector<Rect> between;  // the passages from a room to the one above
+        for (const Facts::Way& f : b.facts.ways)
+            if (f.row->passage == 2 && f.end[0] && f.end[1]) {
+                const Spot p = paper(f.link->a)->world(f.row->ends[0]), q = paper(f.link->b)->world(f.row->ends[1]);
+                const Spot one = k.window.at(p.x, p.y), other = k.window.at(q.x, q.y);
+                between.push_back({(one.x + other.x) / 2 - 10 * unit, std::min(one.y, other.y), 20 * unit, std::fabs(one.y - other.y)});
+            }
         std::vector<Rect> papers;
         for (const int room : b.facts.known) papers.push_back(paper(room)->on(k.window));
         for (size_t i = 0; i < papers.size(); i++) {
@@ -725,14 +734,16 @@ std::vector<Sprite> LevelMap::level(float w, float h, float seconds) {
             Sprite one = b.plate(text, papers[i].x + 4 * unit, papers[i].y - 0.55f * size.plate * unit, size.plate * unit, room == b.facts.goal);
             float least = kMost;
             Rect best = rect_of(one);
+            const bool inside_town = !std::strncmp(row(room).name, "mac_", 4);  // floors over each other: under its edge a name is taken for the next floor's
             enum { Edge, Below, Above };  // over the letters of a room that is narrower than its name
             for (const int side : {Edge, Below, Above})
                 for (float x = papers[i].x - one.w / 2; x <= papers[i].right() - one.w / 2; x += 4 * unit) {
                     const Rect at{std::clamp(x, 0.0f, std::max(0.0f, w - one.w)), side == Below ? papers[i].bottom() - 0.45f * one.h : one.y - (side == Above ? size.disc * unit : 0), one.w, one.h};
                     if (at.y < 0 || (side == Above && one.w < papers[i].w)) continue;
                     // Over the edge at the left is where one looks for it; beside its room it has to be worth it
-                    float cost = std::fabs(x - one.x) * 0.02f * unit + (side == Below ? 60 : side == Above ? 150 : 0) * unit * unit + 2 * one.h * std::max({0.0f, papers[i].x - x, x + one.w - papers[i].right()}) * 0.25f + (at.bottom() > h ? kMost : 0);
+                    float cost = std::fabs(x - one.x) * 0.02f * unit + (side == Edge ? 0 : inside_town ? 700 : side == Below ? 60 : 150) * unit * unit + 2 * one.h * std::max({0.0f, papers[i].x - x, x + one.w - papers[i].right()}) * 0.25f + (at.bottom() > h ? kMost : 0);
                     for (const Rect& o : taken) cost += 2 * cover(at, o);
+                    for (const Rect& o : between) cost += 0.7f * cover(at, o);
                     for (const Disc& o : discs) cost += 3 * cover(at, rect_of(scene.out[o.at]));
                     for (size_t n = 0; n < papers.size(); n++) if (n != i) cost += (side == Below ? 3 : 1) * cover(at, papers[n]);  // over the edge between two it is taken for the lower one's
                     if (cost < least) least = cost, best = at;

@@ -80,7 +80,7 @@ void picture() {
                 // What stands at a door here stands at it there too
                 const auto here = texts(room), there = texts(level);
                 for (const Sprite& p : room) if (p.disc && p.text[0] < 'a') check(there.contains(p.text), where + ": letter " + p.text + " is on both maps");
-                for (const Sprite& p : level) if (p.disc && done) check(there.count(p.text) >= 2 && there.count(p.text) <= 3, where + ": letter " + p.text + " stands at both ends");
+                for (const Sprite& p : level) if (p.disc && done) check(there.count(p.text) >= 2 && there.count(p.text) <= 5, where + ": letter " + p.text + " stands at both ends");
                 show(s, 590, 900);
                 check(inside(level, 590, 900), where + ": on a high one too");
             }
