@@ -49,7 +49,7 @@ public:
     void frame(int room);
     struct Sign { int says, item; float x, y, w, h; };
     std::optional<Sign> sign_at(float x, float y, float finger) const;
-    Rect on_field(const Sign& sign) const;
+    Rect follow(Sign& sign) const;
     void zoom(float factor, float x, float y);
     void zoom(float factor);
     void move(float dx, float dy);

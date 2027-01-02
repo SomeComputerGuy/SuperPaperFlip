@@ -476,7 +476,7 @@ struct LevelPage::Body {
     void label(const Rect& r, float seconds) {
         if (sign && ((sign_for += seconds) > kTold || now != was_shown || open)) sign.reset();
         if (!sign) return;
-        const Rect at = laid.on_field(*sign);
+        const Rect at = laid.follow(*sign);
         const Rect seen{r.x + at.x / unit, r.y + at.y / unit, at.w / unit, at.h / unit}, in = inset(r, kGap);
         const float x = seen.x + seen.w / 2;
         if (x < in.x || x > in.right() || seen.bottom() < in.y || seen.y > in.bottom()) return sign.reset();
@@ -493,7 +493,8 @@ struct LevelPage::Body {
             if (more > 0) print(marks.map, {at.x + 14, at.y + 14, kTouch - 28, more - 14});
         });
     }
-    Order show_room(int room) {
+    Order show_room(int room, float x = 0, float y = 0, bool there = false) {
+        laid.begin_at(there ? room : LevelMap::kHere, x, y);
         now = {true, room == laid.here() ? LevelMap::kHere : room}, sign.reset(), laid.unlight();
         return {Order::Nothing, 0, Order::Cursor};
     }
@@ -510,8 +511,7 @@ struct LevelPage::Body {
         if (on_level) {
             const int found = laid.room_at(x, y, kFinger * unit);
             if (found < 0) return {};
-            laid.begin_at(found, x, y);
-            return show_room(found);
+            return show_room(found, x, y, true);
         }
         if (!now.large) return show_room(LevelMap::kHere);
         const auto one = laid.sign_at(x, y, kFinger * unit);
@@ -841,7 +841,7 @@ struct LevelPage::Body {
             case Hands::Left: case Hands::Right: {
                 const int step = key == Hands::Left ? -1 : 1;
                 if (focus || open) return go((float)step, 0), moved;
-                return has_layout() && (now.large ? zooms() && laid.letter(step) : pick(step)) ? moved : Order{};
+                return has_layout() && now == was_shown && (now.large ? laid.letter(step) : pick(step)) ? moved : Order{};
             }
             default: return go(0, key == Hands::Up ? -1.0f : 1.0f), moved;
         }

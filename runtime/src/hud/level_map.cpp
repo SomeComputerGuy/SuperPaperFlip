@@ -702,6 +702,7 @@ bool LevelMap::known(int room) const { return std::ranges::binary_search(body_->
 int LevelMap::here() const { return body_->facts.here; }
 void LevelMap::frame(int room) { body_->framed = room; }
 void LevelMap::begin_at(int room, float x, float y) {
+    body_->begins = {};
     for (const Found& one : rooms())
         if (one.room == room) body_->begins = {room, std::clamp((x - one.at.x) / one.at.w, 0.0f, 1.0f), std::clamp((one.at.bottom() - y) / one.at.h, 0.0f, 1.0f)};
 }
@@ -744,9 +745,15 @@ std::optional<LevelMap::Sign> LevelMap::sign_at(float x, float y, float finger) 
     if (!best || v.w <= 0) return {};
     return Sign{best->says, best->item, v.now.x + (best->x + best->w / 2) / v.now.scale, v.now.y - (best->y + best->h) / v.now.scale, best->w, best->h};
 }
-Rect LevelMap::on_field(const Sign& sign) const {
-    const Spot at = body_->view.now.at(sign.x, sign.y);
-    return {at.x - sign.w / 2, at.y - sign.h, sign.w, sign.h};
+Rect LevelMap::follow(Sign& sign) const {
+    const Window& now = body_->view.now;
+    const Spot at = now.at(sign.x, sign.y);
+    Rect is{at.x - sign.w / 2, at.y - sign.h, sign.w, sign.h};
+    float least = 2 * std::max(sign.w, sign.h);
+    for (const Sprite& one : body_->in_room)
+        if (const float far = std::hypot(one.x + one.w / 2 - at.x, one.y + one.h - at.y); one.says == sign.says && one.item == sign.item && far < least) least = far, is = rect_of(one);
+    sign = {sign.says, sign.item, now.x + (is.x + is.w / 2) / now.scale, now.y - is.bottom() / now.scale, is.w, is.h};
+    return is;
 }
 
 float LevelMap::level_height(int room, float w, float h, float unit) {
@@ -957,7 +964,6 @@ std::vector<Sprite> LevelMap::room(float w, float h, float seconds, int which, b
     if (b.view.w <= 0 && large && !is_here && b.begins.room == shown) {
         const MapRoom& all = *place_of(*level, shown);
         b.view.chosen = true, b.view.x = b.begins.x * (float)seen.at.w, b.view.y = b.begins.y * (float)(all.up[1] - all.up[0]);
-        b.begins.room = -1;
     }
     const float quick = b.mx < 0 ? 1 : std::min(1.0f, seconds * 12);
     b.mx = lerp(b.mx < 0 ? at.x : b.mx, at.x, quick), b.my = lerp(quick == 1 ? at.y : b.my, at.y, quick);
