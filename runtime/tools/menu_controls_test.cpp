@@ -45,6 +45,7 @@ std::map<std::string, std::string> all_of(const std::string& start) {
 
 static int g_ran = desktop::pad_map::kNone;
 namespace desktop::shortcuts { void run(int function) { g_ran = function; } }
+namespace desktop::windows { SDL_Window* game() { return nullptr; } }
 static redraw::buttons::Marks g_marks;
 namespace redraw::buttons { void use(const Marks& m) { g_marks = m; } }
 
