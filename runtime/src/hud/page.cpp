@@ -33,12 +33,12 @@ constexpr uint32_t kInk = 0x2A1C10, kLight = 0xFFF6DC, kLetters = 0xE6E6E6, kFai
 // by chapter; the first one is for all that is in none
 constexpr uint32_t kColours[] = {0x8C8C9C, 0x58B858, 0xB070D0, 0xE0A040, 0x5080E0, 0xC08050, 0xD05858, 0x60C0D0, 0x707080};
 constexpr float kHeld = 0.92f, kOpens = 0.15f, kArmed = 4, kTold = 2, kVeil = 0.12f, kLongestVeil = 0.6f;  // seconds
-constexpr float kLongScore = 466, kLineHp = 306, kLineCoins = 180, kLine = 48;  // one line: how wide the longest score is, the plates of HP and coins, the letters
+constexpr float kLongScore = 466, kLineHp = 306, kLineCoins = 180, kLine = 48;
 constexpr size_t kMostTexts = 1000;
-constexpr float kTap = 20, kNotch = 1.2f;  // a finger that goes farther than that is no tap; what one step of a wheel enlarges
+constexpr float kTap = 20, kNotch = 1.2f;
 
 constexpr int kFirstPixl = 221, kPixls = 11, kFirstCharacter = 216;
-constexpr int kDrinkIcon = 124, kMenuIcon = 13, kSettingsIcon = 14, kCardIcon = 134, kNextIcon = 94, kHpIcon = 132, kCoinIcon = 151;  // of wicon.bin: a Shroom Shake, "-" and "+" as they are swapped here (own_words.cpp), a Catch Card, the Crystal Ball, the heart of a Shroom, a coin
+constexpr int kDrinkIcon = 124, kMenuIcon = 13, kSettingsIcon = 14, kCardIcon = 134, kNextIcon = 94, kHpIcon = 132, kCoinIcon = 151;
 
 uint32_t shade(uint32_t colour, float bright) { return mix(0, colour, bright); }
 bool in(const Rect& r, float x, float y) { return x >= r.x && y >= r.y && x < r.right() && y < r.bottom(); }
@@ -57,7 +57,7 @@ std::string name(const Button& b) { return kButtons[b.what] + (b.value ? "." + s
 struct LevelPage::Body {
     From from;
     RoomMap room;
-    LevelMap laid;                            // both maps, where the level has a layout
+    LevelMap laid;
     Choices choices;
     uint32_t signs() const { return ~choices.hidden; }
     bool stage_things = false;                // the row of numbers has some to show
@@ -86,11 +86,11 @@ struct LevelPage::Body {
 
     std::optional<Button> held;
     bool on_it = false;                       // the finger is still where it was put down
-    struct Grip {                             // of a map, by one finger or more
+    struct Grip {
         LevelMap::Which map = LevelMap::Level;
         int fingers = 1;
         float x = 0, y = 0, apart = 0, far = 0;
-        bool moves = false;                   // no tap any more
+        bool moves = false;
     };
     std::optional<Grip> grip;
     enum List : uint8_t { None, OfPixls, OfItems, OfCards, OfNext } open = None, seen = None;
@@ -267,7 +267,7 @@ struct LevelPage::Body {
     void counter(const Rect& r, Word what, const std::string& number, uint32_t rgb, float full, int sign = -1) {
         read.push_back({r, what, number});
         plate(r, colour, kPlate);
-        if (r.h < kCounterTall) {  // in one line; a picture does for a word where that has no space
+        if (r.h < kCounterTall) {
             const float w = sign >= 0 ? r.h - 20 : r.w - kLongScore - 2 * 18, from = r.x + 18 + w + 8;
             if (sign >= 0) picture(icon(sign), {r.x + 14, r.y + 6, w, w});
             else word(what, {r.x + 18, r.y + 2, w, r.h - 8}, kFaint, -1);
@@ -655,7 +655,6 @@ struct LevelPage::Body {
     void zoom(LevelMap::Which map, float factor, float x, float y) {
         if (const Rect* const r = field_of(map)) laid.zoom(map, factor, x - r->x * unit, y - r->y * unit);
     }
-    // One finger moves the map, two also enlarge it, about their middle. A finger that comes or goes starts from where all are now.
     void drag(float x, float y, int fingers, float apart) {
         Grip& g = *grip;
         if (fingers != g.fingers) {
@@ -764,7 +763,7 @@ Order LevelPage::touch(Finger what, float x, float y, int fingers, float apart) 
         b.held.reset(), b.grip.reset();
         return tap ? b.press(pressed) : Order{};
     }
-    if (fingers > 1) return {};  // a button that is held stays held, whatever another finger does
+    if (fingers > 1) return {};
     b.on_it = under && *under == *b.held;
     if (what == Finger::Moves) return {};
     const Button pressed = *b.held;

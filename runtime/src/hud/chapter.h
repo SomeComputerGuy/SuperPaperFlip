@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-// The rooms of a part of the story, the ways between them and what is still in each. What is known of a room comes from the game's save flags alone.
 #pragma once
 #include <array>
 #include <functional>
@@ -23,7 +22,7 @@ struct ChapterRoom {  // a room, or a part of one that has its own place on the 
     float depth;              // in 2D: where most of its ground is
     int8_t page;              // the rooms that are shown together; -1: none
     uint8_t what;
-    float x, y, w, h;         // in the measure of its doors' places, ChapterLink::ax and the others
+    float x, y, w, h;
     int16_t low[3], high[3];  // what of the room it is, in the game's measure
     const char* number;       // what stands at the room and at each door to it, so that one finds the other: a number, a letter or nothing
     const char* title;        // the message with its name, a row of kRoomNames, or nothing: many have no name in the game
@@ -36,7 +35,7 @@ struct ChapterRoomName {
 };
 struct ChapterLink {
     enum Kind : uint8_t { Door, Pipe, Lift, Steps, Hole, Path, Warp } kind;
-    enum : uint8_t { OneWay = 1, Secret = 2, Near = 8, Plain = 16 };  // Plain: who is in the second room sees the hidden way. Near: both ends lie so close together that only the room's map has them
+    enum : uint8_t { OneWay = 1, Secret = 2, Near = 8, Plain = 16 };
     int16_t a, b;      // from one room to another, or to another door of the same; b -1: to another page
     uint8_t what;
     float ax, ay, bx, by;  // the foot of the door in each of the rooms
@@ -79,18 +78,17 @@ std::vector<int> chapter_cards(int room, const State& s);          // the Catch 
 int chapter_fortune(const State& s);                            // which of the fortune teller's texts says what to do now, -1: none
 bool chapter_hides(int room, const State& s, int spoilers);      // more than chapter_counts() says
 
-// The tables themselves and the rules for a row of them, for who draws from them (level_map.cpp)
 struct ChapterTables {
     std::span<const ChapterRoom> rooms;
     std::span<const ChapterLink> links;
     std::span<const ChapterMark> marks;
 };
 ChapterTables chapter_tables();
-enum class WayIs { Hidden, Shut, Open };  // hidden: nothing may tell of it
+enum class WayIs { Hidden, Shut, Open };
 WayIs chapter_way_is(const ChapterLink& way, const State& s, int spoilers);
-bool chapter_there(const ChapterMark& mark, const State& s, int spoilers);  // is it still there, and may it be shown?
-art::Sign chapter_button(const ChapterMark& mark);                 // under which button it is
-std::string chapter_written(int from, int to, const State& s);     // what stands at a way: a number, or the message with a name
+bool chapter_there(const ChapterMark& mark, const State& s, int spoilers);
+art::Sign chapter_button(const ChapterMark& mark);
+std::string chapter_written(int from, int to, const State& s);
 const char* chapter_number(int room, const State& s);
 
 }  // namespace hud

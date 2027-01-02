@@ -10,7 +10,7 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-}  // namespace
+}
 
 void dot(Raster& to, float x, float y, float r, uint32_t rgb) {
     Outline round;
@@ -41,12 +41,11 @@ Outline rounded(const Rect& r, float round) {
 }
 
 float between(const Spot& a, const Spot& b) { return std::hypot(b.x - a.x, b.y - a.y); }
-void bar(Outline& to, const Spot& a, const Spot& b, float half) {  // a line with square ends
+void bar(Outline& to, const Spot& a, const Spot& b, float half) {
     const float far = std::max(0.01f, between(a, b)), dx = (b.x - a.x) / far * half, dy = (b.y - a.y) / far * half;
     const Spot p[4] = {{a.x - dx - dy, a.y - dy + dx}, {a.x - dx + dy, a.y - dy - dx}, {b.x + dx + dy, b.y + dy - dx}, {b.x + dx - dy, b.y + dy + dx}};
     to.push_back({{p[0].x, p[1].x, p[2].x}, {p[0].y, p[1].y, p[2].y}}), to.push_back({{p[0].x, p[2].x, p[3].x}, {p[0].y, p[2].y, p[3].y}});
 }
-// with its point at `at`, seen from `from`
 void tip(Outline& to, const Spot& from, const Spot& at, float size) {
     const float far = std::max(0.01f, between(from, at)), dx = (at.x - from.x) / far * size, dy = (at.y - from.y) / far * size;
     to.push_back({{at.x, at.x - dx - 0.8f * dy, at.x - dx + 0.8f * dy}, {at.y, at.y - dy + 0.8f * dx, at.y - dy - 0.8f * dx}});
@@ -54,15 +53,13 @@ void tip(Outline& to, const Spot& from, const Spot& at, float size) {
 
 constexpr uint32_t kLiftDark = 0x1E3350, kLiftBlue = 0x4C78B4, kPipeDark = 0x1C4A20, kPipeGreen = 0x3F9A46, kPipeLight = 0x9CDC96, kDoorDark = 0x4A2C18, kDoorLight = 0xF4C46A;
 
-// Each kind of way has its own look: a lift is a shaft with arrows up and down, a pipe a green tube, a door a bridge from wall to wall,
-// a ladder has rungs; where one falls, or where a story takes one, there are dots.
 void way(Raster& to, const ChapterLink& l, const std::vector<Spot>& line, float u) {
     const auto stroke = [&](float half, uint32_t rgb) {
         Outline all;
         for (size_t i = 0; i + 1 < line.size(); i++) bar(all, line[i], line[i + 1], half * u);
         to.fill(to.mask(all), rgb);
     };
-    const auto along = [&](float step, auto&& each, int fewest = 1) {  // at even distances, from the middle of the first step
+    const auto along = [&](float step, auto&& each, int fewest = 1) {
         float all = 0, done = 0;
         for (size_t i = 0; i + 1 < line.size(); i++) all += between(line[i], line[i + 1]);
         const int n = std::max(fewest, (int)(all / (step * u)));
@@ -86,7 +83,7 @@ void way(Raster& to, const ChapterLink& l, const std::vector<Spot>& line, float 
                 const float far = std::max(0.01f, between(a, b)), dx = (b.x - a.x) / far * 6 * u, dy = (b.y - a.y) / far * 6 * u;
                 if (k & 1) tip(marks, {p.x + dx, p.y + dy}, {p.x - dx, p.y - dy}, 10 * u);
                 else tip(marks, {p.x - dx, p.y - dy}, {p.x + dx, p.y + dy}, 10 * u);
-            }, 2);  // every lift goes both ways
+            }, 2);
             to.fill(to.mask(marks), 0xFFFFFF);
             return;
         case ChapterLink::Pipe:
@@ -111,7 +108,6 @@ void way(Raster& to, const ChapterLink& l, const std::vector<Spot>& line, float 
     tip(marks, before, last, 17 * u);
     to.fill(to.mask(marks, 2 * u), 0xFFFFFF), to.fill(to.mask(marks), l.kind == ChapterLink::Pipe ? kPipeDark : kPath);
 }
-// Where a way begins stands what the player looks for there: a door, a pipe's lip, the plate of a lift, rungs, a hole.
 std::pair<float, float> mouth_size(ChapterLink::Kind kind) {
     switch (kind) {
         case ChapterLink::Door: return {18, 26};
@@ -151,4 +147,4 @@ void mouth(Raster& to, ChapterLink::Kind kind, const Rect& r, float u) {
     }
 }
 
-}  // namespace hud
+}

@@ -182,7 +182,7 @@ void zooms() {
     Shown t;
     strcpy(t.s.room, "he1_01"), t.s.story = 20, t.run(60);
     struct Seen { Rect field, paper; };
-    const auto level = [&] {  // the first field is the level's; its first picture is all of the map
+    const auto level = [&] {
         const auto i = std::ranges::find(t.all, Piece::Field, &Piece::kind);
         return Seen{{i->x, i->y, i->w, i->h}, {i[1].x, i[1].y, i[1].w, i[1].h}};
     };
@@ -294,7 +294,6 @@ void bosses() {
         check(before == 1, "and there again");
     }
     check(most < 0.2f, "the maps go slowly, not at once: " + std::to_string(most));
-    // and a door that opens changes nothing but what stands there
     const auto where = [&] {
         std::vector<std::pair<int, int>> all;
         for (const Piece& p : t.all) if (p.kind == Piece::Field) all.push_back({(int)p.w, (int)p.h});

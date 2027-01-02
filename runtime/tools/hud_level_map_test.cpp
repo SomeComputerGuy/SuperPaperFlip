@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-// The maps of the levels that have a layout: whether the layouts are whole, and whether the two maps say the same.
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -69,7 +68,7 @@ void picture() {
             State s{};
             s.steps = 1, s.sequence = kGame, s.stage = 2, strcpy(s.room, of.name);
             for (int i = 0; i < 3; i++) s.place[i] = (float)(of.low[i] + of.high[i]) / 2;
-            if (chapter_room(s.room, s.place) != r.room) continue;  // it has a page of its own
+            if (chapter_room(s.room, s.place) != r.room) continue;
             for (const bool done : {false, true}) {
                 s.story = done ? 421 : 43;
                 std::ranges::fill(s.flags, done ? ~0u : 0u);
@@ -77,7 +76,6 @@ void picture() {
                 const std::string where = std::string(of.name) + " at " + std::to_string(s.story);
                 check(level.size() > 2 && !room.empty(), where + ": both maps");
                 check(inside(level, 1192, 390), where + ": all of it on the level's map");
-                // What stands at a door here stands at it there too
                 const auto here = texts(room), there = texts(level);
                 for (const Sprite& p : room) if (p.disc && p.text[0] < 'a') check(there.contains(p.text), where + ": letter " + p.text + " is on both maps");
                 for (const Sprite& p : level) if (p.disc && done) check(there.count(p.text) >= 2 && there.count(p.text) <= 5, where + ": letter " + p.text + " stands at both ends");
@@ -92,7 +90,7 @@ void picture() {
     check(!LevelMap::has(-1), "no room has no layout");
 }
 
-}  // namespace
+}
 
 void hud_level_map_tests() {
     layouts();

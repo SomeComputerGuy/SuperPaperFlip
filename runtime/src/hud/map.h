@@ -22,8 +22,8 @@ struct Sprite {
     int count = 1;      // more than one: so many of them are there, a number says it
     std::string text{}; // instead of an image: these words, with something light behind them
     bool own = false;   // these words are what the place itself is called, not where something leads: with something dark behind them
-    uint32_t plate = 0; // another colour behind them, with light letters
-    bool disc = false;  // it is a disc
+    uint32_t plate = 0;
+    bool disc = false;
 };
 // Signs that are wider than high are a little less high, so that all look equally large
 inline float even(const Image& i) { return std::min(1.0f, std::sqrt((float)i.h / (float)i.w)); }
@@ -42,7 +42,7 @@ public:
     uint32_t kinds() const;  // a bit for each art::Sign that this room has, shown or not
     ImagePtr sign(art::Sign which) const;  // null: it isn't there yet, or not on the disc
     ImagePtr person(const std::string& figure);  // the same of a file in a/
-    void take();                // the app's thread: what was read, for a page that only asks for the signs
+    void take();
     bool none() const;              // the room has no map, and gets none
     void finish();                  // waits for what is being drawn (tools)
     std::string describe() const;   // in words what is seen (tools)

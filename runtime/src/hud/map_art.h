@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-// What the maps draw themselves: the ways between rooms and where they begin.
 #pragma once
 #include <utility>
 #include <vector>
@@ -23,4 +22,4 @@ void way(Raster& to, const ChapterLink& l, const std::vector<Spot>& line, float 
 std::pair<float, float> mouth_size(ChapterLink::Kind kind);
 void mouth(Raster& to, ChapterLink::Kind kind, const Rect& r, float u);
 
-}  // namespace hud
+}

@@ -18,4 +18,4 @@ void hud_map_tests();                           // hud_map_test.cpp
 void hud_page_tests();                          // hud_page_test.cpp
 void hud_rooms_tests();                         // hud_rooms_test.cpp
 void hud_chapter_tests();                       // hud_chapter_test.cpp
-void hud_level_map_tests();                     // hud_level_map_test.cpp
+void hud_level_map_tests();
