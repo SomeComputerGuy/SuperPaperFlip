@@ -123,51 +123,7 @@ See the [full list](docs/FEATURES.md).
 
 ## Controls
 
-<details>
-<summary><b>Controller</b></summary>
-
-| Does | Wii Remote | Nintendo | Xbox | PlayStation |
-| --- | --- | --- | --- | --- |
-| Move | D-pad | Left stick or D-pad | Left stick or D-pad | Left stick or D-pad |
-| Jump, "yes" | 2 | A | A | Cross |
-| Use your Pixl, "no" | 1 | B | B | Circle |
-| Flip between 2D and 3D | A | X or R | X or RB | Square or R1 |
-| Quick menu | 1 and 2 | Y | Y | Triangle |
-| Shake | Shake | ZL or ZR | LT or RT | L2 or R2 |
-| Point | Point | Right stick | Right stick | Right stick |
-| The game's menu | + | − | Select | Create or Select |
-| Options | | + | Start | Options or Start |
-
-- Hold the flip button to run scenes faster.
-
-</details>
-
-<details>
-<summary><b>Touch</b></summary>
-
-- The buttons have the names of the Wii Remote's. Touch beside them to point at the picture.
-- Move, resize or hide each button with **Edit on-screen layout**.
-
-</details>
-
-<details>
-<summary><b>Keyboard and mouse</b></summary>
-
-| Key | On the Wii Remote |
-| --- | --- |
-| W A S D or arrows | D-pad |
-| Space or K | 2 |
-| J | 1 |
-| L | 1 and 2 |
-| F or I | A |
-| U | B |
-| R | Shake |
-| Left mouse button | Point |
-| Enter or Backspace | + (the game's menu) |
-| Esc | Options |
-| F11 | Full screen |
-
-</details>
+See the [buttons and keys](docs/CONTROLS.md) for controllers, touch, keyboard and mouse.
 
 ## Graphics
 
