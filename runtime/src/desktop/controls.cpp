@@ -244,6 +244,7 @@ void key_pressed(int code, bool alt) {
     if (code == SDL_SCANCODE_ESCAPE && !on_map) g_options = true;
     if (on_map) return use_keys();
     const int function = alt && code == SDL_SCANCODE_RETURN ? pad_map::kNone : function_of_key(code);
+    if (alt && code == SDL_SCANCODE_RETURN) g_ignored_keys.insert(code);
     if (function == pad_map::kNone) return;
     use_keys();
     does_now(function);
@@ -346,6 +347,7 @@ void event(const SDL_Event& e) {
         return;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         drop_mouse();
+        live::point(false, 0, 0);
         return send();
     default: return;
     }
@@ -353,7 +355,7 @@ void event(const SDL_Event& e) {
 
 void tick() {
     static bool steam = false;
-    if (steam_overlay::open() != steam) steam = !steam, send();
+    if (steam_overlay::open() != steam) steam = !steam, drop_mouse(), live::point(false, 0, 0), send();
     next_notch(SDL_GetTicks());
     const Open* p = !g_held && !g_keys_used && options::number("rumble", 1) ? find(g_last) : nullptr;
     use_motor(p ? p->sdl : nullptr);

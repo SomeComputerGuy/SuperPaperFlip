@@ -227,7 +227,9 @@ ui::Row row() {
 }
 
 void dropped(const std::string& file) {
-    if (!SDL_strcasecmp(fs::path(file).extension().string().c_str(), ".dll")) take(file);
+    if (SDL_strcasecmp(fs::path(file).extension().string().c_str(), ".dll")) return;
+    if (const Row r = row(); !r.enabled) return tell_now(r.hint, "fg_title");
+    take(file);
 }
 
 }  // namespace desktop::lossless

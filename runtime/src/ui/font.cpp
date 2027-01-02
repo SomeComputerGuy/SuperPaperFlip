@@ -129,7 +129,8 @@ public:
     void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge) const override {
         if (!ready() || s.empty()) return;
         const float px = std::max(1.0f, std::round(size * 4)) / 4;
-        const Drawn& d = lines_.get(s, px, fill, edge, [&] { return mask(s, px, fill != edge); });
+        const Color ink = fill | 0xFF000000, rim = edge | 0xFF000000;
+        const Drawn& d = lines_.get(s, px, ink, rim, [&] { return mask(s, px, ink != rim); });
         canvas.image(d.image, {std::round(x) - d.left, std::round(y) - d.pad, (float)d.image->w, (float)d.image->h}, 0xFFFFFF | (fill & 0xFF000000));
     }
 

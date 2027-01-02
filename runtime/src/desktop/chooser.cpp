@@ -81,6 +81,7 @@ void show(const Asked& asked, size_t depth, std::filesystem::path folder) {
 void show_ours(const Asked& asked) {
     const browse::Page first = browse::places(asked.question);
     g_ours = true;
+    g_places_at = 0;
     g_below = g_view.depth();
     show(asked, g_view.depth(), first.entries.size() == 1 ? first.entries[0].path : std::filesystem::path());
 }

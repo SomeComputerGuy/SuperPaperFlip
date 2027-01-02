@@ -17,7 +17,9 @@ double rate() { return native_window::display_rate(); }
 
 bool read(Clock& out) {
     out.at = g_shown;
-    out.period = (int64_t)(1e9 / native_window::display_rate());
+    const double rate = native_window::display_rate();
+    if (rate <= 0) return false;
+    out.period = (int64_t)(1e9 / rate);
     out.lead = out.period + 3'000'000;
     return out.at > 0 && out.period >= 2'000'000;
 }

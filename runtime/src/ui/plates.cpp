@@ -211,7 +211,7 @@ Color faded(Color c, float a) { return (c & 0xFFFFFF) | (Color)std::lround((c >>
 
 void art_button(Canvas& c, const Button& b, Rect to, float size, float d, bool focused, bool down, float dim, Color tint) {
     constexpr Color kOnMain = 0xFF0B1A0B;
-    if (b.picture) return c.image(picture(b.picture), to, down ? kPictureDown : focused ? kPictureChosen : kWhite);
+    if (b.picture) return c.image(picture(b.picture), to, faded(down ? kPictureDown : focused ? kPictureChosen : kWhite, dim));
     const bool red = b.look == Button::Red;
     const char* name = down ? (red ? "setup_btn_red_pressed.9.png" : "setup_btn_pressed.9.png") : focused ? "setup_btn_selected.9.png"
                        : red ? "setup_btn_red.9.png" : b.look == Button::Main ? "setup_btn_main.9.png" : "setup_btn_normal.9.png";

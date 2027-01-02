@@ -143,13 +143,14 @@ int Stage::event(const SDL_Event& e) {
         move(dx, dy);
         held_x_ = dx;
         held_y_ = dy;
-        repeat_at_ = page_.list ? SDL_GetTicks() + kRepeatAfter : 0;
+        repeat_at_ = page_.list || dialog_ ? SDL_GetTicks() + kRepeatAfter : 0;
     };
     const auto press = [&] { return on.focus >= 0 ? on.focus : kNothing; };
     switch (e.type) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED: return kClosed;
     case SDL_EVENT_MOUSE_MOTION:
+        if (!(e.motion.state & SDL_BUTTON_LMASK)) on.pressed = -1;
         if (!dialog_ && page_.list && on.pressed >= 0) {
             const float moved = drag_ - e.motion.y;
             if (!dragged_ && std::abs(moved) < kDrag) break;
@@ -212,10 +213,11 @@ int Stage::event(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY) break;
         if (abs(e.gaxis.value) < kRest) {
-            if (axis_ == e.gaxis.axis) axis_ = -1, repeat_at_ = 0;
+            if (axis_ == e.gaxis.axis && axis_of_ == e.gaxis.which) axis_ = -1, repeat_at_ = 0;
         } else if (abs(e.gaxis.value) > kStick && axis_ < 0) {
             const int way = e.gaxis.value > 0 ? 1 : -1;
             axis_ = e.gaxis.axis;
+            axis_of_ = e.gaxis.which;
             axis_ == SDL_GAMEPAD_AXIS_LEFTX ? hold(way, 0) : hold(0, way);
         }
         break;
@@ -235,8 +237,10 @@ int Stage::event(const SDL_Event& e) {
         default: break;
         }
         break;
-    case SDL_EVENT_GAMEPAD_BUTTON_UP:
-    case SDL_EVENT_GAMEPAD_REMOVED: repeat_at_ = 0; break;
+    case SDL_EVENT_GAMEPAD_REMOVED:
+        if (axis_of_ == e.gdevice.which) axis_ = -1;
+        [[fallthrough]];
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: repeat_at_ = 0; break;
     case SDL_EVENT_DROP_FILE:
         dropped_ = e.drop.data ? e.drop.data : "";
         return dropped_.empty() ? kNothing : kDropped;
@@ -246,7 +250,9 @@ int Stage::event(const SDL_Event& e) {
 }
 
 void Stage::turn_to(const ui::SetupPage& page) {
+    const ui::SetupPage::Music music = page_.music;
     page_ = page;
+    page_.music = music;
     std::string now = page.words;
     for (const ui::Button& b : page.buttons) now += "\n" + b.text;
     for (const ui::SetupPage::Line& l : page.lines) now += "\n" + l.text + l.place;
@@ -280,9 +286,11 @@ void Stage::tell_info() {
 int Stage::frame(const ui::SetupPage& page) {
     turn_to(page);
     int result = kNothing;
+    if (!page_.list && !dialog_) repeat_at_ = 0;
     if (const Uint64 at = SDL_GetTicks(); repeat_at_ && at >= repeat_at_) {
         ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
-        on.focus = on.neighbour(on.focus, held_x_, held_y_);
+        const int was = std::exchange(on.focus, on.neighbour(on.focus, held_x_, held_y_));
+        if (dialog_ && held_y_ && on.focus == was) over_.scroll(kWheel * (float)held_y_);
         view_.reveal();
         repeat_at_ = at + kRepeatEvery;
     }
@@ -465,7 +473,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             SDL_Delay(kFrame);
             continue;
         }
-        if (job.fixed && job.fixed()) page.stopping = true;
+        if (job.fixed && job.fixed() && !std::exchange(page.stopping, true) && dialog_ && !told_) dialog_.reset();
         page.detail = job.detail ? job.detail() : ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         const bool asking = dialog_ && !told_;
         const int pressed = frame(page);

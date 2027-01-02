@@ -59,7 +59,7 @@ const Sources& sources() {
         s.gpu_heat = heat("/sys/class/hwmon", {"amdgpu", "nouveau", "xe", "i915", "gpu_thermal"});
         std::error_code e;
         for (fs::directory_iterator it("/sys/class/drm", e), end; !e && it != end; it.increment(e))
-            if (const fs::path f = it->path() / "device/gpu_busy_percent"; it->path().filename().string().find('-') == std::string::npos && fs::exists(f, e)) s.gpu.push_back(f);
+            if (const fs::path f = it->path() / "device/gpu_busy_percent"; it->path().filename().string().starts_with("card") && it->path().filename().string().find('-') == std::string::npos && fs::exists(f, e)) s.gpu.push_back(f);
         return s;
     }();
     return found;

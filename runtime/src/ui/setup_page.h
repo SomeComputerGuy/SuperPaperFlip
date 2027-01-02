@@ -36,7 +36,7 @@ public:
     bool is_music(int target) const { return music_ && target + 1 + info_ == (int)at_.size(); }
     Rect dialog_box() const { return box_; }
     // whether the target can be seen there: a line of the list can be scrolled out of it
-    bool shows(float x, float y, int target) const { return target < (int)buttons_ || view_.w <= 0 || view_.contains(x, y); }
+    bool shows(float x, float y, int target) const { return target < (int)buttons_ || is_info(target) || is_music(target) || view_.w <= 0 || view_.contains(x, y); }
     void reveal() { reveal_ = true; }
     void scroll(float lines) { scroll_ += lines * row_; }
     void drag(float pixels) { scroll_ += pixels; }

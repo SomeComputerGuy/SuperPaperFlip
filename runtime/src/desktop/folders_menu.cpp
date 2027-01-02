@@ -44,7 +44,8 @@ Seen see(const folders::Places& all) {
 
 // A change works on a list of the folders of its own, which takes the place of the one in use when it has ended
 void start_again(const folders::Job& job) {
-    files_menu::work("files_reading", [job, all = places::all()]() mutable -> Errands::Outcome {
+    files_menu::work("files_reading", [job]() -> Errands::Outcome {
+        folders::Places all = places::all();
         if (!all.want(job)) return {.now = nullptr, .say = [] { tell_now(text("folder_not_saved")); }};
         folders::Job taken;
         if (files_menu::stopped()) return all.take(taken), Errands::Outcome{};
@@ -120,7 +121,8 @@ void show(Kind kind) {
 }
 
 void drop(const folders::Old& o) {
-    files_menu::work("folder_deleting", [o, all = places::all()]() mutable -> Errands::Outcome {
+    files_menu::work("folder_deleting", [o]() -> Errands::Outcome {
+        folders::Places all = places::all();
         const bool gone = all.drop_old(o);
         return {.now = [all, seen = see(all)] {
                     places::all() = all;

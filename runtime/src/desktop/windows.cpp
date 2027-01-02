@@ -150,7 +150,7 @@ void match_display() {
     else LOG("[window] full screen: the desktop's resolution");
     if (mode && fullscreen()) keep_display(*mode);
     if (!SDL_SetWindowFullscreenMode(g_game.sdl, mode ? &*mode : nullptr)) LOG("[window] not possible: %s", SDL_GetError());
-    if (!mode) display_keeper::stop();
+    if (!SDL_GetWindowFullscreenMode(g_game.sdl)) display_keeper::stop();
 }
 
 void full_screen(bool on) {
@@ -170,6 +170,7 @@ void full_screen(bool on) {
     if (done || !on || !SDL_GetWindowFullscreenMode(w)) return;
     LOG("[window] the display does not switch: %s", SDL_GetError());
     SDL_SetWindowFullscreenMode(w, nullptr);
+    display_keeper::stop();
     SDL_SetWindowFullscreen(w, true);
 }
 
