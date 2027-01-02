@@ -11,7 +11,7 @@ public:
     enum Now { Passes, Waits, Both, Ends };
     Now late(bool down, uint64_t now) {
         if (!down && dropped_) return dropped_ = false, Ends;
-        if (down && other_ && now - since_ <= kWithin) return dropped_ = true, Both;
+        if (down && other_ && now - since_ <= kWithin) return dropped_ = true, other_ = false, Both;
         waiting_.push_back({now + kWithin, down});
         return Waits;
     }
@@ -19,8 +19,8 @@ public:
         other_ = down;
         if (!down) return Passes;
         since_ = now;
-        if (waiting_.empty() || !waiting_.back().down) return Passes;
-        waiting_.pop_back(), dropped_ = true;
+        if (waiting_.empty() || !waiting_.back().down || now > waiting_.back().at) return Passes;
+        waiting_.pop_back(), dropped_ = true, other_ = false;
         return Both;
     }
     std::optional<bool> next(uint64_t now) {

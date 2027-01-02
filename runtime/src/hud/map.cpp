@@ -295,7 +295,7 @@ void RoomMap::Page::stand(std::shared_ptr<const View> v) {
 void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
     building = true, drawn++;
     // The field stays where it is when something of the room changes.
-    const auto last = std::ranges::find(kept, std::pair(now.deep, now.turned), [](const auto& v) { return std::pair(v->deep, v->turned); });
+    const auto last = std::ranges::find_if(kept, [this](const auto& v) { return v->deep == now.deep && v->turned == now.turned && v->extent.w > 0; });
     const std::optional<Rect> was = last != kept.end() ? std::optional((*last)->extent) : std::nullopt;
     std::vector<Stand> stands;  // over a way there has to be room for the head of who is at it
     std::vector<float> ways;    // how high they are
@@ -318,7 +318,7 @@ void RoomMap::Page::build(std::shared_ptr<const View> same, int to) {
         }
         v->extent = extent(v->ground);
         if (!s.deep && v->extent.w > 0) v->extent = with_walls(v->ground, v->extent, ways);
-        if (was && was->w > 0 && v->extent.w > 0) {
+        if (was && v->extent.w > 0) {
             const float x = std::min(was->x, v->extent.x), y = std::min(was->y, v->extent.y);
             v->extent = {x, y, std::max(was->right(), v->extent.right()) - x, std::max(was->bottom(), v->extent.bottom()) - y};
         }

@@ -106,8 +106,6 @@ struct LevelPage::Body {
     Marks marks;
     std::optional<Button> focus, focus_back;
     size_t list_from = 0;
-    size_t list_reads = 0;
-    Rect under_list;
     bool list_open = false;
     uint32_t keys_down = ~0u;
     float keys_for = 0;
@@ -504,7 +502,6 @@ struct LevelPage::Body {
         std::erase_if(buttons, [&](const auto& b) { return in(r, b.second.x + b.second.w / 2, b.second.y + b.second.h / 2); });
         std::erase_if(read, [&](const Read& b) { return in(r, b.at.x + b.at.w / 2, b.at.y + b.at.h / 2); });
         const size_t before = list_from = buttons.size();
-        list_reads = read.size();
         if (seen == OfNext) advice(r, a);
         else if (seen == OfSigns || seen == OfHands) guide(r, a);
         else if (seen == OfCards) cards(r, a);
@@ -705,7 +702,6 @@ struct LevelPage::Body {
         } else {
             people_and_filters({all.x, row, all.w, kTouch}, high ? kTouch : 0), keys({all.x, row + (high ? 2 : 1) * kTouch, all.w, below - (high ? 2 : 1) * kTouch});
         }
-        under_list = over;
         list(over, seconds);
         settle_focus();
     }
@@ -883,7 +879,6 @@ void LevelPage::choose(const Choices& c) { body_->choices = c; }
 const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, const std::shared_ptr<const Live>& live, float w, float h, float seconds) {
     Body& b = *body_;
     b.work.take();
-    if (w < 1 || h < 1) return b.pieces.clear(), b.buttons.clear(), b.read.clear(), b.pieces;
     if (plan.loads != b.plan.loads) b.names.clear();
     if (strcmp(plan.room, b.plan.room)) b.whole = false;
     if (strcmp(plan.room, b.plan.room) || (plan.touch != b.plan.touch && plan.touch != Touch::All)) b.open = Body::None, b.held.reset(), b.grip.reset(), b.told = -1;
@@ -893,6 +888,7 @@ const std::vector<Piece>& LevelPage::show(const Plan& plan, const State& s, cons
     const uint64_t found = s.found | (other ? 0 : before.found | chapter_found(b.was, s));
     b.plan = plan, b.s = s, b.s.found = found;
     if (s.in_room()) b.was = s;
+    if (w < 1 || h < 1) return b.pieces.clear(), b.buttons.clear(), b.read.clear(), b.held.reset(), b.grip.reset(), b.pieces;
     const auto unit = [&](const Arrangement& a) { return std::min(w / a.wide, h / a.tall); };
     b.shape = &kUsual;
     for (const Arrangement* a : {&kLow, &kHigh}) if (unit(*a) > unit(*b.shape)) b.shape = a;
@@ -977,12 +973,10 @@ std::vector<Spoken> LevelPage::spoken() {
         all.push_back({id, r.x * b.unit, r.y * b.unit, r.w * b.unit, r.h * b.unit, word, text.empty() ? -1 : b.text_id(text), state, taps});
     };
     if (b.plan.touch == Touch::None) return all;
-    const auto covered = [&](const Rect& r) { return b.open && b.opened > 0 && in(b.under_list, r.x + r.w / 2, r.y + r.h / 2); };
-    for (size_t i = 0; i < b.read.size(); i++)
-        if (const auto& [r, word, text] = b.read[i]; i >= b.list_reads || !covered(r)) say((int)i, r, word, text);
+    for (size_t i = 0; i < b.read.size(); i++) say((int)i, b.read[i].at, b.read[i].word, b.read[i].text);
     for (size_t i = 0; i < b.buttons.size(); i++) {
         const auto& [button, r] = b.buttons[i];
-        if (!b.allowed(button) || (i < b.list_from && covered(r))) continue;
+        if (!b.allowed(button)) continue;
         Word word = Word::None;
         std::string text;
         int state = -1;

@@ -382,7 +382,7 @@ void event(const SDL_Event& e) {
         if (const int code = g_held ? pad_map::kNone : wheel_code(e.wheel); g_keys.function(code) != pad_map::kNone && g_wheel.size() < kNotches) g_wheel.push_back(code);
         return next_notch(SDL_GetTicks());
     case SDL_EVENT_MOUSE_MOTION:
-        if (!g_held && e.motion.state & SDL_BUTTON_LMASK) point(true, SDL_GetWindowFromID(e.motion.windowID), e.motion.x, e.motion.y);
+        if (!g_held && !g_on_map && e.motion.state & SDL_BUTTON_LMASK) point(true, SDL_GetWindowFromID(e.motion.windowID), e.motion.x, e.motion.y);
         return;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         drop_mouse();
@@ -450,6 +450,7 @@ void hold(bool on) {
         live::controls().keys(0, false);
         live::point(false, 0, 0);
         g_sensed = 0;
+        for (Open& p : g_pads) p.together.forget();
         return;
     }
     for (Open& p : g_pads) p.ignored = p.down;
@@ -459,7 +460,10 @@ void hold(bool on) {
     send();
 }
 
-void on_map(bool on) { g_on_map = on; }
+void on_map(bool on) {
+    g_on_map = on;
+    if (on) live::point(false, 0, 0);
+}
 
 Hands hands() {
     Hands h;

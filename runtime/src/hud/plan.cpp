@@ -67,13 +67,13 @@ Plan next(const Plan& was, const Device& d, const State& s, float seconds) {
     if (!d.second || d.on_tv || !d.front) return {};
     if (d.dark) {
         Plan p;
-        p.page = Page::Black;
+        p.page = Page::Black, p.loads = s.loads;
         return p;
     }
     const bool follows = reads(d) && d.known && d.phase == Device::kPlaying && !d.menu, plays = follows && s.steps;
     Plan p = was;
     if (was.page == Page::None || (follows && s.loads != was.loads)) p = {}, p.page = Page::Black;  // a new window, another moment of the game
-    if (follows || !d.menu) p.loads = s.loads;
+    if (was.page == Page::None || !d.menu) p.loads = s.loads;
     if (!follows) p.own = std::max(p.own, was.black);
 
     const float games = plays ? game_black(p, s, seconds, p.effect) : 0;

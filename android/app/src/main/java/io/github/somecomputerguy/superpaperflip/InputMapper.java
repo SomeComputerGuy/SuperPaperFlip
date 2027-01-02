@@ -416,7 +416,7 @@ final class InputMapper {
     String placeName(Context c, int code) {
         final int[] places = {R.string.btn_bottom, R.string.btn_right, R.string.btn_top, R.string.btn_left};
         final int place = place(code);
-        return place < 0 ? name(c, code) : c.getString(places[place], name(c, code));
+        return place < 0 || wiiRemote ? name(c, code) : c.getString(places[place], name(c, code));
     }
 
     /** of the button that does it; the right stick where it does */

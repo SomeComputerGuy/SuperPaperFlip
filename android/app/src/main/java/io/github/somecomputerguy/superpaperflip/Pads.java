@@ -314,7 +314,7 @@ final class Pads {
             case PASSES -> button(p, code, down, true);
             case WAITS -> handler.postAtTime(() -> {
                 final Boolean then = pads.get(device) == p ? p.together.next(SystemClock.uptimeMillis()) : null;
-                if (then != null && p.map != null) button(p, late, then, true);
+                if (then != null) button(pad(device), late, then, true);
             }, e.getEventTime() + Together.WITHIN);
             case BOTH -> {
                 p.keys.remove(code == late ? KeyEvent.KEYCODE_BUTTON_B + KeyEvent.KEYCODE_BUTTON_2 - late : code);
@@ -418,6 +418,7 @@ final class Pads {
     boolean movedInMenu(MotionEvent e) {
         if (!isPad(e.getDevice()) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
         final Pad p = pad(e.getDeviceId());
+        p.analog = InputMapper.analogButtons(e);
         p.held = functions(p, e);
         p.heard = new HashSet<>(p.held);
         return optionsPressed(p, e);

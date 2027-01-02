@@ -171,7 +171,7 @@ std::string mark(const Pad& pad, int button) {
 
 std::string place(const Pad& pad, int button) {
     static constexpr const char* kPlaces[] = {"btn_bottom", "btn_right", "btn_left", "btn_top"};
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 4 && !pad.wii_remote; i++)
         if (button == kFace[i]) return text(kPlaces[i], {mark(pad, button)});
     return mark(pad, button);
 }

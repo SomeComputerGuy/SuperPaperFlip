@@ -138,6 +138,12 @@ final class LevelPage extends View {
     }
 
     @Override
+    public void setEnabled(boolean enabled) {
+        if (!enabled && isEnabled()) touched(LOST, 0, 0, 0, 0);
+        super.setEnabled(enabled);
+    }
+
+    @Override
     public boolean onGenericMotionEvent(MotionEvent e) {
         if (!isEnabled() || e.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(e);
         Native.secondWheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL), e.getX() - getPaddingLeft(), e.getY() - getPaddingTop());

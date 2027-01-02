@@ -20,6 +20,7 @@ final class Together {
         }
         if (down && other && now - since <= WITHIN) {
             dropped = true;
+            other = false;
             return Now.BOTH;
         }
         waiting.add(new Waiting(now + WITHIN, down));
@@ -30,9 +31,10 @@ final class Together {
         other = down;
         if (!down) return Now.PASSES;
         since = now;
-        if (waiting.isEmpty() || !waiting.peekLast().down) return Now.PASSES;
+        if (waiting.isEmpty() || !waiting.peekLast().down || now > waiting.peekLast().at) return Now.PASSES;
         waiting.pollLast();
         dropped = true;
+        other = false;
         return Now.BOTH;
     }
 

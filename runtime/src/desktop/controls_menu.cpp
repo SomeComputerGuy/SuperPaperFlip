@@ -114,9 +114,10 @@ std::vector<Row> buttons_page() {
     for (const int f : pad_map::kOrder) {
         head(rows, f);
         const bool stick = f == pad_map::kPointer && map.code[f] == kNone && !pad.key.empty() && !pad.one_stick;
-        rows.push_back({.kind = Row::Open, .label = names[f], .values = {stick ? text("pad_right_stick") : f == pad_map::kMap && map.code[f] == kNone && pad.wii_remote ? button_names::kMapOnRemote : button_names::mark(pad, map.code[f])}, .act = [f, stick](int) {
+        const std::string fixed = stick ? text("pad_right_stick") : f == pad_map::kMap && map.code[f] == kNone && pad.wii_remote ? button_names::kMapOnRemote : "";
+        rows.push_back({.kind = Row::Open, .label = names[f], .values = {!fixed.empty() ? fixed : button_names::mark(pad, map.code[f])}, .act = [f, fixed](int) {
                             const Pad pad = controls::last();
-                            capture(Mode::Button, f, text("opt_buttons_press", {button_names::functions()[f], stick ? text("pad_right_stick") : button_names::place(pad, controls::map(pad).code[f])}));
+                            capture(Mode::Button, f, text("opt_buttons_press", {button_names::functions()[f], !fixed.empty() ? fixed : button_names::place(pad, controls::map(pad).code[f])}));
                         }});
     }
     if (map != button_names::usual(pad)) rows.push_back(back_to_usual([] { controls::keep(controls::last(), button_names::usual(controls::last())); }));

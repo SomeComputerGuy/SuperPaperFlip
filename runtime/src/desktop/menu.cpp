@@ -582,22 +582,23 @@ Row switched_page(const char* label, ui::Rows rows, std::initializer_list<const 
     return r;
 }
 
-void leave_menu() {
+void leave_menu(bool for_map) {
+    const auto leave = [for_map] {
+        g_leaving = true;
+        if (for_map) map_view::open();
+    };
     const std::string now = options::word("language", config::language);
-    if (now == config::language || now == g_language_before) return void(g_leaving = true);
-    ask("opt_language", text("language_restart"), {{text("opt_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
+    if (now == config::language || now == g_language_before) return leave();
+    ask("opt_language", text("language_restart"), {{text("opt_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [leave](int i) {
         if (i == 1) g_wish = Wish::Restart;
-        else g_leaving = true;
+        else leave();
     });
 }
 
 std::vector<Row> mods() {
     return {heading("opt_group_modifiers"), switched_page("opt_group_challenge", challenges_page, {"hard", "other_enemies"}), switched_page("opt_group_cheats", cheats_page, {"cheats"}),
             heading("opt_group_playing"),
-            {.kind = Row::Open, .label = text("opt_open_map"), .act = [](int) {
-                 leave_menu();
-                 if (g_leaving) map_view::open();
-             }, .enabled = options::in_use("level_map", 1) != 0},
+            {.kind = Row::Open, .label = text("opt_open_map"), .act = [](int) { leave_menu(true); }, .enabled = options::in_use("level_map", 1) != 0},
             toggle("page_level_map", "opt_level_map_hint", "level_map", true),
             toggle("opt_page_boss_hp", "opt_page_boss_hp_hint", "page_boss_hp", false),
             choice("opt_page_spoilers", "opt_page_spoilers_hint", "page_spoilers", {0, 1, 2}, ui::text_list("page_spoilers"), 0),
@@ -632,7 +633,7 @@ void show(bool bare) {
     g_view.tabs = {{text("opt_saves"), with_reset(saves)}, {text("opt_graphics"), with_reset(graphics)}, {text("opt_group_sound"), with_reset(sound)}, {text("opt_controls"), with_reset(controls_menu::rows)}, {text("opt_game"), with_reset(game)}, {text("opt_mods"), with_reset(mods)}};
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
-    g_view.on_close = leave_menu;
+    g_view.on_close = [] { leave_menu(false); };
     g_view.on_sound = menu_audio::play;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
     g_view.on_info = [] { g_view.ask(about(), nullptr); };
@@ -720,7 +721,7 @@ void pad_button(const SDL_GamepadButtonEvent& e) {
     if (e.button == on.back) return press(Input::Back, false);
     const int function = controls::map_of(e.which).function(e.button);
     const bool closes = e.button == SDL_GAMEPAD_BUTTON_GUIDE || e.button == SDL_GAMEPAD_BUTTON_START || e.button == SDL_GAMEPAD_BUTTON_BACK || function == pad_map::kOptions || function == pad_map::kOptionsToo;
-    if (closes && !g_view.asking()) leave_menu();
+    if (closes && !g_view.asking()) leave_menu(false);
 }
 
 void pad_stick(const SDL_GamepadAxisEvent& e) {

@@ -595,7 +595,10 @@ LevelMap::LevelMap(std::function<bool(const std::string&, std::vector<uint8_t>&)
 }
 LevelMap::~LevelMap() = default;
 void LevelMap::finish() { body_->work.finish(); }
-bool LevelMap::has(int room) { return level_of(room); }
+bool LevelMap::has(int room) {
+    const MapLevel* const level = level_of(room);
+    return level && place_of(*level, room);
+}
 uint32_t LevelMap::kinds() const { return body_->has; }
 
 void LevelMap::zoom(Which which, float factor, float x, float y) {
